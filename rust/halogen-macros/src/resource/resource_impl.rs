@@ -543,22 +543,15 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
         fn create_option_form_for<'a>(
             &'a self,
             user: &'a #user,
-            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            form: &'a ::halogen::macro_support::FormSpec,
         ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
-            ::std::boxed::Box::pin(async move {
-                let form = ::halogen::macro_support::form_of::<ResourceModel>(form)?;
-                ::halogen::macro_support::form_for(self, form, user).await
-            })
+            ::std::boxed::Box::pin(::halogen::macro_support::form_for(self, form, user))
         }
 
         fn create_option_form_problems(
             &self,
-            form: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            form: &::halogen::macro_support::FormSpec,
         ) -> ::std::vec::Vec<::std::string::String> {
-            let form = match ::halogen::macro_support::form_of::<ResourceModel>(form) {
-                ::core::result::Result::Ok(form) => form,
-                ::core::result::Result::Err(error) => return ::std::vec![::std::string::ToString::to_string(&error)],
-            };
             let mut problems: ::std::vec::Vec<::std::string::String> = form
                 .fields()
                 .filter(|field| !self.form.fields().any(|own| own.name() == field.name()))
@@ -975,7 +968,8 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let Value::Object(attributes) = to_json(&model)? else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
-                table.expansion_states(user, &model, &attributes).await
+                let record = ::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model);
+                table.expansion_states(user, &record, &attributes).await
             })
         }
 
@@ -1013,8 +1007,9 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let Value::Object(attributes) = to_json(&model)? else {
                     return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                 };
-                let access = infolist.access_to(user, &model).await?;
-                infolist.lazy_entry_states(section, &model, &attributes, &access).await
+                let record = ::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model);
+                let access = infolist.access_to(user, &record).await?;
+                infolist.lazy_entry_states(section, &record, &attributes, &access).await
             })
         }
 
@@ -1074,14 +1069,11 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
         fn store_with_form<'a>(
             &'a self,
             user: &'a #user,
-            form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            form: &'a ::halogen::macro_support::FormSpec,
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            match ::halogen::macro_support::form_of::<ResourceModel>(form) {
-                ::core::result::Result::Ok(form) => self.store_input(form, user, input, related, ::core::option::Option::None, #create_action_write),
-                ::core::result::Result::Err(error) => ::std::boxed::Box::pin(async move { ::core::result::Result::Err(error) }),
-            }
+            self.store_input(form, user, input, related, ::core::option::Option::None, #create_action_write)
         }
 
         fn update<'a>(

@@ -32,6 +32,11 @@ use crate::schema::{self, GridDirection, Relationship, Responsive, SelectOption}
 /// CheckboxList::belongs_to_many(Post::tags, Tag::name)
 /// ```
 pub struct CheckboxList<M, V> {
+    spec: CheckboxListSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct CheckboxListSpec {
     field: Field,
     options: Vec<SelectOption>,
     columns: Responsive<u8>,
@@ -42,17 +47,16 @@ pub struct CheckboxList<M, V> {
     disabled: Option<Arc<DisabledFn>>,
     min_items: Option<u32>,
     max_items: Option<u32>,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for CheckboxList<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("CheckboxList")
-            .field("bulk_toggleable", &self.bulk_toggleable)
-            .field("searchable", &self.searchable)
-            .field("min_items", &self.min_items)
-            .field("max_items", &self.max_items)
+            .field("bulk_toggleable", &self.spec.bulk_toggleable)
+            .field("searchable", &self.spec.searchable)
+            .field("min_items", &self.spec.min_items)
+            .field("max_items", &self.spec.max_items)
             .finish_non_exhaustive()
     }
 }
@@ -69,7 +73,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
 
     pub(super) fn for_relation(name: &'static str, options: RecordOptions) -> Self {
         let mut list = Self::with_field(Field::new(name, V::NULLABLE));
-        list.field.set_relationship(options);
+        list.spec.field.set_relationship(options);
         list
     }
 
@@ -78,16 +82,18 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         field.set_default(Value::Array(Vec::new()));
         field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
-            field,
-            options: Vec::new(),
-            columns: Responsive::default(),
-            bulk_toggleable: false,
-            grid_direction: None,
-            searchable: false,
-            descriptions: BTreeMap::new(),
-            disabled: None,
-            min_items: None,
-            max_items: None,
+            spec: CheckboxListSpec {
+                field,
+                options: Vec::new(),
+                columns: Responsive::default(),
+                bulk_toggleable: false,
+                grid_direction: None,
+                searchable: false,
+                descriptions: BTreeMap::new(),
+                disabled: None,
+                min_items: None,
+                max_items: None,
+            },
             model: PhantomData,
         }
     }
@@ -102,13 +108,13 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     /// one the column takes or repeats another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.field.relationship().is_none(),
+            self.spec.field.relationship().is_none(),
             "the `{name}` checkbox list gets its options from its relationship"
         );
         assert!(
-            self.options.is_empty(),
+            self.spec.options.is_empty(),
             "the options of the `{name}` checkbox list are already set"
         );
         for (value, label) in options {
@@ -121,12 +127,12 @@ impl<M, V: FormValue> CheckboxList<M, V> {
                 "the option `{value}` of the `{name}` checkbox list isn't a value of its column"
             );
             assert!(
-                self.options.iter().all(|option| option.value != value),
+                self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` checkbox list has two options with the value `{value}`"
             );
-            self.options.push(SelectOption::new(value, label));
+            self.spec.options.push(SelectOption::new(value, label));
         }
-        self.allow_options();
+        self.spec.allow_options();
         self
     }
 
@@ -153,10 +159,10 @@ impl<M, V: FormValue> CheckboxList<M, V> {
     /// When the value isn't a list that the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<O: Serialize>(mut self, values: impl IntoIterator<Item = O>) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         let value = list_value::<V, O>(values)
             .unwrap_or_else(|| panic!("the default of the `{name}` checkbox list isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -171,7 +177,8 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         I: IntoIterator<Item = O>,
         O: Serialize,
     {
-        self.field
+        self.spec
+            .field
             .set_default_with(default, |values| list_value::<V, O>(values));
         self
     }
@@ -181,26 +188,26 @@ impl<M, V> CheckboxList<M, V> {
     /// Lays the checkboxes out in columns: a number, of which the container shows as many as keep 14rem each, or
     /// [`Responsive`] of them. Each is at least one, and the list has one column below the first.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Offers to check or uncheck every option at once.
     pub fn bulk_toggleable(mut self) -> Self {
-        self.bulk_toggleable = true;
+        self.spec.bulk_toggleable = true;
         self
     }
 
     /// Fills the columns in `direction`: across, row by row, by default, or down with
     /// `GridDirection::Column`.
     pub fn grid_direction(mut self, direction: GridDirection) -> Self {
-        self.grid_direction = Some(direction);
+        self.spec.grid_direction = Some(direction);
         self
     }
 
     /// Adds a search box above the options, which shows only those whose label holds what is typed.
     pub fn searchable(mut self) -> Self {
-        self.searchable = true;
+        self.spec.searchable = true;
         self
     }
 
@@ -215,14 +222,14 @@ impl<M, V> CheckboxList<M, V> {
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         for (value, text) in descriptions {
             let value = serde_json::to_value(value)
                 .ok()
                 .and_then(as_text)
-                .filter(|value| self.options.iter().any(|option| option.value == *value))
+                .filter(|value| self.spec.options.iter().any(|option| option.value == *value))
                 .unwrap_or_else(|| panic!("a description of the `{name}` checkbox list isn't for one of its options"));
-            self.descriptions.insert(value, text.into());
+            self.spec.descriptions.insert(value, text.into());
         }
         self
     }
@@ -236,20 +243,20 @@ impl<M, V> CheckboxList<M, V> {
     /// panel fails to boot.
     #[track_caller]
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.field.relationship().is_none(),
+            self.spec.field.relationship().is_none(),
             "the `{name}` checkbox list gets its options from its relationship, which it can't disable"
         );
-        self.disabled = Some(Arc::new(disabled));
-        self.allow_options();
+        self.spec.disabled = Some(Arc::new(disabled));
+        self.spec.allow_options();
         self
     }
 
     /// Requires at least `count` checked options when any is, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
-        self.min_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.min_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
             "minItems",
@@ -261,8 +268,8 @@ impl<M, V> CheckboxList<M, V> {
     /// Allows at most `count` checked options, with the `max_items` rule. The renderer stops offering
     /// more once `count` are checked.
     pub fn max_items(mut self, count: u32) -> Self {
-        self.max_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.max_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
             "maxItems",
@@ -271,6 +278,21 @@ impl<M, V> CheckboxList<M, V> {
         self
     }
 
+    /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write
+    /// that sends more is a `422` on the field before anything reads them.
+    pub fn max_items_for_processing(mut self, items: usize) -> Self {
+        self.spec.field.set_max_items_for_processing(Some(items));
+        self
+    }
+
+    /// Processes every value that the input holds, however many there are.
+    pub fn without_max_items_for_processing(mut self) -> Self {
+        self.spec.field.set_max_items_for_processing(None);
+        self
+    }
+}
+
+impl CheckboxListSpec {
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self
@@ -294,19 +316,6 @@ impl<M, V> CheckboxList<M, V> {
         self.field.rules_mut().one_of_options(allowed, true);
     }
 
-    /// Sets how many values the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write
-    /// that sends more is a `422` on the field before anything reads them.
-    pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.field.set_max_items_for_processing(Some(items));
-        self
-    }
-
-    /// Processes every value that the input holds, however many there are.
-    pub fn without_max_items_for_processing(mut self) -> Self {
-        self.field.set_max_items_for_processing(None);
-        self
-    }
-
     fn to_builtin(&self) -> schema::CheckboxList {
         schema::CheckboxList {
             field: self.field.base(),
@@ -327,7 +336,7 @@ impl<M, V> CheckboxList<M, V> {
     }
 }
 
-field!(CheckboxList<V>);
+field!(CheckboxList<V>, CheckboxListSpec);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
@@ -350,7 +359,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
     use crate::schema::ContainerSize;
 
@@ -371,7 +380,7 @@ mod tests {
     }
 
     fn schema<V: 'static>(list: CheckboxList<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&list)).unwrap()
+        serde_json::to_value(list.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -420,7 +429,7 @@ mod tests {
         let form = Form::<Post>::new().components((list,));
         let input = Map::from_iter([("tags".to_owned(), value)]);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-        match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
+        match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
             Ok(_) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
@@ -487,7 +496,7 @@ mod tests {
         let write = |list: CheckboxList<Post, Json<Vec<String>>>, count: usize| {
             let form = Form::<Post>::new().components((list,));
             let values = vec![json!("rust"); count];
-            form.dehydrate(
+            form.spec.dehydrate(
                 Operation::Edit,
                 Map::from_iter([("tags".to_owned(), json!(values))]),
                 None,

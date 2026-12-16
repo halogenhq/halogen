@@ -5,7 +5,7 @@ use laravel::db::Json;
 use crate::form::List;
 use crate::model_column::{ModelColumn, Searchable};
 use crate::schema;
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Column, ColumnSpec, TableColumn, column};
 
 /// Shows a column's value, a CSS color such as `#2563eb`, as a swatch beside the color's text, or a
 /// swatch for each color of a list. `V` is the column's value type, a [`Colors`].
@@ -15,9 +15,13 @@ use crate::table::{Column, TableColumn, column};
 /// ColorColumn::new(Theme::palette).wrap()
 /// ```
 pub struct ColorColumn<M, V> {
+    spec: ColorColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct ColorColumnSpec {
     column: Column,
     builtin: schema::ColorColumn,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for ColorColumn<M, V> {
@@ -45,8 +49,10 @@ impl<M, V: Colors> ColorColumn<M, V> {
     /// another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
-            column: Column::new(column.name()),
-            builtin: schema::ColorColumn::default(),
+            spec: ColorColumnSpec {
+                column: Column::new(column.name()),
+                builtin: schema::ColorColumn::default(),
+            },
             model: PhantomData,
         }
     }
@@ -55,7 +61,7 @@ impl<M, V: Colors> ColorColumn<M, V> {
 impl<M, V> ColorColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -64,13 +70,13 @@ impl<M, V> ColorColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
     /// Adds a button that copies the color to the clipboard.
     pub fn copyable(mut self) -> Self {
-        self.builtin.copyable = true;
+        self.spec.builtin.copyable = true;
         self
     }
 
@@ -79,14 +85,14 @@ impl<M, V> ColorColumn<M, V> {
     where
         V: List,
     {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 }
 
 column!(ColorColumn<V>);
 
-impl<M: 'static, V: 'static> TableColumn<M> for ColorColumn<M, V> {
+impl ColumnSpec for ColorColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::ColorColumn {
             column: self.column.base(),
@@ -104,6 +110,12 @@ impl<M: 'static, V: 'static> TableColumn<M> for ColorColumn<M, V> {
     }
 }
 
+impl<M: 'static, V: 'static> TableColumn<M> for ColorColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -112,7 +124,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(column: ColorColumn<Post, V>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]

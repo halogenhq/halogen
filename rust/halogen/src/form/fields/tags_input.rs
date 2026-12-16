@@ -21,6 +21,11 @@ use crate::schema::{self, Color, SplitKey};
 /// TagsInput::separated(Meetup::keywords, ",")
 /// ```
 pub struct TagsInput<M> {
+    spec: TagsInputSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct TagsInputSpec {
     field: Field,
     separator: Option<String>,
     suggestions: Vec<String>,
@@ -32,21 +37,20 @@ pub struct TagsInput<M> {
     max_items: Option<u32>,
     reorderable: bool,
     reorderable_with_buttons: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for TagsInput<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TagsInput")
-            .field("separator", &self.separator)
-            .field("suggestions", &self.suggestions)
-            .field("tag_prefix", &self.tag_prefix)
-            .field("tag_suffix", &self.tag_suffix)
-            .field("min_items", &self.min_items)
-            .field("max_items", &self.max_items)
-            .field("reorderable", &self.reorderable)
-            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .field("separator", &self.spec.separator)
+            .field("suggestions", &self.spec.suggestions)
+            .field("tag_prefix", &self.spec.tag_prefix)
+            .field("tag_suffix", &self.spec.tag_suffix)
+            .field("min_items", &self.spec.min_items)
+            .field("max_items", &self.spec.max_items)
+            .field("reorderable", &self.spec.reorderable)
+            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
             .finish_non_exhaustive()
     }
 }
@@ -108,56 +112,58 @@ impl<M> TagsInput<M> {
     fn with_field(mut field: Field, separator: Option<String>) -> Self {
         field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         Self {
-            field,
-            separator,
-            suggestions: Vec::new(),
-            tag_prefix: None,
-            tag_suffix: None,
-            split_keys: Vec::new(),
-            color: None,
-            min_items: None,
-            max_items: None,
-            reorderable: false,
-            reorderable_with_buttons: false,
+            spec: TagsInputSpec {
+                field,
+                separator,
+                suggestions: Vec::new(),
+                tag_prefix: None,
+                tag_suffix: None,
+                split_keys: Vec::new(),
+                color: None,
+                min_items: None,
+                max_items: None,
+                reorderable: false,
+                reorderable_with_buttons: false,
+            },
             model: PhantomData,
         }
     }
 
     /// Offers `suggestions` as the user types. The user may still add other tags.
     pub fn suggestions<S: Into<String>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
-        self.suggestions = suggestions.into_iter().map(Into::into).collect();
+        self.spec.suggestions = suggestions.into_iter().map(Into::into).collect();
         self
     }
 
     /// Shows `prefix` before each tag in its chip, such as `#`. The value doesn't hold it.
     pub fn tag_prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.tag_prefix = Some(prefix.into());
+        self.spec.tag_prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after each tag in its chip, such as a unit. The value doesn't hold it.
     pub fn tag_suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.tag_suffix = Some(suffix.into());
+        self.spec.tag_suffix = Some(suffix.into());
         self
     }
 
     /// Adds the tag typed so far on each of `keys` too, besides Enter, such as
     /// `[SplitKey::Tab, SplitKey::Comma]`.
     pub fn split_keys(mut self, keys: impl IntoIterator<Item = SplitKey>) -> Self {
-        self.split_keys = keys.into_iter().collect();
+        self.spec.split_keys = keys.into_iter().collect();
         self
     }
 
     /// Colors the tags' chips, such as `Color::Info`. They are neutral by default.
     pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+        self.spec.color = Some(color);
         self
     }
 
     /// Requires at least `count` tags when any is, with the `min_items` rule.
     pub fn min_items(mut self, count: u32) -> Self {
-        self.min_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.min_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
             "minItems",
@@ -169,8 +175,8 @@ impl<M> TagsInput<M> {
     /// Allows at most `count` tags, with the `max_items` rule. The input stops taking more once it
     /// holds `count`.
     pub fn max_items(mut self, count: u32) -> Self {
-        self.max_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.max_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
             "maxItems",
@@ -183,7 +189,8 @@ impl<M> TagsInput<M> {
     /// that fails is an error on its place in the list, as `topics.2`.
     pub fn tag_rules(mut self, rules: impl IntoIterator<Item = Rule>) -> Self {
         // A tag is text, where the rules alone would take a number as its digits.
-        self.field
+        self.spec
+            .field
             .rules_mut()
             .add_each([Rule::string()].into_iter().chain(rules));
         self
@@ -192,13 +199,13 @@ impl<M> TagsInput<M> {
     /// Sets how many tags the input may hold, rather than [`MAX_ITEMS_FOR_PROCESSING`]: a write that
     /// sends more is a `422` on the field before anything reads them.
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.field.set_max_items_for_processing(Some(items));
+        self.spec.field.set_max_items_for_processing(Some(items));
         self
     }
 
     /// Processes every tag that the input holds, however many there are.
     pub fn without_max_items_for_processing(mut self) -> Self {
-        self.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(None);
         self
     }
 
@@ -206,16 +213,18 @@ impl<M> TagsInput<M> {
     /// chip by its handle, or from the keyboard, with Space on the handle, the arrow keys and Space
     /// again.
     pub fn reorderable(mut self) -> Self {
-        self.reorderable = true;
+        self.spec.reorderable = true;
         self
     }
 
     /// Adds buttons that move each tag back and forth, beside its chip's handle.
     pub fn reorderable_with_buttons(mut self) -> Self {
-        self.reorderable_with_buttons = true;
+        self.spec.reorderable_with_buttons = true;
         self.reorderable()
     }
+}
 
+impl TagsInputSpec {
     fn to_builtin(&self) -> schema::TagsInput {
         schema::TagsInput {
             field: self.field.base(),
@@ -233,7 +242,7 @@ impl<M> TagsInput<M> {
     }
 }
 
-field!(TagsInput);
+field!(TagsInput, TagsInputSpec);
 trimmed!(TagsInput);
 
 fn tags<'a>(text: &'a str, separator: &'a str) -> impl Iterator<Item = &'a str> {
@@ -245,7 +254,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn object(value: Value) -> Map<String, Value> {
@@ -255,15 +264,15 @@ mod tests {
 
     #[test]
     fn an_optional_list_takes_null() {
-        assert!(TagsInput::new(Post::LABELS).field.is_nullable());
-        assert!(!TagsInput::new(Post::TAGS).field.is_nullable());
+        assert!(TagsInput::new(Post::LABELS).spec.field.is_nullable());
+        assert!(!TagsInput::new(Post::TAGS).spec.field.is_nullable());
     }
 
     #[test]
     fn a_list_column_takes_the_tags_as_they_are() {
         let topics = TagsInput::new(Post::TAGS).suggestions(["rust", "laravel"]);
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&topics)).unwrap(),
+            serde_json::to_value(topics.spec.to_schema()).unwrap(),
             json!({
                 "component": "TagsInput",
                 "name": "tags",
@@ -275,12 +284,13 @@ mod tests {
         );
         let form = Form::<Post>::new().components((topics,));
         assert_eq!(
-            form.format_states(json!({ "tags": ["rust"] })).unwrap(),
+            form.spec.format_states(json!({ "tags": ["rust"] })).unwrap(),
             json!({ "tags": ["rust"] })
         );
         assert_eq!(
             Value::Object(
-                form.dehydrate(Operation::Edit, object(json!({ "tags": ["a", "b"] })), None)
+                form.spec
+                    .dehydrate(Operation::Edit, object(json!({ "tags": ["a", "b"] })), None)
                     .unwrap()
             ),
             json!({ "tags": ["a", "b"] })
@@ -297,11 +307,12 @@ mod tests {
         assert_eq!(schema["components"][0]["separator"], json!(","));
         assert!(schema["components"][0].get("default").is_none());
         assert_eq!(
-            form.format_states(json!({ "body": "rust, laravel,, tokio ", "title": null }))
+            form.spec
+                .format_states(json!({ "body": "rust, laravel,, tokio ", "title": null }))
                 .unwrap(),
             json!({ "body": ["rust", "laravel", "tokio"], "title": [] })
         );
-        let written = |input| Value::Object(form.dehydrate(Operation::Edit, object(input), None).unwrap());
+        let written = |input| Value::Object(form.spec.dehydrate(Operation::Edit, object(input), None).unwrap());
         assert_eq!(
             written(json!({ "body": ["rust", "tokio"], "title": ["a", "b"] })),
             json!({ "body": "rust,tokio", "title": "a | b" })
@@ -322,7 +333,8 @@ mod tests {
     fn more_tags_than_the_input_processes_are_a_422() {
         let write = |tags: TagsInput<Post>, count: usize| {
             let form = Form::<Post>::new().components((tags,));
-            form.dehydrate(Operation::Edit, object(json!({ "body": vec!["rust"; count] })), None)
+            form.spec
+                .dehydrate(Operation::Edit, object(json!({ "body": vec!["rust"; count] })), None)
         };
         assert!(write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING).is_ok());
         let error = write(TagsInput::separated(Post::BODY, ","), MAX_ITEMS_FOR_PROCESSING + 1).unwrap_err();
@@ -347,7 +359,7 @@ mod tests {
             let form = Form::<Post>::new().components((topics,));
             let input = object(json!({ "tags": value }));
             let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-            let rules = form.rules(Operation::Edit, no_unique);
+            let rules = form.spec.rules(Operation::Edit, no_unique);
             let mut future = std::pin::pin!(rules.validate(&input));
             let waker = std::task::Waker::noop();
             match future.as_mut().poll(&mut std::task::Context::from_waker(waker)) {
@@ -370,7 +382,7 @@ mod tests {
             .tag_suffix("!")
             .split_keys([SplitKey::Tab, SplitKey::Comma])
             .color(Color::Info);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&topics)).unwrap();
+        let schema = serde_json::to_value(topics.spec.to_schema()).unwrap();
         assert_eq!(
             (
                 &schema["tagPrefix"],
@@ -384,7 +396,7 @@ mod tests {
 
     #[test]
     fn reorderable_tags_reach_the_schema() {
-        let schema = |input: TagsInput<Post>| serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap();
+        let schema = |input: TagsInput<Post>| serde_json::to_value(input.spec.to_schema()).unwrap();
         let plain = schema(TagsInput::new(Post::TAGS));
         assert!(plain.get("reorderable").is_none() && plain.get("reorderableWithButtons").is_none());
         assert_eq!(

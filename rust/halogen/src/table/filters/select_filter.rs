@@ -7,11 +7,11 @@ use serde_json::{Map, Value, json};
 use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
 use crate::i18n::Label;
-use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
+use crate::model_column::{HasQuery, HasRelation, Marker, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
 use crate::schema;
-use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// The value of the choice that [`empty_option`](SelectFilter::empty_option) adds, which
 /// keeps the records without a value, as Filament names it.
@@ -28,6 +28,11 @@ pub const EMPTY_OPTION: &str = "__empty";
 /// SelectFilter::relationship(Post::user, User::name).label("Author").searchable()
 /// ```
 pub struct SelectFilter<M, V = (), R = ()> {
+    spec: SelectFilterSpec,
+    model: Marker<(M, V, R)>,
+}
+
+struct SelectFilterSpec {
     filter: Filter,
     schema: schema::SelectFilter,
     placeholder: Option<Label>,
@@ -36,10 +41,7 @@ pub struct SelectFilter<M, V = (), R = ()> {
     value_json_schema: fn() -> Schema,
     options: Vec<String>,
     relationship: Option<RecordOptions>,
-    types: Types<M, V, R>,
 }
-
-type Types<M, V, R> = PhantomData<fn() -> (M, V, R)>;
 
 impl<M, V, R> std::fmt::Debug for SelectFilter<M, V, R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -90,9 +92,9 @@ impl<M> SelectFilter<M> {
             |key| Some(Value::String(key.to_owned())),
             || json_schema::schema(json!({ "type": ["string", "integer"] })),
         );
-        select.relationship =
+        select.spec.relationship =
             Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<R>>::Related>());
-        select.schema.relationship = Some(schema::SelectFilterRelationship {
+        select.spec.schema.relationship = Some(schema::SelectFilterRelationship {
             name: name.into(),
             title_attribute: title.name().into(),
         });
@@ -120,7 +122,7 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
     {
-        if let Some(options) = &mut self.relationship {
+        if let Some(options) = &mut self.spec.relationship {
             options.set_modify_query(modify);
         }
         self
@@ -130,7 +132,7 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
     /// `option_label_with(|user: &User| format!("{} ({})", user.name, user.email))`, in place of its
     /// title. The search still looks in the title column, which orders the records too.
     pub fn option_label_with<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
-        if let Some(options) = &mut self.relationship {
+        if let Some(options) = &mut self.spec.relationship {
             options.set_option_label(move |record: &R| label(record).into());
         }
         self
@@ -140,15 +142,17 @@ impl<M, R: HasQuery> SelectFilter<M, (), R> {
 impl<M, V, R> SelectFilter<M, V, R> {
     fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>, value_json_schema: fn() -> Schema) -> Self {
         Self {
-            filter,
-            schema: schema::SelectFilter::default(),
-            placeholder: None,
-            empty_option_label: None,
-            decode,
-            value_json_schema,
-            options: Vec::new(),
-            relationship: None,
-            types: PhantomData,
+            spec: SelectFilterSpec {
+                filter,
+                schema: schema::SelectFilter::default(),
+                placeholder: None,
+                empty_option_label: None,
+                decode,
+                value_json_schema,
+                options: Vec::new(),
+                relationship: None,
+            },
+            model: PhantomData,
         }
     }
 
@@ -162,9 +166,9 @@ impl<M, V, R> SelectFilter<M, V, R> {
     /// to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.filter.name();
+        let name = self.spec.filter.name();
         let mut labels = Map::new();
-        self.options.clear();
+        self.spec.options.clear();
         for (value, label) in options {
             let value = serde_json::to_value(value)
                 .ok()
@@ -172,19 +176,19 @@ impl<M, V, R> SelectFilter<M, V, R> {
                 .and_then(option_text)
                 .unwrap_or_else(|| panic!("an option of the `{name}` filter must serialize to text or a number"));
             assert!(
-                (self.decode)(&value).is_some(),
+                (self.spec.decode)(&value).is_some(),
                 "the option `{value}` of the `{name}` filter isn't a value of its column"
             );
             labels.insert(value.clone(), Value::String(label.into()));
-            self.options.push(value);
+            self.spec.options.push(value);
         }
-        self.schema.options = Some(labels);
+        self.spec.schema.options = Some(labels);
         self
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
-        self.placeholder = Some(placeholder.into());
+        self.spec.placeholder = Some(placeholder.into());
         self
     }
 
@@ -197,10 +201,10 @@ impl<M, V, R> SelectFilter<M, V, R> {
     #[track_caller]
     pub fn multiple(mut self) -> Self {
         assert!(
-            !self.schema.empty_option,
+            !self.spec.schema.empty_option,
             "a select filter with an empty option can't be `multiple`"
         );
-        self.schema.multiple = true;
+        self.spec.schema.multiple = true;
         self
     }
 
@@ -208,14 +212,14 @@ impl<M, V, R> SelectFilter<M, V, R> {
     /// related records on the server as the user types, and loads none with the page unless it
     /// [`preload`](Self::preload)s them.
     pub fn searchable(mut self) -> Self {
-        self.schema.searchable = true;
+        self.spec.schema.searchable = true;
         self
     }
 
     /// Loads a searchable relationship filter's first related records with the page, as one that
     /// isn't searchable does, so that its first choices show before any search.
     pub fn preload(mut self) -> Self {
-        self.schema.preload = true;
+        self.spec.schema.preload = true;
         self
     }
 
@@ -229,16 +233,16 @@ impl<M, V, R> SelectFilter<M, V, R> {
     #[track_caller]
     pub fn empty_option(mut self) -> Self {
         assert!(
-            !self.schema.multiple,
+            !self.spec.schema.multiple,
             "a `multiple` select filter can't have an empty option"
         );
-        self.schema.empty_option = true;
+        self.spec.schema.empty_option = true;
         self
     }
 
     /// Sets the label of the choice that [`empty_option`](Self::empty_option) adds.
     pub fn empty_option_label(mut self, label: impl Into<Label>) -> Self {
-        self.empty_option_label = Some(label.into());
+        self.spec.empty_option_label = Some(label.into());
         self
     }
 
@@ -258,7 +262,7 @@ impl<M, V, R> SelectFilter<M, V, R> {
             Ok(value) => schema::FilterDefault::One(text(&value)),
             Err(error) => panic!("a select filter's default must serialize to JSON: {error}"),
         };
-        self.schema.default = Some(value);
+        self.spec.schema.default = Some(value);
         self
     }
 }
@@ -284,7 +288,7 @@ where
 
 filter!(SelectFilter<M, V, R>);
 
-impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R> {
+impl FilterSpec for SelectFilterSpec {
     fn to_schema(&self) -> schema::Filter {
         schema::SelectFilter {
             filter: self.filter.base(),
@@ -364,6 +368,12 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
     }
 }
 
+impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -379,7 +389,7 @@ mod tests {
             .placeholder("Any title")
             .options([("hello", "Hello"), ("world", "World")]);
         assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap(),
+            serde_json::to_value(filter.spec.to_schema()).unwrap(),
             json!({
                 "component": "SelectFilter",
                 "name": "title",
@@ -389,43 +399,49 @@ mod tests {
             })
         );
         assert_eq!(
-            filter.constraint(&"world".into()),
+            filter.spec.constraint(&"world".into()),
             Some(Constraint::Equals("title", json!("world")))
         );
-        assert_eq!(filter.constraint(&"other".into()), None);
+        assert_eq!(filter.spec.constraint(&"other".into()), None);
     }
 
     #[test]
     fn values_decode_as_the_column_type() {
         let filter = SelectFilter::<Post>::new(Post::ID).options([(1, "One"), (2, "Two")]);
         assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap()["options"],
+            serde_json::to_value(filter.spec.to_schema()).unwrap()["options"],
             json!({ "1": "One", "2": "Two" })
         );
-        assert_eq!(filter.constraint(&"2".into()), Some(Constraint::Equals("id", json!(2))));
-        assert_eq!(filter.constraint(&"3".into()), None);
+        assert_eq!(
+            filter.spec.constraint(&"2".into()),
+            Some(Constraint::Equals("id", json!(2)))
+        );
+        assert_eq!(filter.spec.constraint(&"3".into()), None);
 
         let any = SelectFilter::<Post>::new(Post::ID);
-        assert_eq!(any.constraint(&"7".into()), Some(Constraint::Equals("id", json!(7))));
-        assert_eq!(any.constraint(&"seven".into()), None);
+        assert_eq!(
+            any.spec.constraint(&"7".into()),
+            Some(Constraint::Equals("id", json!(7)))
+        );
+        assert_eq!(any.spec.constraint(&"seven".into()), None);
     }
 
     #[test]
     fn a_list_keeps_the_records_equal_to_one_of_its_valid_values() {
         let filter = SelectFilter::<Post>::new(Post::ID).options([(1, "One"), (2, "Two"), (3, "Three")]);
         assert_eq!(
-            filter.constraint(&["1", "x", "3", "4"].into()),
+            filter.spec.constraint(&["1", "x", "3", "4"].into()),
             Some(Constraint::In("id", vec![json!(1), json!(3)]))
         );
-        assert_eq!(filter.constraint(&["4", "x"].into()), None);
-        assert_eq!(filter.constraint(&FilterValue::Many(Vec::new())), None);
+        assert_eq!(filter.spec.constraint(&["4", "x"].into()), None);
+        assert_eq!(filter.spec.constraint(&FilterValue::Many(Vec::new())), None);
     }
 
     #[test]
     fn a_nullable_column_filters_on_its_value() {
         let filter = SelectFilter::<Post>::new(Post::BODY);
         assert_eq!(
-            filter.constraint(&"x".into()),
+            filter.spec.constraint(&"x".into()),
             Some(Constraint::Equals("body", json!("x")))
         );
     }
@@ -434,13 +450,13 @@ mod tests {
     fn unsigned_and_decimal_values_decode_whole() {
         let shares = SelectFilter::<Post>::new(Post::SHARES);
         assert_eq!(
-            shares.constraint(&"18446744073709551615".into()),
+            shares.spec.constraint(&"18446744073709551615".into()),
             Some(Constraint::Equals("shares", json!(u64::MAX)))
         );
-        assert_eq!(shares.constraint(&"-1".into()), None);
+        assert_eq!(shares.spec.constraint(&"-1".into()), None);
         let price = SelectFilter::<Post>::new(Post::PRICE);
         assert_eq!(
-            price.constraint(&"0.1000000000000000055511151231257827".into()),
+            price.spec.constraint(&"0.1000000000000000055511151231257827".into()),
             Some(Constraint::Equals(
                 "price",
                 json!("0.1000000000000000055511151231257827")
@@ -475,7 +491,7 @@ mod tests {
     #[test]
     fn a_relationship_is_named_after_its_relation_and_keeps_the_records_it_relates() {
         let filter = SelectFilter::relationship(Post::user, User::NAME);
-        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
         assert_eq!(schema["name"], json!("user"));
         assert_eq!(
             schema["relationship"],
@@ -483,24 +499,24 @@ mod tests {
         );
         assert!(schema.get("options").is_none());
         assert_eq!(
-            filter.constraint(&"4".into()),
+            filter.spec.constraint(&"4".into()),
             Some(Constraint::Related("user", vec![json!("4")]))
         );
         assert_eq!(
-            filter.constraint(&["4", "x"].into()),
+            filter.spec.constraint(&["4", "x"].into()),
             Some(Constraint::Related("user", vec![json!("4"), json!("x")]))
         );
-        assert_eq!(filter.constraint(&FilterValue::Many(Vec::new())), None);
+        assert_eq!(filter.spec.constraint(&FilterValue::Many(Vec::new())), None);
 
         let author = SelectFilter::relationship(Post::user, User::NAME)
             .name("author")
             .empty_option();
         assert_eq!(
-            serde_json::to_value(author.to_schema()).unwrap()["name"],
+            serde_json::to_value(author.spec.to_schema()).unwrap()["name"],
             json!("author")
         );
         assert_eq!(
-            author.constraint(&EMPTY_OPTION.into()),
+            author.spec.constraint(&EMPTY_OPTION.into()),
             Some(Constraint::Unrelated("user"))
         );
     }
@@ -512,7 +528,7 @@ mod tests {
             .searchable()
             .preload()
             .default([3, 4]);
-        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
         assert_eq!(
             (
                 &schema["multiple"],
@@ -523,7 +539,10 @@ mod tests {
             (&json!(true), &json!(true), &json!(true), &json!(["3", "4"]))
         );
         let one = SelectFilter::<Post>::new(Post::ID).default(7);
-        assert_eq!(serde_json::to_value(one.to_schema()).unwrap()["default"], json!("7"));
+        assert_eq!(
+            serde_json::to_value(one.spec.to_schema()).unwrap()["default"],
+            json!("7")
+        );
     }
 
     #[test]
@@ -532,22 +551,22 @@ mod tests {
             .options([("x", "X")])
             .empty_option()
             .empty_option_label("No body");
-        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
         assert_eq!(
             (&schema["emptyOption"], &schema["emptyOptionLabel"]),
             (&json!(true), &json!("No body"))
         );
         assert_eq!(
-            filter.constraint(&EMPTY_OPTION.into()),
+            filter.spec.constraint(&EMPTY_OPTION.into()),
             Some(Constraint::IsNull("body"))
         );
         assert_eq!(
-            filter.constraint(&"x".into()),
+            filter.spec.constraint(&"x".into()),
             Some(Constraint::Equals("body", json!("x")))
         );
         let without = SelectFilter::<Post>::new(Post::BODY);
         assert_eq!(
-            without.constraint(&EMPTY_OPTION.into()),
+            without.spec.constraint(&EMPTY_OPTION.into()),
             Some(Constraint::Equals("body", json!(EMPTY_OPTION)))
         );
     }
@@ -572,11 +591,11 @@ mod tests {
     fn an_enums_options_are_its_values_with_their_labels() {
         let filter = SelectFilter::new(Stage).enum_options().multiple();
         assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap()["options"],
+            serde_json::to_value(filter.spec.to_schema()).unwrap()["options"],
             json!({ "draft": "Draft", "in_review": "In review", "published": "Published" })
         );
         assert_eq!(
-            filter.constraint(&["in_review", "archived"].into()),
+            filter.spec.constraint(&["in_review", "archived"].into()),
             Some(Constraint::In("stage", vec![json!("in_review")]))
         );
     }
@@ -590,7 +609,10 @@ mod tests {
     #[test]
     fn a_relationship_offers_the_related_records_that_its_query_keeps() {
         let plain = SelectFilter::relationship(Post::user, User::NAME);
-        let options = plain.record_options().expect("a relationship filter offers records");
+        let options = plain
+            .spec
+            .record_options()
+            .expect("a relationship filter offers records");
         assert_eq!((options.title(), options.limit()), ("name", OPTIONS_LIMIT));
         assert!(!options.modifies_query());
 
@@ -600,7 +622,10 @@ mod tests {
                 query
             })
             .option_label_with(|_: &User| "A writer");
-        let options = writers.record_options().expect("a relationship filter offers records");
+        let options = writers
+            .spec
+            .record_options()
+            .expect("a relationship filter offers records");
         assert!(options.modifies_query());
         assert_eq!(
             options.modify_query(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
@@ -608,6 +633,6 @@ mod tests {
         );
         let ann = json!({ "id": 4, "name": "Ann" });
         assert_eq!(options.option(&User, &ann, "id").label, "A writer");
-        assert!(SelectFilter::<Post>::new(Post::TITLE).record_options().is_none());
+        assert!(SelectFilter::<Post>::new(Post::TITLE).spec.record_options().is_none());
     }
 }

@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use super::select::labelled;
 use crate::form::{Field, FormValue, List, field};
-use crate::model_column::{Boolean, ModelColumn};
+use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
 /// A choice among options shown as buttons, each with its own color and icon, bound to a column of
@@ -26,6 +26,11 @@ use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, Se
 /// ToggleButtons::new(Post::comments_enabled).boolean()
 /// ```
 pub struct ToggleButtons<M, V, Tip = Untipped> {
+    spec: ToggleButtonsSpec,
+    model: Marker<(M, V, Tip)>,
+}
+
+struct ToggleButtonsSpec {
     field: Field,
     options: Vec<SelectOption>,
     colors: BTreeMap<String, Color>,
@@ -40,19 +45,17 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
     size: Option<ActionSize>,
     hidden_button_labels: bool,
     full_width: bool,
-    model: PhantomData<fn() -> (M, V)>,
-    tip: PhantomData<fn() -> Tip>,
 }
 
 impl<M, V, Tip> std::fmt::Debug for ToggleButtons<M, V, Tip> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ToggleButtons")
-            .field("boolean", &self.boolean)
-            .field("multiple", &self.multiple)
-            .field("grouped", &self.grouped)
-            .field("hidden_button_labels", &self.hidden_button_labels)
-            .field("full_width", &self.full_width)
+            .field("boolean", &self.spec.boolean)
+            .field("multiple", &self.spec.multiple)
+            .field("grouped", &self.spec.grouped)
+            .field("hidden_button_labels", &self.spec.hidden_button_labels)
+            .field("full_width", &self.spec.full_width)
             .finish_non_exhaustive()
     }
 }
@@ -70,22 +73,23 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             field.set_default(Value::Array(Vec::new()));
         }
         Self {
-            field,
-            options: Vec::new(),
-            colors: BTreeMap::new(),
-            icons: BTreeMap::new(),
-            boolean: false,
-            multiple: V::LIST,
-            grouped: false,
-            columns: Responsive::default(),
-            grid_direction: None,
-            disabled: None,
-            tooltips: BTreeMap::new(),
-            size: None,
-            hidden_button_labels: false,
-            full_width: false,
+            spec: ToggleButtonsSpec {
+                field,
+                options: Vec::new(),
+                colors: BTreeMap::new(),
+                icons: BTreeMap::new(),
+                boolean: false,
+                multiple: V::LIST,
+                grouped: false,
+                columns: Responsive::default(),
+                grid_direction: None,
+                disabled: None,
+                tooltips: BTreeMap::new(),
+                size: None,
+                hidden_button_labels: false,
+                full_width: false,
+            },
             model: PhantomData,
-            tip: PhantomData,
         }
     }
 
@@ -102,26 +106,12 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         tooltips: impl IntoIterator<Item = (O, D)>,
     ) -> ToggleButtons<M, V, Tipped> {
         let mut tipped = ToggleButtons {
-            field: self.field,
-            options: self.options,
-            colors: self.colors,
-            icons: self.icons,
-            boolean: self.boolean,
-            multiple: self.multiple,
-            grouped: self.grouped,
-            columns: self.columns,
-            grid_direction: self.grid_direction,
-            disabled: self.disabled,
-            tooltips: self.tooltips,
-            size: self.size,
-            hidden_button_labels: self.hidden_button_labels,
-            full_width: self.full_width,
+            spec: self.spec,
             model: PhantomData,
-            tip: PhantomData,
         };
         for (value, text) in tooltips {
-            let value = tipped.option_value(value, "tooltip");
-            tipped.tooltips.insert(value, text.into());
+            let value = tipped.spec.option_value(value, "tooltip");
+            tipped.spec.tooltips.insert(value, text.into());
         }
         tipped
     }
@@ -136,14 +126,14 @@ impl<M, V> ToggleButtons<M, V, Tipped> {
     /// When an option has no icon or no tooltip, so that the panel fails to boot.
     #[track_caller]
     pub fn hidden_button_labels(mut self) -> Self {
-        let name = self.field.name();
-        for value in self.values() {
+        let name = self.spec.field.name();
+        for value in self.spec.values() {
             assert!(
-                self.icons.contains_key(&value) && self.tooltips.contains_key(&value),
+                self.spec.icons.contains_key(&value) && self.spec.tooltips.contains_key(&value),
                 "the option `{value}` of the `{name}` toggle buttons hides its label, so it needs an icon and a tooltip"
             );
         }
-        self.hidden_button_labels = true;
+        self.spec.hidden_button_labels = true;
         self
     }
 }
@@ -169,9 +159,9 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     /// or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.options.is_empty() && !self.boolean,
+            self.spec.options.is_empty() && !self.spec.boolean,
             "the options of the `{name}` toggle buttons are already set"
         );
         for (value, label) in options {
@@ -179,23 +169,27 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
                 panic!("an option of the `{name}` toggle buttons must serialize to a string, a number or a boolean")
             });
             assert!(
-                self.options.is_empty() || self.boolean == sent.is_boolean(),
+                self.spec.options.is_empty() || self.spec.boolean == sent.is_boolean(),
                 "the `{name}` toggle buttons mix boolean options with other values"
             );
-            self.boolean = sent.is_boolean();
+            self.spec.boolean = sent.is_boolean();
             // The browser sends what `choice` sends, in a list when it chooses several.
-            let sent = if self.multiple { Value::Array(vec![sent]) } else { sent };
+            let sent = if self.spec.multiple {
+                Value::Array(vec![sent])
+            } else {
+                sent
+            };
             assert!(
                 V::decode(sent).is_some(),
                 "the option `{value}` of the `{name}` toggle buttons isn't a value of its column"
             );
             assert!(
-                self.options.iter().all(|option| option.value != value),
+                self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` toggle buttons have two options with the value `{value}`"
             );
-            self.options.push(SelectOption::new(value, label));
+            self.spec.options.push(SelectOption::new(value, label));
         }
-        self.allow_options();
+        self.spec.allow_options();
         self
     }
 
@@ -211,13 +205,13 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     where
         V: Boolean,
     {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.options.is_empty() && !self.boolean,
+            self.spec.options.is_empty() && !self.spec.boolean,
             "the options of the `{name}` toggle buttons are already set"
         );
-        self.boolean = true;
-        self.allow_options();
+        self.spec.boolean = true;
+        self.spec.allow_options();
         self
     }
 
@@ -230,10 +224,10 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
-        let name = self.field.name();
-        let value = option_value::<V>(value, self.multiple)
+        let name = self.spec.field.name();
+        let value = option_value::<V>(value, self.spec.multiple)
             .unwrap_or_else(|| panic!("the default of the `{name}` toggle buttons isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -247,8 +241,9 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
         U: Send + Sync + 'static,
         O: Serialize,
     {
-        let multiple = self.multiple;
-        self.field
+        let multiple = self.spec.multiple;
+        self.spec
+            .field
             .set_default_with(default, move |value| option_value::<V>(value, multiple));
         self
     }
@@ -273,8 +268,8 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     #[track_caller]
     pub fn colors<O: Serialize>(mut self, colors: impl IntoIterator<Item = (O, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.option_value(value, "color");
-            self.colors.insert(value, color);
+            let value = self.spec.option_value(value, "color");
+            self.spec.colors.insert(value, color);
         }
         self
     }
@@ -288,52 +283,54 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     #[track_caller]
     pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
         for (value, icon) in icons {
-            let value = self.option_value(value, "icon");
-            self.icons.insert(value, icon);
+            let value = self.spec.option_value(value, "icon");
+            self.spec.icons.insert(value, icon);
         }
         self
     }
 
     /// Joins the buttons into one control, rather than spacing them apart.
     pub fn grouped(mut self) -> Self {
-        self.grouped = true;
+        self.spec.grouped = true;
         self
     }
 
     /// Lays the buttons out in `columns` columns, as `columns(3)`, of which the container shows as
     /// many as keep 14rem each, or `Responsive::new(1).from(ContainerSize::Md, 4)`, rather than in a row that wraps.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Fills the columns in `direction`: across, row by row, by default, or down with
     /// `GridDirection::Column`.
     pub fn grid_direction(mut self, direction: GridDirection) -> Self {
-        self.grid_direction = Some(direction);
+        self.spec.grid_direction = Some(direction);
         self
     }
 
     /// Shows the buttons of the options whose value `disabled` holds for, given as text, but lets no
     /// one press them, which the server refuses too.
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.disabled = Some(Arc::new(disabled));
-        self.allow_options();
+        self.spec.disabled = Some(Arc::new(disabled));
+        self.spec.allow_options();
         self
     }
 
     /// Sizes the buttons, `ActionSize::Medium` by default, as a form's other controls are.
     pub fn size(mut self, size: ActionSize) -> Self {
-        self.size = Some(size);
+        self.spec.size = Some(size);
         self
     }
 
     /// Stretches the buttons to fill the field's width.
     pub fn full_width(mut self) -> Self {
-        self.full_width = true;
+        self.spec.full_width = true;
         self
     }
+}
 
+impl ToggleButtonsSpec {
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -387,7 +384,7 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     }
 }
 
-field!(ToggleButtons<V, Tip>);
+field!(ToggleButtons<V, Tip>, ToggleButtonsSpec);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
@@ -411,7 +408,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn status() -> ToggleButtons<Post, String> {
@@ -428,7 +425,7 @@ mod tests {
     }
 
     fn schema<V: 'static>(buttons: ToggleButtons<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&buttons)).unwrap()
+        serde_json::to_value(buttons.spec.to_schema()).unwrap()
     }
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -444,7 +441,7 @@ mod tests {
         let name = form.fields().next().unwrap().name();
         let input = Map::from_iter([(name.to_owned(), value)]);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-        match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
+        match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
             Ok(_) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
@@ -521,16 +518,18 @@ mod tests {
 
     #[test]
     fn buttons_are_laid_out_sized_and_explained() {
-        let status = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &status()
+        let status = serde_json::to_value(
+            status()
                 .icons([("published", Icon::Check)])
                 .tooltips([("draft", "Not live yet"), ("published", "On the website")])
                 .hidden_button_labels()
                 .columns(2)
                 .grid_direction(GridDirection::Column)
                 .size(ActionSize::Small)
-                .full_width(),
-        ))
+                .full_width()
+                .spec
+                .to_schema(),
+        )
         .unwrap();
         assert_eq!(
             (&status["tooltips"], &status["hiddenButtonLabels"]),

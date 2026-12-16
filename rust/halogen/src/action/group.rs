@@ -88,6 +88,7 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_url`](super::Actions::add_url) does.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
+        let action = action.into_spec();
         assert_new(
             "action",
             self.actions().into_iter().map(RecordAction::id),

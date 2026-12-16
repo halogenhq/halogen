@@ -1,4 +1,4 @@
-use std::any::{Any, TypeId};
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -27,7 +27,7 @@ use crate::dev_mcp::ResourceDeclaration;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FileRules};
+use crate::form::{Field, FieldAccess, FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
@@ -336,8 +336,8 @@ pub trait ResourceSchema<U>: Send + Sync {
     }
 
     /// What `user` may do with the fields of the form: without those that `visible_for` hides from
-    /// them, and with those that `editable_for` keeps them from changing read-only (see
-    /// [`Form::access`](crate::form::Form::access)). A request asks the policies once.
+    /// them, and with those that `editable_for` keeps them from changing read-only. A request asks the
+    /// policies once.
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
 
     /// What `user` may do with the fields of the create page's form, as
@@ -361,16 +361,15 @@ pub trait ResourceSchema<U>: Send + Sync {
     fn create_option_form_for<'a>(
         &'a self,
         user: &'a U,
-        form: &'a (dyn Any + Send + Sync),
+        form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
         let _ = (user, form);
         Box::pin(async { Err(laravel::abort_with(500, "the resource saves no form but its own")) })
     }
 
-    /// What keeps the resource from saving `form` as a create option form: a form of another model,
-    /// a field that the resource's own form hasn't, or a column that a create needs and that the
-    /// form leaves out.
-    fn create_option_form_problems(&self, form: &(dyn Any + Send + Sync)) -> Vec<String> {
+    /// What keeps the resource from saving `form` as a create option form: a field that the
+    /// resource's own form hasn't, or a column that a create needs and that the form leaves out.
+    fn create_option_form_problems(&self, form: &FormSpec) -> Vec<String> {
         let _ = form;
         vec!["the resource saves no form but its own".to_owned()]
     }
@@ -489,7 +488,7 @@ pub trait ResourceReads<U>: Send + Sync {
 
     /// The summaries of the table's columns over every record that the query's search, filters and tab match,
     /// for `user` or a guest, in one query: `None` when no column that they see summarizes its values, with
-    /// `withheld` left out as [`Table::withholding`](crate::table::Table::withholding) leaves them.
+    /// the columns of `withheld`, and their searches, left out.
     fn summaries<'a>(
         &'a self,
         user: Option<&'a U>,
@@ -671,7 +670,7 @@ pub trait ResourceWrites<U>: Send + Sync {
     fn store_with_form<'a>(
         &'a self,
         user: &'a U,
-        form: &'a (dyn Any + Send + Sync),
+        form: &'a FormSpec,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, SavedRecord> {

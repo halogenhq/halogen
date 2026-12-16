@@ -12,7 +12,7 @@ use crate::form::{FieldAccess, FormDefaults};
 use crate::hash::content_hash;
 use crate::panel::AnyPanel;
 use crate::schema;
-use crate::table::{Table, TableAccess};
+use crate::table::{TableAccess, TableSpec};
 use crate::{PanelUser, Resource, i18n, tenancy};
 
 /// Tells a form or a table apart from every other that the process builds, for what a request keeps of it.
@@ -68,13 +68,13 @@ impl Asker {
 
 /// A resource's table as one user, or a guest, sees it, and the access that says so.
 #[derive(Debug)]
-pub struct UserTable<M> {
-    table: Table<M>,
+pub struct UserTable {
+    table: TableSpec,
     access: TableAccess,
 }
 
-impl<M: 'static> UserTable<M> {
-    pub(crate) fn new(declared: &Table<M>, access: TableAccess) -> Self {
+impl UserTable {
+    pub(crate) fn new(declared: &TableSpec, access: TableAccess) -> Self {
         Self {
             table: declared.for_access(&access),
             access,
@@ -86,8 +86,8 @@ impl<M: 'static> UserTable<M> {
         &self.access
     }
 
-    /// The table without the columns `withheld` besides (see [`Table::withholding`]).
-    pub fn without(&self, withheld: &[&'static str]) -> Cow<'_, Table<M>> {
+    /// The table without the columns `withheld` besides (see [`TableSpec::withholding`]).
+    pub fn without(&self, withheld: &[&'static str]) -> Cow<'_, TableSpec> {
         if withheld.is_empty() {
             Cow::Borrowed(&self.table)
         } else {
@@ -96,10 +96,10 @@ impl<M: 'static> UserTable<M> {
     }
 }
 
-impl<M> Deref for UserTable<M> {
-    type Target = Table<M>;
+impl Deref for UserTable {
+    type Target = TableSpec;
 
-    fn deref(&self) -> &Table<M> {
+    fn deref(&self) -> &TableSpec {
         &self.table
     }
 }

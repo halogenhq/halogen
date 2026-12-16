@@ -119,7 +119,7 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
         /// resources in `related`.
         async fn load_entry_relations(
             model: &mut ResourceModel,
-            infolist: &::halogen::entries::Infolist<ResourceModel>,
+            infolist: &::halogen::macro_support::InfolistSpec,
             section: ::core::option::Option<&str>,
             user: ::core::option::Option<&#user>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],

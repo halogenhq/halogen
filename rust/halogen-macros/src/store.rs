@@ -35,13 +35,20 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
             None => Ok(None),
         }
     };
-    let form = built("form", quote!(::halogen::form::Form), true)?.expect("`form` is required");
-    let table = built("table", quote!(::halogen::table::Table), true)?.expect("`table` is required");
+    let form = built("form", quote!(::halogen::form::Form), true)?
+        .map(|form| quote!(::halogen::macro_support::FormSpec::from(#form)))
+        .expect("`form` is required");
+    let table = built("table", quote!(::halogen::table::Table), true)?
+        .map(|table| quote!(::halogen::macro_support::TableSpec::from(#table)))
+        .expect("`table` is required");
     let optional = |value: Option<TokenStream>| match value {
         Some(value) => quote!(::core::option::Option::Some(#value)),
         None => quote!(::core::option::Option::None),
     };
-    let infolist = optional(built("infolist", quote!(::halogen::entries::Infolist), false)?);
+    let infolist = optional(
+        built("infolist", quote!(::halogen::entries::Infolist), false)?
+            .map(|infolist| quote!(::halogen::macro_support::InfolistSpec::from(#infolist))),
+    );
     let record_actions = optional(built("record_actions", quote!(::halogen::action::Actions), false)?);
     let toolbar_actions = optional(built("toolbar_actions", quote!(::halogen::action::BulkActions), false)?);
     let edit_header_actions = optional(built("edit_header_actions", quote!(::halogen::action::Actions), false)?);

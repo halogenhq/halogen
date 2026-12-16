@@ -84,7 +84,7 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
         }
 
         async fn validate(
-            form: &::halogen::form::Form<ResourceModel>,
+            form: &::halogen::macro_support::FormSpec,
             operation: ::halogen::form::Operation,
             user: &#user,
             record: ::core::option::Option<&ResourceModel>,

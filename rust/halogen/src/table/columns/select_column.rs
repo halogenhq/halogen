@@ -4,16 +4,16 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{DisabledFn, editable, editable_cell_state};
+use super::{editable, editable_cell_state};
 use crate::PanelUser;
 use crate::form::{FormValue, OPTIONS_LIMIT};
 use crate::i18n::Label;
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
-use crate::resource::RecordOptions;
+use crate::resource::{ErasedRecord, RecordFn, RecordOptions};
 use crate::schema::{self, CELL_STATES, Relationship, SelectOption};
 use crate::table::option_text;
-use crate::table::{Column, Table, TableColumn, column};
+use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column};
 
 /// A select in each row that writes the record's column as an option is chosen, through the
 /// resource's form field of the same name: `PATCH {panel}/{resource}/{key}/columns/{name}` allows
@@ -26,13 +26,17 @@ use crate::table::{Column, Table, TableColumn, column};
 /// SelectColumn::relationship(Post::category_id, Category::name).searchable_options()
 /// ```
 pub struct SelectColumn<M, V> {
+    spec: SelectColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct SelectColumnSpec {
     column: Column,
     builtin: schema::SelectColumn,
     placeholder: Option<Label>,
     relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
-    disabled: Option<DisabledFn<M>>,
-    model: PhantomData<fn() -> (M, V)>,
+    disabled: Option<RecordFn<bool>>,
 }
 
 impl<M, V> std::fmt::Debug for SelectColumn<M, V> {
@@ -50,15 +54,17 @@ impl<M, V: FormValue> SelectColumn<M, V> {
         let mut header = Column::new(column.name());
         header.set_editable();
         Self {
-            column: header,
-            builtin: schema::SelectColumn {
-                nullable: V::NULLABLE,
-                ..schema::SelectColumn::default()
+            spec: SelectColumnSpec {
+                column: header,
+                builtin: schema::SelectColumn {
+                    nullable: V::NULLABLE,
+                    ..schema::SelectColumn::default()
+                },
+                placeholder: None,
+                relationship: None,
+                disabled_options: None,
+                disabled: None,
             },
-            placeholder: None,
-            relationship: None,
-            disabled_options: None,
-            disabled: None,
             model: PhantomData,
         }
     }
@@ -72,7 +78,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
     /// When a value isn't one the column takes, or repeats another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.column.name();
+        let name = self.spec.column.name();
         let mut choices: Vec<SelectOption> = Vec::new();
         for (value, label) in options {
             let value = match serde_json::to_value(value) {
@@ -90,7 +96,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
             );
             choices.push(SelectOption::new(value, label));
         }
-        self.builtin.options = choices;
+        self.spec.builtin.options = choices;
         self
     }
 
@@ -126,11 +132,11 @@ impl<M, V: FormValue> SelectColumn<M, V> {
         V: KeyOf<R::Key>,
     {
         let mut select = Self::new(key);
-        select.builtin.relationship = Some(Relationship {
+        select.spec.builtin.relationship = Some(Relationship {
             title_attribute: title.name().into(),
             ..Relationship::default()
         });
-        select.relationship = Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
+        select.spec.relationship = Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
         select
     }
 }
@@ -138,7 +144,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
 impl<M, V> SelectColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -147,7 +153,7 @@ impl<M, V> SelectColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
@@ -163,29 +169,29 @@ impl<M, V> SelectColumn<M, V> {
     #[track_caller]
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         assert!(
-            self.relationship.is_none(),
+            self.spec.relationship.is_none(),
             "the `{}` select column chooses related records, so it can't disable some",
-            self.column.name()
+            self.spec.column.name()
         );
-        self.disabled_options = Some(Box::new(disabled));
+        self.spec.disabled_options = Some(Box::new(disabled));
         self
     }
 
     /// Lets the user filter the options by typing, for a long list.
     pub fn searchable_options(mut self) -> Self {
-        self.builtin.searchable_options = true;
+        self.spec.builtin.searchable_options = true;
         self
     }
 
     /// Shows `placeholder` while nothing is chosen, rather than the catalog's.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
-        self.placeholder = Some(placeholder.into());
+        self.spec.placeholder = Some(placeholder.into());
         self
     }
 
     /// Keeps the user from going back to no choice once one is made, even on a nullable column.
     pub fn without_selectable_placeholder(mut self) -> Self {
-        self.builtin.without_selectable_placeholder = true;
+        self.spec.builtin.without_selectable_placeholder = true;
         self
     }
 }
@@ -193,7 +199,7 @@ impl<M, V> SelectColumn<M, V> {
 column!(SelectColumn<V>);
 editable!(SelectColumn);
 
-impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
+impl ColumnSpec for SelectColumnSpec {
     fn to_schema(&self) -> schema::Column {
         let disabled_options = match &self.disabled_options {
             Some(disabled) => self
@@ -222,7 +228,7 @@ impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
     }
 
@@ -231,13 +237,19 @@ impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
     }
 }
 
+impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// Labels the cells of `table`'s relationship select columns in `records`, the list's paginator:
 /// each cell's state takes the title of the related record that its value keys, as `user` may see
 /// it through the related model's resource in the panel, which one `in (..)` query reads for the
 /// whole page. A guest, a user whom the related resource doesn't allow to `view_any` and a value
 /// whose record isn't among the options get no label, and the cell shows the value.
-pub async fn label_related_cells<M: 'static, U: PanelUser>(
-    table: &Table<M>,
+pub async fn label_related_cells<U: PanelUser>(
+    table: &TableSpec,
     user: Option<&U>,
     records: &mut Value,
 ) -> laravel::Result<()> {
@@ -316,7 +328,7 @@ mod tests {
     }
 
     fn schema<V: 'static>(column: SelectColumn<Post, V>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -325,7 +337,7 @@ mod tests {
             .enum_options()
             .disabled_options_with(|value| value == "published")
             .searchable_options();
-        assert!(stage.column().is_editable());
+        assert!(stage.spec.column().is_editable());
         let stage = schema(stage);
         assert_eq!(stage["component"], json!("SelectColumn"));
         assert_eq!(
@@ -352,8 +364,8 @@ mod tests {
     #[test]
     fn a_relationship_offers_the_related_records_by_their_title() {
         let author = SelectColumn::relationship(Post::ID, User::NAME).searchable_options();
-        assert!(author.column().is_editable());
-        let options = author.relationship().expect("the related records");
+        assert!(author.spec.column().is_editable());
+        let options = author.spec.relationship().expect("the related records");
         assert_eq!(options.title(), "name");
         assert_eq!(options.limit(), OPTIONS_LIMIT);
         assert_eq!(options.model(), Some(std::any::TypeId::of::<User>()));
@@ -361,7 +373,7 @@ mod tests {
         assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
         assert_eq!(author["searchableOptions"], json!(true));
         assert!(author.get("options").is_none());
-        assert!(SelectColumn::new(Stage).enum_options().relationship().is_none());
+        assert!(SelectColumn::new(Stage).enum_options().spec.relationship().is_none());
     }
 
     #[test]

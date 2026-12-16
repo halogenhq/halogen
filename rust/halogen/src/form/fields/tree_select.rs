@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::select::Select;
 use crate::Resource;
 use crate::form::{Field, FormValue, field};
-use crate::model_column::{HasKey, HasQuery, KeyOf, ModelColumn, Searchable};
+use crate::model_column::{HasKey, HasQuery, KeyOf, Marker, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema;
 
@@ -22,17 +22,20 @@ const TREE_OPTIONS_LIMIT: u64 = 1000;
 /// Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record()
 /// ```
 pub struct TreeSelect<M, V, R> {
+    pub(super) spec: TreeSelectSpec,
+    model: Marker<(M, V, R)>,
+}
+
+pub(super) struct TreeSelectSpec {
     pub(super) field: Field,
     expanded: bool,
-    model: PhantomData<fn() -> (M, V)>,
-    related: PhantomData<fn() -> R>,
 }
 
 impl<M, V, R> std::fmt::Debug for TreeSelect<M, V, R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TreeSelect")
-            .field("expanded", &self.expanded)
+            .field("expanded", &self.spec.expanded)
             .finish_non_exhaustive()
     }
 }
@@ -65,10 +68,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         options.set_parent(parent.name());
         field.set_relationship(options);
         TreeSelect {
-            field,
-            expanded: false,
+            spec: TreeSelectSpec { field, expanded: false },
             model: PhantomData,
-            related: PhantomData,
         }
     }
 }
@@ -76,10 +77,36 @@ impl<M, V: FormValue, R> Select<M, V, R> {
 impl<M, V, R> TreeSelect<M, V, R> {
     /// Starts with every branch expanded, rather than only those above the chosen record.
     pub fn expanded(mut self) -> Self {
-        self.expanded = true;
+        self.spec.expanded = true;
         self
     }
+}
 
+impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
+    /// Narrows the records that the tree offers, and that a write may choose, as
+    /// [`Select::query_with`] does.
+    pub fn query_with<U, F>(mut self, modify: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
+    {
+        self.spec.options_mut().set_modify_query(modify);
+        self
+    }
+}
+
+impl<M: HasQuery, V> TreeSelect<M, V, M> {
+    /// Leaves the record being edited out of a tree of the form's own model, such as a category's
+    /// parent, with the records under it, so that no record nests under itself, and keeps a write
+    /// from choosing any of them. The write checks the chosen record's ancestry on the server, in
+    /// the save's transaction, which a resource with a tree always runs its updates in.
+    pub fn ignore_record(mut self) -> Self {
+        self.spec.options_mut().set_ignore_record();
+        self
+    }
+}
+
+impl TreeSelectSpec {
     fn options_mut(&mut self) -> &mut RecordOptions {
         self.field
             .relationship_mut()
@@ -104,31 +131,7 @@ impl<M, V, R> TreeSelect<M, V, R> {
     }
 }
 
-impl<M, V, R: HasQuery> TreeSelect<M, V, R> {
-    /// Narrows the records that the tree offers, and that a write may choose, as
-    /// [`Select::query_with`] does.
-    pub fn query_with<U, F>(mut self, modify: F) -> Self
-    where
-        U: Send + Sync + 'static,
-        F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
-    {
-        self.options_mut().set_modify_query(modify);
-        self
-    }
-}
-
-impl<M: HasQuery, V> TreeSelect<M, V, M> {
-    /// Leaves the record being edited out of a tree of the form's own model, such as a category's
-    /// parent, with the records under it, so that no record nests under itself, and keeps a write
-    /// from choosing any of them. The write checks the chosen record's ancestry on the server, in
-    /// the save's transaction, which a resource with a tree always runs its updates in.
-    pub fn ignore_record(mut self) -> Self {
-        self.options_mut().set_ignore_record();
-        self
-    }
-}
-
-field!(TreeSelect<V, R>);
+field!(TreeSelect<V, R>, TreeSelectSpec);
 
 // Locks each record of the walk, so that a save that reparents one of them waits for this write or fails, and two saves
 // can't close a loop between them.
@@ -159,20 +162,20 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::FormComponentSpec;
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn a_tree_reads_its_records_with_their_parents() {
         let tree = Select::tree(Post::ID, Post::TITLE, Post::ID).ignore_record().expanded();
-        let schema: Value = serde_json::to_value(FormComponent::<Post>::to_schema(&tree)).unwrap();
+        let schema: Value = serde_json::to_value(tree.spec.to_schema()).unwrap();
         assert_eq!(schema["component"], "TreeSelect");
         assert_eq!(
             schema["relationship"],
             json!({ "titleAttribute": "title", "preload": true, "ignoreRecord": true })
         );
         assert_eq!(schema["expanded"], true);
-        let options = tree.field.relationship().unwrap();
+        let options = tree.spec.field.relationship().unwrap();
         assert_eq!(options.limit(), TREE_OPTIONS_LIMIT);
     }
 }

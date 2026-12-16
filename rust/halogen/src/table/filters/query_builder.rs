@@ -11,7 +11,7 @@ use crate::form::{FormValue, relation_name};
 use crate::i18n::Label;
 use crate::model_column::{Boolean, DateTime as DateTimeValue, HasRelation, ModelColumn, Numeric, Searchable, Text};
 use crate::schema::{self, QueryConstraintKind, QueryOperator, SelectOption};
-use crate::table::{Constraint, Filter, FilterValue, MAX_SEARCH_LENGTH, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterSpec, FilterValue, MAX_SEARCH_LENGTH, TableFilter, filter};
 
 /// The most rules that a query builder takes by default, Filament's limit, counting each
 /// constraint's rule but not the "or" blocks.
@@ -47,19 +47,24 @@ const INVERSE: &str = ".inverse";
 /// operator can't read, more than [`MAX_RULES`] rules or nests deeper than [`MAX_DEPTH`], is
 /// rejected as a whole: the list isn't filtered by it.
 pub struct QueryBuilder<M> {
+    spec: QueryBuilderSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+#[derive(Clone)]
+struct QueryBuilderSpec {
     filter: Filter,
-    constraints: Vec<Arc<dyn BuilderConstraint<M>>>,
+    constraints: Vec<Arc<dyn ConstraintSpec>>,
     max_rules: u32,
     max_depth: u32,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for QueryBuilder<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("QueryBuilder")
-            .field("max_rules", &self.max_rules)
-            .field("max_depth", &self.max_depth)
+            .field("max_rules", &self.spec.max_rules)
+            .field("max_depth", &self.spec.max_depth)
             .finish_non_exhaustive()
     }
 }
@@ -68,10 +73,12 @@ impl<M: 'static> QueryBuilder<M> {
     /// A query builder without constraints, which reads `filter[builder]`.
     pub fn new() -> Self {
         Self {
-            filter: Filter::columns("builder"),
-            constraints: Vec::new(),
-            max_rules: MAX_RULES,
-            max_depth: MAX_DEPTH,
+            spec: QueryBuilderSpec {
+                filter: Filter::columns("builder"),
+                constraints: Vec::new(),
+                max_rules: MAX_RULES,
+                max_depth: MAX_DEPTH,
+            },
             model: PhantomData,
         }
     }
@@ -87,11 +94,11 @@ impl<M: 'static> QueryBuilder<M> {
         for constraint in constraints.into_constraints() {
             let name = constraint.name();
             assert!(
-                self.constraints.iter().all(|other| other.name() != name),
+                self.spec.constraints.iter().all(|other| other.name() != name),
                 "QueryBuilder `{}` has two constraints named `{name}`",
-                self.filter.name()
+                self.spec.filter.name()
             );
-            self.constraints.push(Arc::from(constraint));
+            self.spec.constraints.push(Arc::from(constraint));
         }
         self
     }
@@ -107,7 +114,7 @@ impl<M: 'static> QueryBuilder<M> {
             (1..=MAX_RULES).contains(&rules),
             "a query builder takes from 1 to {MAX_RULES} rules"
         );
-        self.max_rules = rules;
+        self.spec.max_rules = rules;
         self
     }
 
@@ -123,10 +130,12 @@ impl<M: 'static> QueryBuilder<M> {
             (1..=MAX_DEPTH).contains(&depth),
             "a query builder nests from 1 to {MAX_DEPTH} levels"
         );
-        self.max_depth = depth;
+        self.spec.max_depth = depth;
         self
     }
+}
 
+impl QueryBuilderSpec {
     fn props(&self) -> schema::QueryBuilderProps {
         schema::QueryBuilderProps {
             constraints: self
@@ -201,10 +210,7 @@ fn inverted(constraint: Constraint) -> Constraint {
 impl<M> Clone for QueryBuilder<M> {
     fn clone(&self) -> Self {
         Self {
-            filter: self.filter.clone(),
-            constraints: self.constraints.clone(),
-            max_rules: self.max_rules,
-            max_depth: self.max_depth,
+            spec: self.spec.clone(),
             model: PhantomData,
         }
     }
@@ -218,7 +224,7 @@ impl<M: 'static> Default for QueryBuilder<M> {
 
 filter!(QueryBuilder);
 
-impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
+impl FilterSpec for QueryBuilderSpec {
     fn to_schema(&self) -> schema::Filter {
         schema::QueryBuilder {
             filter: self.filter.base(),
@@ -243,15 +249,21 @@ impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
         (!constraints.is_empty()).then_some(Constraint::All(constraints))
     }
 
-    fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+    fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn FilterSpec>> {
         self.constraints
             .iter()
             .any(|constraint| withheld(constraint.name()))
             .then(|| {
                 let mut builder = self.clone();
                 builder.constraints.retain(|constraint| !withheld(constraint.name()));
-                Arc::new(builder) as Arc<dyn TableFilter<M>>
+                Arc::new(builder) as Arc<dyn FilterSpec>
             })
+    }
+}
+
+impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
     }
 }
 
@@ -262,6 +274,12 @@ impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
     note = "a query builder's constraints take its table's model's columns, as in `TextConstraint::new(Post::title)` in a `Table<Post>`"
 )]
 pub trait BuilderConstraint<M>: Send + Sync + 'static {
+    /// The constraint without its model, as the panel reads it.
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec>;
+}
+
+/// What the panel reads of a query builder's constraint.
+pub trait ConstraintSpec: Send + Sync + 'static {
     /// The constraint's name in a rule's `constraint`.
     fn name(&self) -> &'static str;
 
@@ -334,14 +352,14 @@ impl Base {
     }
 }
 
-// The type must be `$ty<M>` with a `base: Base` member.
+// The type must be `$ty<M>` whose `spec` has a `base: Base` member.
 macro_rules! constraint {
     ($ty:ident, $operator:ty) => {
         impl<M> $ty<M> {
             /// Sets what the builder calls the constraint, as words or a key of the application's
             /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<Label>) -> Self {
-                self.base.label = Some(label.into());
+                self.spec.base.label = Some(label.into());
                 self
             }
 
@@ -353,7 +371,8 @@ macro_rules! constraint {
             /// that holds no null.
             #[track_caller]
             pub fn operators(mut self, operators: impl IntoIterator<Item = $operator>) -> Self {
-                self.base
+                self.spec
+                    .base
                     .restrict(stringify!($ty), operators.into_iter().map(QueryOperator::from));
                 self
             }
@@ -436,8 +455,12 @@ fn text(value: Option<&FilterValue>) -> Option<String> {
 /// Text constraints on a `String` or `Option<String>` column: contains, starts with, ends with and
 /// equals, ignoring case as the database's `like` does, and on a nullable column, is filled.
 pub struct TextConstraint<M> {
-    base: Base,
+    spec: TextConstraintSpec,
     model: PhantomData<fn() -> M>,
+}
+
+struct TextConstraintSpec {
+    base: Base,
 }
 
 impl<M> std::fmt::Debug for TextConstraint<M> {
@@ -463,7 +486,7 @@ impl<M> TextConstraint<M> {
             base.nullable();
         }
         Self {
-            base,
+            spec: TextConstraintSpec { base },
             model: PhantomData,
         }
     }
@@ -471,7 +494,7 @@ impl<M> TextConstraint<M> {
 
 constraint!(TextConstraint, TextOperator);
 
-impl<M: 'static> BuilderConstraint<M> for TextConstraint<M> {
+impl ConstraintSpec for TextConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -497,11 +520,21 @@ impl<M: 'static> BuilderConstraint<M> for TextConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for TextConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// Number constraints on an integer, float or `Decimal` column: at least, at most and equals, and
 /// once [`nullable`](Self::nullable), is filled.
 pub struct NumberConstraint<M> {
-    base: Base,
+    spec: NumberConstraintSpec,
     model: PhantomData<fn() -> M>,
+}
+
+struct NumberConstraintSpec {
+    base: Base,
 }
 
 impl<M> std::fmt::Debug for NumberConstraint<M> {
@@ -519,14 +552,16 @@ impl<M> NumberConstraint<M> {
     {
         use QueryOperator::{Equals, IsMax, IsMin};
         Self {
-            base: Base::new(column.name(), QueryConstraintKind::Number, &[IsMin, IsMax, Equals]),
+            spec: NumberConstraintSpec {
+                base: Base::new(column.name(), QueryConstraintKind::Number, &[IsMin, IsMax, Equals]),
+            },
             model: PhantomData,
         }
     }
 
     /// Offers `IsFilled`, for a column that takes null.
     pub fn nullable(mut self) -> Self {
-        self.base.nullable();
+        self.spec.base.nullable();
         self
     }
 }
@@ -547,7 +582,7 @@ fn number(value: Option<&FilterValue>) -> Option<Value> {
     })
 }
 
-impl<M: 'static> BuilderConstraint<M> for NumberConstraint<M> {
+impl ConstraintSpec for NumberConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -572,12 +607,22 @@ impl<M: 'static> BuilderConstraint<M> for NumberConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for NumberConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// Date constraints on a timestamp, date, or date and time column, by days: after, before, on a
 /// day, in a month and in a year, and on a nullable column, is filled.
 pub struct DateConstraint<M> {
+    spec: DateConstraintSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct DateConstraintSpec {
     base: Base,
     moments: Moments,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for DateConstraint<M> {
@@ -603,12 +648,16 @@ impl<M> DateConstraint<M> {
             base.nullable();
         }
         Self {
-            base,
-            moments: Moments::of::<C::Value>(),
+            spec: DateConstraintSpec {
+                base,
+                moments: Moments::of::<C::Value>(),
+            },
             model: PhantomData,
         }
     }
+}
 
+impl DateConstraintSpec {
     fn days(&self, from: Date, until: Date) -> Option<Constraint> {
         Some(Constraint::Between(
             self.base.column,
@@ -624,7 +673,7 @@ fn day(value: Option<&FilterValue>) -> Option<Date> {
     value?.as_str()?.trim().parse().ok()
 }
 
-impl<M: 'static> BuilderConstraint<M> for DateConstraint<M> {
+impl ConstraintSpec for DateConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -661,10 +710,20 @@ impl<M: 'static> BuilderConstraint<M> for DateConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for DateConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// A constraint on a `bool` column, which is true, or with its inverse, false.
 pub struct BooleanConstraint<M> {
-    base: Base,
+    spec: BooleanConstraintSpec,
     model: PhantomData<fn() -> M>,
+}
+
+struct BooleanConstraintSpec {
+    base: Base,
 }
 
 impl<M> std::fmt::Debug for BooleanConstraint<M> {
@@ -681,7 +740,9 @@ impl<M> BooleanConstraint<M> {
         C::Value: Boolean,
     {
         Self {
-            base: Base::new(column.name(), QueryConstraintKind::Boolean, &[QueryOperator::IsTrue]),
+            spec: BooleanConstraintSpec {
+                base: Base::new(column.name(), QueryConstraintKind::Boolean, &[QueryOperator::IsTrue]),
+            },
             model: PhantomData,
         }
     }
@@ -689,12 +750,12 @@ impl<M> BooleanConstraint<M> {
     /// Sets what the builder calls the constraint, as words or a key of the application's
     /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Published".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.base.label = Some(label.into());
+        self.spec.base.label = Some(label.into());
         self
     }
 }
 
-impl<M: 'static> BuilderConstraint<M> for BooleanConstraint<M> {
+impl ConstraintSpec for BooleanConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -712,14 +773,24 @@ impl<M: 'static> BuilderConstraint<M> for BooleanConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for BooleanConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// A constraint that the column holds one of the rule's choices, on the columns that a
 /// [`SelectFilter`](crate::table::SelectFilter) takes, and once [`nullable`](Self::nullable), that
 /// it holds any.
 pub struct SelectConstraint<M> {
+    spec: SelectConstraintSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct SelectConstraintSpec {
     base: Base,
     decode: fn(&str) -> Option<Value>,
     options: Vec<SelectOption>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for SelectConstraint<M> {
@@ -737,9 +808,11 @@ impl<M> SelectConstraint<M> {
         <C::Value as FormValue>::Input: Serialize,
     {
         Self {
-            base: Base::new(column.name(), QueryConstraintKind::Select, &[QueryOperator::Is]),
-            decode: decode::<C::Value>,
-            options: Vec::new(),
+            spec: SelectConstraintSpec {
+                base: Base::new(column.name(), QueryConstraintKind::Select, &[QueryOperator::Is]),
+                decode: decode::<C::Value>,
+                options: Vec::new(),
+            },
             model: PhantomData,
         }
     }
@@ -752,13 +825,18 @@ impl<M> SelectConstraint<M> {
     /// When a value isn't text, a number or a boolean.
     #[track_caller]
     pub fn options<V: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (V, L)>) -> Self {
-        self.options = options
+        self.spec.options = options
             .into_iter()
             .map(|(value, label)| {
                 let value = serde_json::to_value(value)
                     .ok()
                     .and_then(|value| option_text(&value))
-                    .unwrap_or_else(|| panic!("SelectConstraint `{}`'s options are text or numbers", self.base.column));
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "SelectConstraint `{}`'s options are text or numbers",
+                            self.spec.base.column
+                        )
+                    });
                 SelectOption {
                     value,
                     label: label.into(),
@@ -772,18 +850,18 @@ impl<M> SelectConstraint<M> {
     /// Sets what the builder calls the constraint, as words or a key of the application's
     /// [`Catalog`](crate::i18n::Catalog). It defaults to the column's name, as in "Status".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.base.label = Some(label.into());
+        self.spec.base.label = Some(label.into());
         self
     }
 
     /// Offers `IsFilled`, for a column that takes null.
     pub fn nullable(mut self) -> Self {
-        self.base.nullable();
+        self.spec.base.nullable();
         self
     }
 }
 
-impl<M: 'static> BuilderConstraint<M> for SelectConstraint<M> {
+impl ConstraintSpec for SelectConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -821,11 +899,21 @@ impl<M: 'static> BuilderConstraint<M> for SelectConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for SelectConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// A constraint on a relation of the table's model, such as `Post::comments`, which relates a
 /// record, or with its inverse, none.
 pub struct RelationshipConstraint<M> {
-    base: Base,
+    spec: RelationshipConstraintSpec,
     model: PhantomData<fn() -> M>,
+}
+
+struct RelationshipConstraintSpec {
+    base: Base,
 }
 
 impl<M> std::fmt::Debug for RelationshipConstraint<M> {
@@ -843,11 +931,13 @@ impl<M> RelationshipConstraint<M> {
         M: HasRelation<R>,
     {
         Self {
-            base: Base::new(
-                relation_name::<R>(),
-                QueryConstraintKind::Relationship,
-                &[QueryOperator::IsFilled],
-            ),
+            spec: RelationshipConstraintSpec {
+                base: Base::new(
+                    relation_name::<R>(),
+                    QueryConstraintKind::Relationship,
+                    &[QueryOperator::IsFilled],
+                ),
+            },
             model: PhantomData,
         }
     }
@@ -855,12 +945,12 @@ impl<M> RelationshipConstraint<M> {
     /// Sets what the builder calls the constraint, as words or a key of the application's
     /// [`Catalog`](crate::i18n::Catalog). It defaults to the relation's name, as in "Comments".
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.base.label = Some(label.into());
+        self.spec.base.label = Some(label.into());
         self
     }
 }
 
-impl<M: 'static> BuilderConstraint<M> for RelationshipConstraint<M> {
+impl ConstraintSpec for RelationshipConstraintSpec {
     fn name(&self) -> &'static str {
         self.base.column
     }
@@ -879,6 +969,12 @@ impl<M: 'static> BuilderConstraint<M> for RelationshipConstraint<M> {
     }
 }
 
+impl<M: 'static> BuilderConstraint<M> for RelationshipConstraint<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ConstraintSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// Constraints that [`QueryBuilder::constraints`] accepts: a tuple of up to 16 constraints, or an
 /// array or `Vec` of one constraint type.
 #[diagnostic::on_unimplemented(
@@ -888,20 +984,20 @@ impl<M: 'static> BuilderConstraint<M> for RelationshipConstraint<M> {
     note = "a tuple holds up to 16 constraints: call `.constraints(..)` again with the rest"
 )]
 pub trait IntoConstraints<M> {
-    /// The constraints, boxed.
-    fn into_constraints(self) -> Vec<Box<dyn BuilderConstraint<M>>>;
+    /// The constraints, without their model.
+    fn into_constraints(self) -> Vec<Box<dyn ConstraintSpec>>;
 }
 
 impl<M: 'static, C: BuilderConstraint<M>, const N: usize> IntoConstraints<M> for [C; N] {
-    fn into_constraints(self) -> Vec<Box<dyn BuilderConstraint<M>>> {
+    fn into_constraints(self) -> Vec<Box<dyn ConstraintSpec>> {
         Vec::from(self).into_constraints()
     }
 }
 
 impl<M: 'static, C: BuilderConstraint<M>> IntoConstraints<M> for Vec<C> {
-    fn into_constraints(self) -> Vec<Box<dyn BuilderConstraint<M>>> {
+    fn into_constraints(self) -> Vec<Box<dyn ConstraintSpec>> {
         self.into_iter()
-            .map(|constraint| Box::new(constraint) as Box<dyn BuilderConstraint<M>>)
+            .map(|constraint| Box::new(constraint).into_spec())
             .collect()
     }
 }
@@ -910,9 +1006,9 @@ macro_rules! tuple_constraints {
     ($($c:ident),+) => {
         impl<M: 'static, $($c: BuilderConstraint<M>),+> IntoConstraints<M> for ($($c,)+) {
             #[allow(non_snake_case)]
-            fn into_constraints(self) -> Vec<Box<dyn BuilderConstraint<M>>> {
+            fn into_constraints(self) -> Vec<Box<dyn ConstraintSpec>> {
                 let ($($c,)+) = self;
-                vec![$(Box::new($c) as Box<dyn BuilderConstraint<M>>),+]
+                vec![$(Box::new($c).into_spec()),+]
             }
         }
     };
@@ -976,7 +1072,7 @@ mod tests {
 
     #[test]
     fn the_schema_lists_the_constraints_and_their_operators() {
-        let schema = serde_json::to_value(builder().label("Segment").to_schema()).unwrap();
+        let schema = serde_json::to_value(builder().label("Segment").spec.to_schema()).unwrap();
         assert_eq!(schema["component"], json!("QueryBuilder"));
         assert_eq!(schema["name"], json!("builder"));
         assert_eq!((&schema["maxRules"], &schema["maxDepth"]), (&json!(100), &json!(5)));
@@ -1018,7 +1114,7 @@ mod tests {
              &filter[builder][2][or][1][1][constraint]=comments&filter[builder][2][or][1][1][operator]=is_filled.inverse",
         );
         assert_eq!(
-            builder().constraint(&value),
+            builder().spec.constraint(&value),
             Some(Constraint::All(vec![
                 Constraint::Not(Box::new(Constraint::Contains("title", "draft".into()))),
                 Constraint::Gte("views", json!(10)),
@@ -1036,7 +1132,7 @@ mod tests {
     #[test]
     fn each_operator_reads_its_value() {
         let one = |constraint: &str, operator: &str, value: &str| {
-            builder().constraint(&rules(&format!(
+            builder().spec.constraint(&rules(&format!(
                 "filter[builder][0][constraint]={constraint}&filter[builder][0][operator]={operator}&filter[builder][0][value]={value}"
             )))
         };
@@ -1068,7 +1164,7 @@ mod tests {
         );
         assert_eq!(one("expires_on", "is_month", "2026-13"), None);
         assert_eq!(
-            builder().constraint(&rules(
+            builder().spec.constraint(&rules(
                 "filter[builder][0][constraint]=id&filter[builder][0][operator]=is&filter[builder][0][value][]=1&filter[builder][0][value][]=2"
             )),
             only(Constraint::In("id", vec![json!(1), json!(2)]))
@@ -1080,7 +1176,7 @@ mod tests {
         let builder = QueryBuilder::<Post>::new()
             .constraints((SelectConstraint::new(Post::VIEWS).options([(1, "One"), (2, "Two")]),));
         let rule = |values: &str| {
-            builder.constraint(&rules(&format!(
+            builder.spec.constraint(&rules(&format!(
                 "filter[builder][0][constraint]=views&filter[builder][0][operator]=is{values}"
             )))
         };
@@ -1103,7 +1199,7 @@ mod tests {
             "filter[builder][0][constraint]=title&filter[builder][0][operator]=contains&filter[builder][0][value]=x&filter[builder][x][constraint]=title",
             "filter[builder]=x",
         ] {
-            assert_eq!(builder().constraint(&rules(query)), None, "{query}");
+            assert_eq!(builder().spec.constraint(&rules(query)), None, "{query}");
         }
     }
 
@@ -1113,18 +1209,18 @@ mod tests {
             format!("{prefix}[{index}][constraint]=published&{prefix}[{index}][operator]=is_true&")
         };
         let hundred: String = (0..100).map(|index| rule("filter[builder]", index)).collect();
-        assert!(builder().constraint(&rules(&hundred)).is_some());
+        assert!(builder().spec.constraint(&rules(&hundred)).is_some());
         let more: String = (0..101).map(|index| rule("filter[builder]", index)).collect();
-        assert_eq!(builder().constraint(&rules(&more)), None);
-        assert_eq!(builder().max_rules(2).constraint(&rules(&hundred)), None);
+        assert_eq!(builder().spec.constraint(&rules(&more)), None);
+        assert_eq!(builder().max_rules(2).spec.constraint(&rules(&hundred)), None);
 
         let nested = |depth: u32| {
             let prefix = (1..depth).fold("filter[builder]".to_owned(), |prefix, _| format!("{prefix}[0][or][0]"));
             rules(&rule(&prefix, 0))
         };
-        assert!(builder().constraint(&nested(5)).is_some());
-        assert_eq!(builder().constraint(&nested(6)), None);
-        assert_eq!(builder().max_depth(1).constraint(&nested(2)), None);
+        assert!(builder().spec.constraint(&nested(5)).is_some());
+        assert_eq!(builder().spec.constraint(&nested(6)), None);
+        assert_eq!(builder().max_depth(1).spec.constraint(&nested(2)), None);
     }
 
     #[test]
@@ -1132,11 +1228,11 @@ mod tests {
         let title = rules(
             "filter[builder][0][constraint]=title&filter[builder][0][operator]=contains&filter[builder][0][value]=x",
         );
-        assert!(builder().without_columns(&|_| false).is_none());
-        let narrowed = builder().without_columns(&|name| name == "title").unwrap();
+        assert!(builder().spec.without_columns(&|_| false).is_none());
+        let narrowed = builder().spec.without_columns(&|name| name == "title").unwrap();
         let schema = serde_json::to_value(narrowed.to_schema()).unwrap();
         assert_eq!(schema["constraints"][0]["name"], json!("body"));
         assert_eq!(narrowed.constraint(&title), None);
-        assert!(builder().constraint(&title).is_some());
+        assert!(builder().spec.constraint(&title).is_some());
     }
 }

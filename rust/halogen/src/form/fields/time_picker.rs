@@ -19,21 +19,25 @@ use crate::schema;
 /// TimePicker::new(AgendaItem::starts_at).minutes_step(5).min_time(civil::time(8, 0, 0, 0))
 /// ```
 pub struct TimePicker<M> {
+    spec: TimePickerSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct TimePickerSpec {
     field: Field,
     seconds: Option<bool>,
     native: bool,
     min_time: Option<civil::Time>,
     max_time: Option<civil::Time>,
     steps: Arc<Steps>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for TimePicker<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TimePicker")
-            .field("seconds", &self.seconds)
-            .field("native", &self.native)
+            .field("seconds", &self.spec.seconds)
+            .field("native", &self.spec.native)
             .finish_non_exhaustive()
     }
 }
@@ -48,12 +52,14 @@ impl<M> TimePicker<M> {
         let mut field = Field::of(&column, <C::Value as Time>::NULLABLE);
         field.set_json_schema(<civil::Time as FormValue>::json_schema);
         Self {
-            field,
-            seconds: None,
-            native: false,
-            min_time: None,
-            max_time: None,
-            steps: Arc::default(),
+            spec: TimePickerSpec {
+                field,
+                seconds: None,
+                native: false,
+                min_time: None,
+                max_time: None,
+                steps: Arc::default(),
+            },
             model: PhantomData,
         }
     }
@@ -61,7 +67,7 @@ impl<M> TimePicker<M> {
     /// Sets the time the create page starts with, which a create also writes when the input
     /// leaves the field out.
     pub fn default(mut self, time: civil::Time) -> Self {
-        self.field.set_default(time.to_string().into());
+        self.spec.field.set_default(time.to_string().into());
         self
     }
 
@@ -74,46 +80,47 @@ impl<M> TimePicker<M> {
         mut self,
         default: impl Fn(&U) -> civil::Time + Send + Sync + 'static,
     ) -> Self {
-        self.field
+        self.spec
+            .field
             .set_default_with(default, |time| Some(time.to_string().into()));
         self
     }
 
     /// Picks hours and minutes only. The time written then has no seconds.
     pub fn without_seconds(mut self) -> Self {
-        self.seconds = Some(false);
+        self.spec.seconds = Some(false);
         self
     }
 
     /// Picks the seconds too, even when the panel's [`FormDefaults`] leave them out, which they don't
     /// unless told to.
     pub fn seconds(mut self) -> Self {
-        self.seconds = Some(true);
+        self.spec.seconds = Some(true);
         self
     }
 
     /// Shows the browser's own time input, which the browser draws and words in its own way. It
     /// takes the bounds, but not the steps' list, which the server still checks.
     pub fn native(mut self) -> Self {
-        self.native = true;
+        self.spec.native = true;
         self
     }
 
     /// Rejects times before `time`. The input offers none of them either. Each call adds a bound,
     /// so the latest of them holds.
     pub fn min_time(mut self, time: civil::Time) -> Self {
-        self.min_time = self.min_time.max(Some(time));
+        self.spec.min_time = self.spec.min_time.max(Some(time));
         let rule = TimeBound(Limit::Min(time));
-        self.field.rules_mut().add(RuleKind::MinTime, Rule::custom(rule));
+        self.spec.field.rules_mut().add(RuleKind::MinTime, Rule::custom(rule));
         self
     }
 
     /// Rejects times after `time`, as [`min_time`](Self::min_time) rejects times before it. Each
     /// call adds a bound, so the earliest of them holds.
     pub fn max_time(mut self, time: civil::Time) -> Self {
-        self.max_time = Some(self.max_time.map_or(time, |max| max.min(time)));
+        self.spec.max_time = Some(self.spec.max_time.map_or(time, |max| max.min(time)));
         let rule = TimeBound(Limit::Max(time));
-        self.field.rules_mut().add(RuleKind::MaxTime, Rule::custom(rule));
+        self.spec.field.rules_mut().add(RuleKind::MaxTime, Rule::custom(rule));
         self
     }
 
@@ -126,17 +133,22 @@ impl<M> TimePicker<M> {
     /// When `step` isn't from 1 to 59, so that the panel fails to boot.
     #[track_caller]
     pub fn minutes_step(mut self, step: u8) -> Self {
-        self.steps.set(Unit::Minutes, &self.field, step);
-        if Arc::strong_count(&self.steps) == 1 {
+        self.spec.steps.set(Unit::Minutes, &self.spec.field, step);
+        if Arc::strong_count(&self.spec.steps) == 1 {
             let rule = OnSteps {
-                steps: Arc::clone(&self.steps),
+                steps: Arc::clone(&self.spec.steps),
                 zone: None,
             };
-            self.field.rules_mut().add(RuleKind::MultipleOf, Rule::custom(rule));
+            self.spec
+                .field
+                .rules_mut()
+                .add(RuleKind::MultipleOf, Rule::custom(rule));
         }
         self
     }
+}
 
+impl TimePickerSpec {
     fn to_builtin(&self) -> schema::TimePicker {
         let seconds = self.seconds.unwrap_or_else(|| FormDefaults::current().has_seconds());
         schema::TimePicker {
@@ -150,7 +162,7 @@ impl<M> TimePicker<M> {
     }
 }
 
-field!(TimePicker);
+field!(TimePicker, TimePickerSpec);
 
 #[derive(Debug, Clone, Copy)]
 enum Limit {
@@ -194,18 +206,20 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, FormValue, Operation};
+    use crate::form::{Form, FormComponentSpec, FormValue, Operation};
     use crate::model_column::fixtures::Post;
 
     fn schema(picker: &TimePicker<Post>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(picker)).unwrap()
+        serde_json::to_value(picker.spec.to_schema()).unwrap()
     }
 
     fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
         let Value::Object(input) = json!({ "starts_at": value }) else {
             unreachable!()
         };
-        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
         let mut validation = pin!(rules.validate(&input));
         let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("validation waited");
@@ -227,8 +241,8 @@ mod tests {
         assert_eq!(schema["default"], json!("18:30:00"));
         assert_eq!(schema["withoutSeconds"], json!(true));
         assert!(civil::Time::decode(schema["default"].clone()).is_some());
-        assert!(!picker.field.is_nullable());
-        assert!(TimePicker::<Post>::new(Post::ENDS_AT).field.is_nullable());
+        assert!(!picker.spec.field.is_nullable());
+        assert!(TimePicker::<Post>::new(Post::ENDS_AT).spec.field.is_nullable());
     }
 
     #[test]

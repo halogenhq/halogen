@@ -5,7 +5,7 @@
 //! disk's folder or the entries of another service: it lists them as a [`TableSource`] fills a
 //! table, and finds, creates, updates and deletes them as far as its
 //! [`CAPABILITIES`](RecordStore::CAPABILITIES) say, which the panel checks at boot against what the
-//! resource does with them ([`store_problems`]). The record is a `#[derive(halogen::Row)]` struct,
+//! resource does with them. The record is a `#[derive(halogen::Row)]` struct,
 //! whose fields bind the columns, fields and entries as a model's columns do, so a misspelled field
 //! fails to compile. Its key, the field marked `#[row(key)]`, names the record in the resource's URLs
 //! and ends every sort of its list, so that the list keeps one order from page to page.
@@ -55,7 +55,7 @@ pub use resource::{
 };
 
 use crate::form::FormData;
-use crate::table::{Row, Table, TableSource, source_problems};
+use crate::table::{Row, SourceOffer, TableSource, TableSpec};
 
 /// What a [`RecordStore`] can do besides listing its records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,7 +149,7 @@ fn unsupported<U, S: RecordStore<U> + ?Sized>(capability: Capability) -> laravel
 /// What a store-backed resource does with its records, from its pages and actions, each of which needs
 /// its store to be able to do something.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct StoreUse {
+pub(crate) struct StoreUse {
     /// It has a View page.
     pub view: bool,
     /// It has a Create page, or a create action.
@@ -185,12 +185,12 @@ impl StoreUse {
 }
 
 /// What the resource `owner`, whose records the store `S` holds, does with them that `S` can't, and
-/// what its `table` claims that `S` can't do (see [`source_problems`]), each as a sentence that names
-/// both. The panel refuses to boot with any.
+/// what its `table` claims that `S` can't do, each as a sentence that names both. The panel refuses
+/// to boot with any.
 ///
 /// A store must sort by its record's key, with which every sort of its list ends, so that a record
 /// never shows on two pages of the list or on none.
-pub fn store_problems<U, S: RecordStore<U>>(owner: &str, uses: StoreUse, table: &Table<S::Row>) -> Vec<String> {
+pub(crate) fn store_problems<U, S: RecordStore<U>>(owner: &str, uses: StoreUse, table: &TableSpec) -> Vec<String> {
     let store = std::any::type_name::<S>();
     let mut problems: Vec<String> = Vec::new();
     for (capability, by, opt_out) in uses.needs() {
@@ -210,7 +210,7 @@ pub fn store_problems<U, S: RecordStore<U>>(owner: &str, uses: StoreUse, table: 
         }
     }
     let key = <S::Row as Row>::KEY;
-    let sources = source_problems::<U, S>(owner, table);
+    let sources = SourceOffer::of::<U, S>().problems(owner, table);
     if !S::SORTABLE.contains(&key) && !sources.iter().any(|problem| problem.contains(&format!("`{key}`"))) {
         problems.push(format!(
             "{owner}'s store `{store}` doesn't sort by the record's key `{key}`, with which every list of its \
@@ -226,7 +226,7 @@ mod tests {
     use serde::Serialize;
 
     use super::*;
-    use crate::table::{RowField, SourcePage, SourceQuery, TextColumn};
+    use crate::table::{RowField, SourcePage, SourceQuery, Table, TextColumn};
 
     #[derive(Debug, Clone, PartialEq, Serialize)]
     struct Image {
@@ -287,8 +287,10 @@ mod tests {
 
     impl RecordStore<()> for Feed {}
 
-    fn table() -> Table<Image> {
-        Table::new().columns((TextColumn::new(Image::path).sortable(), TextColumn::new(Image::size)))
+    fn table() -> TableSpec {
+        Table::new()
+            .columns((TextColumn::new(Image::path).sortable(), TextColumn::new(Image::size)))
+            .into()
     }
 
     #[test]
@@ -331,7 +333,7 @@ mod tests {
             delete: true,
             actions: true,
         };
-        let problems = store_problems::<(), Feed>("MediaResource", uses, &Table::new());
+        let problems = store_problems::<(), Feed>("MediaResource", uses, &TableSpec::default());
         let named: Vec<&str> = problems
             .iter()
             .filter_map(|problem| problem.split("don't name `").nth(1)?.split('`').next())
@@ -347,7 +349,7 @@ mod tests {
 
     #[test]
     fn a_store_that_cant_sort_by_its_key_fails_the_boot() {
-        let problems = store_problems::<(), Feed>("MediaResource", StoreUse::default(), &Table::new());
+        let problems = store_problems::<(), Feed>("MediaResource", StoreUse::default(), &TableSpec::default());
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(
             problems[0].starts_with("MediaResource") && problems[0].contains("key `path`"),

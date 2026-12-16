@@ -12,6 +12,7 @@ mod layouts;
 pub(crate) mod live;
 pub(crate) mod options;
 mod rules;
+pub(crate) mod spec;
 pub(crate) mod state;
 mod text;
 
@@ -77,29 +78,27 @@ pub use layouts::group::Group;
 pub use layouts::prime;
 pub use layouts::section::{Section, SectionFooter, SectionHeader};
 pub use layouts::tabs::{Tab, Tabs};
+pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
-pub(crate) use layouts::{LayoutChild, RecordCheck, Shown, hide_within};
+pub(crate) use layouts::{LayoutChild, Shown, hide_within};
 pub(crate) use rules::attribute;
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
+pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema};
 pub use state::{FormState, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
 
-use std::any::Any;
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
 use schemars::Schema;
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::action::form_action::FormActionEntry;
-#[cfg(feature = "dev-mcp")]
-use crate::dev_mcp::{ComponentAbility, Decides};
-use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::resource::DeclarationId;
-use crate::schema::{self, Visibility};
+use crate::schema;
 pub use crate::schema::{
     ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
     GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, Responsive, RichEditorTool,
@@ -113,90 +112,13 @@ pub use crate::schema::{
     note = "a form's fields take its own model's columns, as in `TextInput::new(Post::title)` in a `Form<Post>`"
 )]
 pub trait FormComponent<M>: Send + Sync + 'static {
-    /// The field's or layout's schema.
-    fn to_schema(&self) -> schema::Component;
-
-    /// The component as one user may see it, by their `access`: without the fields hidden from
-    /// them, and with those they may not change read-only. `None` when it hides the component.
-    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        let _ = access;
-        Some(self.to_schema())
-    }
-
-    /// The fields the component writes: the field itself, or a layout's fields.
-    fn fields(&self) -> Vec<&Field>;
-
-    /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
-    /// layout, so that a field it hides submits nothing there, and the server neither validates nor
-    /// writes it.
-    fn hide_with(&mut self, layout: &Visibility);
-
-    /// The entries the component shows: the entry itself, or a layout's entries.
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
-        Vec::new()
-    }
-
-    /// The form actions the component shows: a field's, a row's of [`FormActions`], or a layout's.
-    fn form_actions(&self) -> Vec<&FormActionEntry> {
-        Vec::new()
-    }
-
-    /// The `visible_for` of each layout in the component, the component itself included, with the
-    /// fields that it hides from the users it denies.
-    fn restrictions(&self) -> Vec<Restriction<'_>> {
-        Vec::new()
-    }
-
-    /// The steps of the wizards in the component: a wizard's own, or a layout's.
-    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
-        Vec::new()
-    }
-}
-
-/// A layout's `visible_for`, with the fields that it hides from the users it denies, which
-/// [`FormComponent::restrictions`] gives.
-pub struct Restriction<'a> {
-    pub(crate) ability: &'a FieldAbility,
-    pub(crate) fields: Vec<&'a Field>,
-}
-
-impl<'a> std::fmt::Debug for Restriction<'a> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Restriction").finish_non_exhaustive()
-    }
+    /// The component without its model, as the panel reads it.
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec>;
 }
 
 impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
-    fn to_schema(&self) -> schema::Component {
-        (**self).to_schema()
-    }
-
-    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        (**self).to_schema_for(access)
-    }
-
-    fn fields(&self) -> Vec<&Field> {
-        (**self).fields()
-    }
-
-    fn hide_with(&mut self, layout: &Visibility) {
-        (**self).hide_with(layout);
-    }
-
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
-        (**self).entries()
-    }
-
-    fn form_actions(&self) -> Vec<&FormActionEntry> {
-        (**self).form_actions()
-    }
-
-    fn restrictions(&self) -> Vec<Restriction<'_>> {
-        (**self).restrictions()
-    }
-
-    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
-        (**self).steps()
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec> {
+        (*self).into_spec()
     }
 }
 
@@ -209,19 +131,21 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ))
 /// ```
 pub struct Form<M> {
-    pub(crate) id: DeclarationId,
-    columns: Responsive<u8>,
-    max_width: Option<Width>,
-    table_of_contents: bool,
-    components: Vec<Box<dyn FormComponent<M>>>,
-    disabled_when: Option<schema::Expr>,
+    pub(crate) spec: FormSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M> From<Form<M>> for FormSpec {
+    fn from(form: Form<M>) -> Self {
+        form.spec
+    }
 }
 
 impl<M> std::fmt::Debug for Form<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Form")
-            .field("table_of_contents", &self.table_of_contents)
+            .field("table_of_contents", &self.spec.table_of_contents)
             .finish_non_exhaustive()
     }
 }
@@ -230,12 +154,15 @@ impl<M: 'static> Form<M> {
     /// A form with no fields.
     pub fn new() -> Self {
         Self {
-            id: DeclarationId::new(),
-            columns: schema::Columns::from(2).into_responsive(),
-            max_width: None,
-            table_of_contents: false,
-            components: Vec::new(),
-            disabled_when: None,
+            spec: FormSpec {
+                id: DeclarationId::new(),
+                columns: schema::Columns::from(2).into_responsive(),
+                max_width: None,
+                table_of_contents: false,
+                components: Vec::new(),
+                disabled_when: None,
+            },
+            model: PhantomData,
         }
     }
 
@@ -243,14 +170,14 @@ impl<M: 'static> Form<M> {
     /// fields would otherwise stretch across a wide screen. Without it, the form fills the page's
     /// content width, as its relation managers do.
     pub fn max_width(mut self, width: Width) -> Self {
-        self.max_width = Some(width);
+        self.spec.max_width = Some(width);
         self
     }
 
     /// Lists the headings of the form's sections that show above them, as links that jump to each
     /// one, for a long form such as an article's.
     pub fn table_of_contents(mut self) -> Self {
-        self.table_of_contents = true;
+        self.spec.table_of_contents = true;
         self
     }
 
@@ -259,20 +186,14 @@ impl<M: 'static> Form<M> {
     /// read-only, and an update writes none of them. The create page, which has no record yet, never
     /// disables it. A resource's `form_locked` does the same with a reason that the page shows.
     pub fn disabled_when(mut self, expression: Expression<M>) -> Self {
-        self.disabled_when = Some(expression.into());
+        self.spec.disabled_when = Some(expression.into());
         self
-    }
-
-    /// Whether the form's `disabled_when` holds over `record`, the stored record that the edit page
-    /// opens.
-    pub fn is_disabled_for(&self, record: &Map<String, Value>) -> bool {
-        self.disabled_when.as_ref().is_some_and(|expr| expr.evaluate(record))
     }
 
     /// Adds components after the ones the form already has. Pass a tuple of up to 32 to mix
     /// component types, or an array or `Vec` of one type.
     pub fn components(mut self, components: impl IntoComponents<dyn FormComponent<M>>) -> Self {
-        self.components.extend(components.into_components());
+        self.spec.add(components.into_components());
         self
     }
 
@@ -284,55 +205,13 @@ impl<M: 'static> Form<M> {
     /// form.columns(Responsive::default().from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3))
     /// ```
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Every field of the form, in order, including those inside layouts.
     pub fn fields(&self) -> impl Iterator<Item = &Field> {
-        self.components.iter().flat_map(|component| component.fields())
-    }
-
-    /// Every form action of the form, in order, on its fields and in its rows of [`FormActions`].
-    pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
-        self.components.iter().flat_map(|component| component.form_actions())
-    }
-
-    pub(crate) fn steps(&self) -> impl Iterator<Item = &Step<dyn FormComponent<M>>> {
-        self.components.iter().flat_map(|component| component.steps())
-    }
-
-    /// What the entries shown on `operation`'s page show of `record`: their values, which the page
-    /// receives in the record, and their URLs. `attributes` is the record as its model serializes it.
-    ///
-    /// # Errors
-    ///
-    /// When an entry's state fails.
-    pub fn entry_states(
-        &self,
-        operation: Operation,
-        record: &M,
-        attributes: &Map<String, Value>,
-    ) -> laravel::Result<schema::EntryStates> {
-        let entries = self.components.iter().flat_map(|component| component.entries());
-        entry_states(entries, operation, record, attributes)
-    }
-
-    pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
-        self.components
-            .iter()
-            .flat_map(|component| component.entries())
-            .map(|entry| entry.name())
-    }
-
-    /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
-    /// read-only, and not extra inputs. A request may write fewer: those that a user may change, and that no
-    /// expression hides or disables.
-    pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
-        self.fields()
-            .filter(|field| field.is_writable_on(operation) && !field.is_extra_input())
-            .map(Field::name)
-            .collect()
+        self.spec.fields()
     }
 
     /// The JSON Schema 2020-12 of the input that `operation` writes for a user with `access`, which a
@@ -341,185 +220,19 @@ impl<M: 'static> Form<M> {
     /// inputs among them, closed to any other key, and requiring those that the page requires.
     /// `FieldAccess::default()` gives every user's shape.
     ///
-    /// It leaves out what such a client can't send: a file upload, which
-    /// [`required_uploads`](Self::required_uploads) names when the page requires it, a current
-    /// password, and a field that the server fills on create.
+    /// It leaves out what such a client can't send: a file upload, a current password, and a field
+    /// that the server fills on create.
     pub fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema {
-        self.object_json_schema(operation, access, true)
-    }
-
-    // A has-many repeater's item holds its record's key too, so a list's item isn't closed to other keys.
-    pub(crate) fn object_json_schema(&self, operation: Operation, access: &FieldAccess, closed: bool) -> Schema {
-        fields_json_schema(self.fields(), operation, access, closed)
-    }
-
-    /// The file uploads that `operation`'s page requires of a user with `access`, which
-    /// [`json_schema`](Self::json_schema) leaves out, so that a client that writes without the
-    /// panel's pages can't make that write.
-    pub fn required_uploads(&self, operation: Operation, access: &FieldAccess) -> Vec<&'static str> {
-        self.fillable(operation, access)
-            .filter(|field| field.is_file_upload() && field.is_required_on(operation))
-            .map(Field::name)
-            .collect()
-    }
-
-    fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
-        fillable(self.fields(), operation, access)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn dehydrate(
-        &self,
-        operation: Operation,
-        input: Map<String, Value>,
-        record: Option<&Map<String, Value>>,
-    ) -> laravel::Result<Map<String, Value>> {
-        Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
-    }
-
-    /// What `user` may do with the fields, by the policy methods of their `visible_for` and
-    /// `editable_for` called with `user`, and the values their `default_with` starts `user`'s create
-    /// page with.
-    pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
-        self.access_of(user).await
-    }
-
-    pub(crate) async fn access_of(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
-        let mut access = FieldAccess::default();
-        let restrictions = self.components.iter().flat_map(|component| component.restrictions());
-        for (position, restriction) in restrictions.enumerate() {
-            if restriction.ability.allows(Some(user)).await? {
-                continue;
-            }
-            access.denied.push((position, restriction.ability.clone()));
-            for field in restriction.fields {
-                if !access.hidden.contains(&field.name()) {
-                    access.hidden.push(field.name());
-                }
-            }
-        }
-        for field in self.fields() {
-            if access.is_hidden(field.name()) {
-                continue;
-            }
-            if !field.is_visible_for(user).await? {
-                access.hidden.push(field.name());
-                continue;
-            }
-            if !field.is_editable_by(user).await? {
-                access.read_only.push(field.name());
-            }
-            if let Some(default) = field.hydrated_default(user)? {
-                access.defaults.insert(field.name(), default);
-            }
-            if let Some(items) = field.items() {
-                items.access(field, user, &mut access).await?;
-            }
-        }
-        Ok(access)
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
-        let mut abilities = Vec::new();
-        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
-            for field in restriction.fields {
-                abilities.push(ComponentAbility::field(
-                    field.name(),
-                    Decides::Visible,
-                    restriction.ability,
-                ));
-            }
-        }
-        for field in self.fields() {
-            for (decides, ability) in field.abilities() {
-                abilities.push(ComponentAbility::field(field.name(), decides, ability));
-            }
-            if let Some(items) = field.items() {
-                abilities.extend(items.abilities(field.name()));
-            }
-        }
-        abilities
-    }
-
-    /// The record as the edit and View pages show it: each field's value after its
-    /// `after_state_hydrated` and `format_state`, and each item of a repeater after its own fields'.
-    /// A field that the record leaves out, such as a password, stays out.
-    ///
-    /// # Errors
-    ///
-    /// A `413` when a repeater holds more items than it processes, and a `500` when an
-    /// `after_state_hydrated` hook can't read its field's value.
-    pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
-        if let Value::Object(attributes) = &mut record {
-            for field in self.fields() {
-                if let Some(value) = attributes.get_mut(field.name()) {
-                    *value = field.hydrate_state(format_items(field, value.take())?)?;
-                }
-            }
-        }
-        Ok(record)
+        self.spec.json_schema(operation, access)
     }
 
     /// The form's schema.
     pub fn to_schema(&self) -> schema::Form {
-        self.to_schema_for(&FieldAccess::default())
-    }
-
-    /// The form as one user may see it, by their `access` (see [`FormComponent::to_schema_for`]).
-    pub fn to_schema_for(&self, access: &FieldAccess) -> schema::Form {
-        schema::Form {
-            columns: self.columns,
-            max_width: self.max_width,
-            table_of_contents: self.table_of_contents,
-            locked: false,
-            components: self
-                .components
-                .iter()
-                .filter_map(|component| component.to_schema_for(access))
-                .collect(),
-        }
-    }
-
-    /// The form as `user` may see it, and what they may do with its fields.
-    pub async fn schema_for<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
-        let access = self.access(user).await?;
-        Ok((self.to_schema_for(&access), access))
+        self.spec.to_schema()
     }
 }
 
-pub(crate) fn fields_json_schema<'a>(
-    fields: impl Iterator<Item = &'a Field>,
-    operation: Operation,
-    access: &'a FieldAccess,
-    closed: bool,
-) -> Schema {
-    let mut properties = Map::new();
-    let mut required = Vec::new();
-    for field in fillable(fields, operation, access).filter(|field| !field.is_file_upload()) {
-        properties.insert(field.name().into(), field.json_schema_for(operation, access).to_value());
-        if field.is_required_on(operation) {
-            required.push(field.name());
-        }
-    }
-    json_schema::object(properties, required, closed)
-}
-
-fn fillable<'a>(
-    fields: impl Iterator<Item = &'a Field>,
-    operation: Operation,
-    access: &'a FieldAccess,
-) -> impl Iterator<Item = &'a Field> {
-    fields.filter(move |field| {
-        field.is_writable_on(operation)
-            && !access.is_hidden(field.name())
-            && !access.is_read_only(field.name())
-            && !field.is_current_password()
-            && !field.is_filled_on_create()
-    })
-}
-
-/// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
+/// What one user may do with a form's fields: the fields that
 /// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also
@@ -620,7 +333,7 @@ impl FieldAccess {
             .collect()
     }
 
-    pub(crate) fn lock_others<M: 'static>(&mut self, form: &Form<M>, fields: &[String]) {
+    pub(crate) fn lock_others(&mut self, form: &FormSpec, fields: &[String]) {
         for field in form.fields() {
             if !fields.iter().any(|name| name == field.name()) && !self.read_only.contains(&field.name()) {
                 self.read_only.push(field.name());
@@ -696,21 +409,21 @@ impl<M: 'static> Default for Form<M> {
     note = "write the components as a tuple to mix types: `(TextInput::new(Post::title), Toggle::new(Post::published))`",
     note = "a tuple holds up to 32 components: call `.components(..)` or `.schema(..)` again with the rest"
 )]
-pub trait IntoComponents<C: ?Sized> {
-    /// The components, boxed.
-    fn into_components(self) -> Vec<Box<C>>;
+pub trait IntoComponents<C: LayoutChild + ?Sized> {
+    /// The components, as a form, an infolist or a layout keeps them.
+    fn into_components(self) -> Vec<Box<C::Spec>>;
 }
 
 impl<M: 'static, C: FormComponent<M>, const N: usize> IntoComponents<dyn FormComponent<M>> for [C; N] {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+    fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
         Vec::from(self).into_components()
     }
 }
 
 impl<M: 'static, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>> for Vec<C> {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+    fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
         self.into_iter()
-            .map(|component| Box::new(component) as Box<dyn FormComponent<M>>)
+            .map(|component| Box::new(component).into_spec())
             .collect()
     }
 }
@@ -718,10 +431,10 @@ impl<M: 'static, C: FormComponent<M>> IntoComponents<dyn FormComponent<M>> for V
 macro_rules! tuple_components {
     ($($c:ident),+) => {
         impl<M: 'static, $($c: FormComponent<M>),+> IntoComponents<dyn FormComponent<M>> for ($($c,)+) {
-            fn into_components(self) -> Vec<Box<dyn FormComponent<M>>> {
+            fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
-                vec![$(Box::new($c)),+]
+                vec![$(Box::new($c).into_spec()),+]
             }
         }
     };
@@ -832,8 +545,8 @@ mod tests {
     fn hidden_fields_are_not_writable() {
         let form = form();
         let all = ["title", "body", "secret", "published", "published_at", "id"];
-        assert_eq!(form.writable(Operation::Create), all);
-        assert!(!form.writable(Operation::Edit).contains(&"secret"));
+        assert_eq!(form.spec.writable(Operation::Create), all);
+        assert!(!form.spec.writable(Operation::Edit).contains(&"secret"));
         assert_eq!(form.fields().count(), all.len());
     }
 
@@ -849,7 +562,8 @@ mod tests {
         let form = form();
         assert_eq!(
             Value::Object(
-                form.dehydrate(Operation::Create, input(json!("hunter22")), None)
+                form.spec
+                    .dehydrate(Operation::Create, input(json!("hunter22")), None)
                     .unwrap()
             ),
             json!({ "title": "", "body": null, "secret": "hunter22", "published": false })
@@ -857,6 +571,7 @@ mod tests {
         for blank in [json!(""), json!("  "), Value::Null] {
             assert!(
                 !form
+                    .spec
                     .dehydrate(Operation::Create, input(blank), None)
                     .unwrap()
                     .contains_key("secret")
@@ -864,6 +579,7 @@ mod tests {
         }
         assert!(
             !form
+                .spec
                 .dehydrate(Operation::Edit, input(json!("hunter22")), None)
                 .unwrap()
                 .contains_key("secret")
@@ -897,20 +613,26 @@ mod tests {
         assert_eq!(schema["components"][2]["readOnly"], json!(true));
         assert_eq!(schema["components"][3]["hiddenOn"], json!(["edit", "view"]));
 
-        assert_eq!(form.writable(Operation::Create), ["body", "secret", "published_at"]);
-        assert_eq!(form.writable(Operation::Edit), ["published_at"]);
+        assert_eq!(
+            form.spec.writable(Operation::Create),
+            ["body", "secret", "published_at"]
+        );
+        assert_eq!(form.spec.writable(Operation::Edit), ["published_at"]);
         let sent = || object(json!({ "title": "x", "body": "y", "published": true, "published_at": null }));
         assert_eq!(
-            Value::Object(form.dehydrate(Operation::Edit, sent(), None).unwrap()),
+            Value::Object(form.spec.dehydrate(Operation::Edit, sent(), None).unwrap()),
             json!({}),
             "a read-only switch submits nothing, so the picker it shows is hidden"
         );
         assert_eq!(
-            Value::Object(form.dehydrate(Operation::Create, sent(), None).unwrap()),
+            Value::Object(form.spec.dehydrate(Operation::Create, sent(), None).unwrap()),
             json!({ "body": "y" }),
             "nor does its default count"
         );
-        assert_eq!(form.check(&["title"]), Err(SchemaError::RequiredColumns(vec!["title"])));
+        assert_eq!(
+            form.spec.check(&["title"]),
+            Err(SchemaError::RequiredColumns(vec!["title"]))
+        );
     }
 
     #[test]
@@ -922,7 +644,7 @@ mod tests {
             .autofocus()
             .prefix_icon(Icon::Pencil)
             .suffix_icon(Icon::Check);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap();
+        let schema = serde_json::to_value(Box::new(input).into_spec().to_schema()).unwrap();
         assert_eq!(
             (
                 &schema["hint"],
@@ -943,7 +665,7 @@ mod tests {
         );
         let slug = Textarea::new(Post::BODY).derive_from(Post::TITLE, Derive::Copy);
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&slug)).unwrap()["deriveFrom"],
+            serde_json::to_value(Box::new(slug).into_spec().to_schema()).unwrap()["deriveFrom"],
             json!({ "field": "title", "using": "copy" })
         );
     }
@@ -958,13 +680,15 @@ mod tests {
             TextInput::new(Post::TITLE).dehydrate_state_with(|value| json!(value.as_str().map(str::trim))),
         ));
         assert_eq!(
-            form.format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
+            form.spec
+                .format_states(json!({ "id": 1, "views": 1250, "title": " A " }))
                 .unwrap(),
             json!({ "id": 1, "views": 12.5, "title": " A " })
         );
         assert_eq!(
             Value::Object(
-                form.dehydrate(Operation::Edit, object(json!({ "views": 12.5, "title": " A " })), None)
+                form.spec
+                    .dehydrate(Operation::Edit, object(json!({ "views": 12.5, "title": " A " })), None)
                     .unwrap()
             ),
             json!({ "views": 1250, "title": "A" })
@@ -981,13 +705,13 @@ mod tests {
             )),
             Section::new("Never").schema((TextInput::new(Post::SECRET).visible_for(never),)),
         ));
-        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
         assert!(!admin.is_hidden("published") && !admin.is_locked("body"));
         assert!(admin.is_hidden("secret"));
-        let access = ready(form.access(&Editor { admin: false })).unwrap();
+        let access = ready(form.spec.access(&Editor { admin: false })).unwrap();
         assert!(access.is_hidden("published") && access.is_read_only("body") && access.is_locked("body"));
 
-        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
         let components = schema["components"].as_array().unwrap();
         assert_eq!(components.len(), 2, "a section whose every field is hidden is left out");
         assert_eq!(components[1]["children"].as_array().unwrap().len(), 1);
@@ -998,9 +722,9 @@ mod tests {
         assert_eq!(Value::Object(record), json!({ "title": "A", "body": "B" }));
 
         let input = object(json!({ "title": "A", "published": true, "body": "B" }));
-        let (_, written) = form.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
+        let (_, written) = form.spec.resolve(Operation::Edit, input, None, &access, &[]).unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A" }));
-        assert!(form.check(&["body"]).is_err(), "a user may not change the field");
+        assert!(form.spec.check(&["body"]).is_err(), "a user may not change the field");
     }
 
     #[test]
@@ -1011,13 +735,13 @@ mod tests {
             Select::new(Post::VIEWS).default_with(views),
         ));
         assert_eq!(
-            form.check(&["views"]),
+            form.spec.check(&["views"]),
             Ok(()),
             "the user's default gives the column a value"
         );
-        let access = ready(form.access(&Editor { admin: false })).unwrap();
+        let access = ready(form.spec.access(&Editor { admin: false })).unwrap();
         assert_eq!(access.default_of("views"), Some(&json!("1")));
-        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
         assert_eq!(schema["components"][1]["default"], json!("1"));
         assert!(
             serde_json::to_value(form.to_schema()).unwrap()["components"][1]
@@ -1026,19 +750,23 @@ mod tests {
         );
 
         let (_, written) = form
+            .spec
             .resolve(Operation::Create, object(json!({ "title": "A" })), None, &access, &[])
             .unwrap();
         assert_eq!(Value::Object(written), json!({ "title": "A", "views": "1" }));
         let input = object(json!({ "title": "A", "views": "5" }));
-        let (_, written) = form.resolve(Operation::Create, input, None, &access, &[]).unwrap();
+        let (_, written) = form.spec.resolve(Operation::Create, input, None, &access, &[]).unwrap();
         assert_eq!(written["views"], json!("5"), "the user's choice wins");
     }
 
     #[test]
     fn a_default_with_another_user_type_or_column_is_a_server_error() {
         let form = Form::<Post>::new().components((Select::new(Post::VIEWS).default_with(|_: &Editor| "many"),));
-        assert_eq!(ready(form.access(&Editor { admin: true })).unwrap_err().status(), 500);
-        assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
+        assert_eq!(
+            ready(form.spec.access(&Editor { admin: true })).unwrap_err().status(),
+            500
+        );
+        assert_eq!(ready(form.spec.access(&"guest")).unwrap_err().status(), 500);
     }
 
     #[test]
@@ -1048,7 +776,7 @@ mod tests {
             Toggle::new(Post::PUBLISHED).default_with(|editor: &Editor| editor.admin),
             DateTimePicker::new(Post::EXPIRES_ON).default_with(|_: &Editor| civil::date(2026, 12, 7)),
         ));
-        let access = ready(form.access(&Editor { admin: true })).unwrap();
+        let access = ready(form.spec.access(&Editor { admin: true })).unwrap();
         assert_eq!(access.default_of("title"), Some(&json!("Notes")));
         assert_eq!(access.default_of("published"), Some(&json!(true)));
         assert_eq!(access.default_of("expires_on"), Some(&json!("2026-12-07")));
@@ -1060,7 +788,7 @@ mod tests {
             .after_state_hydrated(|title: String| title.to_uppercase())
             .mutate_dehydrated_state_with(|title: String| format!("{title}!")),));
         assert_eq!(
-            form.format_states(json!({ "title": "rust" })).unwrap(),
+            form.spec.format_states(json!({ "title": "rust" })).unwrap(),
             json!({ "title": "RUST" })
         );
         let title = form.fields().next().unwrap();
@@ -1076,7 +804,7 @@ mod tests {
                 .after_state_hydrated(|title: String| title.to_uppercase()),
             TextInput::new(Post::BODY).default("as it is"),
         ));
-        let access = ready(form.access(&())).unwrap();
+        let access = ready(form.spec.access(&())).unwrap();
         assert_eq!(access.default_of("title"), Some(&json!("DRAFT")));
         assert_eq!(access.default_of("body"), None);
     }
@@ -1121,13 +849,13 @@ mod tests {
         let Value::Object(draft) = record(false) else {
             unreachable!()
         };
-        assert!(form.is_disabled_for(&published) && !form.is_disabled_for(&draft));
+        assert!(form.spec.is_disabled_for(&published) && !form.spec.is_disabled_for(&draft));
     }
 
     #[test]
     fn a_policy_method_of_another_user_type_is_a_server_error() {
         let form = Form::<Post>::new().components((Toggle::new(Post::PUBLISHED).visible_for(is_admin),));
-        assert_eq!(ready(form.access(&"guest")).unwrap_err().status(), 500);
+        assert_eq!(ready(form.spec.access(&"guest")).unwrap_err().status(), 500);
     }
 
     #[test]
@@ -1137,7 +865,7 @@ mod tests {
             .components(vec![
                 Box::new(TextInput::new(Post::TITLE)) as Box<dyn FormComponent<Post>>
             ]);
-        assert_eq!(form.writable(Operation::Edit), ["published", "title"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["published", "title"]);
     }
 
     #[test]

@@ -14,16 +14,13 @@ use super::builtin::Replica;
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::url::UrlFn;
 use super::{Action, Footer, FooterAction, InputField, RecordAction};
-use crate::form::{Form, FormComponent, FormData, IntoComponents, Step, Wizard};
+use crate::form::{Form, FormComponent, FormData, FormSpec, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
 use crate::model_column::IntoModelColumns;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, RecordFn};
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
-
-pub(super) type RecordFn<M> = dyn Fn(&M) -> bool + Send + Sync;
 
 pub(super) type AnyUserFill<M, I> = dyn Fn(&M, &dyn Any) -> Option<I> + Send + Sync;
 
@@ -212,20 +209,20 @@ pub struct ActionDefinition<M, I = ()> {
     requires_password_confirmation: bool,
     pub(super) destructive: bool,
     pub(super) modal: Modal,
-    pub(super) record_modal: RecordModal<M>,
-    pub(super) form: Option<Form<I>>,
+    pub(super) record_modal: RecordModal,
+    pub(super) form: Option<FormSpec>,
     has_steps: bool,
     pub(super) fill: Option<Fill<M, I>>,
     pub(super) footers: Vec<FooterEntry>,
-    pub(super) visible: Option<Box<RecordFn<M>>>,
-    pub(super) disabled: Option<Box<RecordFn<M>>>,
+    pub(super) visible: Option<RecordFn<bool>>,
+    pub(super) disabled: Option<RecordFn<bool>>,
     pub(super) authorization: Authorization,
     deselect_records_after_completion: bool,
     pub(super) selected_records: Option<&'static str>,
     pub(super) in_modal: bool,
     pub(super) rate_limit: Option<RateLimit>,
     pub(super) count_badge: Option<CountBadge>,
-    pub(super) url: Option<Box<UrlFn<M>>>,
+    pub(super) url: Option<RecordFn<Option<String>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
     pub(super) atomic: bool,
@@ -407,7 +404,8 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// When the modal is a wizard of [`steps`](Self::steps).
     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
         assert!(!self.has_steps, "an action's modal takes either `schema` or `steps`");
-        self.form = Some(self.form.take().unwrap_or_default().components(components));
+        let form = self.form.get_or_insert_with(|| Form::<I>::new().into());
+        form.add(components.into_components());
         self
     }
 
@@ -432,7 +430,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             "an action's modal takes either `schema` or `steps`"
         );
         let wizard = steps.into_iter().fold(Wizard::new(), Wizard::step);
-        self.form = Some(Form::new().components((wizard,)));
+        self.form = Some(Form::new().components((wizard,)).into());
         self.has_steps = true;
         self
     }
@@ -494,14 +492,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Shows the action only on the records for which `visible_with` is true. A request that runs it on
     /// another record is a `403`.
     pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        self.visible = Some(Box::new(visible));
+        self.visible = Some(RecordFn::new(visible));
         self
     }
 
     /// Disables the action on the records for which `disabled_with` is true. A request that runs it on
     /// one is a `403`.
     pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        self.disabled = Some(Box::new(disabled));
+        self.disabled = Some(RecordFn::new(disabled));
         self
     }
 
@@ -708,7 +706,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 
     // A request that runs the action anyway still runs its `handle`.
     pub(super) fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.url = Some(Box::new(url));
+        self.url = Some(RecordFn::new(url));
         self
     }
 

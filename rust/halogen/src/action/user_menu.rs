@@ -4,12 +4,12 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
-use super::definition::{self, RecordFn, Words};
+use super::definition::{self, Words};
 use super::run::{assert_no_uploads, check_modal};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
 use crate::PanelUser;
-use crate::form::Form;
-use crate::resource::BoxFuture;
+use crate::form::FormSpec;
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema;
 
 /// An action of the user menu, which runs for the logged-in user, on no record, such as clearing their
@@ -63,8 +63,8 @@ pub trait UserMenuAction<U: PanelUser>: ActionName + Send + Sync + 'static {
 pub(crate) struct MenuAction<U> {
     schema: schema::Action,
     words: Words,
-    visible: Option<Box<RecordFn<()>>>,
-    disabled: Option<Box<RecordFn<()>>>,
+    visible: Option<RecordFn<bool>>,
+    disabled: Option<RecordFn<bool>>,
     rate_limit: Option<RateLimit>,
     runner: Box<dyn Runner<U>>,
 }
@@ -78,7 +78,7 @@ impl<U: PanelUser> MenuAction<U> {
         if let Some(field) = definition
             .form
             .iter()
-            .flat_map(Form::fields)
+            .flat_map(FormSpec::fields)
             .find(|field| field.relationship().is_some())
         {
             panic!(
@@ -134,7 +134,12 @@ impl<U: PanelUser> MenuAction<U> {
     }
 
     pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
-        if !self.is_visible() || self.disabled.as_ref().is_some_and(|disabled| disabled(&())) {
+        if !self.is_visible()
+            || self
+                .disabled
+                .as_ref()
+                .is_some_and(|disabled| disabled.call(&ErasedRecord::none()))
+        {
             return Err(laravel::abort(403));
         }
         self.runner.authorize(user).await?.authorize()?;
@@ -144,7 +149,9 @@ impl<U: PanelUser> MenuAction<U> {
     }
 
     fn is_visible(&self) -> bool {
-        self.visible.as_ref().is_none_or(|visible| visible(&()))
+        self.visible
+            .as_ref()
+            .is_none_or(|visible| visible.call(&ErasedRecord::none()))
     }
 }
 
@@ -157,7 +164,7 @@ trait Runner<U>: Send + Sync {
 }
 
 struct Typed<A: UserMenuAction<U>, U: PanelUser> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, U)>,
 }
 

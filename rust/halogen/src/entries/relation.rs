@@ -1,8 +1,11 @@
-use std::any::{Any, TypeId};
+use std::any::TypeId;
+use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::model_column::{HasRelation, ModelColumn, RelationValue};
+use crate::resource::{ErasedRecord, RecordFn};
 
 /// A relation that an infolist's relationship entries show, with what the View page reads of the
 /// relation once it has loaded it, or the aggregate of its records that the page's query computes
@@ -11,8 +14,20 @@ use crate::model_column::{HasRelation, ModelColumn, RelationValue};
 /// `TextEntry::count(Venue::meetups)`, and builds the infolist with
 /// [`Infolist::with_relations`](super::Infolist::with_relations).
 pub struct EntryRelation<M> {
+    spec: EntryRelationSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+/// What the infolist reads of an [`EntryRelation`].
+pub struct EntryRelationSpec {
     relation: TypeId,
-    kind: Kind<M>,
+    kind: Kind,
+}
+
+impl std::fmt::Debug for EntryRelationSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("EntryRelationSpec").finish_non_exhaustive()
+    }
 }
 
 impl<M> std::fmt::Debug for EntryRelation<M> {
@@ -21,19 +36,50 @@ impl<M> std::fmt::Debug for EntryRelation<M> {
     }
 }
 
-pub(crate) type RelatedJson<M> = fn(&M) -> Value;
+impl<M> From<EntryRelation<M>> for EntryRelationSpec {
+    fn from(relation: EntryRelation<M>) -> Self {
+        relation.spec
+    }
+}
 
-pub(crate) type RelatedRecords<M, N> = for<'a> fn(&'a M) -> &'a [N];
+/// The items that a [`RepeatableEntry`](super::RepeatableEntry) repeats its entries for.
+pub(super) trait Items {
+    fn len(&self) -> usize;
 
-enum Kind<M> {
+    fn item<'a>(&'a self, entry: &'a str, index: usize) -> ErasedRecord<'a>;
+}
+
+impl<N: Send + Sync + 'static> Items for &[N] {
+    fn len(&self) -> usize {
+        <[N]>::len(self)
+    }
+
+    fn item<'a>(&'a self, entry: &'a str, index: usize) -> ErasedRecord<'a> {
+        ErasedRecord::new(entry, &self[index])
+    }
+}
+
+impl<N: Send + Sync + 'static> Items for Vec<N> {
+    fn len(&self) -> usize {
+        self.len()
+    }
+
+    fn item<'a>(&'a self, entry: &'a str, index: usize) -> ErasedRecord<'a> {
+        ErasedRecord::new(entry, &self[index])
+    }
+}
+
+pub(super) type RelatedItems = Arc<dyn for<'a> Fn(&'a ErasedRecord<'_>) -> Box<dyn Items + 'a> + Send + Sync>;
+
+enum Kind {
     Column {
         column: &'static str,
         key: &'static str,
-        related: RelatedJson<M>,
+        related: RecordFn<Value>,
     },
     Records {
         key: &'static str,
-        records: Box<dyn Any + Send + Sync>,
+        records: RelatedItems,
     },
     Aggregate {
         value: RelationValue,
@@ -42,39 +88,44 @@ enum Kind<M> {
 }
 
 impl<M: 'static> EntryRelation<M> {
+    fn of<R: 'static>(kind: Kind) -> Self {
+        Self {
+            spec: EntryRelationSpec {
+                relation: TypeId::of::<R>(),
+                kind,
+            },
+            model: PhantomData,
+        }
+    }
+
     /// The value of `column` of the records that `relation` relates, named `key`, as in `user__name`.
     /// `related` gives a record's related record, or its list of them, as JSON: `null` until the
     /// relation loads.
-    pub fn column<R, Q, C>(_relation: R, column: C, key: &'static str, related: RelatedJson<M>) -> Self
+    pub fn column<R, Q, C>(_relation: R, column: C, key: &'static str, related: fn(&M) -> Value) -> Self
     where
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R>,
         C: ModelColumn<<M as HasRelation<R>>::Related>,
     {
-        Self {
-            relation: TypeId::of::<R>(),
-            kind: Kind::Column {
-                column: column.name(),
-                key,
-                related,
-            },
-        }
+        Self::of::<R>(Kind::Column {
+            column: column.name(),
+            key,
+            related: RecordFn::new(related),
+        })
     }
 
     /// The records that `relation` relates, named `key`, as in `comments`. `records` gives a
     /// record's related records once the relation has loaded.
-    pub fn records<R, Q, N: 'static>(_relation: R, key: &'static str, records: RelatedRecords<M, N>) -> Self
+    pub fn records<R, Q, N>(_relation: R, key: &'static str, records: for<'a> fn(&'a M) -> &'a [N]) -> Self
     where
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R, Related = N>,
+        N: Send + Sync + 'static,
     {
-        Self {
-            relation: TypeId::of::<R>(),
-            kind: Kind::Records {
-                key,
-                records: Box::new(records),
-            },
-        }
+        Self::of::<R>(Kind::Records {
+            key,
+            records: Arc::new(move |record| Box::new(records(record.typed()))),
+        })
     }
 
     /// The aggregate `value` of the records that `relation` relates, such as their count, which the
@@ -85,43 +136,34 @@ impl<M: 'static> EntryRelation<M> {
         R: Fn(&M) -> Q + 'static,
         M: HasRelation<R>,
     {
-        Self {
-            relation: TypeId::of::<R>(),
-            kind: Kind::Aggregate { value, key },
-        }
+        Self::of::<R>(Kind::Aggregate { value, key })
     }
 }
 
-pub(crate) fn related_column<M>(
-    relations: &[EntryRelation<M>],
+pub(super) fn related_column(
+    relations: &[EntryRelationSpec],
     relation: TypeId,
     column: &str,
-) -> Option<(&'static str, RelatedJson<M>)> {
-    relations.iter().find_map(|known| match known.kind {
+) -> Option<(&'static str, RecordFn<Value>)> {
+    relations.iter().find_map(|known| match &known.kind {
         Kind::Column {
             column: name,
             key,
             related,
-        } if known.relation == relation && name == column => Some((key, related)),
+        } if known.relation == relation && *name == column => Some((*key, related.clone())),
         _ => None,
     })
 }
 
-pub(crate) fn related_records<M: 'static, N: 'static>(
-    relations: &[EntryRelation<M>],
-    relation: TypeId,
-) -> Option<(&'static str, RelatedRecords<M, N>)> {
+pub(super) fn related_items(relations: &[EntryRelationSpec], relation: TypeId) -> Option<(&'static str, RelatedItems)> {
     relations.iter().find_map(|known| match &known.kind {
-        Kind::Records { key, records } if known.relation == relation => {
-            let records = records.downcast_ref::<RelatedRecords<M, N>>()?;
-            Some((*key, *records))
-        }
+        Kind::Records { key, records } if known.relation == relation => Some((*key, records.clone())),
         _ => None,
     })
 }
 
-pub(crate) fn aggregate_key<M>(
-    relations: &[EntryRelation<M>],
+pub(super) fn aggregate_key(
+    relations: &[EntryRelationSpec],
     relation: TypeId,
     value: RelationValue,
 ) -> Option<&'static str> {

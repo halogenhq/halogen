@@ -19,19 +19,23 @@ use crate::schema;
 /// Slider::new(Product::discount).max_value(50).step(5)
 /// ```
 pub struct Slider<M, V> {
+    spec: SliderSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct SliderSpec {
     field: Field,
     range: bool,
     bounds: Arc<Mutex<[f64; 2]>>,
     step: Option<f64>,
     value_json_schema: fn() -> Schema,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for Slider<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Slider")
-            .field("range", &self.range)
+            .field("range", &self.spec.range)
             .finish_non_exhaustive()
     }
 }
@@ -52,14 +56,16 @@ impl<M, V: SliderValue> Slider<M, V> {
         };
         field.rules_mut().add(RuleKind::SliderBounds, Rule::custom(rule));
         let mut slider = Self {
-            field,
-            range: V::RANGE,
-            bounds,
-            step: None,
-            value_json_schema: V::json_schema,
+            spec: SliderSpec {
+                field,
+                range: V::RANGE,
+                bounds,
+                step: None,
+                value_json_schema: V::json_schema,
+            },
             model: PhantomData,
         };
-        slider.settle_json_bounds();
+        slider.spec.settle_json_bounds();
         slider
     }
 
@@ -76,20 +82,32 @@ impl<M, V: SliderValue> Slider<M, V> {
     /// Sets the amount each move of a thumb adds or takes away, such as `5`, from the lowest value
     /// up. Only the slider keeps to it.
     pub fn step(mut self, step: V::Number) -> Self {
-        self.step = number(step);
+        self.spec.step = number(step);
         self
     }
 
     fn bound(mut self, end: usize, value: V::Number) -> Self {
         if let Some(value) = number(value) {
-            self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner())[end] = value;
-            self.settle_json_bounds();
+            self.spec.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner())[end] = value;
+            self.spec.settle_json_bounds();
         }
         self
     }
 }
 
-impl<M, V> Slider<M, V> {
+fn json_bound(bound: f64) -> Value {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "a whole number that a JavaScript number holds"
+    )]
+    if bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
+        json!(bound as i64)
+    } else {
+        json!(bound)
+    }
+}
+
+impl SliderSpec {
     fn settle_json_bounds(&mut self) {
         let [min, max] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let (min, max) = (json_bound(min), json_bound(max));
@@ -109,21 +127,6 @@ impl<M, V> Slider<M, V> {
         end["maximum"] = max;
         rules.json_keyword("prefixItems", json!([end, end]));
     }
-}
-
-fn json_bound(bound: f64) -> Value {
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "a whole number that a JavaScript number holds"
-    )]
-    if bound.fract() == 0.0 && bound.abs() < 2f64.powi(53) {
-        json!(bound as i64)
-    } else {
-        json!(bound)
-    }
-}
-
-impl<M, V> Slider<M, V> {
     fn to_builtin(&self) -> schema::Slider {
         let [min_value, max_value] = *self.bounds.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         schema::Slider {
@@ -137,7 +140,7 @@ impl<M, V> Slider<M, V> {
     }
 }
 
-field!(Slider<V>);
+field!(Slider<V>, SliderSpec);
 
 fn number(value: impl Into<serde_json::Value>) -> Option<f64> {
     value.into().as_f64()
@@ -197,12 +200,14 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, FormValue, Operation};
+    use crate::form::{Form, FormComponentSpec, FormValue, Operation};
     use crate::model_column::fixtures::Post;
 
     fn errors(form: &Form<Post>, name: &str, value: Value) -> Vec<String> {
         let input = serde_json::Map::from_iter([(name.to_owned(), value)]);
-        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
         let mut validation = pin!(rules.validate(&input));
         let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("validation waited");
@@ -221,7 +226,7 @@ mod tests {
             .max_value(50)
             .step(5)
             .label("Volume");
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&slider)).unwrap();
+        let schema = serde_json::to_value(slider.spec.to_schema()).unwrap();
         assert_eq!(schema["component"], json!("Slider"));
         assert_eq!((&schema["minValue"], &schema["maxValue"]), (&json!(10.0), &json!(50.0)));
         assert_eq!(schema["step"], json!(5.0));
@@ -240,7 +245,7 @@ mod tests {
     #[test]
     fn a_range_writes_a_pair_in_order() {
         let range = Slider::new(Post::PRICES).max_value(500.0).label("Prices");
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&range)).unwrap();
+        let schema = serde_json::to_value(range.spec.to_schema()).unwrap();
         assert_eq!((&schema["range"], &schema["minValue"]), (&json!(true), &json!(0.0)));
 
         let form = Form::<Post>::new().components((range,));

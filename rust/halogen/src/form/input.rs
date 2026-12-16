@@ -18,7 +18,7 @@ use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
 use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
-use super::{Field, Form, FormData, Operation};
+use super::{Field, FormData, FormSpec, Operation};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
@@ -582,7 +582,7 @@ impl<T: FormValue> List for Vec<T> {}
 impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     // Before anything reads them, so that a huge list can't hold a worker.
     pub(crate) fn check_lists_for_processing(&self, input: &Map<String, Value>) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
@@ -630,7 +630,7 @@ impl FormInput {
     /// The fields' expressions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
     /// its value in `record`, the JSON of the record being edited. A field that the page shows
-    /// disabled or read-only, that `user` may not see or change (see [`Form::access`]), or that a
+    /// disabled or read-only, that `user` may not see or change, or that an
     /// expression hides or disables, submits nothing: it is neither validated nor written, whatever
     /// the input holds, and the other fields' expressions read it as `null`. `required_when`
     /// requires a value. A blank
@@ -663,8 +663,8 @@ impl FormInput {
     /// request only those of the fields it validates. The values of the
     /// resource's extra inputs are kept apart, for [`take_input`](Self::take_input).
     #[expect(clippy::too_many_arguments, reason = "the generated write path passes each of them")]
-    pub async fn validate<M: 'static, U: Send + Sync + 'static, R: Into<Rule>>(
-        form: &Form<M>,
+    pub async fn validate<U: Send + Sync + 'static, R: Into<Rule>>(
+        form: &FormSpec,
         operation: Operation,
         user: &U,
         input: Map<String, Value>,
@@ -752,9 +752,9 @@ impl FormInput {
     ///
     /// The errors are the usual `422`, with the `exists` rule's message, labelled as the form labels
     /// the field.
-    pub async fn check_relationships<M: 'static, U: Sync + 'static>(
+    pub async fn check_relationships<U: Sync + 'static>(
         &self,
-        form: &Form<M>,
+        form: &FormSpec,
         user: &U,
         related: &[(&str, &dyn Resource<U>)],
         record: Option<&Map<String, Value>>,
@@ -851,9 +851,9 @@ impl FormInput {
     /// wizard step of `form` whose fields on `operation`'s page, as `user` sees them, are those that
     /// the request validates runs on their values, and the answer carries what it changed of the
     /// fields that `user` may see and change.
-    pub async fn stop_precognition<M: 'static, U: Send + Sync + 'static>(
+    pub async fn stop_precognition<U: Send + Sync + 'static>(
         &self,
-        form: &Form<M>,
+        form: &FormSpec,
         operation: Operation,
         user: &U,
         decode: impl FnOnce(&mut Self),
@@ -875,9 +875,9 @@ impl FormInput {
         Precognition::stop_with(patch)
     }
 
-    async fn after_validation<M: 'static, U: Send + Sync + 'static>(
+    async fn after_validation<U: Send + Sync + 'static>(
         &self,
-        form: &Form<M>,
+        form: &FormSpec,
         operation: Operation,
         user: &U,
         only: &[String],
@@ -885,9 +885,9 @@ impl FormInput {
         step_patch(form, operation, user, only, &self.values).await
     }
 
-    pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
+    pub(crate) async fn stop_precognition_after_step<U: Send + Sync + 'static>(
         &self,
-        form: &Form<M>,
+        form: &FormSpec,
         operation: Operation,
         user: &U,
     ) -> laravel::Result<()> {
@@ -906,9 +906,9 @@ impl FormInput {
     ///
     /// Call this inside the write's transaction, and [`settle`](StoredFiles::settle) the returned files with what the
     /// write answered.
-    pub async fn store_files<M: 'static>(
+    pub async fn store_files(
         &mut self,
-        form: &Form<M>,
+        form: &FormSpec,
         resource: &str,
         record: Option<&Value>,
         key: Option<&Value>,
@@ -990,8 +990,8 @@ fn saved_alone() -> Option<Vec<String>> {
     laravel::context::get_hidden(SAVED_ALONE)
 }
 
-async fn check_current_passwords<M: 'static, U: Send + Sync + 'static>(
-    form: &Form<M>,
+async fn check_current_passwords<U: Send + Sync + 'static>(
+    form: &FormSpec,
     user: &U,
     input: &Map<String, Value>,
 ) -> laravel::Result<()> {
@@ -1013,8 +1013,8 @@ async fn check_current_passwords<M: 'static, U: Send + Sync + 'static>(
 }
 
 // A Precognition request doesn't validate the other fields, whose values may not decode yet.
-fn mutate_dehydrated<M: 'static>(
-    form: &Form<M>,
+fn mutate_dehydrated(
+    form: &FormSpec,
     input: &mut Map<String, Value>,
     validates: impl Fn(&str) -> bool,
 ) -> laravel::Result<()> {
@@ -1026,8 +1026,8 @@ fn mutate_dehydrated<M: 'static>(
     Ok(())
 }
 
-pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
-    form: &Form<M>,
+pub(crate) async fn stop_precognition_after_step<U: Send + Sync + 'static>(
+    form: &FormSpec,
     operation: Operation,
     user: &U,
     values: &Map<String, Value>,
@@ -1042,8 +1042,8 @@ pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 's
     Precognition::stop_with(patch)
 }
 
-async fn step_patch<M: 'static, U: Send + Sync + 'static>(
-    form: &Form<M>,
+async fn step_patch<U: Send + Sync + 'static>(
+    form: &FormSpec,
     operation: Operation,
     user: &U,
     only: &[String],
@@ -1071,7 +1071,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{FormState, Step, TextInput, Wizard};
+    use crate::form::{Form, FormState, Step, TextInput, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn input(value: Value, writable: &[&str]) -> FormInput {
@@ -1117,7 +1117,7 @@ mod tests {
 
     fn after_validation(value: Value, only: &[&str]) -> laravel::Result<Option<FormStatePatch>> {
         let only: Vec<String> = only.iter().map(|name| (*name).to_owned()).collect();
-        ready(input(value, &["title", "views"]).after_validation(&wizard(), Operation::Create, &Editor, &only))
+        ready(input(value, &["title", "views"]).after_validation(&wizard().spec, Operation::Create, &Editor, &only))
     }
 
     #[test]
@@ -1168,13 +1168,15 @@ mod tests {
         let Value::Object(mut values) = json!({ "title": "rust", "views": "not yet a number" }) else {
             unreachable!()
         };
-        mutate_dehydrated(&form, &mut values, |field| field == "title").unwrap();
+        mutate_dehydrated(&form.spec, &mut values, |field| field == "title").unwrap();
         assert_eq!(
             Value::Object(values.clone()),
             json!({ "title": "RUST", "views": "not yet a number" })
         );
         assert_eq!(
-            mutate_dehydrated(&form, &mut values, |_| true).unwrap_err().status(),
+            mutate_dehydrated(&form.spec, &mut values, |_| true)
+                .unwrap_err()
+                .status(),
             500
         );
     }

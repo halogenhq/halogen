@@ -4,7 +4,7 @@ use schemars::Schema;
 
 use crate::form::json_schema::one_of;
 use crate::schema;
-use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Which of the records in the trash a list shows beside the others, as a [`TrashedFilter`] asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,8 +25,12 @@ pub enum Trashed {
 ///
 /// A resource that doesn't soft-delete its records refuses it at boot.
 pub struct TrashedFilter<M> {
-    filter: Filter,
+    spec: TrashedFilterSpec,
     model: PhantomData<fn() -> M>,
+}
+
+struct TrashedFilterSpec {
+    filter: Filter,
 }
 
 impl<M> std::fmt::Debug for TrashedFilter<M> {
@@ -39,7 +43,9 @@ impl<M> TrashedFilter<M> {
     /// The filter of the records in the trash.
     pub fn new() -> Self {
         Self {
-            filter: Filter::columns("trashed"),
+            spec: TrashedFilterSpec {
+                filter: Filter::columns("trashed"),
+            },
             model: PhantomData,
         }
     }
@@ -53,7 +59,7 @@ impl<M> Default for TrashedFilter<M> {
 
 filter!(TrashedFilter);
 
-impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
+impl FilterSpec for TrashedFilterSpec {
     fn to_schema(&self) -> schema::Filter {
         schema::TrashedFilter {
             filter: self.filter.base(),
@@ -82,6 +88,12 @@ impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
     }
 }
 
+impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -92,7 +104,7 @@ mod tests {
     #[test]
     fn its_schema_names_it_trashed() {
         assert_eq!(
-            serde_json::to_value(TrashedFilter::<Post>::new().to_schema()).unwrap(),
+            serde_json::to_value(TrashedFilter::<Post>::new().spec.to_schema()).unwrap(),
             json!({ "component": "TrashedFilter", "name": "trashed", "label": "Trashed" })
         );
     }
@@ -100,11 +112,17 @@ mod tests {
     #[test]
     fn it_lists_the_trash_with_the_other_records_or_alone() {
         let filter = TrashedFilter::<Post>::new();
-        assert_eq!(filter.constraint(&"1".into()), Some(Constraint::Trashed(Trashed::With)));
-        assert_eq!(filter.constraint(&"0".into()), Some(Constraint::Trashed(Trashed::Only)));
+        assert_eq!(
+            filter.spec.constraint(&"1".into()),
+            Some(Constraint::Trashed(Trashed::With))
+        );
+        assert_eq!(
+            filter.spec.constraint(&"0".into()),
+            Some(Constraint::Trashed(Trashed::Only))
+        );
         for value in ["", "2", "with"] {
-            assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
+            assert_eq!(filter.spec.constraint(&value.into()), None, "{value:?}");
         }
-        assert_eq!(filter.blank_constraint(), None);
+        assert_eq!(filter.spec.blank_constraint(), None);
     }
 }

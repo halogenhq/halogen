@@ -139,7 +139,7 @@ pub(super) fn relation_filters(
         /// of `keys` among those that the filter offers `user`, as `related_condition` gives it when
         /// the filter narrows none.
         fn offered_condition(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             name: &str,
             keys: &[Value],
             user: ::core::option::Option<&#user>,

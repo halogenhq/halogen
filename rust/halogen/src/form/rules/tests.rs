@@ -32,7 +32,7 @@ fn no_unique(_: &'static str) -> Rule {
 }
 
 fn errors(form: &Form<Post>, operation: Operation, value: Value) -> Vec<(String, Vec<String>)> {
-    let Err(error) = ready(form.rules(operation, no_unique).validate(&input(value))) else {
+    let Err(error) = ready(form.spec.rules(operation, no_unique).validate(&input(value))) else {
         return Vec::new();
     };
     let ValidationError::Invalid(invalid) = error else {
@@ -144,7 +144,7 @@ fn hidden_fields_are_not_validated() {
 }
 
 fn validated(form: &Form<Post>, operation: Operation, value: Value) -> Result<Value, Vec<String>> {
-    match ready(form.validate(operation, input(value), None, no_unique)) {
+    match ready(form.spec.validate(operation, input(value), None, no_unique)) {
         Ok(written) => Ok(Value::Object(written)),
         Err(error) => Err(error
             .downcast_ref::<InvalidInput>()
@@ -294,7 +294,10 @@ fn an_edit_applies_the_records_values_before_the_expressions() {
         DateTimePicker::new(Post::PUBLISHED_AT).required_when(field(Post::PUBLISHED).is_true()),
     ));
     let edit =
-        |value, record| match ready(form.validate(Operation::Edit, input(value), Some(&input(record)), no_unique)) {
+        |value, record| match ready(
+            form.spec
+                .validate(Operation::Edit, input(value), Some(&input(record)), no_unique),
+        ) {
             Ok(written) => Ok(Value::Object(written)),
             Err(error) => Err(error
                 .downcast_ref::<InvalidInput>()
@@ -328,7 +331,7 @@ fn an_edit_applies_the_records_values_before_the_expressions() {
         Ok(json!({ "title": "Live", "published_at": "2026-12-02T10:00:00Z" }))
     );
     assert_eq!(
-        ready(form.validate(
+        ready(form.spec.validate(
             Operation::Create,
             Map::new(),
             Some(&input(json!({ "body": "locked" }))),
@@ -351,13 +354,13 @@ fn a_create_with_expressions_that_never_settle_is_rejected() {
         validated(&form, Operation::Create, json!({ "title": "Hello" })),
         Err(vec!["title".to_owned()])
     );
-    assert_eq!(form.check(&[]), Err(SchemaError::ExpressionCycle(vec!["title"])));
+    assert_eq!(form.spec.check(&[]), Err(SchemaError::ExpressionCycle(vec!["title"])));
 }
 
 #[test]
 fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
     let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).distinct(),));
-    let error = form.check(&[]).unwrap_err();
+    let error = form.spec.check(&[]).unwrap_err();
     assert_eq!(error, SchemaError::DistinctOutsideList { field: ["title"] });
     assert!(
         error
@@ -368,8 +371,8 @@ fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
 
     let sibling =
         Form::<Post>::new().components((Select::new(Post::BODY).options([("a", "A")]).distinct_sibling_options(),));
-    assert_eq!(sibling.check(&[]).unwrap_err().fields(), ["body"]);
-    assert_eq!(sibling.check_item_form(), Ok(()), "a list's items may be distinct");
+    assert_eq!(sibling.spec.check(&[]).unwrap_err().fields(), ["body"]);
+    assert_eq!(sibling.spec.check_item_form(), Ok(()), "a list's items may be distinct");
 }
 
 #[test]
@@ -428,7 +431,7 @@ fn regex_and_tel_and_url_check_the_format() {
 #[test]
 fn an_invalid_regex_keeps_the_form_from_booting() {
     let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).regex("("),));
-    let error = form.check(&[]).unwrap_err();
+    let error = form.spec.check(&[]).unwrap_err();
     assert_eq!(error.fields(), ["title"]);
     assert!(
         error.to_string().starts_with("`title` has an invalid regex `(`: "),
@@ -441,7 +444,7 @@ fn unique_fields_get_the_resources_rule() {
     let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).required().unique(),));
     assert!(form.fields().next().unwrap().is_unique());
     let mut columns = Vec::new();
-    let rules = form.rules(Operation::Edit, |column| {
+    let rules = form.spec.rules(Operation::Edit, |column| {
         columns.push(column);
         Rule::alpha().message("The :attribute has already been taken.")
     });
@@ -457,8 +460,8 @@ fn unique_fields_get_the_resources_rule() {
 fn validating_returns_the_written_input_or_a_422() {
     fn is_send<T: Send>(_: T) {}
     let form = form();
-    is_send(form.validate(Operation::Edit, Map::new(), None, |_| Rule::alpha()));
-    let written = ready(form.validate(
+    is_send(form.spec.validate(Operation::Edit, Map::new(), None, |_| Rule::alpha()));
+    let written = ready(form.spec.validate(
         Operation::Create,
         input(json!({ "title": "Hello", "secret": "hunter22", "id": 7 })),
         None,
@@ -470,7 +473,7 @@ fn validating_returns_the_written_input_or_a_422() {
         json!({ "title": "Hello", "secret": "hunter22", "published": false })
     );
 
-    let edited = ready(form.validate(
+    let edited = ready(form.spec.validate(
         Operation::Edit,
         input(json!({ "title": "Hello", "secret": "" })),
         None,
@@ -479,7 +482,11 @@ fn validating_returns_the_written_input_or_a_422() {
     .unwrap();
     assert_eq!(Value::Object(edited), json!({ "title": "Hello" }));
 
-    let error = ready(form.validate(Operation::Create, input(json!({ "title": "" })), None, no_unique)).unwrap_err();
+    let error = ready(
+        form.spec
+            .validate(Operation::Create, input(json!({ "title": "" })), None, no_unique),
+    )
+    .unwrap_err();
     assert_eq!(error.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
     assert_eq!(
@@ -491,7 +498,7 @@ fn validating_returns_the_written_input_or_a_422() {
 #[test]
 fn a_required_column_must_be_required_on_create() {
     let required = ["title", "secret", "id"];
-    assert_eq!(form().check(&required), Ok(()));
+    assert_eq!(form().spec.check(&required), Ok(()));
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE),
         TextInput::new(Post::SECRET)
@@ -506,7 +513,7 @@ fn a_required_column_must_be_required_on_create() {
         Select::new(Post::FEATURED),
         Toggle::new(Post::PUBLISHED),
     ));
-    let error = form.check(&required).unwrap_err();
+    let error = form.spec.check(&required).unwrap_err();
     assert_eq!(error.fields(), ["title", "secret", "secret", "id"]);
     assert!(
         error
@@ -514,7 +521,7 @@ fn a_required_column_must_be_required_on_create() {
             .starts_with("a create could leave out `title`, `secret`")
     );
     let defaulted = Form::<Post>::new().components((TextInput::new(Post::TITLE).default("Untitled"),));
-    assert_eq!(defaulted.check(&required), Ok(()));
+    assert_eq!(defaulted.spec.check(&required), Ok(()));
     let conditional = Form::<Post>::new().components((
         TextInput::new(Post::TITLE)
             .required()
@@ -523,14 +530,14 @@ fn a_required_column_must_be_required_on_create() {
             .required()
             .required_when(field(Post::BODY).filled()),
     ));
-    assert_eq!(conditional.check(&required).unwrap_err().fields(), ["title"]);
+    assert_eq!(conditional.spec.check(&required).unwrap_err().fields(), ["title"]);
     let cycle = Form::<Post>::new().components((
         TextInput::new(Post::TITLE)
             .required()
             .visible_when(field(Post::BODY).filled()),
         Textarea::new(Post::BODY).disabled_when(field(Post::TITLE).eq("Locked")),
     ));
-    let error = cycle.check(&required).unwrap_err();
+    let error = cycle.spec.check(&required).unwrap_err();
     assert_eq!(error, SchemaError::ExpressionCycle(vec!["title", "body"]));
     assert_eq!(
         error.to_string(),
@@ -541,7 +548,7 @@ fn a_required_column_must_be_required_on_create() {
     let unchecked =
         Form::<Post>::new().components((TextInput::new(Post::TITLE), DateTimePicker::new(Post::CREATED_AT)));
     assert_eq!(
-        unchecked.check(&["secret"]),
+        unchecked.spec.check(&["secret"]),
         Ok(()),
         "a `#[default]` column or a timestamp needn't be required"
     );
@@ -588,7 +595,7 @@ fn client_hints_are_in_the_schema() {
 }
 
 fn messages(form: &Form<Post>, operation: Operation, value: Value) -> Vec<(String, Vec<String>)> {
-    match ready(form.validate(operation, input(value), None, no_unique)) {
+    match ready(form.spec.validate(operation, input(value), None, no_unique)) {
         Ok(_) => Vec::new(),
         Err(error) => error
             .downcast_ref::<InvalidInput>()
@@ -623,7 +630,7 @@ fn an_extra_input_is_validated_but_never_written_nor_shown_on_the_view_page() {
     let confirmation = form.fields().nth(1).unwrap();
     assert!(confirmation.is_extra_input() && !form.fields().next().unwrap().is_extra_input());
     assert!(confirmation.is_hidden_on(Operation::View) && !confirmation.is_hidden_on(Operation::Edit));
-    assert_eq!(form.writable(Operation::Create), ["secret"]);
+    assert_eq!(form.spec.writable(Operation::Create), ["secret"]);
 
     assert_eq!(
         messages(
@@ -918,7 +925,7 @@ fn prefix_format_and_comparison_rules_check_as_laravels_do() {
 #[test]
 fn an_invalid_not_regex_keeps_the_form_from_booting() {
     let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).not_regex("["),));
-    assert_eq!(form.check(&[]).unwrap_err().fields(), ["title"]);
+    assert_eq!(form.spec.check(&[]).unwrap_err().fields(), ["title"]);
 }
 
 #[test]
@@ -1026,7 +1033,7 @@ fn validation_messages_and_attributes_replace_the_rules_own() {
     let errors = |value| {
         let unique = |_| Rule::custom(Taken);
         let Err(ValidationError::Invalid(invalid)) =
-            ready(form.rules(Operation::Create, unique).validate(&input(value)))
+            ready(form.spec.rules(Operation::Create, unique).validate(&input(value)))
         else {
             panic!("the input is invalid");
         };

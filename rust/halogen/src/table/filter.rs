@@ -340,7 +340,7 @@ pub enum Constraint {
     Trashed(super::Trashed),
 }
 
-// The type must be `$ty<M>` with a `filter: Filter` member, and implement `TableFilter` itself.
+// The type must be `$ty<M>` whose `spec` has a `filter: Filter` member, and implement `TableFilter` itself.
 macro_rules! filter {
     ($ty:ident) => {
         $crate::table::filter!($ty<M>);
@@ -349,7 +349,7 @@ macro_rules! filter {
         impl<$($param),+> $ty<$($param),+> {
             /// Sets the key the filter reads from the query string. It defaults to the column's name.
             pub fn name(mut self, name: &'static str) -> Self {
-                self.filter.set_name(name);
+                self.spec.filter.set_name(name);
                 self
             }
 
@@ -364,7 +364,7 @@ macro_rules! filter_modifiers {
         /// Sets the label, as words or a key of the application's
         /// [`Catalog`]($crate::i18n::Catalog). It defaults to the filter's name, as in "Email verified at".
         pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-            self.filter.set_label(label.into());
+            self.spec.filter.set_label(label.into());
             self
         }
 
@@ -372,7 +372,7 @@ macro_rules! filter_modifiers {
         /// each of the others shows as the user adds it from an "Add filter" menu, or while it
         /// filters the list.
         pub fn always_visible(mut self) -> Self {
-            self.filter.set_always_visible();
+            self.spec.filter.set_always_visible();
             self
         }
     };

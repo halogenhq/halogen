@@ -7,22 +7,26 @@ use crate::schema;
 
 /// A multi-line text input, bound to a text column.
 pub struct Textarea<M> {
+    spec: TextareaSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct TextareaSpec {
     field: Field,
     rows: Option<u32>,
     autosize: bool,
     cols: Option<u32>,
     without_grammarly: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Textarea<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Textarea")
-            .field("rows", &self.rows)
-            .field("autosize", &self.autosize)
-            .field("cols", &self.cols)
-            .field("without_grammarly", &self.without_grammarly)
+            .field("rows", &self.spec.rows)
+            .field("autosize", &self.spec.autosize)
+            .field("cols", &self.spec.cols)
+            .field("without_grammarly", &self.spec.without_grammarly)
             .finish_non_exhaustive()
     }
 }
@@ -38,11 +42,13 @@ impl<M> Textarea<M> {
         field.set_json_schema(<String as FormValue>::json_schema);
         field.set_trims();
         Self {
-            field,
-            rows: None,
-            autosize: false,
-            cols: None,
-            without_grammarly: false,
+            spec: TextareaSpec {
+                field,
+                rows: None,
+                autosize: false,
+                cols: None,
+                without_grammarly: false,
+            },
             model: PhantomData,
         }
     }
@@ -50,7 +56,7 @@ impl<M> Textarea<M> {
     /// Sets the value the create page starts with, which a create also writes when the input leaves
     /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
-        self.field.set_default(value.into().into());
+        self.spec.field.set_default(value.into().into());
         self
     }
 
@@ -64,36 +70,40 @@ impl<M> Textarea<M> {
         U: Send + Sync + 'static,
         S: Into<String>,
     {
-        self.field.set_default_with(default, |value| Some(value.into().into()));
+        self.spec
+            .field
+            .set_default_with(default, |value| Some(value.into().into()));
         self
     }
 
     /// Shows `rows` lines of text. With [`autosize`](Self::autosize), it is the height the input
     /// starts at.
     pub fn rows(mut self, rows: u32) -> Self {
-        self.rows = Some(rows);
+        self.spec.rows = Some(rows);
         self
     }
 
     /// Grows the input with its text, so that it never scrolls.
     pub fn autosize(mut self) -> Self {
-        self.autosize = true;
+        self.spec.autosize = true;
         self
     }
 
     /// Makes the input `cols` characters wide, rather than as wide as its column.
     pub fn cols(mut self, cols: u32) -> Self {
-        self.cols = Some(cols);
+        self.spec.cols = Some(cols);
         self
     }
 
     /// Asks Grammarly's browser extension to leave the input alone, as for code or a log, whose
     /// text it would mark up.
     pub fn without_grammarly(mut self) -> Self {
-        self.without_grammarly = true;
+        self.spec.without_grammarly = true;
         self
     }
+}
 
+impl TextareaSpec {
     fn to_builtin(&self) -> schema::Textarea {
         let rules = self.field.field_rules();
         schema::Textarea {
@@ -109,7 +119,7 @@ impl<M> Textarea<M> {
     }
 }
 
-field!(Textarea);
+field!(Textarea, TextareaSpec);
 derived!(Textarea);
 trimmed!(Textarea);
 text_rules!(Textarea);
@@ -119,7 +129,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::FormComponentSpec;
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -129,7 +139,7 @@ mod tests {
             .max_length(5_000)
             .placeholder("Say something");
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&body)).unwrap(),
+            serde_json::to_value(body.spec.to_schema()).unwrap(),
             json!({
                 "component": "Textarea",
                 "name": "body",
@@ -143,28 +153,23 @@ mod tests {
         );
 
         let title = Textarea::new(Post::TITLE).default("Untitled");
-        assert!(!title.field.is_nullable());
-        assert_eq!(title.field.default_value(), Some(&json!("Untitled")));
+        assert!(!title.spec.field.is_nullable());
+        assert_eq!(title.spec.field.default_value(), Some(&json!("Untitled")));
     }
 
     #[test]
     fn a_textarea_sends_its_rows_and_whether_it_grows() {
-        let body = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &Textarea::new(Post::BODY).rows(6).autosize(),
-        ))
-        .unwrap();
+        let body = serde_json::to_value(Textarea::new(Post::BODY).rows(6).autosize().spec.to_schema()).unwrap();
         assert_eq!((&body["rows"], &body["autosize"]), (&json!(6), &json!(true)));
-        let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&Textarea::new(Post::BODY))).unwrap();
+        let plain = serde_json::to_value(Textarea::new(Post::BODY).spec.to_schema()).unwrap();
         assert_eq!((plain.get("rows"), plain.get("autosize")), (None, None));
         assert_eq!((plain.get("cols"), plain.get("withoutGrammarly")), (None, None));
     }
 
     #[test]
     fn a_textarea_sends_its_width_and_whether_grammarly_reads_it() {
-        let log = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &Textarea::new(Post::BODY).cols(60).without_grammarly(),
-        ))
-        .unwrap();
+        let log =
+            serde_json::to_value(Textarea::new(Post::BODY).cols(60).without_grammarly().spec.to_schema()).unwrap();
         assert_eq!((&log["cols"], &log["withoutGrammarly"]), (&json!(60), &json!(true)));
     }
 }

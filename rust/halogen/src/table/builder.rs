@@ -7,10 +7,11 @@ use serde_json::{Map, Value};
 use super::callback::{Argument, QueryClosure};
 use super::filter::IntoFiltersFormParts;
 use super::group::{Group, IntoGroups};
-use super::layout::{ColumnGroup, IntoLayoutComponents};
+use super::layout::{ColumnGroup, IntoLayoutComponents, part_specs};
 use super::sort::{Sort, SortDirection};
+use super::spec::{ReadOnly, RowLink};
 use super::tab::Tab;
-use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, Table, TableAccess, TableColumn};
+use super::{ColumnSpec, IntoColumns, IntoFilters, RecordUrl, Table, TableAccess, TableSpec};
 use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
@@ -18,7 +19,7 @@ use crate::entries::Infolist;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
-use crate::resource::BoxAbility;
+use crate::resource::{BoxAbility, ErasedRecord, RecordFn};
 use crate::schema::{
     Color, ColumnManagerLayout, EntryStates, FiltersLayout, Icon, RecordActionsPosition, RecordClick, TableDensity,
     Width,
@@ -29,10 +30,9 @@ impl<M: 'static> Table<M> {
     /// The table that `#[halogen::resource]` builds, which names its relation columns by `keys`,
     /// read from the paths of their relations in the resource's `table()`.
     pub fn with_relation_keys(keys: impl IntoIterator<Item = RelationKey>) -> Self {
-        Self {
-            relation_keys: keys.into_iter().collect(),
-            ..Self::new()
-        }
+        let mut table = Self::new();
+        table.spec.relation_keys = keys.into_iter().collect();
+        table
     }
 
     /// Adds columns after the ones the table already has. Pass a tuple of up to 32 to mix column
@@ -45,24 +45,9 @@ impl<M: 'static> Table<M> {
     #[track_caller]
     pub fn columns(mut self, columns: impl IntoColumns<M>) -> Self {
         for column in columns.into_columns() {
-            self.add_column(column);
+            self.spec.add_column(column);
         }
         self
-    }
-
-    #[track_caller]
-    fn add_column(&mut self, mut column: Box<dyn TableColumn<M>>) -> Option<String> {
-        column.column_mut().name_relation(&self.relation_keys);
-        let base = column.column();
-        let name = base.name();
-        if base.is_hidden() || base.has_visibility_check() {
-            self.withheld.push(name);
-        }
-        if base.is_hidden() {
-            return None;
-        }
-        self.columns.push(Arc::from(column));
-        Some(name.to_owned())
     }
 
     /// Lays each record out as a card of its columns, as `layout` places them, rather than as a row
@@ -92,9 +77,9 @@ impl<M: 'static> Table<M> {
     /// [`CollapsiblePanel`]: super::CollapsiblePanel
     #[track_caller]
     pub fn columns_layout(mut self, layout: impl IntoLayoutComponents<M>) -> Self {
-        for part in layout.into_parts() {
-            if let Some(part) = part.into_layout(&mut |column| self.add_column(column)) {
-                self.layout.push(part);
+        for part in part_specs(layout) {
+            if let Some(part) = part.into_layout(&mut |column| self.spec.add_column(column)) {
+                self.spec.layout.push(part);
             }
         }
         self
@@ -104,7 +89,7 @@ impl<M: 'static> Table<M> {
     /// them by the list's container size, as in `Responsive::new(1).from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3)`.
     /// One card fills each line without it.
     pub fn content_grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.content_grid = Some(columns.into().into_responsive());
+        self.spec.content_grid = Some(columns.into().into_responsive());
         self
     }
 
@@ -117,34 +102,34 @@ impl<M: 'static> Table<M> {
     pub fn column_group(mut self, mut group: ColumnGroup<M>) -> Self {
         let names = std::mem::take(&mut group.columns)
             .into_iter()
-            .filter_map(|column| self.add_column(column))
+            .filter_map(|column| self.spec.add_column(column))
             .collect();
-        self.column_groups.push(group.to_schema(names));
+        self.spec.column_groups.push(group.to_schema(names));
         self
     }
 
     /// Sets the heading above the table. A dashboard's table widget heads its table with the
     /// widget's own heading.
     pub fn heading(mut self, heading: impl Into<Label>) -> Self {
-        self.heading = Some(heading.into());
+        self.spec.heading = Some(heading.into());
         self
     }
 
     /// Sets the text under the table's [`heading`](Self::heading).
     pub fn description(mut self, description: impl Into<Label>) -> Self {
-        self.description = Some(description.into());
+        self.spec.description = Some(description.into());
         self
     }
 
     /// Tints every other row, which helps the eye follow a row across a wide table.
     pub fn striped(mut self) -> Self {
-        self.striped = true;
+        self.spec.striped = true;
         self
     }
 
     /// Parts the columns with lines, as the rows are.
     pub fn column_borders(mut self) -> Self {
-        self.column_borders = true;
+        self.spec.column_borders = true;
         self
     }
 
@@ -152,7 +137,7 @@ impl<M: 'static> Table<M> {
     /// phone shows each row as a card of label and value pairs, with the row's actions and a select
     /// that sorts the list, since every list is one that someone works through on a phone.
     pub fn without_stacked_on_mobile(mut self) -> Self {
-        self.without_stacked_on_mobile = true;
+        self.spec.without_stacked_on_mobile = true;
         self
     }
 
@@ -166,25 +151,15 @@ impl<M: 'static> Table<M> {
         F: laravel::auth::Ability<U, (), K> + 'static,
         K: 'static,
     {
-        self.read_only = ReadOnly::When(Arc::new(BoxAbility::new(ability)));
+        self.spec.read_only = ReadOnly::When(Arc::new(BoxAbility::new(ability)));
         self
-    }
-
-    /// Whether the table is read-only for the user that [`for_user`](Self::for_user) checked it
-    /// for. A table with a `read_only_for` that no user check has run on is read-only.
-    pub fn is_read_only(&self) -> bool {
-        match self.read_only {
-            ReadOnly::Never => false,
-            ReadOnly::When(_) => true,
-            ReadOnly::Checked(read_only) => read_only,
-        }
     }
 
     /// Offers the list page's header action `A`, such as an import, in the empty state of a list
     /// without records, where the user may run it. `A` must be one of the resource's
     /// `index_header_actions`, which the panel checks as it boots.
     pub fn empty_state_action<A: ActionName>(mut self) -> Self {
-        self.empty_state.actions.push(A::NAME);
+        self.spec.empty_state.actions.push(A::NAME);
         self
     }
 
@@ -198,7 +173,7 @@ impl<M: 'static> Table<M> {
     pub fn empty_state<C: HookComponent>(mut self, props: C::Props) -> Self {
         let props = serde_json::to_value(props)
             .unwrap_or_else(|error| panic!("the props of `{}` must serialize to JSON: {error}", C::COMPONENT));
-        self.empty_state.component = Some(crate::schema::EmptyStateComponent {
+        self.spec.empty_state.component = Some(crate::schema::EmptyStateComponent {
             component: C::COMPONENT.to_owned(),
             props,
         });
@@ -210,13 +185,13 @@ impl<M: 'static> Table<M> {
     /// (`RecordClick::Expand`), or opens the record's View page in a modal (`RecordClick::Preview`).
     /// A row whose click does anything but open its URL isn't a link.
     pub fn record_click(mut self, click: RecordClick) -> Self {
-        self.record_click = Some(click);
+        self.spec.record_click = Some(click);
         self
     }
 
     /// Opens each row's URL in a new tab, for a table whose rows lead outside the panel.
     pub fn open_record_url_in_new_tab(mut self) -> Self {
-        self.open_record_url_in_new_tab = true;
+        self.spec.open_record_url_in_new_tab = true;
         self
     }
 
@@ -224,7 +199,7 @@ impl<M: 'static> Table<M> {
     /// `None`, as spam comments show in danger. The color is one of the design system's, so that the
     /// tint holds its contrast in both themes.
     pub fn record_color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
-        self.record_color = Some(Arc::new(color));
+        self.spec.record_color = Some(RecordFn::new(color));
         self
     }
 
@@ -233,39 +208,23 @@ impl<M: 'static> Table<M> {
     /// expands and collapses it, and so does a click on the row with `RecordClick::Expand`. Its
     /// entries show the record's own columns.
     pub fn expand(mut self, infolist: Infolist<M>) -> Self {
-        self.expansion = Some(Arc::new(infolist));
+        self.spec.expansion = Some(Arc::new(infolist.into()));
         self
     }
 
     /// Collapses the expanded row as another expands, so that one row at a time shows its
     /// [`expand`](Self::expand).
     pub fn expand_single(mut self) -> Self {
-        self.expand_single = true;
+        self.spec.expand_single = true;
         self
-    }
-
-    /// The states of the [`expand`](Self::expand)'s entries on `record`, whose attributes are
-    /// `attributes`, without those that the entries' `visible_for` or `visible` hide from `user`, or
-    /// `None` for a table that doesn't expand.
-    pub async fn expansion_states<U: Send + Sync + 'static>(
-        &self,
-        user: Option<&U>,
-        record: &M,
-        attributes: &Map<String, Value>,
-    ) -> laravel::Result<Option<EntryStates>> {
-        match &self.expansion {
-            Some(infolist) => {
-                let access = infolist.access_to(user, record).await?;
-                Ok(Some(infolist.entry_states(record, attributes, &access).await?))
-            }
-            None => Ok(None),
-        }
     }
 
     /// Adds filters after the ones the table already has. Pass a tuple of up to 32 to mix filter
     /// types, or an array or `Vec` of one type.
     pub fn filters(mut self, filters: impl IntoFilters<M>) -> Self {
-        self.filters.extend(filters.into_filters().into_iter().map(Arc::from));
+        self.spec
+            .filters
+            .extend(filters.into_filters().into_iter().map(Arc::from));
         self
     }
 
@@ -273,7 +232,7 @@ impl<M: 'static> Table<M> {
     /// which counts the active filters. Below `md`, every layout is a Filters button, which opens a
     /// sheet, while their chips stay above the list.
     pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
-        self.filters_layout = Some(layout);
+        self.spec.filters_layout = Some(layout);
         self
     }
 
@@ -285,7 +244,7 @@ impl<M: 'static> Table<M> {
     ///
     /// [`Responsive`]: super::Responsive
     pub fn filters_form_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.filters_form_columns = Some(columns.into().into_responsive());
+        self.spec.filters_form_columns = Some(columns.into().into_responsive());
         self
     }
 
@@ -293,14 +252,14 @@ impl<M: 'static> Table<M> {
     /// in a layout beside the list, whose filters apply as each changes otherwise. The filters of a
     /// popover, a modal and a sheet wait by default, as Filament's do.
     pub fn defer_filters(mut self) -> Self {
-        self.filters_form.defer = Some(true);
+        self.spec.filters_form.defer = Some(true);
         self
     }
 
     /// Applies each filter as it changes, in a popover, a modal or a sheet too, without an Apply
     /// button.
     pub fn without_deferred_filters(mut self) -> Self {
-        self.filters_form.defer = Some(false);
+        self.spec.filters_form.defer = Some(false);
         self
     }
 
@@ -308,7 +267,7 @@ impl<M: 'static> Table<M> {
     /// [`filters_form_columns`](Self::filters_form_columns) sets columns, and then as wide as its
     /// most columns need, and a modal is `lg` wide.
     pub fn filters_form_width(mut self, width: Width) -> Self {
-        self.filters_form.width = Some(width);
+        self.spec.filters_form.width = Some(width);
         self
     }
 
@@ -325,7 +284,7 @@ impl<M: 'static> Table<M> {
             super::filter::is_css_length(&height),
             "a filters form's max height is a CSS length such as `32rem`, not `{height}`"
         );
-        self.filters_form.max_height = Some(height);
+        self.spec.filters_form.max_height = Some(height);
         self
     }
 
@@ -337,14 +296,14 @@ impl<M: 'static> Table<M> {
     /// [`FiltersGrid`]: super::FiltersGrid
     /// [`FiltersSection`]: super::FiltersSection
     pub fn filters_form_schema(mut self, parts: impl IntoFiltersFormParts) -> Self {
-        self.filters_form.parts = parts.into_parts();
+        self.spec.filters_form.parts = parts.into_parts();
         self
     }
 
     /// Adds tabs above the list after the ones the table already has, each of which keeps the
     /// records it matches. The first is open until the user opens another.
     pub fn tabs(mut self, tabs: impl IntoIterator<Item = Tab<M>>) -> Self {
-        self.tabs.extend(tabs);
+        self.spec.tabs.extend(tabs.into_iter().map(|tab| tab.spec));
         self
     }
 
@@ -355,7 +314,7 @@ impl<M: 'static> Table<M> {
     /// When the table has no tab named `name`, as its schema is built, so that the panel fails to
     /// boot.
     pub fn default_tab(mut self, name: &'static str) -> Self {
-        self.default_tab = Some(name);
+        self.spec.default_tab = Some(name);
         self
     }
 
@@ -370,9 +329,9 @@ impl<M: 'static> Table<M> {
     #[track_caller]
     pub fn groups(mut self, groups: impl IntoGroups<M>) -> Self {
         for mut group in groups.into_specs() {
-            group.name_relation(&self.relation_keys);
-            self.groups.retain(|known| known.name() != group.name());
-            self.groups.push(group);
+            group.name_relation(&self.spec.relation_keys);
+            self.spec.groups.retain(|known| known.name() != group.name());
+            self.spec.groups.push(group);
         }
         self
     }
@@ -386,28 +345,28 @@ impl<M: 'static> Table<M> {
     #[track_caller]
     pub fn default_group<V>(mut self, group: Group<M, V>) -> Self {
         let mut group = group.into_spec();
-        group.name_relation(&self.relation_keys);
-        self.default_group = Some(group.name());
-        self.groups.retain(|known| known.name() != group.name());
-        self.groups.insert(0, group);
+        group.name_relation(&self.spec.relation_keys);
+        self.spec.default_group = Some(group.name());
+        self.spec.groups.retain(|known| known.name() != group.name());
+        self.spec.groups.insert(0, group);
         self
     }
 
     /// Sets the heading of the list when it has no records at all. It says "No posts" without one.
     pub fn empty_state_heading(mut self, heading: impl Into<Label>) -> Self {
-        self.empty_state.heading = Some(heading.into());
+        self.spec.empty_state.heading = Some(heading.into());
         self
     }
 
     /// Sets the text under the heading of the list when it has no records at all.
     pub fn empty_state_description(mut self, description: impl Into<Label>) -> Self {
-        self.empty_state.description = Some(description.into());
+        self.spec.empty_state.description = Some(description.into());
         self
     }
 
     /// Sets the icon above the heading of the list when it has no records at all.
     pub fn empty_state_icon(mut self, icon: Icon) -> Self {
-        self.empty_state.icon = Some(icon);
+        self.spec.empty_state.icon = Some(icon);
         self
     }
 
@@ -423,7 +382,7 @@ impl<M: 'static> Table<M> {
             interval.as_millis() > 0,
             "a table can't poll more often than every millisecond"
         );
-        self.poll = Some(interval);
+        self.spec.poll = Some(interval);
         self
     }
 
@@ -431,7 +390,7 @@ impl<M: 'static> Table<M> {
     /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
     /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
     pub fn polling_toggle(mut self) -> Self {
-        self.poll_toggle = true;
+        self.spec.poll_toggle = true;
         self
     }
 
@@ -439,7 +398,7 @@ impl<M: 'static> Table<M> {
     /// a "N updated · Refresh" pill, as a moderation queue does whose moderators work it together. It
     /// takes effect in a panel that [broadcasts](crate::Panel::broadcasting) its writes.
     pub fn auto_refresh(mut self) -> Self {
-        self.live_auto = true;
+        self.spec.live_auto = true;
         self
     }
 
@@ -459,12 +418,195 @@ impl<M: 'static> Table<M> {
     /// `halogen-`), isn't a channel's name or holds another segment in braces, and in a panel with
     /// tenants when it lacks `{tenant}`.
     pub fn live_on_channel<E: Broadcast>(mut self, channel: &'static str) -> Self {
-        self.live_events.push(LiveEvent::new::<E>(channel));
+        self.spec.live_events.push(LiveEvent::new::<E>(channel));
         self
     }
 
+    /// Searches for the search as a whole, where it is split into words by default, each of which
+    /// must match. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
+    /// condition per word, which a large table may feel.
+    pub fn without_split_search_terms(mut self) -> Self {
+        self.spec.split_search_terms = false;
+        self
+    }
+
+    /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
+    /// The table may then be sorted by `column`, whether or not one of its columns is `sortable()`.
+    pub fn default_sort<C: ModelColumn<M>>(mut self, column: C, direction: SortDirection) -> Self {
+        let level = match direction {
+            SortDirection::Asc => Sort::asc(column),
+            SortDirection::Desc => Sort::desc(column),
+        };
+        self.spec.default_sort = vec![level.level()];
+        self
+    }
+
+    /// Sorts the list by `levels` in turn while its query asks for no sort, each of which orders the
+    /// records that the ones before it order alike, as in
+    /// `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])`. The table may
+    /// then be sorted by each level's column, and by each [`Sort::named`] sort, which a query asks
+    /// for by its name.
+    pub fn default_sort_by(mut self, levels: impl IntoIterator<Item = Sort<M>>) -> Self {
+        self.spec.default_sort = levels.into_iter().map(|level| level.level()).collect();
+        self
+    }
+
+    /// The search input's placeholder, which names the searched columns without one, as in
+    /// "Search title or slug".
+    pub fn search_placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.spec.search_placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// How long the search input waits after the last keystroke before it searches: 500 ms by
+    /// default.
+    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let debounce = crate::time::exact(debounce);
+        self.spec.search_debounce = Some(debounce);
+        self
+    }
+
+    /// Searches only as the search input loses the focus or the user presses Enter, rather than as
+    /// the user types, for a search that costs the database much.
+    pub fn search_on_blur(mut self) -> Self {
+        self.spec.search_on_blur = true;
+        self
+    }
+
+    /// Links each row to the URL that `url` gives its record, rather than to the record's edit or
+    /// View page. A row whose URL is `None`, or neither relative nor `http`, `https`, `mailto` or `tel`,
+    /// isn't a link: a `javascript:` URL could run script in the panel.
+    ///
+    /// ```ignore
+    /// table.record_url_with(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
+    /// ```
+    pub fn record_url_with<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
+        self.spec.record_url = RowLink::Custom(RecordFn::new(move |record: &M| url(record).into()));
+        self
+    }
+
+    /// Leaves the rows unlinked. Their actions still lead to the record's pages.
+    pub fn without_record_url(mut self) -> Self {
+        self.spec.record_url = RowLink::Disabled;
+        self
+    }
+
+    /// Lets the rows be selected without a bulk action, for the record actions whose definition
+    /// [`access_selected_records`](crate::ActionDefinition::access_selected_records) reads the
+    /// selection, as "Copy category to selected" copies a post's category to the selected posts.
+    pub fn selectable(mut self) -> Self {
+        self.spec.selectable = true;
+        self
+    }
+
+    /// Forgets the list's search, filters, sort and page once the user leaves it. By default the
+    /// browser keeps them for each user, and a visit to the list without a query, such as from the
+    /// sidebar, returns to them.
+    pub fn without_query_persistence(mut self) -> Self {
+        self.spec.without_query_persistence = true;
+        self
+    }
+
+    /// Loads the list's records after its page, which paints at once with the table's frame and
+    /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
+    /// records, and what goes with them, arrive as deferred props in one request. A table widget of
+    /// the resource loads its records with the widget's own data either way. The boot refuses it on
+    /// a list that scrolls infinitely and on a relation manager's table.
+    pub fn lazy_loaded(mut self) -> Self {
+        self.spec.lazy_loaded = true;
+        self
+    }
+
+    /// How dense the rows are until the viewer chooses in the column manager: compact by default,
+    /// or comfortable for a list read row by row on touch screens.
+    pub fn density(mut self, density: TableDensity) -> Self {
+        self.spec.density = Some(density);
+        self
+    }
+
+    /// Opens the column manager in a modal rather than a dropdown, for a table with many columns.
+    /// The manager shows once a column is [`toggleable`](crate::table::TextColumn::toggleable).
+    pub fn column_manager_layout(mut self, layout: ColumnManagerLayout) -> Self {
+        self.spec.column_manager_layout = Some(layout);
+        self
+    }
+
+    /// Lists the table's columns in the column manager in `columns` columns, from 1 to 4.
+    ///
+    /// # Panics
+    ///
+    /// When `columns` is 0 or more than 4.
+    pub fn column_manager_columns(mut self, columns: u8) -> Self {
+        assert!(
+            (1..=4).contains(&columns),
+            "a column manager lists its columns in 1 to 4 columns"
+        );
+        self.spec.column_manager_columns = Some(columns);
+        self
+    }
+
+    /// Moves the row actions between the selection's checkboxes and the other columns, with
+    /// `RecordActionsPosition::BeforeColumns`, or before every column, the checkboxes included, with
+    /// `RecordActionsPosition::BeforeCells`. They come after the other columns by default, and stay
+    /// in view wherever they are as the other columns scroll sideways.
+    pub fn record_actions_position(mut self, position: RecordActionsPosition) -> Self {
+        self.spec.record_actions_position = Some(position);
+        self
+    }
+
+    /// Leaves "Create & create another" off the create page.
+    pub fn without_create_another(mut self) -> Self {
+        self.spec.create_another = false;
+        self
+    }
+}
+
+impl TableSpec {
+    #[track_caller]
+    fn add_column(&mut self, mut column: Box<dyn ColumnSpec>) -> Option<String> {
+        column.column_mut().name_relation(&self.relation_keys);
+        let base = column.column();
+        let name = base.name();
+        if base.is_hidden() || base.has_visibility_check() {
+            self.withheld.push(name);
+        }
+        if base.is_hidden() {
+            return None;
+        }
+        self.columns.push(Arc::from(column));
+        Some(name.to_owned())
+    }
+
+    /// Whether the table is read-only for the user that [`for_user`](Self::for_user) checked it
+    /// for. A table with a `read_only_for` that no user check has run on is read-only.
+    pub fn is_read_only(&self) -> bool {
+        match self.read_only {
+            ReadOnly::Never => false,
+            ReadOnly::When(_) => true,
+            ReadOnly::Checked(read_only) => read_only,
+        }
+    }
+
+    /// The states of the `expand`'s entries on `record`, whose attributes are
+    /// `attributes`, without those that the entries' `visible_for` or `visible` hide from `user`, or
+    /// `None` for a table that doesn't expand.
+    pub async fn expansion_states<U: Send + Sync + 'static>(
+        &self,
+        user: Option<&U>,
+        record: &ErasedRecord<'_>,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<Option<EntryStates>> {
+        match &self.expansion {
+            Some(infolist) => {
+                let access = infolist.access_to(user, record).await?;
+                Ok(Some(infolist.entry_states(record, attributes, &access).await?))
+            }
+            None => Ok(None),
+        }
+    }
+
     /// The host's events that refresh the list beside the panel's own writes, which
-    /// [`live_on_channel`](Self::live_on_channel) adds.
+    /// `live_on_channel` adds.
     pub fn live_events(&self) -> &[LiveEvent] {
         &self.live_events
     }
@@ -579,83 +721,14 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Searches for the search as a whole, where it is split into words by default, each of which
-    /// must match. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
-    /// condition per word, which a large table may feel.
-    pub fn without_split_search_terms(mut self) -> Self {
-        self.split_search_terms = false;
-        self
-    }
-
-    /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
-    /// The table may then be sorted by `column`, whether or not one of its columns is `sortable()`.
-    pub fn default_sort<C: ModelColumn<M>>(mut self, column: C, direction: SortDirection) -> Self {
-        let level = match direction {
-            SortDirection::Asc => Sort::asc(column),
-            SortDirection::Desc => Sort::desc(column),
-        };
-        self.default_sort = vec![level.level()];
-        self
-    }
-
-    /// Sorts the list by `levels` in turn while its query asks for no sort, each of which orders the
-    /// records that the ones before it order alike, as in
-    /// `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])`. The table may
-    /// then be sorted by each level's column, and by each [`Sort::named`] sort, which a query asks
-    /// for by its name.
-    pub fn default_sort_by(mut self, levels: impl IntoIterator<Item = Sort<M>>) -> Self {
-        self.default_sort = levels.into_iter().map(|level| level.level()).collect();
-        self
-    }
-
-    /// The search input's placeholder, which names the searched columns without one, as in
-    /// "Search title or slug".
-    pub fn search_placeholder(mut self, placeholder: impl Into<Label>) -> Self {
-        self.search_placeholder = Some(placeholder.into());
-        self
-    }
-
-    /// How long the search input waits after the last keystroke before it searches: 500 ms by
-    /// default.
-    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let debounce = crate::time::exact(debounce);
-        self.search_debounce = Some(debounce);
-        self
-    }
-
-    /// Searches only as the search input loses the focus or the user presses Enter, rather than as
-    /// the user types, for a search that costs the database much.
-    pub fn search_on_blur(mut self) -> Self {
-        self.search_on_blur = true;
-        self
-    }
-
-    /// Links each row to the URL that `url` gives its record, rather than to the record's edit or
-    /// View page. A row whose URL is `None`, or neither relative nor `http`, `https`, `mailto` or `tel`,
-    /// isn't a link: a `javascript:` URL could run script in the panel.
-    ///
-    /// ```ignore
-    /// table.record_url_with(|post: &Post| post.published.then(|| format!("/blog/{}", post.slug)))
-    /// ```
-    pub fn record_url_with<R: Into<Option<String>>>(mut self, url: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
-        self.record_url = RowLink::Custom(Arc::new(move |record| url(record).into()));
-        self
-    }
-
-    /// Leaves the rows unlinked. Their actions still lead to the record's pages.
-    pub fn without_record_url(mut self) -> Self {
-        self.record_url = RowLink::Disabled;
-        self
-    }
-
     /// Where the row of `record` leads.
-    pub fn record_url_of(&self, record: &M) -> RecordUrl {
+    pub fn record_url_of(&self, record: &ErasedRecord<'_>) -> RecordUrl {
         if self.record_click.is_some_and(|click| click != RecordClick::Page) {
             return RecordUrl::Disabled;
         }
         match &self.record_url {
             RowLink::Page => RecordUrl::Page,
-            RowLink::Custom(url) => match url(record) {
+            RowLink::Custom(url) => match url.call(record) {
                 Some(url) if is_safe_url(&url) => RecordUrl::Url(url),
                 _ => RecordUrl::Disabled,
             },
@@ -663,85 +736,16 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// Lets the rows be selected without a bulk action, for the record actions whose definition
-    /// [`access_selected_records`](crate::ActionDefinition::access_selected_records) reads the
-    /// selection, as "Copy category to selected" copies a post's category to the selected posts.
-    pub fn selectable(mut self) -> Self {
-        self.selectable = true;
-        self
-    }
-
-    /// Forgets the list's search, filters, sort and page once the user leaves it. By default the
-    /// browser keeps them for each user, and a visit to the list without a query, such as from the
-    /// sidebar, returns to them.
-    pub fn without_query_persistence(mut self) -> Self {
-        self.without_query_persistence = true;
-        self
-    }
-
-    /// Loads the list's records after its page, which paints at once with the table's frame and
-    /// placeholders of its rows: for a list whose query is slow, such as one over a large table. The
-    /// records, and what goes with them, arrive as deferred props in one request. A table widget of
-    /// the resource loads its records with the widget's own data either way. The boot refuses it on
-    /// a list that scrolls infinitely and on a relation manager's table.
-    pub fn lazy_loaded(mut self) -> Self {
-        self.lazy_loaded = true;
-        self
-    }
-
-    /// Whether the list loads its records after its page, as [`lazy_loaded`](Self::lazy_loaded)
+    /// Whether the list loads its records after its page, as `lazy_loaded`
     /// sets.
     pub fn is_lazy_loaded(&self) -> bool {
         self.lazy_loaded
     }
 
-    /// How dense the rows are until the viewer chooses in the column manager: compact by default,
-    /// or comfortable for a list read row by row on touch screens.
-    pub fn density(mut self, density: TableDensity) -> Self {
-        self.density = Some(density);
-        self
-    }
-
-    /// Opens the column manager in a modal rather than a dropdown, for a table with many columns.
-    /// The manager shows once a column is [`toggleable`](crate::table::TextColumn::toggleable).
-    pub fn column_manager_layout(mut self, layout: ColumnManagerLayout) -> Self {
-        self.column_manager_layout = Some(layout);
-        self
-    }
-
-    /// Lists the table's columns in the column manager in `columns` columns, from 1 to 4.
-    ///
-    /// # Panics
-    ///
-    /// When `columns` is 0 or more than 4.
-    pub fn column_manager_columns(mut self, columns: u8) -> Self {
-        assert!(
-            (1..=4).contains(&columns),
-            "a column manager lists its columns in 1 to 4 columns"
-        );
-        self.column_manager_columns = Some(columns);
-        self
-    }
-
-    /// Moves the row actions between the selection's checkboxes and the other columns, with
-    /// `RecordActionsPosition::BeforeColumns`, or before every column, the checkboxes included, with
-    /// `RecordActionsPosition::BeforeCells`. They come after the other columns by default, and stay
-    /// in view wherever they are as the other columns scroll sideways.
-    pub fn record_actions_position(mut self, position: RecordActionsPosition) -> Self {
-        self.record_actions_position = Some(position);
-        self
-    }
-
     /// The most records that a bulk action, or a record action that reads the selection, runs on
-    /// (see [`max_selectable_records`](Self::max_selectable_records)).
+    /// (see `max_selectable_records`).
     pub fn selection_limit(&self) -> u64 {
         self.pagination.max_selectable_records
-    }
-
-    /// Leaves "Create & create another" off the create page.
-    pub fn without_create_another(mut self) -> Self {
-        self.create_another = false;
-        self
     }
 }
 
@@ -761,7 +765,7 @@ impl<M: crate::model_column::HasQuery> Table<M> {
         U: Send + Sync + 'static,
         F: Fn(M::Query, &U, &str) -> M::Query + Send + Sync + 'static,
     {
-        self.search_callback = Some(QueryClosure::new(
+        self.spec.search_callback = Some(QueryClosure::new(
             move |query: M::Query, user: &U, argument: &Argument| match argument {
                 Argument::Search(text) => search(query, user, text.as_str()),
                 _ => query,

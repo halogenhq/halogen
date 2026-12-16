@@ -15,6 +15,7 @@ use serde_json::Value;
 use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
 use crate::form::disk;
 use crate::relation_manager::{Managed, reach};
+use crate::resource::ErasedRecord;
 use crate::schema::Status;
 use crate::workplace::Workplace;
 use crate::{Notification, NotificationAction, PanelUser};
@@ -129,7 +130,7 @@ impl QueuedExport {
 
     /// The columns of `sheet`, the columns that the user sees now, that the file has. Fails with a
     /// `403` when the sheet lacks one, as when their role changed since they asked for the export.
-    pub fn sheet<M: 'static>(&self, sheet: Sheet<M>) -> laravel::Result<Sheet<M>> {
+    pub fn sheet(&self, sheet: Sheet) -> laravel::Result<Sheet> {
         let names: Vec<String> = self.columns.iter().map(|column| column.name.clone()).collect();
         sheet.select(Some(&names)).map_err(|_| changed_columns())
     }
@@ -191,7 +192,7 @@ impl QueuedExport {
     pub async fn write_part<M, F>(
         &self,
         chunk: u64,
-        sheet: Sheet<M>,
+        sheet: Sheet,
         mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
         record: F,
     ) -> laravel::Result<()>
@@ -204,11 +205,13 @@ impl QueuedExport {
         }
         let written = Arc::new(AtomicU64::new(0));
         let count = Arc::clone(&written);
+        let resource = self.resource.clone();
         let part: BoxStream<'static, laravel::Result<Bytes>> = Box::pin(try_stream! {
             while let Some(page) = pages.try_next().await? {
                 let mut lines = String::new();
                 for model in &page {
-                    lines.push_str(&serde_json::to_string(&sheet.cells(model, &record(model)?))?);
+                    let cells = sheet.cells(&ErasedRecord::new(&resource, model), &record(model)?);
+                    lines.push_str(&serde_json::to_string(&cells)?);
                     lines.push('\n');
                 }
                 count.fetch_add(page.len() as u64, Ordering::Relaxed);

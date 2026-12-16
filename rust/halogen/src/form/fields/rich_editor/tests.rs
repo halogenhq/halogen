@@ -2,12 +2,12 @@ use serde_json::json;
 
 use super::sanitize::{DEFAULT_RULES, attachment_ids, sanitize};
 use super::*;
-use crate::form::FormComponent;
+use crate::form::FormComponentSpec;
 use crate::model_column::fixtures::Post;
 use crate::rich_content::tests::Quote;
 
 fn schema<V: 'static>(field: RichEditor<Post, V>) -> Value {
-    serde_json::to_value(FormComponent::<Post>::to_schema(&field)).unwrap()
+    serde_json::to_value(field.spec.to_schema()).unwrap()
 }
 
 fn html(value: &str) -> Value {
@@ -23,7 +23,7 @@ fn html(value: &str) -> Value {
 fn a_collaborative_editor_says_so_and_its_content_knows_it() {
     assert!(schema(RichEditor::new(Post::BODY)).get("collaborative").is_none());
     let editor = RichEditor::new(Post::CONTENT).collaborative();
-    let content = editor.field.upload().and_then(Upload::content).cloned().unwrap();
+    let content = editor.spec.field.upload().and_then(Upload::content).cloned().unwrap();
     assert!(content.is_collaborative());
     assert_eq!(schema(editor)["collaborative"], json!(true));
 }
@@ -57,14 +57,14 @@ fn an_editor_uploads_its_attachments_as_rich_content() {
     let editor = RichEditor::new(Post::TITLE)
         .file_attachments_disk("public")
         .file_attachments_directory("/attachments/");
-    let upload = editor.field.upload().expect("an editor uploads its attachments");
+    let upload = editor.spec.field.upload().expect("an editor uploads its attachments");
     assert_eq!(
         upload.content.as_ref().map(|content| content.format),
         Some(ContentFormat::Html)
     );
     assert!(upload.storage.is_public());
     assert_eq!(upload.directory, "attachments");
-    assert!(!editor.field.is_nullable());
+    assert!(!editor.spec.field.is_nullable());
 }
 
 #[test]
@@ -247,7 +247,7 @@ impl RichEditorPlugin for Callouts {
 }
 
 fn rules_of<V>(editor: &RichEditor<Post, V>) -> std::sync::RwLockReadGuard<'_, Rules> {
-    editor.rules.read().unwrap()
+    editor.spec.rules.read().unwrap()
 }
 
 #[test]

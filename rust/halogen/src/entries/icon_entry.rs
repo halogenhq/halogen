@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
@@ -21,9 +21,13 @@ use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLab
 /// [`labels`](Self::labels) show beside its icon, or with [`icon_only`](Self::icon_only), on hover and
 /// focus of it, and name it to assistive technology. A boolean's icons are named "Yes" and "No".
 pub struct IconEntry<M, V> {
-    entry: EntryBase<M>,
+    spec: IconEntrySpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct IconEntrySpec {
+    entry: EntryBase,
     builtin: schema::IconEntry,
-    value: PhantomData<fn() -> V>,
 }
 
 impl<M, V> std::fmt::Debug for IconEntry<M, V> {
@@ -36,9 +40,11 @@ impl<M, V> IconEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
-            entry: EntryBase::new(column.name()),
-            builtin: schema::IconEntry::default(),
-            value: PhantomData,
+            spec: IconEntrySpec {
+                entry: EntryBase::new(column.name()),
+                builtin: schema::IconEntry::default(),
+            },
+            model: PhantomData,
         }
     }
 
@@ -47,7 +53,7 @@ impl<M, V> IconEntry<M, V> {
     where
         V: Boolean,
     {
-        self.builtin.boolean = true;
+        self.spec.builtin.boolean = true;
         self
     }
 
@@ -56,7 +62,7 @@ impl<M, V> IconEntry<M, V> {
     where
         V: Boolean,
     {
-        self.builtin.true_icon = Some(icon);
+        self.spec.builtin.true_icon = Some(icon);
         self.boolean()
     }
 
@@ -65,7 +71,7 @@ impl<M, V> IconEntry<M, V> {
     where
         V: Boolean,
     {
-        self.builtin.false_icon = Some(icon);
+        self.spec.builtin.false_icon = Some(icon);
         self.boolean()
     }
 
@@ -74,7 +80,7 @@ impl<M, V> IconEntry<M, V> {
     where
         V: Boolean,
     {
-        self.builtin.true_color = Some(color);
+        self.spec.builtin.true_color = Some(color);
         self.boolean()
     }
 
@@ -83,7 +89,7 @@ impl<M, V> IconEntry<M, V> {
     where
         V: Boolean,
     {
-        self.builtin.false_color = Some(color);
+        self.spec.builtin.false_color = Some(color);
         self.boolean()
     }
 
@@ -99,9 +105,9 @@ impl<M, V> IconEntry<M, V> {
         V: Serialize,
     {
         for (value, icon) in icons {
-            let value = self.json(value.into());
-            self.builtin.icons.retain(|entry| entry.value != value);
-            self.builtin.icons.push(ValueIcon { value, icon });
+            let value = self.spec.json(value.into());
+            self.spec.builtin.icons.retain(|entry| entry.value != value);
+            self.spec.builtin.icons.push(ValueIcon { value, icon });
         }
         self
     }
@@ -118,9 +124,9 @@ impl<M, V> IconEntry<M, V> {
         V: Serialize,
     {
         for (value, color) in colors {
-            let value = self.json(value.into());
-            self.builtin.colors.retain(|entry| entry.value != value);
-            self.builtin.colors.push(ValueColor { value, color });
+            let value = self.spec.json(value.into());
+            self.spec.builtin.colors.retain(|entry| entry.value != value);
+            self.spec.builtin.colors.push(ValueColor { value, color });
         }
         self
     }
@@ -138,9 +144,9 @@ impl<M, V> IconEntry<M, V> {
         V: Serialize,
     {
         for (value, label) in labels {
-            let value = self.json(value.into());
-            self.builtin.labels.retain(|entry| entry.value != value);
-            self.builtin.labels.push(ValueLabel {
+            let value = self.spec.json(value.into());
+            self.spec.builtin.labels.retain(|entry| entry.value != value);
+            self.spec.builtin.labels.push(ValueLabel {
                 value,
                 label: label.into(),
             });
@@ -151,27 +157,26 @@ impl<M, V> IconEntry<M, V> {
     /// Shows the icon alone, with its value's label on hover and focus of it, as a compact entry
     /// beside others.
     pub fn icon_only(mut self) -> Self {
-        self.builtin.icon_only = true;
+        self.spec.builtin.icon_only = true;
         self
     }
 
     /// Sets the size of the icon, as in `IconSize::Medium`. It is `IconSize::Large` by default.
     pub fn size(mut self, size: IconSize) -> Self {
-        self.builtin.size = Some(size);
+        self.spec.builtin.size = Some(size);
         self
     }
 
     /// Wraps the icons of a list onto more lines, rather than keeping them on one.
     pub fn wrap(mut self) -> Self {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
+}
 
+impl IconEntrySpec {
     #[track_caller]
-    fn json(&self, value: V) -> Value
-    where
-        V: Serialize,
-    {
+    fn json(&self, value: impl Serialize) -> Value {
         serde_json::to_value(value).unwrap_or_else(|error| {
             panic!(
                 "a value of the `{}` entry must serialize to JSON: {error}",
@@ -181,12 +186,12 @@ impl<M, V> IconEntry<M, V> {
     }
 }
 
-impl<M: 'static, V> EntryKind<M> for IconEntry<M, V> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for IconEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -208,11 +213,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::InfolistComponent;
     use crate::model_column::fixtures::Post;
 
-    fn schema(entry: &impl InfolistComponent<Post>) -> Value {
-        serde_json::to_value(entry.to_schema()).unwrap()
+    fn schema<V>(entry: &IconEntry<Post, V>) -> Value {
+        serde_json::to_value(entry.spec.to_builtin()).unwrap()
     }
 
     #[test]

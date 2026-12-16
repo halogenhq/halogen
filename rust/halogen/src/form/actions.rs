@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use super::{Field, FormComponent};
+use super::{Field, FormComponent, FormComponentSpec};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, FormAction};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
@@ -20,12 +20,17 @@ use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 /// [`ClientAction`]s, which the browser runs alone. It writes nothing, and the layouts that hold it
 /// hide it as they hide their fields.
 pub struct FormActions<M> {
+    spec: FormActionsSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+#[derive(Default)]
+struct FormActionsSpec {
     actions: Vec<FormActionEntry>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for FormActions<M> {
@@ -38,36 +43,32 @@ impl<M: Send + Sync + 'static> FormActions<M> {
     /// An empty row.
     pub fn new() -> Self {
         Self {
-            actions: Vec::new(),
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: FormActionsSpec::default(),
             model: PhantomData,
         }
     }
 
     /// Adds the form action `A`.
     pub fn add<A: FormAction<M>>(mut self) -> Self {
-        self.actions.push(FormActionEntry::server::<A, M>(None));
+        self.spec.actions.push(FormActionEntry::server::<A, M>(None));
         self
     }
 
     /// Adds `action`, which the browser runs alone.
     pub fn add_client(mut self, action: ClientAction<M>) -> Self {
-        self.actions.push(FormActionEntry::client(&action));
+        self.spec.actions.push(FormActionEntry::client(&action));
         self
     }
 
     /// Sets how many grid columns the row spans: all of them unless set.
     pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
+        self.spec.column_span = span.into();
         self
     }
 
     /// Starts the row at a grid column.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into().map(|n| n.max(1));
+        self.spec.column_start = start.into().map(|n| n.max(1));
         self
     }
 
@@ -75,12 +76,12 @@ impl<M: Send + Sync + 'static> FormActions<M> {
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
     /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
-        self.column_order = order.into();
+        self.spec.column_order = order.into();
         self
     }
 
     pub(crate) fn into_entries(self) -> Vec<FormActionEntry> {
-        self.actions
+        self.spec.actions
     }
 }
 
@@ -91,6 +92,12 @@ impl<M: Send + Sync + 'static> Default for FormActions<M> {
 }
 
 impl<M: Send + Sync + 'static> FormComponent<M> for FormActions<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl FormComponentSpec for FormActionsSpec {
     fn to_schema(&self) -> schema::Component {
         schema::Actions {
             actions: self.actions.iter().map(FormActionEntry::to_schema).collect(),

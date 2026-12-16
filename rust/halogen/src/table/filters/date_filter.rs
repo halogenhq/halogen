@@ -10,7 +10,7 @@ use crate::form::json_schema::string_matching;
 use crate::i18n;
 use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
 use crate::schema;
-use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
+use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter};
 
 /// Filters a date, date and time, or timestamp column on a range: the records from one day, until
 /// another, or both, inclusive. The query string holds the range as `from..until`, either of which
@@ -28,17 +28,21 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 /// DateFilter::new(Post::created_at).label("Created")
 /// ```
 pub struct DateFilter<M> {
+    spec: DateFilterSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct DateFilterSpec {
     filter: Filter,
     moments: Moments,
     time: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for DateFilter<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("DateFilter")
-            .field("time", &self.time)
+            .field("time", &self.spec.time)
             .finish_non_exhaustive()
     }
 }
@@ -51,9 +55,11 @@ impl<M> DateFilter<M> {
         C::Value: DateTimeValue,
     {
         Self {
-            filter: Filter::new(column.name()),
-            moments: Moments::of::<C::Value>(),
-            time: false,
+            spec: DateFilterSpec {
+                filter: Filter::new(column.name()),
+                moments: Moments::of::<C::Value>(),
+                time: false,
+            },
             model: PhantomData,
         }
     }
@@ -66,11 +72,11 @@ impl<M> DateFilter<M> {
     #[track_caller]
     pub fn time(mut self) -> Self {
         assert!(
-            !self.moments.without_time,
+            !self.spec.moments.without_time,
             "DateFilter `{}` takes no time: its column holds dates",
-            self.filter.name()
+            self.spec.filter.name()
         );
-        self.time = true;
+        self.spec.time = true;
         self
     }
 }
@@ -154,7 +160,7 @@ impl End {
     }
 }
 
-impl<M: 'static> TableFilter<M> for DateFilter<M> {
+impl FilterSpec for DateFilterSpec {
     fn to_schema(&self) -> schema::Filter {
         schema::DateFilter {
             filter: self.filter.base(),
@@ -206,6 +212,12 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     }
 }
 
+impl<M: 'static> TableFilter<M> for DateFilter<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
+    }
+}
+
 fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
     moment
         .to_zoned_datetime(zone.clone())
@@ -225,16 +237,16 @@ mod tests {
     fn a_range_of_days_keeps_the_timestamps_within_them() {
         let filter = DateFilter::<Post>::new(Post::CREATED_AT).label("Created");
         assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap(),
+            serde_json::to_value(filter.spec.to_schema()).unwrap(),
             json!({ "component": "DateFilter", "name": "created_at", "label": "Created" })
         );
         assert_eq!(
-            filter.constraint(&"2026-01-01T09:00..".into()),
+            filter.spec.constraint(&"2026-01-01T09:00..".into()),
             None,
             "the filter takes no time"
         );
         assert_eq!(
-            filter.constraint(&"2026-01-01..2026-01-31".into()),
+            filter.spec.constraint(&"2026-01-01..2026-01-31".into()),
             Some(Constraint::Between(
                 "created_at",
                 json!("2026-01-01T00:00:00Z"),
@@ -242,11 +254,11 @@ mod tests {
             ))
         );
         assert_eq!(
-            filter.constraint(&"2026-01-01..".into()),
+            filter.spec.constraint(&"2026-01-01..".into()),
             Some(Constraint::Gte("created_at", json!("2026-01-01T00:00:00Z")))
         );
         assert_eq!(
-            filter.constraint(&"..2026-01-31".into()),
+            filter.spec.constraint(&"..2026-01-31".into()),
             Some(Constraint::Lte("created_at", json!("2026-01-31T23:59:59.999999Z")))
         );
     }
@@ -254,9 +266,12 @@ mod tests {
     #[test]
     fn a_range_of_minutes_keeps_the_timestamps_from_the_first_to_the_end_of_the_last() {
         let filter = DateFilter::<Post>::new(Post::CREATED_AT).time();
-        assert_eq!(serde_json::to_value(filter.to_schema()).unwrap()["time"], json!(true));
         assert_eq!(
-            filter.constraint(&"2026-01-01T09:00..2026-01-01T17:30".into()),
+            serde_json::to_value(filter.spec.to_schema()).unwrap()["time"],
+            json!(true)
+        );
+        assert_eq!(
+            filter.spec.constraint(&"2026-01-01T09:00..2026-01-01T17:30".into()),
             Some(Constraint::Between(
                 "created_at",
                 json!("2026-01-01T09:00:00Z"),
@@ -264,7 +279,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            filter.constraint(&"2026-01-01T09:00..2026-01-02".into()),
+            filter.spec.constraint(&"2026-01-01T09:00..2026-01-02".into()),
             Some(Constraint::Between(
                 "created_at",
                 json!("2026-01-01T09:00:00Z"),
@@ -294,7 +309,7 @@ mod tests {
     fn a_date_column_is_compared_with_the_days() {
         let filter = DateFilter::<Post>::new(Post::EXPIRES_ON);
         assert_eq!(
-            filter.constraint(&"2026-01-01..2026-01-31".into()),
+            filter.spec.constraint(&"2026-01-01..2026-01-31".into()),
             Some(Constraint::Between(
                 "expires_on",
                 json!("2026-01-01"),
@@ -302,7 +317,7 @@ mod tests {
             ))
         );
         assert_eq!(
-            filter.constraint(&"2026-01-01T09:00..".into()),
+            filter.spec.constraint(&"2026-01-01T09:00..".into()),
             None,
             "a column of dates has no times"
         );
@@ -317,7 +332,7 @@ mod tests {
     #[test]
     fn a_date_and_time_column_is_compared_with_its_own_wall_days_and_times() {
         let filter = DateFilter::<Post>::new(Post::REMIND_AT).time();
-        let Some(Constraint::Between(_, from, until)) = filter.constraint(&"2026-01-01..2026-01-31".into()) else {
+        let Some(Constraint::Between(_, from, until)) = filter.spec.constraint(&"2026-01-01..2026-01-31".into()) else {
             panic!("a range of days is a between");
         };
         assert_eq!(
@@ -327,7 +342,7 @@ mod tests {
         let until: civil::DateTime = serde_json::from_value(until).unwrap();
         assert_eq!(until, civil::date(2026, 1, 31).at(23, 59, 59, 999_999_000));
         assert_eq!(
-            filter.constraint(&"..2026-01-31T08:45".into()),
+            filter.spec.constraint(&"..2026-01-31T08:45".into()),
             Some(Constraint::Lte("remind_at", json!("2026-01-31T08:45:59.999999")))
         );
     }
@@ -344,8 +359,8 @@ mod tests {
             "2026-01-01T25:00..",
             "2026-01-01T09:00:30..",
         ] {
-            assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
+            assert_eq!(filter.spec.constraint(&value.into()), None, "{value:?}");
         }
-        assert_eq!(filter.constraint(&["2026-01-01.."].into()), None);
+        assert_eq!(filter.spec.constraint(&["2026-01-01.."].into()), None);
     }
 }

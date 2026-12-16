@@ -1,12 +1,12 @@
-// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>)`, with a `field: Field` member and a
-// `to_builtin` method.
+// The type must be `$ty<M>`, or `$ty<M, V, ..>` when written `field!($ty<V, ..>, ..)`, with a `spec: $spec` member that
+// has a `field: Field` and a `to_builtin` method.
 macro_rules! field {
-    ($ty:ident $(<$($v:ident),+>)?) => {
+    ($ty:ident $(<$($v:ident),+>)?, $spec:ident) => {
         impl<M $($(, $v)+)?> $ty<M $($(, $v)+)?> {
             /// Sets the label, as words or a key of the application's
             /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-                self.field.set_label(label.into());
+                self.spec.field.set_label(label.into());
                 self
             }
 
@@ -19,14 +19,14 @@ macro_rules! field {
             /// Requires a value on the create or the edit page only, such as a password that a new
             /// record needs and an edit may leave blank.
             pub fn required_on(mut self, operation: $crate::form::Operation) -> Self {
-                self.field.rules_mut().require_on(operation);
+                self.spec.field.rules_mut().require_on(operation);
                 self
             }
 
             /// Requires a value that no other record has in the column. On edit, the record being
             /// edited doesn't count, so it can keep its own value.
             pub fn unique(mut self) -> Self {
-                self.field.rules_mut().unique();
+                self.spec.field.rules_mut().unique();
                 self
             }
 
@@ -44,8 +44,8 @@ macro_rules! field {
             where
                 M: $crate::macro_support::HasUniqueRule,
             {
-                self.field.rules_mut().unique();
-                self.field.set_unique_where(modify);
+                self.spec.field.rules_mut().unique();
+                self.spec.field.set_unique_where(modify);
                 self
             }
 
@@ -74,8 +74,8 @@ macro_rules! field {
             where
                 C: $crate::macro_support::HasUniqueInRule<N> + Send + Sync + 'static,
             {
-                self.field.rules_mut().unique();
-                self.field.set_unique_in(column, modify);
+                self.spec.field.rules_mut().unique();
+                self.spec.field.set_unique_in(column, modify);
                 self
             }
 
@@ -85,14 +85,14 @@ macro_rules! field {
             /// choice may be chosen in one item at most. Blank values don't count. A form's own field,
             /// outside any list, holds one value, so the panel fails to boot when one is distinct.
             pub fn distinct(mut self) -> Self {
-                self.field.rules_mut().distinct();
+                self.spec.field.rules_mut().distinct();
                 self
             }
 
             /// Requires the same value in the field named after this one with `_confirmation`, such
             /// as the extra input `UserInput::password_confirmation` for `password`.
             pub fn confirmed(mut self) -> Self {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::Confirmed, ::laravel::validation::Rule::confirmed());
                 self
@@ -100,7 +100,7 @@ macro_rules! field {
 
             /// Requires the same value as `column`'s field, as in `same(User::email)`.
             pub fn same<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::Same, ::laravel::validation::Rule::same(column.name()));
                 self
@@ -120,7 +120,7 @@ macro_rules! field {
                 C::Value: ::serde::Serialize,
             {
                 let value = $crate::form::field::rule_value(value.into());
-                self.field.add_required_when($crate::schema::Expr::Eq {
+                self.spec.field.add_required_when($crate::schema::Expr::Eq {
                     field: column.name().into(),
                     value,
                 });
@@ -141,7 +141,7 @@ macro_rules! field {
                 C::Value: ::serde::Serialize,
             {
                 let value = $crate::form::field::rule_value(value.into());
-                self.field.add_required_when($crate::schema::Expr::Not {
+                self.spec.field.add_required_when($crate::schema::Expr::Not {
                     expr: ::std::boxed::Box::new($crate::schema::Expr::Eq {
                         field: column.name().into(),
                         value,
@@ -154,7 +154,7 @@ macro_rules! field {
             /// `required_with(Speaker::keynote)`, which the browser checks too. Each call adds a
             /// column, and any of them requires it, as Laravel's `required_with` does.
             pub fn required_with<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.field.add_required_when($crate::schema::Expr::Filled {
+                self.spec.field.add_required_when($crate::schema::Expr::Filled {
                     field: column.name().into(),
                 });
                 self
@@ -163,7 +163,7 @@ macro_rules! field {
             /// Requires a value while `column`'s field is blank, as Laravel's `required_without` does.
             /// Each call adds a column, and any of them requires it.
             pub fn required_without<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.field.add_required_when($crate::schema::Expr::Not {
+                self.spec.field.add_required_when($crate::schema::Expr::Not {
                     expr: ::std::boxed::Box::new($crate::schema::Expr::Filled {
                         field: column.name().into(),
                     }),
@@ -178,7 +178,7 @@ macro_rules! field {
                 C: $crate::ModelColumn<M>,
                 C::Value: $crate::Boolean,
             {
-                self.field.add_required_when($crate::schema::Expr::IsTrue {
+                self.spec.field.add_required_when($crate::schema::Expr::IsTrue {
                     field: column.name().into(),
                 });
                 self
@@ -186,7 +186,7 @@ macro_rules! field {
 
             /// Requires a value other than `column`'s field's, as in `different(User::email)`.
             pub fn different<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::Different,
                     ::laravel::validation::Rule::different(column.name()),
                 );
@@ -209,13 +209,13 @@ macro_rules! field {
                 scope: impl FnOnce(C::Exists) -> C::Exists,
             ) -> Self {
                 let rule = scope(column.exists_rule()).into();
-                self.field.rules_mut().add($crate::form::RuleKind::Exists, rule);
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Exists, rule);
                 self
             }
 
             /// Requires the field to be left empty, as Laravel's `prohibited` does.
             pub fn prohibited(mut self) -> Self {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::Prohibited, ::laravel::validation::Rule::prohibited());
                 self
@@ -232,7 +232,7 @@ macro_rules! field {
                 C::Value: ::serde::Serialize,
             {
                 let value = $crate::form::field::rule_value(value.into());
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::ProhibitedIf,
                     ::laravel::validation::Rule::prohibited_if(column.name(), value),
                 );
@@ -254,7 +254,7 @@ macro_rules! field {
                 C::Value: ::serde::Serialize,
             {
                 let value = $crate::form::field::rule_value(value.into());
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::ProhibitedUnless,
                     ::laravel::validation::Rule::prohibited_unless(column.name(), value),
                 );
@@ -264,7 +264,7 @@ macro_rules! field {
             /// Requires `column`'s field to be left empty while this one is filled. Each call adds a
             /// column.
             pub fn prohibits<C: $crate::ModelColumn<M>>(mut self, column: C) -> Self {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::Prohibits,
                     ::laravel::validation::Rule::prohibits([column.name()]),
                 );
@@ -274,7 +274,7 @@ macro_rules! field {
             /// Names the field `attribute`, words or a catalog's key, in its validation messages, rather
             /// than by its label, as in "The post title field is required."
             pub fn validation_attribute(mut self, attribute: impl Into<$crate::i18n::Label>) -> Self {
-                self.field.rules_mut().set_attribute(attribute.into());
+                self.spec.field.rules_mut().set_attribute(attribute.into());
                 self
             }
 
@@ -286,20 +286,20 @@ macro_rules! field {
                 kind: $crate::form::RuleKind,
                 message: impl Into<$crate::i18n::Label>,
             ) -> Self {
-                self.field.rules_mut().set_message(kind, message.into());
+                self.spec.field.rules_mut().set_message(kind, message.into());
                 self
             }
 
             /// Hides the field on the create or edit page. A hidden field is neither validated nor written.
             pub fn hidden_on(mut self, operation: $crate::form::Operation) -> Self {
-                self.field.hide_on(operation);
+                self.spec.field.hide_on(operation);
                 self
             }
 
             /// Shows the field on `operation`'s page only, or with more calls, on their pages only,
             /// and hides it on the others, as [`hidden_on`](Self::hidden_on) does.
             pub fn visible_on(mut self, operation: $crate::form::Operation) -> Self {
-                self.field.show_on(operation);
+                self.spec.field.show_on(operation);
                 self
             }
 
@@ -308,21 +308,21 @@ macro_rules! field {
             /// record's value and a create leaves the column to its database default or a hook. Its
             /// `default` only sets the value the create page shows.
             pub fn disabled(mut self) -> Self {
-                self.field.disable();
+                self.spec.field.disable();
                 self
             }
 
             /// Shows the field disabled on `operation`'s page, as [`disabled`](Self::disabled) does
             /// on every page.
             pub fn disabled_on(mut self, operation: $crate::form::Operation) -> Self {
-                self.field.disable_on(operation);
+                self.spec.field.disable_on(operation);
                 self
             }
 
             /// Shows the field's value without letting the user change it. Like a disabled field, it
             /// submits nothing, and the server neither validates nor writes it.
             pub fn read_only(mut self) -> Self {
-                self.field.set_read_only();
+                self.spec.field.set_read_only();
                 self
             }
 
@@ -334,7 +334,7 @@ macro_rules! field {
             where
                 U: Send + Sync + 'static,
             {
-                self.field.set_visible_to($crate::form::field::FieldAbility::new(ability));
+                self.spec.field.set_visible_to($crate::form::field::FieldAbility::new(ability));
                 self
             }
 
@@ -345,7 +345,7 @@ macro_rules! field {
             where
                 U: Send + Sync + 'static,
             {
-                self.field.set_editable_by($crate::form::field::FieldAbility::new(ability));
+                self.spec.field.set_editable_by($crate::form::field::FieldAbility::new(ability));
                 self
             }
 
@@ -354,26 +354,26 @@ macro_rules! field {
             /// edits the form, without a request. A hidden field submits nothing: the server, which
             /// evaluates the expression again, neither validates nor writes it.
             pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.field.set_visible_when(expression.into());
+                self.spec.field.set_visible_when(expression.into());
                 self
             }
 
             /// Hides the field while `expression` holds, as [`visible_when`](Self::visible_when) shows it.
             pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.field.set_hidden_when(expression.into());
+                self.spec.field.set_hidden_when(expression.into());
                 self
             }
 
             /// Requires a value while `expression` holds, both in the browser and on the server.
             pub fn required_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.field.set_required_when(expression.into());
+                self.spec.field.set_required_when(expression.into());
                 self
             }
 
             /// Disables the field while `expression` holds. Like a hidden field, a disabled field
             /// submits nothing, so it is neither validated nor written, and an edit keeps its value.
             pub fn disabled_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.field.set_disabled_when(expression.into());
+                self.spec.field.set_disabled_when(expression.into());
                 self
             }
 
@@ -384,7 +384,7 @@ macro_rules! field {
                 mut self,
                 format: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
-                self.field.add_format(format);
+                self.spec.field.add_format(format);
                 self
             }
 
@@ -394,7 +394,7 @@ macro_rules! field {
                 mut self,
                 dehydrate: impl Fn(::serde_json::Value) -> ::serde_json::Value + Send + Sync + 'static,
             ) -> Self {
-                self.field.add_dehydrate(dehydrate);
+                self.spec.field.add_dehydrate(dehydrate);
                 self
             }
 
@@ -411,7 +411,7 @@ macro_rules! field {
                 mut self,
                 hook: impl Fn(T) -> T + Send + Sync + 'static,
             ) -> Self {
-                self.field.add_after_state_hydrated(hook);
+                self.spec.field.add_after_state_hydrated(hook);
                 self
             }
 
@@ -428,7 +428,7 @@ macro_rules! field {
                 mut self,
                 hook: impl Fn(T) -> T + Send + Sync + 'static,
             ) -> Self {
-                self.field.add_mutate_dehydrated_state(hook);
+                self.spec.field.add_mutate_dehydrated_state(hook);
                 self
             }
 
@@ -436,66 +436,66 @@ macro_rules! field {
             /// server validates and writes it, as it does a shown field's. A field that its page
             /// hides, or that is disabled or read-only, still submits nothing.
             pub fn dehydrated_when_hidden(mut self) -> Self {
-                self.field.set_dehydrated_when_hidden();
+                self.spec.field.set_dehydrated_when_hidden();
                 self
             }
 
             /// Text shown in the empty input, words or a catalog's key.
             pub fn placeholder(mut self, placeholder: impl Into<$crate::i18n::Label>) -> Self {
-                self.field.set_placeholder(placeholder.into());
+                self.spec.field.set_placeholder(placeholder.into());
                 self
             }
 
             /// Shows a hint below the field: words or a catalog's key, or
             /// [`Text::markdown`]($crate::form::Text::markdown), which the server renders and sanitizes.
             pub fn helper_text(mut self, text: impl Into<$crate::form::Text>) -> Self {
-                self.field.set_helper_text(text.into());
+                self.spec.field.set_helper_text(text.into());
                 self
             }
 
             /// Shows a short note beside the label, such as "Optional": words or a catalog's key, or
             /// [`Text::markdown`]($crate::form::Text::markdown).
             pub fn hint(mut self, hint: impl Into<$crate::form::Text>) -> Self {
-                self.field.set_hint(hint.into());
+                self.spec.field.set_hint(hint.into());
                 self
             }
 
             /// Colors the [`hint`](Self::hint) and its icon.
             pub fn hint_color(mut self, color: $crate::Color) -> Self {
-                self.field.set_hint_color(color);
+                self.spec.field.set_hint_color(color);
                 self
             }
 
             /// Shows an icon beside the label, before the [`hint`](Self::hint).
             pub fn hint_icon(mut self, icon: $crate::Icon) -> Self {
-                self.field.set_hint_icon(icon);
+                self.spec.field.set_hint_icon(icon);
                 self
             }
 
             /// Gives the [`hint_icon`](Self::hint_icon) a tooltip, which the keyboard reaches too, and
             /// which screen readers read out as the icon's description.
             pub fn hint_icon_tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
-                self.field.set_hint_icon_tooltip(tooltip.into());
+                self.spec.field.set_hint_icon_tooltip(tooltip.into());
                 self
             }
 
             /// Hides the label from sight. Screen readers still read it out.
             pub fn hidden_label(mut self) -> Self {
-                self.field.hide_label();
+                self.spec.field.hide_label();
                 self
             }
 
             /// Puts the label beside the input rather than above it, from the `sm` container size up. A
             /// layout's `inline_label` does it for every field inside.
             pub fn inline_label(mut self) -> Self {
-                self.field.set_inline_label();
+                self.spec.field.set_inline_label();
                 self
             }
 
             /// Leaves out the mark that the label of a required field shows. The field is still
             /// required.
             pub fn without_required_mark(mut self) -> Self {
-                self.field.hide_required_mark();
+                self.spec.field.hide_required_mark();
                 self
             }
 
@@ -507,14 +507,14 @@ macro_rules! field {
             /// On [`Slot::character_count`]($crate::form::Slot::character_count), which shows under the input.
             #[track_caller]
             pub fn after_label(mut self, slot: $crate::form::Slot) -> Self {
-                self.field.add_after_label(slot);
+                self.spec.field.add_after_label(slot);
                 self
             }
 
             /// Shows `slot` under the input, after the helper text, as in
             /// `below_content(Slot::character_count())`. Each call adds one.
             pub fn below_content(mut self, slot: $crate::form::Slot) -> Self {
-                self.field.add_below_content(slot);
+                self.spec.field.add_below_content(slot);
                 self
             }
 
@@ -524,20 +524,20 @@ macro_rules! field {
             /// [`FormDefaults::live_validation`]($crate::form::FormDefaults::live_validation) does
             /// it for every field.
             pub fn live_validation(mut self) -> Self {
-                self.field.set_live_validation(true);
+                self.spec.field.set_live_validation(true);
                 self
             }
 
             /// Waits for the form's submit to validate the field, even when the panel's
             /// [`FormDefaults`]($crate::form::FormDefaults) validate fields as the user leaves them.
             pub fn without_live_validation(mut self) -> Self {
-                self.field.set_live_validation(false);
+                self.spec.field.set_live_validation(false);
                 self
             }
 
             /// Focuses the field when the page opens. The first such field of the page takes it.
             pub fn autofocus(mut self) -> Self {
-                self.field.set_autofocus();
+                self.spec.field.set_autofocus();
                 self
             }
 
@@ -547,13 +547,13 @@ macro_rules! field {
                 mut self,
                 span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>,
             ) -> Self {
-                self.field.set_column_span(span.into());
+                self.spec.field.set_column_span(span.into());
                 self
             }
 
             /// Spans every grid column, on every screen.
             pub fn column_span_full(mut self) -> Self {
-                self.field
+                self.spec.field
                     .set_column_span($crate::schema::Responsive::all($crate::schema::ColumnSpan::Full));
                 self
             }
@@ -561,7 +561,7 @@ macro_rules! field {
             /// Starts the field at a grid column: a number at every container size, or
             /// [`Responsive`](crate::schema::Responsive) of them.
             pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
-                self.field.set_column_start(start.into().map(|n| n.max(1)));
+                self.spec.field.set_column_start(start.into().map(|n| n.max(1)));
                 self
             }
 
@@ -569,7 +569,7 @@ macro_rules! field {
             /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
             /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
             pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
-                self.field.set_column_order(order.into());
+                self.spec.field.set_column_order(order.into());
                 self
             }
 
@@ -580,8 +580,8 @@ macro_rules! field {
                 A: $crate::action::FormAction<M>,
                 M: Send + Sync + 'static,
             {
-                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.field.name()));
-                self.field.add_action($crate::form::field::ActionPlace::Hint, action);
+                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.spec.field.name()));
+                self.spec.field.add_action($crate::form::field::ActionPlace::Hint, action);
                 self
             }
 
@@ -589,14 +589,14 @@ macro_rules! field {
             /// [`ClientAction`](crate::action::ClientAction)).
             pub fn hint_client_action(mut self, action: $crate::action::ClientAction<M>) -> Self {
                 let action = $crate::macro_support::FormActionEntry::client(&action);
-                self.field.add_action($crate::form::field::ActionPlace::Hint, action);
+                self.spec.field.add_action($crate::form::field::ActionPlace::Hint, action);
                 self
             }
 
             /// Adds a validation rule for the field's input, such as `Rule::alpha_dash()`. The browser
             /// doesn't see it, so prefer a modifier such as `max_length` where there is one.
             pub fn rule(mut self, rule: impl Into<::laravel::validation::Rule>) -> Self {
-                self.field.rules_mut().add_custom(rule.into());
+                self.spec.field.rules_mut().add_custom(rule.into());
                 self
             }
         }
@@ -604,6 +604,12 @@ macro_rules! field {
         $crate::form::live::modifiers!($ty $(<$($v),+>)?);
 
         impl<M: 'static $($(, $v: 'static)+)?> $crate::form::FormComponent<M> for $ty<M $($(, $v)+)?> {
+            fn into_spec(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn $crate::form::FormComponentSpec> {
+                ::std::boxed::Box::new(self.spec)
+            }
+        }
+
+        impl $crate::form::FormComponentSpec for $spec {
             fn to_schema(&self) -> $crate::schema::Component {
                 self.to_builtin().into()
             }
@@ -658,7 +664,7 @@ macro_rules! derived {
                 C: $crate::ModelColumn<M>,
                 C::Value: $crate::Text,
             {
-                self.field.set_derive_from(column.name(), using);
+                self.spec.field.set_derive_from(column.name(), using);
                 self
             }
 
@@ -674,7 +680,7 @@ macro_rules! derived {
             /// boot.
             #[track_caller]
             pub fn derive_from_template(mut self, columns: impl $crate::IntoModelColumns<M>, template: &str) -> Self {
-                self.field.set_derive_template(columns.into_names(), template);
+                self.spec.field.set_derive_template(columns.into_names(), template);
                 self
             }
         }
@@ -688,14 +694,14 @@ macro_rules! trimmed {
             /// it, even when the panel's [`FormDefaults`](crate::form::FormDefaults) keep it. A text
             /// field trims unless told otherwise, so this only undoes `FormDefaults::without_trim`.
             pub fn trim(mut self) -> Self {
-                self.field.set_trim(true);
+                self.spec.field.set_trim(true);
                 self
             }
 
             /// Keeps the whitespace at the start and end of the text, which a text field trims
             /// unless told otherwise.
             pub fn without_trim(mut self) -> Self {
-                self.field.set_trim(false);
+                self.spec.field.set_trim(false);
                 self
             }
 
@@ -703,7 +709,7 @@ macro_rules! trimmed {
             /// it trims, as in `strip_characters([",", " "])` for a number typed with separators.
             /// Each call adds to the earlier ones.
             pub fn strip_characters(mut self, characters: impl IntoIterator<Item = impl Into<String>>) -> Self {
-                self.field
+                self.spec.field
                     .add_strip_characters(characters.into_iter().map(Into::into));
                 self
             }

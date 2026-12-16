@@ -10,8 +10,9 @@ use serde_json::{Map, Value};
 use super::actions::{assert_new, find_record_less, record_less_states};
 use super::badges::ActionBadges;
 use super::builtin::assert_not_builtin;
-use super::definition::{self, RecordFn, Words};
+use super::definition::{self, Words};
 use super::queued::{QueuedRun, assert_queueable};
+use super::record::erased;
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::{
     ActionsAccess, ModalAccess, assert_no_uploads, check_modal, input_json_schema, modal_access, modal_with, throttle,
@@ -22,10 +23,10 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
     version_text,
 };
-use crate::form::{FieldAccess, Form};
+use crate::form::{FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::panel_id::PanelKey;
-use crate::resource::{BoxFuture, ModelResource, TableQuery};
+use crate::resource::{BoxFuture, ModelResource, RecordFn, TableQuery};
 use crate::schema::{self, BuiltinActionName};
 use crate::{PanelId, PanelUser, Resource};
 
@@ -886,8 +887,8 @@ pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
     source: &'static str,
     words: Words,
-    visible: Option<Box<RecordFn<R::Model>>>,
-    disabled: Option<Box<RecordFn<R::Model>>>,
+    visible: Option<RecordFn<bool>>,
+    disabled: Option<RecordFn<bool>>,
     rate_limit: Option<RateLimit>,
     atomic: bool,
     titles: Titles,
@@ -1007,8 +1008,8 @@ impl<R: ModelResource> BulkRecordAction<R> {
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
-    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
-    /// (see [`Input::json_schema`]).
+    /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the
+    /// action's input's own without a modal (see [`Input::json_schema`]).
     ///
     /// # Errors
     ///
@@ -1045,8 +1046,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// closure hides it or its `disabled` closure disables it, or with the denial's message when
     /// `authorize` denies it. None when the user may run it.
     pub async fn rejection(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<RecordOutcome>> {
-        let shown = self.visible.as_ref().is_none_or(|visible| visible(record))
-            && !self.disabled.as_ref().is_some_and(|disabled| disabled(record));
+        let shown = self
+            .visible
+            .as_ref()
+            .is_none_or(|visible| visible.call(&erased::<R>(record)))
+            && !self
+                .disabled
+                .as_ref()
+                .is_some_and(|disabled| disabled.call(&erased::<R>(record)));
         if !shown {
             return Ok(Some(RecordOutcome::Rejected(None)));
         }
@@ -1242,7 +1249,7 @@ fn typed<I: 'static>(input: &(dyn Any + Send + Sync)) -> &I {
 }
 
 fn prepare<'a, I: Input + Sync, U: Send + Sync + 'static>(
-    form: Option<&'a Form<I>>,
+    form: Option<&'a FormSpec>,
     user: &'a U,
     input: Map<String, Value>,
     relationships: &'a Relationships<'a, U>,
@@ -1260,7 +1267,7 @@ fn wrong_kind<T>(name: &str) -> laravel::Result<T> {
 }
 
 struct Typed<A: BulkAction<R>, R: ModelResource> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, R)>,
 }
 
@@ -1278,12 +1285,12 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema(self.form.as_ref(), user))
+        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
     }
 
     #[cfg(feature = "dev-mcp")]
     fn declared_input(&self) -> Schema {
-        super::run::declared_input(self.form.as_ref())
+        super::run::declared_input::<A::Input>(self.form.as_ref())
     }
 
     fn prepare<'a>(
@@ -1292,7 +1299,7 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         input: Map<String, Value>,
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
-        prepare(self.form.as_ref(), user, input, relationships)
+        prepare::<A::Input, _>(self.form.as_ref(), user, input, relationships)
     }
 
     fn is_all_records(&self) -> bool {
@@ -1319,7 +1326,7 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
 }
 
 struct Collected<A: BulkCollectionAction<R>, R: ModelResource> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, R)>,
 }
 
@@ -1337,12 +1344,12 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema(self.form.as_ref(), user))
+        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
     }
 
     #[cfg(feature = "dev-mcp")]
     fn declared_input(&self) -> Schema {
-        super::run::declared_input(self.form.as_ref())
+        super::run::declared_input::<A::Input>(self.form.as_ref())
     }
 
     fn prepare<'a>(
@@ -1351,7 +1358,7 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
         input: Map<String, Value>,
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
-        prepare(self.form.as_ref(), user, input, relationships)
+        prepare::<A::Input, _>(self.form.as_ref(), user, input, relationships)
     }
 
     fn is_all_records(&self) -> bool {

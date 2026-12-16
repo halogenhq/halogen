@@ -62,13 +62,13 @@ use std::time::{Duration, Instant};
 
 use laravel::task;
 
-use crate::action::UrlAction;
+use crate::action::{UrlAction, UrlActionSpec};
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, GlobalSearchResultGroup};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::url::is_safe_url;
 use crate::{PanelUser, Resource};
 
@@ -268,7 +268,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
 
     /// The table that the search matches its terms as, from `table`, the table that the user sees:
     /// its term splitting, unless the search sets its own, and its search mode.
-    pub fn table(&self, table: &Table<M>) -> Table<M> {
+    pub fn table(&self, table: &TableSpec) -> TableSpec {
         let mut table = table.clone();
         if let Some(split) = self.split_terms {
             table.split_search_terms = split;
@@ -279,7 +279,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// The columns that the search looks in for a user who sees `table`: all of them but a column
     /// that the table withholds from the user, such as one whose `visible_when` they don't pass, so
     /// that which records match never tells its value.
-    pub fn columns_for(&self, table: &Table<M>) -> Vec<GlobalSearchColumn> {
+    pub fn columns_for(&self, table: &TableSpec) -> Vec<GlobalSearchColumn> {
         self.columns
             .iter()
             .filter(|column| !table.is_withheld(&column.table_name()))
@@ -288,7 +288,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     }
 
     /// The columns of `table`'s full-text index that the search matches its terms in, for a user who
-    /// sees `table`: those of [`Table::full_text_columns`], in the table's order, when the search's
+    /// sees `table`: those of [`TableSpec::full_text_columns`], in the table's order, when the search's
     /// own text columns of the model are those same columns. `is_text` tells a text column of the
     /// model, and a column [`without_search_folding`](crate::table::TextColumn::without_search_folding)
     /// is no column of the index.
@@ -297,7 +297,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// columns are others, whose terms then match as
     /// [`SearchMode::Contains`](crate::table::SearchMode::Contains) does: an index covers
     /// one list of columns, which MySQL and MariaDB match only whole.
-    pub fn full_text_columns(&self, table: &Table<M>, is_text: impl Fn(&str) -> bool) -> Option<Vec<&'static str>> {
+    pub fn full_text_columns(&self, table: &TableSpec, is_text: impl Fn(&str) -> bool) -> Option<Vec<&'static str>> {
         let index = table.full_text_columns()?;
         let texts: Vec<&'static str> = self
             .columns_for(table)
@@ -321,9 +321,9 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         &self,
         actions: Vec<UrlAction<M>>,
         user: &U,
-    ) -> laravel::Result<Vec<UrlAction<M>>> {
+    ) -> laravel::Result<Vec<UrlActionSpec>> {
         let mut visible = Vec::with_capacity(actions.len());
-        for action in actions {
+        for action in actions.into_iter().map(UrlAction::into_spec) {
             if action.is_visible_for(user).await? {
                 visible.push(action);
             }
@@ -342,7 +342,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         title: String,
         (page, custom): (String, Option<String>),
         details: Vec<(Label, String)>,
-        actions: &[UrlAction<M>],
+        actions: &[UrlActionSpec],
     ) -> Option<schema::GlobalSearchResult> {
         let url = match custom {
             None => page,
@@ -355,6 +355,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
                 return None;
             }
         };
+        let record = ErasedRecord::new(slug, record);
         Some(schema::GlobalSearchResult {
             title,
             url,
@@ -368,7 +369,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             actions: actions
                 .iter()
                 .filter_map(|action| {
-                    let entry = action.on_record(record)?;
+                    let entry = action.on_record(&record)?;
                     Some(schema::GlobalSearchResultAction {
                         name: entry.action.name,
                         label: entry.action.label,
@@ -490,7 +491,7 @@ pub(crate) fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
 mod tests {
     use super::*;
     use crate::model_column::fixtures::{Post, User};
-    use crate::table::{SearchMode, TextColumn};
+    use crate::table::{SearchMode, Table, TextColumn};
 
     fn search() -> GlobalSearch<Post> {
         GlobalSearch::new([
@@ -530,6 +531,7 @@ mod tests {
             TextColumn::new(Post::TITLE),
             TextColumn::new(Post::BODY).visible_for(view_body),
         ));
+        let table = TableSpec::from(table);
         let names = |viewer: Viewer| -> Vec<&str> {
             let table = ready(table.for_user(Some(&viewer))).unwrap();
             search()
@@ -550,16 +552,17 @@ mod tests {
         let id = GlobalSearchColumn::new(Post::ID);
         let author = GlobalSearchColumn::relationship(Post::user, "user", User::NAME);
         let table = |body: TextColumn<Post, Option<String>>, mode| {
-            let mut table = Table::<Post>::new()
+            let mut table: TableSpec = Table::<Post>::new()
                 .columns((TextColumn::new(Post::TITLE).searchable(), body))
                 .searchable((Post::ID,))
-                .search_mode(mode);
+                .search_mode(mode)
+                .into();
             crate::macro_support::index_full_text(&mut table, is_text);
             table
         };
         let full_text = || table(TextColumn::new(Post::BODY).searchable(), SearchMode::FullText);
-        let index = |columns: &[GlobalSearchColumn], table: &Table<Post>| {
-            GlobalSearch::new(columns.iter().copied()).full_text_columns(table, is_text)
+        let index = |columns: &[GlobalSearchColumn], table: &TableSpec| {
+            GlobalSearch::<Post>::new(columns.iter().copied()).full_text_columns(table, is_text)
         };
 
         // The index's columns, in the table's order, beside the search's key and relationship.
@@ -597,7 +600,7 @@ mod tests {
 
     #[test]
     fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
-        let table = || Table::<Post>::new().without_split_search_terms();
+        let table = || TableSpec::from(Table::<Post>::new().without_split_search_terms());
         assert_eq!(search().table(&table()).search_terms("rust release"), ["rust release"]);
         let split = search().split_search_terms().table(&table());
         assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
@@ -637,7 +640,8 @@ mod tests {
             UrlAction::<Post>::new("Hidden")
                 .url_with(|_| "/hidden".to_owned())
                 .visible_with(|_| false),
-        ];
+        ]
+        .map(UrlAction::into_spec);
         let result = search()
             .result(
                 "posts",

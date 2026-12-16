@@ -6,7 +6,7 @@ use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use serde_json::{Value, json};
 
-use super::Table;
+use super::TableSpec;
 use crate::form::to_wire;
 use crate::i18n::{Label, tag_problem};
 use crate::model_database::connection;
@@ -255,7 +255,7 @@ tuple_summarizers!(A, B);
 tuple_summarizers!(A, B, C);
 tuple_summarizers!(A, B, C, D);
 
-impl<M: 'static> Table<M> {
+impl TableSpec {
     /// Whether a column that the table shows summarizes its values.
     pub fn has_summaries(&self) -> bool {
         self.shown_columns().any(|column| !column.summaries().is_empty())
@@ -264,25 +264,19 @@ impl<M: 'static> Table<M> {
     /// The values of the summaries of the columns that the table shows, over `records`, by column
     /// name and then by kind, in one query. A column that `visible_for` withholds from the user
     /// isn't summarized for them.
-    pub async fn summarize(&self, records: Builder<M>) -> laravel::Result<ColumnSummaries>
-    where
-        M: Model,
-    {
+    pub async fn summarize<M: Model>(&self, records: Builder<M>) -> laravel::Result<ColumnSummaries> {
         summarize(records, &self.summarized_columns()).await
     }
 
     /// The values that [`summarize`](Self::summarize) gives over each of `groups`, in their order and in one
     /// query: those of `records` that have the value of `column` that the record of the group's key has, or
     /// none when the group is of the records without one, as its `bool` says.
-    pub async fn summarize_groups(
+    pub async fn summarize_groups<M: Model>(
         &self,
         records: Builder<M>,
         column: &str,
         groups: &[(Value, bool)],
-    ) -> laravel::Result<Vec<ColumnSummaries>>
-    where
-        M: Model,
-    {
+    ) -> laravel::Result<Vec<ColumnSummaries>> {
         summarize_groups(records, &self.summarized_columns(), column, groups).await
     }
 

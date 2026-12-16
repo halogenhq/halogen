@@ -59,19 +59,19 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             };
             let (mut record, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
                 (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
-                    let access = infolist_access(resource, user, model, infolist).await?;
+                    let access = infolist_access(resource, user, read.record(), infolist).await?;
                     let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
                     let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)
                         .chain(title.as_deref());
                     let record: Map<::std::string::String, Value> = keys
                         .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                         .collect();
-                    let entries = infolist.entry_states(model, &attributes, &access).await?;
+                    let entries = infolist.entry_states(read.record(), &attributes, &access).await?;
                     let lazy_sections = infolist.lazy_sections(&access);
                     (Value::Object(record), entries, ::core::option::Option::Some(access), lazy_sections)
                 }
                 _ => {
-                    let entries = resource.form.entry_states(operation, model, &attributes)?;
+                    let entries = resource.form.entry_states(operation, read.record(), &attributes)?;
                     let mut record = edit_record(resource, model)?;
                     #child_record
                     #add_version
@@ -114,14 +114,14 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
-            let access = infolist.access_to(::core::option::Option::None::<&#user>, model).await?;
+            let access = infolist.access_to(::core::option::Option::None::<&#user>, read.record()).await?;
             let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
             let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)
                 .chain(title.as_deref());
             let mut record: Map<::std::string::String, Value> = keys
                 .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                 .collect();
-            let entries = infolist.entry_states(model, &attributes, &access).await?;
+            let entries = infolist.entry_states(read.record(), &attributes, &access).await?;
             record.extend(entries.values);
             if let ::core::option::Option::Some(title) = own_title(model) {
                 record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));

@@ -1,19 +1,22 @@
 use std::cmp::Ordering;
+use std::marker::PhantomData;
 
 use laravel::time::{Timestamp, Weekday, civil};
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
-use super::date_time_picker::{Date, DateTimePicker};
-use crate::form::{Expression, Field, FieldAccess, FormComponent, FormValue, Operation, RuleKind, hide_within};
+use super::date_time_picker::{Date, DateTimePicker, DateTimePickerSpec};
+use crate::form::{
+    Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
+};
 use crate::i18n::Label;
-use crate::model_column::{DateTime, ModelColumn};
+use crate::model_column::{DateTime, Marker, ModelColumn};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 macro_rules! both {
     ($range:ident, $($call:tt)+) => {{
         let mut range = $range;
-        range.start = range.start.$($call)+;
-        range.end = range.end.$($call)+;
+        range.spec.start = DateTimePicker::<M, S>::from_spec(range.spec.start).$($call)+.spec;
+        range.spec.end = DateTimePicker::<M, E>::from_spec(range.spec.end).$($call)+.spec;
         range
     }};
 }
@@ -34,21 +37,26 @@ macro_rules! both {
 ///     .minutes_step(15)
 /// ```
 pub struct DateRangePicker<M, S, E> {
+    spec: DateRangePickerSpec,
+    model: Marker<(M, S, E)>,
+}
+
+struct DateRangePickerSpec {
     label: Option<Label>,
     helper_text: Option<Label>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    start: DateTimePicker<M, S>,
-    end: DateTimePicker<M, E>,
+    start: DateTimePickerSpec,
+    end: DateTimePickerSpec,
 }
 
 impl<M, S, E> std::fmt::Debug for DateRangePicker<M, S, E> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("DateRangePicker")
-            .field("helper_text", &self.helper_text)
+            .field("helper_text", &self.spec.helper_text)
             .finish_non_exhaustive()
     }
 }
@@ -71,7 +79,7 @@ where
         CS: ModelColumn<M, Value = S>,
         CE: ModelColumn<M, Value = E>,
     {
-        let (start, mut end) = (DateTimePicker::new(start), DateTimePicker::new(end));
+        let (start, mut end) = (DateTimePicker::new(start).spec, DateTimePicker::new(end).spec);
         let (first, last) = (start.field.name(), end.field.name());
         assert!(
             S::WITHOUT_TIME == E::WITHOUT_TIME && S::WITHOUT_TIMEZONE == E::WITHOUT_TIMEZONE,
@@ -79,7 +87,7 @@ where
         );
         let rule = EndsFromStart { start: first };
         end.field.rules_mut().add(RuleKind::AfterOrEqual, Rule::custom(rule));
-        let mut range = Self {
+        let mut range = DateRangePickerSpec {
             label: None,
             helper_text: None,
             column_span: Responsive::default(),
@@ -90,20 +98,21 @@ where
             end,
         };
         if <S as DateTime>::NULLABLE {
-            range
-                .start
-                .field
-                .rules_mut()
-                .add(RuleKind::Required, Rule::required_with([last]));
-            range
-                .end
-                .field
-                .rules_mut()
-                .add(RuleKind::Required, Rule::required_with([first]));
-        } else {
-            range = range.required();
+            for (end, other) in [(&mut range.start, last), (&mut range.end, first)] {
+                end.field
+                    .rules_mut()
+                    .add(RuleKind::Required, Rule::required_with([other]));
+            }
         }
-        range
+        let range = Self {
+            spec: range,
+            model: PhantomData,
+        };
+        if <S as DateTime>::NULLABLE {
+            range
+        } else {
+            range.required()
+        }
     }
 }
 
@@ -111,13 +120,13 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// Sets the label of the range, which names its inputs together, as words or a key of the
     /// application's [`Catalog`](crate::i18n::Catalog).
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.label = Some(label.into());
+        self.spec.label = Some(label.into());
         self
     }
 
     /// Shows a hint below the range's inputs.
     pub fn helper_text(mut self, text: impl Into<Label>) -> Self {
-        self.helper_text = Some(text.into());
+        self.spec.helper_text = Some(text.into());
         self
     }
 
@@ -164,7 +173,7 @@ impl<M, S, E> DateRangePicker<M, S, E> {
 
     /// Requires a start after `date`, as [`DateTimePicker::after_date`] does.
     pub fn after_date(mut self, date: Date) -> Self {
-        self.start = self.start.after_date(date);
+        self.spec.start = DateTimePicker::<M, S>::from_spec(self.spec.start).after_date(date).spec;
         self
     }
 
@@ -220,19 +229,19 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// Sets how many of its grid's columns the range spans: a number at every container size,
     /// or [`Responsive`] of numbers or `ColumnSpan`s.
     pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
+        self.spec.column_span = span.into();
         self
     }
 
     /// Spans every column of its grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Responsive::all(ColumnSpan::Full);
+        self.spec.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Starts the range at a column of its grid.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into().map(|n| n.max(1));
+        self.spec.column_start = start.into().map(|n| n.max(1));
         self
     }
 
@@ -240,7 +249,7 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
     /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
-        self.column_order = order.into();
+        self.spec.column_order = order.into();
         self
     }
 
@@ -270,22 +279,12 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     }
 
     fn hide(mut self, layout: Visibility) -> Self {
-        self.add_visibility(&layout);
+        self.spec.hide_with(&layout);
         self
     }
+}
 
-    fn add_visibility(&mut self, layout: &Visibility) {
-        let visibility = &mut self.visibility;
-        hide_within(
-            &mut visibility.hidden_on,
-            &mut visibility.visible_when,
-            &mut visibility.hidden_when,
-            layout,
-        );
-        self.start.field.hide_with(layout);
-        self.end.field.hide_with(layout);
-    }
-
+impl DateRangePickerSpec {
     fn to_builtin(&self, start: schema::Component, end: schema::Component) -> schema::DateRangePicker {
         schema::DateRangePicker {
             label: self
@@ -303,15 +302,21 @@ impl<M, S, E> DateRangePicker<M, S, E> {
 }
 
 impl<M: 'static, S: 'static, E: 'static> FormComponent<M> for DateRangePicker<M, S, E> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl FormComponentSpec for DateRangePickerSpec {
     fn to_schema(&self) -> schema::Component {
         let (start, end) = (self.start.to_builtin().into(), self.end.to_builtin().into());
         self.to_builtin(start, end).into()
     }
 
-    /// The range as one user sees it, which shows only while they see both its ends.
+    // The range shows only while the user sees both its ends.
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
-        let start = FormComponent::<M>::to_schema_for(&self.start, access)?;
-        let end = FormComponent::<M>::to_schema_for(&self.end, access)?;
+        let start = self.start.to_schema_for(access)?;
+        let end = self.end.to_schema_for(access)?;
         Some(self.to_builtin(start, end).into())
     }
 
@@ -320,7 +325,15 @@ impl<M: 'static, S: 'static, E: 'static> FormComponent<M> for DateRangePicker<M,
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        self.add_visibility(layout);
+        let visibility = &mut self.visibility;
+        hide_within(
+            &mut visibility.hidden_on,
+            &mut visibility.visible_when,
+            &mut visibility.hidden_when,
+            layout,
+        );
+        self.start.field.hide_with(layout);
+        self.end.field.hide_with(layout);
     }
 }
 
@@ -387,7 +400,9 @@ mod tests {
 
     fn errors(form: &Form<Post>, input: Value) -> Vec<String> {
         let Value::Object(input) = input else { unreachable!() };
-        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
         let mut validation = pin!(rules.validate(&input));
         let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("validation waited");
@@ -399,8 +414,8 @@ mod tests {
         }
     }
 
-    fn schema<S: 'static, E: 'static>(range: &DateRangePicker<Post, S, E>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(range)).unwrap()
+    fn schema<S, E>(range: &DateRangePicker<Post, S, E>) -> Value {
+        serde_json::to_value(range.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -417,7 +432,7 @@ mod tests {
             (&json!("published_at"), &json!("created_at"))
         );
         assert_eq!((&start["minutesStep"], &end["minutesStep"]), (&json!(15), &json!(15)));
-        assert_eq!(FormComponent::<Post>::fields(&range).len(), 2);
+        assert_eq!(range.spec.fields().len(), 2);
         let labelled = DateRangePicker::new(Post::PUBLISHED_AT, Post::CREATED_AT).label("Run");
         assert_eq!(schema(&labelled)["label"], json!("Run"));
     }

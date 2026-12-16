@@ -101,6 +101,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
+        let action = action.into_spec();
         assert_new("action", self.ids_in(None), (&action.name, &action.source()));
         self.entries
             .push((None, Entry::Action(Box::new(RecordAction::from_url(action)))));

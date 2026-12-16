@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::future::Future;
+use std::marker::PhantomData;
 
 use laravel::auth::Access;
 use laravel::inertia::Props;
@@ -11,7 +12,7 @@ use crate::action::{ActionResult, Input, form_action};
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
-    FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
+    FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
 };
 use crate::http::precognition::Precognition;
 use crate::http::routes::RECORD_SEGMENTS;
@@ -65,7 +66,7 @@ pub trait RecordPage: Send + Sync + 'static {
     type Resource: ModelResource;
 
     /// The data of the page's form, a struct that derives [`Input`](crate::Input).
-    type Data: Input;
+    type Data: Input + Sync;
 
     /// The page's path segment under its record, such as `seo-preview`.
     const SLUG: &'static str;
@@ -209,7 +210,8 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
 }
 
 pub(crate) struct RegisteredRecordPage<P: RecordPage> {
-    form: Form<P::Data>,
+    form: FormSpec,
+    page: PhantomData<fn() -> P>,
 }
 
 impl<P: RecordPage> RegisteredRecordPage<P>
@@ -218,7 +220,8 @@ where
 {
     pub(super) fn new() -> Self {
         Self {
-            form: P::components(Form::new()),
+            form: P::components(Form::new()).into(),
+            page: PhantomData,
         }
     }
 

@@ -15,23 +15,23 @@ pub(super) mod section;
 pub(super) mod tabs;
 pub(super) mod wizard;
 
-use std::any::Any;
-use std::sync::Arc;
-
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{
-    Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
+    EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, InfolistEntry,
+    InfolistLayout, ShownAction,
 };
 use crate::form::expr::{all_of, any_of};
 use crate::form::field::FieldAbility;
-use crate::form::{Field, FieldAccess, FormComponent, Restriction};
+use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, Restriction};
+use crate::resource::RecordFn;
 use crate::schema::{self, Expr, Operation, Visibility};
 
+type FormChildren = [Box<dyn FormComponentSpec>];
+
+type InfolistChildren = [Box<dyn InfolistComponentSpec>];
+
 // `None` rather than an empty layout.
-fn children_schema<M: 'static>(
-    components: &[Box<dyn FormComponent<M>>],
-    access: &FieldAccess,
-) -> Option<Vec<schema::Component>> {
+fn children_schema(components: &FormChildren, access: &FieldAccess) -> Option<Vec<schema::Component>> {
     let children: Vec<_> = components
         .iter()
         .filter_map(|component| component.to_schema_for(access))
@@ -39,33 +39,33 @@ fn children_schema<M: 'static>(
     (!children.is_empty() || components.is_empty()).then_some(children)
 }
 
-fn children_fields<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&Field> {
+fn children_fields(components: &FormChildren) -> Vec<&Field> {
     components.iter().flat_map(|component| component.fields()).collect()
 }
 
-fn children_actions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&FormActionEntry> {
+fn children_actions(components: &FormChildren) -> Vec<&FormActionEntry> {
     components
         .iter()
         .flat_map(|component| component.form_actions())
         .collect()
 }
 
-fn children_entries<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&dyn Entry<M>> {
+fn children_entries(components: &FormChildren) -> Vec<&dyn EntrySpec> {
     components.iter().flat_map(|component| component.entries()).collect()
 }
 
-fn children_restrictions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<Restriction<'_>> {
+fn children_restrictions(components: &FormChildren) -> Vec<Restriction<'_>> {
     components
         .iter()
         .flat_map(|component| component.restrictions())
         .collect()
 }
 
-fn children_steps<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -> Vec<&wizard::Step<dyn FormComponent<M>>> {
+fn children_steps(components: &FormChildren) -> Vec<&wizard::StepSpec> {
     components.iter().flat_map(|component| component.steps()).collect()
 }
 
-fn hide_children<C: LayoutChild + ?Sized>(components: &mut [Box<C>], layout: &Visibility) {
+fn hide_children<C: LayoutChildSpec + ?Sized>(components: &mut [Box<C>], layout: &Visibility) {
     for component in components {
         component.hide_with(layout);
     }
@@ -91,25 +91,38 @@ pub(crate) fn hide_within(
 }
 
 /// What a layout holds its components as: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
-/// or [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`. The layout's visibility
-/// adds to that of each component it holds.
+/// or [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`.
 pub trait LayoutChild {
-    /// The actions in a section's header: form actions in a form, and the resource's record actions
-    /// in an infolist.
-    type HeaderActions: Default;
-
-    /// Hides the component wherever `layout` hides the layout that holds it.
-    fn hide_with(&mut self, layout: &Visibility);
-
-    /// Leaves a section's header `actions` out wherever `layout` hides the section.
-    fn hide_header_actions(actions: &mut Self::HeaderActions, layout: &Visibility);
+    /// The components without the model, as the layout keeps them.
+    type Spec: LayoutChildSpec + ?Sized;
 }
 
 impl<M: 'static> LayoutChild for dyn FormComponent<M> {
+    type Spec = dyn FormComponentSpec;
+}
+
+impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
+    type Spec = dyn InfolistComponentSpec;
+}
+
+/// A component that a layout holds, a form's or an infolist's, which the layout's visibility hides
+/// with it.
+pub trait LayoutChildSpec: 'static {
+    /// The actions of a section's header.
+    type HeaderActions: Default;
+
+    /// Hides the component wherever `layout` hides the layout.
+    fn hide_with(&mut self, layout: &Visibility);
+
+    /// Hides a section's header `actions` wherever `layout` hides the section.
+    fn hide_header_actions(actions: &mut Self::HeaderActions, layout: &Visibility);
+}
+
+impl LayoutChildSpec for dyn FormComponentSpec {
     type HeaderActions = Vec<FormActionEntry>;
 
     fn hide_with(&mut self, layout: &Visibility) {
-        FormComponent::hide_with(self, layout);
+        FormComponentSpec::hide_with(self, layout);
     }
 
     fn hide_header_actions(actions: &mut Self::HeaderActions, layout: &Visibility) {
@@ -119,39 +132,21 @@ impl<M: 'static> LayoutChild for dyn FormComponent<M> {
     }
 }
 
-// Equal to itself alone, as `FieldAbility` is.
-#[derive(Clone)]
-pub(crate) struct RecordCheck(Arc<RecordCheckFn>);
+impl LayoutChildSpec for dyn InfolistComponentSpec {
+    type HeaderActions = Vec<ShownAction>;
 
-type RecordCheckFn = dyn Fn(&dyn Any) -> bool + Send + Sync;
-
-impl RecordCheck {
-    fn new<M: 'static>(check: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        Self(Arc::new(move |record| record.downcast_ref::<M>().is_some_and(&check)))
+    fn hide_with(&mut self, layout: &Visibility) {
+        InfolistComponentSpec::hide_with(self, layout);
     }
 
-    pub(crate) fn allows(&self, record: &dyn Any) -> bool {
-        (self.0)(record)
-    }
-}
-
-impl PartialEq for RecordCheck {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
-    }
-}
-
-impl std::fmt::Debug for RecordCheck {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("RecordCheck")
-    }
+    fn hide_header_actions(_actions: &mut Self::HeaderActions, _layout: &Visibility) {}
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Shown {
     pub(crate) visibility: Visibility,
     pub(crate) visible_for: Option<FieldAbility>,
-    pub(crate) visible_with: Option<RecordCheck>,
+    pub(crate) visible_with: Option<RecordFn<bool>>,
 }
 
 impl Shown {
@@ -187,6 +182,139 @@ trait Layout {
     }
 }
 
+// How a layout draws the components that it holds, apart from what every layout does with them.
+trait Frame: Send + Sync + 'static {
+    fn draw(&self, visibility: Visibility, children: Vec<schema::Component>) -> schema::Component;
+}
+
+struct LayoutSpec<F, C: ?Sized> {
+    frame: F,
+    shown: Shown,
+    components: Vec<Box<C>>,
+}
+
+impl<F, C: LayoutChildSpec + ?Sized> LayoutSpec<F, C> {
+    fn new(frame: F) -> Self {
+        Self {
+            frame,
+            shown: Shown::default(),
+            components: Vec::new(),
+        }
+    }
+
+    fn add(&mut self, mut components: Vec<Box<C>>) {
+        hide_children(&mut components, &self.shown.visibility);
+        self.components.extend(components);
+    }
+}
+
+impl<F: Frame, C: ?Sized> LayoutSpec<F, C> {
+    fn draw(&self, children: Vec<schema::Component>) -> schema::Component {
+        self.frame.draw(self.shown.visibility.clone(), children)
+    }
+}
+
+impl<F, C: LayoutChildSpec + ?Sized> Layout for LayoutSpec<F, C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        hide_children(&mut self.components, layout);
+    }
+}
+
+impl<F: Frame> FormComponentSpec for LayoutSpec<F, dyn FormComponentSpec> {
+    fn to_schema(&self) -> schema::Component {
+        self.draw(children_schema(&self.components, &FieldAccess::default()).unwrap_or_default())
+    }
+
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        if self.shown.is_denied(access) {
+            return None;
+        }
+        children_schema(&self.components, access).map(|children| self.draw(children))
+    }
+
+    fn fields(&self) -> Vec<&Field> {
+        children_fields(&self.components)
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        self.hide(layout);
+    }
+
+    fn entries(&self) -> Vec<&dyn EntrySpec> {
+        children_entries(&self.components)
+    }
+
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        children_actions(&self.components)
+    }
+
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(self.fields());
+        own.into_iter().chain(children_restrictions(&self.components)).collect()
+    }
+
+    fn steps(&self) -> Vec<&wizard::StepSpec> {
+        children_steps(&self.components)
+    }
+}
+
+impl<F: Frame> InfolistComponentSpec for LayoutSpec<F, dyn InfolistComponentSpec> {
+    fn to_schema(&self) -> schema::Component {
+        self.draw(infolist_schema(&self.components))
+    }
+
+    fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
+        infolist_schema_for(&self.shown, &self.components, access).map(|children| self.draw(children))
+    }
+
+    fn layouts(&self) -> Vec<InfolistLayout<'_>> {
+        infolist_layouts(&self.shown, &self.components, None)
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        self.hide(layout);
+    }
+
+    fn bind_relations(&mut self, relations: &[EntryRelationSpec]) {
+        bind_children(&mut self.components, relations);
+    }
+
+    fn entries(&self) -> Vec<InfolistEntry<'_>> {
+        infolist_entries(&self.components)
+    }
+}
+
+// A layout of a form, and of an infolist when it says so, over the `spec` that the struct holds.
+macro_rules! layout {
+    ($ty:ident, $what:literal, infolist) => {
+        $crate::form::layouts::visibility!($ty, $what, infolist);
+        $crate::form::layouts::layout!(@form $ty);
+
+        impl<M: 'static> $crate::entries::InfolistComponent<M> for $ty<dyn $crate::entries::InfolistComponent<M>> {
+            fn into_spec(self: Box<Self>) -> Box<dyn $crate::entries::InfolistComponentSpec> {
+                Box::new(self.spec)
+            }
+        }
+    };
+    ($ty:ident, $what:literal) => {
+        $crate::form::layouts::visibility!($ty, $what);
+        $crate::form::layouts::layout!(@form $ty);
+    };
+    (@form $ty:ident) => {
+        impl<M: 'static> $crate::form::FormComponent<M> for $ty<dyn $crate::form::FormComponent<M>> {
+            fn into_spec(self: Box<Self>) -> Box<dyn $crate::form::FormComponentSpec> {
+                Box::new(self.spec)
+            }
+        }
+    };
+}
+
+use layout;
+
 macro_rules! visibility {
     ($ty:ident, $what:literal, infolist) => {
         $crate::form::layouts::visibility!($ty, $what);
@@ -196,8 +324,8 @@ macro_rules! visibility {
             /// entry's [`visible_with`](crate::entries::TextEntry::visible_with) does. On any other
             /// record, the View page leaves it out with its entries, whose values it doesn't receive.
             pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-                $crate::form::layouts::Layout::shown(&mut self).visible_with =
-                    Some($crate::form::layouts::RecordCheck::new(visible));
+                $crate::form::layouts::Layout::shown(&mut self.spec).visible_with =
+                    Some($crate::resource::RecordFn::new(visible));
                 self
             }
         }
@@ -207,7 +335,7 @@ macro_rules! visibility {
             #[doc = concat!("Hides the ", $what, " and its components on the create, edit or View page.")]
             pub fn hidden_on(mut self, operation: $crate::schema::Operation) -> Self {
                 $crate::form::layouts::Layout::hide(
-                    &mut self,
+                    &mut self.spec,
                     &$crate::schema::Visibility {
                         hidden_on: vec![operation],
                         ..$crate::schema::Visibility::default()
@@ -225,7 +353,7 @@ macro_rules! visibility {
             where
                 U: Send + Sync + 'static,
             {
-                $crate::form::layouts::Layout::shown(&mut self).visible_for =
+                $crate::form::layouts::Layout::shown(&mut self.spec).visible_for =
                     Some($crate::form::field::FieldAbility::new(ability));
                 self
             }
@@ -237,7 +365,7 @@ macro_rules! visibility {
             /// call adds an expression that must hold.
             pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 $crate::form::layouts::Layout::hide(
-                    &mut self,
+                    &mut self.spec,
                     &$crate::schema::Visibility {
                         visible_when: Some(expression.into()),
                         ..$crate::schema::Visibility::default()
@@ -250,7 +378,7 @@ macro_rules! visibility {
             /// expression that hides them.
             pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
                 $crate::form::layouts::Layout::hide(
-                    &mut self,
+                    &mut self.spec,
                     &$crate::schema::Visibility {
                         hidden_when: Some(expression.into()),
                         ..$crate::schema::Visibility::default()
@@ -265,8 +393,8 @@ macro_rules! visibility {
 use visibility;
 
 macro_rules! content {
-    ($ty:ident, $what:literal) => {
-        $crate::form::layouts::content!($ty, $what, {
+    ($ty:ident, $spec:ident, $what:literal) => {
+        $crate::form::layouts::content!($ty, $spec, $what, {
             fn content_actions(&self) -> Vec<&$crate::action::form_action::FormActionEntry> {
                 Vec::new()
             }
@@ -274,29 +402,29 @@ macro_rules! content {
             fn hide_actions(&mut self, _layout: &$crate::schema::Visibility) {}
         });
     };
-    ($ty:ident, $what:literal, actions) => {
-        $crate::form::layouts::content!($ty, $what, {});
+    ($ty:ident, $spec:ident, $what:literal, actions) => {
+        $crate::form::layouts::content!($ty, $spec, $what, {});
     };
-    ($ty:ident, $what:literal, { $($none:item)* }) => {
+    ($ty:ident, $spec:ident, $what:literal, { $($none:item)* }) => {
         impl<M> $ty<M> {
             #[doc = concat!("Sets how many of its parent's grid columns the ", $what, " spans: a number at every")]
             /// container size, or [`Responsive`](crate::form::Responsive) of numbers or
             /// `ColumnSpan`s. It spans all of them unless set.
             pub fn column_span(mut self, span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>) -> Self {
-                self.column_span = span.into();
+                self.spec.column_span = span.into();
                 self
             }
 
             /// Spans every column of its parent's grid, on every screen.
             pub fn column_span_full(mut self) -> Self {
-                self.column_span = $crate::schema::Responsive::all($crate::schema::ColumnSpan::Full);
+                self.spec.column_span = $crate::schema::Responsive::all($crate::schema::ColumnSpan::Full);
                 self
             }
 
             #[doc = concat!("Starts the ", $what, " at a column of its parent's grid: a number at every")]
             /// container size, or [`Responsive`](crate::form::Responsive) of them.
             pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
-                self.column_start = start.into().map(|n| n.max(1));
+                self.spec.column_start = start.into().map(|n| n.max(1));
                 self
             }
 
@@ -304,13 +432,13 @@ macro_rules! content {
             /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
             /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
             pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
-                self.column_order = order.into();
+                self.spec.column_order = order.into();
                 self
             }
 
             #[doc = concat!("Hides the ", $what, " on the create, edit or View page.")]
             pub fn hidden_on(mut self, operation: $crate::schema::Operation) -> Self {
-                self.add_visibility(&$crate::schema::Visibility {
+                self.spec.add_visibility(&$crate::schema::Visibility {
                     hidden_on: vec![operation],
                     ..$crate::schema::Visibility::default()
                 });
@@ -321,7 +449,7 @@ macro_rules! content {
             /// field's [`visible_when`](crate::form::TextInput::visible_when) does. Each call adds a
             /// expression that must hold.
             pub fn visible_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.add_visibility(&$crate::schema::Visibility {
+                self.spec.add_visibility(&$crate::schema::Visibility {
                     visible_when: Some(expression.into()),
                     ..$crate::schema::Visibility::default()
                 });
@@ -330,13 +458,15 @@ macro_rules! content {
 
             #[doc = concat!("Hides the ", $what, " while `expression` holds. Each call adds an expression that hides it.")]
             pub fn hidden_when(mut self, expression: $crate::form::Expression<M>) -> Self {
-                self.add_visibility(&$crate::schema::Visibility {
+                self.spec.add_visibility(&$crate::schema::Visibility {
                     hidden_when: Some(expression.into()),
                     ..$crate::schema::Visibility::default()
                 });
                 self
             }
+        }
 
+        impl $spec {
             fn add_visibility(&mut self, layout: &$crate::schema::Visibility) {
                 let visibility = &mut self.visibility;
                 $crate::form::layouts::hide_within(
@@ -351,7 +481,13 @@ macro_rules! content {
             $($none)*
         }
 
-        impl<M: Send + Sync + 'static> $crate::form::FormComponent<M> for $ty<M> {
+        impl<M: 'static> $crate::form::FormComponent<M> for $ty<M> {
+            fn into_spec(self: Box<Self>) -> Box<dyn $crate::form::FormComponentSpec> {
+                Box::new(self.spec)
+            }
+        }
+
+        impl $crate::form::FormComponentSpec for $spec {
             fn to_schema(&self) -> $crate::schema::Component {
                 self.to_builtin().into()
             }
@@ -373,13 +509,13 @@ macro_rules! content {
 
 use content;
 
-fn infolist_schema<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<schema::Component> {
+fn infolist_schema(components: &InfolistChildren) -> Vec<schema::Component> {
     components.iter().map(|component| component.to_schema()).collect()
 }
 
-fn infolist_schema_for<M: 'static>(
+fn infolist_schema_for(
     shown: &Shown,
-    components: &[Box<dyn InfolistComponent<M>>],
+    components: &InfolistChildren,
     access: &InfolistAccess,
 ) -> Option<Vec<schema::Component>> {
     if access.hides(shown) {
@@ -392,23 +528,23 @@ fn infolist_schema_for<M: 'static>(
     (!children.is_empty() || components.is_empty()).then_some(children)
 }
 
-fn infolist_layouts<'a, M: 'static>(
+fn infolist_layouts<'a>(
     shown: &'a Shown,
-    components: &'a [Box<dyn InfolistComponent<M>>],
-    header: Option<(&'a str, &'a InfolistActions<M>)>,
-) -> Vec<InfolistLayout<'a, M>> {
+    components: &'a InfolistChildren,
+    header: Option<(&'a str, &'a [ShownAction])>,
+) -> Vec<InfolistLayout<'a>> {
     let own = InfolistLayout::new(shown, infolist_entries(components), header);
     std::iter::once(own)
         .chain(components.iter().flat_map(|component| component.layouts()))
         .collect()
 }
 
-fn bind_children<M: 'static>(components: &mut [Box<dyn InfolistComponent<M>>], relations: &[EntryRelation<M>]) {
+fn bind_children(components: &mut InfolistChildren, relations: &[EntryRelationSpec]) {
     for component in components {
         component.bind_relations(relations);
     }
 }
 
-fn infolist_entries<M: 'static>(components: &[Box<dyn InfolistComponent<M>>]) -> Vec<InfolistEntry<'_, M>> {
+fn infolist_entries(components: &InfolistChildren) -> Vec<InfolistEntry<'_>> {
     components.iter().flat_map(|component| component.entries()).collect()
 }

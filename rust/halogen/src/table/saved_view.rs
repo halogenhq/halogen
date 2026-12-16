@@ -15,7 +15,7 @@ impl<M> Table<M> {
     /// ([`Panel::saved_views`](crate::Panel::saved_views)): a list whose state nobody returns to, or
     /// whose searches name people, such as the readers' emails.
     pub fn without_saved_views(mut self) -> Self {
-        self.without_saved_views = true;
+        self.spec.without_saved_views = true;
         self
     }
 }

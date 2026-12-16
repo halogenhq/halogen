@@ -794,13 +794,14 @@ mod tests {
         inspection.findings(&fields, &table.to_schema())
     }
 
+    fn fields_of(input: impl FormComponent<Post>) -> Vec<Field> {
+        Box::new(input).into_spec().fields().into_iter().cloned().collect()
+    }
+
     #[test]
     fn a_table_that_matches_its_resource_has_no_problems() {
         let table = Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable().searchable()]);
-        let fields = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE))
-            .into_iter()
-            .cloned()
-            .collect();
+        let fields = fields_of(TextInput::new(Post::TITLE));
         assert_eq!(findings(&inspection(), fields, table), Vec::<String>::new());
     }
 
@@ -821,10 +822,7 @@ mod tests {
         let mut posts = inspection();
         posts.columns.retain(|column| column.name != "id");
         posts.columns[1].nullable = true;
-        let fields = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
-            .into_iter()
-            .cloned()
-            .collect();
+        let fields = fields_of(TextInput::new(Post::TITLE).unique());
         let table = Table::<Post>::new().columns([TextColumn::new(Post::BODY).sortable()]);
         let found = findings(&posts, fields, table);
         assert_eq!(found.len(), 4, "{found:#?}");
@@ -839,16 +837,13 @@ mod tests {
             columns: vec!["user_id".to_owned(), "title".to_owned()],
             unique: true,
         });
-        let unique_title = FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
-            .into_iter()
-            .cloned()
-            .collect();
+        let unique_title = fields_of(TextInput::new(Post::TITLE).unique());
         let found = findings(&composite, unique_title, Table::new());
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` is `.unique()` with no unique index on it alone"));
 
         // A `unique_where` is a partial or composite index's to enforce.
-        let mut scoped = FormComponent::<Post>::fields(&TextInput::new(Post::BODY).unique())[0].clone();
+        let mut scoped = fields_of(TextInput::new(Post::BODY).unique()).remove(0);
         scoped.set_unique_where(|rule: ()| rule);
         assert_eq!(
             findings(&inspection(), vec![scoped], Table::new()),
@@ -880,12 +875,7 @@ mod tests {
             columns: columns.iter().map(|column| (*column).to_owned()).collect(),
             unique,
         };
-        let unique_title = || {
-            FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
-                .into_iter()
-                .cloned()
-                .collect()
-        };
+        let unique_title = || fields_of(TextInput::new(Post::TITLE).unique());
         let sorted = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable()]);
         let mut owned = inspection();
         owned.tenant_key = Some("user_id");

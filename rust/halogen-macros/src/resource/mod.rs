@@ -606,9 +606,9 @@ fn expansion(
     } = *declaration;
     let declared = quote! {
         pub struct #resource {
-            form: ::halogen::form::Form<#model>,
-            infolist: ::core::option::Option<::halogen::entries::Infolist<#model>>,
-            table: ::halogen::table::Table<#model>,
+            form: ::halogen::macro_support::FormSpec,
+            infolist: ::core::option::Option<::halogen::macro_support::InfolistSpec>,
+            table: ::halogen::macro_support::TableSpec,
             export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
             import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
             labels: ::halogen::macro_support::Labels,

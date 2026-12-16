@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
-use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn, Words};
+use super::definition::{self, Authorization, Denied, UserBadgeFn, Words};
 use super::run::{
     ModalAccess, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
     validate_with_files,
@@ -18,8 +18,8 @@ use super::run::{
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
 use crate::PanelUser;
-use crate::form::{FieldAccess, FileRules, Form};
-use crate::resource::{BoxAbility, BoxFuture, ModelResource};
+use crate::form::{FieldAccess, FileRules, FormSpec};
+use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
 
@@ -84,8 +84,8 @@ pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
     source: Cow<'static, str>,
     words: Words,
-    visible: Option<Box<RecordFn<()>>>,
-    disabled: Option<Box<RecordFn<()>>>,
+    visible: Option<RecordFn<bool>>,
+    disabled: Option<RecordFn<bool>>,
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
     count_badge: Option<Arc<UserBadgeFn<U>>>,
@@ -157,7 +157,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         name: &str,
         source: &'static str,
         mut definition: ActionDefinition<(), I>,
-    ) -> (Self, Option<Form<I>>) {
+    ) -> (Self, Option<FormSpec>) {
         let count_badge = definition.count_badge.take().map(|badge| badge.erase::<U>(name));
         check_modal(name, definition.form.as_ref());
         assert!(
@@ -211,8 +211,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
-    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
-    /// (see [`Input::json_schema`]). `None` for an action that doesn't run at its resource's or its
+    /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the
+    /// action's input's own without a modal (see [`Input::json_schema`]). `None` for an action that doesn't run at its resource's or its
     /// page's endpoint: the list's `export` and `import`, and a URL action.
     ///
     /// # Errors
@@ -356,11 +356,15 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     fn is_visible(&self) -> bool {
-        self.visible.as_ref().is_none_or(|visible| visible(&()))
+        self.visible
+            .as_ref()
+            .is_none_or(|visible| visible.call(&ErasedRecord::none()))
     }
 
     fn is_disabled(&self) -> bool {
-        self.disabled.as_ref().is_some_and(|disabled| disabled(&()))
+        self.disabled
+            .as_ref()
+            .is_some_and(|disabled| disabled.call(&ErasedRecord::none()))
     }
 }
 
@@ -414,7 +418,7 @@ pub(super) trait Runner<U>: Send + Sync {
 }
 
 struct Typed<A: ResourceAction<R>, R: ModelResource> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, R)>,
 }
 
@@ -432,12 +436,12 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema(self.form.as_ref(), user))
+        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
     }
 
     #[cfg(feature = "dev-mcp")]
     fn declared_input(&self) -> Schema {
-        super::run::declared_input(self.form.as_ref())
+        super::run::declared_input::<A::Input>(self.form.as_ref())
     }
 
     fn run<'a>(

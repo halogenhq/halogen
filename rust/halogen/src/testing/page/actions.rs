@@ -95,18 +95,23 @@ impl<R> AssertableHalogenPage<R> {
     /// Assert that the record whose route key is `key` shows the URL action `action`, the resource's
     /// own, as `open_original()` gives it, opening `url`.
     #[track_caller]
-    pub fn assert_record_action_has_url<M>(&self, action: &UrlAction<M>, key: impl Display, url: &str) -> &Self {
+    pub fn assert_record_action_has_url<M: 'static>(
+        &self,
+        action: &UrlAction<M>,
+        key: impl Display,
+        url: &str,
+    ) -> &Self {
         let key = key.to_string();
         let actions = self.record_actions(&key);
-        let actual = actions.get(&action.name).map(|state| &state["url"]);
+        let actual = actions.get(action.name()).map(|state| &state["url"]);
         self.check(actual.and_then(Value::as_str) == Some(url), || match actual {
             Some(actual) => format!(
                 "expected the action `{}` of the record `{key}` to open `{url}`, but it opens {actual}",
-                action.name
+                action.name()
             ),
             None => format!(
                 "expected the record `{key}` to show the action `{}`, but it shows {:?}",
-                action.name,
+                action.name(),
                 actions.keys().collect::<Vec<_>>()
             ),
         })

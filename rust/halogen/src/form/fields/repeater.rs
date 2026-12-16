@@ -17,7 +17,9 @@ use crate::action::{ClientAction, Input};
 use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
-use crate::form::{Field, FieldAccess, Form, FormComponent, FormValue, Operation, Responsive, RuleKind, field};
+use crate::form::{
+    Field, FieldAccess, Form, FormComponent, FormSpec, FormValue, Operation, Responsive, RuleKind, field,
+};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
@@ -75,8 +77,13 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 500;
 /// down. A form without a value, such as a create page's, starts with
 /// [`default_items`](Self::default_items), and at least [`min_items`](Self::min_items).
 pub struct Repeater<M, I> {
+    pub(super) spec: RepeaterSpec,
+    model: PhantomData<fn() -> (M, I)>,
+}
+
+pub(super) struct RepeaterSpec {
     field: Field,
-    form: Arc<Form<I>>,
+    form: Arc<FormSpec>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
     default_items: Option<u32>,
@@ -101,32 +108,34 @@ pub struct Repeater<M, I> {
     simple: bool,
     extra_item_actions: Vec<FormActionEntry>,
     pub(super) relation: Option<Relation>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M, I> std::fmt::Debug for Repeater<M, I> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Repeater")
-            .field("max_items_for_processing", &self.max_items_for_processing)
-            .field("min_items", &self.min_items)
-            .field("default_items", &self.default_items)
-            .field("max_items", &self.max_items)
-            .field("item_label", &self.item_label)
-            .field("item_numbers", &self.item_numbers)
-            .field("without_item_label_truncation", &self.without_item_label_truncation)
-            .field("add_action_label", &self.add_action_label)
-            .field("add_between", &self.add_between)
-            .field("without_adding", &self.without_adding)
-            .field("without_deleting", &self.without_deleting)
-            .field("without_reordering", &self.without_reordering)
-            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
-            .field("requires_delete_confirmation", &self.requires_delete_confirmation)
-            .field("cloneable", &self.cloneable)
-            .field("collapsible", &self.collapsible)
-            .field("collapsed", &self.collapsed)
-            .field("compact", &self.compact)
-            .field("simple", &self.simple)
+            .field("max_items_for_processing", &self.spec.max_items_for_processing)
+            .field("min_items", &self.spec.min_items)
+            .field("default_items", &self.spec.default_items)
+            .field("max_items", &self.spec.max_items)
+            .field("item_label", &self.spec.item_label)
+            .field("item_numbers", &self.spec.item_numbers)
+            .field(
+                "without_item_label_truncation",
+                &self.spec.without_item_label_truncation,
+            )
+            .field("add_action_label", &self.spec.add_action_label)
+            .field("add_between", &self.spec.add_between)
+            .field("without_adding", &self.spec.without_adding)
+            .field("without_deleting", &self.spec.without_deleting)
+            .field("without_reordering", &self.spec.without_reordering)
+            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
+            .field("requires_delete_confirmation", &self.spec.requires_delete_confirmation)
+            .field("cloneable", &self.spec.cloneable)
+            .field("collapsible", &self.spec.collapsible)
+            .field("collapsed", &self.spec.collapsed)
+            .field("compact", &self.spec.compact)
+            .field("simple", &self.spec.simple)
             .finish_non_exhaustive()
     }
 }
@@ -151,36 +160,39 @@ impl<M, I: 'static> Repeater<M, I> {
     fn with_field(mut field: Field) -> Self {
         field.set_default(Value::Array(Vec::new()));
         field.rules_mut().add_custom(Rule::list());
-        Self {
-            field,
-            form: Arc::new(Form::new().columns(1)),
-            max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
-            min_items: None,
-            default_items: None,
-            max_items: None,
-            item_label: None,
-            item_numbers: false,
-            without_item_label_truncation: false,
-            add_action_label: None,
-            add_action_alignment: None,
-            add_between: false,
-            without_adding: false,
-            without_deleting: false,
-            without_reordering: false,
-            reorderable_with_buttons: false,
-            requires_delete_confirmation: false,
-            cloneable: false,
-            collapsible: false,
-            collapsed: false,
-            compact: false,
-            grid: None,
-            table: Vec::new(),
-            simple: false,
-            extra_item_actions: Vec::new(),
-            relation: None,
+        let mut repeater = Self {
+            spec: RepeaterSpec {
+                field,
+                form: Arc::new(Form::<I>::new().columns(1).into()),
+                max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
+                min_items: None,
+                default_items: None,
+                max_items: None,
+                item_label: None,
+                item_numbers: false,
+                without_item_label_truncation: false,
+                add_action_label: None,
+                add_action_alignment: None,
+                add_between: false,
+                without_adding: false,
+                without_deleting: false,
+                without_reordering: false,
+                reorderable_with_buttons: false,
+                requires_delete_confirmation: false,
+                cloneable: false,
+                collapsible: false,
+                collapsed: false,
+                compact: false,
+                grid: None,
+                table: Vec::new(),
+                simple: false,
+                extra_item_actions: Vec::new(),
+                relation: None,
+            },
             model: PhantomData,
-        }
-        .with_items()
+        };
+        repeater.spec.settle_items();
+        repeater
     }
 
     /// Sets the form that each item fills: `build` receives an empty form of one column, as in
@@ -199,13 +211,14 @@ impl<M, I: 'static> Repeater<M, I> {
     /// that the form doesn't hold.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
-        let form = build(Form::new().columns(1));
-        let items = format!("`{}` repeater's items", self.field.name());
-        check_item_form(&form, &items, self.relation.is_some());
-        self.form = Arc::new(form);
-        self.check_table();
-        self.check_item_actions();
-        self.with_items()
+        let form = FormSpec::from(build(Form::new().columns(1)));
+        let items = format!("`{}` repeater's items", self.spec.field.name());
+        check_item_form(&form, &items, self.spec.relation.is_some());
+        self.spec.form = Arc::new(form);
+        self.spec.check_table();
+        self.spec.check_item_actions();
+        self.spec.settle_items();
+        self
     }
 
     /// Makes each item the one field `field`, which shows alone, without a card or a heading, as a
@@ -221,7 +234,7 @@ impl<M, I: 'static> Repeater<M, I> {
     where
         I: 'static,
     {
-        self.simple = true;
+        self.spec.simple = true;
         self.schema(|item| item.components((field,)))
     }
 
@@ -235,20 +248,20 @@ impl<M, I: 'static> Repeater<M, I> {
     /// to boot.
     #[track_caller]
     pub fn table(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
-        self.table = columns.into_iter().collect();
-        self.check_table();
+        self.spec.table = columns.into_iter().collect();
+        self.spec.check_table();
         self
     }
 
     /// Fits the items into less room: a table's tighter cells, or tighter cards.
     pub fn compact(mut self) -> Self {
-        self.compact = true;
+        self.spec.compact = true;
         self
     }
 
     /// Lays the cards of the items out in `columns`, as in `grid(2)`, rather than one under another.
     pub fn grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.grid = Some(columns.into().into_responsive());
+        self.spec.grid = Some(columns.into().into_responsive());
         self
     }
 
@@ -260,9 +273,9 @@ impl<M, I: 'static> Repeater<M, I> {
     /// When `count` is more than [`max_items`](Self::max_items), so that the panel fails to boot.
     #[track_caller]
     pub fn min_items(mut self, count: u32) -> Self {
-        self.min_items = Some(count);
-        self.check_counts();
-        self.field.rules_mut().add_with_keyword(
+        self.spec.min_items = Some(count);
+        self.spec.check_counts();
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
             "minItems",
@@ -280,8 +293,8 @@ impl<M, I: 'static> Repeater<M, I> {
     /// When `count` is more than [`max_items`](Self::max_items), so that the panel fails to boot.
     #[track_caller]
     pub fn default_items(mut self, count: u32) -> Self {
-        self.default_items = Some(count);
-        self.check_counts();
+        self.spec.default_items = Some(count);
+        self.spec.check_counts();
         self
     }
 
@@ -294,9 +307,9 @@ impl<M, I: 'static> Repeater<M, I> {
     /// [`default_items`](Self::default_items), so that the panel fails to boot.
     #[track_caller]
     pub fn max_items(mut self, count: u32) -> Self {
-        self.max_items = Some(count);
-        self.check_counts();
-        self.field.rules_mut().add_with_keyword(
+        self.spec.max_items = Some(count);
+        self.spec.check_counts();
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
             "maxItems",
@@ -307,83 +320,86 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Sets how many items the field processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.max_items_for_processing = Some(items);
-        self.with_items()
+        self.spec.max_items_for_processing = Some(items);
+        self.spec.settle_items();
+        self
     }
 
     /// Processes every item, however many there are.
     pub fn without_max_items_for_processing(mut self) -> Self {
-        self.max_items_for_processing = None;
-        self.with_items()
+        self.spec.max_items_for_processing = None;
+        self.spec.settle_items();
+        self
     }
 
     /// Labels each item with its value of `column`'s field, as in `item_label(Member::name)`.
     pub fn item_label<C: ModelColumn<I>>(mut self, column: C) -> Self {
-        self.item_label = Some(column.name());
+        self.spec.item_label = Some(column.name());
         self
     }
 
     /// Starts each item's heading with its position in the list, as in "2. Ada Lovelace".
     pub fn item_numbers(mut self) -> Self {
-        self.item_numbers = true;
+        self.spec.item_numbers = true;
         self
     }
 
     /// Wraps a long heading of an item onto more lines, rather than cutting it to one.
     pub fn without_item_label_truncation(mut self) -> Self {
-        self.without_item_label_truncation = true;
+        self.spec.without_item_label_truncation = true;
         self
     }
 
     /// Labels the button that adds an item with `label`, rather than "Add to" and the field's label.
     pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
-        self.add_action_label = Some(label.into());
+        self.spec.add_action_label = Some(label.into());
         self
     }
 
     /// Places the button that adds an item under the list at `alignment`, rather than at its start.
     pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
-        self.add_action_alignment = Some(alignment);
+        self.spec.add_action_alignment = Some(alignment);
         self
     }
 
     /// Offers a button between each two items that adds one there, rather than at the end alone.
     pub fn add_between(mut self) -> Self {
-        self.add_between = true;
+        self.spec.add_between = true;
         self
     }
 
     /// Keeps the user from adding items. `max_items` still validates what a save submits.
     pub fn without_adding(mut self) -> Self {
-        self.without_adding = true;
+        self.spec.without_adding = true;
         self
     }
 
     /// Keeps the user from deleting items. `min_items` still validates what a save submits, and a
     /// has-many repeater keeps the related records that a save leaves out.
     pub fn without_deleting(mut self) -> Self {
-        self.without_deleting = true;
-        self.with_items()
+        self.spec.without_deleting = true;
+        self.spec.settle_items();
+        self
     }
 
     /// Keeps the user from moving items, which they can by default: by dragging an item's handle,
     /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
     pub fn without_reordering(mut self) -> Self {
-        self.without_reordering = true;
+        self.spec.without_reordering = true;
         self
     }
 
     /// Adds buttons that move each item up and down, beside its handle, for a user who moves one
     /// item by a step or two.
     pub fn reorderable_with_buttons(mut self) -> Self {
-        self.without_reordering = false;
-        self.reorderable_with_buttons = true;
+        self.spec.without_reordering = false;
+        self.spec.reorderable_with_buttons = true;
         self
     }
 
     /// Asks the user to confirm before an item is deleted, as for items that take long to fill in.
     pub fn requires_delete_confirmation(mut self) -> Self {
-        self.requires_delete_confirmation = true;
+        self.spec.requires_delete_confirmation = true;
         self
     }
 
@@ -396,33 +412,36 @@ impl<M, I: 'static> Repeater<M, I> {
     /// boot.
     #[track_caller]
     pub fn extra_item_actions(mut self, actions: impl IntoIterator<Item = ClientAction<I>>) -> Self {
-        self.extra_item_actions
+        self.spec
+            .extra_item_actions
             .extend(actions.into_iter().map(|action| FormActionEntry::client(&action)));
-        self.check_item_actions();
+        self.spec.check_item_actions();
         self
     }
 
     /// Lets the user add a copy of an item after it.
     pub fn cloneable(mut self) -> Self {
-        self.cloneable = true;
+        self.spec.cloneable = true;
         self
     }
 
     /// Lets the user collapse each item. Items start expanded.
     pub fn collapsible(mut self) -> Self {
-        self.collapsible = true;
+        self.spec.collapsible = true;
         self
     }
 
     /// Makes the items collapsible and starts them collapsed. An item expands when one of its
     /// fields has an error.
     pub fn collapsed(mut self) -> Self {
-        self.collapsible = true;
-        self.collapsed = true;
+        self.spec.collapsible = true;
+        self.spec.collapsed = true;
         self
     }
+}
 
-    pub(super) fn with_items(mut self) -> Self {
+impl RepeaterSpec {
+    pub(super) fn settle_items(&mut self) {
         let columns = || self.form.fields().filter(|field| !is_has_many(field));
         let has_many = self.relation.clone().map(|relation| HasMany {
             relation,
@@ -445,7 +464,6 @@ impl<M, I: 'static> Repeater<M, I> {
             max_items_for_processing: self.max_items_for_processing,
             has_many,
         });
-        self
     }
 
     #[track_caller]
@@ -588,7 +606,7 @@ impl TableColumn {
     }
 }
 
-field!(Repeater<I>);
+field!(Repeater<I>, RepeaterSpec);
 
 fn is_has_many(field: &Field) -> bool {
     field.items().is_some_and(|items| items.has_many.is_some())
@@ -597,7 +615,7 @@ fn is_has_many(field: &Field) -> bool {
 // Only a form's own fields can be `unique` or have option forms, form actions or an `after_validation`, which run on
 // the form's own state.
 #[track_caller]
-pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str, has_many_items: bool) {
+pub(super) fn check_item_form(form: &FormSpec, items: &str, has_many_items: bool) {
     for item in form.fields() {
         let unsupported = if item.is_unique() {
             Some("`unique`, which only a model's column can be")
@@ -669,11 +687,11 @@ pub(crate) struct Items {
 
 pub(crate) struct ItemKind<'a> {
     pub(crate) block: Option<&'static str>,
-    pub(crate) form: &'a dyn AnyForm,
+    pub(crate) form: &'a FormSpec,
 }
 
 pub(crate) struct ItemAt<'a> {
-    pub(crate) form: &'a dyn AnyForm,
+    pub(crate) form: &'a FormSpec,
     pub(crate) values: &'a Map<String, Value>,
     pub(crate) access: &'a FieldAccess,
     pub(crate) path: String,
@@ -700,7 +718,7 @@ impl Items {
             .map(|kind| {
                 let values = kind
                     .form
-                    .json_schema(operation, access.items(&item_key(list, kind.block)));
+                    .object_json_schema(operation, access.items(&item_key(list, kind.block)), false);
                 match (values_key, kind.block) {
                     (Some(key), Some(block)) => schema(json!({
                         "type": "object",
@@ -797,7 +815,7 @@ impl Items {
     ) -> laravel::Result<()> {
         let mut restricted = false;
         for kind in self.kinds() {
-            let items = kind.form.access(user).await?;
+            let items = kind.form.access_of(user).await?;
             if items == FieldAccess::default() {
                 continue;
             }
@@ -830,7 +848,7 @@ impl Items {
             };
             let children = Value::Array(
                 kind.form
-                    .schema_for(items)
+                    .to_schema_for(items)
                     .components
                     .into_iter()
                     .filter_map(|component| serde_json::to_value(component).ok())
@@ -901,7 +919,7 @@ impl Items {
 
     fn check_distinct(&self, list: &str, items: &[Value], errors: &mut InvalidInput) {
         for kind in self.kinds() {
-            for field in kind.form.fields().into_iter().filter(|field| field.is_distinct()) {
+            for field in kind.form.fields().filter(|field| field.is_distinct()) {
                 let mut seen: Vec<&Value> = Vec::new();
                 for (index, item) in items.iter().enumerate() {
                     let Some((of, values)) = self.kind_of(item) else {
@@ -1003,9 +1021,9 @@ pub(super) trait ItemForm: Send + Sync {
     }
 }
 
-struct ItemsOf<I>(Arc<Form<I>>);
+struct ItemsOf(Arc<FormSpec>);
 
-impl<I: 'static> ItemForm for ItemsOf<I> {
+impl ItemForm for ItemsOf {
     fn kinds(&self) -> Vec<ItemKind<'_>> {
         vec![ItemKind {
             block: None,
@@ -1037,70 +1055,8 @@ impl<I: 'static> ItemForm for ItemsOf<I> {
     }
 }
 
-pub(crate) trait AnyForm: Send + Sync {
-    fn fields(&self) -> Vec<&Field>;
-
-    fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess>;
-
-    #[cfg(feature = "dev-mcp")]
-    fn abilities(&self) -> Vec<ComponentAbility>;
-
-    fn schema_for(&self, access: &FieldAccess) -> schema::Form;
-
-    fn validate<'a>(
-        &'a self,
-        operation: Operation,
-        item: Map<String, Value>,
-        path: &'a str,
-        access: &'a FieldAccess,
-        errors: &'a mut InvalidInput,
-    ) -> BoxFuture<'a, Map<String, Value>>;
-
-    fn format(&self, values: Value) -> laravel::Result<Value>;
-
-    fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema;
-}
-
-impl<I: 'static> AnyForm for Form<I> {
-    fn fields(&self) -> Vec<&Field> {
-        Form::fields(self).collect()
-    }
-
-    fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(self.access_of(user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn abilities(&self) -> Vec<ComponentAbility> {
-        Form::abilities(self)
-    }
-
-    fn schema_for(&self, access: &FieldAccess) -> schema::Form {
-        self.to_schema_for(access)
-    }
-
-    fn validate<'a>(
-        &'a self,
-        operation: Operation,
-        item: Map<String, Value>,
-        path: &'a str,
-        access: &'a FieldAccess,
-        errors: &'a mut InvalidInput,
-    ) -> BoxFuture<'a, Map<String, Value>> {
-        Box::pin(self.validate_item(operation, item, path, access, errors))
-    }
-
-    fn format(&self, values: Value) -> laravel::Result<Value> {
-        self.format_states(values)
-    }
-
-    fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema {
-        self.object_json_schema(operation, access, false)
-    }
-}
-
-impl<M: 'static> Form<M> {
-    async fn validate_item(
+impl FormSpec {
+    pub(super) async fn validate_item(
         &self,
         operation: Operation,
         item: Map<String, Value>,
@@ -1176,7 +1132,7 @@ fn check_counts<'a>(
 }
 
 // `Repeater::schema` rejects a `unique` field, whose rule only a model's column has.
-fn item_rules<I: 'static>(form: &Form<I>, operation: Operation, states: &FieldStates) -> Rules {
+fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates) -> Rules {
     form.extend_rules(Rules::new(), operation, states, |name| -> Rule {
         unreachable!("the item field `{name}` can't be unique")
     })
@@ -1200,7 +1156,7 @@ pub(crate) fn item_form_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) 
                 Some(block) => format!("{}.{block}.", field.name()),
                 None => format!("{}.", field.name()),
             };
-            let fields = kind.form.fields();
+            let fields: Vec<&Field> = kind.form.fields().collect();
             found.extend(fields.iter().map(|item| (format!("{path}{}", item.name()), *item)));
             found.extend(
                 item_form_fields(fields)
@@ -1278,7 +1234,7 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::form::{FileUpload, FormComponent, FormState, Select, Step, TextInput, Toggle, Wizard, field};
+    use crate::form::{FileUpload, FormComponentSpec, FormState, Select, Step, TextInput, Toggle, Wizard, field};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -1353,7 +1309,7 @@ mod tests {
     }
 
     fn validate(form: &Form<Post>, value: Value) -> laravel::Result<Map<String, Value>> {
-        ready(form.validate(Operation::Create, input(value), None, |_| -> Rule {
+        ready(form.spec.validate(Operation::Create, input(value), None, |_| -> Rule {
             unreachable!("no field is unique")
         }))
     }
@@ -1386,7 +1342,7 @@ mod tests {
             .without_reordering()
             .cloneable()
             .collapsed();
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&repeater)).unwrap();
+        let schema = serde_json::to_value(repeater.spec.to_schema()).unwrap();
         assert_eq!(
             (&schema["component"], &schema["name"], &schema["default"]),
             (&json!("Repeater"), &json!("members"), &json!([]))
@@ -1489,7 +1445,9 @@ mod tests {
 
         let form = Form::<Post>::new().components((members().max_items_for_processing(2),));
         assert_eq!(validate(&form, items(3)).unwrap_err().status().as_u16(), 413);
-        let error = form.format_states(json!({ "members": [member("A"), member("B"), member("C")] }));
+        let error = form
+            .spec
+            .format_states(json!({ "members": [member("A"), member("B"), member("C")] }));
         assert_eq!(
             error.unwrap_err().status().as_u16(),
             413,
@@ -1555,12 +1513,12 @@ mod tests {
                 TextInput::new(Member::EMAIL).visible_for(is_admin),
             ))
         }),));
-        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
         assert!(!admin.is_locked("members"));
-        let editor = ready(form.access(&Editor { admin: false })).unwrap();
+        let editor = ready(form.spec.access(&Editor { admin: false })).unwrap();
         assert!(editor.is_read_only("members") && editor.items("members").is_hidden("email"));
 
-        let schema = serde_json::to_value(form.to_schema_for(&editor)).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&editor)).unwrap();
         let children = schema["components"][0]["children"].as_array().unwrap();
         assert_eq!(children.len(), 1, "the email is left out of the items");
         assert_eq!(schema["components"][0]["readOnly"], json!(true));
@@ -1582,10 +1540,10 @@ mod tests {
             }),
         ));
         let fields: Vec<&Field> = form.fields().collect();
-        let admin = ready(form.access(&Editor { admin: true })).unwrap();
+        let admin = ready(form.spec.access(&Editor { admin: true })).unwrap();
         let (photo, locked) = located(fields.iter().copied(), &admin, "members.photo").unwrap();
         assert!(photo.upload().is_some() && !locked);
-        let editor = ready(form.access(&Editor { admin: false })).unwrap();
+        let editor = ready(form.spec.access(&Editor { admin: false })).unwrap();
         assert!(located(fields.iter().copied(), &editor, "members.photo").unwrap().1);
         assert!(!located(fields.iter().copied(), &admin, "title").unwrap().1);
         for missing in ["members.missing", "title.name", "members", "gallery.photo"] {
@@ -1630,7 +1588,7 @@ mod tests {
             .reorderable_with_buttons()
             .requires_delete_confirmation()
             .extra_item_actions([ClientAction::copy("Copy email", Member::EMAIL)]);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&repeater)).unwrap();
+        let schema = serde_json::to_value(repeater.spec.to_schema()).unwrap();
         assert_eq!(
             schema["table"],
             json!([
@@ -1665,7 +1623,7 @@ mod tests {
     #[test]
     fn a_simple_repeater_holds_its_one_field() {
         let repeater = Repeater::<Post, Member>::new(Members).simple(TextInput::new(Member::EMAIL).email());
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&repeater)).unwrap();
+        let schema = serde_json::to_value(repeater.spec.to_schema()).unwrap();
         assert_eq!(schema["simple"], json!(true));
         assert_eq!(schema["children"].as_array().map(Vec::len), Some(1));
         assert_eq!(schema["children"][0]["name"], json!("email"));
@@ -1800,10 +1758,11 @@ mod tests {
             { "name": "Ann", "role": "owner" },
             { "name": "Cy", "role": "admiral" },
         ] }));
-        let error = ready(form.check_search_results(Operation::Create, &chosen, None)).expect_err("an unlabelled role");
+        let error =
+            ready(form.spec.check_search_results(Operation::Create, &chosen, None)).expect_err("an unlabelled role");
         let invalid = error.downcast_ref::<InvalidInput>().expect("field errors");
         assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), ["members.1.role"]);
         // An item that the record holds as it is keeps its role.
-        assert!(ready(form.check_search_results(Operation::Edit, &chosen, Some(&chosen))).is_ok());
+        assert!(ready(form.spec.check_search_results(Operation::Edit, &chosen, Some(&chosen))).is_ok());
     }
 }

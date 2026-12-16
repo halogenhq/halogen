@@ -16,7 +16,7 @@ help: the trait `EntryItems` is implemented for `Option<laravel::db::json::Json<
 note: required by a bound in `halogen::entries::RepeatableEntry::<M, N>::new`
  --> $WORKSPACE/halogen/src/entries/repeatable_entry.rs
   |
-  | impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
+  | impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
 ...
   |     pub fn new<C>(column: C) -> Self
 ...

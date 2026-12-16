@@ -35,8 +35,8 @@ macro_rules! affix_actions {
                 A: $crate::action::FormAction<M>,
                 M: Send + Sync + 'static,
             {
-                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.field.name()));
-                self.field.add_action($crate::form::field::ActionPlace::Prefix, action);
+                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.spec.field.name()));
+                self.spec.field.add_action($crate::form::field::ActionPlace::Prefix, action);
                 self
             }
 
@@ -47,8 +47,8 @@ macro_rules! affix_actions {
                 A: $crate::action::FormAction<M>,
                 M: Send + Sync + 'static,
             {
-                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.field.name()));
-                self.field.add_action($crate::form::field::ActionPlace::Suffix, action);
+                let action = $crate::macro_support::FormActionEntry::server::<A, M>(Some(self.spec.field.name()));
+                self.spec.field.add_action($crate::form::field::ActionPlace::Suffix, action);
                 self
             }
 
@@ -56,7 +56,7 @@ macro_rules! affix_actions {
             /// [`ClientAction`](crate::action::ClientAction)).
             pub fn prefix_client_action(mut self, action: $crate::action::ClientAction<M>) -> Self {
                 let action = $crate::macro_support::FormActionEntry::client(&action);
-                self.field.add_action($crate::form::field::ActionPlace::Prefix, action);
+                self.spec.field.add_action($crate::form::field::ActionPlace::Prefix, action);
                 self
             }
 
@@ -64,7 +64,7 @@ macro_rules! affix_actions {
             /// `suffix_client_action(ClientAction::copy("Copy", User::api_token))`.
             pub fn suffix_client_action(mut self, action: $crate::action::ClientAction<M>) -> Self {
                 let action = $crate::macro_support::FormActionEntry::client(&action);
-                self.field.add_action($crate::form::field::ActionPlace::Suffix, action);
+                self.spec.field.add_action($crate::form::field::ActionPlace::Suffix, action);
                 self
             }
         }

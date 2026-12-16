@@ -5,11 +5,11 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::PanelId;
-use crate::activity_log::page::{ActivitySource, table};
+use crate::activity_log::page::{ActivityRow, ActivitySource, table};
 use crate::icon_nodes;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, Version};
-use crate::table::{SourceQuery, TableSource};
+use crate::table::{Row, SourceQuery, TableSource};
 use crate::{Panel, PanelUser};
 
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
@@ -28,7 +28,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let schema_table = table.to_schema();
     let query_string = request.uri().query().unwrap_or_default();
     let query = TableQuery::parse(query_string).apply_defaults(&schema_table, query_string);
-    let asked = SourceQuery::new(&table, &query);
+    let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
     let source = ActivitySource {
         panel: panel.erased(),
         store: log.store.clone(),

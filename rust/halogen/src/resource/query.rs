@@ -3,12 +3,12 @@ use laravel::model::Model;
 
 use super::conditions::qualified;
 use crate::model_database::{connection, quote_column};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
 
 /// The condition that the text `columns` of `M` hold every one of `terms` in their full-text index:
 /// `db::search` on Postgres, MySQL and MariaDB, or the table's
-/// [`search_vector`](Table::search_vector) on Postgres, and on SQLite, which `db::search` doesn't
+/// [`search_vector`](crate::table::Table::search_vector) on Postgres, and on SQLite, which `db::search` doesn't
 /// run on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`, so that a
 /// column of the index withheld from the user matches nothing. `None` when there is no column or no
 /// word to look for.
@@ -17,7 +17,7 @@ use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgre
 ///
 /// Fails when the model's connection can't be resolved, or the words can't be escaped.
 pub fn full_text_match<M: Model>(
-    table: &Table<M>,
+    table: &TableSpec,
     columns: &[&str],
     terms: &[String],
 ) -> laravel::Result<Option<Condition>> {
@@ -27,7 +27,7 @@ pub fn full_text_match<M: Model>(
     let connection = connection::<M>()?;
     let driver = connection.driver();
     if driver != Driver::Sqlite {
-        return Ok(Index::of(table, columns, terms, driver).map(Index::matches));
+        return Ok(Index::of::<M>(table, columns, terms, driver).map(Index::matches));
     }
     let words = fts5_query(columns, terms);
     if words.is_empty() {
@@ -52,7 +52,7 @@ enum Index {
 
 impl Index {
     /// `None` on SQLite, and when MySQL's index holds none of the words.
-    fn of<M: Model>(table: &Table<M>, columns: &[&str], terms: &[String], driver: Driver) -> Option<Self> {
+    fn of<M: Model>(table: &TableSpec, columns: &[&str], terms: &[String], driver: Driver) -> Option<Self> {
         let language = table.full_text_language();
         let columns = columns.iter().map(|name| qualified::<M>(name));
         match driver {
@@ -111,7 +111,7 @@ pub struct Relevance {
 /// # Errors
 ///
 /// Fails when the model's connection can't be resolved, or the words can't be escaped.
-pub fn relevance<M: Model>(table: &Table<M>, columns: &[&str], search: &str) -> laravel::Result<Option<Relevance>> {
+pub fn relevance<M: Model>(table: &TableSpec, columns: &[&str], search: &str) -> laravel::Result<Option<Relevance>> {
     let terms = table.search_terms(search);
     if columns.is_empty() || terms.is_empty() {
         return Ok(None);
@@ -122,7 +122,7 @@ pub fn relevance<M: Model>(table: &Table<M>, columns: &[&str], search: &str) -> 
     if driver != Driver::Sqlite {
         let rows = connection.table(meta.table);
         let key = col(qualified::<M>(meta.key.name())).alias(RANKED_KEY);
-        return Ok(Index::of(table, columns, &terms, driver).map(|index| Relevance {
+        return Ok(Index::of::<M>(table, columns, &terms, driver).map(|index| Relevance {
             scored: match index {
                 Index::Columns(search) => rows
                     .select((key, search.relevance().alias(RANKED_SCORE)))

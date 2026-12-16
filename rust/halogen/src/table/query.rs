@@ -10,18 +10,18 @@ use super::column::{Collation, Column, Nulls};
 use super::filter::{Constraint, FilterValue};
 use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
-use super::tab::Tab;
-use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, Table, TableColumn, TableFilter};
+use super::tab::TabSpec;
+use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSpec};
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
-use crate::resource::{RecordOptions, TableQuery};
+use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
 
-impl<M: 'static> Table<M> {
-    pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn TableColumn<M>>> {
+impl TableSpec {
+    pub(crate) fn shown_columns(&self) -> impl Iterator<Item = &Arc<dyn ColumnSpec>> {
         self.columns
             .iter()
             .filter(|column| self.visibility_checked || !column.column().has_visibility_check())
@@ -66,7 +66,7 @@ impl<M: 'static> Table<M> {
         self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
     }
 
-    pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn TableFilter<M>>> {
+    pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn FilterSpec>> {
         self.filters
             .iter()
             .filter(|filter| filter.filter().column().is_none_or(|column| !self.is_withheld(column)))
@@ -90,7 +90,7 @@ impl<M: 'static> Table<M> {
         json_schema::object(properties, Vec::new(), true)
     }
 
-    fn filter_named(&self, name: &str) -> Option<&dyn TableFilter<M>> {
+    fn filter_named(&self, name: &str) -> Option<&dyn FilterSpec> {
         self.shown_filters()
             .find(|filter| filter.filter().name() == name)
             .map(|filter| &**filter)
@@ -128,8 +128,8 @@ impl<M: 'static> Table<M> {
     }
 
     /// The columns a search looks in: those of the searchable columns, then those that
-    /// [`searchable`](Self::searchable) adds, but the withheld ones. A table that searches
-    /// [`search_with`](Self::search_with) a closure looks in none.
+    /// `searchable` adds, but the withheld ones. A table that searches
+    /// `search_with` a closure looks in none.
     pub fn searchable_columns(&self) -> Vec<&'static str> {
         if self.search_callback.is_some() {
             return Vec::new();
@@ -171,13 +171,13 @@ impl<M: 'static> Table<M> {
         Some(labels)
     }
 
-    /// Whether the table searches through the closure that [`search_with`](Self::search_with)
+    /// Whether the table searches through the closure that `search_with`
     /// gives it, rather than in its searchable columns.
     pub fn has_search_callback(&self) -> bool {
         self.search_callback.is_some()
     }
 
-    /// The closure that [`search_with`](Self::search_with) gives the table, with `search` bound,
+    /// The closure that `search_with` gives the table, with `search` bound,
     /// which a list applies to its model's query for its user.
     pub fn search_callback(&self, search: &str) -> Option<QueryCallback> {
         let closure = self.search_callback.as_ref()?;
@@ -262,7 +262,7 @@ impl<M: 'static> Table<M> {
     }
 
     /// The names of the named sorts that the table may be sorted by, which its
-    /// [`default_sort_by`](Self::default_sort_by) names.
+    /// `default_sort_by` names.
     pub fn named_sorts(&self) -> Vec<&'static str> {
         self.default_sort
             .iter()
@@ -373,7 +373,7 @@ impl<M: 'static> Table<M> {
     /// what the columns' closures, such as `tooltip_with`, give its cells, by column name. The
     /// [`lazy`](super::TextColumn::lazy) columns' values are among them when `lazy` is
     /// [`LazyStates::Inline`].
-    pub fn computed_states(&self, record: &M, lazy: LazyStates) -> Map<String, Value> {
+    pub fn computed_states(&self, record: &ErasedRecord<'_>, lazy: LazyStates) -> Map<String, Value> {
         let mut states: Map<String, Value> = self
             .shown_columns()
             .filter(|column| lazy == LazyStates::Inline || !column.is_lazy())
@@ -389,7 +389,7 @@ impl<M: 'static> Table<M> {
         if !cells.is_empty() {
             states.insert(schema::CELL_STATES.into(), Value::Object(cells));
         }
-        if let Some(color) = self.record_color.as_ref().and_then(|color| color(record)) {
+        if let Some(color) = self.record_color.as_ref().and_then(|color| color.call(record)) {
             states.insert(
                 schema::RECORD_COLOR.into(),
                 serde_json::to_value(color).unwrap_or(Value::Null),
@@ -398,7 +398,7 @@ impl<M: 'static> Table<M> {
         states
     }
 
-    pub(crate) fn is_cell_disabled(&self, name: &str, record: &M) -> bool {
+    pub(crate) fn is_cell_disabled(&self, name: &str, record: &ErasedRecord<'_>) -> bool {
         self.columns
             .iter()
             .filter(|column| column.column().is_editable() && column.column().name() == name)
@@ -407,7 +407,7 @@ impl<M: 'static> Table<M> {
 
     /// The values that the table's [`lazy`](super::TextColumn::lazy) columns compute from `record`, by
     /// column name, rendered as [`render_values`](Self::render_values) renders a row's.
-    pub fn lazy_states(&self, record: &M) -> Map<String, Value> {
+    pub fn lazy_states(&self, record: &ErasedRecord<'_>) -> Map<String, Value> {
         self.shown_columns()
             .filter(|column| column.is_lazy())
             .filter_map(|column| {
@@ -421,7 +421,7 @@ impl<M: 'static> Table<M> {
     /// The values that the table's [`loaded`](super::TextColumn::loaded) columns read for
     /// `records`, by column name for each record in their order, rendered as
     /// [`lazy_states`](Self::lazy_states) renders them: one call of each column's loader.
-    pub async fn loaded_states(&self, records: &[&M]) -> laravel::Result<Vec<Map<String, Value>>> {
+    pub async fn loaded_states(&self, records: &[ErasedRecord<'_>]) -> laravel::Result<Vec<Map<String, Value>>> {
         let mut states = vec![Map::new(); records.len()];
         for column in self.shown_columns() {
             let Some(loading) = column.load(records) else {
@@ -505,17 +505,17 @@ impl<M: 'static> Table<M> {
             }
         }
         let tab = tab.and_then(|name| self.tab_named(name)).or_else(|| self.open_tab());
-        constraints.extend(tab.into_iter().flat_map(Tab::constraints));
+        constraints.extend(tab.into_iter().flat_map(TabSpec::constraints));
         constraints
     }
 
-    fn open_tab(&self) -> Option<&Tab<M>> {
+    fn open_tab(&self) -> Option<&TabSpec> {
         self.default_tab
             .and_then(|name| self.tabs.iter().find(|tab| tab.name() == name))
             .or(self.tabs.first())
     }
 
-    fn tab_named(&self, name: &str) -> Option<&Tab<M>> {
+    fn tab_named(&self, name: &str) -> Option<&TabSpec> {
         self.tabs.iter().find(|tab| tab.name() == name)
     }
 
@@ -587,11 +587,11 @@ impl<M: 'static> Table<M> {
         mut filters: std::collections::BTreeMap<String, FilterValue>,
     ) -> laravel::Result<std::collections::BTreeMap<String, FilterValue>> {
         for filter in &self.filters {
-            let (Some(form), name) = (filter.form(), filter.filter().name()) else {
+            let (Some(input), name) = (filter.input(), filter.filter().name()) else {
                 continue;
             };
             if let Some(value) = filters.get(name)
-                && !form.is_valid(value).await?
+                && !input.is_valid(value).await?
             {
                 filters.remove(name);
             }
@@ -608,7 +608,7 @@ impl<M: 'static> Table<M> {
         self.shown_filters()
             .filter_map(|filter| {
                 let name = filter.filter().name();
-                let indicators = filter.form()?.indicators(filters.get(name)?);
+                let indicators = filter.input()?.indicators(filters.get(name)?);
                 (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
             })
             .collect()

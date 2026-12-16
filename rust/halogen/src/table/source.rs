@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use serde::Serialize;
 
-use super::{FilterValue, SortDirection, Table};
+use super::{FilterValue, SortDirection, Table, TableSpec};
 use crate::model_column::ModelColumn;
 use crate::resource::TableQuery;
 
@@ -104,11 +104,11 @@ pub struct SourceQuery {
 }
 
 impl SourceQuery {
-    /// The query that `table` reads from the list's `query`: the levels of its sort by the columns
-    /// that the table sorts by, else the table's default sort, followed by the row's key, which a
-    /// table over pages sorts by even with neither; its search when it searches; the filters it
-    /// declares; and a page size it offers.
-    pub fn new<R: Row>(table: &Table<R>, query: &TableQuery) -> Self {
+    /// The query that `table`, whose rows `key` tells apart, reads from the list's `query`: the levels
+    /// of its sort by the columns that the table sorts by, else the table's default sort, followed by
+    /// the key, which a table over pages sorts by even with neither; its search when it searches; the
+    /// filters it declares; and a page size it offers.
+    pub(crate) fn new(table: &TableSpec, key: &'static str, query: &TableQuery) -> Self {
         let direction = |descending| {
             if descending {
                 SortDirection::Desc
@@ -132,8 +132,8 @@ impl SourceQuery {
                 .map(|level| (level.name, level.direction))
                 .collect();
         }
-        if (!sort.is_empty() || table.is_paginated()) && !sort.iter().any(|(column, _)| *column == R::KEY) {
-            sort.push((R::KEY, SortDirection::Asc));
+        if (!sort.is_empty() || table.is_paginated()) && !sort.iter().any(|(column, _)| *column == key) {
+            sort.push((key, SortDirection::Asc));
         }
         let searches = !table.searchable_columns().is_empty();
         let filters = query
@@ -180,49 +180,73 @@ pub struct SourcePage<R> {
 /// What `table`, a table of `owner` filled by the source `S`, claims that `S` can't do, each as a
 /// sentence that names the column or the filter. The panel refuses to boot with any.
 pub fn source_problems<U, S: TableSource<U>>(owner: &str, table: &Table<S::Row>) -> Vec<String> {
-    let source = std::any::type_name::<S>();
-    let mut problems: Vec<String> = table
-        .sortable_columns()
-        .into_iter()
-        .filter(|column| !S::SORTABLE.contains(column))
-        .map(|column| format!("{owner} sorts by `{column}`, which its source `{source}` doesn't sort by"))
-        .collect();
-    let key = <S::Row as Row>::KEY;
-    if !S::SORTABLE.contains(&key) {
-        if table.is_paginated() {
-            problems.push(format!(
-                "{owner} pages its rows, but its source `{source}` doesn't sort by the row's key `{key}`, \
-                 which keeps each row on one page"
-            ));
-        } else if !S::SORTABLE.is_empty() {
-            problems.push(format!(
-                "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
-            ));
+    SourceOffer::of::<U, S>().problems(owner, &table.spec)
+}
+
+/// What a [`TableSource`] can do, which its table may claim no more than.
+pub(crate) struct SourceOffer {
+    source: &'static str,
+    key: &'static str,
+    sortable: &'static [&'static str],
+    searchable: bool,
+    filterable: &'static [&'static str],
+}
+
+impl SourceOffer {
+    pub(crate) fn of<U, S: TableSource<U>>() -> Self {
+        Self {
+            source: std::any::type_name::<S>(),
+            key: <S::Row as Row>::KEY,
+            sortable: S::SORTABLE,
+            searchable: S::SEARCHABLE,
+            filterable: S::FILTERABLE,
         }
     }
-    if !S::SEARCHABLE && !table.searchable_columns().is_empty() {
-        problems.push(format!("{owner} searches, which its source `{source}` doesn't"));
+
+    pub(crate) fn problems(&self, owner: &str, table: &TableSpec) -> Vec<String> {
+        let Self { source, key, .. } = self;
+        let mut problems: Vec<String> = table
+            .sortable_columns()
+            .into_iter()
+            .filter(|column| !self.sortable.contains(column))
+            .map(|column| format!("{owner} sorts by `{column}`, which its source `{source}` doesn't sort by"))
+            .collect();
+        if !self.sortable.contains(key) {
+            if table.is_paginated() {
+                problems.push(format!(
+                    "{owner} pages its rows, but its source `{source}` doesn't sort by the row's key `{key}`, \
+                     which keeps each row on one page"
+                ));
+            } else if !self.sortable.is_empty() {
+                problems.push(format!(
+                    "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
+                ));
+            }
+        }
+        if !self.searchable && !table.searchable_columns().is_empty() {
+            problems.push(format!("{owner} searches, which its source `{source}` doesn't"));
+        }
+        problems.extend(
+            table
+                .shown_filters()
+                .map(|filter| filter.filter().name())
+                .filter(|name| !self.filterable.contains(name))
+                .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
+        );
+        problems.extend(
+            table
+                .columns
+                .iter()
+                .filter(|column| !column.summaries().is_empty())
+                .map(|column| {
+                    format!(
+                        "{owner} summarizes the `{}` column, which its source `{source}` doesn't",
+                        column.column().name()
+                    )
+                }),
+        );
+        problems
     }
-    problems.extend(
-        table
-            .shown_filters()
-            .map(|filter| filter.filter().name())
-            .filter(|name| !S::FILTERABLE.contains(name))
-            .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
-    );
-    problems.extend(
-        table
-            .columns
-            .iter()
-            .filter(|column| !column.summaries().is_empty())
-            .map(|column| {
-                format!(
-                    "{owner} summarizes the `{}` column, which its source `{source}` doesn't",
-                    column.column().name()
-                )
-            }),
-    );
-    problems
 }
 
 #[cfg(test)]
@@ -332,7 +356,8 @@ mod tests {
         let mut listed = Vec::new();
         for page in 1..=3 {
             let query = SourceQuery::new(
-                &table,
+                &table.spec,
+                CrawlError::KEY,
                 &TableQuery {
                     sort: vec![SortLevel {
                         name: "clicks".into(),
@@ -365,7 +390,8 @@ mod tests {
         let mut listed = Vec::new();
         for page in 1..=3 {
             let query = SourceQuery::new(
-                &table,
+                &table.spec,
+                CrawlError::KEY,
                 &TableQuery {
                     page: Some(page),
                     ..TableQuery::default()
@@ -377,14 +403,19 @@ mod tests {
         }
         assert_eq!(listed, ["/a", "/b", "/c", "/d", "/e"]);
 
-        let one_page = SourceQuery::new(&table.without_pagination(), &TableQuery::default());
+        let one_page = SourceQuery::new(
+            &table.without_pagination().spec,
+            CrawlError::KEY,
+            &TableQuery::default(),
+        );
         assert!(one_page.sort.is_empty(), "{one_page:?}");
     }
 
     #[test]
     fn the_query_keeps_what_the_table_offers() {
         let query = SourceQuery::new(
-            &table(),
+            &table().spec,
+            CrawlError::KEY,
             &TableQuery {
                 search: Some("  404 ".into()),
                 sort: vec![SortLevel {
