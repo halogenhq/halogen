@@ -244,10 +244,10 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		Infolist(postInfolist).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.ID).Label("ID").Sortable(),
-				table.NewTextColumn(&p.Title).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
-				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
-				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
+				table.NewTextColumn(&p.ID).Label("ID").Sortable().Toggleable(),
+				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).Toggleable(),
+				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
 				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
@@ -263,7 +263,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
 				// Covers are landscape, as the website crops them.
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
-				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
+				table.NewTextColumn(&p.CreatedAt).DateTime().Label("Created").Sortable().Toggleable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
 				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
