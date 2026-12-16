@@ -265,10 +265,6 @@
       "phase": "P56"
     },
     {
-      "page": "testing/extensions",
-      "phase": "P70"
-    },
-    {
       "page": "testing/http-api",
       "phase": "P70",
       "reason": "halogentest has no client of the HTTP API yet; T70.41 ports P59"
