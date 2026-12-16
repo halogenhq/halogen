@@ -242,7 +242,7 @@ laravel halogen:stubs
 
 ## Release inspection [#halogendoctor]
 
-Run `halogen:doctor` after migrations. It inspects each panel's database and runtime settings. The report lists findings, resource policies, plugin and schema versions, asset modules and configuration sections.
+Run `halogen:doctor` after migrations. It inspects each panel's database and runtime settings. The report lists findings, resource policies, plugin and schema versions, asset modules, configuration sections, and each theme with the version of the theme contract it targets.
 
 ```shell
 laravel halogen:doctor --strict
@@ -252,7 +252,7 @@ The default exit status is `0` for advisory findings. With `--strict`, any findi
 
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
 
-Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins` and `resources`. The top-level `problems` counts findings. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
+Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins`, `themes` and `resources`. The top-level `problems` counts findings. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
 
 ## Coding agents [#halogenmcp]
 

@@ -1,6 +1,6 @@
 ---
 title: Check a release with halogen:doctor
-description: Inspect resource tables, indexes, storage, unsafe release settings and each panel's plugins before a release takes traffic.
+description: Inspect resource tables, indexes, storage, unsafe release settings and each panel's plugins and themes before a release takes traffic.
 type: how-to
 related:
   - deployment/index
@@ -11,11 +11,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins that each panel runs. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
+Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins and themes that each panel runs. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
 
 ## Run the doctor
 
-The command inspects each resource of the application's panels, on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
+The command inspects each resource of the application's panels, on its model's connection. For each panel it prints the panel's findings, its plugins and themes, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
 
 ```shell
 laravel halogen:doctor
@@ -49,7 +49,7 @@ No problems found.
 
 An application with several panels gets a report for each panel, headed with the panel's ID.
 
-## List the panel's plugins
+## List the panel's plugins and themes [#list-the-panels-plugins]
 
 The report's **Plugins** table has a row for each plugin of the panel, in the order the panel added them. A plugin's issue template asks for this row first:
 
@@ -62,6 +62,8 @@ The report's **Plugins** table has a row for each plugin of the panel, in the or
 | Settings | `checked` for a plugin whose `CheckSettings` checks its value at boot, and `none` for one without |
 
 A plugin sets nothing for its version: [Plugin registration and lifecycle](../plugins/reference.md#version) describes how the doctor reads it, and the schema version beside it.
+
+A panel with theme presets has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets.
 
 ## Read the report as JSON
 
@@ -78,6 +80,7 @@ The document holds `panels`, an array with an object for each panel, and `proble
 | `id` | The panel's ID |
 | `findings` | The panel's own findings, as the sentences below |
 | `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when the binary records none), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `settings` (`checked` or `none`) |
+| `themes` | An object for each theme preset: `id` and `contract`, the version of the theme contract it targets |
 | `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`, the policy function) and `findings` |
 
 `--json` combines with `--strict`, so a script reads the report and the exit code together.
@@ -214,7 +217,7 @@ The probe inspects the tables, counts rows, and writes and deletes a test file. 
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins without judging them: a plugin built for another schema version, or whose `Install` refuses its settings, stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
+The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins and themes without judging them: a plugin built for another schema version, one whose `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
 
 ## See also
 

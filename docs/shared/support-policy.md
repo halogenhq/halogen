@@ -6,6 +6,7 @@ related:
   - shared/changelog
   - upgrade
   - shared/schema
+  - shared/themes
   - shared/security-policy
 ---
 
@@ -80,11 +81,12 @@ Plugins and themes can rely on these surfaces across releases:
 | The backend's plugin API | The plugin's identity, schema version and configuration, what it installs in the application, its registration and boot lifecycle, the panel builders it calls during registration, and asset modules with their manifests. The [plugin reference](../rust/plugins/reference.md) lists the API items. |
 | The registry | `@halogenhq/core/registry`: `registerHalogenComponent`, `registerHalogenPage`, `registerHalogenElement`, `registerHalogenIcon` and `registerHalogenEditorExtensions` |
 | The element contract | [What a custom element receives and sends](element-contract.md): props as properties, `controlId`, `pageTitle` and `describedBy`, the `halogen-change` and `halogen-layout` events, `focusout`, and the light DOM |
-| The import map's specifiers | Halogen's `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`, and the React renderer's `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core` |
+| The import map's specifiers | Halogen's `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`, and the React renderer's `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react` |
 | `@halogenhq/react`'s exports | [Its entry](javascript-react.md) for components that render inside the panel, and `@halogenhq/react/app.css` |
 | Render hook names | [The places](render-hook-places.md) a render hook names, such as `headEnd` and `loginFormBefore` |
 | Write events | [Record creation, update and deletion, and record and bulk action events](../rust/concepts/writes.md#hooks-and-write-events), with their actor, resource, key and changed fields |
-| The tokens | [Design tokens](design-tokens.md): the CSS custom properties a theme sets |
+| The theme contract | [Its version](#the-theme-contracts-version), with the design tokens and the CSS hooks that the version freezes |
+| The tokens | [Design tokens](design-tokens.md): the CSS custom properties a theme sets, with the sidebar's and the content's widths, the corner radius and the density among them |
 | The CSS hooks | [The `data-halogen-*` attributes](css-hooks.md) that name the panel's parts and their states |
 
 From 1.0, each surface follows the same rules:
@@ -110,6 +112,18 @@ The backend writes its own schema version through the same builders that the plu
 
 A plugin's bundle is prebuilt against its release of `@halogenhq/core`, and the application can't rebuild it. A bundle built for N-1 would read version N output, with props and components it was never tested against. Refusing it at boot names the plugin to update before it draws a wrong page.
 
+### The theme contract's version
+
+A theme that a package ships declares the version of the [theme contract](themes.md#the-theme-contract) it targets, an integer apart from the product's version and the schema's. Halogen 0.4 draws version 1. A panel refuses to start with a theme for any other version, and the message says which package to update.
+
+- **A version grows.** A minor release can add tokens, hooks, values and states to it. A theme written before the addition keeps working.
+- **A break starts the next version.** Renaming or removing a token or a hook, or changing what one means, gives the contract its next number. Before 1.0 a minor release can do that, and its upgrade guide maps the old names to the new. From 1.0 it waits for a major release.
+- **A panel draws one version.** A stylesheet for another version would set tokens that nothing reads, so the theme needs a release for the version that Halogen draws.
+
+Values aren't frozen. A release can adjust a color, a shadow or a spacing within a version, as long as the default tokens keep the contrast rules. A theme that depends on a value sets the token itself.
+
+The contract covers what a theme may rely on, not what your application's own stylesheet may do. An application theme has no version to declare, and the tokens and hooks it uses follow the same rules.
+
 ## Documentation lines
 
 `0.x` serves the documentation of the latest release, and `main` serves the development branch. Read the line that matches your resolved packages: `0.x` for an application on the latest release's crates and npm packages, and `main` for a Go application, whose module resolves by pseudo-version. Switching editions keeps the version, page and anchor where the other edition has them. Shared pages describe the common wire, browser behavior and project policies.
@@ -118,5 +132,6 @@ A plugin's bundle is prebuilt against its release of `@halogenhq/core`, and the 
 
 - How-to: [Upgrade an application](../rust/upgrade/index.md)
 - Reference: [Schema versioning](schema.md#versioning)
+- How-to: [Build and style a theme](themes.md)
 - Reference: [Release history](changelog.md)
 - Reference: [Report a vulnerability](security-policy.md)
