@@ -59,3 +59,78 @@ pub(crate) fn login_key(login: &str) -> String {
 pub(crate) fn user_param<U: laravel::auth::Authenticatable>(user: &U) -> laravel::Result<String> {
     Ok(serde_json::to_string(&user.auth_id())?)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::login_key;
+
+    #[test]
+    fn a_logins_other_spellings_share_its_key() {
+        for (plain, spellings) in [
+            (
+                "ana@example.com",
+                &[
+                    " Ana@Example.com ",
+                    "ána@example.com",
+                    "a\u{301}na@example.com",
+                    "a\u{301}\u{301}\u{20dd}na@example.com",
+                    "a\u{64e}na@example.com",
+                    "a\u{903}na@example.com",
+                    "a\u{200b}na@example.com",
+                    "\u{feff}a\u{200d}\u{2060}na@example.com",
+                    "a\u{ad}\u{fe0f}\u{e0100}na@example.com",
+                    "a\u{e0061}na@example.com",
+                    "a\u{1}\u{80}na@example.com",
+                    "ana@example.com \u{200b}",
+                    "ａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ",
+                    "ⓐ𝐧𝖆@example.com",
+                ][..],
+            ),
+            ("李伟", &["李\u{200b}伟", "李\u{301}伟"][..]),
+            ("ヒロ", &["ﾋﾛ", "ひろ"][..]),
+            (
+                "김민준",
+                &["\u{1100}\u{1175}\u{11b7}\u{1106}\u{1175}\u{11ab}\u{110c}\u{116e}\u{11ab}"][..],
+            ),
+            ("артем", &["Артём", "арте\u{308}м"][..]),
+            ("đạt", &["ĐẠT", "đa\u{323}t", "dat"][..]),
+        ] {
+            let apart: Vec<_> = spellings
+                .iter()
+                .filter(|spelling| login_key(spelling) != login_key(plain))
+                .map(|spelling| spelling.escape_unicode().to_string())
+                .collect();
+            assert!(apart.is_empty(), "{plain} doesn't count as {apart:?}");
+        }
+    }
+
+    #[test]
+    fn logins_in_any_script_have_keys_of_their_own() {
+        let mut logins = HashMap::from([(login_key(""), "")]);
+        for login in [
+            "ana",
+            "李伟",
+            "王芳",
+            "ひろ",
+            "さくら",
+            "김민준",
+            "이서연",
+            "राम",
+            "गीता",
+            "สมชาย",
+            "มาลี",
+            "محمد",
+            "فاطمة",
+            "דוד",
+            "שרה",
+            "አበበ",
+            "გიორგი",
+            "🍣",
+        ] {
+            let other = logins.insert(login_key(login), login);
+            assert_eq!(other, None, "{login}");
+        }
+    }
+}

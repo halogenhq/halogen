@@ -21,7 +21,7 @@ use laravel::mail::Address;
 use laravel::rate_limit::Limit;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::{event, mail, task};
+use laravel::{cache, event, mail, task};
 use serde::Serialize;
 
 pub mod support;
@@ -275,6 +275,48 @@ async fn a_resets_and_a_sign_ups_other_spellings_share_their_limit(app: Applicat
         throttled("/admin/register", "username", ["grace", "Grace", "gràce"]).await,
         [false, false, true]
     );
+}
+
+#[laravel::test(app = create)]
+async fn sign_ups_in_another_script_have_limits_of_their_own(app: Application) {
+    for (ip, username) in (1..).zip(["李伟", "王芳", "ひろ", "さくら"]) {
+        let signed_up = app
+            .post("/admin/register")
+            .json(json!({ "username": username }))
+            .with_ip([10, 0, 9, ip])
+            .await;
+        signed_up.assert_unprocessable();
+        assert!(!is_throttled(&signed_up, "username"), "{username}");
+    }
+}
+
+/// The turn of each comes to nothing while another answer from the address holds it. The renderer says
+/// a `423` in a toast on the page that the user is on.
+#[laravel::test(app = create)]
+async fn an_answer_whose_turn_doesnt_come_is_busy_and_leaves_its_page_open(app: Application) -> laravel::Result<()> {
+    let confirmation = app
+        .post("/admin/confirm-password")
+        .json(json!({ "password": "password" }))
+        .acting_as(&Member::new(1, "ada"))
+        .submitted_from("/admin/confirm-password");
+    let login = login(&app, "ada", "password").submitted_from("/admin/login");
+    for (turn, answer) in [
+        ("halogen.login.turn", login),
+        ("halogen.password_confirmation.turn", confirmation),
+    ] {
+        let held = cache::lock(&format!("{turn}:10.0.8.1"), 1.minute())?;
+        assert!(held.acquire().await?, "{turn}");
+        // The wait runs on the runtime's clock, which skips ahead while every task waits.
+        tokio::time::pause();
+        let answered = answer.with_ip([10, 0, 8, 1]).await;
+        tokio::time::resume();
+        answered
+            .assert_status(423)
+            .assert_halogen()
+            .component("Halogen/Error")
+            .equals("error.status", 423);
+    }
+    Ok(())
 }
 
 /// How many of twelve answers sent at once were verified, each from a session of its own, so that no

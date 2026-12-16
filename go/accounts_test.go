@@ -4,17 +4,20 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
@@ -209,6 +212,41 @@ func TestAResetsAndASignUpsOtherSpellingsShareTheirLimit(t *testing.T) {
 		if !slices.Equal(throttled, []bool{false, false, true}) {
 			t.Errorf("%s throttles %v", page.path, throttled)
 		}
+	}
+}
+
+func TestSignUpsInAnotherScriptHaveLimitsOfTheirOwn(t *testing.T) {
+	client := twoPanels(t)
+	for i, username := range []string{"李伟", "王芳", "ひろ", "さくら"} {
+		signedUp := client.Client.NewBrowser().WithIP(fmt.Sprintf("10.0.9.%d", i+1)).PostJSON("/admin/register", map[string]any{"username": username})
+		if signedUp.AssertStatus(422); isThrottled(signedUp) {
+			t.Errorf("%s is throttled", username)
+		}
+	}
+}
+
+// The renderer says a 423 in a toast on the page that the user is on.
+func TestAnAnswerWhoseTurnDoesntComeIsBusyAndLeavesItsPageOpen(t *testing.T) {
+	for _, page := range []struct {
+		turn, path, body string
+		user             *colleague
+	}{
+		{"halogen.login.turn", "/admin/login", `{"username": "ada", "password": "password"}`, nil},
+		{"halogen.password_confirmation.turn", "/admin/confirm-password", `{"password": "password"}`, newColleague(1, "ada")},
+	} {
+		// The wait runs on the bubble's clock, which skips ahead while every goroutine waits.
+		synctest.Test(t, func(t *testing.T) {
+			client := twoPanels(t)
+			if held, err := cache.Lock(page.turn+":10.0.8.1", time.Minute).Acquire(client.Context()); !held || err != nil {
+				t.Fatalf("the test doesn't hold %s: %v", page.turn, err)
+			}
+			browser := client.Client
+			if page.user != nil {
+				browser = client.ActingAs(page.user).Client
+			}
+			browser.WithIP("10.0.8.1").WithHeader("X-Inertia", "true").PostBody(page.path, "application/json", []byte(page.body)).
+				AssertStatus(http.StatusLocked).AssertInertia("Halogen/Error").AssertProp("error.status", http.StatusLocked)
+		})
 	}
 }
 
