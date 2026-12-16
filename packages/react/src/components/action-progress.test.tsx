@@ -70,6 +70,16 @@ describe('ActionProgress', () => {
         expect(screen.queryByRole('button')).toBeNull();
     });
 
+    it('tries an import that stopped again', () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const retryUrl = '/admin/subscribers/imports/01JQ0000000000000000000000/actions/retry';
+        show([run({ label: 'Import Subscribers', isCancelled: true, retryUrl })]);
+        expect(screen.getByText('Cancelled')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try Import Subscribers again' }));
+        expect(post).toHaveBeenCalledWith(retryUrl, {}, expect.objectContaining({ preserveScroll: true }));
+    });
+
     it('says that a run ended once, as it ends, and nothing of one that had ended', () => {
         const { rerender } = show([run()]);
         expect(announce).not.toHaveBeenCalled();

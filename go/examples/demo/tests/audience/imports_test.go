@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -302,6 +303,81 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 // still runs is asked to wait for it, which the pages show them with its
 // progress; a colleague's import runs beside it, and once the admin cancels
 // theirs, the sheet imports.
+// A moderator moves to the newsroom while their sheet imports, so the run
+// stops, and the batch's callback comes after that. Back on the audience
+// team, they try it again from the notification, twice, and it goes on from
+// the files that it kept, once.
+func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+	list := "/admin/forge/subscribers"
+	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
+	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte(sheet), nil).AssertRedirect(list)
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+
+	member := tests.Staff(t, ctx, models.RoleModerator)
+	moveTo := func(role models.Role) {
+		member.Role = role
+		if err := model.Save(ctx, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moveTo(models.RoleAuthor)
+	client.Attempt(batch.Jobs[0]).AssertFailed()
+	client.Travel(11 * time.Minute)
+	run.Advance().AssertStepRan("check batch 0 #1").AssertFailed()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	var retry string
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
+		if n.Title != "Import stopped" || len(n.Actions) != 1 || n.Actions[0].RunURL == nil {
+			return false
+		}
+		retry = *n.Actions[0].RunURL
+		return n.Actions[0].Label == "Try again" && n.Actions[0].Close != nil && *n.Actions[0].Close
+	})
+	at := strings.Index(retry, list+"/imports/")
+	if at < 0 || !strings.HasSuffix(retry, "/actions/retry") {
+		t.Fatalf("the notification tries again at %q", retry)
+	}
+	retry = retry[at:]
+
+	// An author imports no readers, and a colleague finds no import of
+	// theirs there.
+	moderator.PostJSON(retry, map[string]any{}).AssertForbidden()
+	colleague := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
+	tests.AsUser(client, colleague).PostJSON(retry, map[string]any{}).AssertNotFound()
+
+	// Back on the audience team, the moderator tries again, twice, and the
+	// run goes on once.
+	moveTo(models.RoleModerator)
+	for range 2 {
+		moderator.From(list).WithoutRedirects().PostJSON(retry, map[string]any{}).
+			AssertRedirect(list).
+			AssertFlash("toasts.0.title", "Import resumed")
+	}
+	run.Advance().AssertStepRan("complete batch 0").AssertCompleted()
+	if count, err := model.Query[models.Subscriber]().WhereEq("email", "mai.tran@example.com").Count(ctx); err != nil || count != 1 {
+		t.Errorf("the import added %d of its 1 reader, %v", count, err)
+	}
+	finished := 0
+	for _, sent := range notifications.Sent[*halogen.Notification]() {
+		if message, ok := sent.Message[databasenotifications.Message](); ok && schema.Notification(message).Title == "Import finished" {
+			finished++
+		}
+	}
+	if finished != 1 {
+		t.Errorf("the import told its end %d times", finished)
+	}
+
+	// Once the import is done, its notification has nothing left to try.
+	moderator.From(list).WithoutRedirects().PostJSON(retry, map[string]any{}).
+		AssertRedirect(list).
+		AssertFlash("toasts.0.title", "This import can't be resumed")
+}
+
 func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	client := tests.New(t)
 	queuetest.New(client)
