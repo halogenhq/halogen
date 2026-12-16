@@ -118,7 +118,7 @@ func fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 			return nil, err
 		}
 		rules = append(rules, spec)
-		if _, sent := submitted[column]; sent {
+		if value, sent := submitted[column]; sent && field.Dehydrates(value) {
 			written = append(written, i)
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
@@ -244,6 +245,17 @@ func (i Input) WireType() reflect.Type {
 // Writes reports whether the input writes its column on operation.
 func (i Input) Writes(operation schema.Operation) bool {
 	return !slices.Contains(i.Unwritten, operation)
+}
+
+// Dehydrates reports whether a write takes sent, the request's value of the
+// field. A blank password is left out, so the record keeps its own.
+func (i Input) Dehydrates(sent any) bool {
+	if !i.Password {
+		return true
+	}
+	text, ok := sent.(string)
+
+	return sent != nil && (!ok || strings.TrimSpace(text) != "")
 }
 
 // RulesOn returns the input's validation rules on operation, starting with
