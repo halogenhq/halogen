@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/halogentest"
+
 	"demo/models"
 	"demo/tests"
 )
@@ -118,4 +120,52 @@ func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {
 		t.Fatalf("the sponsor's logo is %v", data["logo"])
 	}
 	client.Disk("public").AssertExists(path)
+}
+
+func TestAStoryFillsInFromThePostItPicks(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	staff := tests.Staff(t, ctx, models.RoleEditor)
+	post := models.Post{
+		PublicationID: tests.Forge(t, ctx).ID, UserID: staff.ID, Title: "Async Rust in production", Slug: "async-rust-in-production",
+		Excerpt: new("What a year of Tokio taught one team."), CanonicalURL: new("https://partners.example/async-rust"),
+	}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs := models.Post{PublicationID: anvil.ID, UserID: staff.ID, Title: "The Anvil's lead", Slug: "the-anvils-lead"}
+	if err := model.Create(ctx, &theirs); err != nil {
+		t.Fatal(err)
+	}
+	before, err := model.Query[models.Issue]().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := func() *halogentest.FormState {
+		return halogentest.ResourceAt("/admin/forge/issues").FormState(issue(
+			map[string]any{"type": "heading", "data": map[string]any{"content": "This week"}},
+			map[string]any{"type": "story", "data": map[string]any{"post_id": nil, "title": "", "summary": "", "url": ""}},
+		))
+	}
+
+	draft().Set("sections.1.data.post_id", post.ID).Send(t, editor).
+		AssertSet("sections.1.data.title", "Async Rust in production").
+		AssertSet("sections.1.data.summary", "What a year of Tokio taught one team.").
+		AssertSet("sections.1.data.url", "https://partners.example/async-rust")
+	if after, err := model.Query[models.Issue]().Count(ctx); err != nil || after != before {
+		t.Errorf("a live change wrote an issue: %d then %d, %v", before, after, err)
+	}
+
+	// Another title's post fills nothing, and a path that names no live
+	// field of the item finds none.
+	if patch := draft().Set("sections.1.data.post_id", theirs.ID).Send(t, editor).Patch(); len(patch.State) != 0 {
+		t.Errorf("another title's post fills %v", patch.State)
+	}
+	draft().Set("sections.0.data.post_id", post.ID).Send(t, editor).Response.AssertNotFound()
+	draft().Set("sections.1.data.title", "Async Rust").Send(t, editor).Response.AssertNotFound()
 }
