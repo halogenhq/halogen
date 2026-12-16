@@ -23,7 +23,7 @@ import (
 type Page[I any] struct {
 	form         bind.Form
 	record       reflect.Type
-	authenticate func(ctx context.Context, data any) error
+	authenticate func(r *web.Request, data any) error
 }
 
 // LoginInput is what the panel reads of a login form. The login's field is
@@ -166,6 +166,7 @@ func bindPage[I, F any](page *accountsession.Page[F], stored reflect.Type, field
 	if err != nil {
 		return nil, err
 	}
+	problems = append(bind.UniqueProblems(bound.Inputs), bind.StateProblems(bound, "its form")...)
 	for _, name := range required {
 		if !slices.ContainsFunc(bound.Inputs, func(input bind.Input) bool {
 			return input.Field.Column == name && input.Writes(schema.OperationCreate)
@@ -192,18 +193,18 @@ func (p *Page[I]) Form(ctx context.Context) (schema.Form, error) {
 
 // Read validates the form that the request's body holds, and returns the
 // panel's input and the host's check of its own.
-func (p *Page[I]) Read(r *web.Request) (*I, func(ctx context.Context) error, error) {
+func (p *Page[I]) Read(r *web.Request) (input *I, authenticate func() error, err error) {
 	record := reflect.New(p.record)
 	if err := validate.Fill(r, "", p.form.Inputs, schema.OperationCreate, record.Interface()); err != nil {
 		return nil, nil, err
 	}
 	data, input := partsOf[I](record)
 
-	return input, func(ctx context.Context) error {
+	return input, func() error {
 		if p.authenticate == nil {
 			return nil
 		}
 
-		return p.authenticate(ctx, data)
+		return p.authenticate(r, data)
 	}, nil
 }

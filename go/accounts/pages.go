@@ -1,8 +1,9 @@
 package accounts
 
 import (
-	"context"
 	"reflect"
+
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/accountsession"
@@ -99,17 +100,18 @@ func (p *Page[D, F]) Form(layout func(d *D, fields F) *form.Form) *Page[D, F] {
 	return p
 }
 
-// AuthenticateFunc checks the request with what the form collected before
-// the panel's own checks: before the password on the login, where a refusal
-// counts as a failed attempt, before any account is looked up on the page
-// that asks for a reset link, and before the token on the page that sets a
-// new password. An error refuses the request, and a *web.InputError shows by
-// its fields. Since nothing of the account is checked yet, a refusal tells
-// nothing of it.
-func (p *Page[D, F]) AuthenticateFunc(authenticate func(ctx context.Context, data D) error) *Page[D, F] {
+// AuthenticateFunc checks the request, such as the network it comes from or
+// a captcha's token in what the form collected, before the panel's own
+// checks: before the password on the login, where a refusal counts as a
+// failed attempt, before any account is looked up on the page that asks for
+// a reset link, and before the token on the page that sets a new password.
+// An error refuses the request, and a *web.InputError shows by its fields.
+// Since nothing of the account is checked yet, a refusal tells nothing of
+// it.
+func (p *Page[D, F]) AuthenticateFunc(authenticate func(r *web.Request, data D) error) *Page[D, F] {
 	p.page.Authenticate = nil
 	if authenticate != nil {
-		p.page.Authenticate = func(ctx context.Context, data any) error { return authenticate(ctx, *rows.As[D](data)) }
+		p.page.Authenticate = func(r *web.Request, data any) error { return authenticate(r, *rows.As[D](data)) }
 	}
 
 	return p

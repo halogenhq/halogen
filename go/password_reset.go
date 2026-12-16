@@ -142,7 +142,7 @@ func (p *panel) requestResetLink(r *web.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := authenticate(r); err != nil {
+	if err := authenticate(); err != nil {
 		return err
 	}
 	dispatch(r, PasswordResetRequested{Panel: p.path, Email: input.Email, IP: r.IP()})
@@ -241,7 +241,7 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := authenticate(r); err != nil {
+	if err := authenticate(); err != nil {
 		return web.Fail(err)
 	}
 	invalid := web.Invalid("email", p.trans(r, "auth.password_reset.reset.invalid", nil))

@@ -109,25 +109,14 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, pg.user))
 		}
 	}
-	for _, input := range form.Inputs {
-		if input.Unique {
-			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
-		}
-	}
+	problems = append(problems, bind.UniqueProblems(form.Inputs)...)
 	// A read-only form and a record page's have no route that takes their state.
 	if pg.submit == nil || pg.record != nil {
 		owner := "its read-only form"
 		if pg.submit != nil {
 			owner = "its form"
 		}
-		if problem := bind.FormActionsProblem(form.Actions, owner); problem != nil {
-			problems = append(problems, problem)
-		}
-		for path, input := range fieldsOf(form.Inputs, "") {
-			if input.StateUpdated != nil {
-				problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource and of a schema page that submits send their state", owner, path))
-			}
-		}
+		problems = append(problems, bind.StateProblems(form, owner)...)
 	}
 	target := bind.WidgetTarget{User: pg.user, Filters: reflect.TypeFor[struct{}]()}
 	for i, place := range []string{"header widget", "footer widget"} {

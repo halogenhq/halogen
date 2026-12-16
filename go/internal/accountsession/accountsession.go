@@ -153,7 +153,7 @@ type Page[F any] struct {
 	// fields, or is nil for the panel's own.
 	Form func(probe *bind.Probe, data any, fields F) (bind.Form, error)
 	// Authenticate checks the request with data, or is nil for no check.
-	Authenticate func(ctx context.Context, data any) error
+	Authenticate func(r *web.Request, data any) error
 }
 
 // SocialProvider is a social login's button and the scopes it asks for.

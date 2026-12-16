@@ -22,8 +22,8 @@ type captcha struct {
 }
 
 // The captcha passes when it is "human", and checks counts each check.
-func guard(checks *int) func(context.Context, captcha) error {
-	return func(_ context.Context, data captcha) error {
+func guard(checks *int) func(*web.Request, captcha) error {
+	return func(_ *web.Request, data captcha) error {
 		*checks++
 		if data.Captcha != "human" {
 			var invalid validation.Errors
@@ -147,6 +147,7 @@ func TestAHostsResetPagesLayOutThePanelsFieldsAndCheckTheRequestFirst(t *testing
 func TestALoginPageThatCantLogAnyoneInStopsTheBoot(t *testing.T) {
 	type taken struct {
 		Password string `json:"password"`
+		Desk     string `json:"desk"`
 	}
 	for want, page := range map[string]*accounts.Page[taken, accounts.LoginFields]{
 		"halogen: the admin panel's login page: it has a field password of its own, which the panel's field of that name takes: name it otherwise": accounts.NewLogin[taken]().
@@ -156,6 +157,15 @@ func TestALoginPageThatCantLogAnyoneInStopsTheBoot(t *testing.T) {
 		"halogen: the admin panel's login page: its form doesn't submit the panel's password field, which the page can't do without: add it to what Form returns": accounts.NewLogin[taken]().
 			Form(func(_ *taken, fields accounts.LoginFields) *form.Form {
 				return form.New(fields.Login, fields.Password.Disabled(), fields.Remember)
+			}),
+		"halogen: the admin panel's login page: its form can't have the unique rule of desk, which needs a table": accounts.NewLogin[taken]().
+			Form(func(d *taken, fields accounts.LoginFields) *form.Form {
+				return form.New(fields.Login, fields.Password, form.NewTextInput(&d.Desk).Unique())
+			}),
+		"halogen: the admin panel's login page: its form can't run the AfterStateUpdated of desk": accounts.NewLogin[taken]().
+			Form(func(d *taken, fields accounts.LoginFields) *form.Form {
+				return form.New(fields.Login, fields.Password, form.NewTextInput(&d.Desk).
+					AfterStateUpdated(func(context.Context, *form.State) error { return nil }))
 			}),
 	} {
 		if message := boot(t, halogen.NewPanel("admin", everyone).Login(page)); !strings.Contains(message, want) {

@@ -112,7 +112,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 		dispatch(r, auth.AttemptingLogin{Login: input.Login, Remember: input.Remember})
 		// The page's own check runs before the password, and its refusal
 		// counts as a failed attempt.
-		if err := authenticate(r); err != nil {
+		if err := authenticate(); err != nil {
 			for _, bucket := range buckets {
 				if err := rate.Hit(r, bucket.key, bucket.limit); err != nil {
 					return err

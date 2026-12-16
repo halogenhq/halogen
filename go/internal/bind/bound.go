@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"iter"
 	"maps"
 	"reflect"
 	"slices"
@@ -37,6 +38,33 @@ type Form struct {
 	Entries []Entry
 	// StepHooks are the AfterValidation of its wizard's steps.
 	StepHooks []StepHook
+}
+
+// FieldsOf returns every field of inputs by its path after prefix, a list's
+// items' after the list's own.
+func FieldsOf(inputs []Input, prefix string) iter.Seq2[string, Input] {
+	return func(yield func(string, Input) bool) {
+		for _, input := range inputs {
+			path := prefix + input.Field.Column
+			if !yield(path, input) {
+				return
+			}
+			if input.Items == nil {
+				continue
+			}
+			for _, kind := range input.Items.Kinds {
+				child := path + "."
+				if kind.Block != "" {
+					child += kind.Block + "."
+				}
+				for name, field := range FieldsOf(kind.Inputs, child) {
+					if !yield(name, field) {
+						return
+					}
+				}
+			}
+		}
+	}
 }
 
 // Input is a form field that writes its column from the request's value
