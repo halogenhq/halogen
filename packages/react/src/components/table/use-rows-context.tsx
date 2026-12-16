@@ -56,7 +56,9 @@ type Options = {
     records: Records;
     recordActions: RecordActionStates;
     recordVersions: RecordVersions;
+    // The resource's address, which its records' are under, and the list's own.
     base: string;
+    listBase: string;
     panelPath: string;
     embedded?: EmbeddedTable;
     runner: ActionRunner;
@@ -87,6 +89,7 @@ export function useRowsContext({
     recordActions,
     recordVersions,
     base,
+    listBase,
     panelPath,
     embedded,
     runner,
@@ -208,8 +211,8 @@ export function useRowsContext({
             edit: (row, column) => {
                 if (!row.canUpdate || cellState(row.record, column.name)?.disabled === true) return null;
                 return {
-                    url: `${row.url}/columns/${encodeURIComponent(column.name)}`,
-                    optionsUrl: `${base}/columns/${encodeURIComponent(column.name)}/options`,
+                    url: `${recordUrl(listBase, resource, row.record)}/columns/${encodeURIComponent(column.name)}`,
+                    optionsUrl: `${listBase}/columns/${encodeURIComponent(column.name)}/options`,
                     slug: resource.slug,
                     keyName: resource.recordRouteKeyName,
                     key: row.key,
@@ -262,7 +265,7 @@ export function useRowsContext({
         resource,
         tableActions,
         runOf,
-        base,
+        listBase,
         linkColumns,
         title,
         panelPath,

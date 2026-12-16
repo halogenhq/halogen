@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { breadcrumbItems, cellState, recordTitle, rowTarget } from './record';
+import { breadcrumbItems, cellState, listUrl, recordTitle, rowTarget } from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -21,6 +21,14 @@ describe('breadcrumbItems', () => {
     it('is empty for a resource outside a parent record', () => {
         expect(breadcrumbItems(undefined)).toEqual([]);
         expect(breadcrumbItems(null)).toEqual([]);
+    });
+});
+
+describe('listUrl', () => {
+    it("is the resource's own address, or its lens's", () => {
+        const resource = { slug: 'website/redirects' } as Resource;
+        expect(listUrl('/admin', resource)).toBe('/admin/website/redirects');
+        expect(listUrl('/admin', { ...resource, lens: 'never-hit' })).toBe('/admin/website/redirects/lenses/never-hit');
     });
 });
 
