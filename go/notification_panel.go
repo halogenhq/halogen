@@ -30,11 +30,9 @@ const defaultPollingInterval = 30 * time.Second
 
 // DatabaseNotificationStore keeps the users' notifications that the bell
 // shows, which package databasenotifications implements over a table of the
-// application's database. A user is their key as text.
+// application's database. A user is their key as text. A store that is a
+// laravel.Package, as that one is, registers with the panel that takes it.
 type DatabaseNotificationStore interface {
-	// IsRegistered reports whether the application lists the store among
-	// its packages, which delivers the notifications that it stores.
-	IsRegistered() bool
 	// Store stores message as one of user's notifications.
 	Store(ctx context.Context, user string, message databasenotifications.Message) error
 	// HasTable reports whether the database has the store's table.
@@ -67,8 +65,8 @@ type panelNotifications struct {
 }
 
 // DatabaseNotifications shows the users' notifications that store keeps,
-// such as the value of databasenotifications.New that the application also
-// lists among its packages: a bell with the count of the user's unread
+// such as databasenotifications.New("notifications"), which every panel that
+// shows them takes the same: a bell with the count of the user's unread
 // notifications, which opens a drawer of them, newest first, where the user
 // marks each read or unread, removes it, or marks them all read and clears
 // them. halogen.NewNotification("Export ready").SendToDatabase(ctx, user)

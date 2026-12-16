@@ -109,7 +109,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
 }
 
 #[laravel::test]
-async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_count(
+async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_count_after_the_page(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -128,12 +128,18 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
     page.equals("headerActions.0.name", "pending")
         .equals("headerActions.0.label", "Pending")
         .missing("headerActions.0.view")
-        .equals(
-            "actionStates.pending.badge",
-            json!({ "label": "2", "color": "warning" }),
-        );
+        .equals("headerActions.0.countBadge", true)
+        .missing("actionStates.pending.badge")
+        .missing("actionBadges");
     let url = page.prop("actionStates.pending.url").and_then(|url| url.as_str());
     assert_eq!(url, Some("http://localhost/admin/forge/comments?tab=pending"));
+    page.deferred("default", &["tabCounts", "actionBadges"])
+        .load_deferred_props()
+        .await
+        .equals(
+            "actionBadges",
+            json!({ "pending": { "label": "2", "color": "warning" } }),
+        );
 
     // The count is read on each visit, and an empty queue has none.
     for mut comment in pending {
@@ -143,7 +149,9 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
         .await
         .assert_halogen()
         .has("actionStates.pending.url")
-        .missing("actionStates.pending.badge");
+        .load_deferred_props()
+        .await
+        .equals("actionBadges", json!({}));
 
     // A viewer, who moderates nothing, isn't led to the queue.
     app.halogen()
@@ -152,7 +160,8 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
         .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_halogen()
-        .missing("actionStates.pending");
+        .missing("actionStates.pending")
+        .deferred("default", &["tabCounts"]);
     Ok(())
 }
 

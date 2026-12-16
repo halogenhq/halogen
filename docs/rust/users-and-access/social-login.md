@@ -24,15 +24,16 @@ The GitHub, Google and Microsoft constructors supply names and translated labels
 
 ## Configure the callback
 
-Set the provider application's callback to the panel's `{panel}/auth/{provider}/callback` URL. For GitHub on Shop, configure the application with the matching path.
+At the provider, register the panel's `{panel}/auth/{provider}/callback` URL as the OAuth application's callback. For GitHub on Shop, that is `https://shop.example.com/admin/auth/github/callback`. Then set the client ID and secret.
 
 ```ini {title=".env"}
 GITHUB_CLIENT_ID=Ov23li...
 GITHUB_CLIENT_SECRET=4f1c...
-GITHUB_REDIRECT_URI=/admin/auth/github/callback
 ```
 
-The button starts at `{panel}/auth/{provider}/redirect`. Laravel for Rust checks OAuth state on return. A relative redirect URI uses the request origin or `APP_URL` outside a request. The framework's default callback path sits outside the panel.
+The button starts at `{panel}/auth/{provider}/redirect`, and each panel names its own callback on the request's host. Two panels can offer one provider when its OAuth application allows both URLs. `GITHUB_REDIRECT_URI` stays free for a social login of the application's own.
+
+Laravel for Rust checks the OAuth state on return. See [Social login](https://laravel.com/rust/docs/0.x/social-login#configuration) for each provider's settings.
 
 ## Match the returned profile
 
@@ -49,6 +50,8 @@ For a persistent link, store `profile.provider` and `profile.id` together. That 
 The panel checks [admission](panel-access.md) for a matched account, then challenges users with an enabled second factor. Completed login dispatches `LoggedIn` and follows the intended redirect.
 
 Cancellation returns to login with feedback. An unmatched profile or refused account dispatches `LoginFailed` and counts against the provider-account and IP pair and the shared IP limit. A lockout lasts until the limit allows another attempt.
+
+Laravel's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
 
 ## Customize the offered button
 

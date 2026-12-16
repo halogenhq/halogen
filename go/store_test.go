@@ -189,7 +189,7 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 			RecordActions(action.NewEditAction(), action.NewRecordAction(star{})).EditHeaderActions().
 			ToolbarActions(action.NewBulkAction(renote{store})))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.toolbarActions.0.name", "renote")
@@ -232,7 +232,7 @@ func TestAStoreResourceSavesThroughItsStoreAndRefusesAStaleSave(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 			RecordActions(action.NewEditAction()).EditHeaderActions())
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	editor.Get("/admin/clippings").AssertOK().AssertProp("records.total", 2)
@@ -316,7 +316,7 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 				return form.New(form.NewTextInput(&s.Name).Required(), form.NewFileUpload(&s.Path).Disk("public").Directory("scans"))
 			}).
 			Table(func(s *scan) *table.Table { return table.New(table.NewTextColumn(&s.Name).Sortable()) }))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local", "public"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local", "public"))
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).
 		WithHeader("Accept", "application/json")
 	token := func(record string) string {
@@ -367,7 +367,7 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 				}
 				return schema.PageHeading{}, nil
 			}))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	editor.Get("/admin/clippings").AssertOK().AssertProp("records.data.0.$title", "Clipping hanoi.png of Old Quarter")
@@ -409,7 +409,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordSubNavigation(halogen.NewSubNavigation[clipping, staffer]().View().Edit().Page(note)))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 	const page = "/admin/clippings/hanoi.png/note"
 
@@ -454,7 +454,7 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewViewAction()))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	list := editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.recordActions.0.name", "view")
@@ -492,7 +492,7 @@ func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("public", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).GuestAccess().Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	page := client.NewBrowser().Get("/public/clippings/hanoi.png").AssertOK().
 		AssertProp("auth.user", nil).
@@ -550,7 +550,7 @@ func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T)
 				AddRecordAction(action.NewPanelRecordAction[staffer](pinClipping{&ran})).
 				AddBulkAction(action.NewPanelBulkAction[staffer](archiveClipping{&ran}))
 		})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	page := editor.Get("/admin/clippings").AssertOK()

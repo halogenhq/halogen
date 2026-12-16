@@ -25,7 +25,7 @@ func TestThePanelsPlaceTheNoticeAtTheSidebarsStart(t *testing.T) {
 	for name, panel := range map[string]func() *halogen.Panel[models.User]{"index": index.Panel, "install": install.Panel, "build": build.Panel} {
 		t.Run(name, func(t *testing.T) {
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-				options.Packages = []laravel.Package{react.New(), panel()}
+				options.Packages = []laravel.Package{panel()}
 			}))
 			admin := client.Create(factories.User)
 			hooks := client.ActingAs(&admin).Get("/admin").AssertOK().Prop[[]map[string]any]("panel.renderHooks")

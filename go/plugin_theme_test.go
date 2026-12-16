@@ -25,7 +25,7 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 	theme := soft()
 	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		ThemePreset(theme).ThemePreset(theme)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	page := client.Get("/admin/login").AssertOK().AssertProp("panel.density", "compact")
 	body := page.Body
@@ -40,7 +40,7 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 
 	compact := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Density(schema.DensityComfortable).ThemePreset(soft())
-	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{compact, renderer}}).
+	laraveltest.New(t, laravel.Options{Packages: []laravel.Package{compact}}).
 		Get("/admin/login").AssertOK().AssertProp("panel.density", "comfortable")
 }
 

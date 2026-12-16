@@ -21,9 +21,15 @@ Give the panel an ID of its own as `halogen.NewPanel`'s first argument, which na
 
 ::include[../../../go/examples/shop/docs/panels/multiple-panels/warehouse/panel.go#panels/multiple-panels/1]{meta='title="warehouse/panel.go"'}
 
-List both panels in `laravel.Options.Packages` in `bootstrap/app.go`, after the renderer, which the application lists once for every panel, and pass both to `console.Commands`, so that `halogen:doctor` checks each. Each `*halogen.Panel[models.User]` has its own path, access rule, middleware and routes. Reusing Orders doesn't narrow its query to the orders awaiting packing; put that restriction in the resource's `QueryFunc`.
+List both panels in `Packages` in `bootstrap/app.go`, as `[]laravel.Package{console.New[models.User](), admin.Panel(), warehouse.Panel()}`. What they share, such as the renderer, registers once. Each `*halogen.Panel[models.User]` has its own path, access rule, middleware and routes. Reusing Orders doesn't narrow its query to the orders awaiting packing; put that restriction in the resource's `QueryFunc`.
 
 Each call of `admin.Orders()` returns a resource value of its own, so the warehouse's orders take their own setters without changing the admin panel's. The application fails to start when two panels share a path and a domain.
+
+Panels that show the bell take the same `databasenotifications` value, and panels with discussions the same `discussions` value. The application keeps one store of each, so it refuses to start when two panels bring different ones:
+
+```text
+halogen: the admin panel and the warehouse panel have different databasenotifications.Notifications stores, and an application has one: give both the same
+```
 
 ## Generate its module
 

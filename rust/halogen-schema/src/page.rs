@@ -10,7 +10,7 @@ pub enum PageComponent {
     /// The login form.
     #[serde(rename = "Halogen/Auth/Login")]
     AuthLogin,
-    /// The form that asks for the login of the account whose password to reset.
+    /// The form that asks for the email address of the account whose password to reset.
     #[serde(rename = "Halogen/Auth/RequestPasswordReset")]
     AuthRequestPasswordReset,
     /// The form that sets a new password, which the reset link opens.

@@ -17,7 +17,7 @@ Panel::new(AdminPolicy::view_panel)
     .plugin::<{{ lib }}::{{ plugin }}>()
 ```
 
-The panel installs the rest: the plugin's config section, and anything that its `services` registers.
+The panel brings the plugin's service provider, `{{ plugin }}ServiceProvider`, so the application lists no provider of it.
 
 ## Configuration
 

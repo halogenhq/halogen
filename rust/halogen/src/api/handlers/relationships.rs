@@ -72,7 +72,9 @@ pub(crate) async fn destroy<U: PanelUser>(
             let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
             let record = match ran {
                 Ok(_) => RecordOutcome::Succeeded,
-                Err(error) if error.status().is_client_error() => RecordOutcome::Rejected(Some(error.to_string())),
+                Err(error) if error.status().is_client_error() => {
+                    RecordOutcome::Rejected(Some(laravel::errors::public_message(&error)))
+                }
                 Err(error) => return Err(error),
             };
             outcome.set(key, None, record);

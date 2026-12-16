@@ -1,0 +1,3 @@
+    fn register(&self, app: &mut Registrar) {
+        app.migrations().add(migrations());
+    }

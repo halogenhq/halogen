@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 
 	"demo/events"
 	"demo/models"
@@ -27,20 +28,21 @@ var moderation = []models.CommentStatus{models.CommentStatusPending, models.Comm
 // those that wait for a moderator.
 func Comments() *halogen.Resource[models.Comment, models.User] {
 	comments := halogen.NewResource[models.Comment, models.User]()
+	waiting := func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
+		query, err := comments.ScopedQuery(ctx)
+		if err != nil {
+			return nil, err
+		}
+		n, err := query.WhereEq("status", models.CommentStatusPending).Count(ctx)
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
+	}
 	return comments.TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
-		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
-			pending, err := comments.ScopedQuery(ctx)
-			if err != nil {
-				return nil, err
-			}
-			n, err := pending.WhereEq("status", models.CommentStatusPending).Count(ctx)
-			if err != nil || n == 0 {
-				return nil, err
-			}
-			return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
-		}).
+		NavigationBadgeFunc(waiting).
 		Policy(halogen.Policy[models.Comment, models.User]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).
@@ -87,6 +89,14 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 					return ""
 				})
 		}).
+		// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
+		// count from the header.
+		IndexHeaderActions(action.NewResourceURLAction[models.User]("Pending").
+			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+				return widgets.NewListURL(comments).Tab("pending").URL(ctx)
+			}).
+			VisibleFor(policies.CreateComment).
+			CountBadgeFunc(waiting)).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
 		ToolbarActions(action.NewActionGroup(action.NewBulkAction(ApproveSelected{}), action.NewBulkAction(MarkSelectedAsSpam{}), action.NewDeleteBulkAction(), action.NewRestoreBulkAction(), action.NewForceDeleteBulkAction()))

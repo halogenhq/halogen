@@ -44,7 +44,11 @@ pub(crate) async fn run<U: PanelUser>(
                 ]
                 .contains(&error.status()) =>
         {
-            match panel.notifications.errors.message(error.to_string()) {
+            match panel
+                .notifications
+                .errors
+                .message(laravel::errors::public_message(&error))
+            {
                 Some(toast) => {
                     toast.send()?;
                     Ok(Redirect::back().into_response())

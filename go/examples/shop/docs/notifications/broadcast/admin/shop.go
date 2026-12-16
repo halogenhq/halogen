@@ -7,8 +7,8 @@ import (
 	"shop/models"
 )
 
-// Notifications is Shop's own notifications, which the application lists
-// among its packages, as a reader's admin package holds them.
+// Notifications is Shop's own notifications, as a reader's admin package
+// holds them.
 var Notifications = shop.Notifications
 
 // Products is Shop's own products resource, whose edit page a stock alert

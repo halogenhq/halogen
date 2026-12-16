@@ -67,7 +67,7 @@ With `contract-checks`, call `assert_render_hook_props(component, schema)` on an
 
 ## Open a custom page
 
-Check the page's `COMPONENT` and look under `props` for its data. Check `title`, `maxContentWidth`, `headerActions` and `actionStates` beside it. Pass query parameters through `app.get`, and send a partial reload's `x-inertia-version` from `app.halogen::<User>().asset_version().await`. Exercise custom handlers with HTTP requests and check invalid input (`422`) and denial (`403`). Check the result [in a browser](browser-tests.md).
+Check the page's `COMPONENT` and look under `props` for its data. Check `title`, `maxContentWidth`, `headerActions` and `actionStates` beside it, and load the header's counts with `reload_only(&["actionBadges"])`. Pass query parameters through `app.get`, and send a partial reload's `x-inertia-version` from `app.halogen::<User>().asset_version().await`. Exercise custom handlers with HTTP requests and check invalid input (`422`) and denial (`403`). Check the result [in a browser](browser-tests.md).
 
 ## Read a page in several panels
 

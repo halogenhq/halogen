@@ -1,6 +1,6 @@
 ---
 title: Plugin registration and lifecycle
-description: The Plugin trait, its versions and value per panel, configuration, installation, registration, the settings and widgets it adds, boot, routes and checks.
+description: The Plugin trait, its versions and value per panel, configuration, service providers, registration, the settings and widgets it adds, boot, routes and checks.
 type: reference
 related:
   - plugins/build
@@ -13,7 +13,7 @@ prerequisites:
 filament: Plugin
 ---
 
-Implement [`Plugin<U, P>`](https://docs.rs/halogen/latest/halogen/trait.Plugin.html) to install application services once and register features on each panel that uses the plugin. [Build a plugin](build.md) combines these hooks in Shop's stock alerts.
+Implement [`Plugin<U, P>`](https://docs.rs/halogen/latest/halogen/trait.Plugin.html) to register features on each panel that uses the plugin, and to add the crate's service provider to the application once. [Build a plugin](build.md) combines these hooks in Shop's stock alerts.
 
 ## The trait
 
@@ -26,8 +26,7 @@ The plugin type must be `Send + Sync + 'static`. `U` identifies the user type an
 | [`VERSION`](#version) | `Option<&'static str>` for the crate release, default `None` |
 | [`MANIFEST_DIR`](#manifest-dir) | `Option<&'static str>` for the crate directory, default `None` |
 | [`Config`](#config) | Section implementing `Default + Send + Sync + 'static` |
-| [`config`](#installation) | `fn(&self, &mut Config, &Env)` discovers settings. |
-| [`services`](#installation) | `fn(&self, &mut Registrar)` installs application services. |
+| [`providers`](#installation) | `fn(&self, &mut Providers)` adds the crate's service providers. |
 | [`register`](#register) | `fn(&self, Panel<U, P>, &Self::Config) -> Panel<U, P>` builds the panel. |
 | [`boot`](#boot) | `async fn(&self, &AnyPanel<U>, &Self::Config) -> laravel::Result<()>` checks the finished panel. |
 
@@ -79,30 +78,34 @@ Derive `laravel::config::Section` for deployment settings. `StockAlertsConfig` r
 
 `register` and `boot` receive a reference to the section. A handler extracts `Section<StockAlertsConfig>`. Use `()` for a plugin without deployment settings.
 
-The application discovers its own sections. A plugin crate discovers its sections in `config`. Startup requires the section to be set. The standalone conformance check uses its default.
+The application discovers its own sections. A plugin crate discovers its sections in its [service provider](#installation). Startup requires the section to be set. The standalone conformance check uses its default.
 
 ## Installation [#installation]
 
-The panel provider calls `config` before the application's config files and `services` once the configuration is final. Each runs once per plugin ID with the value from the first panel that adds the plugin.
+A plugin crate ships a `ServiceProvider`, as every [Laravel for Rust package](https://laravel.com/rust/docs/0.x/packages) does, and `providers` adds it to the application. The host lists its panels alone.
 
-This `MaintenanceBanner` implementation shows both installation hooks. `config` discovers `MaintenanceBannerConfig` in the crate. `services` registers the crate's migrations and discovers its other services. Here `register` returns the panel unchanged.
+`MaintenanceBannerServiceProvider` discovers `MaintenanceBannerConfig` in `config`, before the application's config files. In `register` it adds the crate's migrations and discovers its other services. `MaintenanceBanner` adds that provider, and its own `register` returns the panel unchanged.
 
 ::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
 
-`app.discover` includes listeners and commands. Register individual listeners with `app.events().listen` or `listen_at_dispatch`. The application's `migrate` command runs migrations in filename order. See [Laravel for Rust packages](https://laravel.com/rust/docs/0.x/packages) for the registrar's other methods.
+`app.discover` includes listeners and commands. Register individual listeners with `app.events().listen` or `listen_at_dispatch`. The application's `migrate` command runs migrations in filename order.
 
-A plugin can add another in `register`. During configuration, the provider runs `register` on a panel copy to discover those dependencies. It uses settings read from the environment or section defaults. Add the dependency unconditionally or base the choice on those settings. If only the application's later config files enable it, the dependency misses both installation hooks.
+Laravel registers a provider type once. When two panels add the plugin, the value from the first panel supplies the provider, so a field that the provider reads from the plugin is the first panel's. A provider that the application lists in `src/app.rs` takes the place of the plugin's.
+
+A plugin can add another in `register`, and the panel adds that plugin's providers too. The providers are known before any configuration is read, so this step calls `register` with the section's default. A plugin that `register` adds under a setting needs its provider added in `providers`, whatever the setting says.
 
 ```text
 the panel at `/admin` can't boot:
-- the plugin `stock-alerts` is added under a setting of the application's config files, which run after the plugins' `config`, so neither its `config` nor its `services` ran: add it under a setting that the environment sets, or always
+- the plugin `links` is added under a setting, which is read after the service providers are known, so its `LinksServiceProvider` isn't registered: add it in the `providers` of the plugin that adds `links`, whatever the setting says
 ```
+
+The check reads the providers that plugins add. Keep the plugin's own in `providers` rather than in another provider's, which the check can't see.
 
 ## Registration [#register]
 
 After the panel builder and final configuration, `register` runs in plugin order. A plugin added by another follows the one that added it. Return the panel with its resources, pages, navigation, hooks, widgets, routes and assets.
 
-Keep `register` free of side effects because discovery runs it too. The panel checks all contributions together. Errors identify the plugin responsible.
+Keep `register` free of side effects, since the panel also runs it to collect the [service providers](#installation). The panel checks all contributions together. Errors identify the plugin responsible.
 
 ## The panel's settings [#settings]
 
@@ -239,7 +242,7 @@ Plugin routes alone don't establish tenant context. Check `AnyPanel::has_tenancy
 
 ## Write events
 
-Register listeners for [write events](../concepts/writes.md) in `services`. A listener marked `at_dispatch` runs inside the write transaction. Its writes commit or roll back with the record.
+Register listeners for [write events](../concepts/writes.md) in the crate's service provider. A listener marked `at_dispatch` runs inside the write transaction. Its writes commit or roll back with the record.
 
 Read the request tenant with `halogen::tenancy::key`. Match the event's `resource` against the resource slug to follow a particular application resource.
 
@@ -249,7 +252,7 @@ Read the request tenant with `halogen::tenancy::key`. Match the event's `resourc
 |---|---|
 | Repeated plugin or ID | Plugin types and ID |
 | Missing configuration | Plugin and section |
-| A dependent plugin added only by late application settings | Dependent plugin |
+| A plugin added under a setting without its service provider | Plugin and provider |
 | Incompatible schema | Plugin and expected and declared versions |
 | Duplicate page or resource slug | Slug and owners |
 | Conflicting single setting | Setting and both owners |
@@ -265,7 +268,7 @@ Read the request tenant with `halogen::tenancy::key`. Match the event's `resourc
 For a missing section, the report also explains how to discover it.
 
 ```text
-- the `stock-alerts` plugin: its config section `StockAlertsConfig` isn't set: derive `laravel::config::Section` for it, and discover it from the plugin's `config`
+- the `stock-alerts` plugin: its config section `StockAlertsConfig` isn't set: derive `laravel::config::Section` for it, and discover it in the `config` of the service provider that the plugin adds in `providers`
 ```
 
 Correct the reported problems together. Plugin startup hooks run only after the panel passes. See [Boot checks](../reference/boot-errors.md) for the diagnostics.
@@ -274,7 +277,7 @@ Correct the reported problems together. Plugin startup hooks run only after the 
 
 `assert_plugin_conforms::<User, P, R>()` checks a default plugin on an admin panel without tenants. It round-trips resource and hook schemas. With `contract-checks` it validates fixed props against component schemas under `MANIFEST_DIR`. Use `assert_plugin_conforms_in` to supply your own panel ID, tenant or resources.
 
-These checks skip `services`, async `boot` and public files. Test the configured plugin on your panel with `assert_panel_boots`. Check the home dashboard with `assert_widget_visible::<W>()`. Use `plugin_app` for feature tests in a standalone crate. See [Test server extensions](../testing/extensions.md).
+These checks skip the service providers, async `boot` and public files. Test the configured plugin on your panel with `assert_panel_boots`. Check the home dashboard with `assert_widget_visible::<W>()`. Use `plugin_app` for feature tests in a standalone crate. See [Test server extensions](../testing/extensions.md).
 
 ## See also
 

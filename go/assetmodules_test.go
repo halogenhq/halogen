@@ -51,7 +51,7 @@ export { label };
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(
 		halogen.NewEmbeddedAssetModule(renderer, "reports", files, "extensions.js").Stylesheets("extensions.css"),
 	)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	body := client.Get("/admin/login").AssertOK().Body
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`<script type="importmap" nonce="[^"]+">\{"imports":\{"@halogenhq/core":"[^"]*/vendor/halogen-fixture/runtime/halogen-core\.js\?id=[^"]+"`),
@@ -81,7 +81,7 @@ func TestAModuleWithoutAManifestIsOneFile(t *testing.T) {
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(
 		halogen.NewEmbeddedAssetModule(renderer, "redirects", files, "redirects.js"),
 	)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	body := client.Get("/admin/login").AssertOK().Body
 	if !regexp.MustCompile(`<link rel="modulepreload" href="[^"]*/vendor/redirects/redirects\.js\?id=[^"]+"`).MatchString(body) {
 		t.Errorf("the page doesn't load the module at its hash:\n%s", body)
@@ -166,7 +166,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 		module := halogen.NewEmbeddedAssetModule(renderer, "banner", bundle, "banner.js").Components("BannerNotice").Schema(schema.VersionNumber)
 		return halogen.NewPanel(id, everyone).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{module}})
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel("admin"), panel("write"), renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel("admin"), panel("write")}})
 	for _, path := range []string{"/admin/login", "/write/login"} {
 		if body := client.Get(path).AssertOK().Body; !strings.Contains(body, "/vendor/banner/banner.js?id=") {
 			t.Errorf("%s doesn't load the plugin's module:\n%s", path, body)
@@ -177,7 +177,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 	// Another owner's bundle can't take the namespace.
 	host := halogen.NewPanel("reports", everyone).Renderer(renderer).
 		AssetModules(halogen.NewEmbeddedAssetModule(renderer, "banner", fstest.MapFS{"reports.js": {}}, "reports.js"))
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel("admin"), host, renderer}})
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel("admin"), host}})
 	if err == nil || !strings.Contains(err.Error(), "the assets namespace banner is already taken by another package") {
 		t.Errorf("two owners serve one namespace: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 func TestAModuleOfThePublicDirectoryMustBeBuilt(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).AssetModules(halogen.NewAssetModule(renderer, "/build/missing.js"))
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil || !strings.Contains(err.Error(), "the asset module /build/missing.js isn't in the public directory") {
 		t.Errorf("the panel registers a module that isn't built: %v", err)
 	}

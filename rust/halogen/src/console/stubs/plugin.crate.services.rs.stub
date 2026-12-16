@@ -1,3 +1,0 @@
-    fn services(&self, app: &mut Registrar) {
-        app.migrations().add(migrations());
-    }

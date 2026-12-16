@@ -40,7 +40,11 @@ The starting link carries a short-lived signature. The guard signs in the target
 
 A banner identifies the active account on every page. Requests use that account's policies and record scopes. **Stop impersonating** reloads the original user, restores their identity and clears the session key. Logging out ends the session.
 
-The actor's second-factor check covers the target's challenge. Password confirmation stays specific to each user. Track both identities through `ImpersonationStarted` and `ImpersonationStopped`.
+The actor's second-factor check covers the target's challenge. Password confirmation stays specific to each user.
+
+Track both identities through `ImpersonationStarted` and `ImpersonationStopped`. The panel dispatches no `LoggedIn` of its own for either switch. Laravel's guard does, since it signs the other user in each time. A listener on `laravel::auth::events::LoggedIn` tells them apart by `halogen::events::ACTOR` in the hidden context, which a login to the panel never holds. This one keeps each user's last login.
+
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/impersonation.rs#users-and-access/impersonation/last-login]{meta='title="src/listeners/logins.rs"'}
 
 ## Test restoration and denied targets
 

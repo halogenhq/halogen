@@ -26,7 +26,6 @@ const (
 // its own with Theme, or with --module NAME, a theme module under
 // packages/, which any application's panel layers over its renderer.
 type MakeTheme struct {
-	panels     panels
 	dir        string
 	module     bool
 	vendor     string
@@ -63,7 +62,7 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	case !m.module && (m.vendor != "" || m.repository != ""):
 		return console.Usagef("--vendor and --repository make a theme module: pass --module")
 	}
-	renderer, err := m.panels.renderer(m.dir)
+	renderer, err := panelRenderer(ctx, m.dir)
 	if err != nil {
 		return err
 	}

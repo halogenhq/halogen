@@ -29,7 +29,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, urlactions.Customers(orders), products, shop.Categories().RecordActions(urlactions.AddProduct(products)), shop.OrderItems(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))
@@ -51,7 +51,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 
 	catalog := client.ActingAs(&admin).Get("/admin/products").AssertOK()
 	halogentest.AssertHeaderActionVisible(t, catalog, "drafts")
-	catalog.AssertProp("actionStates.drafts.badge.label", "2")
+	catalog.AssertPropMissing("actionBadges").ReloadOnly("actionBadges").AssertProp("actionBadges.drafts.label", "2")
 	if url := catalog.Prop[string]("actionStates.drafts.url"); !strings.HasSuffix(url, "/admin/products?filter%5Bstatus%5D=draft") {
 		t.Fatalf("the drafts open %s", url)
 	}

@@ -38,9 +38,9 @@ func NewAccountPage[D any]() *AccountPage[D] {
 
 // Form shows the components that build returns over D's fields, such as a
 // notice or a captcha, above the panel's own fields: the login, the
-// password and "Remember me" on the login page, the login on the page that
-// asks for a reset link, and the login, the new password and its
-// confirmation on the page that sets it.
+// password and "Remember me" on the login page, the email address on the
+// page that asks for a reset link, and the email address, the new password
+// and its confirmation on the page that sets it.
 func (a *AccountPage[D]) Form[F FormSchema](build func(d *D) F) *AccountPage[D] {
 	a.form = func(probe *bind.Probe, p *D) (bind.Form, error) { return build(p).BindForm(probe) }
 
@@ -144,8 +144,8 @@ func (p *Panel[U]) accountPageProblems() []error {
 		fields []string
 	}{
 		{"login", p.account.login, []string{p.loginField, "password", "remember"}},
-		{"request-password-reset", p.account.requestPasswordReset, []string{p.loginField}},
-		{"reset-password", p.account.resetPassword, []string{p.loginField, "password", "password_confirmation", "token"}},
+		{"request-password-reset", p.account.requestPasswordReset, []string{"email"}},
+		{"reset-password", p.account.resetPassword, []string{"email", "password", "password_confirmation", "token"}},
 	} {
 		if page.page == nil {
 			continue

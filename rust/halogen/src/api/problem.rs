@@ -44,10 +44,9 @@ impl Problem {
             error.status()
         };
         let mut problem = Self::status(status);
-        if status.is_client_error() {
-            let message = error.to_string();
-            problem.detail = (message != problem.title).then_some(message);
-        }
+        let message = laravel::errors::public_message(error);
+        let unworded = laravel::errors::public_message(&laravel::abort(status));
+        problem.detail = (message != problem.title && message != unworded).then_some(message);
         problem
     }
 
@@ -118,7 +117,7 @@ pub(crate) fn precondition_failed(record: Value, etag: Option<&str>) -> laravel:
 // No JSON Pointer locates a query string (RFC 6901), so the detail names the parameter.
 pub(crate) fn invalid_query(error: &laravel::Error) -> laravel::Result<Response> {
     let mut problem = Problem::status(StatusCode::UNPROCESSABLE_ENTITY);
-    problem.detail = Some(error.to_string());
+    problem.detail = Some(laravel::errors::public_message(error));
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         problem.errors = invalid
             .errors()
@@ -292,8 +291,22 @@ mod tests {
         assert_eq!(problem.errors[0].pointer.as_deref(), Some("/input/note"));
     }
 
-    #[test]
-    fn a_stale_write_is_a_412_with_the_record_and_its_etag() {
+    fn in_production() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    fn in_debug() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "true")
+            .create()
+    }
+
+    #[laravel::test(app = in_production)]
+    async fn a_stale_write_is_a_412_with_the_record_and_its_etag(_app: laravel::Application) {
         let response = precondition_failed(json!({ "title": "Rust" }), Some("\"abc\"")).unwrap();
         assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
         assert_eq!(response.headers()[header::ETAG], "\"abc\"");
@@ -324,10 +337,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_client_error_tells_its_message_and_a_server_error_doesn_t() {
+    #[laravel::test(app = in_production)]
+    async fn an_error_tells_its_public_message(_app: laravel::Application) {
         let denied = Problem::of(
-            &laravel::abort_with(403, "Only editors publish."),
+            &laravel::abort_with(403, "Only editors publish.").context("publishing post 42"),
             StatusCode::FORBIDDEN,
         );
         assert_eq!(
@@ -341,6 +354,20 @@ mod tests {
             StatusCode::INTERNAL_SERVER_ERROR,
         );
         assert_eq!((failed.status, failed.detail), (500, None));
+        let down = Problem::of(
+            &laravel::abort_with(503, "Back at noon.").context("draining the queue"),
+            StatusCode::SERVICE_UNAVAILABLE,
+        );
+        assert_eq!(down.detail.as_deref(), Some("Back at noon."));
+    }
+
+    #[laravel::test(app = in_debug)]
+    async fn a_server_error_tells_its_message_in_debug(_app: laravel::Application) {
+        let failed = Problem::of(
+            &laravel::Error::msg("the database is down"),
+            StatusCode::INTERNAL_SERVER_ERROR,
+        );
+        assert_eq!(failed.detail.as_deref(), Some("the database is down"));
     }
 
     #[test]

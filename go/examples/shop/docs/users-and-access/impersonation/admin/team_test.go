@@ -10,14 +10,13 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 
 	"shop/tests"
 )
 
 func TestAdminReturnsFromStaffAccount(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), Panel()}
+		options.Packages = []laravel.Package{Panel()}
 	}))
 	events := eventtest.New(client)
 	browser := client.Client.NewBrowser().WithoutRedirects()

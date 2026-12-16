@@ -287,7 +287,7 @@ func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pag
 	if len(listeners) == 0 {
 		return
 	}
-	props := []*inertia.Prop{page.PageSummaries, page.AllSummaries, page.SearchCapped, page.TabCounts}
+	props := []*inertia.Prop{page.PageSummaries, page.AllSummaries, page.SearchCapped, page.TabCounts, page.ActionBadges}
 	// Inertia can't make the props that infinite scroll merges live.
 	if !infinite {
 		props = append(append(props, page.Records), rowProps(page)...)

@@ -57,6 +57,8 @@ export type HalogenHookElement<P = unknown> = HTMLElement & RenderHookProps<P>;
 
 // The panel's layout draws the page's header and its actions, which the element doesn't receive.
 export type HalogenPageElement<P = unknown> = HTMLElement &
-    Omit<CustomPageProps<P>, 'title' | 'headerActions' | 'actionStates'> & { pageTitle: CustomPageProps<P>['title'] };
+    Omit<CustomPageProps<P>, 'title' | 'headerActions' | 'actionStates' | 'actionBadges'> & {
+        pageTitle: CustomPageProps<P>['title'];
+    };
 
 export type HalogenLayoutDetail = { title?: string; breadcrumbs?: BreadcrumbItem[] };

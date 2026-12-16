@@ -13,7 +13,7 @@ prerequisites:
 
 Add a panel at `/admin` to your Laravel for Go application, then create a user and sign in. Before you start, check the [supported toolchain](compatibility.md) and configure a database driver in `laravel.Options.Drivers`. Your `models.User` must implement `auth.Authenticatable`, as it does in Laravel for Go's application skeleton.
 
-## Add the dependencies and command provider
+## Add the dependencies and the commands [#add-the-dependencies-and-command-provider]
 
 Install the module that holds Halogen's panel, console commands and React renderer:
 
@@ -21,9 +21,9 @@ Install the module that holds Halogen's panel, console commands and React render
 go get halogenhq.dev/halogen
 ```
 
-Add `console.Commands[models.User]()` to your application's options in `bootstrap/app.go`. The user type tells `make:halogen-user` which model to create. The commands supply `halogen:install`, the `make:halogen-*` generators, `make:halogen-user` and `halogen:doctor`. Panels don't register them themselves, because an application can have several panels and Laravel for Go rejects duplicate command names.
+Halogen's commands are a package. List it in `Packages` in `bootstrap/app.go`, as `Packages: []laravel.Package{console.New[models.User]()}`. It brings `halogen:install`, the `make:halogen-*` generators, `halogen:doctor` and the rest. The user type is the model that `make:halogen-user` creates.
 
-Once `halogen:install` has written your panel, pass it to `Commands` as well, so that `halogen:doctor` checks it against your database. Keep the panel in a variable that both `Packages` and `Commands` take, as Shop's options do beside its renderer and the store behind its notification bell:
+The commands read the application's panels, so each panel goes in the same list and needs nothing else. It registers its own renderer and the stores that it takes. With the panel that you generate next, the options look like Shop's:
 
 ::include[../../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
 
@@ -41,7 +41,7 @@ The installer writes `admin/panel.go`, using the module path from your `go.mod` 
 
 In an interactive terminal, the installer then asks whether to star `halogenhq/halogen` on GitHub, when the GitHub CLI `gh` is signed in and you haven't starred the repository yet. Enter means Yes. A No is kept in `~/.halogen/declined-stars` and isn't asked again, and with `-n` or piped input nothing is asked.
 
-Follow the printed registration instructions in `bootstrap/app.go`. List the renderer before the panel in `Packages`, as in `Packages: []laravel.Package{react.New(), admin.Panel()}`, then hand the same panel to `Commands` as shown above. Shop also lists `admin.Notifications`, the table its panel's bell reads, which [Keep database notifications](../notifications/database.md) sets up.
+Add `admin.Panel()` to `Packages` in `bootstrap/app.go`, beside `console.New[models.User]()`, in any order.
 
 Then add the modules that the panel's test imports, which `go get` leaves out because only tests need them:
 
@@ -95,10 +95,10 @@ A missing account, a wrong password and a panel access denial produce the same l
 A panel without a renderer reports:
 
 ```text
-laravel: the package *halogen.Panel[app/models.User]: halogen: the admin panel has no renderer: set one with Renderer, and list the same renderer in the application's packages
+laravel: the package *halogen.Panel[app/models.User]: halogen: the admin panel has no renderer: set one with Renderer
 ```
 
-Call `Renderer(react.New())` on the panel and list `react.New()` before it in `Packages`. The renderer package serves the bundle that the panel's pages load.
+Call `Renderer(react.New())` on the panel, which then serves the bundle that its pages load.
 
 ### A generator cannot find the model
 

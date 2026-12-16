@@ -45,7 +45,7 @@ Record projection follows what the page declares. A list's row holds its route k
 
 ## Embedded rendering and extensions
 
-The application lists `react.New()` in `laravel.Options.Packages`, and the panel names it with `Renderer(react.New())`. The `halogenhq.dev/halogen/react` package embeds the built assets of `@halogenhq/react` with `//go:embed`, so a deployed panel serves them from its binary, under `/vendor/halogen-react/`. Ordinary Go resource changes need neither a Node server nor a frontend build.
+The panel names its renderer with `Renderer(react.New())`, and registers it. The `halogenhq.dev/halogen/react` package embeds the built assets of `@halogenhq/react` with `//go:embed`, so a deployed panel serves them from its binary, under `/vendor/halogen-react/`. Ordinary Go resource changes need neither a Node server nor a frontend build.
 
 Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension, which the panel loads with `AssetModules` and `Theme`. The server still declares props and checks access. The shared guides cover the browser half, starting with [Draw custom fields, columns, entries and hook content](../../shared/custom-components.md).
 

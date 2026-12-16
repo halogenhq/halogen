@@ -19,7 +19,7 @@ func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen
 	renderer := halogentest.NewFixtureRenderer()
 	panel := brand(halogen.NewPanel("admin", everyone).Renderer(renderer).BrandName("The Forge"))
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 }
 
 func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {

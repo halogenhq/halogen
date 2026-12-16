@@ -431,6 +431,7 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 
 	page := pages.NewHostPage(c.component)
 	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
+	page.ActionBadges = actionBadges(c.bound, states)
 	page.Props = inertia.Lazy(func(ctx context.Context) (any, error) {
 		return c.props(r.WithContext(ctx), user)
 	})

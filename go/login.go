@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
@@ -77,8 +78,13 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 }
 
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
-	login := p.loginInputSchema(ctx)
-	login.Autofocus = new(true)
+	login := &schema.TextInput{
+		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
+		Autocomplete: schema.AutocompleteUsername,
+	}
+	if p.loginField == "email" {
+		login.Type = schema.TextInputTypeEmail
+	}
 	password := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,
@@ -147,7 +153,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		key   string
 		limit rate.Limit
 	}{
-		{"halogen.login:" + strings.ToLower(*login) + "|" + r.IP(), loginLimit},
+		{"halogen.login:" + accountflows.LoginKey(*login) + "|" + r.IP(), loginLimit},
 		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
 	var user *U
@@ -156,13 +162,14 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-					dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
+					p.lockedOut(r, *login, tooMany.RetryAfter)
 					lockedOut = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
 					return nil
 				}
 				return err
 			}
 		}
+		dispatch(r, auth.AttemptingLogin{Login: *login, Remember: *remember})
 		// The page's own check runs before the password, and its refusal
 		// counts as a failed attempt.
 		if err := authenticate(r); err != nil {
@@ -171,7 +178,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 					return err
 				}
 			}
-			dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
+			p.loginFailed(r, *login, nil)
 			refused = web.Fail(err)
 			return nil
 		}
@@ -193,7 +200,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
+		p.loginFailed(r, *login, found)
 		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
 
 		return nil
@@ -212,6 +219,18 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return p.afterPassword(r, user, *remember)
+}
+
+// Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.
+func (p *Panel[U]) lockedOut(r *web.Request, login string, retryAfter time.Duration) {
+	dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()})
+	dispatch(r, auth.LoginThrottled{Login: login, IP: r.IP(), RetryAfter: retryAfter})
+}
+
+// The user is known only when the panel denied them, since Laravel tells no package whose password was wrong.
+func (p *Panel[U]) loginFailed(r *web.Request, login string, user *U) {
+	dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()})
+	dispatch(r, auth.LoginFailed[U]{User: user, Login: login})
 }
 
 func (p *Panel[U]) throttled(ctx context.Context, wait time.Duration) string {

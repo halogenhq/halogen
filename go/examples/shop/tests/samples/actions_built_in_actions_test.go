@@ -25,7 +25,7 @@ func TestTheBuiltInsCopyAndDeleteUnderThePolicies(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(builtin.OrderActions(shop.Orders()), builtin.ProductActions(shop.Products()), shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))

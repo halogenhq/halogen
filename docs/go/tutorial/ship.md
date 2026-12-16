@@ -16,7 +16,7 @@ Prepare the tested store for production. Check the database first, then build a 
 
 ## Before you start
 
-Finish [Test the shop](tests.md). Start on the development connection with the store migrations applied. Check that `bootstrap.Options` passes the panel to `console.Commands`.
+Finish [Test the shop](tests.md). Start on the development connection with the store migrations applied. Check that `bootstrap.Options` lists `console.New[models.User]()` and the panel in `Packages`.
 
 ## The doctor identifies configuration work
 

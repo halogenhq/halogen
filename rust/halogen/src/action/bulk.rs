@@ -8,6 +8,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
+use super::badges::ActionBadges;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, RecordFn, Words};
 use super::queued::{QueuedRun, assert_queueable};
@@ -502,7 +503,10 @@ impl BulkOutcome {
 fn reason_of(error: &laravel::Error) -> Option<String> {
     match error.downcast_ref::<Fail>() {
         Some(Fail(reason)) => Some(reason.clone()),
-        None => error.status().is_client_error().then(|| error.to_string()),
+        None => error
+            .status()
+            .is_client_error()
+            .then(|| laravel::errors::public_message(error)),
     }
 }
 
@@ -739,6 +743,20 @@ impl<R: ModelResource> BulkActions<R> {
         user: &R::User,
     ) -> laravel::Result<std::collections::BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
+    }
+
+    /// The badges that the toolbar's actions that run on no record read for `user`, of those that
+    /// `states` holds, as [`Actions::badges`](super::Actions::badges) gives a header's.
+    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    where
+        R::User: Clone,
+    {
+        ActionBadges::of(self.record_less(), user, states)
+    }
+
+    /// Whether one of the toolbar's actions that run on no record reads a badge for the user.
+    pub fn has_count_badges(&self) -> bool {
+        self.record_less().any(RecordLessAction::has_count_badge)
     }
 
     /// The action of the toolbar named `name` that runs on no record and on the server. Any other

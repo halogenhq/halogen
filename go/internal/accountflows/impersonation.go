@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -83,7 +84,7 @@ func (a *Accounts[U]) start(r *web.Request) *web.Response {
 	if err := a.authorizeSwitch(r, target); err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.Login(r, target, false); err != nil {
+	if err := loginQuietly(r, target); err != nil {
 		return web.Fail(err)
 	}
 	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: (*target).AuthIdentifier()}
@@ -93,6 +94,11 @@ func (a *Accounts[U]) start(r *web.Request) *web.Response {
 	dispatch(r, accounts.ImpersonationStarted{Panel: panel, Actor: actor, Impersonated: state.Target, IP: r.IP()})
 
 	return web.Redirect(urls.To(r, panel))
+}
+
+// Neither the impersonated user nor the one who comes back logged in, so a listener of Laravel's LoggedIn hears neither.
+func loginQuietly[U auth.Authenticatable](r *web.Request, user *U) error {
+	return auth.Login(r.WithContext(event.Muted(r.Context())), user, false)
 }
 
 func (a *Accounts[U]) stop(r *web.Request) *web.Response {
@@ -108,7 +114,7 @@ func (a *Accounts[U]) stop(r *web.Request) *web.Response {
 	if actor == nil {
 		return web.Abort(404)
 	}
-	if err := auth.Login(r, actor, false); err != nil {
+	if err := loginQuietly(r, actor); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(accountsession.ImpersonatorKey)

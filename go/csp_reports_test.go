@@ -19,7 +19,7 @@ func TestAPolicyRolledOutReportOnlySendsItsReportsToThePanel(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		ContentSecurityPolicyReportToPanel().
 		ContentSecurityPolicyReportOnly()
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	login := client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertHeaderMissing("Content-Security-Policy")
 	policy := login.Header.Get("Content-Security-Policy-Report-Only")

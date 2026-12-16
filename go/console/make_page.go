@@ -27,7 +27,6 @@ import (
 // renderer or with --element as a custom element. A schema, form or
 // read-only page comes with its test.
 type MakePage struct {
-	panels             panels
 	dir                string
 	model              string
 	custom             bool
@@ -133,7 +132,7 @@ func (m *MakePage) Run(ctx context.Context, c *console.Console) error {
 	}
 	file := filepath.Join(m.dir, str.Snake(name)+".go")
 	if kind == "custom" {
-		return m.makeCustom(c, base, file, data)
+		return m.makeCustom(ctx, c, base, file, data)
 	}
 	stub := map[string]string{
 		"schema":              "page.go.stub",
@@ -174,11 +173,11 @@ func (m *MakePage) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-func (m *MakePage) makeCustom(c *console.Console, base, file string, data map[string]any) error {
+func (m *MakePage) makeCustom(ctx context.Context, c *console.Console, base, file string, data map[string]any) error {
 	var renderer halogen.Renderer
 	if !m.element {
 		var err error
-		if renderer, err = m.panels.renderer(m.dir); err != nil {
+		if renderer, err = panelRenderer(ctx, m.dir); err != nil {
 			return err
 		}
 	}

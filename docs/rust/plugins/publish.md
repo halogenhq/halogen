@@ -29,7 +29,7 @@ Look in `packages/halogen-maintenance-banner` for the package and its release fi
 | File | Purpose |
 |---|---|
 | `Cargo.toml` | Package metadata, Rust requirement, licensing, repository, keywords, categories, archive contents and docs.rs options |
-| `src/lib.rs` | Plugin, config discovery, version, crate directory and embedded module |
+| `src/lib.rs` | Plugin, service provider, version, crate directory and embedded module |
 | `dist/` | Files embedded by the crate |
 | `resources/js/halogen/` | JSON Schema for the notice props with `--element` |
 | `tests/plugin.rs` | Conformance and application tests |
@@ -47,7 +47,7 @@ laravel make:halogen-plugin LinkChecker --crate --element --migration
 |---|---|
 | `database/migrations/<timestamp>_create_link_checker_table.rs` | Table definition with engine-specific collation |
 | `build.rs` | Watches the migration directory for changes |
-| `src/lib.rs` | Migration discovery and registration in `services` |
+| `src/lib.rs` | Migrations registered in the service provider |
 | `Cargo.toml` | Packages the migrations and build script and adds the MySQL driver for tests |
 | `.github/workflows/ci.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
 
@@ -62,7 +62,7 @@ halogen-redirects/
 ├── Cargo.toml
 ├── build.rs                      the migrations directory, watched by Cargo
 ├── src/
-│   ├── lib.rs                    the plugin, its config section and its hooks
+│   ├── lib.rs                    the plugin, its config section and its service provider
 │   ├── model.rs, resource.rs     its model, resource and policy
 │   └── tests/                    its own tests and their fixture migrations
 ├── database/migrations/          the plugin's tables
@@ -117,7 +117,7 @@ A plugin that owns a resource may need an ability specific to its application. P
 
 ::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/7]{meta='title="packages/halogen-announcements/src/lib.rs"'}
 
-`AnnouncementPolicy::view_any` lets the team list announcements. Creation, updates and deletion depend on `can_publish_announcements`. The resource requires a title and makes it searchable. `Announcements::services` adds the migrations, and `register` adds `AnnouncementResource<U>` to the panel.
+`AnnouncementPolicy::view_any` lets the team list announcements. Creation, updates and deletion depend on `can_publish_announcements`. The resource requires a title and makes it searchable. `AnnouncementsServiceProvider` registers the migrations, and `Announcements` adds that provider and `AnnouncementResource<U>`.
 
 The application implements `halogen_announcements::AnnouncementsUser` for `User` and registers `.plugin::<Announcements>()`. The resource macro carries the bound on `U` into the generated resource and its `Resource<U>` implementation. You can use the same generic form for `#[halogen::page]` and `#[halogen::relation_manager]`.
 
@@ -127,7 +127,7 @@ If you need application records, define a trait the application implements for i
 
 ## Ship the plugin's tables
 
-Use `--migration` for the registration in `services` described in [Laravel for Rust packages](https://laravel.com/rust/docs/0.x/packages#migrations). The application's `migrate` command runs the combined migrations in filename order.
+With `--migration` the crate's service provider registers the migrations, as [Laravel for Rust packages](https://laravel.com/rust/docs/0.x/packages#migrations) describes. The application's `migrate` command runs the combined migrations in filename order.
 
 For `Announcement`, create the table with an ID, title and timestamps. The migration receives a mutable transaction and returns `laravel::Result<()>`.
 
@@ -147,9 +147,9 @@ Document the optional constraint for consumers. Test it against a fixture table 
 
 ## Discover the plugin's settings
 
-The application's discovery covers its own crate. In the plugin's `config` hook call `config.discover(env!("CARGO_CRATE_NAME"), env)`. Application configuration runs afterward and can override the section in `with_config`. A missing required section stops startup. The final `register` and `boot` calls receive the resolved settings.
+The application's discovery covers its own crate. In the `config` of the plugin's service provider call `config.discover(env!("CARGO_CRATE_NAME"), env)`. Application configuration runs afterward and can override the section in `with_config`. A missing required section stops startup. The plugin's `register` and `boot` receive the resolved settings.
 
-In `services`, register migrations and call `app.discover(env!("CARGO_CRATE_NAME"))` for listeners, commands and services. The panel provider invokes both installation hooks once per plugin ID across all panels. See [Installation](reference.md#installation) for the order and signatures.
+In the provider's `register`, add migrations and call `app.discover(env!("CARGO_CRATE_NAME"))` for listeners, commands and services. Laravel registers the provider once across all panels. See [Installation](reference.md#installation) for what the panel does with it.
 
 ## Package the browser assets
 
@@ -218,7 +218,7 @@ Test the crate with `halogen::testing`.
 - Run `assert_plugin_conforms::<U, P, R>()` for each supported renderer. It checks schema versions and module registrations and round-trips resource and hook schemas on an admin panel.
 - Enable `contract-checks` to check fixed props against `resources/js/halogen/<name>.schema.json` under `MANIFEST_DIR`. A mismatch names the owner, component, JSON Pointer and failed rule.
 - Use `assert_plugin_conforms_in::<P, R, _, _>(panel)` for another panel ID, tenancy or a required application resource.
-- Use `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` to run feature tests with `FixtureUser`. The application runs the plugin's installation hooks and migrates its tables. The generated test uses in-memory SQLite unless it passes `DATABASE_URL` through `with_env`.
+- Use `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` to run feature tests with `FixtureUser`. The application registers the plugin's service provider and migrates its tables. The generated test uses in-memory SQLite unless it passes `DATABASE_URL` through `with_env`.
 
 Test a configured banner message too. Its default value leaves the module unloaded. For computed `props_with` values, inspect `renderHookProps` in a request.
 
@@ -268,14 +268,14 @@ The maintainer reviews the listing before merging it. Badges report specific che
 
 ## Port a Filament plugin
 
-Keep the panel-specific decisions on the plugin value. Move package installation into the plugin's hooks and give each browser component a typed props contract.
+Keep the panel-specific decisions on the plugin value. Move what the package registers into a service provider and give each browser component a typed props contract.
 
 | Filament | Halogen |
 |---|---|
 | `Filament\Contracts\Plugin`, `getId()`, `register` and `boot` | `Plugin<U, P>`, `ID`, `register` and `boot` |
 | `make()` and fluent setters | Configure a value and pass it to `plugin_with`. |
 | `BlogPlugin::get()` | `halogen::plugin::<P>().await?` |
-| `configurePackage` and `hasMigration` | `config`, `services` and `--migration` |
+| `configurePackage` and `hasMigration` | The crate's `ServiceProvider` and `--migration` |
 | `FilamentAsset::register` and `AlpineComponent::make` | Embed an asset module with custom elements or renderer components. |
 | `Css::make` | Compile `@halogenhq/core/plugin.css` and list the result in `stylesheets`. |
 | `PanelsRenderHook::SIDEBAR_NAV_END` | `render_hook::<C>(RenderHook::SidebarNavEnd, props)` |

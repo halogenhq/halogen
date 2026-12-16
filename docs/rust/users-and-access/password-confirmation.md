@@ -35,7 +35,7 @@ Use a positive fixed span. Months, years and nonpositive durations panic during 
 
 ## Handle failed answers
 
-Each user and IP pair gets five wrong answers per minute. The shared [IP login limit](login.md#limit-failed-logins) also applies. Success clears the pair's count. Over either limit, the answer field shows the wait.
+Each user and IP pair gets five answers per minute, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count against the shared [IP login limit](login.md#limit-failed-logins). Over either limit, the answer field shows the wait.
 
 `PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Personal token creation also requires recent confirmation. Each operation still checks its own authorization.
 

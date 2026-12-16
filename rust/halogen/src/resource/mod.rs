@@ -54,6 +54,7 @@ pub use self::finders::reaches_nothing;
 pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;
+use crate::action::ActionBadges;
 use crate::entries::InfolistAccess;
 use crate::form::{FieldAccess, FormData};
 use crate::hash::content_hash;
@@ -404,13 +405,15 @@ pub enum RecordLessPage {
 
 /// A page's header as one user sees it: the list's or the create page's, which
 /// [`ResourceSchema::page_header_for`] returns, or a schema, custom or dashboard page's.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct PageHeader {
     /// The actions in the header, with their modals as the user may see them.
     pub actions: Vec<schema::ActionItem>,
     /// What each action that the page shows is for the user, by name. The page doesn't show one
     /// without a state.
     pub states: BTreeMap<String, schema::RecordActionState>,
+    /// The badges that those actions read for the user, which the page loads after it shows.
+    pub badges: ActionBadges,
 }
 
 /// The actions in the header of each page of a resource as declared, which
@@ -750,6 +753,9 @@ pub struct FormRecord {
     pub header_actions: Vec<schema::ActionItem>,
     /// What each of them is on the record, by name. The record doesn't show one without a state.
     pub action_states: BTreeMap<String, schema::RecordActionState>,
+    /// The badges that those of them that run on no record read for the user, which the page loads
+    /// after it shows.
+    pub action_badges: ActionBadges,
     /// Whether the policy lets the user `view` the record, which the previews of its private files
     /// require.
     pub can_view: bool,

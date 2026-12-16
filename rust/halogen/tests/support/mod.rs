@@ -10,6 +10,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use serde::{Deserialize, Serialize};
 
+pub mod access_tokens;
 pub mod renderer;
 pub mod tenants;
 

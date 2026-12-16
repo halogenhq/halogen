@@ -24,7 +24,7 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 
 - Run `laravel queue:work` beside the server for queued exports, imports, actions and mail.
 - To tell the other open panels about each write, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration), and run `laravel reverb:start`. Without Reverb the lists poll.
-- "Log in with GitHub" needs `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_REDIRECT_URI`, whose path is `/admin/auth/github/callback`. It signs in staff whose verified GitHub address is theirs.
+- "Log in with GitHub" shows once `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` name an OAuth app whose callback URL is `http://localhost:8001/admin/auth/github/callback`. It signs in staff whose verified GitHub address is theirs.
 - The Redirects plugin reads `REDIRECTS_POST_PATH`, the path that the website serves posts under, and `REDIRECTS_SEARCH_CONSOLE_PROPERTY`.
 - `laravel halogen:doctor` checks the panels, their tables and their storage.
 

@@ -34,7 +34,7 @@ const ID = "react"
 const Namespace = "halogen-" + ID
 
 // React draws a panel's pages with React 19, Inertia's React adapter and shadcn's components on UI
-// SDK. A panel chooses it, and the application registers it as a package, which serves its bundle.
+// SDK. A panel chooses it with Renderer, and serves its bundle.
 type React struct{}
 
 // New returns the React renderer.

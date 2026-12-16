@@ -15,7 +15,7 @@ Put a discussion beside an order or shipping page, with replies and mentions che
 
 ## Turn discussions on
 
-`laravel halogen:install --discussions` writes the store, `discussions.New[models.User]("halogen_discussion_messages")` in `admin/discussions.go`, and the migration of its table. List the store in `laravel.Options.Packages` in `bootstrap/app.go`, before the panel, and register it after the notification store:
+`laravel halogen:install --discussions` writes the store, `discussions.New[models.User]("halogen_discussion_messages")` in `admin/discussions.go`, and the migration of its table. Give the store to the panel, beside its notification store. The panel registers both:
 
 ::include[../../../go/examples/shop/docs/realtime/discussions/admin/panel.go#realtime/discussions/1]{meta='title="admin/panel.go"'}
 
@@ -27,7 +27,7 @@ halogen: the admin panel's discussions notify through its database notifications
 
 ## Keep the messages
 
-The store keeps each message in its table: a ULID, the author's nullable key, the panel, the context's type and key, the root message's key for a reply, the Markdown body, the mentions and the times of its creation, its last edit and its deletion. The panel refuses a store that the application doesn't list among its packages, whose channel would deliver nothing.
+The store keeps each message in its table: a ULID, the author's nullable key, the panel, the context's type and key, the root message's key for a reply, the Markdown body, the mentions and the times of its creation, its last edit and its deletion. Every panel with discussions takes the same store, and the application refuses to start when two panels bring different ones.
 
 A deleted author becomes **Former user**. Page contexts use the tenant's key, or an empty key outside tenancy.
 

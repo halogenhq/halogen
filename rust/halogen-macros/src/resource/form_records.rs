@@ -136,6 +136,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 entry_urls: entries.urls,
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
+                action_badges: ::core::default::Default::default(),
                 can_view: true,
                 locked_form: ::core::option::Option::None,
                 lazy_sections: infolist.lazy_sections(&access),

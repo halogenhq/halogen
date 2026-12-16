@@ -19,21 +19,18 @@
 // and lists their plugins, halogen:ssr, which writes what Inertia's SSR
 // server renders the panels with, and halogen:prune, which deletes the
 // panels' stale files. A build with the tag halogen_dev_mcp has
-// halogen:mcp too, which answers a coding agent. The application lists them in
-// laravel.Options.Commands, once for its user type, with its panels, whose
-// renderers the generators write for, which halogen:doctor checks,
-// halogen:ssr writes and halogen:prune cleans:
+// halogen:mcp too, which answers a coding agent. The application lists New,
+// for its user type, among its packages beside its panels, whose renderers
+// the generators write for, which halogen:doctor checks, halogen:ssr writes
+// and halogen:prune cleans:
 //
-//	Commands: console.Commands[models.User](admin.Panel()),
-//
-// rather than each panel registering them, since Laravel for Go refuses two
-// packages' commands of one name, and an application may have several
-// panels.
+//	Packages: []laravel.Package{console.New[models.User](), admin.Panel()},
 package console
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"embed"
 	"errors"
 	"fmt"
@@ -48,6 +45,8 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/doctor"
+	"halogenhq.dev/halogen/internal/registry"
 )
 
 //go:embed stubs
@@ -56,42 +55,61 @@ var stubs embed.FS
 // Relative to the application's base path.
 const panelDir = "admin"
 
-// Commands returns Halogen's commands for an application whose users are
-// U, which the application lists in laravel.Options.Commands, with panels,
-// the panels that it lists in laravel.Options.Packages, which
-// halogen:doctor checks, halogen:ssr writes and whose renderers the
-// generators read.
-func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
-	infos := func() []halogen.PanelInfo {
-		infos := make([]halogen.PanelInfo, 0, len(panels))
-		for _, panel := range panels {
-			infos = append(infos, panel.Info())
-		}
-		return infos
-	}
+// Console is the package of Halogen's commands, for an application whose
+// users are U, which make:halogen-user creates.
+type Console[U auth.Authenticatable] struct{}
 
-	commands := []laravel.Command{
+// New returns Halogen's commands, which the application lists among its
+// packages, once for its panels.
+func New[U auth.Authenticatable]() *Console[U] {
+	return &Console[U]{}
+}
+
+// Register adds the commands, which read the application's panels as they run.
+func (*Console[U]) Register(app *laravel.Registrar) error {
+	registry.For(app)
+	app.Commands(
 		&Install{},
 		&MakePanel{},
-		&Stubs{panels: infos},
+		&Stubs{},
 		&MakeResource{},
 		&MakeAction{},
 		&MakeRelationManager{},
 		&MakeExporter{},
 		&MakeImporter{},
-		&MakePage{panels: infos},
+		&MakePage{},
 		&MakeCluster{},
 		&MakeWidget{},
-		&MakeComponent{panels: infos},
-		&MakePlugin{panels: infos},
-		&MakeTheme{panels: infos},
+		&MakeComponent{},
+		&MakePlugin{},
+		&MakeTheme{},
 		&MakeUser[U]{},
-		&Doctor[U]{panels: panels},
-		&SSR[U]{panels: panels},
-		&Prune[U]{panels: panels},
+		&Doctor{},
+		&SSR{},
+		&Prune{},
+	)
+	app.Commands(developmentCommands()...)
+
+	return nil
+}
+
+type panel interface {
+	registry.Panel
+	Info() halogen.PanelInfo
+	Checkup(ctx context.Context) (doctor.Report, error)
+	ServerRendering() (halogen.ServerRendering, bool, error)
+	Prune(ctx context.Context) (int, error)
+}
+
+func panelsOf(ctx context.Context) []panel {
+	var panels []panel
+	for _, registered := range registry.From(ctx).All() {
+		if found, ok := registered.(panel); ok {
+			panels = append(panels, found)
+		}
 	}
 
-	return append(commands, developmentCommands()...)
+	return panels
 }
 
 func modulePath(base string) (string, error) {

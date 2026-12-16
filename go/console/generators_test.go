@@ -26,16 +26,16 @@ func application(t *testing.T) (*laraveltest.Client, string) {
 	t.Helper()
 	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
 
-	return applicationOf(t, Commands(panel))
+	return applicationOf(t, New[operator](), panel)
 }
 
-func applicationOf(t *testing.T, commands []laravel.Command) (*laraveltest.Client, string) {
+func applicationOf(t *testing.T, packages ...laravel.Package) (*laraveltest.Client, string) {
 	t.Helper()
 	base := t.TempDir()
 	if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module app\n\ngo 1.27\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	client := laraveltest.New(t, laravel.Options{Commands: commands}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
+	client := laraveltest.New(t, laravel.Options{Packages: packages}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
 
 	return client, base
 }
@@ -149,7 +149,7 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/database_notifications.go`.").
 		AssertErrorOutputContains("to `All` in `database/migrations/migrations.go`, then run `migrate`.").
-		AssertErrorOutputContains("`Packages: []laravel.Package{renderer.New(), admin.Notifications, admin.Panel()}`")
+		AssertErrorOutputContains("List it with `admin.Panel()` in Packages in `bootstrap/app.go`")
 	assertHolds(t, read(t, base, "admin/panel.go"), "DatabaseNotifications(Notifications)")
 	assertHolds(t, read(t, base, "admin/database_notifications.go"), `var Notifications = databasenotifications.New("notifications")`)
 	migrations, err := filepath.Glob(filepath.Join(base, "database/migrations/*_create_notifications_table.go"))
@@ -210,10 +210,9 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		AssertErrorOutputContains("Run: createCollaborationDraftsTable}").
 		AssertErrorOutputContains("Run: createImportedRowsTable}").
 		AssertErrorOutputContains("_create_workflow_tables\", Run: workflow.CreateTables}` to `All`").
-		AssertErrorOutputContains("`Packages: []laravel.Package{renderer.New(), admin.Discussions, admin.Panel()}`")
+		AssertErrorOutputContains("List it with `admin.Panel()` in Packages in `bootstrap/app.go`")
 	assertHolds(t, read(t, base, "admin/panel.go"),
 		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
-		"after renderer.New() and\n// Discussions.",
 	)
 	assertHolds(t, read(t, base, "admin/saved_views.go"), `var SavedViews = savedviews.New("saved_views")`)
 	assertHolds(t, read(t, base, "admin/activity_log.go"), `"app/models"`, `var ActivityLog = activitylog.New[models.User]("activity_log")`)

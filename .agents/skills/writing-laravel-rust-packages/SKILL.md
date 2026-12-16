@@ -51,13 +51,15 @@ Database code splits by what it depends on:
 `panel/provider.rs` implements the provider. In short:
 
 ```rust
+fn providers(&self, providers: &mut Providers) {
+    providers.add(SharedServiceProvider);                                    // what the panels share, once
+    self.plugins_providers(providers);                                       // each plugin's `providers`
+}
+
 fn register(&self, app: &mut Registrar) {
+    app.builder::<PluginProviders>().add(self);                              // which the boot check compares
     let mut panel = self.with_plugins(Some(app.config()));                   // each plugin with its config section
-    PluginInstalls::services(&mut panel, app);                               // each plugin's `services`
-    app.discover(env!("CARGO_CRATE_NAME"));                                  // the #[command] and #[listener] functions
-    app.views().namespace("halogen", laravel::embed!("resources/views"));    // the view "halogen::app"
     app.instance(panel.clone());                                             // handlers take Inject<Panel<U, P>>
-    app.instance(Panels::default());                                         // every booted panel
     // … the renderer, the notifications' store, the broadcasts' and the activity log's listeners
     if panel.check().is_err() {
         return;                                                              // `boot` reports it; its routes could collide
@@ -67,13 +69,16 @@ fn register(&self, app: &mut Registrar) {
 }
 ```
 
+- **What registers once.** Laravel registers a child provider of one type once, whichever parent adds it.
+  - `SharedServiceProvider` holds what the panels share: Halogen's config, its `#[command]` and `#[listener]` functions, the view `halogen::app` and `Panels`. `HalogenServiceProvider<R>` adds it too.
+  - What several panels build up is an `app.builder::<T>()`, which belongs to the application: `PluginProviders`, and `RoutedFiles`, the bundles and public files that have a route. Never use a `static` for it, since a process can hold several applications, as a test binary does.
 - **Panels as types.**
   - `Panel::new(access)` is `Panel<U, Admin>`, whose ID is `admin`, and `.id::<Write>()` makes it `Panel<U, Write>`.
   - Every handler, middleware and route function is generic over the panel. A handler that a URL names serves one route alone, so each panel registers its own instantiations.
   - `Panel<U, P>` dereferences to `AnyPanel<U>`, which code that doesn't know `P` reads.
   - `.id` comes right after `Panel::new`. Pages, login pages, plugins and boot callbacks are bound to the panel they are added to, and the boot names what came before it.
 - **The registry.**
-  - `boot` mounts each panel into `Panels` (`panel/mounted.rs`), which refuses two panels of one user type with one ID, and two on one domain and path.
+  - `boot` mounts each panel into `Panels` (`panel/mounted.rs`), which refuses two panels of one user type with one ID, two on one domain and path, and two that keep their users' notifications in different models.
   - `panel::current::<U>()` finds the panel of the request, or of the request that queued the job, by the name in the hidden context. Without one it is the first panel of `U`. `halogen::is_panel::<W>()` compares that name with `W`'s.
   - `halogen:doctor`, `halogen:prune`, `halogen:openapi` and a discussion's delivery read `Panels`, so each panel's work runs under its own configuration.
 - **Discovery.** `app.discover` finds Halogen's `#[command]` and `#[listener]` functions alike (`events.md`, Discovering tagged listeners). The undo's listeners are `#[listener(at_dispatch)]`, so they hear a run's events inside its transaction (`action/undo.rs`).
@@ -82,8 +87,8 @@ fn register(&self, app: &mut Registrar) {
   - `page_with` and `custom_page_with` register a page with this panel's `PageOptions` (`page/options.rs`).
   - The first resource or page that names a cluster adds the cluster's page (`join_cluster`), so a cluster has no registration of its own.
 - **Plugins** (`plugin.rs`).
-  - `Plugin<U, P>` has a `Config` section, `config` (runs with the application's config files), `services` (container bindings), `register` (any of the panel's setters) and an async `boot`.
-  - A plugin that is added under a setting of the config files fails the boot, since its `config` and `services` never ran.
+  - `Plugin<U, P>` has a `Config` section, `providers` (the crate's own `ServiceProvider`, as any package's), `register` (any of the panel's setters) and an async `boot`.
+  - The providers are collected before any configuration, from a panel whose plugins registered with their sections' defaults. A plugin that another adds under a setting fails the boot unless its provider is added whatever the setting says (`PluginProviders::problems`).
   - `BootChecks::sets` (`boot.rs`) reports a plugin that sets a setting of one value which the host or another plugin set.
 - **The boot check** is `AnyPanel::check_with` (`boot.rs`). It joins the problems that the builders recorded with those of each concern's `problems` function and reports them all at once. `register` runs it without a configuration, `boot` with the final one, which locates the files disks and the public files. Add a check to its concern's `problems`.
 - **After the check**, each plugin's `boot` runs, then the host's `Panel::on_boot` callbacks. An error from either stops the startup.
@@ -129,6 +134,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
 | `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
 | `SetLocale` | The panel, the locale, the formatting locale and the time zone, in the hidden context |
+| `RecordRememberedLogin` | Dispatches `LoggedIn` for a user whom a remember cookie brought back. Outside Inertia and the CSRF check, which may answer the one request that tells |
 | `HandleAppearance` | The first page's light or dark class, from the cookies |
 | `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
 | `RenderMaintenance` | A held request's `503` page, inside Inertia and before the CSRF check |
@@ -281,8 +287,11 @@ The login and the password reset are typed pages (`auth/pages.rs`), and so is th
 - **Types.** `Login`, `RequestPasswordReset` and `ResetPassword` each have a `Data: Input`, a `form` built from the panel's fields, and an `authenticate` that checks the request first. `PanelLogin<U>` and its siblings are the panel's own. `without_login()` leaves the login to the application.
 - **Routes.** The panel holds each kind's `AuthRoutes`, a `fn(&mut Router, &AuthSlugs)` generic over the page type, such as `routes::<Q, P>` in `http/handlers/auth.rs`. The slugs come from `Panel::login_route_slug` and its siblings.
 - **Validation** goes through `auth::validate`. A guest's form has no table, so a `unique` field names its column with `unique_in`.
-- **The login** counts each failure against the login from that address and against the address, whose attempts take turns under a lock. It checks the panel's access before it logs in, begins the multi-factor challenge when the user has a factor, and goes `Redirect::intended(dashboard::show::<U, P>, ())`.
-- **Throttling** answers with `throttled(..)`, an `InvalidInput` on the login field, so the page keeps its form.
+- **The login** counts each failure against the login from that address and against the address, whose attempts take turns under a lock. `auth::login_key` folds case and accents in every key made of a login, as Laravel's throttle does. The login checks the panel's access before it logs in, begins the multi-factor challenge when the user has a factor, and goes `Redirect::intended(dashboard::show::<U, P>, ())`.
+- **The reset** takes an email address whatever `LOGIN_FIELD` is, as Laravel's `Passwords` does. A user whom the panel denies ends the link's callback with an error, so that Laravel forgets the token and dispatches no `PasswordResetLinkSent`.
+- **Laravel's events** fire beside Halogen's, each once. The guard dispatches those of its own calls, and `auth::Attempt` and the sign-up the rest: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`.
+- **A check that can be wrong** counts before it runs, with `rate_limit::attempt`, or takes turns under a `cache::lock` when only a wrong answer counts. A check, then a hit, lets requests sent at once outrun the limit.
+- **Throttling** answers with `throttled(..)`, an `InvalidInput` on the login's or the email's field, so the page keeps its form.
 - **Equal answers.** The login and the reset wait out `Panel::timebox`, and a reset link that failed to queue is reported and answered as sent, so the reply never tells who has an account.
 - **A guest without a login page** goes to `laravel::auth::Authenticate`, which sends them to the application's. That page isn't Inertia's, so an Inertia `GET` gets `inertia::location` first.
 

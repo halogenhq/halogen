@@ -43,7 +43,7 @@ func TestCatalogBeforeRoles(t *testing.T) {
 	})
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, categories)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	client.ActingAs(&staff).Get("/admin/products/create").AssertOK()
