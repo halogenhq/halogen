@@ -27,6 +27,13 @@ import (
 	"redirects"
 )
 
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // Panel returns the admin panel at /admin, which every staff member enters,
 // named after the application, APP_NAME. Each title's pages are under its
 // slug, as /admin/forge, and a staff member opens the titles they work for
@@ -52,7 +59,7 @@ func Panel() *halogen.Panel[models.User] {
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
-	meetups.RecordSubNavigation(halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agenda))
+	meetups.RecordSubNavigation(panels.NewSubNavigation[models.Meetup]().View().Edit().Resource(agenda))
 
 	renderer := react.New()
 
@@ -150,7 +157,7 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
-		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
 			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() })).
 		CustomPages(Calendar(posts, meetups)).
@@ -179,7 +186,7 @@ func avatar(u *models.User) *string {
 }
 
 // In the sidebar's order.
-func newsroom(posts *halogen.Resource[models.Post, models.User], comments *halogen.Resource[models.Comment, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.PanelResource[models.User] {
+func newsroom(posts *Resource[models.Post], comments *Resource[models.Comment], meetups *Resource[models.Meetup], agenda *Resource[models.AgendaItem]) []halogen.PanelResource[models.User] {
 	return []halogen.PanelResource[models.User]{
 		posts,
 		comments,

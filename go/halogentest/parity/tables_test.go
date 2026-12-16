@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -187,7 +186,7 @@ func tablePagination(t testing.TB) []halogentest.Parts {
 	return []halogentest.Parts{
 		{Resource: new(listOf(t, func(p *post) *table.Table { return titled(p).ExtremePaginationLinks() }))},
 		{Resource: new(listOf(t, func(p *post) *table.Table { return titled(p).Paginated(10, 25).AllPaginationPageOption() }))},
-		{Resource: new(actionsOf(t, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+		{Resource: new(actionsOf(t, func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions().ToolbarActions(action.NewBulkAction(PublishSelected{}))
 		}))},
 	}
@@ -196,7 +195,7 @@ func tablePagination(t testing.TB) []halogentest.Parts {
 func tables(t testing.TB) []halogentest.Parts {
 	titled := func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }
 	transfers := halogentest.Parts{Resource: new(listOf(t, titled))}
-	resource := halogen.NewResource[post, staff]().
+	resource := panels.NewResource[post]().
 		Policy(allowAll[post]()).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title), form.NewTextInput(&p.Excerpt)) }).
 		Table(titled).

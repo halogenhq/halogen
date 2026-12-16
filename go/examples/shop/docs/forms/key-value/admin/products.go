@@ -15,7 +15,7 @@ import (
 // Products is the catalog, whose form ends in the specifications table of a
 // product's store page.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -57,3 +57,5 @@ func FixedSpecificationsForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/key-value/3
+
+var panels = halogen.For[models.User]()

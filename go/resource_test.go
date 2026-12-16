@@ -35,7 +35,7 @@ type entry struct {
 
 func entries(t *testing.T, policy halogen.Policy[entry, user]) *halogen.Resource[entry, user] {
 	t.Helper()
-	resource := halogen.NewResource[entry, user]().
+	resource := panels.NewResource[entry]().
 		Policy(policy).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) })
 	if err := hooks(resource).Boot(); err != nil {
@@ -102,7 +102,7 @@ type draft struct {
 
 func drafts(t *testing.T) *halogen.Resource[draft, user] {
 	t.Helper()
-	resource := halogen.NewResource[draft, user]().
+	resource := panels.NewResource[draft]().
 		Policy(open[draft]()).
 		Table(func(d *draft) *table.Table {
 			return table.New(table.NewTextColumn(&d.Title).Sortable()).
@@ -177,7 +177,7 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 func TestAResourceRefusesAPolicyThatLeavesOutAnAbility(t *testing.T) {
 	policy := open[entry]()
 	policy.Create, policy.Delete = nil, nil
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(policy).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) })).Boot()
 	if err == nil || !strings.Contains(err.Error(), "its policy leaves out Create and Delete") {
@@ -212,7 +212,7 @@ func (sweep) Handle(context.Context, *user, struct{}) (*action.Result, error) {
 
 func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 	p := action.NewKeyBinding(action.KeyP)
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordActions(action.NewRecordAction(archive{p})).
@@ -235,7 +235,7 @@ func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 }
 
 func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyX)})).
@@ -252,7 +252,7 @@ func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
 
 func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel(t *testing.T) {
 	outside := ""
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
@@ -269,7 +269,7 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 }
 
 func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t *testing.T) {
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Simple().
 		Version(func(e *entry) *int64 { return &e.ID }).
@@ -289,7 +289,7 @@ func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t
 }
 
 func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) })).Boot()
 	if want := "its table's title column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
@@ -325,7 +325,7 @@ func TestACellRunsTheActionByTheNameItsDefinitionGives(t *testing.T) {
 
 func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *testing.T) {
 	ledger := func(delay time.Duration) *halogen.Resource[entry, user] {
-		return halogen.NewResource[entry, user]().
+		return panels.NewResource[entry]().
 			Policy(open[entry]()).
 			Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
 			Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
@@ -350,7 +350,7 @@ func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *t
 }
 
 func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
-	resource := halogen.NewResource[entry, user]().
+	resource := panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
@@ -389,7 +389,7 @@ func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 	ledger := i18n.NewCatalog("ledger", "entry").
 		Messages("en", []byte(`{"entry": "Entry"}`)).
 		Messages("vi", []byte(`{"entry": "Bút toán"}`))
-	resource := halogen.NewResource[entry, user]().
+	resource := panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table {
 			return table.New(table.NewTextColumn(&e.Title).Label(ledger.Label("entry")))

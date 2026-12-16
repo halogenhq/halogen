@@ -19,7 +19,7 @@ import (
 
 // Orders lists the orders, with a tab of the late ones.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -52,3 +52,5 @@ func late(query *model.Builder[models.Order], _ *models.User) *model.Builder[mod
 }
 
 //#endregion tables/tabs/3
+
+var panels = halogen.For[models.User]()

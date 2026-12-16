@@ -82,7 +82,7 @@ func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
 // Item is an item of the sidebar: a link beside the resources' and pages'
 // items, or the item of a resource or a page of the panel with settings of
 // its own, such as another group or a parent.
-type Item[U any] struct {
+type Item struct {
 	bound bind.NavigationItem
 }
 
@@ -90,9 +90,9 @@ type Item[U any] struct {
 // URLFunc sets where: words, or a catalog's label, which reads in the
 // request's locale:
 //
-//	navigation.NewItem[models.User](portal.Label(PortalMeetups))
-func NewItem[U any, T i18n.Words](label T) *Item[U] {
-	item := &Item[U]{}
+//	navigation.NewItem(portal.Label(PortalMeetups))
+func NewItem[T i18n.Words](label T) *Item {
+	item := &Item{}
 	item.bound.Label, item.bound.CatalogLabel = i18n.WordsOf(label)
 
 	return item
@@ -104,16 +104,16 @@ func NewItem[U any, T i18n.Words](label T) *Item[U] {
 // users whom its policy's ViewAny allows. It shows in place of the item that
 // the panel adds for the resource, even one that WithoutNavigation leaves
 // out.
-func NewResourceItem[U any](resource any) *Item[U] {
-	return &Item[U]{bound: bind.NavigationItem{Target: resource}}
+func NewResourceItem(resource any) *Item {
+	return &Item{bound: bind.NavigationItem{Target: resource}}
 }
 
 // NewPageItem returns the item of page, a schema page, a custom page or a
 // dashboard that the panel registers: with its navigation label, icon, group
 // and sort unless the item sets its own, and shown only to the users who may
 // open it. A page that WithoutNavigation leaves out has no item to show.
-func NewPageItem[U any](page any) *Item[U] {
-	return &Item[U]{bound: bind.NavigationItem{Target: page}}
+func NewPageItem(page any) *Item {
+	return &Item{bound: bind.NavigationItem{Target: page}}
 }
 
 // NewClusterItem returns the item of cluster, a *halogen.Cluster that the
@@ -121,12 +121,12 @@ func NewPageItem[U any](page any) *Item[U] {
 // user may open: with the cluster's navigation label, icon, group and sort
 // unless the item sets its own, and shown only to the users who may open one
 // of its members.
-func NewClusterItem[U any](cluster any) *Item[U] {
-	return &Item[U]{bound: bind.NavigationItem{Target: cluster}}
+func NewClusterItem(cluster any) *Item {
+	return &Item{bound: bind.NavigationItem{Target: cluster}}
 }
 
 // URL sets where the item leads, such as another site.
-func (i *Item[U]) URL(url string) *Item[U] {
+func (i *Item) URL(url string) *Item {
 	i.bound.URL = url
 
 	return i
@@ -139,21 +139,22 @@ func (i *Item[U]) URL(url string) *Item[U] {
 //	item.URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 //		return posts.CreateURL(ctx)
 //	})
-func (i *Item[U]) URLFunc(url func(ctx context.Context, user *U) (string, error)) *Item[U] {
+func (i *Item) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *Item {
+	i.bound.Users.Add[U]()
 	i.bound.URLFunc = func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }
 
 	return i
 }
 
 // Icon sets the icon beside the item's label.
-func (i *Item[U]) Icon(icon schema.Icon) *Item[U] {
+func (i *Item) Icon(icon schema.Icon) *Item {
 	i.bound.Icon = icon
 
 	return i
 }
 
 // ActiveIcon sets the icon that the item shows while its page is open.
-func (i *Item[U]) ActiveIcon(icon schema.Icon) *Item[U] {
+func (i *Item) ActiveIcon(icon schema.Icon) *Item {
 	i.bound.ActiveIcon = icon
 
 	return i
@@ -161,7 +162,7 @@ func (i *Item[U]) ActiveIcon(icon schema.Icon) *Item[U] {
 
 // Group puts the item in the group labeled label: words, or a catalog's
 // label, matched by its key.
-func (i *Item[U]) Group[T i18n.Words](label T) *Item[U] {
+func (i *Item) Group[T i18n.Words](label T) *Item {
 	i.bound.Group = i18n.LabelOf(label)
 
 	return i
@@ -173,7 +174,7 @@ func (i *Item[U]) Group[T i18n.Words](label T) *Item[U] {
 // whose children always show. Both items are in the same group, and a child
 // has no children of its own. A user who doesn't see the parent sees the
 // item in its place.
-func (i *Item[U]) ParentItem(parent any) *Item[U] {
+func (i *Item) ParentItem(parent any) *Item {
 	i.bound.Parent = parent
 
 	return i
@@ -181,21 +182,22 @@ func (i *Item[U]) ParentItem(parent any) *Item[U] {
 
 // Sort places the item among its group's: the items with a sort come
 // first, lowest first.
-func (i *Item[U]) Sort(sort int) *Item[U] {
+func (i *Item) Sort(sort int) *Item {
 	i.bound.Sort = new(int64(sort))
 
 	return i
 }
 
 // OpenURLInNewTab opens the item's URL in a new tab.
-func (i *Item[U]) OpenURLInNewTab() *Item[U] {
+func (i *Item) OpenURLInNewTab() *Item {
 	i.bound.NewTab = true
 
 	return i
 }
 
 // VisibleFor shows the item to the users whom the ability allows.
-func (i *Item[U]) VisibleFor(ability func() auth.Ability[U]) *Item[U] {
+func (i *Item) VisibleFor[U any](ability func() auth.Ability[U]) *Item {
+	i.bound.Users.Add[U]()
 	i.bound.Visible = users.CheckOf(ability)
 
 	return i
@@ -204,21 +206,22 @@ func (i *Item[U]) VisibleFor(ability func() auth.Ability[U]) *Item[U] {
 // BadgeFunc shows the badge that badge returns for the user beside the
 // item's label, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
-func (i *Item[U]) BadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Item[U] {
+func (i *Item) BadgeFunc[U any](badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Item {
+	i.bound.Users.Add[U]()
 	i.bound.Badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
 
 	return i
 }
 
 // BindItem returns the item as the panel reads it.
-func (i *Item[U]) BindItem() *bind.NavigationItem {
+func (i *Item) BindItem() *bind.NavigationItem {
 	return &i.bound
 }
 
 // Builder is the navigation that a panel's NavigationFunc builds for a
 // user: the items without a group, then the groups, each with its items, in
 // the order that the builder adds them.
-type Builder[U any] struct {
+type Builder struct {
 	groups []*Group
 	items  []grouped
 }
@@ -229,13 +232,13 @@ type grouped struct {
 }
 
 // NewBuilder returns a navigation without items.
-func NewBuilder[U any]() *Builder[U] {
-	return &Builder[U]{}
+func NewBuilder() *Builder {
+	return &Builder{}
 }
 
 // Items adds items without a group, which lead the navigation. An item's own
 // Group is set aside.
-func (b *Builder[U]) Items(items ...*Item[U]) *Builder[U] {
+func (b *Builder) Items(items ...*Item) *Builder {
 	for _, item := range items {
 		b.items = append(b.items, grouped{item: item.BindItem()})
 	}
@@ -247,7 +250,7 @@ func (b *Builder[U]) Items(items ...*Item[U]) *Builder[U] {
 // place of their own Group. A group added twice keeps its first place and
 // settings, takes from the second those that the first leaves unset, and
 // takes the items of both.
-func (b *Builder[U]) Group(group *Group, items ...*Item[U]) *Builder[U] {
+func (b *Builder) Group(group *Group, items ...*Item) *Builder {
 	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label.Equal(group.label) })
 	if index < 0 {
 		// A copy, since a host may add one group to the builders of many
@@ -267,13 +270,13 @@ func (b *Builder[U]) Group(group *Group, items ...*Item[U]) *Builder[U] {
 }
 
 // Groups returns the groups that the builder adds, in their order.
-func (b *Builder[U]) Groups() []*Group {
+func (b *Builder) Groups() []*Group {
 	return b.groups
 }
 
 // BindItems returns each item with the label of its group, whose key is empty
 // for none, in the order that the builder adds them.
-func (b *Builder[U]) BindItems() iter.Seq2[i18n.Label, *bind.NavigationItem] {
+func (b *Builder) BindItems() iter.Seq2[i18n.Label, *bind.NavigationItem] {
 	return func(yield func(i18n.Label, *bind.NavigationItem) bool) {
 		for _, entry := range b.items {
 			if !yield(entry.group, entry.item) {
@@ -285,7 +288,7 @@ func (b *Builder[U]) BindItems() iter.Seq2[i18n.Label, *bind.NavigationItem] {
 
 // MenuItem is an item of the user menu: a link, or an action that runs
 // for the user.
-type MenuItem[U any] struct {
+type MenuItem struct {
 	bound bind.MenuItem
 }
 
@@ -297,8 +300,8 @@ type MenuAction interface {
 
 // NewMenuItem returns the user menu's link labeled label, words or a
 // catalog's label, which leads nowhere until URL or URLFunc sets where.
-func NewMenuItem[U any, T i18n.Words](label T) *MenuItem[U] {
-	item := &MenuItem[U]{}
+func NewMenuItem[T i18n.Words](label T) *MenuItem {
+	item := &MenuItem{}
 	item.bound.Label, item.bound.CatalogLabel = i18n.WordsOf(label)
 
 	return item
@@ -309,13 +312,13 @@ func NewMenuItem[U any, T i18n.Words](label T) *MenuItem[U] {
 // it, and its Authorize, beside the item's VisibleFor, decides who sees
 // it:
 //
-//	navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{}))
-func NewActionMenuItem[U any](action MenuAction) *MenuItem[U] {
-	return &MenuItem[U]{bound: bind.MenuItem{Action: action}}
+//	navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{}))
+func NewActionMenuItem(action MenuAction) *MenuItem {
+	return &MenuItem{bound: bind.MenuItem{Action: action}}
 }
 
 // URL sets where the link leads.
-func (m *MenuItem[U]) URL(url string) *MenuItem[U] {
+func (m *MenuItem) URL(url string) *MenuItem {
 	m.bound.URL = url
 
 	return m
@@ -323,41 +326,43 @@ func (m *MenuItem[U]) URL(url string) *MenuItem[U] {
 
 // URLFunc sets where the link leads for the user, as an item's URLFunc
 // does.
-func (m *MenuItem[U]) URLFunc(url func(ctx context.Context, user *U) (string, error)) *MenuItem[U] {
+func (m *MenuItem) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *MenuItem {
+	m.bound.Users.Add[U]()
 	m.bound.URLFunc = func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }
 
 	return m
 }
 
 // Icon sets the icon beside the item's label, in place of its action's.
-func (m *MenuItem[U]) Icon(icon schema.Icon) *MenuItem[U] {
+func (m *MenuItem) Icon(icon schema.Icon) *MenuItem {
 	m.bound.Icon = icon
 
 	return m
 }
 
 // Color sets the item's color, in place of its action's.
-func (m *MenuItem[U]) Color(color schema.Color) *MenuItem[U] {
+func (m *MenuItem) Color(color schema.Color) *MenuItem {
 	m.bound.Color = color
 
 	return m
 }
 
 // OpenURLInNewTab opens the link in a new tab.
-func (m *MenuItem[U]) OpenURLInNewTab() *MenuItem[U] {
+func (m *MenuItem) OpenURLInNewTab() *MenuItem {
 	m.bound.NewTab = true
 
 	return m
 }
 
 // VisibleFor shows the item to the users whom the ability allows.
-func (m *MenuItem[U]) VisibleFor(ability func() auth.Ability[U]) *MenuItem[U] {
+func (m *MenuItem) VisibleFor[U any](ability func() auth.Ability[U]) *MenuItem {
+	m.bound.Users.Add[U]()
 	m.bound.Visible = users.CheckOf(ability)
 
 	return m
 }
 
 // BindMenuItem returns the item as the panel reads it.
-func (m *MenuItem[U]) BindMenuItem() *bind.MenuItem {
+func (m *MenuItem) BindMenuItem() *bind.MenuItem {
 	return &m.bound
 }

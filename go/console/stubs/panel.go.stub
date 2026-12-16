@@ -13,6 +13,15 @@ import (
 	"{{.Module}}/models"
 )
 
+// The panel's users are models.User: panels builds what it shows, and the
+// aliases name the types.
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // Panel returns the {{.Title}} panel at /{{.ID}}, which {{.RendererName}} draws.
 // List it in Packages in bootstrap/app.go.
 func Panel() *halogen.Panel[models.User] {

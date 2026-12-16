@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -25,12 +24,12 @@ const meetupZone = "Asia/Ho_Chi_Minh"
 
 // Meetups is the magazine's talks, workshops and socials, at a venue or
 // online, which every title shares and the community team runs.
-func Meetups() *halogen.Resource[models.Meetup, models.User] {
-	return halogen.NewResource[models.Meetup, models.User]().
+func Meetups() *Resource[models.Meetup] {
+	return panels.NewResource[models.Meetup]().
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Meetup) []any { return []any{&p.Title} }).ModifyGlobalSearchQueryFunc(searchMeetups).GlobalSearchResultDetailsFunc(searchMeetupDetails).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
-		Policy(halogen.Policy[models.Meetup, models.User]{
+		Policy(Policy[models.Meetup]{
 			ViewAny: policies.ViewAnyMeetups,
 			Create:  policies.CreateMeetup,
 			Update:  policies.UpdateMeetup,

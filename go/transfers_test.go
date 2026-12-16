@@ -125,7 +125,7 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readers := NewResource[reader, storyUser]().Import(func(r *reader) *imports.Importer {
+	readers := For[storyUser]().NewResource[reader]().Import(func(r *reader) *imports.Importer {
 		return imports.New(imports.NewColumn(&r.Name), imports.NewColumn(&r.Email))
 	})
 	if problems := readers.engine.bootTransfers(probe, bound); len(problems) > 0 {
@@ -153,7 +153,7 @@ func TestAFailedRowTellsTheUserWhatItsErrorsAuthorWroteForThem(t *testing.T) {
 			t.Fatal(problems)
 		}
 		req := submit(http.MethodPost, "{}").WithContext(client.Context())
-		resource := NewResource[story, storyUser]().engine
+		resource := For[storyUser]().NewResource[story]().engine
 		if reason, ok := resource.rowReason(req, panel.engine, soldOut); !ok || reason != "Sold out" {
 			t.Errorf("with APP_DEBUG=%s, a conflict's row tells %q", debug, reason)
 		}

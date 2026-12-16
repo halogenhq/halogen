@@ -2,7 +2,6 @@ package admin
 
 //#region tutorial/products/10
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -12,10 +11,10 @@ import (
 )
 
 // Categories edits the catalog tree in modals.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
 		Simple().
-		Policy(halogen.Policy[models.Category, models.User]{
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,

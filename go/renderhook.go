@@ -23,7 +23,7 @@ import (
 // its places, such as the end of the sidebar, from the asset module that
 // registers it under its name:
 //
-//	panel.RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "forge-deadlines").
+//	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookSidebarNavEnd, "forge-deadlines").
 //		PropsFunc(deadlines).
 //		VisibleFor(policies.ViewAnyPosts))
 type RenderHook[U auth.Authenticatable] struct {
@@ -52,7 +52,7 @@ type HookPage struct {
 
 // NewRenderHook returns the render hook that renders component, the name
 // that the asset module registers it under, in hook.
-func NewRenderHook[U auth.Authenticatable](hook schema.RenderHook, component string) *RenderHook[U] {
+func (Typed[U]) NewRenderHook(hook schema.RenderHook, component string) *RenderHook[U] {
 	return &RenderHook[U]{&renderHook{item: schema.RenderHookComponent{Hook: hook, Component: component, Props: jsontext.Value("null")}}}
 }
 

@@ -20,7 +20,7 @@ type {{.Name}} struct {
 // shows to {{.Name}} and the form, and read it in the mount. List it with
 // `.Pages({{.Page}}())` on the panel.
 func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
-	return halogen.NewPage[{{.Name}}, models.User]("{{.Title}}", viewPanel).
+	return halogen.NewPage[{{.Name}}]("{{.Title}}", viewPanel).
 		Form(func(p *{{.Name}}) *form.Form {
 			return form.New(entries.NewTextEntry(&p.Title))
 		}).

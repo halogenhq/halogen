@@ -5,7 +5,6 @@ package admin
 
 //#region forms/drafts-and-autosave/1
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
@@ -15,9 +14,9 @@ import (
 
 // Categories is the catalog's categories, whose short form keeps its
 // buttons below its fields.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
-		Policy(halogen.Policy[models.Category, models.User]{
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,

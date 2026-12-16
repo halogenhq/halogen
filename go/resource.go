@@ -84,7 +84,7 @@ type Policy[M any, U auth.Authenticatable] struct {
 // Go infers neither type parameter from the resource's setters, so a
 // resource names both:
 //
-//	halogen.NewResource[models.Product, models.User]()
+//	panels.NewResource[models.Product]()
 type Resource[M any, U auth.Authenticatable] struct {
 	engine *resource
 }
@@ -196,7 +196,7 @@ type columnRules struct {
 type rulesFunc func(ctx context.Context, record any) ([]validation.Rule, error)
 
 // NewResource returns the resource of the model M for the users of type U.
-func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
+func (Typed[U]) NewResource[M any]() *Resource[M, U] {
 	return &Resource[M, U]{&resource{
 		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())),
 	}}

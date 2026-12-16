@@ -15,7 +15,7 @@ import (
 // ReportsDashboard is the shop's results over the days and the category
 // that its filters choose.
 func ReportsDashboard() *halogen.Dashboard[models.User, widgets.ReportFilters] {
-	return halogen.NewDashboard[models.User, widgets.ReportFilters]("reports").
+	return panels.NewDashboard[widgets.ReportFilters]("reports").
 		Title("Reports").
 		Filters(func(f *widgets.ReportFilters) *form.Form {
 			return form.New(
@@ -33,3 +33,5 @@ func ReportsDashboard() *halogen.Dashboard[models.User, widgets.ReportFilters] {
 }
 
 //#endregion widgets/dashboards/5
+
+var panels = halogen.For[models.User]()

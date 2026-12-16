@@ -21,7 +21,7 @@ func TestAGrantHookAnswersBeforeThePolicy(t *testing.T) {
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	none := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return auth.Deny("No.") } }
 	each := func(*post) auth.Ability[staffer] { return all() }
-	posts := halogen.NewResource[post, staffer]().
+	posts := halogen.For[staffer]().NewResource[post]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: none, Update: each, Delete: each}).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })

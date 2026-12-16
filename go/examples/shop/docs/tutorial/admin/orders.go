@@ -2,7 +2,6 @@ package admin
 
 //#region tutorial/orders/7
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -12,9 +11,9 @@ import (
 )
 
 // OrderList lists orders by status and edits their shipping details.
-func OrderList() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func OrderList() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,

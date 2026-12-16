@@ -17,7 +17,7 @@ import (
 // Products is the catalog, whose form fills a product's slug from its name
 // until the user edits the slug.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -40,3 +40,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion forms/transforming-values/1
+
+var panels = halogen.For[models.User]()

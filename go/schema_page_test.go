@@ -25,12 +25,12 @@ type preferences struct {
 }
 
 func TestAPageTakesNoSlugOfAResourceOrOfThePanelsOwn(t *testing.T) {
-	tags := halogen.NewResource[tag, user]().
+	tags := panels.NewResource[tag]().
 		Policy(open[tag]()).
 		Slug("tags").
 		Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	page := func(title string) *halogen.Page[preferences, user] {
-		return halogen.NewPage[preferences, user](title, everyone).
+		return halogen.NewPage[preferences](title, everyone).
 			Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	}
 
@@ -48,7 +48,7 @@ func TestAPageTakesNoSlugOfAResourceOrOfThePanelsOwn(t *testing.T) {
 func TestAPageNeedsATitleAndAnAbility(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
-		Pages(halogen.NewPage[preferences, user]("", everyone), halogen.NewPage[preferences, user]("Preferences", nil)))
+		Pages(halogen.NewPage[preferences]("", everyone), halogen.NewPage[preferences, user]("Preferences", nil)))
 	if !strings.Contains(message, "a schema page has no title") || !strings.Contains(message, "the preferences page has no access ability") {
 		t.Errorf("the boot fails with %s", message)
 	}
@@ -102,7 +102,7 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	page := halogen.NewPage[greeting, staffer]("Greetings", everyone).
+	page := halogen.NewPage[greeting]("Greetings", everyone).
 		Form(func(p *greeting) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).AfterStateUpdated(greet(p)),
@@ -198,7 +198,7 @@ func TestAFormActionOfThePagesFormRunsOnItsState(t *testing.T) {
 }
 
 func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
-	page := halogen.NewPage[greeting, staffer]("Greetings", func() auth.Ability[staffer] {
+	page := halogen.NewPage[greeting]("Greetings", func() auth.Ability[staffer] {
 		return func(context.Context, *staffer) error { return nil }
 	}).Form(func(p *greeting) *form.Form {
 		return form.New(
@@ -230,7 +230,7 @@ type overview struct {
 
 func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	page := halogen.NewPage[overview, staffer]("Overview", func() auth.Ability[staffer] {
+	page := halogen.NewPage[overview]("Overview", func() auth.Ability[staffer] {
 		return func(context.Context, *staffer) error { return nil }
 	}).
 		Form(func(o *overview) *form.Form {

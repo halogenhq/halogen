@@ -25,12 +25,12 @@ func (shipments) Content(context.Context, *widgets.Context[user, struct{}]) (*wi
 }
 
 func TestTheBootRefusesTheManagersAndWidgetsComponentsThatNoModuleLists(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Form(func(b *book) *form.Form { return form.New(form.NewCustomField(&b.Title, "SpineLabel")) }).
 		Table(func(b *book) *table.Table { return table.New(table.NewCustomColumn(&b.Title, "SpineColumn")) })
 	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).
 		Resources(shelves(bookshelf).HeaderWidgets(widgets.New(shipments{})), books()).
-		Dashboards(halogen.NewDashboard[user, struct{}]("reports").Widgets(widgets.New(shipments{})))
+		Dashboards(panels.NewDashboard[struct{}]("reports").Widgets(widgets.New(shipments{})))
 
 	message := panel.Check().Error()
 	for _, want := range []string{

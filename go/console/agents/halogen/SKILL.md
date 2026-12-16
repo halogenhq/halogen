@@ -61,7 +61,7 @@ Models, migrations, queues, mail and the framework's other topics belong to the 
 
 - **A column is a pointer to the model's field,** `form.NewTextInput(&p.Name)`, never a string, inside the function that the builder takes: `Form(func(p *models.Product) *form.Form { .. })`. The panel resolves it when the application starts.
 - **Constructors are `NewX` in their area's package:** `form`, `table`, `entries`, `action`, `widgets`, `export` and `imports`. Setters return the same builder, so a chain changes the value that it starts from.
-- **A resource is a value,** `halogen.NewResource[models.Product, models.User]()`, from a function of the panel's package. List it with the panel's `Resources`.
+- **A resource is a value,** `panels.NewResource[models.Product]()`, from a function of the panel's package. List it with the panel's `Resources`.
 - **A policy is required:** `halogen.Policy` holds functions for `ViewAny`, `Create`, `Update` and `Delete`, and optionally `View`. Deny there. Hiding a field or an action from the page isn't a permission.
 - **An action is a type** whose methods say what it does: `Definition`, `Authorize` and `Handle`. Place it with `RecordActions(action.NewRecordAction(MarkAsShipped{}))`.
 - **A wrong declaration stops the start.** Each builder records its problems, and the panel lists them together with the fix for each.

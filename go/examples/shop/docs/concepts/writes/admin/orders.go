@@ -21,7 +21,7 @@ import (
 // Orders keeps an order that left the warehouse on the books: the user
 // cancels it instead.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -44,3 +44,5 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion concepts/writes/1
+
+var panels = halogen.For[models.User]()

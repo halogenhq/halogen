@@ -52,7 +52,7 @@ func (*CatalogLinks) Install(app *laravel.Registrar) error {
 }
 
 func (c *CatalogLinks) Register(panel *halogen.Panel[models.User]) {
-	storefront := navigation.NewItem[models.User]("Storefront").
+	storefront := navigation.NewItem("Storefront").
 		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 			return laravel.ServicesOf[*Storefront](ctx).URL, nil
 		}).

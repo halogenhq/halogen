@@ -39,7 +39,7 @@ import (
 // profile: a form over the data D, which MountFunc fills and SubmitFunc
 // takes, under an ability of the users of type U.
 //
-//	halogen.NewPage[forms.Settings, models.User]("Settings", policies.ViewSettings).
+//	halogen.NewPage[forms.Settings]("Settings", policies.ViewSettings).
 //		Form(func(s *forms.Settings) *form.Form {
 //			return form.New(form.NewTextInput(&s.SiteName).Required())
 //		}).

@@ -26,7 +26,7 @@ type StoreSettings struct {
 // SettingsPage is the store's settings, which the whole team reads and an
 // admin changes.
 func SettingsPage() *halogen.Page[StoreSettings, models.User] {
-	return halogen.NewPage[StoreSettings, models.User]("Settings", policies.ViewPanel).
+	return halogen.NewPage[StoreSettings]("Settings", policies.ViewPanel).
 		NavigationIcon(schema.IconSettings).
 		Form(func(s *StoreSettings) *form.Form {
 			return form.New(

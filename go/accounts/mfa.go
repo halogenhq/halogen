@@ -18,22 +18,23 @@ import (
 // MultiFactorAuthentication offers app and email codes, and the host's and
 // the plugins' own providers, to a panel's users, which
 // halogen.Panel.MultiFactorAuthentication turns on.
-type MultiFactorAuthentication[U auth.Authenticatable] struct {
+type MultiFactorAuthentication struct {
 	app       *AppAuthentication
 	email     *EmailAuthentication
-	providers []MultiFactorAuthenticationProvider[U]
+	providers []accountsession.Provider
 	order     []string
-	required  func(*U) bool
+	required  func(user auth.Authenticatable) bool
+	users     users.Taken
 }
 
 // NewMultiFactorAuthentication returns a second step for users who enable a
 // provider.
-func NewMultiFactorAuthentication[U auth.Authenticatable]() *MultiFactorAuthentication[U] {
-	return &MultiFactorAuthentication[U]{}
+func NewMultiFactorAuthentication() *MultiFactorAuthentication {
+	return &MultiFactorAuthentication{}
 }
 
 // App offers codes from an authenticator app.
-func (m *MultiFactorAuthentication[U]) App(app *AppAuthentication) *MultiFactorAuthentication[U] {
+func (m *MultiFactorAuthentication) App(app *AppAuthentication) *MultiFactorAuthentication {
 	m.order = append(m.order, "app")
 	m.app = app
 
@@ -41,7 +42,7 @@ func (m *MultiFactorAuthentication[U]) App(app *AppAuthentication) *MultiFactorA
 }
 
 // Email offers codes sent to the user's MailAddress.
-func (m *MultiFactorAuthentication[U]) Email(email *EmailAuthentication) *MultiFactorAuthentication[U] {
+func (m *MultiFactorAuthentication) Email(email *EmailAuthentication) *MultiFactorAuthentication {
 	m.order = append(m.order, "email")
 	m.email = email
 
@@ -49,36 +50,34 @@ func (m *MultiFactorAuthentication[U]) Email(email *EmailAuthentication) *MultiF
 }
 
 // Required requires a second factor of every member.
-func (m *MultiFactorAuthentication[U]) Required() *MultiFactorAuthentication[U] {
-	return m.RequiredFor(func(*U) bool { return true })
+func (m *MultiFactorAuthentication) Required() *MultiFactorAuthentication {
+	m.required = func(auth.Authenticatable) bool { return true }
+
+	return m
 }
 
 // RequiredFor requires a second factor of the users whom required names.
-func (m *MultiFactorAuthentication[U]) RequiredFor(required func(user *U) bool) *MultiFactorAuthentication[U] {
-	m.required = required
+func (m *MultiFactorAuthentication) RequiredFor[U any](required func(user *U) bool) *MultiFactorAuthentication {
+	m.users.Add[U]()
+	m.required = func(user auth.Authenticatable) bool { return required(users.As[U](user)) }
 
 	return m
 }
 
 // Provider adds provider after the providers set before it, in the order
 // the challenge offers them.
-func (m *MultiFactorAuthentication[U]) Provider(provider MultiFactorAuthenticationProvider[U]) *MultiFactorAuthentication[U] {
+func (m *MultiFactorAuthentication) Provider[U auth.Authenticatable](provider MultiFactorAuthenticationProvider[U]) *MultiFactorAuthentication {
+	m.users.Add[U]()
 	m.order = append(m.order, provider.ID())
-	m.providers = append(m.providers, provider)
+	m.providers = append(m.providers, boundProvider[U]{provider})
 
 	return m
 }
 
 // BindMultiFactorAuthentication hands the panel the settings, which it
 // checks against the user's model when it boots.
-func (m *MultiFactorAuthentication[U]) BindMultiFactorAuthentication() accountsession.Factors {
-	factors := accountsession.Factors{Order: slices.Clone(m.order)}
-	for _, provider := range m.providers {
-		factors.Providers = append(factors.Providers, boundProvider[U]{provider})
-	}
-	if m.required != nil {
-		factors.Required = func(user auth.Authenticatable) bool { return m.required(users.As[U](user)) }
-	}
+func (m *MultiFactorAuthentication) BindMultiFactorAuthentication() accountsession.Factors {
+	factors := accountsession.Factors{Providers: slices.Clone(m.providers), Order: slices.Clone(m.order), Required: m.required, Users: m.users}
 	if m.app != nil {
 		factors.App = new(m.app.settings)
 	}

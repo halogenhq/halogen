@@ -44,7 +44,7 @@ func Panel() *halogen.Panel[models.User] {
 		).
 		PasswordReset().
 		Profile(ProfilePage()).
-		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).
 			Email(accounts.NewEmailAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
@@ -57,3 +57,10 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion panels/index/1
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

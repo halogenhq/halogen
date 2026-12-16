@@ -38,7 +38,7 @@ import (
 // at the panel's own path; any other is at its slug, with an item in the
 // sidebar:
 //
-//	halogen.NewDashboard[models.User, AudienceFilters]("audience").Title("Audience")
+//	panels.NewDashboard[AudienceFilters]("audience").Title("Audience")
 type Dashboard[U auth.Authenticatable, F any] struct {
 	engine *dashboard
 }
@@ -76,7 +76,7 @@ type dashboard struct {
 
 // NewDashboard returns the dashboard at slug, "" for the panel's home, of
 // two columns from the md container size.
-func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
+func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] {
 	return &Dashboard[U, F]{&dashboard{
 		user: reflect.TypeFor[U](), slug: slug, columns: grid.Columns(2),
 		filtersType: reflect.TypeFor[F](), newFilters: func() any { return new(F) },

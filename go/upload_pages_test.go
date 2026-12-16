@@ -58,8 +58,8 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 	allStaff := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	panel := halogen.NewPanel("admin", allStaff).Renderer(renderer).
 		CustomPages(halogen.NewCustomPage(noticeBoard{}).HeaderActions(action.NewPageAction(pinPoster{&board}))).
-		Pages(halogen.NewPage[preferences, staffer]("Bulletin", allStaff).HeaderActions(action.NewPageAction(pinPoster{&bulletin}))).
-		Dashboards(halogen.NewDashboard[staffer, struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home}))).
+		Pages(halogen.NewPage[preferences]("Bulletin", allStaff).HeaderActions(action.NewPageAction(pinPoster{&bulletin}))).
+		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home}))).
 		AssetModules(testModule(renderer).Pages("NoticeBoard"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local", "public"))
 	as := func(who staffer) *webtest.Client {

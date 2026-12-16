@@ -18,7 +18,7 @@ import (
 
 // Orders lets packers edit instructions on existing orders.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		WithoutCreatePage().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
@@ -154,3 +154,5 @@ func PhoneOrder(o *models.Order) *form.Form {
 }
 
 //#endregion forms/textarea/12
+
+var panels = halogen.For[models.User]()

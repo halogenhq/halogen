@@ -22,7 +22,7 @@ import (
 
 func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing.T) {
 	isPublic := true
-	venues := halogen.NewResource[models.Venue, models.User]().WithoutCreatePage().
+	venues := halogen.For[models.User]().NewResource[models.Venue]().WithoutCreatePage().
 		Policy(halogen.Policy[models.Venue, models.User]{
 			GuestViewAny: func() auth.GuestAbility[models.User] {
 				return func(_ context.Context, u *models.User) error { return auth.Allow(u == nil) }
@@ -35,7 +35,7 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 		Infolist(func(v *models.Venue) *entries.Infolist { return entries.New(entries.NewTextEntry(&v.Name)) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) })
 	renderer := halogentest.NewFixtureRenderer()
-	details := halogen.NewPage[models.User, models.User]("Contact", policies.ViewPanel).
+	details := halogen.NewPage[models.User]("Contact", policies.ViewPanel).
 		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Email).Disabled()) }).
 		MountFunc(func(ctx context.Context, u *models.User) (*models.User, error) {
 			if err := accounts.RequirePasswordConfirmation(ctx); err != nil {

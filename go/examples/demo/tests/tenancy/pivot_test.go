@@ -38,7 +38,7 @@ func anyoneOf(*models.User) auth.Ability[models.User] {
 // Its roster is owned through the staff's titles, and a host's own service
 // hires a writer and puts them on the title's staff itself.
 func rosterDesk() *halogen.Panel[models.User] {
-	roster := halogen.NewResource[models.User, models.User]().
+	roster := halogen.For[models.User]().NewResource[models.User]().
 		Slug("roster").
 		TenantOwnershipRelationship(func(u *models.User) *[]models.Publication { return &u.Publications }).
 		CreateRecordFunc(func(ctx context.Context, u *models.User) (*models.User, error) {

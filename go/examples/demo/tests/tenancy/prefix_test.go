@@ -22,9 +22,9 @@ func prefixedDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
 		Tenant[models.Publication]().
 		TenantRoutePrefix("publication").
-		Profile(halogen.NewPage[masthead, models.User]("Profile", policies.ViewPanel).
+		Profile(halogen.NewPage[masthead]("Profile", policies.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() })).
-		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()))
 }
 

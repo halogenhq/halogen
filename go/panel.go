@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/layout"
@@ -92,7 +93,7 @@ type panel struct {
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
-	mfa                   multiFactorSettings
+	mfa                   *accounts.MultiFactorAuthentication
 	factors               *accountflows.MultiFactor
 	factorActions         map[string][]*bind.Action
 	passwordReset         bool
@@ -125,7 +126,7 @@ type panel struct {
 func NewPanel[U auth.Authenticatable](id string, access func() auth.Ability[U]) *Panel[U] {
 	model := users.Of[U]()
 	p := &panel{id: id, path: "/" + id, loginField: "email", users: model, jobs: jobsOf[U]{}, access: users.CheckOf(access), encryptHistory: true, accounts: accountflows.New(model)}
-	p.shell.clusterTarget = p.clusterTarget
+	p.shell.clusterTarget, p.shell.panel, p.shell.user = p.clusterTarget, id, model.Type()
 	p.decided = laravel.OnceFor(func(ctx context.Context, _ string) (struct{}, error) {
 		return struct{}{}, p.access(ctx)
 	})
@@ -393,7 +394,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.layoutProblems()...)
-	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages), p.users.Type())...)
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
@@ -622,7 +623,7 @@ func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] 
 // by the host and a plugin, keeps its first place and settings and takes
 // from the second those that the first leaves unset.
 func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
-	merged := navigation.NewBuilder[U]()
+	merged := navigation.NewBuilder()
 	for _, group := range append(p.engine.shell.groups, groups...) {
 		merged.Group(group)
 	}
@@ -634,7 +635,7 @@ func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
 // NavigationItems adds items to the sidebar beside the resources', such as
 // a link to another site, after them in their group unless their sort says
 // otherwise.
-func (p *Panel[U]) NavigationItems(items ...*navigation.Item[U]) *Panel[U] {
+func (p *Panel[U]) NavigationItems(items ...*navigation.Item) *Panel[U] {
 	for _, item := range items {
 		p.engine.shell.items = append(p.engine.shell.items, item.BindItem())
 	}
@@ -644,7 +645,7 @@ func (p *Panel[U]) NavigationItems(items ...*navigation.Item[U]) *Panel[U] {
 
 // UserMenuItems adds a group of the user menu's links and actions, which a
 // divider parts from the next.
-func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
+func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem) *Panel[U] {
 	group := make([]*bind.MenuItem, len(items))
 	for i, item := range items {
 		group[i] = item.BindMenuItem()

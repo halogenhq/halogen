@@ -85,7 +85,7 @@ func (*StockAlerts) Install(app *laravel.Registrar) error {
 func (s *StockAlerts) Register(panel *halogen.Panel[models.User]) {
 	download := "halogen." + panel.ID() + ".stock-alerts.low-stock"
 	panel.
-		RenderHooks(halogen.NewRenderHook[models.User](s.place, "StockAlertsNotice").
+		RenderHooks(halogen.For[models.User]().NewRenderHook(s.place, "StockAlertsNotice").
 			PropsFunc(func(ctx context.Context, _ *models.User, _ halogen.HookPage) (any, error) {
 				threshold := laravel.ServicesOf[*Settings](ctx).Threshold
 				count, err := lowOnStock(threshold).Count(ctx)

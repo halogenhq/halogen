@@ -17,7 +17,7 @@ import (
 // Customers is the people who buy from the shop, whom the team labels with
 // a few tags, such as "wholesale".
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -41,3 +41,5 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion forms/tags-input/1
+
+var panels = halogen.For[models.User]()

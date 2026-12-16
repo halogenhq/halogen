@@ -15,9 +15,9 @@ import (
 
 // Customers is the people who buy from the shop, whose edit page goes back
 // to the list once it saves one.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func Customers() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,

@@ -38,7 +38,7 @@ func StaffOnPost(*Post) auth.Ability[User] { return Staff() }
 
 // Panel returns the blog's panel, whose posts build writes the table of.
 func Panel(build func(p *Post) *table.Table) *halogen.Panel[User] {
-	posts := halogen.NewResource[Post, User]().
+	posts := halogen.For[User]().NewResource[Post]().
 		Policy(halogen.Policy[Post, User]{ViewAny: Staff, Create: Staff, Update: StaffOnPost, Delete: StaffOnPost}).
 		Table(build)
 

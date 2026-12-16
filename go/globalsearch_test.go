@@ -18,7 +18,7 @@ import (
 
 func TestGlobalSearchReportsEveryInvalidSettingAtBoot(t *testing.T) {
 	var other entry
-	resource := halogen.NewResource[entry, user]().
+	resource := panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		GloballySearchableAttributes(func(*entry) []any { return []any{&other.Title} }).

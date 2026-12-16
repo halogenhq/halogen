@@ -26,10 +26,10 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		UserMenuItems(
-			navigation.NewMenuItem[models.User]("Storefront").URL("https://shop.example.com").Icon(schema.IconStore).OpenURLInNewTab(),
-			navigation.NewMenuItem[models.User]("Help center").URL("https://help.shop.example.com").Icon(schema.IconLifeBuoy).OpenURLInNewTab(),
+			navigation.NewMenuItem("Storefront").URL("https://shop.example.com").Icon(schema.IconStore).OpenURLInNewTab(),
+			navigation.NewMenuItem("Help center").URL("https://help.shop.example.com").Icon(schema.IconLifeBuoy).OpenURLInNewTab(),
 		).
-		UserMenuItems(navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(CancelUnpaidOrders{})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(CancelUnpaidOrders{})))
 }
 
 // CancelUnpaidOrders closes orders that have waited over a week for payment.

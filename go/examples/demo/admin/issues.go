@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/richcontent"
@@ -31,12 +30,12 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // been through them, so its edit page opens any step at once. The readers
 // already have a sent issue, so its form no longer changes it. The editors
 // plan each issue in its own thread.
-func Issues() *halogen.Resource[models.Issue, models.User] {
-	return halogen.NewResource[models.Issue, models.User]().
+func Issues() *Resource[models.Issue] {
+	return panels.NewResource[models.Issue]().
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
-		Policy(halogen.Policy[models.Issue, models.User]{
+		Policy(Policy[models.Issue]{
 			ViewAny: policies.ViewAnyIssues,
 			Create:  policies.CreateIssue,
 			Update:  policies.UpdateIssue,

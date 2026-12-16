@@ -26,7 +26,7 @@ func (staffMember) AuthRememberToken() string   { return "" }
 func (u staffMember) MailAddress() mail.Address { return mail.Address{Email: u.Email} }
 
 func TestTheChallengeOffersTheEnabledProvidersInTheirOrder(t *testing.T) {
-	factors := NewMultiFactor(users.Of[staffMember](), accounts.NewMultiFactorAuthentication[staffMember]().Email(accounts.NewEmailAuthentication()).App(accounts.NewAppAuthentication()).BindMultiFactorAuthentication())
+	factors := NewMultiFactor(users.Of[staffMember](), accounts.NewMultiFactorAuthentication().Email(accounts.NewEmailAuthentication()).App(accounts.NewAppAuthentication()).BindMultiFactorAuthentication())
 	if err := factors.Check(); err != nil {
 		t.Fatal(err)
 	}

@@ -27,6 +27,13 @@ import (
 	"demo/resources"
 )
 
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // Path is where the portal answers, which the staff panel's user menu links
 // writers to.
 const Path = "/write"

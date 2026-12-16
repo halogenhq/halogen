@@ -27,6 +27,8 @@ import (
 	"demo/tests"
 )
 
+var panels = halogen.For[models.User]()
+
 // It installs a table of its own, and shows on every resource's list.
 type pins struct{ installs *[]*laravel.Registrar }
 
@@ -37,8 +39,8 @@ func (pins) Register(panel *halogen.Panel[models.User]) {
 	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "pins", fstest.MapFS{"pins.js": {Data: []byte("export {};\n")}}, "pins.js").
 		Components("PinsBanner", "PinsNotice").Schema(1))
 	panel.RenderHooks(
-		halogen.NewRenderHook[models.User](haloschema.RenderHookBodyEnd, "PinsBanner").Props(map[string]string{"text": "Pinned"}),
-		halogen.NewRenderHook[models.User](haloschema.RenderHookBodyEnd, "PinsNotice").
+		panels.NewRenderHook(haloschema.RenderHookBodyEnd, "PinsBanner").Props(map[string]string{"text": "Pinned"}),
+		panels.NewRenderHook(haloschema.RenderHookBodyEnd, "PinsNotice").
 			PropsFunc(func(_ context.Context, _ *models.User, page halogen.HookPage) (any, error) {
 				return map[string]string{"resource": page.Resource}, nil
 			}),

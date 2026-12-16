@@ -14,7 +14,7 @@ import (
 
 // Products returns the shop's product resource.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -151,3 +151,5 @@ func Contents(p *models.Product) *form.Form {
 }
 
 //#endregion layouts/compose/7
+
+var panels = halogen.For[models.User]()

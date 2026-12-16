@@ -25,7 +25,7 @@ func hostedPressDesk() *halogen.Panel[models.User] {
 		Domain("press.example.test").
 		Tenant[models.Publication]().
 		TenantDomain("{tenant}.example.test").
-		Pages(halogen.NewPage[masthead, models.User]("Masthead", policies.ViewPanel).
+		Pages(halogen.NewPage[masthead]("Masthead", policies.ViewPanel).
 			Form(func(*masthead) *form.Form { return form.New() }))
 }
 

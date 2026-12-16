@@ -15,7 +15,7 @@ import (
 // Categories lists the categories in the order of the store's menu, which
 // an admin arranges by dragging them.
 func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+	return panels.NewResource[models.Category]().
 		Policy(halogen.Policy[models.Category, models.User]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
@@ -49,3 +49,5 @@ func RankingTable(c *models.Category) *table.Table {
 }
 
 //#endregion tables/reordering/3
+
+var panels = halogen.For[models.User]()

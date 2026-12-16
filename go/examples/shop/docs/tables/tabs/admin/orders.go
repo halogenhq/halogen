@@ -16,7 +16,7 @@ import (
 // Orders lists the orders under a tab for each queue, counting the pending
 // and processing ones.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -78,3 +78,5 @@ func AllFirstTable(o *models.Order) *table.Table {
 }
 
 //#endregion tables/tabs/4
+
+var panels = halogen.For[models.User]()

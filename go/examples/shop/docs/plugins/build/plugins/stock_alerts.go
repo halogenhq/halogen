@@ -39,7 +39,7 @@ func (StockAlerts) Schema() int { return 1 }
 func (StockAlerts) Register(panel *halogen.Panel[models.User]) {
 	module := halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "stock-alerts", stockAlertsBundle, "stock-alerts.js").Schema(1)
 	panel.
-		RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "StockAlertsNotice").Props(StockAlertsNoticeProps{})).
+		RenderHooks(halogen.For[models.User]().NewRenderHook(schema.RenderHookSidebarNavEnd, "StockAlertsNotice").Props(StockAlertsNoticeProps{})).
 		AssetModules(module.Components("StockAlertsNotice"))
 }
 

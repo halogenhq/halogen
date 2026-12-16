@@ -16,7 +16,7 @@ import (
 
 // Orders shows an order to whoever the policy's ViewOrder lets read it.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			View:    policies.ViewOrder,
@@ -34,3 +34,5 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion resources/view-page/3
+
+var panels = halogen.For[models.User]()

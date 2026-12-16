@@ -80,7 +80,7 @@ func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
 	module := halogen.NewEmbeddedAssetModule({{if .Element}}halogen.CustomElements{}{{else}}halogen.RendererID("{{.RendererID}}"){{end}}, "{{.ID}}", bundle, "{{.Kebab}}.js").Schema({{.Schema}})
 {{- if .Element}}
 	panel.
-		RenderHooks(halogen.NewRenderHook[U](schema.RenderHookSidebarNavEnd, "{{.Plugin}}Notice").Props(NoticeProps{})).
+		RenderHooks(halogen.For[U]().NewRenderHook(schema.RenderHookSidebarNavEnd, "{{.Plugin}}Notice").Props(NoticeProps{})).
 		AssetModules(module.Components("{{.Plugin}}Notice"))
 {{- else}}
 	panel.AssetModules(module)

@@ -20,10 +20,10 @@ import (
 
 func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
-		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, " ").Props(map[string]int{"count": 1}),
-		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-banner"),
-		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").Props(func() {}),
-		NewRenderHook[storyUser]("sidebarEnd", "forge-shortcuts").Props(nil),
+		For[storyUser]().NewRenderHook(schema.RenderHookSidebarNavEnd, " ").Props(map[string]int{"count": 1}),
+		For[storyUser]().NewRenderHook(schema.RenderHookBodyEnd, "forge-banner"),
+		For[storyUser]().NewRenderHook(schema.RenderHookBodyEnd, "forge-clock").Props(func() {}),
+		For[storyUser]().NewRenderHook("sidebarEnd", "forge-shortcuts").Props(nil),
 	)
 
 	var message strings.Builder
@@ -48,10 +48,10 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 	}
 	computed := func(context.Context, *storyUser, HookPage) (any, error) { return 1, nil }
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
-		NewRenderHook[storyUser](schema.RenderHookLoginFormAfter, "forge-help").Props("Ask the desk."),
-		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, "forge-deadlines").Props(nil),
-		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").PropsFunc(computed),
-		NewRenderHook[storyUser](schema.RenderHookHeadEnd, "forge-secret").Props(nil).VisibleFor(never),
+		For[storyUser]().NewRenderHook(schema.RenderHookLoginFormAfter, "forge-help").Props("Ask the desk."),
+		For[storyUser]().NewRenderHook(schema.RenderHookSidebarNavEnd, "forge-deadlines").Props(nil),
+		For[storyUser]().NewRenderHook(schema.RenderHookBodyEnd, "forge-clock").PropsFunc(computed),
+		For[storyUser]().NewRenderHook(schema.RenderHookHeadEnd, "forge-secret").Props(nil).VisibleFor(never),
 	)
 
 	guest, err := panel.engine.visibleHooks(context.Background(), false)
@@ -89,7 +89,7 @@ func (s storyPage) Register(app *laravel.Registrar) error {
 func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 	page := func(_ context.Context, _ *storyUser, page HookPage) (any, error) { return page, nil }
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
-		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
+		For[storyUser]().NewRenderHook(schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
 	)
 	panel.engine.renderHooks[0].item.PropsKey = new("0")
 	stories := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), keyColumn: "id", labels: labelsOf("Story")}

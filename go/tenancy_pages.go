@@ -186,7 +186,10 @@ func (p *panel) tenancyProblems() []error {
 		}
 	}
 
-	return append(problems, p.bindTenantMenu()...)
+	actions, unbound := bindMenuItems("the "+p.id+" panel's tenant menu", p.users.Type(), p.tenantOptions.menuItems)
+	p.tenantOptions.menuActions = actions
+
+	return append(problems, unbound...)
 }
 
 func (p *panel) subscriptionOverrides() []string {

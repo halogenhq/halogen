@@ -27,11 +27,11 @@ import (
 // takes, at {resource}/{record}/{slug}. The record's sub-navigation lists
 // it, which registers it:
 //
-//	contact := halogen.NewRecordPage[ContactDetails, models.User, models.User]("Contact details").
+//	contact := panels.NewRecordPage[ContactDetails, models.User]("Contact details").
 //		Form(func(c *ContactDetails) *form.Form { return form.New(form.NewTextInput(&c.Phone)) }).
 //		MountFunc(loadContactDetails).
 //		SubmitFunc(saveContactDetails)
-//	staff.RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(contact))
+//	staff.RecordSubNavigation(panels.NewSubNavigation[models.User]().View().Edit().Page(contact))
 //
 // The page opens to the users whom the resource's policy lets view the
 // record, and whom its VisibleFor lets open it, and its form submits for
@@ -54,8 +54,8 @@ type recordPage struct {
 
 // NewRecordPage returns the record page titled title, words or a catalog's
 // label, at the slug that the naming rule gives the title's words.
-func NewRecordPage[D, M any, U auth.Authenticatable, T i18n.Words](title T) *RecordPage[D, M, U] {
-	page := NewPage[D, U](title, func() auth.Ability[U] {
+func (Typed[U]) NewRecordPage[D, M any, T i18n.Words](title T) *RecordPage[D, M, U] {
+	page := NewPage[D](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
 	})
 	engine := &recordPage{schemaPage: page.engine}

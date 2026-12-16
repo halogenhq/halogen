@@ -3,7 +3,6 @@ package admin
 import (
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/models"
@@ -14,7 +13,7 @@ import (
 
 // AdminProducts shows the stock levels above the list to the users whom
 // CreateProduct allows, the admins, and reloads them every minute.
-func AdminProducts() *halogen.Resource[models.Product, models.User] {
+func AdminProducts() *Resource[models.Product] {
 	return Products().HeaderWidgets(
 		widgets.New(StockLevels{}).
 			On(widgets.PageIndex).

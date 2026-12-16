@@ -98,7 +98,7 @@ func TestTheBootRefusesAnItemOfAnUnregisteredResourceAndAParentInAnotherGroup(t 
 	}{
 		{
 			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Tags()).
-				NavigationItems(navigation.NewResourceItem[models.User](shop.Categories())),
+				NavigationItems(navigation.NewResourceItem(shop.Categories())),
 			"which the panel doesn't register: add it to the panel",
 		},
 		{

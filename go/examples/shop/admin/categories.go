@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -14,10 +13,10 @@ import (
 // store's menu, which an admin arranges from the list. A category is a few
 // fields, so the list creates and edits them in its modal, with no page of
 // their own.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
 		Simple().
-		Policy(halogen.Policy[models.Category, models.User]{
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,

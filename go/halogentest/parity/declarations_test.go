@@ -17,6 +17,13 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
+var panels = halogen.For[staff]()
+
+type (
+	Resource[M any] = halogen.Resource[M, staff]
+	Policy[M any]   = halogen.Policy[M, staff]
+)
+
 // Each builds the builder's part of the cases of a file of conformance/corpus, by its path.
 var declarations = halogentest.Declarations{
 	"v1/resource-names.json": resourceNames,
@@ -76,11 +83,11 @@ type HTTPLogEntry struct {
 }
 
 // A resource refuses to boot without a complete policy.
-func allowAll[M any]() halogen.Policy[M, staff] {
+func allowAll[M any]() Policy[M] {
 	everyone := func() auth.Ability[staff] { return func(context.Context, *staff) error { return nil } }
 	each := func(*M) auth.Ability[staff] { return everyone() }
 
-	return halogen.Policy[M, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
+	return Policy[M]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
 }
 
 func schemaOf(t testing.TB, resource halogen.PanelResource[staff]) schema.Resource {
@@ -91,7 +98,7 @@ func schemaOf(t testing.TB, resource halogen.PanelResource[staff]) schema.Resour
 
 // Its slug and labels derive from its model's name by the contract's naming rule.
 func resourceNames(t testing.TB) []halogentest.Parts {
-	resource := halogen.NewResource[HTTPLogEntry, staff]().
+	resource := panels.NewResource[HTTPLogEntry]().
 		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
 			return table.New(table.NewTextColumn(&p.Path))

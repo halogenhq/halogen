@@ -18,5 +18,5 @@ type PriceNoteProps struct {
 // PriceNote returns the render hook in which the PriceNote component of the
 // asset module renders.
 func PriceNote(hook schema.RenderHook) *halogen.RenderHook[models.User] {
-	return halogen.NewRenderHook[models.User](hook, "PriceNote")
+	return panels.NewRenderHook(hook, "PriceNote")
 }

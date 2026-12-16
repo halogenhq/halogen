@@ -32,7 +32,7 @@ func keepMembership() auth.Ability[models.User] {
 
 // Team lets admins find a colleague and open their panel.
 func Team() *halogen.Resource[models.User, models.User] {
-	return halogen.NewResource[models.User, models.User]().
+	return panels.NewResource[models.User]().
 		Slug("team").WithoutCreatePage().
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
 		Policy(halogen.Policy[models.User, models.User]{
@@ -50,7 +50,7 @@ func Team() *halogen.Resource[models.User, models.User] {
 				table.NewTextColumn(&u.Role).Badge(),
 			)
 		}).
-		RecordActions(action.NewEditAction(), accounts.NewImpersonateAction[models.User]())
+		RecordActions(action.NewEditAction(), accounts.NewImpersonateAction())
 }
 
 // Panel enables impersonation from the team directory.
@@ -60,3 +60,5 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion users-and-access/impersonation/2
+
+var panels = halogen.For[models.User]()

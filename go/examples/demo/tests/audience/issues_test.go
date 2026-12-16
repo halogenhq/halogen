@@ -36,7 +36,7 @@ func contested() *halogen.Panel[models.User] {
 	return halogen.NewPanel("desk", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(halogen.NewResource[models.Issue, models.User]().
+		Resources(halogen.For[models.User]().NewResource[models.Issue]().
 			Slug("contested-issues").
 			TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
 			Policy(halogen.Policy[models.Issue, models.User]{ViewAny: all, Create: all, Update: each, Delete: each}).
