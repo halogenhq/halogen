@@ -27,7 +27,8 @@ func Panel() *halogen.Panel[models.User] {
 		Renderer(react.New()).
 		AccessTokens(AccessTokens).
 		MCP(mcp.New()).
-		Resources(Orders(), Products())
+		DatabaseNotifications(Notifications).
+		Resources(Orders(), Customers(), OrderItems(), Products(), Categories(), Tags())
 }
 
 //#endregion integrations/access/1
