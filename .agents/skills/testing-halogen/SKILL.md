@@ -237,7 +237,13 @@ Run the job as the worker would, rather than the code inside it:
 - **Events and the log** have `assert_write_event`, `assert_security_event`, and `assert_activity_logged` on the test panel.
 - **Parties with keys.** `FakeAuthenticator` answers passkeys and `FakeIdentityProvider` signs identity assertions, behind the `testing` feature.
 
-The generated write futures stay behind `halogen::macro_support::boxed`, since a debug build's frames can overflow the 2 MiB stack of a test. Lower `RUST_MIN_STACK` to measure an overflow. Raising it hides one.
+### The stack of a debug build
+
+A test and a server's worker thread each have 2 MiB of stack, and a panel's request nests some twenty-five middlewares on it. A debug build keeps room in each of them for every future it awaits, so:
+
+- **A middleware, a handler and the generated code** hold a large future by pointer, with `halogen::macro_support::boxed`: the user that a middleware reads, the page that a handler builds, a write, an event.
+- **A dispatch** goes through `halogen::macro_support::on_own_task`, since the `sync` queue runs the job inside it.
+- **To measure an overflow,** lower `RUST_MIN_STACK`. Raising it hides one.
 
 ## Before you finish
 
