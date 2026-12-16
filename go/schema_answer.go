@@ -109,6 +109,7 @@ type declaration struct {
 	labels                        Labels
 	recordActions, toolbarActions []bind.ActionItem
 	tableAdjustments              []bind.TableAdjustment
+	unshownSearch                 []string
 	adjustments                   []bind.Adjustment
 	inputs                        []bind.Input
 	export                        *bind.Exporter
@@ -289,7 +290,7 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if table, err = answer.Table.Table(table); err != nil {
 		return schema.Resource{}, err
 	}
-	if declared.Table, err = shownExpansion(answer.Withheld.Table(table), answer.Expansion); err != nil {
+	if declared.Table, err = shownExpansion(bind.SearchLabels(answer.Withheld.Table(table), d.unshownSearch), answer.Expansion); err != nil {
 		return schema.Resource{}, err
 	}
 	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
@@ -498,7 +499,7 @@ func (r *resource) declaration() declaration {
 	return declaration{
 		schema: &r.declared, labels: r.labels,
 		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
-		tableAdjustments: r.list.Adjustments, adjustments: r.adjustments, inputs: r.inputs,
+		tableAdjustments: r.list.Adjustments, unshownSearch: r.list.UnshownSearch, adjustments: r.adjustments, inputs: r.inputs,
 		export: r.export, imports: r.imports,
 	}
 }

@@ -219,6 +219,9 @@ type Table struct {
 	Searchable []string
 	// SearchRelated are the related records' columns that ?search= looks in.
 	SearchRelated []RelatedColumn
+	// UnshownSearch are the labels of what ?search= looks in that no
+	// column shows, a model's column or a related record's.
+	UnshownSearch []string
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
@@ -544,6 +547,27 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	}
 
 	return declared
+}
+
+// SearchLabels returns shown, a table as its user sees it, with the labels
+// that its search input's placeholder names when they aren't those of its
+// searchable columns alone: theirs, then unshown, the labels of what the
+// search looks in that no column shows.
+func SearchLabels(shown schema.Table, unshown []string) schema.Table {
+	if len(unshown) == 0 || shown.Searchable == nil {
+		return shown
+	}
+	var labels []string
+	for _, column := range shown.Columns {
+		var searchable bool
+		var label string
+		if json.Unmarshal(column.Props["searchable"], &searchable) == nil && searchable && json.Unmarshal(column.Props["label"], &label) == nil {
+			labels = append(labels, label)
+		}
+	}
+	shown.SearchLabels = slices.Compact(append(labels, unshown...))
+
+	return shown
 }
 
 func keptConstraints(shown, kept jsontext.Value) jsontext.Value {

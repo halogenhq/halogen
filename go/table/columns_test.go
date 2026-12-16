@@ -396,6 +396,31 @@ func admins() auth.Ability[member] {
 	return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
 }
 
+func TestTheSearchNamesWhatItLooksInThatNoColumnShows(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.ID),
+			table.NewTextColumn(&s.Title).Searchable(),
+			table.NewTextColumn(&s.Status).Searchable().VisibleFor(admins),
+		).Searchable(&s.ID, &s.Words, table.NewRelatedSearch(&s.Writer, "name"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for admin, want := range map[bool][]string{
+		true:  {"Title", "Status", "Words", "Writer name"},
+		false: {"Title", "Words", "Writer name"},
+	} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if declared := bind.SearchLabels(list.Withheld(hidden).Table(bound.Schema), list.UnshownSearch); declared.Searchable == nil || !slices.Equal(declared.SearchLabels, want) {
+			t.Errorf("admin=%v searches %v, labelled %v", admin, declared.Searchable, declared.SearchLabels)
+		}
+	}
+}
+
 func TestAUserWhoMayNotSeeTheSearchedColumnsHasNoSearch(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title), table.NewTextColumn(&s.Status).Searchable().VisibleFor(admins))
@@ -468,6 +493,9 @@ func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.
 	}
 	if bound.SearchQuery == nil || len(bound.SearchRelated) != 1 || bound.SearchRelated[0].Column != "name" {
 		t.Errorf("the list searches %+v and %+v", bound.SearchQuery, bound.SearchRelated)
+	}
+	if got.SearchLabels == nil || len(got.SearchLabels) > 0 || bound.UnshownSearch != nil {
+		t.Errorf("a search through a function names %v, then %v", got.SearchLabels, bound.UnshownSearch)
 	}
 	if _, ok := bound.NamedSorts["newest_first"]; !ok || !slices.Contains(bound.Sortable, "newest_first") {
 		t.Errorf("the list sorts by %v, with %v", bound.Sortable, bound.NamedSorts)

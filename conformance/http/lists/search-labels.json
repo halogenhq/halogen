@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list that also searches columns that no column shows names them in its search's labels, after its searchable columns: the posts list searches its Title and Author columns, then the post's excerpt and content, and leaves out its ID and slug, which columns show.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "searchable": true,
+                            "searchLabels": ["Title", "Author", "Excerpt", "Content"],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}
