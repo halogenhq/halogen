@@ -138,11 +138,14 @@ describe('dark surfaces', () => {
             wcagLuminance(parse(resolve(dark, 'card'))!),
         );
     });
+});
 
-    it("soften the primary's chroma", () => {
-        const chroma = (theme: Map<string, string>, token: string) => oklch(parse(resolve(theme, token))!)!.c;
-        for (const token of ['primary', 'primary-hover'])
-            expect(chroma(dark, token)).toBeLessThan(chroma(light, token));
+describe('the primary', () => {
+    it("fills a control with ink on a light surface and with the brand's chlorine on a dark one", () => {
+        const chroma = (theme: Map<string, string>) => oklch(parse(resolve(theme, 'primary'))!)!.c;
+        expect(chroma(light)).toBeLessThan(0.02);
+        expect(chroma(dark)).toBeGreaterThan(0.2);
+        for (const theme of [light, dark]) expect(contrast(theme, 'primary', 'card')).toBeGreaterThanOrEqual(12);
     });
 });
 

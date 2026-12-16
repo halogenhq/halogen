@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use super::QueuedImport;
 use crate::hash::sha256_hex;
+use crate::workplace::Workplace;
 use crate::{ModelResource, PanelUser};
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
@@ -78,7 +79,7 @@ pub const RECORD_LOCK_SECONDS: i64 = 60;
 ///
 /// Fails when the cache's default store isn't defined.
 pub fn record_lock(slug: &str, column: &str, value: &Value) -> laravel::Result<Lock> {
-    let workplace = crate::workplace::Workplace::current().key();
+    let workplace = Workplace::current().key();
     let identity = sha256_hex(format!("{workplace}\0{slug}\0{column}\0{value}"));
     cache::lock(
         &format!("halogen.imports.record:{identity}"),
@@ -168,9 +169,9 @@ impl QueuedImport {
     }
 
     /// The key that keeps one import of a user's into a resource, or into a manager's owner record,
-    /// running at a time, `halogen.import.{user}.{resource}`.
+    /// running at a time under one panel and tenant, `halogen.import.{user}.{panel} {tenant}/{resource}`.
     pub fn unique_key(&self) -> String {
-        list_key(&self.owner, &self.place())
+        list_key(&self.owner, &self.workplace, &self.place())
     }
 
     /// Writes, as `user` in the run `run`, the chunks of `batch` whose jobs stopped before they
@@ -226,8 +227,8 @@ async fn is_gone(run: RunId) -> laravel::Result<bool> {
     Ok(run.is_none_or(|run| run.status() == Status::Cancelled))
 }
 
-pub(crate) fn list_key(owner: &str, place: &str) -> String {
-    format!("halogen.import.{owner}.{place}")
+pub(crate) fn list_key(owner: &str, workplace: &Workplace, place: &str) -> String {
+    format!("halogen.import.{owner}.{}/{place}", workplace.name())
 }
 
 /// Runs `start` once no other import or retry is starting into `list`, with the user's run into it that goes on, if there
@@ -287,7 +288,7 @@ mod tests {
             rows,
             chunk_size: 100,
             disk: None,
-            workplace: crate::workplace::Workplace::default(),
+            workplace: Workplace::default(),
             manager: None,
             connection: None,
         }
@@ -302,13 +303,14 @@ mod tests {
             ["halogen.import.01JQ.batch.0"],
             "ten chunks are one batch"
         );
-        assert_eq!(import(250).unique_key(), "halogen.import.31.subscribers");
+        // Queued outside a request, the import has no panel and no tenant.
+        assert_eq!(import(250).unique_key(), "halogen.import.31. /subscribers");
         let managed = QueuedImport {
             resource: "staff".into(),
             manager: Some(Managed::new("7", "posts")),
             ..import(250)
         };
-        assert_eq!(managed.unique_key(), "halogen.import.31.staff/7/relations/posts");
+        assert_eq!(managed.unique_key(), "halogen.import.31. /staff/7/relations/posts");
         assert_eq!(managed.batch_name(), "halogen.import.staff.posts");
     }
 }

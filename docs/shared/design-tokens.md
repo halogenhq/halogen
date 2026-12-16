@@ -22,35 +22,35 @@ An application theme imports the renderer's stylesheet. A renderer imports Tailw
 
 ## Colors
 
-The table gives the default theme's values. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
+These are the default theme's values. A panel that [sets its own colors](themes.md) derives the matching tokens from them. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--background` | `#f8f9fb` | `#0d0e11` |
-| `--inset` | `#f2f4f6` | `#121417` |
-| `--card` | `#ffffff` | `#191a1d` |
-| `--popover` | `#ffffff` | `#1f2023` |
-| `--row-hover` | `#e8eaee` | `#242629` |
-| `--inverse` | `#121418` | `#eff0f3` |
-| `--inverse-foreground` | `#ffffff` | `#0d0e11` |
-| `--border` | `#e2e4e7` | `#2c2e31` |
-| `--border-strong` | `#83868e` | `#656970` |
-| `--input` | `#868991` | `#7a7d84` |
-| `--ring` | `#141a94` | `#9bb6ff` |
-| `--overlay` | `rgb(15 18 22 / 0.44)` | `rgb(0 0 0 / 0.6)` |
-| `--foreground` | `#121418` | `#eff0f3` |
-| `--muted-foreground` | `#61656d` | `#9ea2a9` |
+| `--background` | `#fafaf9` | `#0c0d0b` |
+| `--inset` | `#f5f5f3` | `#11120f` |
+| `--card` | `#ffffff` | `#181916` |
+| `--popover` | `#ffffff` | `#1e1f1b` |
+| `--row-hover` | `#eeeeea` | `#242520` |
+| `--inverse` | `#151713` | `#f1f2ec` |
+| `--inverse-foreground` | `#ffffff` | `#0c0d0b` |
+| `--border` | `#e5e5e2` | `#2a2c27` |
+| `--border-strong` | `#85877f` | `#676a61` |
+| `--input` | `#8a8c84` | `#7c7f76` |
+| `--ring` | `#151713` | `#c9f31d` |
+| `--overlay` | `rgb(19 21 18 / 0.44)` | `rgb(0 0 0 / 0.6)` |
+| `--foreground` | `#151713` | `#f1f2ec` |
+| `--muted-foreground` | `#62655d` | `#a1a49a` |
 | `--sidebar` | `var(--inset)` | `var(--inset)` |
-| `--sidebar-foreground` | `#32353c` | `#c1c4c9` |
-| `--sidebar-muted` | `#60636a` | `#8f929a` |
-| `--sidebar-accent` | `#e1e4e9` | `#222428` |
-| `--sidebar-accent-foreground` | `#111419` | `#f4f5f7` |
-| `--sidebar-border` | `#e2e4e7` | `#212327` |
-| `--primary` | `#3654d5` | `#4c6cd9` |
-| `--primary-foreground` | `#fbfcfe` | `#ffffff` |
-| `--primary-hover` | `#2c46be` | `#3f5dc8` |
-| `--primary-subtle` | `#ebf0fd` | `#18213b` |
-| `--primary-text` | `#324fcf` | `#90aefe` |
+| `--sidebar-foreground` | `#363932` | `#c3c5bc` |
+| `--sidebar-muted` | `#61645c` | `#91948a` |
+| `--sidebar-accent` | `#e5e5e1` | `#23241f` |
+| `--sidebar-accent-foreground` | `#151713` | `#f5f6f0` |
+| `--sidebar-border` | `#e4e4df` | `#20211d` |
+| `--primary` | `#181a15` | `#c9f31d` |
+| `--primary-foreground` | `#ffffff` | `#151902` |
+| `--primary-hover` | `#34372f` | `#d8fa55` |
+| `--primary-subtle` | `#f0f9cb` | `#242b0f` |
+| `--primary-text` | `#23261e` | `#c9f31d` |
 | `--success` | `#1e8347` | `#329d5a` |
 | `--success-foreground` | `#ffffff` | `#051309` |
 | `--success-hover` | `#126635` | `#44b06b` |
@@ -74,15 +74,17 @@ The table gives the default theme's values. `--border` is a decorative hairline,
 | `--gray` | `#656970` | `#7d8088` |
 | `--gray-foreground` | `#ffffff` | `#0c0d0f` |
 | `--gray-hover` | `#4f5359` | `#8f929a` |
-| `--gray-subtle` | `#eff0f3` | `#28292d` |
+| `--gray-subtle` | `#f0f0ec` | `#282924` |
 | `--gray-text` | `#4f5359` | `#c1c4c9` |
-| `--chart-1` | `#3e5ed8` | `#668af9` |
+| `--chart-1` | `#23261e` | `#c9f31d` |
 | `--chart-2` | `#1d9999` | `#36baba` |
 | `--chart-3` | `#d27908` | `#f0a646` |
 | `--chart-4` | `#c34189` | `#e670ac` |
-| `--chart-5` | `#7c808a` | `#828690` |
+| `--chart-5` | `#85877f` | `#85887e` |
 
-Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.27:1 in light mode and 1.28:1 in dark mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes. The dark theme lowers the primary color's chroma to soften large fills.
+Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.26:1 in light mode and 1.25:1 in dark mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes.
+
+The primary is ink in light mode and chlorine in dark mode, since chlorine can't carry text or a boundary on a light surface. The `link-underline` utility underlines a link that stands alone, so ink links differ from the text around them by more than color.
 
 ### Color tones
 

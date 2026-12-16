@@ -37,7 +37,6 @@ func Panel() *halogen.Panel[models.User] {
 		DarkModeBrandLogo("/logo-dark.svg").
 		BrandLogoHeight("1.75rem").
 		Favicon("/favicon.svg").
-		Colors(halogen.NewColors().Primary("#3654d5")).
 		NavigationGroups(
 			navigation.NewGroup(sales).Icon(schema.IconShoppingCart),
 			navigation.NewGroup(catalog).Icon(schema.IconStore),

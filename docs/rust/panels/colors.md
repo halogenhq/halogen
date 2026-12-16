@@ -20,7 +20,7 @@ Pass a palette to `Panel::colors`. This `panel()` sets the primary accent in hex
 
 ::include[../../../rust/examples/shop/docs/panels/src/colors.rs#panels/colors/1]{meta='title="src/admin/mod.rs"'}
 
-Roles you leave out keep the theme's colors. Each value must be an opaque CSS color. You can use hex, named colors, RGB, HSL, OKLCH or display P3. Invalid and translucent colors panic during construction.
+Roles you leave out keep the theme's colors. The default primary is ink, `#181a15`, in light mode and chlorine, `#c9f31d`, in dark mode. Each value must be an opaque CSS color. You can use hex, named colors, RGB, HSL, OKLCH or display P3. Invalid and translucent colors panic during construction.
 
 ```text
 `cobalt` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or `oklch(0.505 0.2 268)`

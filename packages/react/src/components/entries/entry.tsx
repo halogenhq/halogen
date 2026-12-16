@@ -156,7 +156,7 @@ function EntryContent({ component, value, renderSchema, nested }: Omit<Props, 'u
 
 // A page of the panel opens with an Inertia visit.
 function link(url: string, newTab: boolean, panelPath: string, content?: ReactNode) {
-    const className = 'block min-w-0 underline-offset-4 hover:underline [&_p]:text-primary-text';
+    const className = 'block min-w-0 link-underline [&_p]:text-primary-text';
     if (newTab) {
         return (
             <a href={url} target="_blank" rel="noopener noreferrer" className={className}>

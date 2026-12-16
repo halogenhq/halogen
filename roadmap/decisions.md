@@ -854,7 +854,7 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 - **Page templates:** list, form, View, dashboard, auth, error and custom pages, each made of the patterns.
 
 **The values.**
-- **Colour:** graphite neutrals at hue 265 and Forge cobalt, `oklch(0.505 0.2 268)` (`#3654d5`) in light and `#4366e8` in dark; info in cyan; success, warning, danger and gray as semantic tokens; four surfaces per theme (chrome, inset, card, popover), a higher surface lighter in dark mode. Every pair is checked for contrast in both themes and both densities.
+- **Colour:** neutrals and the primary as D78 sets them; info in cyan; success, warning, danger and gray as semantic tokens; four surfaces per theme (chrome, inset, card, popover), a higher surface lighter in dark mode. Every pair is checked for contrast in both themes and both densities.
 - **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. Body text is 14/20 px, the registry's `text-sm`; small 12/16; section titles 16/24 semibold; page titles 24/32 semibold (20/28 on a phone); stat values 30/36.
 - **Shape and motion:** the registry's `--radius` and its scale; hairlines separate content and shadows mark floating surfaces; 100–220 ms, off under `prefers-reduced-motion`.
 - **Density:** `Panel::density(..)`, `Density::Comfortable` by default and `Density::Compact` as the option, one set of token overrides. On a coarse pointer every control and hit area is at least 44 px whatever the density, and nothing is under 24 px.
@@ -873,9 +873,20 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups (`roadmap/research/panel-redesign-2026-12-12.md`). Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
 
-- **The look stays.** D45's colours, Inter and JetBrains Mono, the shell, section cards, the type scale, the radius and the layout stay. No new direction, no change of identity.
+- **The look stays.** Inter and JetBrains Mono, section cards, the type scale and the layout stay. D78 changed the identity and its colours on 2026-12-16.
 - **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
 - **Accessibility holds.** Text fields keep their 3:1 boundary, as `contrast.json` requires; dark mode drops the translucent fill that muddies them. A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone.
+
+### D78: The brand is a lit corner, in ink and chlorine
+
+On 2026-12-16 the maintainer found the logo and the colours dated and asked for a rebrand: the logo, the colours and the website, with the panel's look changed only where the result is better. Of three directions drawn over the live panel and site, the maintainer chose this one.
+
+- **The symbol** is a panel whose top corner is lit. It isn't an H, since an H beside the name reads as "H Halogen". The corner joins the panel on a light ground and stands apart by a gap on a dark one and in one colour.
+- **The word** is Mona Sans at 600, as outlines, with the symbol as tall as its capitals. The mark has no gradient and no glow.
+- **The colour** is chlorine, `#c9f31d`, for the halogen it's named after. Of 60 developer tools' colours in simple-icons, 14 sit between blue and violet and one is yellow-green. It stays clear of Filament's amber and Laravel's red.
+- **The primary is ink in light mode,** `#181a15`, and chlorine in dark mode, since chlorine on white holds neither text nor a boundary. The neutrals lean to the same hue. Every pair keeps `contrast.json`'s ratios.
+- **A link that stands alone is underlined,** as ink alone doesn't tell it from text.
+- **A host's own primary is untouched.** The Forge keeps its brand and its blue, and Shop shows the default.
 
 ### D54: The renderer on shadcn's UI SDK base
 
