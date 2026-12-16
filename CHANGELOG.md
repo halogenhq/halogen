@@ -211,6 +211,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a page sends each user a resource's infolist, its rows' expansion and an action's modal and content without the fields, entries and layouts that `VisibleFor` hides from them, and with the fields that `EditableFor` keeps from them read-only. A list, a relation manager and a table widget sent every entry of the infolist, and a modal every field and entry.
 - Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.
 - Go: a View page with an infolist, and its record in a modal, keep the breadcrumb of the resource's cluster.
+- Go: a record that allows none of its list's or relation manager's bulk actions can't be selected, where its row showed a checkbox.
 
 ## [0.4.0] - 2026-12-16
 
