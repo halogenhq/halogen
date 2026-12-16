@@ -165,6 +165,6 @@ npm test --workspace @halogenhq/conformance
 
 All three suites read the same corpus and presence cases offline. Ajv 2020 compiles the definitions in strict mode and checks that each built-in union reserves exactly its names. Rust validates with `jsonschema` and round-trips values through serde. Go validates with `santhosh-tekuri/jsonschema` and round-trips values through `encoding/json/v2`.
 
-Parity tests compare each builder declaration with its corpus file. Every renderer draws those files. The shared [vectors](../conformance/vectors) also cover expressions and field state.
+Parity tests compare each builder declaration with its corpus file. Every renderer draws those files. The shared [vectors](../conformance/vectors) also cover expressions, field state and the rounding of a decimal average.
 
 Run the [HTTP cases](../conformance/http) against each edition’s Forge. Rust’s `halogen::testing` with `contract-checks` and Go’s `halogentest` validate the full pages, partial reloads, flash data, errors and JSON responses they read.

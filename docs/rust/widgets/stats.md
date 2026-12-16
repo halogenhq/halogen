@@ -85,7 +85,7 @@ Use a closure such as `let orders = || context.scope::<Order>(Order::query())` t
 
 An empty sum returns zero. An empty average, minimum or maximum has no value. Sums and extrema retain the column's numeric kind. Large integers beyond the safe JSON number range travel as text. Decimals always travel as text to preserve precision.
 
-The database computes integer and floating-point averages as floats. For a decimal average, one query reads the sum and count. Halogen divides as decimals and rounds half-even to the sum's scale. At two decimal places, `10.00`, `10.00` and `10.01` average to `10.00`. SQLite uses the scale of the stored values.
+The database computes integer and floating-point averages as floats. For a decimal average, one query reads the sum and count. Halogen divides as decimals and rounds to the sum's scale, with a tie away from zero. At two decimal places, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. SQLite uses the scale of the stored values.
 
 ### Record scope
 
