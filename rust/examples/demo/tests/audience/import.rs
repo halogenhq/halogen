@@ -21,7 +21,7 @@ use laravel::storage::Disk;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{notification, queue, storage, workflow};
+use laravel::{broadcast, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 
 use crate::support::{forge, staff};
@@ -232,6 +232,28 @@ async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> larav
         .assert_redirect();
     workflows.assert_started_times::<<SubscriberResource as DurableImport>::Workflow>(1);
     assert_eq!(Subscriber::query().count().await?, 0, "the run writes the rows");
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_chunk_of_a_sheet_tells_the_open_lists_of_its_readers_in_one_event(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let broadcasts = broadcast::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .import::<SubscriberResource>(&readers(250), ImportMapping::new())
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+
+    assert_eq!(Subscriber::query().count().await?, 250);
+    let mut told = crate::records_told(&broadcasts);
+    told.sort_unstable();
+    assert_eq!(told, [50, 100, 100]);
     Ok(())
 }
 

@@ -18,7 +18,7 @@ use laravel::model::{create, row};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use laravel::{notification, queue, url};
+use laravel::{broadcast, notification, queue, url};
 use serde_json::{Value, json};
 
 use crate::support::{forge, staff};
@@ -567,7 +567,8 @@ async fn unsubscribed() -> laravel::Result<u64> {
 
 /// Unsubscribing a partner's closed list selects every reader on it, more than a request can write
 /// in time, so it runs on the queue: a job for each chunk of 100 readers, each of which checks the
-/// policy and the action again, and a notification that tells the editor what it did.
+/// policy and the action again and tells the open lists of its readers in one event, and a notification
+/// that tells the editor what it did.
 #[laravel::test]
 async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
@@ -600,6 +601,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .await?
         .expect("the reader");
     gone.update().status(SubscriberStatus::Unsubscribed).await?;
+    let broadcasts = broadcast::fake();
     let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
     for job in jobs {
         app.job(job).await.assert_succeeded();
@@ -607,6 +609,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
     app.callback(finished).total_jobs(3).finally().await?;
 
     assert_eq!(unsubscribed().await?, 250);
+    assert_eq!(crate::records_told(&broadcasts), [100, 99, 50]);
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
         notification.title == "Unsubscribe: done for 249, skipped 1." && notification.status == Status::Warning
     });

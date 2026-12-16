@@ -1,13 +1,16 @@
 package audience
 
 import (
+	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/xuri/excelize/v2"
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
@@ -205,6 +208,28 @@ func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
 	}
 	if count, err := model.Query[models.Subscriber]().WhereIn("email", []any{"carl@example.com", "dan@example.com", "not an address"}).Count(ctx); err != nil || count != 1 {
 		t.Errorf("the rows added %d readers, %v, want Carl alone", count, err)
+	}
+}
+
+func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) {
+	client := tests.New(t)
+	queue, workflows, broadcasts := queuetest.New(client), workflowtest.New(client), broadcasttest.New(client)
+	linh := tests.As(t, client, models.RoleAdmin)
+
+	sheet := strings.Builder{}
+	sheet.WriteString("Email,First name\r\n")
+	for i := range 250 {
+		fmt.Fprintf(&sheet, "reader%d@sign-ups.example,Reader\r\n", i)
+	}
+	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet.String()), nil).
+		AssertRedirect("/admin/forge/subscribers")
+	halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	for _, job := range halogentest.AssertImportQueued(t, queue, "subscribers", 3).Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+
+	if told := recordsTold(t, broadcasts); !slices.Equal(told, []int{100, 100, 50}) {
+		t.Errorf("the chunks' events name %v readers, not 100, 100 and 50", told)
 	}
 }
 
