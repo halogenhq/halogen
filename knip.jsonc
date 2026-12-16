@@ -48,7 +48,7 @@
         // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it.
         "conformance/browser": {
             "playwright": false,
-            "entry": ["playwright.config.ts", "trace.config.ts", "trace-report.ts", "*.spec.ts", "*.setup.ts"]
+            "entry": ["playwright.config.ts", "trace-report.ts", "*.spec.ts", "*.setup.ts"]
         }
     }
 }

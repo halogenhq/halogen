@@ -192,7 +192,7 @@ where
         }
     };
     let page = request.acting_as(&admin).await.assert_halogen();
-    Ok(["resource", "headerActions"]
+    let mut parts: Parts = ["resource", "headerActions"]
         .into_iter()
         .map(|prop| {
             (
@@ -200,7 +200,12 @@ where
                 page.prop(prop).cloned().unwrap_or(Value::Null),
             )
         })
-        .collect())
+        .collect();
+    // The scene names its icons, and the previews' frame loads their drawings.
+    if let Some(Value::Object(resource)) = parts.get_mut("resource") {
+        resource.remove("iconNodes");
+    }
+    Ok(parts)
 }
 
 /// Where a part sits in a frozen scene: a list's table in its resource, every other part

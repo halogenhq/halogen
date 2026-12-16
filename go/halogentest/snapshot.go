@@ -31,7 +31,8 @@ const redacted = "[redacted]"
 // with tenants, the schema is the one under user's default tenant.
 //
 // The snapshot is the schema that every page of the resource sends, its form and its list's table,
-// with no relationship filter's options, which are records rather than what the role may see.
+// with no relationship filter's options, which are records rather than what the role may see, and no
+// drawings of the icons that it names.
 // Before it is compared, it is redacted so that it holds the same on every run and machine:
 //
 //   - the application's URL, APP_URL, which begins the host URLs, reads {APP_URL};
@@ -70,7 +71,7 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	for _, problem := range checkPage(p, false) {
 		t.Errorf("the %s list: %s", slug, problem)
 	}
-	declared, err := redactDefaultFuncs(p.Props["resource"], hook.DefaultFuncColumns())
+	declared, err := declaredSchema(p.Props["resource"], hook.DefaultFuncColumns())
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}
@@ -96,23 +97,19 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	t.Errorf("%s %s; review and commit it", path, what)
 }
 
-func redactDefaultFuncs(schema jsontext.Value, columns []string) (jsontext.Value, error) {
-	if len(columns) == 0 {
-		return schema, nil
-	}
+func declaredSchema(schema jsontext.Value, defaultFuncColumns []string) (jsontext.Value, error) {
 	var resource map[string]jsontext.Value
 	if err := json.Unmarshal(schema, &resource); err != nil {
 		return nil, err
 	}
-	form, ok := resource["form"]
-	if !ok {
-		return schema, nil
+	delete(resource, "iconNodes")
+	if form, ok := resource["form"]; ok {
+		redacted, err := redactDefaults(form, defaultFuncColumns)
+		if err != nil {
+			return nil, err
+		}
+		resource["form"] = redacted
 	}
-	form, err := redactDefaults(form, columns)
-	if err != nil {
-		return nil, err
-	}
-	resource["form"] = form
 
 	return json.Marshal(resource, json.Deterministic(true))
 }
