@@ -58,13 +58,13 @@ func (m *MCP) WriteRateLimit(limit rate.Limit) *MCP {
 	return m
 }
 
-// Action opens the header action A of one of the panel's pages, under the
-// page's access check and the action's own, to a credential whose actions
-// scope reaches every resource:
+// Action opens A to a credential whose actions scope reaches every resource:
+// an action that the panel's Actions adds, under its own access check, or the
+// header action of one of the panel's pages, under the page's check too:
 //
 //	mcp.New().Action[actions.ClearCache]()
 //
-// The panel fails to boot when no page runs A, or when several do.
+// The panel fails to boot when nothing of it runs A, or when several do.
 func (m *MCP) Action[A any]() *MCP {
 	m.settings.Actions = bind.AddActionRef(m.settings.Actions, bind.ActionRefOf(reflect.TypeFor[A]()))
 

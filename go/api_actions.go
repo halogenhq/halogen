@@ -595,7 +595,7 @@ func (c *apiCall) versions(r *web.Request, keys []string) (map[string]any, error
 func (c *apiCall) queued(r *web.Request, batch string) *web.Response {
 	location := r.Root() + c.panel.apiRoot(r) + "/runs/" + url.PathEscape(batch)
 
-	return web.JSON(map[string]string{"run": location}).
+	return web.JSON(schema.AcceptedRun{Run: location}).
 		WithStatus(http.StatusAccepted).
 		WithHeader("Location", location).
 		WithHeader("Cache-Control", "no-store")
@@ -616,11 +616,11 @@ func ranAnswer(outcomes []schema.RecordOutcome, result *bind.Result) (*web.Respo
 		outcomes = []schema.RecordOutcome{}
 	}
 
-	return web.JSON(map[string]any{"records": outcomes, "data": data}).WithHeader("Cache-Control", "no-store"), nil
+	return web.JSON(schema.ActionRunResult{Records: outcomes, Data: data}).WithHeader("Cache-Control", "no-store"), nil
 }
 
 // apiActionPath is where the action of type action runs under the API, for halogentest: the one resource that opens
-// it, or the panel's pages.
+// it, or the panel.
 func (p *panel) apiActionPath(action reflect.Type) (string, error) {
 	var paths []string
 	for _, res := range p.resources {
@@ -648,8 +648,8 @@ func (p *panel) apiActionPath(action reflect.Type) (string, error) {
 	return "", fmt.Errorf("halogen: the action %s opens to the API in several places (%s): call its path with Request", action, strings.Join(paths, ", "))
 }
 
-// apiPanelAction runs an action of one of the panel's pages that the API serves, which the credential's panel-wide
-// actions scope opens.
+// apiPanelAction runs an action of the panel or of one of its pages that the API serves, which the credential's
+// panel-wide actions scope opens.
 func (p *panel) apiPanelAction(r *web.Request, name string) *web.Response {
 	if r.Method != http.MethodPost {
 		return methodNotAllowed("POST")
@@ -666,22 +666,27 @@ func (p *panel) apiPanelAction(r *web.Request, name string) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]jsontext.Value{"data": data}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(schema.PanelActionResult{Data: data}).WithHeader("Cache-Control", "no-store")
 }
 
 func (p *panel) runPanelAction(r *web.Request, name string) (jsontext.Value, error) {
-	var page *schemaPage
-	var action *bind.Action
-	for _, candidate := range p.pages {
-		if found, ok := findAction(candidate.boundHeader, name); ok && found.Kind == bind.ActionPage {
-			page, action = candidate, found
+	// The boot found one place alone for each name that an interface opens.
+	action, isOwn := p.ownAction(name)
+	throttled, uploads := "panel|"+name, files.Target("")
+	if !isOwn {
+		var page *schemaPage
+		for _, candidate := range p.pages {
+			if found, ok := findAction(candidate.boundHeader, name); ok && found.Kind == bind.ActionPage {
+				page, action = candidate, found
+			}
 		}
-	}
-	if page == nil {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
-	}
-	if err := page.allows(r); err != nil {
-		return nil, err
+		if page == nil {
+			return nil, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		if err := page.allows(r); err != nil {
+			return nil, err
+		}
+		throttled, uploads = page.path()+"|"+name, files.PageActionTarget(page.path(), name)
 	}
 	if err := refuseProgramRun(action); err != nil {
 		return nil, err
@@ -698,7 +703,7 @@ func (p *panel) runPanelAction(r *web.Request, name string) (jsontext.Value, err
 	if err := pages.offers(r, action, nil); err != nil {
 		return nil, err
 	}
-	if err := pages.throttle(r, action.RateLimit, page.path()+"|"+action.Schema.Name); err != nil {
+	if err := pages.throttle(r, action.RateLimit, throttled); err != nil {
 		return nil, err
 	}
 	run, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
@@ -709,7 +714,7 @@ func (p *panel) runPanelAction(r *web.Request, name string) (jsontext.Value, err
 	if err != nil {
 		return nil, under("input", err)
 	}
-	prepared, stored, err := storeActionFiles(run, files.PageActionTarget(page.path(), name), action, prepared)
+	prepared, stored, err := storeActionFiles(run, uploads, action, prepared)
 	if err != nil {
 		return nil, under("input", err)
 	}

@@ -3,7 +3,7 @@ use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::action::{MenuAction, UserMenuAction};
+use crate::action::{AnyPanelAction, PanelAction};
 use crate::hash::sha256_hex;
 use crate::i18n::Label;
 use crate::resource::BoxFuture;
@@ -76,21 +76,21 @@ pub trait MultiFactorAuthenticationProvider<U: Authenticatable>: Send + Sync + '
 /// The actions that manage a [`MultiFactorAuthenticationProvider`] for the logged-in user, which its
 /// [`actions`](MultiFactorAuthenticationProvider::actions) adds, in the order they show.
 ///
-/// Each is a [`UserMenuAction`], which runs for the logged-in user on no record: its `authorize`
+/// Each is a [`PanelAction`], which runs for the logged-in user on no record: its `authorize`
 /// decides whether the user sees it, so that a set-up shows while the factor is off and turning it
 /// off while it is on, and its `handle` saves the factor once its modal's code is right. A request
 /// that runs an action that `authorize` denies gets a `403`. Each
 /// [requires a password confirmation](crate::ActionDefinition::requires_password_confirmation), as
 /// changing a built-in factor does.
 pub struct ProviderActions<U> {
-    pub(crate) actions: Vec<MenuAction<U>>,
+    pub(crate) actions: Vec<AnyPanelAction<U>>,
 }
 
 impl<U: PanelUser> std::fmt::Debug for ProviderActions<U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_list()
-            .entries(self.actions.iter().map(MenuAction::name))
+            .entries(self.actions.iter().map(AnyPanelAction::name))
             .finish()
     }
 }
@@ -109,9 +109,9 @@ impl<U: PanelUser> ProviderActions<U> {
     /// When `A` takes a built-in action's name, or its modal can't be submitted, as the user menu
     /// refuses it.
     #[must_use]
-    pub fn add<A: UserMenuAction<U>>(mut self) -> Self {
+    pub fn add<A: PanelAction<U>>(mut self) -> Self {
         self.actions
-            .push(MenuAction::new::<A>().requires_password_confirmation());
+            .push(AnyPanelAction::new::<A>().requires_password_confirmation());
         self
     }
 }

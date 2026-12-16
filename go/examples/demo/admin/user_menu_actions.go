@@ -19,10 +19,10 @@ import (
 
 func userMenuActions() []*navigation.MenuItem {
 	items := []*navigation.MenuItem{
-		navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{})),
+		navigation.NewActionMenuItem(action.NewPanelAction(ClearMyDrafts{})),
 	}
 	if reset, ok := resetDemo(); ok {
-		items = append(items, navigation.NewActionMenuItem(action.NewUserMenuAction(reset)))
+		items = append(items, navigation.NewActionMenuItem(action.NewPanelAction(reset)))
 	}
 
 	return items

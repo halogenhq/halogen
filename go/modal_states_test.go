@@ -122,7 +122,7 @@ func TestALiveFieldOfEveryActionsModalAnswersAsItsRunIsAuthorized(t *testing.T) 
 		Pages(halogen.NewPage[greeting]("Greetings", everyone).
 			Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			HeaderActions(action.NewPageAction(stampAll{&ran}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(stampAll{&ran})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(stampAll{&ran})))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
 	// The page that opens a modal starts the session, whose cookies a first request gets.
@@ -285,7 +285,7 @@ func TestAPanelRefusesAModalsSelectWhoseOptionsNothingAnswers(t *testing.T) {
 			return []form.Component{form.NewTextInput(&p.Country), form.NewTextInput(&p.City), form.NewSelect(&p.Zone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels)}
 		}, action.NewRecordAction(redirect{&went}))).
 		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("desk").Title("Desk").HeaderActions(action.NewPageAction(redirectAll{}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(redirectAll{})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(redirectAll{})))
 
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil {
@@ -294,7 +294,7 @@ func TestAPanelRefusesAModalsSelectWhoseOptionsNothingAnswers(t *testing.T) {
 	for _, want := range []string{
 		"halogen: the admin panel's consignments resource: its form has no select of the same path and parents as the redirect action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options",
 		"the redirect-all action can't show the select city, whose options the server finds: a page has no form that answers for it: list the choices with Options",
-		"the redirect-all action can't show the select city, whose options the server finds: the user menu has no form that answers for it: list the choices with Options",
+		"the redirect-all action can't show the select city, whose options the server finds: the panel has no form that answers for it: list the choices with Options",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, err)

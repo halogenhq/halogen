@@ -174,25 +174,17 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
     }
     let name = arguments.action;
     let opens = call.panel.mcp_settings().actions.contains(&name.as_str());
-    let runner = call
-        .panel
-        .page_actions
-        .iter()
-        .find(|runner| (runner.names)(call.panel).contains(&name))
-        .filter(|_| opens)
-        .ok_or_else(|| {
-            ToolError::new(
-                "not_found",
-                format!(
-                    "No action `{name}` of the admin panel is open to you: describe-resources lists those that are."
-                ),
-            )
-        })?;
+    let open = call.panel.open_action(&name).filter(|_| opens).ok_or_else(|| {
+        ToolError::new(
+            "not_found",
+            format!("No action `{name}` of the admin panel is open to you: describe-resources lists those that are."),
+        )
+    })?;
     if !call.has_every_action() {
         return Err(Failure::StepUp(ResourceScope::every(Scope::Actions)));
     }
     let user = &call.caller.ai.user;
-    let action = (runner.exposed)(call.panel, user, &name).await?;
+    let action = open.exposed(call.panel, user, &name).await?;
     if action.input.is_none() {
         return Err(ToolError::new(
             "unsupported",
@@ -208,14 +200,14 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
         .into());
     }
     if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
-        precognition::check((runner.run)(call.panel, user, &name, arguments.input.clone())).await?;
+        precognition::check(open.run(call.panel, user, &name, arguments.input.clone())).await?;
         let ask = Ask {
             message: call.panel.trans("mcp.confirmation.run", &[("action", &action.label)]),
             deep_link: None,
         };
         return Err(confirmation::ask(call, Tool::RunAction, ask));
     }
-    let result = (runner.run)(call.panel, user, &name, arguments.input).await?;
+    let result = open.run(call.panel, user, &name, arguments.input).await?;
     if result.is_pending_download() {
         return Err(ToolError::new(
             "unsupported",
@@ -329,14 +321,10 @@ pub(super) async fn panel_actions<U: PanelUser>(
     }
     let mut actions = Vec::new();
     for name in &mcp.actions {
-        let Some(runner) = panel
-            .page_actions
-            .iter()
-            .find(|runner| (runner.names)(panel).iter().any(|action| action == name))
-        else {
+        let Some(open) = panel.open_action(name) else {
             continue;
         };
-        match (runner.exposed)(panel, &caller.ai.user, name).await {
+        match open.exposed(panel, &caller.ai.user, name).await {
             Ok(action) => actions.push(action),
             Err(error) if error.status().is_client_error() => {}
             Err(error) => return Err(error),

@@ -8,23 +8,28 @@ use serde_json::{Map, Value};
 
 use super::definition::{self, Words};
 use super::record_less::Runner;
-use super::run::{assert_no_uploads, check_modal, modal_for, throttle, validated};
+use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, throttle, validated};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
 use crate::PanelUser;
 use crate::form::FormSpec;
+use crate::panel::AnyPanel;
+use crate::resource::exposed::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema;
 
-/// An action of the user menu, which runs for the logged-in user, on no record, such as clearing their
-/// drafts, as Filament's user menu actions do. `authorize` decides whether the user sees it, and
-/// `handle` runs it, with the input that its modal collects; an action without a modal or a
-/// confirmation runs as soon as it is picked.
+/// An action of the panel, which runs for the logged-in user, on no record and no page, such as clearing
+/// their drafts. `authorize` decides who may run it, and `handle` runs it, with the input that its
+/// modal collects.
+///
+/// [`MenuItem::action`](crate::MenuItem::action) shows it in the user menu or the tenant menu, where one
+/// without a modal or a confirmation runs as soon as it is picked, and
+/// [`Panel::action`](crate::Panel::action) keeps it for the panel's API and MCP server alone.
 ///
 /// ```ignore
 /// #[derive(Action)]
 /// pub struct ClearMyDrafts;
 ///
-/// impl UserMenuAction<User> for ClearMyDrafts {
+/// impl PanelAction<User> for ClearMyDrafts {
 ///     type Input = ();
 ///
 ///     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
@@ -43,11 +48,11 @@ use crate::schema;
 /// Panel::new(AdminPolicy::view_panel).user_menu_items([MenuItem::action::<ClearMyDrafts>()])
 /// ```
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't an action of the user menu of `{U}`",
-    label = "no `impl halogen::action::UserMenuAction<{U}>` for this type",
-    note = "implement `halogen::action::UserMenuAction<{U}>` for `{Self}`, and add it with `MenuItem::action`"
+    message = "`{Self}` isn't an action of the panel of `{U}`",
+    label = "no `impl halogen::action::PanelAction<{U}>` for this type",
+    note = "implement `halogen::action::PanelAction<{U}>` for `{Self}`, and add it with `MenuItem::action` or `Panel::action`"
 )]
-pub trait UserMenuAction<U: PanelUser>: ActionName + Send + Sync + 'static {
+pub trait PanelAction<U: PanelUser>: ActionName + Send + Sync + 'static {
     /// What the action's modal collects, which `handle` receives: `()` for no modal, or a struct
     /// that derives `halogen::Input`.
     type Input: Input;
@@ -63,7 +68,7 @@ pub trait UserMenuAction<U: PanelUser>: ActionName + Send + Sync + 'static {
     fn handle(user: &U, input: Self::Input) -> impl Future<Output = laravel::Result<ActionResult>> + Send;
 }
 
-pub(crate) struct MenuAction<U> {
+pub(crate) struct AnyPanelAction<U> {
     schema: schema::Action,
     words: Words,
     visible: Option<RecordFn<bool>>,
@@ -71,14 +76,15 @@ pub(crate) struct MenuAction<U> {
     rate_limit: Option<RateLimit>,
     form: Option<FormSpec>,
     runner: Box<dyn Runner<U>>,
+    destructive: bool,
 }
 
-impl<U: PanelUser> MenuAction<U> {
-    pub(crate) fn new<A: UserMenuAction<U>>() -> Self {
+impl<U: PanelUser> AnyPanelAction<U> {
+    pub(crate) fn new<A: PanelAction<U>>() -> Self {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new()).spec;
         check_modal(A::NAME, definition.form.as_ref());
-        assert_no_uploads(A::NAME, definition.form.as_ref(), "the user menu's actions");
+        assert_no_uploads(A::NAME, definition.form.as_ref(), "the panel's actions");
         if let Some(field) = definition
             .form
             .iter()
@@ -86,7 +92,8 @@ impl<U: PanelUser> MenuAction<U> {
             .find(|field| field.relationship().is_some())
         {
             panic!(
-                "the action `{}` can't show the relationship select `{}`: the user menu has no resource of its records",
+                "the action `{}` can't show the relationship select `{}`: the panel's actions have no resource of its \
+                 records",
                 A::NAME,
                 field.name(),
             );
@@ -119,6 +126,7 @@ impl<U: PanelUser> MenuAction<U> {
             rate_limit: definition.rate_limit,
             form: definition.form,
             runner: Box::new(Typed::<A, U>(PhantomData)),
+            destructive: definition.destructive,
         }
     }
 
@@ -140,20 +148,45 @@ impl<U: PanelUser> MenuAction<U> {
         self
     }
 
-    pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
-        if !self.is_visible()
-            || self
-                .disabled
-                .as_ref()
-                .is_some_and(|disabled| disabled.call(&ErasedRecord::none()))
-        {
+    // As a client outside the panel's pages sees it, once `user` may run it.
+    pub(crate) async fn exposed(&self, user: &U) -> laravel::Result<ExposedAction> {
+        self.authorize(user).await?;
+        let input = input_json_schema(self.form.as_ref(), user, || self.runner.json_schema()).await?;
+        Ok(ExposedAction::of(
+            definition::localized(self.schema.clone(), &self.words),
+            ActionTarget::Resource,
+            self.destructive,
+            Some(input.to_value()),
+        ))
+    }
+
+    async fn authorize(&self, user: &U) -> laravel::Result<()> {
+        let is_disabled = self
+            .disabled
+            .as_ref()
+            .is_some_and(|disabled| disabled.call(&ErasedRecord::none()));
+        if !self.is_visible() || is_disabled {
             return Err(laravel::abort(403));
         }
-        self.runner.authorize(user).await?.authorize()?;
+        self.runner.authorize(user).await?.authorize()
+    }
+
+    async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
+        self.authorize(user).await?;
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
-        throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
+        throttle(self.rate_limit.as_ref(), user, &format!("panel|{}", self.name())).await?;
         let values = validated(self.form.as_ref(), user, input, &Relationships::none()).await?;
         self.runner.run(user, values)?.await
+    }
+
+    // In the transaction that the panel's writes run in, as a page's actions do.
+    pub(crate) async fn run_in(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        input: Map<String, Value>,
+    ) -> laravel::Result<ActionResult> {
+        crate::page::transaction(panel.writes.database_transactions, Box::pin(self.run(user, input))).await
     }
 
     fn is_visible(&self) -> bool {
@@ -165,7 +198,7 @@ impl<U: PanelUser> MenuAction<U> {
 
 struct Typed<A, U>(PhantomData<fn() -> (A, U)>);
 
-impl<A: UserMenuAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
+impl<A: PanelAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }

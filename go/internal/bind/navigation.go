@@ -125,7 +125,7 @@ type MenuItem struct {
 	Users users.Taken
 	// Action is the action that the item runs, or nil for a link.
 	Action interface {
-		BindMenuAction(target ActionTarget) (*Action, error)
+		BindPanelAction(target ActionTarget) (*Action, error)
 	}
 }
 

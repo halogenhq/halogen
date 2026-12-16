@@ -89,6 +89,7 @@ pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
 mod page;
+mod panel;
 mod panel_wide;
 pub(crate) mod queued;
 mod record;
@@ -102,7 +103,6 @@ mod tests;
 pub(crate) mod trigger;
 pub(crate) mod undo;
 mod url;
-mod user_menu;
 
 use std::future::Future;
 
@@ -129,6 +129,8 @@ pub use self::group::ActionGroup;
 pub use self::impersonate::ImpersonateAction;
 pub use self::input::{Input, InputField};
 pub use self::page::{PageAction, PageActionGroup, PageActions};
+pub(crate) use self::panel::AnyPanelAction;
+pub use self::panel::PanelAction;
 pub(crate) use self::panel_wide::{AddedAction, Placement, PreparedBulk};
 pub use self::panel_wide::{PanelBulkAction, PanelRecordAction, PanelResourceAction};
 pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, QueuedKind, QueuedRun};
@@ -143,8 +145,6 @@ pub use self::result::{ActionResult, ActionStep};
 pub use self::run::ActionsAccess;
 pub(crate) use self::url::UrlActionSpec;
 pub use self::url::{ResourceUrlAction, UrlAction};
-pub(crate) use self::user_menu::MenuAction;
-pub use self::user_menu::UserMenuAction;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };

@@ -23,7 +23,7 @@ Choose a trait for the target, configure `ActionDefinition` for the trigger and 
 | `BulkCollectionAction<R>` | Mutable slice of allowed records, user, borrowed input | `ActionResult` |
 | `ResourceAction<R>` | Resource user, owned input | `ActionResult` |
 | `PageAction<P>` | Page user, owned input | `ActionResult` |
-| `UserMenuAction<U>` | Signed-in user, owned input | `ActionResult` |
+| `PanelAction<U>` | Signed-in user, owned input | `ActionResult` |
 | `FormAction<M>` | Mutable `FormState<M>`, user | `ActionResult` |
 
 `authorize` and `handle` are async and return `laravel::Result`. Record checks take the user and record. Form checks take an optional record. Actions without a record check the user alone.

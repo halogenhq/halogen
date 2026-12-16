@@ -24,9 +24,12 @@ type panelAI struct {
 	oauth    *oauth.Server
 	mcp      *bind.MCP
 	api      *bind.API
+	// The panel's own actions, which no menu and no page shows.
+	actions []PanelAction
 
 	// What Register sets up.
-	endpoints *oauth.Endpoints
+	endpoints    *oauth.Endpoints
+	boundActions []*bind.Action
 	// The API's OpenAPI document, built once.
 	document struct {
 		once sync.Once
@@ -55,6 +58,27 @@ type APIServer interface {
 // api.NewAccess and api.NewReadAccess return.
 type APIAccess interface {
 	BindAPIAccess(probe *bind.Probe) (bind.Exposure, error)
+}
+
+// PanelAction is an action of the panel, which runs for the user on no record
+// and no page, as action.NewPanelAction returns it.
+type PanelAction interface {
+	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
+}
+
+// Actions adds actions to the panel that no menu and no page shows, for its
+// HTTP API and its MCP server to run on no record:
+//
+//	panel.Actions(action.NewPanelAction(RebuildIndex{})).API(api.New().Action[RebuildIndex]())
+//
+// A panel WithoutUI has no other action than its resources'. One with pages
+// opens a page's header action the same way, without adding it here. The
+// panel fails to boot when neither interface opens one of actions, and when
+// it adds one twice.
+func (p *Panel[U]) Actions(actions ...PanelAction) *Panel[U] {
+	p.engine.ai.actions = append(p.engine.ai.actions, actions...)
+
+	return p
 }
 
 // AccessTokens keeps the users' personal access tokens in tokens' table,
@@ -311,9 +335,12 @@ func (p *panel) aiProblems() []error {
 	if p.ai.mcp == nil && p.ai.oauth != nil {
 		problem("its OAuth server issues tokens for an MCP server, which the panel has none of: add MCP(mcp.New()), or drop OAuth")
 	}
+	for _, unbound := range p.bindActions() {
+		problem("%w", unbound)
+	}
 	if p.ai.mcp != nil {
 		p.ai.mcp.Actions = slices.Clone(p.ai.mcp.Actions)
-		for _, unresolved := range p.pageActionProblems("its MCP server opens", p.ai.mcp.Actions) {
+		for _, unresolved := range p.openActionProblems("its MCP server opens", p.ai.mcp.Actions) {
 			problem("%w", unresolved)
 		}
 	}
@@ -329,7 +356,7 @@ func (p *panel) aiProblems() []error {
 		}
 	}
 	p.ai.api.Actions = slices.Clone(p.ai.api.Actions)
-	for _, unresolved := range p.pageActionProblems("its API serves", p.ai.api.Actions) {
+	for _, unresolved := range p.openActionProblems("its API serves", p.ai.api.Actions) {
 		problem("%w", unresolved)
 	}
 	if p.ai.api.Search && p.withoutUI {
@@ -339,7 +366,47 @@ func (p *panel) aiProblems() []error {
 	return problems
 }
 
-func (p *panel) pageActionProblems(opens string, refs []bind.ActionRef) []error {
+// Only a program runs the panel's own actions, so one that neither interface opens runs for nobody.
+func (p *panel) bindActions() []error {
+	var problems []error
+	var opened []bind.ActionRef
+	if p.ai.mcp != nil {
+		opened = append(opened, p.ai.mcp.Actions...)
+	}
+	if p.ai.api != nil {
+		opened = append(opened, p.ai.api.Actions...)
+	}
+	p.ai.boundActions = nil
+	for _, declared := range p.ai.actions {
+		action, err := declared.BindPanelAction(bind.ActionTarget{User: p.users.Type()})
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		name := action.Schema.Name
+		if _, ok := p.ownAction(name); ok {
+			problems = append(problems, fmt.Errorf("it adds the action %s twice, or two actions of that name: add each once", name))
+			continue
+		}
+		p.ai.boundActions = append(p.ai.boundActions, action)
+		if !slices.ContainsFunc(opened, func(ref bind.ActionRef) bool { return ref.Type == action.Type }) {
+			problems = append(problems, fmt.Errorf("it adds the action %s, which neither its API nor its MCP server opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem", name))
+		}
+	}
+
+	return problems
+}
+
+func (p *panel) ownAction(name string) (*bind.Action, bool) {
+	index := slices.IndexFunc(p.ai.boundActions, func(action *bind.Action) bool { return action.Schema.Name == name })
+	if index < 0 {
+		return nil, false
+	}
+
+	return p.ai.boundActions[index], true
+}
+
+func (p *panel) openActionProblems(opens string, refs []bind.ActionRef) []error {
 	var problems []error
 	for i, ref := range refs {
 		var pages []string
@@ -349,10 +416,16 @@ func (p *panel) pageActionProblems(opens string, refs []bind.ActionRef) []error 
 				refs[i].Name = action.Schema.Name
 			}
 		}
-		switch len(pages) {
-		case 0:
-			problems = append(problems, fmt.Errorf("%s the %s action, which no page of the panel runs: add it to a page's HeaderActions, or drop Action", opens, ref.Name))
-		case 1:
+		own, isOwn := ref.Find(p.ai.boundActions)
+		if isOwn {
+			refs[i].Name = own.Schema.Name
+		}
+		switch {
+		case isOwn && len(pages) > 0:
+			problems = append(problems, fmt.Errorf("%s the %s action, which the page %s runs and the panel adds: keep it in one of them", opens, ref.Name, pages[0]))
+		case isOwn, len(pages) == 1:
+		case len(pages) == 0:
+			problems = append(problems, fmt.Errorf("%s the %s action, which no page of the panel runs and the panel doesn't add: add it to a page's HeaderActions, or to the panel with Actions", opens, ref.Name))
 		default:
 			problems = append(problems, fmt.Errorf("%s the %s action, which the pages %s all run: keep it in one page's header", opens, ref.Name, strings.Join(pages, ", ")))
 		}

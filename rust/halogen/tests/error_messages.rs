@@ -2,7 +2,7 @@
 //! API tell what the error's author wrote for them, without the context that a developer added, and
 //! nothing of a server's error. The MCP server's and a failed row's are unit tests of their modules.
 
-use halogen::action::{Actions, BulkActions, DeleteAction, PageAction, PageActions, QueuedRun, UserMenuAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, PageAction, PageActions, PanelAction, QueuedRun};
 use halogen::ai::Scope;
 use halogen::api::Api;
 use halogen::form::{Form, FormData, TextInput};
@@ -231,7 +231,7 @@ impl PageAction<CountPage> for CountBrokenStock {
 #[derive(Action)]
 struct HoldMyOrder;
 
-impl UserMenuAction<User> for HoldMyOrder {
+impl PanelAction<User> for HoldMyOrder {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

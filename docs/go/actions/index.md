@@ -25,7 +25,7 @@ Choose an [action interface](https://pkg.go.dev/halogenhq.dev/halogen/action) fo
 | The allowed orders together | `action.BulkCollection[M, U, I]` | Selection bar |
 | The resource as a whole | `action.Resource[U, I]` | List header or toolbar |
 | A page | `action.Page[U, I]` | Page header |
-| The signed-in user | `action.UserMenu[U, I]` | User menu |
+| The signed-in user | `action.Panel[U, I]` | User menu |
 | Unsaved form values | `action.Form[M, U]` | Field or section |
 
 A URL action follows a link, and a client action changes form state in the browser. Neither has a server handler: the destination checks access on arrival, and the form checks the submitted values on save.

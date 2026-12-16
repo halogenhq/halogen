@@ -34,7 +34,7 @@ func TestAnItemOfAnotherUserTypeStopsTheBoot(t *testing.T) {
 		).
 		UserMenuItems(
 			navigation.NewMenuItem("Billing").URL("/billing").VisibleFor(staffersOnly),
-			navigation.NewActionMenuItem(action.NewUserMenuAction(clearDrafts{})).VisibleFor(staffersOnly),
+			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})).VisibleFor(staffersOnly),
 		).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication()).
