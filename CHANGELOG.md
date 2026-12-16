@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:doctor` lists each panel's themes with the theme contract's version that they target, as `themes` in `--json` and in the `doctor` tool of `halogen:mcp`.
 - The CI of a generated plugin or theme refuses a literal color in a stylesheet's rules, with stylelint.
 - Go: the login and password reset pages of the application's own arrange and change the panel's fields, and answer every invalid field at once.
+- Go: passkeys as a second factor. `accounts.NewPasskeyAuthentication` offers them, and `halogentest.NewFakeAuthenticator` adds one and answers with it in a test.
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 
 ### Changed
@@ -168,6 +169,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a user's connected applications are read in one query.
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
 - **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
+- **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
+- Go: a panel's confirm-password page asks for the factor of a plugin or of the host's own, as Rust's does, where it asked for the password.
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
