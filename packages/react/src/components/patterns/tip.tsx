@@ -24,6 +24,9 @@ export function SharedTips({ children }: { children: ReactNode }) {
             {children}
             <Tooltip controller={controllers.tip} type="description">
                 <TooltipContent
+                    // Its text renders after UI SDK places it, so until the next frame it can cover its trigger, whose
+                    // click it would take.
+                    className="data-starting-style:pointer-events-none"
                     render={(props, state) => (
                         <div {...props}>
                             {state.payload as ReactNode}

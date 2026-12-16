@@ -467,6 +467,17 @@ describe("the rows' popups", () => {
         );
     });
 
+    it('leave a click to its trigger while the tooltip is on its way to its place', async () => {
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { tooltip } })),
+        );
+        const tooltip = screen.getByRole('tooltip', { hidden: true });
+        fireEvent.pointerEnter(buttons(rows()[0])[1]);
+        expect(tooltip.hasAttribute('data-starting-style')).toBe(true);
+        expect([...tooltip.classList]).toContain('data-starting-style:pointer-events-none');
+    });
+
     it('are one popover for the reasons of the disabled actions, which a tap opens', async () => {
         await renderRows(
             withTips,
