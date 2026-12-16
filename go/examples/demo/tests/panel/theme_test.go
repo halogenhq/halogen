@@ -18,7 +18,7 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 		`<link rel="icon" href="/favicon.ico">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
-		`<meta name="theme-color" content="#f8f9fb" data-light="#f8f9fb" data-dark="#0d0e11">`,
+		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#0c0d0b">`,
 	} {
 		if !strings.Contains(login.Body, tag) {
 			t.Errorf("the login page's head has no %s", tag)
@@ -31,7 +31,7 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 	client.Get("/admin/manifest.webmanifest").AssertOK().
 		AssertHeader("Content-Type", "application/manifest+json").
 		AssertJSONPath("name", "The Forge").
-		AssertJSONPath("theme_color", "#f8f9fb")
+		AssertJSONPath("theme_color", "#fafaf9")
 }
 
 func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {

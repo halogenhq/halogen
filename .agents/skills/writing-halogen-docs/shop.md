@@ -6,7 +6,7 @@ Paths start at `rust/examples/shop/` unless they say otherwise. The package is `
 
 ## Panel and access
 
-`src/admin/mod.rs` declares the panel, `Panel<User>` with `halogen_react::React`, and `src/app.rs` registers it at `/admin`. It has light and dark logos, the primary colour `#3654d5` and pickers without seconds.
+`src/admin/mod.rs` declares the panel, `Panel<User>` with `halogen_react::React`, and `src/app.rs` registers it at `/admin`. It has light and dark logos, Halogen's own colours and pickers without seconds.
 
 | Where | Resource | What a sample can show |
 |---|---|---|

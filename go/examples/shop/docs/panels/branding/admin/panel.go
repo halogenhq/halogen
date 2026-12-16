@@ -22,7 +22,7 @@ func Panel() *halogen.Panel[models.User] {
 		BrandLogoCollapsed("/logo-mark.svg").
 		Favicon("/favicon.svg").
 		TouchIcon("/apple-touch-icon.png").
-		ThemeColor(halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11")).
+		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b")).
 		Manifest().
 		Colors(halogen.NewColors().Primary("#3654d5"))
 }

@@ -224,3 +224,14 @@
 @utility gap-inherit {
     gap: inherit;
 }
+
+/* A link that stands alone. The primary can be as dark as the text, so the line tells the two apart (WCAG 1.4.1). */
+@utility link-underline {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 4px;
+
+    @variant hover {
+        text-decoration-color: currentcolor;
+    }
+}

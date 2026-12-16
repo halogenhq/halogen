@@ -120,7 +120,7 @@ pub mod team_sees_stores_brand {
 pub mod team_sees_stores_brand_2 {
     use crate::admin::dashboard;
     //#region tutorial/set-up/13
-    use halogen::{Colors, Panel};
+    use halogen::Panel;
     use halogen_react::React;
 
     use crate::models::User;
@@ -135,7 +135,6 @@ pub mod team_sees_stores_brand_2 {
             .dark_mode_brand_logo("/logo-dark.svg")
             .brand_logo_height("1.75rem")
             .favicon("/favicon.svg")
-            .colors(Colors::new().primary("#3654d5"))
             .dashboard::<dashboard::ShopDashboard>()
     }
     //#endregion tutorial/set-up/13

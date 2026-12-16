@@ -80,7 +80,7 @@ function drawn(
             if (hint)
                 return {
                     variant: 'link',
-                    className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), shared),
+                    className: cn('link-underline h-auto p-0', colorClass(color ?? 'primary', 'text'), shared),
                     'data-halogen-button': 'link',
                     ...hooks,
                 };

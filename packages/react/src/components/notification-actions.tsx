@@ -49,7 +49,7 @@ function NotificationAction({
             }),
             // A link keeps the text's start and the row's height, and reaches the target size beyond its box.
             view === 'link' && 'relative px-0 hit-area',
-            view === 'link' && !action.color && 'text-primary-text',
+            view === 'link' && !action.color && 'text-primary-text link-underline',
             view !== 'button' && action.color && colorClass(action.color, 'text'),
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,

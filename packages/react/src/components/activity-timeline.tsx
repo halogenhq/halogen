@@ -32,7 +32,10 @@ export function ActivitySection({ url }: { url?: string | null }) {
             title={t('activity.heading')}
             actions={
                 url && (
-                    <Link href={url} className="inline-flex items-center gap-1 text-sm text-primary-text">
+                    <Link
+                        href={url}
+                        className="inline-flex items-center gap-1 text-sm text-primary-text link-underline"
+                    >
                         {t('activity.view_all')}
                         <ArrowRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
                     </Link>
@@ -143,7 +146,7 @@ export function ActivityChanges({ changes, className }: { changes: ActivityChang
                             <span className="text-muted-foreground italic">{t('activity.changed')}</span>
                         ) : isLong(change) ? (
                             <Collapsible>
-                                <CollapsibleTrigger className="text-sm text-primary-text underline-offset-4 hover:underline">
+                                <CollapsibleTrigger className="text-sm text-primary-text link-underline">
                                     {t('activity.show_change')}
                                 </CollapsibleTrigger>
                                 <CollapsibleContent className="mt-1 grid gap-1">
