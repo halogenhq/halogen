@@ -162,6 +162,15 @@ func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *Relat
 	return m
 }
 
+// FormWithExtra sets the manager's form with fields that no column of R
+// stores, as a resource's FormWithExtra does, which the manager's hooks read
+// with form.Extra.
+func (m *RelationManager[O, R, U]) FormWithExtra[I any, F FormSchema](build func(p *R, in *I) F) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).FormWithExtra(build)
+
+	return m
+}
+
 // Table sets the manager's table, over a probe of R.
 func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *RelationManager[O, R, U] {
 	(&Resource[R, U]{m.engine.declared}).Table(build)

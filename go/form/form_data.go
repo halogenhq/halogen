@@ -24,8 +24,9 @@ import (
 //	})
 //
 // A write takes the columns of the form's fields alone, so a value set for a
-// column that no field writes goes nowhere. A pointer that isn't to a column
-// of Record fails the write.
+// column that no field writes goes nowhere. Get and Set take the fields of
+// the form's extra input too, as [Extra] returns it. A pointer to anything
+// else fails the write.
 type FormData[M any] struct {
 	record *M
 	values *bind.FormValues
@@ -48,6 +49,9 @@ func NewFormData[M any](record *M) *FormData[M] {
 func FormDataOf[M any](record *M, values *bind.FormValues) *FormData[M] {
 	if values.Probe == nil {
 		values.Probe = bind.ProbeOf(record)
+		if values.Extra != nil {
+			values.Probe.WithExtra(bind.ProbeOf(values.Extra))
+		}
 	}
 
 	return &FormData[M]{record: record, values: values}
@@ -71,7 +75,7 @@ func (d *FormData[M]) Get[V any](field *V) (V, bool) {
 		return zero, false
 	}
 
-	return *field, d.has(column.Column)
+	return *field, d.has(column)
 }
 
 // Set sets the field of Record that field points to to value, which the
@@ -83,7 +87,13 @@ func (d *FormData[M]) Set[V any](field *V, value V) {
 		return
 	}
 	*field = value
-	if d.values.Field == nil || d.has(column.Column) {
+	switch {
+	case d.has(column):
+		return
+	case column.Extra:
+		d.values.Filled = append(d.values.Filled, column.Column)
+		return
+	case d.values.Field == nil:
 		return
 	}
 	if input, ok := d.values.Field(column.Column); ok {
@@ -91,6 +101,10 @@ func (d *FormData[M]) Set[V any](field *V, value V) {
 	}
 }
 
-func (d *FormData[M]) has(column string) bool {
-	return slices.ContainsFunc(d.values.Written, func(input bind.Input) bool { return input.Field.Column == column })
+func (d *FormData[M]) has(field bind.Field) bool {
+	if field.Extra {
+		return slices.Contains(d.values.Filled, field.Column)
+	}
+
+	return slices.ContainsFunc(d.values.Written, func(input bind.Input) bool { return input.Field.Column == field.Column })
 }

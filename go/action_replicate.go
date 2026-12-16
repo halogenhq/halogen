@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
@@ -43,7 +44,7 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 	var inputs []bind.Input
 	for _, input := range r.inputs {
 		// A related record stays the record's own.
-		if input.Writes(schema.OperationCreate) && input.Children == nil && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
+		if input.Writes(schema.OperationCreate) && input.Children == nil && !input.Field.Extra && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
 	}
@@ -71,7 +72,7 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(req.Context(), http.MethodPost, req.URL.Path, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(context.WithValue(req.Context(), formlessKey{}, true), http.MethodPost, req.URL.Path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}

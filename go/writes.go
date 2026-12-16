@@ -76,6 +76,7 @@ func (r *resource) insert(req *web.Request) (_ any, err error) {
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
+	req = written.hooked(req)
 	if r.mutateBeforeCreate != nil {
 		values := r.formValues(&written, schema.OperationCreate)
 		if err := r.mutateBeforeCreate(req, written.scratch.Interface(), values, nil); err != nil {
@@ -274,6 +275,7 @@ func (r *resource) saveForm(req *web.Request, record any) (err error) {
 		return err
 	}
 	defer func() { stored.Settle(req, err) }()
+	req = written.hooked(req)
 	if r.mutateBeforeSave != nil {
 		values := r.formValues(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, written.scratch.Interface(), values, record); err != nil {
@@ -445,18 +447,29 @@ func (r *resource) destroy(ctx context.Context, record any) error {
 
 // A hook sets any of the form's columns but a relationship's, whose links and related records are the request's.
 func (r *resource) formValues(written *written, operation schema.Operation) *bind.FormValues {
-	return &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
+	return &bind.FormValues{Written: written.inputs, Extra: written.extra, Filled: written.filled, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
-		return input, ok && input.Link == nil && input.Children == nil
+		return input, ok && input.Link == nil && input.Children == nil && !input.Field.Extra
 	}}
 }
 
 type written struct {
-	scratch  reflect.Value
-	inputs   []bind.Input
+	scratch reflect.Value
+	inputs  []bind.Input
+	// The pointer to the form's extra input, or nil, and its fields that the request sent.
+	extra    any
+	filled   []string
 	links    []linked
 	children []childList
+}
+
+func (w *written) of(field bind.Field) reflect.Value {
+	if field.Extra {
+		return reflect.ValueOf(w.extra).Elem().FieldByIndex(field.Index)
+	}
+
+	return w.scratch.Elem().FieldByIndex(field.Index)
 }
 
 type linked struct {
@@ -602,7 +615,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 	var validated []bind.Input
 	for i, field := range fields {
 		column := field.Field.Column
-		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
+		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) || field.Field.Extra && formless(req) {
 			continue
 		}
 		if precognitive && !precognition.validates(column) {
@@ -669,9 +682,12 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		inputs = append(inputs, i)
 	}
 	result := written{scratch: reflect.ValueOf(r.model.New())}
+	if r.newExtra != nil {
+		result.extra = r.newExtra()
+	}
 	for _, i := range inputs {
 		field, value := fields[i], target.Elem().Field(i)
-		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
+		column := result.of(field.Field)
 		switch {
 		case field.CurrentPassword:
 			continue
@@ -684,6 +700,10 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			}
 		default:
 			column.Set(value)
+		}
+		if field.Field.Extra {
+			result.filled = append(result.filled, field.Field.Column)
+			continue
 		}
 		if field.Children != nil {
 			items, _ := value.Interface().([]any)
@@ -1180,7 +1200,7 @@ func (r *resource) startValues(input map[string]any, operation schema.Operation,
 			continue
 		}
 		start := defaults[i]
-		if operation != schema.OperationCreate {
+		if operation != schema.OperationCreate && !field.Field.Extra {
 			start = stored[column]
 			if field.Format != nil {
 				formatted, err := field.Format(start)
@@ -1213,12 +1233,16 @@ func (r *resource) fillOnCreate(ctx context.Context, written *written) error {
 		if err != nil {
 			return err
 		}
-		target := written.scratch.Elem().FieldByIndex(field.Field.Index)
+		target := written.of(field.Field)
 		filled := reflect.ValueOf(value)
 		if !filled.IsValid() {
 			target.SetZero()
 		} else {
 			target.Set(filled)
+		}
+		if field.Field.Extra {
+			written.filled = append(written.filled, field.Field.Column)
+			continue
 		}
 		written.inputs = append(written.inputs, field)
 	}

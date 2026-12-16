@@ -10,4 +10,8 @@ type FormValues struct {
 	Written []Input
 	Field   func(column string) (Input, bool)
 	Err     error
+	// Extra points to the form's extra input, or is nil for a form without
+	// one, and Filled names its fields that the request sent or a hook set.
+	Extra  any
+	Filled []string
 }
