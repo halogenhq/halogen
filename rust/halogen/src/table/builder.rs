@@ -699,14 +699,17 @@ impl TableSpec {
     /// reads it when [`McpAccess::without_fields`](crate::mcp::McpAccess::without_fields) keeps them
     /// out: their columns, and any column that describes its records with one of them, leave the
     /// rows, the search, the sorts, the filters, the groups and the summaries, even where another
-    /// column shows them, since a match or an aggregate would tell their values.
+    /// column shows them, since a match or an aggregate would tell their values. A computed column
+    /// leaves them too, since its closure may read one of them.
     pub fn withholding(mut self, columns: &[&'static str]) -> Self {
         if columns.is_empty() {
             return self;
         }
         self.columns.retain(|column| {
             let column = column.column();
-            !columns.contains(&column.name()) && column.description().is_none_or(|name| !columns.contains(&name))
+            !column.is_computed()
+                && !columns.contains(&column.name())
+                && column.description().is_none_or(|name| !columns.contains(&name))
         });
         for &name in columns {
             if !self.withheld.contains(&name) {

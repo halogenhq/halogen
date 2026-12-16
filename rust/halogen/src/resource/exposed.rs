@@ -505,9 +505,12 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     .get(&declared.record_route_key_name)
                     .and_then(text)
                     .unwrap_or_default();
-                let title = row.remove(RECORD_TITLE).or_else(|| {
-                    let attribute = declared.record_title_attribute.as_ref()?;
-                    row.get(attribute).cloned()
+                let computed = row.remove(RECORD_TITLE).filter(|_| excluded.is_empty());
+                let title = computed.or_else(|| {
+                    let attribute = declared.record_title_attribute.as_deref()?;
+                    row.get(attribute)
+                        .filter(|_| !is_excluded(attribute, excluded))
+                        .cloned()
                 });
                 let title = title.as_ref().and_then(text);
                 let attributes = shaped(row, excluded, &labels);
@@ -707,12 +710,15 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             _ => Map::new(),
         };
         attributes.remove(RECORD_TITLE);
+        if self.exposure().representation.is_none() {
+            attributes = self.uncomputed(owner, attributes)?;
+        }
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.resource.identity().record_title(owner).ok();
+        let title = self.title_of(owner).ok();
         let key = attributes
             .get(&declared.record_route_key_name)
             .and_then(text)
@@ -726,6 +732,36 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             version,
             related,
         })
+    }
+
+    // A closure or a hook may read a field that the exposure keeps out, which Halogen can't see, so a
+    // client kept from some fields reads the record's own attributes, as the model serializes them,
+    // and its relationships' entries.
+    fn uncomputed(
+        &self,
+        record: &crate::ErasedRecord<'_>,
+        values: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        if self.exposure().excluded_fields().is_empty() {
+            return Ok(values);
+        }
+        let names: Vec<&str> = values.keys().map(String::as_str).collect();
+        let mut own = self.resource.reads().record_attributes(record, &names)?;
+        let relations = self.resource.identity().entry_relations();
+        for (name, value) in values {
+            let relation = name.split_once('.').map_or(name.as_str(), |(relation, _)| relation);
+            if relations.iter().any(|&(entry, _)| entry == relation) {
+                own.insert(name, value);
+            }
+        }
+        Ok(own)
+    }
+
+    fn title_of(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<String> {
+        match self.exposure().excluded_fields() {
+            [] => self.resource.identity().record_title(record),
+            excluded => withheld_title(self.resource, record, excluded),
+        }
     }
 
     async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
@@ -888,7 +924,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 .authorization()
                 .owner(self.user, ResourcePage::View(key))
                 .await?;
-            titles.push(self.resource.identity().record_title(&owner)?);
+            titles.push(self.title_of(&owner)?);
         }
         Ok(titles)
     }
@@ -971,7 +1007,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                         .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input.clone(), &related)
                         .await?;
                     let records = keys.len();
-                    let run = QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input);
+                    let mut run =
+                        QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input);
+                    if !self.exposure().excluded_fields().is_empty() {
+                        run = run.withholding_titles();
+                    }
                     let batch = actions.queue_run(self.user, run).await?;
                     return Ok(Ran::Queued {
                         batch,
@@ -980,7 +1020,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     });
                 }
                 let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input, &related);
-                let outcome = gathered(run).await?;
+                let mut outcome = gathered(run).await?;
+                if !self.exposure().excluded_fields().is_empty() {
+                    outcome.without_titles();
+                }
                 Ok(Ran::Outcome(outcome))
             }
         }
@@ -1045,6 +1088,28 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             Err(invalid.into())
         }
     }
+}
+
+/// The title of `record` for a client that `withheld` keeps from some fields: the value of the
+/// resource's `record_title_attribute`, unless it is one of them, or else the route key, since the
+/// title that the resource's `record_title` computes may read them.
+///
+/// # Errors
+///
+/// When `record` isn't a record of the resource's model.
+pub fn withheld_title<U>(
+    resource: &dyn Resource<U>,
+    record: &crate::ErasedRecord<'_>,
+    withheld: &[&str],
+) -> laravel::Result<String> {
+    let declared = resource.schema().declared();
+    let column = declared
+        .record_title_attribute
+        .as_deref()
+        .filter(|attribute| !is_excluded(attribute, withheld))
+        .unwrap_or(declared.record_route_key_name.as_str());
+    let values = resource.reads().record_attributes(record, &[column])?;
+    Ok(values.get(column).and_then(text).unwrap_or_default())
 }
 
 pub(crate) async fn search<U: PanelUser>(

@@ -52,6 +52,7 @@ use self::engine::viewer::ErasedUser;
 pub(crate) use self::exposed::without_required;
 pub use self::exposed::{
     ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
+    withheld_title,
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
