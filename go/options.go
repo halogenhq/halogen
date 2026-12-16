@@ -60,35 +60,9 @@ func (p *panel) resourceOf(model reflect.Type) (*resource, bool) {
 	return nil, false
 }
 
-// Every field of inputs by its path, a list's items' after the list's own.
-func fieldsOf(inputs []bind.Input, prefix string) iter.Seq2[string, bind.Input] {
-	return func(yield func(string, bind.Input) bool) {
-		for _, input := range inputs {
-			path := prefix + input.Field.Column
-			if !yield(path, input) {
-				return
-			}
-			if input.Items == nil {
-				continue
-			}
-			for _, kind := range input.Items.Kinds {
-				child := path + "."
-				if kind.Block != "" {
-					child += kind.Block + "."
-				}
-				for name, field := range fieldsOf(kind.Inputs, child) {
-					if !yield(name, field) {
-						return
-					}
-				}
-			}
-		}
-	}
-}
-
 func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
 	var problems []error
-	for path, input := range fieldsOf(inputs, "") {
+	for path, input := range bind.FieldsOf(inputs, "") {
 		if input.NarrowsFor != nil && input.NarrowsFor != user {
 			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
 		}
@@ -99,7 +73,7 @@ func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
 
 func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 	return func(yield func(string, bind.Input) bool) {
-		for path, input := range fieldsOf(inputs, "") {
+		for path, input := range bind.FieldsOf(inputs, "") {
 			if input.Options != nil && !yield(path, input) {
 				return
 			}

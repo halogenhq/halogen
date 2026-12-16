@@ -414,6 +414,36 @@ func FormActionsProblem(actions []FormAction, owner string) error {
 	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms and the form of a schema page that submits run them", owner, strings.Join(names, ", "))
 }
 
+// StateProblems says why nothing runs what of form sends its state to the
+// server, its form actions and its fields' AfterStateUpdated. The form is
+// owner's, such as "its read-only form".
+func StateProblems(form Form, owner string) []error {
+	var problems []error
+	if problem := FormActionsProblem(form.Actions, owner); problem != nil {
+		problems = append(problems, problem)
+	}
+	for path, input := range FieldsOf(form.Inputs, "") {
+		if input.StateUpdated != nil {
+			problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource and of a schema page that submits send their state", owner, path))
+		}
+	}
+
+	return problems
+}
+
+// UniqueProblems says which fields among inputs, those of a form without a
+// model, have a unique rule that names no column.
+func UniqueProblems(inputs []Input) []error {
+	var problems []error
+	for _, input := range inputs {
+		if input.Unique {
+			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
+		}
+	}
+
+	return problems
+}
+
 // AddFormAction keeps action, a form action of a component that the probe
 // binds, for the form that binds it.
 func (p *Probe) AddFormAction(action FormAction) {

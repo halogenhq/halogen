@@ -102,7 +102,7 @@ func (user) FindForSocialLogin(context.Context, *social.Profile) (*user, error) 
 
 func TestAPanelWithoutLoginRefusesALoginPageOrASocialLogin(t *testing.T) {
 	message := boot(t, halogen.NewPanel("write", everyone).WithoutLogin().
-		Login(halogen.NewAccountPage[struct{}]()).
+		Login(accounts.NewLogin[struct{}]()).
 		SocialLogin(accounts.NewProvider("github")))
 	for _, want := range []string{
 		"halogen: the write panel has a Login page and WithoutLogin, which leaves it no login page to show: drop one of them",

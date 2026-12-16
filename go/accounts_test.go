@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/queue"
 	"go.laravel.com/rate"
 	"go.laravel.com/webtest"
 
@@ -27,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
 // colleague logs in with a username and gets their email elsewhere, which The Forge's staff don't.
@@ -323,6 +326,34 @@ func TestAResetThatThePanelRefusesLeavesNoTraceOfALink(t *testing.T) {
 	emails.AssertQueuedTimes[auth.ResetPasswordEmail](0)
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()
 	client.AssertNothingReported()
+}
+
+var errQueueDown = errors.New("the queue is down")
+
+type queueDown struct{ queue.Driver }
+
+func (queueDown) Push(context.Context, string, []byte, time.Duration) error { return errQueueDown }
+
+func TestALinkThatCantBeQueuedAnswersAsOneThatWas(t *testing.T) {
+	everyone := func() auth.Ability[colleague] {
+		return func(context.Context, *colleague) error { return nil }
+	}
+	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Timebox(time.Millisecond).PasswordReset()
+	client := laraveltest.New(t, laravel.Options{
+		Packages:         []laravel.Package{panel},
+		Users:            []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada")}})},
+		QueueConnections: map[string]queue.Connection{"down": {Driver: queueDown{}}},
+	}, laraveltest.Env(map[string]string{"QUEUE_CONNECTION": "down"}))
+	events := eventtest.New(client)
+	const page = "/admin/forgot-password"
+
+	guest := client.Client.NewBrowser()
+	for _, email := range []string{"nobody@example.com", "ada@example.com"} {
+		answer := guest.From(page).PostJSON(page, map[string]any{"email": email}).AssertOK()
+		halogentest.AssertNotified(t, answer, schema.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
+	}
+	client.AssertReported(errQueueDown)
+	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()
 }
 
 func TestALoginDispatchesLaravelsEventsOnceEach(t *testing.T) {

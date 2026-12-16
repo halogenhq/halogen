@@ -65,6 +65,7 @@ func (f Field) In(record reflect.Value) any {
 // Probe is a zero value of a model whose fields' addresses name its columns.
 type Probe struct {
 	value       reflect.Value
+	model       reflect.Type
 	fields      []db.Field
 	formActions []FormAction
 	entries     []Entry
@@ -123,7 +124,24 @@ func NewProbe[M any]() (*Probe, *M) {
 func ProbeOf(record any) *Probe {
 	value := reflect.ValueOf(record)
 
-	return &Probe{value: value, fields: db.Fields(value.Type().Elem())}
+	return &Probe{value: value, model: value.Type().Elem(), fields: db.Fields(value.Type().Elem())}
+}
+
+// ProbeOver returns a probe over the structs that record, a pointer to a
+// struct, holds in its fields, such as a host's data beside the panel's own
+// fields, so that a pointer into any of them resolves to its column. The
+// first is the model that its errors name.
+func ProbeOver(record any) *Probe {
+	value := reflect.ValueOf(record)
+	t := value.Type().Elem()
+	probe := &Probe{value: value, model: t.Field(0).Type}
+	for i := range t.NumField() {
+		for _, field := range db.Fields(t.Field(i).Type) {
+			probe.fields = append(probe.fields, db.Field{Column: field.Column, Index: append([]int{i}, field.Index...)})
+		}
+	}
+
+	return probe
 }
 
 // Value returns the probe, the pointer to the model whose fields' pointers
@@ -134,12 +152,12 @@ func (p *Probe) Value() any {
 
 // Model returns the name of the probe's model type, as a boot error names it.
 func (p *Probe) Model() string {
-	return p.value.Elem().Type().Name()
+	return p.model.Name()
 }
 
 // Type returns the probe's model type.
 func (p *Probe) Type() reflect.Type {
-	return p.value.Elem().Type()
+	return p.model
 }
 
 // Resolve returns the column that ptr, a pointer to a field of the probe,
