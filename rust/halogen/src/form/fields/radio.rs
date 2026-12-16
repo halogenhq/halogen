@@ -25,6 +25,11 @@ use crate::schema::{self, GridDirection, Responsive, SelectOption};
 /// Radio::new(Post::comments_enabled).boolean().default(true)
 /// ```
 pub struct Radio<M, V> {
+    spec: RadioSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct RadioSpec {
     field: Field,
     options: Vec<SelectOption>,
     descriptions: BTreeMap<String, String>,
@@ -33,15 +38,14 @@ pub struct Radio<M, V> {
     columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
     disabled: Option<Arc<DisabledFn>>,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for Radio<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Radio")
-            .field("boolean", &self.boolean)
-            .field("inline", &self.inline)
+            .field("boolean", &self.spec.boolean)
+            .field("inline", &self.spec.inline)
             .finish_non_exhaustive()
     }
 }
@@ -64,14 +68,16 @@ impl<M, V: FormValue> Radio<M, V> {
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_json_schema(V::json_schema);
         Self {
-            field,
-            options: Vec::new(),
-            descriptions: BTreeMap::new(),
-            boolean: false,
-            inline: false,
-            columns: Responsive::default(),
-            grid_direction: None,
-            disabled: None,
+            spec: RadioSpec {
+                field,
+                options: Vec::new(),
+                descriptions: BTreeMap::new(),
+                boolean: false,
+                inline: false,
+                columns: Responsive::default(),
+                grid_direction: None,
+                disabled: None,
+            },
             model: PhantomData,
         }
     }
@@ -87,9 +93,9 @@ impl<M, V: FormValue> Radio<M, V> {
     /// or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.options.is_empty() && !self.boolean,
+            self.spec.options.is_empty() && !self.spec.boolean,
             "the options of the `{name}` radio are already set"
         );
         for (value, label) in options {
@@ -97,22 +103,22 @@ impl<M, V: FormValue> Radio<M, V> {
                 panic!("an option of the `{name}` radio must serialize to a string, a number or a boolean")
             });
             assert!(
-                self.options.is_empty() || self.boolean == sent.is_boolean(),
+                self.spec.options.is_empty() || self.spec.boolean == sent.is_boolean(),
                 "the `{name}` radio mixes boolean options with other values"
             );
-            self.boolean = sent.is_boolean();
+            self.spec.boolean = sent.is_boolean();
             // The browser sends what `choice` sends, so that is what the column must decode.
             assert!(
                 V::decode(sent).is_some(),
                 "the option `{value}` of the `{name}` radio isn't a value of its column"
             );
             assert!(
-                self.options.iter().all(|option| option.value != value),
+                self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` radio has two options with the value `{value}`"
             );
-            self.options.push(SelectOption::new(value, label));
+            self.spec.options.push(SelectOption::new(value, label));
         }
-        self.allow_options();
+        self.spec.allow_options();
         self
     }
 
@@ -142,13 +148,13 @@ impl<M, V: FormValue> Radio<M, V> {
     where
         V: Boolean,
     {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            self.options.is_empty() && !self.boolean,
+            self.spec.options.is_empty() && !self.spec.boolean,
             "the options of the `{name}` radio are already set"
         );
-        self.boolean = true;
-        self.allow_options();
+        self.spec.boolean = true;
+        self.spec.allow_options();
         self
     }
 
@@ -160,13 +166,13 @@ impl<M, V: FormValue> Radio<M, V> {
     /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         let (_, value) = serde_json::to_value(value)
             .ok()
             .and_then(choice)
             .filter(|(_, sent)| V::decode(sent.clone()).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` radio isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -180,7 +186,7 @@ impl<M, V: FormValue> Radio<M, V> {
         U: Send + Sync + 'static,
         O: Serialize,
     {
-        self.field.set_default_with(default, |value| {
+        self.spec.field.set_default_with(default, |value| {
             let (_, sent) = serde_json::to_value(value).ok().and_then(choice)?;
             V::decode(sent.clone()).map(|_| sent)
         });
@@ -200,47 +206,49 @@ impl<M, V> Radio<M, V> {
         mut self,
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         for (value, text) in descriptions {
             let value = serde_json::to_value(value)
                 .ok()
                 .and_then(choice)
                 .map(|(value, _)| value)
-                .filter(|value| self.values().contains(value))
+                .filter(|value| self.spec.values().contains(value))
                 .unwrap_or_else(|| panic!("a description of the `{name}` radio isn't for one of its options"));
-            self.descriptions.insert(value, text.into());
+            self.spec.descriptions.insert(value, text.into());
         }
         self
     }
 
     /// Lays the options out in a row, beside each other, rather than stacked.
     pub fn inline(mut self) -> Self {
-        self.inline = true;
+        self.spec.inline = true;
         self
     }
 
     /// Lays the options out in `columns` columns, as `columns(2)`, of which the container shows as
     /// many as keep 14rem each, or `Responsive::new(1).from(ContainerSize::Md, 3)`. Below the first, the options stack.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Fills the columns in `direction`: across, row by row, by default, or down with
     /// `GridDirection::Column`.
     pub fn grid_direction(mut self, direction: GridDirection) -> Self {
-        self.grid_direction = Some(direction);
+        self.spec.grid_direction = Some(direction);
         self
     }
 
     /// Shows the options whose value `disabled` holds for, given as text, but lets no one choose
     /// them, which the server refuses too, as in `disabled_options_with(|value| value == "sent")`.
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.disabled = Some(Arc::new(disabled));
-        self.allow_options();
+        self.spec.disabled = Some(Arc::new(disabled));
+        self.spec.allow_options();
         self
     }
+}
 
+impl RadioSpec {
     fn disabled_values(&self) -> Vec<String> {
         match &self.disabled {
             Some(disabled) => self.values().into_iter().filter(|value| disabled(value)).collect(),
@@ -277,7 +285,7 @@ impl<M, V> Radio<M, V> {
     }
 }
 
-field!(Radio<V>);
+field!(Radio<V>, RadioSpec);
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
 
@@ -298,7 +306,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     struct Column<T>(&'static str, PhantomData<T>);
@@ -342,7 +350,7 @@ mod tests {
     }
 
     fn schema<V: 'static>(radio: Radio<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&radio)).unwrap()
+        serde_json::to_value(radio.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -375,7 +383,7 @@ mod tests {
     fn inline_lays_the_options_out_in_a_row() {
         let radio = visibility().inline();
         assert_eq!(schema(radio)["inline"], true);
-        assert!(!visibility().inline);
+        assert!(!visibility().spec.inline);
     }
 
     #[test]
@@ -417,8 +425,8 @@ mod tests {
         assert_eq!(schema["default"], json!(true));
 
         let labelled = Radio::new(Post::PUBLISHED).options([(true, "Live"), (false, "Draft")]);
-        assert!(labelled.boolean);
-        assert!(!visibility().boolean);
+        assert!(labelled.spec.boolean);
+        assert!(!visibility().spec.boolean);
     }
 
     #[test]
@@ -492,7 +500,7 @@ mod tests {
         let mut input = Map::new();
         input.insert(form.fields().next().unwrap().name().into(), value);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-        match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
+        match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
             Ok(_) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),

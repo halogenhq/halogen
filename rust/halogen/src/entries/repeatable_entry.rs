@@ -1,16 +1,20 @@
 use std::any::TypeId;
+use std::marker::PhantomData;
 
 use laravel::db::Json;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::relation::{RelatedRecords, related_records};
-use super::{Entry, EntryBase, EntryKind, EntryRelation, InfolistComponent, entry, entry_component, entry_states};
+use super::relation::{Items, RelatedItems, related_items};
+use super::{
+    EntryBase, EntryRelationSpec, EntrySpec, InfolistComponent, InfolistComponentSpec, entry, entry_component,
+    entry_states,
+};
 use crate::form::IntoComponents;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, Operation, Responsive};
 
 /// How many items a [`RepeatableEntry`] processes by default, as Filament's.
@@ -40,10 +44,15 @@ pub const MAX_ITEMS_FOR_PROCESSING: usize = 1_000;
 /// the View page with a `413` before it builds them, rather than showing some of them: change the
 /// limit with [`max_items_for_processing`](Self::max_items_for_processing).
 pub struct RepeatableEntry<M, N> {
-    entry: EntryBase<M>,
-    source: Source<M, N>,
-    serialize: fn(&N) -> serde_json::Result<Value>,
-    components: Vec<Box<dyn InfolistComponent<N>>>,
+    spec: RepeatableEntrySpec,
+    model: PhantomData<fn() -> (M, N)>,
+}
+
+struct RepeatableEntrySpec {
+    entry: EntryBase,
+    source: Source,
+    serialize: RecordFn<serde_json::Result<Value>>,
+    components: Vec<Box<dyn InfolistComponentSpec>>,
     columns: Responsive<u8>,
     grid: Responsive<u8>,
     table: Vec<TableColumn>,
@@ -57,9 +66,9 @@ impl<M, N> std::fmt::Debug for RepeatableEntry<M, N> {
     }
 }
 
-enum Source<M, N> {
-    Relation(TypeId, Option<RelatedRecords<M, N>>),
-    Column(fn(Value) -> serde_json::Result<Vec<N>>),
+enum Source {
+    Relation(TypeId, Option<RelatedItems>),
+    Column(fn(Value) -> serde_json::Result<Box<dyn Items>>),
 }
 
 /// A column type whose value is a list of items, which a [`RepeatableEntry`] repeats its entries for:
@@ -132,18 +141,21 @@ impl TableColumn {
     }
 }
 
-impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
-    fn of(name: &'static str, source: Source<M, N>) -> Self {
+impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
+    fn of(name: &'static str, source: Source) -> Self {
         Self {
-            entry: EntryBase::new(name),
-            source,
-            serialize: |item| serde_json::to_value(item),
-            components: Vec::new(),
-            columns: schema::Columns::from(1).into_responsive(),
-            grid: Responsive::default(),
-            table: Vec::new(),
-            contained: true,
-            max_items: Some(MAX_ITEMS_FOR_PROCESSING),
+            spec: RepeatableEntrySpec {
+                entry: EntryBase::new(name),
+                source,
+                serialize: RecordFn::new(|item: &N| serde_json::to_value(item)),
+                components: Vec::new(),
+                columns: schema::Columns::from(1).into_responsive(),
+                grid: Responsive::default(),
+                table: Vec::new(),
+                contained: true,
+                max_items: Some(MAX_ITEMS_FOR_PROCESSING),
+            },
+            model: PhantomData,
         }
     }
 
@@ -157,9 +169,12 @@ impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
     {
         Self::of(
             column.name(),
-            Source::Column(|items| match items {
-                Value::Null => Ok(Vec::new()),
-                items => serde_json::from_value(items),
+            Source::Column(|items| {
+                let items: Vec<N> = match items {
+                    Value::Null => Vec::new(),
+                    items => serde_json::from_value(items)?,
+                };
+                Ok(Box::new(items))
             }),
         )
     }
@@ -174,26 +189,26 @@ impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
     }
 }
 
-impl<M, N: 'static> RepeatableEntry<M, N> {
+impl<M: 'static, N: 'static> RepeatableEntry<M, N> {
     /// Adds the components that each item shows after the ones the entry already has: entries of
     /// the item's type, and layouts of them. Pass a tuple to mix component types, or an array or
     /// `Vec` of one type.
     pub fn schema(mut self, components: impl IntoComponents<dyn InfolistComponent<N>>) -> Self {
-        self.components.extend(components.into_components());
+        self.spec.components.extend(components.into_components());
         self
     }
 
     /// Sets the columns that each item lays its components out in, as
     /// [`Infolist::columns`](super::Infolist::columns) does. It defaults to one.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Lays the items out in columns: a number, of which the container shows as many as keep 14rem each, or
     /// [`Responsive`] of them. They stack by default.
     pub fn grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.grid = columns.into().into_responsive();
+        self.spec.grid = columns.into().into_responsive();
         self
     }
 
@@ -206,35 +221,37 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
     /// Call it after [`schema`](Self::schema).
     #[track_caller]
     pub fn table(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
-        self.table = columns.into_iter().collect();
+        self.spec.table = columns.into_iter().collect();
         assert_eq!(
-            self.table.len(),
-            self.components.len(),
+            self.spec.table.len(),
+            self.spec.components.len(),
             "the `{}` entry's table has a column for each component of its schema",
-            self.entry.name()
+            self.spec.entry.name()
         );
         self
     }
 
     /// Shows the items without the card around each of them, as a plain list.
     pub fn without_container(mut self) -> Self {
-        self.contained = false;
+        self.spec.contained = false;
         self
     }
 
     /// Sets how many items the entry processes, rather than [`MAX_ITEMS_FOR_PROCESSING`].
     pub fn max_items_for_processing(mut self, items: usize) -> Self {
-        self.max_items = Some(items);
+        self.spec.max_items = Some(items);
         self
     }
 
     /// Processes every item, however many there are.
     pub fn without_max_items_for_processing(mut self) -> Self {
-        self.max_items = None;
+        self.spec.max_items = None;
         self
     }
+}
 
-    fn item_entries(&self) -> Vec<&dyn Entry<N>> {
+impl RepeatableEntrySpec {
+    fn item_entries(&self) -> Vec<&dyn EntrySpec> {
         self.components
             .iter()
             .flat_map(|component| component.entries())
@@ -242,7 +259,7 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
             .collect()
     }
 
-    fn states(&self, items: &[N]) -> laravel::Result<Value> {
+    fn states(&self, items: &dyn Items) -> laravel::Result<Value> {
         if self.max_items.is_some_and(|max| items.len() > max) {
             return Err(laravel::abort_with(
                 413,
@@ -255,24 +272,25 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
         }
         let entries = self.item_entries();
         let mut states = Vec::with_capacity(items.len());
-        for item in items {
-            let attributes = match (self.serialize)(item)? {
+        for index in 0..items.len() {
+            let item = items.item(self.entry.name(), index);
+            let attributes = match self.serialize.call(&item)? {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
-            let item = entry_states(entries.iter().copied(), Operation::View, item, &attributes)?;
-            states.push(serde_json::to_value(item)?);
+            let shown = entry_states(entries.iter().copied(), Operation::View, &item, &attributes)?;
+            states.push(serde_json::to_value(shown)?);
         }
         Ok(Value::Array(states))
     }
 }
 
-impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for RepeatableEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -288,12 +306,13 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
         .into()
     }
 
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+    fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
         match &self.source {
-            Source::Relation(_, records) => self.states(records.map_or(&[][..], |records| records(record))),
+            Source::Relation(_, Some(records)) => self.states(&*records(record)),
+            Source::Relation(_, None) => Ok(Value::Array(Vec::new())),
             Source::Column(items) => {
                 let value = attributes.get(self.entry.name()).cloned().unwrap_or(Value::Null);
-                self.states(&items(value)?)
+                self.states(&*items(value)?)
             }
         }
     }
@@ -304,7 +323,7 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
             let items = state.as_array_mut().into_iter().flatten();
             for values in items.filter_map(|item| item.get_mut("values")) {
                 for entry in &entries {
-                    if let Some(value) = values.get_mut(entry.name()) {
+                    if let Some(value) = values.get_mut(entry.base().name()) {
                         entry.resolve(value).await?;
                     }
                 }
@@ -320,9 +339,9 @@ impl<M: 'static, N: 'static> EntryKind<M> for RepeatableEntry<M, N> {
         }
     }
 
-    fn bind(&mut self, relations: &[EntryRelation<M>]) {
+    fn bind(&mut self, relations: &[EntryRelationSpec]) {
         if let Source::Relation(relation, records) = &mut self.source {
-            let Some((key, related)) = related_records(relations, *relation) else {
+            let Some((key, related)) = related_items(relations, *relation) else {
                 panic!(
                     "an infolist can't name a repeatable entry: write its relation as a path, as in \
                      `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`"
@@ -350,14 +369,12 @@ entry_component!([N] RepeatableEntry<M, N>);
 
 #[cfg(test)]
 mod tests {
-    use std::marker::PhantomData;
-
     use serde::Deserialize;
     use serde_json::json;
 
     use super::*;
-    use crate::entries::tests::ready;
-    use crate::entries::{Infolist, InfolistAccess, TextEntry};
+    use crate::entries::tests::{ready, record};
+    use crate::entries::{EntryRelation, Infolist, InfolistAccess, TextEntry};
     use crate::form::Section;
     use crate::model_column::fixtures::{Comment, Post};
 
@@ -376,7 +393,11 @@ mod tests {
     }
 
     fn states(infolist: &Infolist<Post>, attributes: &Map<String, Value>) -> laravel::Result<schema::EntryStates> {
-        ready(infolist.entry_states(&Post, attributes, &InfolistAccess::default()))
+        ready(
+            infolist
+                .spec
+                .entry_states(&record(&Post), attributes, &InfolistAccess::default()),
+        )
     }
 
     #[test]

@@ -1,9 +1,10 @@
 use std::marker::PhantomData;
 
-use super::{DisabledFn, editable, editable_cell_state};
+use super::{editable, editable_cell_state};
 use crate::model_column::{Boolean, ModelColumn};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Color, Icon};
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Column, ColumnSpec, TableColumn, column};
 
 /// An on/off switch in each row that writes the record's boolean column as it is flipped, through
 /// the resource's form field of the same name: `PATCH {panel}/{resource}/{key}/columns/{name}`
@@ -14,10 +15,14 @@ use crate::table::{Column, TableColumn, column};
 /// ToggleColumn::new(Post::featured).on_color(Color::Success)
 /// ```
 pub struct ToggleColumn<M, V> {
+    spec: ToggleColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct ToggleColumnSpec {
     column: Column,
     builtin: schema::ToggleColumn,
-    disabled: Option<DisabledFn<M>>,
-    model: PhantomData<fn() -> (M, V)>,
+    disabled: Option<RecordFn<bool>>,
 }
 
 impl<M, V> std::fmt::Debug for ToggleColumn<M, V> {
@@ -32,9 +37,11 @@ impl<M, V: Boolean> ToggleColumn<M, V> {
         let mut header = Column::new(column.name());
         header.set_editable();
         Self {
-            column: header,
-            builtin: schema::ToggleColumn::default(),
-            disabled: None,
+            spec: ToggleColumnSpec {
+                column: header,
+                builtin: schema::ToggleColumn::default(),
+                disabled: None,
+            },
             model: PhantomData,
         }
     }
@@ -43,31 +50,31 @@ impl<M, V: Boolean> ToggleColumn<M, V> {
 impl<M, V> ToggleColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
     /// Shows `icon` in the switch's thumb while it is on.
     pub fn on_icon(mut self, icon: Icon) -> Self {
-        self.builtin.on_icon = Some(icon);
+        self.spec.builtin.on_icon = Some(icon);
         self
     }
 
     /// Shows `icon` in the switch's thumb while it is off.
     pub fn off_icon(mut self, icon: Icon) -> Self {
-        self.builtin.off_icon = Some(icon);
+        self.spec.builtin.off_icon = Some(icon);
         self
     }
 
     /// Colors the switch while it is on, rather than with `primary`.
     pub fn on_color(mut self, color: Color) -> Self {
-        self.builtin.on_color = Some(color);
+        self.spec.builtin.on_color = Some(color);
         self
     }
 
     /// Colors the switch while it is off, rather than with `gray`.
     pub fn off_color(mut self, color: Color) -> Self {
-        self.builtin.off_color = Some(color);
+        self.spec.builtin.off_color = Some(color);
         self
     }
 }
@@ -75,7 +82,7 @@ impl<M, V> ToggleColumn<M, V> {
 column!(ToggleColumn<V>);
 editable!(ToggleColumn);
 
-impl<M: 'static, V: 'static> TableColumn<M> for ToggleColumn<M, V> {
+impl ColumnSpec for ToggleColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::ToggleColumn {
             column: self.column.base(),
@@ -92,8 +99,14 @@ impl<M: 'static, V: 'static> TableColumn<M> for ToggleColumn<M, V> {
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
+    }
+}
+
+impl<M: 'static, V: 'static> TableColumn<M> for ToggleColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
     }
 }
 
@@ -110,8 +123,8 @@ mod tests {
             .on_icon(Icon::Eye)
             .on_color(Color::Success)
             .without_optimistic();
-        assert!(published.column().is_editable());
-        let schema = serde_json::to_value(published.to_schema()).unwrap();
+        assert!(published.spec.column().is_editable());
+        let schema = serde_json::to_value(published.spec.to_schema()).unwrap();
         assert_eq!(schema["component"], json!("ToggleColumn"));
         assert_eq!(schema["onColor"], json!("success"));
         assert_eq!(schema["withoutOptimistic"], json!(true));

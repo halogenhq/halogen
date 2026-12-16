@@ -9,7 +9,7 @@ use super::builtin::assert_not_builtin;
 use super::bulk::Titles;
 use super::run::{assert_no_uploads, modal_for, validate};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction, Relationships};
-use crate::form::Form;
+use crate::form::FormSpec;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
 
@@ -284,7 +284,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
     name: &str,
     definition: ActionDefinition<(), I>,
-) -> (RecordLessAction<U>, Option<Form<I>>) {
+) -> (RecordLessAction<U>, Option<FormSpec>) {
     assert_not_builtin::<A>(name);
     assert!(
         definition.rate_limit.is_none(),
@@ -340,7 +340,7 @@ trait AddedRunner<U>: Send + Sync {
 }
 
 struct Header<A: PanelResourceAction<U>, U> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, U)>,
 }
 
@@ -372,7 +372,7 @@ impl<A: PanelResourceAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Hea
 }
 
 struct Record<A: PanelRecordAction<U>, U> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, U)>,
 }
 
@@ -398,7 +398,7 @@ impl<A: PanelRecordAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Recor
 }
 
 struct Bulk<A: PanelBulkAction<U>, U> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, U)>,
 }
 

@@ -396,7 +396,7 @@ impl Column {
     }
 }
 
-// The type must be `$ty<M, $params..>`, with a `column: Column` member. Each type adds `sortable` itself, since a
+// The type must be `$ty<M, $params..>`, whose `spec` has a `column: Column` member. Each type adds `sortable` itself, since a
 // computed column sorts by other columns.
 macro_rules! column {
     ($ty:ident<$($param:ident),*>) => {
@@ -404,27 +404,27 @@ macro_rules! column {
             /// Sets the header, as words or a key of the application's
             /// [`Catalog`]($crate::i18n::Catalog). It defaults to the column's name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-                self.column.set_label(label.into());
+                self.spec.column.set_label(label.into());
                 self
             }
 
             /// Lets users hide this column.
             pub fn toggleable(mut self) -> Self {
-                self.column.set_toggleable(false);
+                self.spec.column.set_toggleable(false);
                 self
             }
 
             /// Lets users show this column, which starts hidden. The browser remembers each user's
             /// choice for the panel's resource.
             pub fn toggleable_hidden_by_default(mut self) -> Self {
-                self.column.set_toggleable(true);
+                self.spec.column.set_toggleable(true);
                 self
             }
 
             /// Leaves the column out of the table: out of its schema, the records the page receives,
             /// and its search, sorts and filters.
             pub fn hidden(mut self) -> Self {
-                self.column.set_hidden();
+                self.spec.column.set_hidden();
                 self
             }
 
@@ -437,26 +437,26 @@ macro_rules! column {
                 F: ::laravel::auth::Ability<U, (), K> + 'static,
                 K: 'static,
             {
-                self.column.set_visible_for($crate::resource::BoxAbility::new(ability));
+                self.spec.column.set_visible_for($crate::resource::BoxAbility::new(ability));
                 self
             }
 
             /// Aligns the header and the cells, as in `Alignment::End`.
             pub fn alignment(mut self, alignment: $crate::schema::Alignment) -> Self {
-                self.column.set_alignment(alignment);
+                self.spec.column.set_alignment(alignment);
                 self
             }
 
             /// Sets the column's CSS width, as in `"1%"` or `"12rem"`.
             pub fn width(mut self, width: impl Into<String>) -> Self {
-                self.column.set_width(width.into());
+                self.spec.column.set_width(width.into());
                 self
             }
 
             /// Shows the column only once the table's container is `size` wide, as in
             /// `ContainerSize::Xl3`, and hides it in a narrower one.
             pub fn visible_from(mut self, size: $crate::schema::ContainerSize) -> Self {
-                self.column.set_visible_from(size);
+                self.spec.column.set_visible_from(size);
                 self
             }
 
@@ -464,38 +464,38 @@ macro_rules! column {
             /// table's container is too narrow for its rows. Once a column of the table takes a place
             /// on the card, the card shows only the columns that take one.
             pub fn card_title(mut self) -> Self {
-                self.column.set_card($crate::schema::CardRole::Title);
+                self.spec.column.set_card($crate::schema::CardRole::Title);
                 self
             }
 
             /// Shows the column as a line of text under the title of the record's card.
             pub fn card_description(mut self) -> Self {
-                self.column.set_card($crate::schema::CardRole::Description);
+                self.spec.column.set_card($crate::schema::CardRole::Description);
                 self
             }
 
             /// Shows the column as the badge beside the title of the record's card.
             pub fn card_badge(mut self) -> Self {
-                self.column.set_card($crate::schema::CardRole::Badge);
+                self.spec.column.set_card($crate::schema::CardRole::Badge);
                 self
             }
 
             /// Shows the column among the short facts at the foot of the record's card.
             pub fn card_meta(mut self) -> Self {
-                self.column.set_card($crate::schema::CardRole::Meta);
+                self.spec.column.set_card($crate::schema::CardRole::Meta);
                 self
             }
 
             /// Shows `tooltip` on hover or focus of the header.
             pub fn header_tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
-                self.column.set_header_tooltip(tooltip.into());
+                self.spec.column.set_header_tooltip(tooltip.into());
                 self
             }
 
             /// Wraps the header onto more lines rather than widen the column for it, for a long
             /// label over short values.
             pub fn wrap_header(mut self) -> Self {
-                self.column.set_wrap_header();
+                self.spec.column.set_wrap_header();
                 self
             }
 
@@ -503,7 +503,7 @@ macro_rules! column {
             /// `VerticalAlignment::Start` for a column beside one of several lines. It defaults to
             /// the middle.
             pub fn vertical_alignment(mut self, alignment: $crate::schema::VerticalAlignment) -> Self {
-                self.column.set_vertical_alignment(alignment);
+                self.spec.column.set_vertical_alignment(alignment);
                 self
             }
 
@@ -511,14 +511,14 @@ macro_rules! column {
             /// in a [`Split`]($crate::table::Split) of its columns layout, where the others take
             /// the width of their content.
             pub fn grow(mut self) -> Self {
-                self.column.set_grow();
+                self.spec.column.set_grow();
                 self
             }
 
             /// Puts the records without a value first when the table is sorted by this column, in
             /// both directions, with `Nulls::First`. They come last by default, on every database.
             pub fn sort_nulls(mut self, nulls: $crate::table::Nulls) -> Self {
-                self.column.set_nulls(nulls);
+                self.spec.column.set_nulls(nulls);
                 self
             }
         }

@@ -18,9 +18,9 @@ use crate::action::{
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
-use crate::entries::{Infolist, InfolistAccess};
+use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
+use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
 use crate::macro_support::{
     FormActionEntry, FormInput, TimeBudget, dispatch_write, form_access, table_for, to_wire, written_by,
@@ -40,7 +40,7 @@ use crate::resource::{
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
-use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableAccess, TableSource};
+use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
 
@@ -74,7 +74,7 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
 }
 
 /// The pages of a store-backed resource besides its list, each of which needs its store to be able
-/// to do something (see [`store_problems`]). A resource has each unless it opts out, as
+/// to do something. A resource has each unless it opts out, as
 /// `without_create_page` does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StorePages {
@@ -98,11 +98,11 @@ pub struct StoreDeclaration<R: StoreResource> {
     /// The resource's type name, which its boot problems name it by.
     pub name: &'static str,
     /// The create and edit form.
-    pub form: Form<R::Model>,
+    pub form: FormSpec,
     /// The list's table.
-    pub table: Table<R::Model>,
+    pub table: TableSpec,
     /// What the View page shows, or else the form read-only.
-    pub infolist: Option<Infolist<R::Model>>,
+    pub infolist: Option<InfolistSpec>,
     /// The actions of each row: Edit and Delete by default.
     pub record_actions: Option<Actions<R>>,
     /// The actions on the selected rows: Delete by default.
@@ -180,8 +180,8 @@ impl<R: StoreResource> std::fmt::Debug for StoreParts<R> {
 impl<R: StoreResource> StoreParts<R> {
     /// The resource that `declaration` declares, with the default of each action list it leaves out,
     /// and what keeps it from booting, which the panel reports: a page or an action that its store
-    /// can't serve, a table that sorts, searches or filters in a way that the store doesn't (see
-    /// [`store_problems`]), a field that only a model's table can check, such as a unique one, and a
+    /// can't serve, a table that sorts, searches or filters in a way that the store doesn't, a
+    /// field that only a model's table can check, such as a unique one, and a
     /// table that only a model's query can list, such as one with tabs or groups.
     pub fn new(mut declaration: StoreDeclaration<R>) -> Self {
         let can = |capability| <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&capability);
@@ -311,11 +311,11 @@ impl<R: StoreResource> StoreParts<R> {
         problems
     }
 
-    fn form(&self) -> &Form<R::Model> {
+    fn form(&self) -> &FormSpec {
         &self.declaration.form
     }
 
-    fn table(&self) -> &Table<R::Model> {
+    fn table(&self) -> &TableSpec {
         &self.declaration.table
     }
 
@@ -412,7 +412,7 @@ impl<R: StoreResource> StoreParts<R> {
                 let access = infolist
                     .access_on(
                         user,
-                        record,
+                        read.record(),
                         &[&self.record_actions, &self.view_actions],
                         version.as_ref(),
                     )
@@ -423,12 +423,12 @@ impl<R: StoreResource> StoreParts<R> {
                     .flatten()
                     .filter_map(|key| Some((key.to_owned(), attributes.get(key)?.clone())))
                     .collect();
-                let entries = infolist.entry_states(record, &attributes, &access).await?;
+                let entries = infolist.entry_states(read.record(), &attributes, &access).await?;
                 let lazy_sections = infolist.lazy_sections(&access);
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let entries = self.form().entry_states(operation, record, &attributes)?;
+                let entries = self.form().entry_states(operation, read.record(), &attributes)?;
                 let mut shown = self.edit_record(record, &schema)?;
                 if let (Some(version), Value::Object(shown)) = (&version, &mut shown) {
                     shown.insert("version".to_owned(), version.clone());
@@ -469,7 +469,7 @@ impl<R: StoreResource> StoreParts<R> {
     fn schema(&self) -> schema::Resource {
         schema::Resource {
             form: self.form().to_schema(),
-            infolist: self.declaration.infolist.as_ref().map(Infolist::to_schema),
+            infolist: self.declaration.infolist.as_ref().map(InfolistSpec::to_schema),
             table: schema::Table {
                 record_actions: self.record_actions.to_schema(),
                 toolbar_actions: self.toolbar_actions.to_schema(),
@@ -479,7 +479,7 @@ impl<R: StoreResource> StoreParts<R> {
         }
     }
 
-    fn table_schema(&self, table: &Table<R::Model>) -> schema::Table {
+    fn table_schema(&self, table: &TableSpec) -> schema::Table {
         crate::macro_support::resource_table(table, self.declaration.record_title_attribute)
     }
 
@@ -509,7 +509,7 @@ impl<R: StoreResource> StoreParts<R> {
     ) -> laravel::Result<IndexRecords> {
         let table = table_for(self.table(), Some(user)).await?;
         let query = client_query(&table, query);
-        let mut asked = SourceQuery::new(&table, &query);
+        let mut asked = SourceQuery::new(&table, <R::Model as Row>::KEY, &query);
         if let Some(limit) = limit {
             (asked.page, asked.per_page) = (1, limit);
         }
@@ -538,8 +538,9 @@ impl<R: StoreResource> StoreParts<R> {
         for record in &page.rows {
             let key = record_key(record)?;
             let mut row = attributes_of(record, &shown, Map::new())?;
-            row.extend(table.computed_states(record, LazyStates::Inline));
-            match table.record_url_of(record) {
+            let erased = ErasedRecord::new(&self.labels.slug, record);
+            row.extend(table.computed_states(&erased, LazyStates::Inline));
+            match table.record_url_of(&erased) {
                 RecordUrl::Page => {}
                 RecordUrl::Url(url) => {
                     index.record_urls.insert(key.clone(), Some(url));
@@ -611,7 +612,7 @@ impl<R: StoreResource> StoreParts<R> {
         mut keep: impl FnMut(String) -> bool,
     ) -> laravel::Result<()> {
         let table = table_for(self.table(), Some(user)).await?;
-        let mut asked = SourceQuery::new(&table, query);
+        let mut asked = SourceQuery::new(&table, <R::Model as Row>::KEY, query);
         asked.sort = vec![(<R::Model as Row>::KEY, SortDirection::Asc)];
         asked.per_page = READ_PAGE;
         asked.page = 1;
@@ -1104,7 +1105,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
                     tab: Some(tab.clone()),
                     ..TableQuery::default()
                 };
-                let mut asked = SourceQuery::new(&table, &query);
+                let mut asked = SourceQuery::new(&table, <R::Model as Row>::KEY, &query);
                 (asked.page, asked.per_page) = (1, 1);
                 let count = match store.records(&asked, user).await?.total {
                     Some(total) => total,
@@ -1215,8 +1216,9 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(schema::EntryStates::default());
             };
-            let access = infolist.access_to(Some(user), &record).await?;
-            infolist.lazy_entry_states(section, &record, &attributes, &access).await
+            let erased = ErasedRecord::new(self.slug(), &record);
+            let access = infolist.access_to(Some(user), &erased).await?;
+            infolist.lazy_entry_states(section, &erased, &attributes, &access).await
         })
     }
 
@@ -1232,7 +1234,9 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(None);
             };
-            table.expansion_states(Some(user), &record, &attributes).await
+            table
+                .expansion_states(Some(user), &ErasedRecord::new(self.slug(), &record), &attributes)
+                .await
         })
     }
 
@@ -1768,7 +1772,7 @@ fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec
         .collect())
 }
 
-fn client_query<M: 'static>(table: &Table<M>, query: TableQuery) -> TableQuery {
+fn client_query(table: &TableSpec, query: TableQuery) -> TableQuery {
     if table.is_client_side() {
         TableQuery {
             search: None,

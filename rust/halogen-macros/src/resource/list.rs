@@ -9,7 +9,7 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
         /// actions each allows, by route key.
         async fn rows(
             user: ::core::option::Option<&#user>,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             resource: &#resource,
             records: &[ResourceModel],
             row: impl Fn(&ResourceModel) -> ::laravel::Result<(
@@ -31,6 +31,7 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                 ::std::collections::BTreeMap<::std::string::String, ::halogen::json::Map<::std::string::String, Value>>,
             ),
         )> {
+            let slug = resource.labels.slug.as_str();
             let mut rows = ::std::vec::Vec::with_capacity(records.len());
             let mut can = ::std::collections::BTreeMap::new();
             let mut urls = ::std::collections::BTreeMap::new();
@@ -45,7 +46,7 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
             for model in records {
                 let (row, lazy) = row(model)?;
                 let key = route_key(&row)?;
-                match table.record_url_of(model) {
+                match table.record_url_of(&::halogen::ErasedRecord::new(slug, model)) {
                     ::halogen::table::RecordUrl::Page => {}
                     ::halogen::table::RecordUrl::Url(url) => {
                         urls.insert(key.clone(), ::core::option::Option::Some(url));
@@ -85,8 +86,9 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
             }
             // A page that asks for the lazy columns' values reads a loaded column's for all its rows at once.
             if !lazy_states.is_empty() {
-                let models: ::std::vec::Vec<&ResourceModel> = records.iter().collect();
-                for (key, values) in keys.iter().zip(table.loaded_states(&models).await?) {
+                let erased: ::std::vec::Vec<::halogen::ErasedRecord<'_>> =
+                    records.iter().map(|model| ::halogen::ErasedRecord::new(slug, model)).collect();
+                for (key, values) in keys.iter().zip(table.loaded_states(&erased).await?) {
                     if let ::core::option::Option::Some(lazy) = lazy_states.get_mut(key) {
                         lazy.extend(values);
                     }
@@ -131,7 +133,9 @@ pub(super) fn sorting(
                 ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>,
             )> {
                 let row = #index_row_of;
-                ::core::result::Result::Ok((row, loads_lazy_states.then(|| table.lazy_states(model))))
+                ::core::result::Result::Ok((row, loads_lazy_states.then(|| {
+                    table.lazy_states(&::halogen::ErasedRecord::new(&resource.labels.slug, model))
+                })))
             };
             let (matching, search_capped) = match narrowing.keys() {
                 ::core::option::Option::Some(keys) => {
@@ -268,7 +272,7 @@ pub(super) fn sorting(
         /// `query` as the server reads it for `table`: without its search when the browser
         /// searches the records of a client-side table itself.
         fn client_query(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             query: ::halogen::macro_support::TableQuery,
         ) -> ::halogen::macro_support::TableQuery {
             if table.is_client_side() {
@@ -288,7 +292,7 @@ pub(super) fn sorting(
         /// With each comes the key of its first record, and whether it is the group of the records
         /// without a value.
         fn record_groups(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             query: &::halogen::macro_support::TableQuery,
             records: &[ResourceModel],
         ) -> ::laravel::Result<(
@@ -326,7 +330,7 @@ pub(super) fn sorting(
         /// Gives each of `groups` the summaries of its records among the `matching` ones, the groups told
         /// apart by `sampled` as `record_groups` gives it.
         async fn summarize_groups(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             query: &::halogen::macro_support::TableQuery,
             matching: ::laravel::db::Builder<ResourceModel>,
             groups: &mut [::halogen::schema::props::RecordGroup],
@@ -437,7 +441,7 @@ pub(super) fn sorting(
             /// The order that `query` asks of `table`: its group's, then its sort's, then the key's,
             /// whose counts leave out the related records in `trash`.
             fn of(
-                table: &::halogen::table::Table<ResourceModel>,
+                table: &::halogen::macro_support::TableSpec,
                 query: &::halogen::macro_support::TableQuery,
                 trash: RelatedTrash,
             ) -> ::laravel::Result<Self> {

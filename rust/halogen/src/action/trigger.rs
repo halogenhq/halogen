@@ -58,16 +58,19 @@ impl Trigger {
 
 macro_rules! trigger_methods {
     () => {
+        $crate::action::trigger::trigger_methods!(trigger);
+    };
+    ($($trigger:ident).+) => {
         /// The trigger's label, which names it for assistive technology when it shows only its
         /// icon.
         pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-            self.trigger.label = Some(label.into());
+            self.$($trigger).+.label = Some(label.into());
             self
         }
 
         /// The trigger's icon, before its label or in its place.
         pub fn icon(mut self, icon: $crate::Icon) -> Self {
-            self.trigger.icon = Some(icon);
+            self.$($trigger).+.icon = Some(icon);
             self
         }
 
@@ -75,33 +78,33 @@ macro_rules! trigger_methods {
         /// in it when the trigger is `outlined`, a link and an icon take it as their text's, and a
         /// badge as its tint.
         pub fn color(mut self, color: $crate::Color) -> Self {
-            self.trigger.color = Some(color);
+            self.$($trigger).+.color = Some(color);
             self
         }
 
         /// Shows the trigger as a button, as a page's header shows its actions.
         pub fn button(mut self) -> Self {
-            self.trigger.view = Some($crate::schema::ActionView::Button);
+            self.$($trigger).+.view = Some($crate::schema::ActionView::Button);
             self
         }
 
         /// Shows the trigger as a link, as a table's rows show their actions.
         pub fn link(mut self) -> Self {
-            self.trigger.view = Some($crate::schema::ActionView::Link);
+            self.$($trigger).+.view = Some($crate::schema::ActionView::Link);
             self
         }
 
         /// Shows only the trigger's icon. Its label still names it, for assistive technology, and
         /// shows as its tooltip unless [`tooltip`](Self::tooltip) sets another.
         pub fn icon_button(mut self) -> Self {
-            self.trigger.view = Some($crate::schema::ActionView::IconButton);
+            self.$($trigger).+.view = Some($crate::schema::ActionView::IconButton);
             self
         }
 
         /// The text that shows when the pointer or the focus rests on the trigger, words or a
         /// catalog's key.
         pub fn tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
-            self.trigger.tooltip = Some(tooltip.into());
+            self.$($trigger).+.tooltip = Some(tooltip.into());
             self
         }
     };
@@ -109,42 +112,45 @@ macro_rules! trigger_methods {
 
 macro_rules! trigger_style_methods {
     () => {
+        $crate::action::trigger::trigger_style_methods!(trigger);
+    };
+    ($($trigger:ident).+) => {
         /// Shows the trigger as a badge, tinted with its color, as a status that the user can act on.
         pub fn badge(mut self) -> Self {
-            self.trigger.view = Some($crate::schema::ActionView::Badge);
+            self.$($trigger).+.view = Some($crate::schema::ActionView::Badge);
             self
         }
 
         /// Shows a button's color as an outline on the card, rather than filled, which makes it less
         /// prominent than a filled one beside it.
         pub fn outlined(mut self) -> Self {
-            self.trigger.outlined = true;
+            self.$($trigger).+.outlined = true;
             self
         }
 
         /// The trigger's size, which defaults to [`ActionSize::Small`](crate::schema::ActionSize),
         /// the size of a table row's controls.
         pub fn size(mut self, size: $crate::schema::ActionSize) -> Self {
-            self.trigger.size = Some(size);
+            self.$($trigger).+.size = Some(size);
             self
         }
 
         /// Where the trigger's icon sits beside its label, which defaults to before it.
         pub fn icon_position(mut self, position: $crate::schema::IconPosition) -> Self {
-            self.trigger.icon_position = Some(position);
+            self.$($trigger).+.icon_position = Some(position);
             self
         }
 
         /// Shows the trigger's label once its container is `size` wide, and only its icon below,
         /// named by the label for assistive technology, as a narrow region has room for.
         pub fn labeled_from(mut self, size: $crate::schema::ContainerSize) -> Self {
-            self.trigger.labeled_from = Some(size);
+            self.$($trigger).+.labeled_from = Some(size);
             self
         }
 
         /// Shows `badge` on the trigger's corner, such as a count.
         pub fn count_badge(mut self, badge: $crate::Badge) -> Self {
-            self.trigger.badge = Some(badge);
+            self.$($trigger).+.badge = Some(badge);
             self
         }
     };

@@ -13,7 +13,7 @@ use crate::action::{Input, PageActions};
 use crate::cluster::ClusterInfo;
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FileRules, Form};
+use crate::form::{FileRules, Form, FormSpec};
 use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
@@ -145,7 +145,7 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
     path: String,
     routes: fn(&Self, &mut Router),
-    filters: Form<D::Filters>,
+    filters: FormSpec,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
     without: Vec<&'static str>,
     actions: PageActions<D>,
@@ -161,7 +161,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
         Self {
             path,
             routes: Self::add_routes::<I>,
-            filters: D::filters(Form::new()),
+            filters: D::filters(Form::new()).into(),
             widgets,
             without,
             actions: D::header_actions(PageActions::new()),

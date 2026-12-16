@@ -18,7 +18,7 @@ use crate::entries::InfolistAccess;
 use crate::form::input::stop_precognition_after_step;
 use crate::form::state::live_fields_problem;
 use crate::form::{
-    FieldAccess, FileRules, Form, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules,
+    FieldAccess, FileRules, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules,
 };
 use crate::http::precognition::Precognition;
 use crate::resource::{BoxFuture, ModelResource};
@@ -69,7 +69,7 @@ pub(super) trait Runner<R: ModelResource>: Send + Sync {
 }
 
 pub(super) struct Typed<A: Action<R>, R: ModelResource> {
-    pub(super) form: Option<Form<A::Input>>,
+    pub(super) form: Option<FormSpec>,
     pub(super) footers: Vec<Footer<R, A::Input>>,
     pub(super) action: PhantomData<fn() -> (A, R)>,
 }
@@ -88,12 +88,12 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema(self.form.as_ref(), user))
+        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
     }
 
     #[cfg(feature = "dev-mcp")]
     fn declared_input(&self) -> Schema {
-        declared_input(self.form.as_ref())
+        declared_input::<A::Input>(self.form.as_ref())
     }
 
     fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value> {
@@ -180,7 +180,7 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
     }
 }
 
-pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
+pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
     let Some(form) = form else {
         return;
     };
@@ -227,8 +227,8 @@ impl ActionsAccess {
     }
 }
 
-pub(super) async fn modal_access<I: 'static, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+pub(super) async fn modal_access<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<FieldAccess> {
     match form {
@@ -237,19 +237,19 @@ pub(super) async fn modal_access<I: 'static, U: Send + Sync + 'static>(
     }
 }
 
-pub(super) fn modal_with<I: 'static>(form: Option<&Form<I>>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+pub(super) fn modal_with(form: Option<&FormSpec>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
     form.map(|form| form.to_schema_for(access).components)
 }
 
-pub(super) async fn modal_for<I: 'static, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+pub(super) async fn modal_for<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<Option<Vec<schema::Component>>> {
     Ok(modal_with(form, &modal_access(form, user).await?))
 }
 
 pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+    form: Option<&FormSpec>,
     user: &U,
 ) -> laravel::Result<Schema> {
     match form {
@@ -259,7 +259,7 @@ pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
 }
 
 #[cfg(feature = "dev-mcp")]
-pub(super) fn declared_input<I: Input>(form: Option<&Form<I>>) -> Schema {
+pub(super) fn declared_input<I: Input>(form: Option<&FormSpec>) -> Schema {
     form.map_or_else(I::json_schema, |form| {
         form.json_schema(Operation::Create, &FieldAccess::default())
     })
@@ -267,7 +267,7 @@ pub(super) fn declared_input<I: Input>(form: Option<&Form<I>>) -> Schema {
 
 // A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.
 pub(super) async fn validate<I: Input, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+    form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
     relationships: &Relationships<'_, U>,
@@ -275,8 +275,8 @@ pub(super) async fn validate<I: Input, U: Send + Sync + 'static>(
     I::decode(validated(form, user, input, relationships).await?)
 }
 
-async fn validated<I: Input, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+async fn validated<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
     relationships: &Relationships<'_, U>,
@@ -300,8 +300,8 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
 }
 
 // A run that takes no uploads fails here: its files can't be ones that the user uploaded.
-async fn store_modal_files<I: 'static, U: 'static>(
-    form: Option<&Form<I>>,
+async fn store_modal_files<U: 'static>(
+    form: Option<&FormSpec>,
     values: &mut Map<String, Value>,
     relationships: &Relationships<'_, U>,
 ) -> laravel::Result<StoredFiles> {
@@ -314,8 +314,8 @@ async fn store_modal_files<I: 'static, U: 'static>(
     store_files(form, target, values, None, None, &ItemKeys::default()).await
 }
 
-pub(super) async fn modal_upload_rules<I: 'static, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+pub(super) async fn modal_upload_rules<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
     user: &U,
     path: &str,
 ) -> laravel::Result<FileRules> {
@@ -325,7 +325,7 @@ pub(super) async fn modal_upload_rules<I: 'static, U: Send + Sync + 'static>(
 }
 
 pub(super) async fn validate_with_files<I: Input, U: Send + Sync + 'static>(
-    form: Option<&Form<I>>,
+    form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
     relationships: &Relationships<'_, U>,
@@ -342,8 +342,8 @@ pub(super) async fn validate_with_files<I: Input, U: Send + Sync + 'static>(
 }
 
 #[track_caller]
-pub(super) fn assert_no_uploads<I: 'static>(name: &str, form: Option<&Form<I>>, place: &str) {
-    if form.is_some_and(|form| has_uploads(form)) {
+pub(super) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
+    if form.is_some_and(has_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }
 }

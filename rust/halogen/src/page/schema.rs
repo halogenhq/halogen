@@ -12,7 +12,7 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
-    FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
+    FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
 };
 use crate::i18n::Label;
 use crate::navigation::Badge;
@@ -75,7 +75,7 @@ use crate::{Admin, PanelId};
 pub trait Page: PanelPage {
     /// What the page's form holds: a struct that derives `halogen::Input`, or `()` for a page without
     /// fields.
-    type Data: Input;
+    type Data: Input + Sync;
 
     /// Whether the page submits its form, to [`submit`](Self::submit).
     const HAS_SUBMIT: bool = false;
@@ -231,7 +231,7 @@ pub(crate) struct Registered<P: Page> {
     path: String,
     options: PageOptions<P::User>,
     routes: fn(&Self, &mut Router),
-    form: Form<P::Data>,
+    form: FormSpec,
     actions: PageActions<P>,
     header_widgets: Vec<WidgetConfiguration<P::User>>,
     footer_widgets: Vec<WidgetConfiguration<P::User>>,
@@ -250,7 +250,7 @@ impl<P: Page> Registered<P> {
             path: options.path(P::SLUG, P::CLUSTER),
             options,
             routes: Self::add_routes::<I>,
-            form: P::components(Form::new()),
+            form: P::components(Form::new()).into(),
             actions: P::header_actions(PageActions::new()),
             header_widgets: P::header_widgets(Widgets::new()).into_vec(),
             footer_widgets: P::footer_widgets(Widgets::new()).into_vec(),
@@ -307,7 +307,7 @@ impl<P: Page> Registered<P> {
         problems
     }
 
-    pub(crate) fn form(&self) -> &Form<P::Data> {
+    pub(crate) fn form(&self) -> &FormSpec {
         &self.form
     }
 

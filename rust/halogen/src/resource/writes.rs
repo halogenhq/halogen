@@ -2,7 +2,7 @@ use laravel::model::SyncChanges;
 use serde_json::Value;
 
 use crate::events::FieldChange;
-use crate::form::{Form, has_uploads};
+use crate::form::{FormSpec, has_uploads};
 
 /// Whether the panel of the request or the job wraps its resources' writes in a database
 /// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
@@ -36,7 +36,7 @@ pub struct SaveTransactions {
 
 /// Whether a save through `form` may store or replace files. The file of an import, which names the columns it
 /// writes in `imported`, holds no uploads.
-pub fn takes_files<M: 'static>(form: &Form<M>, imported: &[&str]) -> bool {
+pub fn takes_files(form: &FormSpec, imported: &[&str]) -> bool {
     imported.is_empty() && has_uploads(form)
 }
 

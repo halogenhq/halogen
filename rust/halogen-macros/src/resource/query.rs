@@ -30,7 +30,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
         /// it reads. The table is the one the user sees, whose search and filters leave out the
         /// columns withheld from them.
         async fn filtered<'u>(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             query: &::halogen::macro_support::TableQuery,
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             scope: Scope<'_>,
@@ -41,7 +41,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
             let mut capped = false;
             if let ::core::option::Option::Some(search) = &query.search {
                 let searchable = table.searchable_columns();
-                builder = match (table.search_callback(search), ::halogen::macro_support::search_mode(&table)) {
+                builder = match (table.search_callback(search), ::halogen::macro_support::search_mode(table)) {
                     (::core::option::Option::Some(callback), _) => {
                         let builder = match user {
                             ::core::option::Option::Some(user) => callback.apply(builder, user)?,
@@ -62,7 +62,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
             }
             // A column's own search matches the text that it contains, through a trigram index
             // in `Trigram` mode.
-            let mode = match ::halogen::macro_support::search_mode(&table) {
+            let mode = match ::halogen::macro_support::search_mode(table) {
                 SearchMode::Trigram => SearchMode::Trigram,
                 _ => SearchMode::Contains,
             };
@@ -96,7 +96,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
         /// `builder`'s records that match each term of `search` in one of `columns`, in `mode`.
         async fn searched(
             mut builder: ::laravel::db::Builder<ResourceModel>,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             columns: &[&str],
             search: &str,
             mode: ::halogen::table::SearchMode,
@@ -119,7 +119,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
         /// a value's such as the key's, or a text column that the search doesn't fold.
         async fn full_text_searched(
             builder: ::laravel::db::Builder<ResourceModel>,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             columns: &[&str],
             search: &str,
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
@@ -138,14 +138,14 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
                 }
                 elsewhere.push(conditions);
             }
-            let indexed = ::halogen::macro_support::full_text_match(table, &texts, &terms)?;
+            let indexed = ::halogen::macro_support::full_text_match::<ResourceModel>(table, &texts, &terms)?;
             ::core::result::Result::Ok(builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere)))
         }
 
         /// How a full-text search of `search` in the table's folded text columns ranks the
         /// records it finds.
         fn relevance(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             search: &str,
         ) -> ::laravel::Result<::core::option::Option<::halogen::macro_support::Relevance>> {
             let texts: ::std::vec::Vec<&str> = table
@@ -153,7 +153,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
                 .into_iter()
                 .filter(|name| is_text_column(name) && table.is_search_folded(name))
                 .collect();
-            ::halogen::macro_support::relevance(table, &texts, search)
+            ::halogen::macro_support::relevance::<ResourceModel>(table, &texts, search)
         }
     }
 }

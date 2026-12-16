@@ -248,7 +248,7 @@ mod tests {
     }
 
     fn schema_of(component: impl FormComponent<Post>) -> Schema {
-        component.fields()[0].json_schema()
+        Box::new(component).into_spec().fields()[0].json_schema()
     }
 
     #[test]
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(schema.get("required"), Some(&json!(["title"])));
         assert_eq!(schema.get("additionalProperties"), Some(&json!(false)));
         assert_eq!(
-            form.required_uploads(Operation::Create, &FieldAccess::default()),
+            form.spec.required_uploads(Operation::Create, &FieldAccess::default()),
             ["tags"]
         );
         assert_takes(

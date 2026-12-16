@@ -4,9 +4,10 @@ use laravel::db::Json;
 use serde::Serialize;
 
 use super::CellStates;
-use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
+use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
-use crate::table::{Aggregated, Column, Joined, Stored, TableColumn, column};
+use crate::table::{Aggregated, Column, ColumnSpec, Joined, Stored, TableColumn, column};
 
 /// Shows a column's value as an icon. `V` is the column's value type: a `bool` column shows a check
 /// or a cross with [`boolean`](Self::boolean), and any other column the icon that
@@ -27,11 +28,14 @@ use crate::table::{Aggregated, Column, Joined, Stored, TableColumn, column};
 /// IconColumn::join_row(Beat::lead_editor).boolean()
 /// ```
 pub struct IconColumn<M, V, S = Stored> {
+    spec: IconColumnSpec,
+    model: Marker<(M, V, S)>,
+}
+
+struct IconColumnSpec {
     column: Column,
     builtin: schema::IconColumn,
-    cells: CellStates<M>,
-    model: PhantomData<fn() -> M>,
-    value: PhantomData<fn() -> (V, S)>,
+    cells: CellStates,
 }
 
 impl<M, V, S> std::fmt::Debug for IconColumn<M, V, S> {
@@ -77,7 +81,7 @@ impl<M, V> IconColumn<M, V> {
 
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 }
@@ -96,7 +100,7 @@ impl<M, V> IconColumn<M, V, Listed> {
 
     /// Wraps the icons onto more lines, rather than keeping them on one.
     pub fn wrap(mut self) -> Self {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 }
@@ -127,24 +131,28 @@ impl<M, V> IconColumn<M, V, Joined> {
 impl<M, V, S> IconColumn<M, V, S> {
     fn of(column: Column) -> Self {
         Self {
-            column,
-            builtin: schema::IconColumn::default(),
-            cells: CellStates::default(),
+            spec: IconColumnSpec {
+                column,
+                builtin: schema::IconColumn::default(),
+                cells: CellStates::default(),
+            },
             model: PhantomData,
-            value: PhantomData,
         }
     }
 
     /// Sets the size of each icon, as in `IconSize::Small`. It is `IconSize::Large` by default.
     pub fn size(mut self, size: IconSize) -> Self {
-        self.builtin.size = Some(size);
+        self.spec.builtin.size = Some(size);
         self
     }
 
     /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
     /// `None`. The list runs it on the server, for each row.
-    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
-        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.tooltip = Some(RecordFn::new(move |record: &M| tooltip(record).into()));
         self
     }
 
@@ -152,28 +160,37 @@ impl<M, V, S> IconColumn<M, V, S> {
     /// in `url_with(|post: &Post| StaffResource::url(ResourcePage::View(&post.user_id)).ok())`. The
     /// list runs it on the server, for each row. A URL into the panel opens as a visit of the panel,
     /// and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).
-    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.cells.url = Some(Box::new(url));
+    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.url = Some(RecordFn::new(url));
         self
     }
 
     /// Opens the URL of [`url_with`](Self::url_with) in a new tab.
     pub fn open_url_in_new_tab(mut self) -> Self {
-        self.builtin.open_url_in_new_tab = true;
+        self.spec.builtin.open_url_in_new_tab = true;
         self
     }
 
     /// Colors each record's icons with the color that `color` gives it, in place of the colors by
     /// value. The list runs it on the server, for each row.
-    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
-        self.cells.color = Some(Box::new(color));
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.color = Some(RecordFn::new(color));
         self
     }
 
     /// Shows the icon that `icon` gives each record, in place of the icons by value. The list runs it
     /// on the server, for each row.
-    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
-        self.cells.icon = Some(Box::new(icon));
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.icon = Some(RecordFn::new(icon));
         self
     }
 
@@ -182,7 +199,7 @@ impl<M, V, S> IconColumn<M, V, S> {
     where
         V: Boolean,
     {
-        self.builtin.boolean = true;
+        self.spec.builtin.boolean = true;
         self
     }
 
@@ -191,7 +208,7 @@ impl<M, V, S> IconColumn<M, V, S> {
     where
         V: Boolean,
     {
-        self.builtin.true_icon = Some(icon);
+        self.spec.builtin.true_icon = Some(icon);
         self.boolean()
     }
 
@@ -200,7 +217,7 @@ impl<M, V, S> IconColumn<M, V, S> {
     where
         V: Boolean,
     {
-        self.builtin.false_icon = Some(icon);
+        self.spec.builtin.false_icon = Some(icon);
         self.boolean()
     }
 
@@ -209,7 +226,7 @@ impl<M, V, S> IconColumn<M, V, S> {
     where
         V: Boolean,
     {
-        self.builtin.true_color = Some(color);
+        self.spec.builtin.true_color = Some(color);
         self.boolean()
     }
 
@@ -218,7 +235,7 @@ impl<M, V, S> IconColumn<M, V, S> {
     where
         V: Boolean,
     {
-        self.builtin.false_color = Some(color);
+        self.spec.builtin.false_color = Some(color);
         self.boolean()
     }
 
@@ -234,9 +251,9 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, icon) in icons {
-            let value = self.column.value(value.into());
-            self.builtin.icons.retain(|entry| entry.value != value);
-            self.builtin.icons.push(ValueIcon { value, icon });
+            let value = self.spec.column.value(value.into());
+            self.spec.builtin.icons.retain(|entry| entry.value != value);
+            self.spec.builtin.icons.push(ValueIcon { value, icon });
         }
         self
     }
@@ -253,9 +270,9 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, color) in colors {
-            let value = self.column.value(value.into());
-            self.builtin.colors.retain(|entry| entry.value != value);
-            self.builtin.colors.push(ValueColor { value, color });
+            let value = self.spec.column.value(value.into());
+            self.spec.builtin.colors.retain(|entry| entry.value != value);
+            self.spec.builtin.colors.push(ValueColor { value, color });
         }
         self
     }
@@ -273,9 +290,9 @@ impl<M, V, S> IconColumn<M, V, S> {
         V: Serialize,
     {
         for (value, label) in labels {
-            let value = self.column.value(value.into());
-            self.builtin.labels.retain(|entry| entry.value != value);
-            self.builtin.labels.push(ValueLabel {
+            let value = self.spec.column.value(value.into());
+            self.spec.builtin.labels.retain(|entry| entry.value != value);
+            self.spec.builtin.labels.push(ValueLabel {
                 value,
                 label: label.into(),
             });
@@ -286,10 +303,12 @@ impl<M, V, S> IconColumn<M, V, S> {
     /// Shows each icon alone, with its value's label on hover and focus of it, as a narrow column
     /// needs.
     pub fn icon_only(mut self) -> Self {
-        self.builtin.icon_only = true;
+        self.spec.builtin.icon_only = true;
         self
     }
+}
 
+impl IconColumnSpec {
     fn to_builtin(&self) -> schema::IconColumn {
         schema::IconColumn {
             column: self.column.base(),
@@ -300,7 +319,7 @@ impl<M, V, S> IconColumn<M, V, S> {
 
 column!(IconColumn<V, S>);
 
-impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> {
+impl ColumnSpec for IconColumnSpec {
     fn to_schema(&self) -> schema::Column {
         self.to_builtin().into()
     }
@@ -313,7 +332,7 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> 
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         self.cells.of(record)
     }
 
@@ -322,16 +341,23 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> 
     }
 }
 
+impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for IconColumn<M, V, S> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::entries::tests::record;
     use crate::model_column::fixtures::Post;
     use crate::table::{RelationKey, Table};
 
     fn schema<V: 'static>(column: IconColumn<Post, V>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -399,7 +425,7 @@ mod tests {
             .colors([("rust".to_owned(), Color::Warning)])
             .size(IconSize::Small)
             .wrap();
-        let tags = serde_json::to_value(tags.to_schema()).unwrap();
+        let tags = serde_json::to_value(tags.spec.to_schema()).unwrap();
         assert_eq!(tags["icons"], json!([{ "value": "rust", "icon": "cog" }]));
         assert_eq!(tags["colors"], json!([{ "value": "rust", "color": "warning" }]));
         assert_eq!((&tags["size"], &tags["wrap"]), (&json!("sm"), &json!(true)));
@@ -414,10 +440,10 @@ mod tests {
             .color_with(|_| None)
             .tooltip_with(|_| "Live".to_owned());
         assert_eq!(
-            serde_json::to_value(column.cell_state(&Post)).unwrap(),
+            serde_json::to_value(column.spec.cell_state(&record(&Post))).unwrap(),
             json!({ "icon": "eye", "tooltip": "Live" })
         );
-        assert_eq!(IconColumn::new(Post::PUBLISHED).cell_state(&Post), None);
+        assert_eq!(IconColumn::new(Post::PUBLISHED).spec.cell_state(&record(&Post)), None);
     }
 
     #[test]
@@ -440,6 +466,6 @@ mod tests {
             (&column["boolean"], &column["falseColor"]),
             (&json!(true), &json!("gray"))
         );
-        assert!(table.sortable_columns().is_empty() && table.searchable_columns().is_empty());
+        assert!(table.spec.sortable_columns().is_empty() && table.spec.searchable_columns().is_empty());
     }
 }

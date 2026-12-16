@@ -5,10 +5,10 @@ use serde_json::Value;
 
 use crate::form::{FileVisibility, List};
 use crate::i18n::Label;
-use crate::model_column::{FilePath, ModelColumn};
+use crate::model_column::{FilePath, Marker, ModelColumn};
 use crate::resource::Abilities;
 use crate::schema;
-use crate::table::{Column, Table, TableColumn, column, option_text};
+use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column, option_text};
 
 /// Shows the image at a column's URL, or the images of a list of URLs. `V` is the column's value
 /// type: an image's URL, or a JSON array of them (see [`FilePath`]). With [`disk`](Self::disk), the
@@ -26,11 +26,14 @@ use crate::table::{Column, Table, TableColumn, column, option_text};
 /// ImageColumn::new(Post::cover).alt("Cover").disk("local")
 /// ```
 pub struct ImageColumn<M, V, A = Undescribed> {
+    spec: ImageColumnSpec,
+    model: Marker<(M, V, A)>,
+}
+
+struct ImageColumnSpec {
     column: Column,
     builtin: schema::ImageColumn,
     alt: Option<Label>,
-    model: PhantomData<fn() -> M>,
-    value: PhantomData<fn() -> (V, A)>,
 }
 
 impl<M, V, A> std::fmt::Debug for ImageColumn<M, V, A> {
@@ -56,34 +59,36 @@ impl<M, V> ImageColumn<M, V> {
         V: FilePath,
     {
         Self {
-            column: Column::new(column.name()),
-            builtin: schema::ImageColumn::default(),
-            alt: None,
+            spec: ImageColumnSpec {
+                column: Column::new(column.name()),
+                builtin: schema::ImageColumn::default(),
+                alt: None,
+            },
             model: PhantomData,
-            value: PhantomData,
         }
     }
 
     /// Describes each image with `alt`, the text that assistive technology reads in its place.
     pub fn alt(mut self, alt: impl Into<Label>) -> ImageColumn<M, V, Described> {
-        self.alt = Some(alt.into());
+        self.spec.alt = Some(alt.into());
         self.described()
     }
 
     /// Marks the images as decorative: they add nothing that the row doesn't say, so assistive
     /// technology skips them.
     pub fn decorative(mut self) -> ImageColumn<M, V, Described> {
-        self.builtin.decorative = true;
+        self.spec.builtin.decorative = true;
         self.described()
     }
 
     fn described(self) -> ImageColumn<M, V, Described> {
         ImageColumn {
-            column: self.column,
-            builtin: self.builtin,
-            alt: self.alt,
+            spec: ImageColumnSpec {
+                column: self.spec.column,
+                builtin: self.spec.builtin,
+                alt: self.spec.alt,
+            },
             model: PhantomData,
-            value: PhantomData,
         }
     }
 }
@@ -91,32 +96,32 @@ impl<M, V> ImageColumn<M, V> {
 impl<M, V, A> ImageColumn<M, V, A> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
     /// Crops the images to circles.
     pub fn circular(mut self) -> Self {
-        self.builtin.circular = true;
+        self.spec.builtin.circular = true;
         self
     }
 
     /// Crops the images to squares.
     pub fn square(mut self) -> Self {
-        self.builtin.square = true;
+        self.spec.builtin.square = true;
         self
     }
 
     /// Sets the height of each image, in CSS pixels. It defaults to 40.
     pub fn image_height(mut self, pixels: u16) -> Self {
-        self.builtin.size = Some(pixels);
+        self.spec.builtin.size = Some(pixels);
         self
     }
 
     /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
     /// its height.
     pub fn image_width(mut self, pixels: u16) -> Self {
-        self.builtin.image_width = Some(pixels);
+        self.spec.builtin.image_width = Some(pixels);
         self
     }
 
@@ -130,20 +135,20 @@ impl<M, V, A> ImageColumn<M, V, A> {
     /// disk's have signed URLs that last 30 minutes, for the records the user may view, unless
     /// [`visibility`](Self::visibility) says otherwise.
     pub fn disk(mut self, disk: impl Into<String>) -> Self {
-        self.column.storage_mut().set_disk(disk.into());
+        self.spec.column.storage_mut().set_disk(disk.into());
         self
     }
 
     /// Whether the images' URLs are public, or signed URLs that last 30 minutes. A column with a
     /// visibility and no [`disk`](Self::disk) reads the images from the default disk.
     pub fn visibility(mut self, visibility: FileVisibility) -> Self {
-        self.column.storage_mut().set_visibility(visibility);
+        self.spec.column.storage_mut().set_visibility(visibility);
         self
     }
 
     /// Shows the image at `url` when the record has no value.
     pub fn default_url(mut self, url: impl Into<String>) -> Self {
-        self.builtin.default_url = Some(url.into());
+        self.spec.builtin.default_url = Some(url.into());
         self
     }
 
@@ -152,7 +157,7 @@ impl<M, V, A> ImageColumn<M, V, A> {
     where
         V: List,
     {
-        self.builtin.stacked = true;
+        self.spec.builtin.stacked = true;
         self
     }
 
@@ -161,7 +166,7 @@ impl<M, V, A> ImageColumn<M, V, A> {
     where
         V: List,
     {
-        self.builtin.limit = Some(images);
+        self.spec.builtin.limit = Some(images);
         self
     }
 
@@ -176,7 +181,7 @@ impl<M, V, A> ImageColumn<M, V, A> {
         V: List,
     {
         assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
-        self.builtin.ring = Some(pixels);
+        self.spec.builtin.ring = Some(pixels);
         self
     }
 
@@ -185,7 +190,7 @@ impl<M, V, A> ImageColumn<M, V, A> {
     where
         V: List,
     {
-        self.builtin.overlap = Some(pixels);
+        self.spec.builtin.overlap = Some(pixels);
         self
     }
 
@@ -194,14 +199,14 @@ impl<M, V, A> ImageColumn<M, V, A> {
     where
         V: List,
     {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 }
 
 column!(ImageColumn<V, A>);
 
-impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
+impl ColumnSpec for ImageColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::ImageColumn {
             column: self.column.base(),
@@ -220,12 +225,18 @@ impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
     }
 }
 
+impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
+    }
+}
+
 /// Puts the URLs of the images in place of their paths in `records`, the list's paginator, for each
 /// column of `table` that reads its images from a disk. A private image's URL is signed, and only
 /// for a record whose abilities in `can`, by the route key in its attribute `route_key`, hold `view`:
 /// any other record shows none.
-pub async fn resolve_image_urls<M: 'static>(
-    table: &Table<M>,
+pub async fn resolve_image_urls(
+    table: &TableSpec,
     records: &mut Value,
     route_key: &str,
     can: &BTreeMap<String, Abilities>,
@@ -271,7 +282,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(column: ImageColumn<Post, V, Described>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]

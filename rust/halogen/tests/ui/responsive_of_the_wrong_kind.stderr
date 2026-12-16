@@ -48,7 +48,7 @@ help: `halogen::form::Columns` implements trait `From<T>`
 note: required by a bound in `halogen::form::Grid::<C>::columns`
   --> src/form/layouts/grid.rs
    |
-   | impl<C: ?Sized> Grid<C> {
+   | impl<C: LayoutChild + ?Sized> Grid<C> {
 ...
    |     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
    |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Grid::<C>::columns`
@@ -79,8 +79,8 @@ note: required by a bound in `halogen::form::TextInput::<M, V, S>::column_start`
    |
   ::: src/form/fields/text_input.rs
    |
-   | field!(TextInput<V, S>);
-   | ----------------------- in this macro invocation
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
    = note: this error originates in the macro `field` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `Responsive<ColumnSpan>: From<&str>` is not satisfied

@@ -376,7 +376,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     /// take from `input`, the attach modal's, once they pass the fields' rules. A value
                     /// that doesn't decode into its column's type is its field's error.
                     async fn join_values(
-                        form: &::halogen::form::Form<#row>,
+                        form: &::halogen::macro_support::FormSpec,
                         user: &#user,
                         input: &::halogen::json::Map<::std::string::String, Value>,
                     ) -> ::laravel::Result<::laravel::model::JoinValues<#row>> {
@@ -517,10 +517,12 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     });
     let (join_row_field, join_row_construct) = match join_row {
         Some(JoinRowForm { row, name, columns }) => (
-            quote!(join_row_form: ::halogen::form::Form<#row>,),
+            quote!(join_row_form: ::halogen::macro_support::FormSpec,),
             quote! {
                 join_row_form: {
-                    let form = <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new());
+                    let form = ::halogen::macro_support::FormSpec::from(
+                        <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new()),
+                    );
                     problems.extend(::halogen::relation_manager::join_row_problems(
                         ::core::stringify!(#resource),
                         ::core::stringify!(#name),
@@ -760,15 +762,15 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let items = quote! {
         type OwnerModel = #owner;
 
-        /// What `user` may see of an infolist on `model`. A relation manager has none, since its
+        /// What `user` may see of an infolist on `record`. A relation manager has none, since its
         /// modals show the related resource's.
         async fn infolist_access(
             _: &#resource,
             user: &#user,
-            model: &ResourceModel,
-            infolist: &::halogen::entries::Infolist<ResourceModel>,
+            record: &::halogen::ErasedRecord<'_>,
+            infolist: &::halogen::macro_support::InfolistSpec,
         ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
-            infolist.access_to(::core::option::Option::Some(user), model).await
+            infolist.access_to(::core::option::Option::Some(user), record).await
         }
 
         #owner_checks
@@ -1524,7 +1526,7 @@ mod tests {
             "the boot check refuses a field of a column that the body doesn't name: {expanded}"
         );
         assert!(
-            expanded.contains("join_row_form : :: halogen :: form :: Form < Beat >"),
+            expanded.contains("join_row_form : :: halogen :: macro_support :: FormSpec"),
             "{expanded}"
         );
         assert!(expanded.contains("type Owner = User ;"), "{expanded}");

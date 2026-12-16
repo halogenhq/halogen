@@ -526,7 +526,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             ) else {
                 continue;
             };
-            for problem in related.schema().create_option_form_problems(&*form) {
+            for problem in related.schema().create_option_form_problems(&form) {
                 problems.push(format!(
                     "the `{}` resource's `{}` creates a record through a form that the `{}` resource can't \
                          save: {problem}",

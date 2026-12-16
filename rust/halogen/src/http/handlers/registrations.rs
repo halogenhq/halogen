@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, login_key, validate};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
-use crate::form::Form;
+use crate::form::{Form, FormSpec};
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
 use crate::icon_nodes;
@@ -121,8 +121,8 @@ fn every_error(form: Option<laravel::Error>, password: Option<ValidationError>) 
     errors.into()
 }
 
-fn form<P: Registration>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
-    P::form(Form::new().columns(1), RegistrationFields::new(panel))
+fn form<P: Registration>(panel: &AnyPanel<P::User>) -> FormSpec {
+    P::form(Form::new().columns(1), RegistrationFields::new(panel)).into()
 }
 
 pub(crate) fn url<U: PanelUser>(panel: &AnyPanel<U>) -> String {

@@ -7,16 +7,16 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
-use super::definition::{self, Authorization, Denied, RecordFn, Words};
+use super::definition::{self, Authorization, Denied, Words};
 use super::trigger::{Trigger, trigger_methods};
 use super::{ActionDefinition, ActionName, ActionResult, RateLimit, assert_not_builtin};
 use crate::PanelUser;
 use crate::form::state::Reach;
-use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
+use crate::form::{Derive, Field, FieldAccess, FormSpec, FormState, Operation};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::model_column::{ModelColumn, Text};
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
 
 /// An action in a form of the model `M`, such as regenerating a staff member's API token beside
@@ -190,8 +190,8 @@ pub struct FormActionEntry {
 }
 
 struct Server {
-    visible: Option<Box<RecordFn<()>>>,
-    disabled: Option<Box<RecordFn<()>>>,
+    visible: Option<RecordFn<bool>>,
+    disabled: Option<RecordFn<bool>>,
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
     user: TypeId,
@@ -305,7 +305,11 @@ impl FormActionEntry {
         user: &(dyn Any + Send + Sync),
         record: Option<&ErasedRecord<'_>>,
     ) -> laravel::Result<Option<RecordActionState>> {
-        if server.visible.as_ref().is_some_and(|visible| !visible(&())) {
+        if server
+            .visible
+            .as_ref()
+            .is_some_and(|visible| !visible.call(&ErasedRecord::none()))
+        {
             return Ok(None);
         }
         let access = (server.authorize)(user, record).await?;
@@ -326,7 +330,10 @@ impl FormActionEntry {
             );
         }
         Ok(Some(RecordActionState {
-            disabled: server.disabled.as_ref().is_some_and(|disabled| disabled(&())),
+            disabled: server
+                .disabled
+                .as_ref()
+                .is_some_and(|disabled| disabled.call(&ErasedRecord::none())),
             ..RecordActionState::default()
         }))
     }
@@ -405,11 +412,19 @@ impl<'a> FormActionRunner<'a> {
             .find_map(|action| Some((&action.schema.action, action.server.as_deref()?)))
             .ok_or_else(|| laravel::abort(404))?;
         let erased: &(dyn Any + Send + Sync) = user;
-        if server.visible.as_ref().is_some_and(|visible| !visible(&())) {
+        if server
+            .visible
+            .as_ref()
+            .is_some_and(|visible| !visible.call(&ErasedRecord::none()))
+        {
             return Err(laravel::abort(403));
         }
         (server.authorize)(erased, record).await?.authorize()?;
-        if server.disabled.as_ref().is_some_and(|disabled| disabled(&())) {
+        if server
+            .disabled
+            .as_ref()
+            .is_some_and(|disabled| disabled.call(&ErasedRecord::none()))
+        {
             return Err(laravel::abort(403));
         }
         crate::auth::confirmation::require::<U>(action, None).await?;
@@ -460,7 +475,7 @@ pub(crate) fn problems<U: 'static>(owner: &str, actions: &[&FormActionEntry]) ->
 /// Why nothing would run the server's form actions of `form`, `owner`'s, such as "the action
 /// `publish`'s modal": only a resource's create and edit forms and the form of a schema page that
 /// submits run them. `None` when it has none.
-pub fn form_actions_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+pub fn form_actions_problem(form: &FormSpec, owner: &str) -> Option<String> {
     let names: Vec<String> = form
         .actions()
         .filter(|action| action.runs_on_server())
@@ -483,7 +498,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Fieldset, FormActions, FormComponent, TextInput};
+    use crate::form::{Fieldset, Form, FormActions, FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::schema::Derive;
 
@@ -569,24 +584,22 @@ mod tests {
     fn states(form: &Form<Post>, access: &FieldAccess, operation: Operation, user: &Editor) -> Value {
         let fields: Vec<&Field> = form.fields().collect();
         let states =
-            ready(FormActionRunner::new(form.actions().collect(), &fields, access, operation).states(user, None));
+            ready(FormActionRunner::new(form.spec.actions().collect(), &fields, access, operation).states(user, None));
         serde_json::to_value(states.unwrap()).unwrap()
     }
 
     #[test]
     fn a_field_shows_its_actions_where_it_places_them() {
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &TextInput::new(Post::BODY)
-                .hint_client_action(ClientAction::set(
-                    "Generate from title",
-                    Post::BODY,
-                    Post::TITLE,
-                    Derive::Slug,
-                ))
-                .prefix_client_action(ClientAction::copy("Copy", Post::BODY))
-                .suffix_action::<FillViews>(),
-        ))
-        .unwrap();
+        let field = TextInput::new(Post::BODY)
+            .hint_client_action(ClientAction::set(
+                "Generate from title",
+                Post::BODY,
+                Post::TITLE,
+                Derive::Slug,
+            ))
+            .prefix_client_action(ClientAction::copy("Copy", Post::BODY))
+            .suffix_action::<FillViews>();
+        let schema = serde_json::to_value(Box::new(field).into_spec().to_schema()).unwrap();
         assert_eq!(
             schema["hintActions"],
             json!([{
@@ -653,7 +666,7 @@ mod tests {
                 .add::<Clear>()
                 .add_client(ClientAction::copy("Copy", Post::TITLE)),
         ));
-        let actions: Vec<_> = twice.actions().collect();
+        let actions: Vec<_> = twice.spec.actions().collect();
         assert_eq!(
             problems::<Editor>("PostResource's form", &actions),
             ["PostResource's form has the form action `clear` twice: show it once"]
@@ -667,14 +680,14 @@ mod tests {
             )]
         );
         assert_eq!(
-            form_actions_problem(&twice, "the action `publish`'s modal").unwrap(),
+            form_actions_problem(&twice.spec, "the action `publish`'s modal").unwrap(),
             "the action `publish`'s modal can't run the form actions `clear`, `clear`: only a resource's create and \
              edit forms and the form of a schema page that submits run them"
         );
         let client = Form::<Post>::new()
             .components((TextInput::new(Post::TITLE).hint_client_action(ClientAction::copy("Copy", Post::TITLE)),));
         assert!(
-            form_actions_problem(&client, "x").is_none(),
+            form_actions_problem(&client.spec, "x").is_none(),
             "the browser runs a client action alone"
         );
     }

@@ -17,8 +17,12 @@ use crate::schema;
 /// The browser sends the value like any other input, so a user can change it. A value that the user
 /// may not choose, such as the author of a post, is [`fill_on_create`](Self::fill_on_create)'s.
 pub struct Hidden<M, V> {
-    field: Field,
+    spec: HiddenSpec,
     model: PhantomData<fn() -> (M, V)>,
+}
+
+struct HiddenSpec {
+    field: Field,
 }
 
 impl<M, V> std::fmt::Debug for Hidden<M, V> {
@@ -37,7 +41,7 @@ impl<M, V: FormValue> Hidden<M, V> {
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_json_schema(V::json_schema);
         Self {
-            field,
+            spec: HiddenSpec { field },
             model: PhantomData,
         }
     }
@@ -57,11 +61,11 @@ impl<M, V: FormValue> Hidden<M, V> {
         O: Into<V::Input>,
     {
         let mut hidden = Self::new(column);
-        let name = hidden.field.name();
+        let name = hidden.spec.field.name();
         let fill = field::UserDefault::new(name, fill, |value: O| Some(V::encode(value.into())));
-        hidden.field.set_fill_on_create(fill);
+        hidden.spec.field.set_fill_on_create(fill);
         for operation in OPERATIONS {
-            hidden.field.hide_on(operation);
+            hidden.spec.field.hide_on(operation);
         }
         hidden
     }
@@ -73,12 +77,12 @@ impl<M, V: FormValue> Hidden<M, V> {
     /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         let value = serde_json::to_value(value)
             .ok()
             .filter(|value| V::decode(value.clone()).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` hidden field isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -92,7 +96,7 @@ impl<M, V: FormValue> Hidden<M, V> {
         U: Send + Sync + 'static,
         O: Serialize,
     {
-        self.field.set_default_with(default, |value| {
+        self.spec.field.set_default_with(default, |value| {
             serde_json::to_value(value)
                 .ok()
                 .filter(|value| V::decode(value.clone()).is_some())
@@ -101,7 +105,7 @@ impl<M, V: FormValue> Hidden<M, V> {
     }
 }
 
-impl<M, V> Hidden<M, V> {
+impl HiddenSpec {
     fn to_builtin(&self) -> schema::Hidden {
         schema::Hidden {
             field: self.field.base(),
@@ -109,24 +113,24 @@ impl<M, V> Hidden<M, V> {
     }
 }
 
-field!(Hidden<V>);
+field!(Hidden<V>, HiddenSpec);
 
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(hidden: Hidden<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&hidden)).unwrap()
+        serde_json::to_value(hidden.spec.to_schema()).unwrap()
     }
 
     #[test]
     fn a_hidden_field_writes_its_default() {
         let hidden = Hidden::new(Post::TITLE).default("admin");
-        assert_eq!(hidden.field.default_value(), Some(&json!("admin")));
+        assert_eq!(hidden.spec.field.default_value(), Some(&json!("admin")));
         assert_eq!(
             schema(hidden),
             json!({ "component": "Hidden", "name": "title", "label": "Title", "required": false, "default": "admin" })
@@ -140,7 +144,7 @@ mod tests {
     #[test]
     fn a_hidden_field_is_written() {
         let form = Form::<Post>::new().components((Hidden::new(Post::PUBLISHED_AT),));
-        assert_eq!(form.writable(Operation::Edit), ["published_at"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["published_at"]);
         assert!(form.fields().next().unwrap().is_nullable());
     }
 
@@ -154,12 +158,12 @@ mod tests {
     fn a_filled_column_is_set_by_the_server_alone() {
         let hidden = Hidden::fill_on_create(Post::VIEWS, |views: &i32| *views);
         let form = Form::<Post>::new().components((hidden,));
-        assert!(form.writable(Operation::Create).is_empty());
-        assert!(form.writable(Operation::Edit).is_empty());
+        assert!(form.spec.writable(Operation::Create).is_empty());
+        assert!(form.spec.writable(Operation::Edit).is_empty());
         let field = form.fields().next().unwrap();
         assert_eq!(field.fill_on_create(&7).unwrap(), Some(json!(7)));
         assert!(field.fill_on_create(&"a user of another type").is_err());
-        assert!(form.check(&["views"]).is_ok());
+        assert!(form.spec.check(&["views"]).is_ok());
         assert!(form.to_schema().components.is_empty(), "no page shows it");
     }
 }

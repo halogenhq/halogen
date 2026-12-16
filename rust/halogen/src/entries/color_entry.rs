@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use super::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::List;
 use crate::model_column::ModelColumn;
 use crate::schema;
@@ -14,9 +14,13 @@ use crate::table::Colors;
 /// ColorEntry::new(Category::color).copyable()
 /// ```
 pub struct ColorEntry<M, V> {
-    entry: EntryBase<M>,
+    spec: ColorEntrySpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct ColorEntrySpec {
+    entry: EntryBase,
     builtin: schema::ColorEntry,
-    value: PhantomData<fn() -> V>,
 }
 
 impl<M, V> std::fmt::Debug for ColorEntry<M, V> {
@@ -29,9 +33,11 @@ impl<M, V: Colors> ColorEntry<M, V> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M, Value = V>>(column: C) -> Self {
         Self {
-            entry: EntryBase::new(column.name()),
-            builtin: schema::ColorEntry::default(),
-            value: PhantomData,
+            spec: ColorEntrySpec {
+                entry: EntryBase::new(column.name()),
+                builtin: schema::ColorEntry::default(),
+            },
+            model: PhantomData,
         }
     }
 }
@@ -39,7 +45,7 @@ impl<M, V: Colors> ColorEntry<M, V> {
 impl<M, V> ColorEntry<M, V> {
     /// Adds a button that copies the color to the clipboard.
     pub fn copyable(mut self) -> Self {
-        self.builtin.copyable = true;
+        self.spec.builtin.copyable = true;
         self
     }
 
@@ -48,17 +54,17 @@ impl<M, V> ColorEntry<M, V> {
     where
         V: List,
     {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 }
 
-impl<M: 'static, V> EntryKind<M> for ColorEntry<M, V> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for ColorEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -80,17 +86,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::InfolistComponent;
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn a_color_shows_as_a_swatch() {
         let color = ColorEntry::new(Post::TITLE).copyable().label("Accent");
         assert_eq!(
-            serde_json::to_value(color.to_schema()).unwrap(),
+            serde_json::to_value(color.spec.to_builtin()).unwrap(),
             json!({ "component": "ColorEntry", "name": "title", "label": "Accent", "copyable": true })
         );
-        let palette = serde_json::to_value(ColorEntry::new(Post::TAGS).wrap().to_schema()).unwrap();
+        let palette = serde_json::to_value(ColorEntry::new(Post::TAGS).wrap().spec.to_builtin()).unwrap();
         assert_eq!(palette["wrap"], json!(true));
     }
 }

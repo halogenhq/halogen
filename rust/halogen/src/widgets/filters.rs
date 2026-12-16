@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::Resource;
 use crate::action::Input;
-use crate::form::{Form, FormInput, Operation};
+use crate::form::{FormInput, FormSpec, Operation};
 use crate::resource_url::bracketed;
 
 pub(crate) const FILTERS: &str = "filters";
@@ -17,7 +17,7 @@ pub(crate) struct Filters<F> {
 }
 
 pub(crate) async fn validate<F: Input, U: Send + Sync + 'static>(
-    form: &Form<F>,
+    form: &FormSpec,
     user: &U,
     related: &[(&str, &dyn Resource<U>)],
     query_string: &str,
@@ -49,7 +49,7 @@ pub(crate) async fn validate<F: Input, U: Send + Sync + 'static>(
 }
 
 async fn decode<F: Input, U: Send + Sync + 'static>(
-    form: &Form<F>,
+    form: &FormSpec,
     user: &U,
     related: &[(&str, &dyn Resource<U>)],
     input: Map<String, Value>,

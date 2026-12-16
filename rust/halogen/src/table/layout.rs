@@ -1,7 +1,9 @@
+use std::marker::PhantomData;
+
 use crate::custom::HostColumn;
 use crate::form::tuples;
 use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
-use crate::table::{ColorColumn, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
+use crate::table::{ColorColumn, ColumnSpec, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
 
 /// A part of a table's columns layout: a column, or a [`Split`], a [`Stack`] or a [`CollapsiblePanel`] of parts.
 #[diagnostic::on_unimplemented(
@@ -17,7 +19,8 @@ pub trait LayoutComponent<M>: Send + Sync + 'static {
 /// A part of a columns layout, with the columns it holds, which [`LayoutComponent::into_part`]
 /// makes.
 pub struct Part<M> {
-    pub(super) kind: PartKind<M>,
+    pub(super) spec: PartSpec,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Part<M> {
@@ -26,11 +29,11 @@ impl<M> std::fmt::Debug for Part<M> {
     }
 }
 
-pub(super) enum PartKind<M> {
-    Column(Box<dyn TableColumn<M>>),
-    Split(Vec<Part<M>>, Option<ContainerSize>),
-    Stack(Vec<Part<M>>, Option<Alignment>),
-    CollapsiblePanel(Vec<Part<M>>, Collapse),
+pub(super) enum PartSpec {
+    Column(Box<dyn ColumnSpec>),
+    Split(Vec<PartSpec>, Option<ContainerSize>),
+    Stack(Vec<PartSpec>, Option<Alignment>),
+    CollapsiblePanel(Vec<PartSpec>, Collapse),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,25 +42,34 @@ pub(super) struct Collapse {
     collapsed: bool,
 }
 
-impl<M: 'static> Part<M> {
+impl<M> From<PartSpec> for Part<M> {
+    fn from(spec: PartSpec) -> Self {
+        Self {
+            spec,
+            model: PhantomData,
+        }
+    }
+}
+
+impl PartSpec {
     pub(super) fn into_layout(
         self,
-        add: &mut impl FnMut(Box<dyn TableColumn<M>>) -> Option<String>,
+        add: &mut dyn FnMut(Box<dyn ColumnSpec>) -> Option<String>,
     ) -> Option<ColumnLayout> {
-        let mut parts = |parts: Vec<Part<M>>| -> Vec<ColumnLayout> {
+        let mut parts = |parts: Vec<PartSpec>| -> Vec<ColumnLayout> {
             parts.into_iter().filter_map(|part| part.into_layout(add)).collect()
         };
-        Some(match self.kind {
-            PartKind::Column(column) => ColumnLayout::Column { name: add(column)? },
-            PartKind::Split(components, from) => ColumnLayout::Split {
+        Some(match self {
+            Self::Column(column) => ColumnLayout::Column { name: add(column)? },
+            Self::Split(components, from) => ColumnLayout::Split {
                 components: parts(components),
                 from,
             },
-            PartKind::Stack(components, alignment) => ColumnLayout::Stack {
+            Self::Stack(components, alignment) => ColumnLayout::Stack {
                 components: parts(components),
                 alignment,
             },
-            PartKind::CollapsiblePanel(components, collapse) => ColumnLayout::Panel {
+            Self::CollapsiblePanel(components, collapse) => ColumnLayout::Panel {
                 components: parts(components),
                 collapsible: collapse.collapsible,
                 collapsed: collapse.collapsed,
@@ -100,8 +112,9 @@ pub(super) fn shown_layout(layout: &[ColumnLayout], shown: &impl Fn(&str) -> boo
 /// [`from`](Self::from) sets, and one above the other below it. A part takes the width of its
 /// content, unless it is a column that [`grow`](TextColumn::grow)s into the width the others leave.
 pub struct Split<M> {
-    components: Vec<Part<M>>,
+    components: Vec<PartSpec>,
     from: Option<ContainerSize>,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Split<M> {
@@ -114,8 +127,9 @@ impl<M: 'static> Split<M> {
     /// A split of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
         Self {
-            components: components.into_parts(),
+            components: part_specs(components),
             from: None,
+            model: PhantomData,
         }
     }
 
@@ -129,8 +143,9 @@ impl<M: 'static> Split<M> {
 
 /// Its parts one above the other, as a venue's name over its city.
 pub struct Stack<M> {
-    components: Vec<Part<M>>,
+    components: Vec<PartSpec>,
     alignment: Option<Alignment>,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Stack<M> {
@@ -143,8 +158,9 @@ impl<M: 'static> Stack<M> {
     /// A stack of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
         Self {
-            components: components.into_parts(),
+            components: part_specs(components),
             alignment: None,
+            model: PhantomData,
         }
     }
 
@@ -158,8 +174,9 @@ impl<M: 'static> Stack<M> {
 /// Its parts on a surface of their own, under the record's other parts, for details that a reader
 /// opens when they need them, such as a subscriber's contact details.
 pub struct CollapsiblePanel<M> {
-    components: Vec<Part<M>>,
+    components: Vec<PartSpec>,
     collapse: Collapse,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for CollapsiblePanel<M> {
@@ -172,8 +189,9 @@ impl<M: 'static> CollapsiblePanel<M> {
     /// A panel of `components`, a tuple of up to 32 columns and layouts.
     pub fn new(components: impl IntoLayoutComponents<M>) -> Self {
         Self {
-            components: components.into_parts(),
+            components: part_specs(components),
             collapse: Collapse::default(),
+            model: PhantomData,
         }
     }
 
@@ -193,27 +211,25 @@ impl<M: 'static> CollapsiblePanel<M> {
     }
 }
 
+pub(super) fn part_specs<M: 'static>(components: impl IntoLayoutComponents<M>) -> Vec<PartSpec> {
+    components.into_parts().into_iter().map(|part| part.spec).collect()
+}
+
 impl<M: 'static> LayoutComponent<M> for Split<M> {
     fn into_part(self) -> Part<M> {
-        Part {
-            kind: PartKind::Split(self.components, self.from),
-        }
+        PartSpec::Split(self.components, self.from).into()
     }
 }
 
 impl<M: 'static> LayoutComponent<M> for Stack<M> {
     fn into_part(self) -> Part<M> {
-        Part {
-            kind: PartKind::Stack(self.components, self.alignment),
-        }
+        PartSpec::Stack(self.components, self.alignment).into()
     }
 }
 
 impl<M: 'static> LayoutComponent<M> for CollapsiblePanel<M> {
     fn into_part(self) -> Part<M> {
-        Part {
-            kind: PartKind::CollapsiblePanel(self.components, self.collapse),
-        }
+        PartSpec::CollapsiblePanel(self.components, self.collapse).into()
     }
 }
 
@@ -225,9 +241,7 @@ macro_rules! column_parts {
                 $ty<M, $($param),*>: TableColumn<M>,
             {
                 fn into_part(self) -> Part<M> {
-                    Part {
-                        kind: PartKind::Column(Box::new(self)),
-                    }
+                    PartSpec::Column(Box::new(self).into_spec()).into()
                 }
             }
         )+
@@ -239,9 +253,7 @@ column_parts!(HostColumn<V>);
 
 impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described> {
     fn into_part(self) -> Part<M> {
-        Part {
-            kind: PartKind::Column(Box::new(self)),
-        }
+        PartSpec::Column(Box::new(self).into_spec()).into()
     }
 }
 
@@ -289,9 +301,10 @@ tuples!(tuple_parts);
 /// adds after the table's other columns.
 pub struct ColumnGroup<M> {
     label: String,
-    pub(super) columns: Vec<Box<dyn TableColumn<M>>>,
+    pub(super) columns: Vec<Box<dyn ColumnSpec>>,
     alignment: Option<Alignment>,
     wrap_header: bool,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for ColumnGroup<M> {
@@ -312,6 +325,7 @@ impl<M: 'static> ColumnGroup<M> {
             columns: columns.into_columns(),
             alignment: None,
             wrap_header: false,
+            model: PhantomData,
         }
     }
 

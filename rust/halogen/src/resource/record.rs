@@ -1,6 +1,7 @@
 use std::any::{Any, type_name};
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::Arc;
 
 /// A record of a resource's model with its type erased, as the panel hands records between a
 /// resource's capabilities, which read it back as their model with
@@ -37,6 +38,11 @@ impl<'a> ErasedRecord<'a> {
             type_name: type_name::<M>(),
             resource: Cow::Owned(resource.into()),
         }
+    }
+
+    // What the closures of an action that runs on no record read.
+    pub(crate) fn none() -> ErasedRecord<'static> {
+        ErasedRecord::new("", &())
     }
 
     /// The slug of the resource whose record it is.
@@ -86,6 +92,14 @@ impl<'a> ErasedRecord<'a> {
         }
     }
 
+    // Where a declaration's closure reads the record as the model that the declaration is of.
+    #[track_caller]
+    pub(crate) fn typed<M: Any>(&self) -> &M {
+        self.as_any()
+            .downcast_ref()
+            .unwrap_or_else(|| panic!("{}", self.mismatch::<M>()))
+    }
+
     // Where the record is for as long as this holds it.
     pub(super) fn address(&self) -> usize {
         std::ptr::from_ref(self.as_any()).cast::<()>().addr()
@@ -115,6 +129,45 @@ impl fmt::Debug for ErasedRecord<'_> {
             .field("resource", &self.resource)
             .field("type_name", &self.type_name)
             .finish_non_exhaustive()
+    }
+}
+
+/// A closure over a record that a declaration of the record's model was given.
+pub struct RecordFn<T>(Arc<dyn Fn(&ErasedRecord<'_>) -> T + Send + Sync>);
+
+impl<T> RecordFn<T> {
+    pub(crate) fn new<M: Any>(call: impl Fn(&M) -> T + Send + Sync + 'static) -> Self {
+        Self(Arc::new(move |record| call(record.typed())))
+    }
+
+    pub(crate) fn map<R>(self, change: impl Fn(T) -> R + Send + Sync + 'static) -> RecordFn<R>
+    where
+        T: 'static,
+    {
+        RecordFn(Arc::new(move |record| change(self.call(record))))
+    }
+
+    pub(crate) fn call(&self, record: &ErasedRecord<'_>) -> T {
+        (self.0)(record)
+    }
+}
+
+impl<T> Clone for RecordFn<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+// By the closure, not by what it gives.
+impl<T> PartialEq for RecordFn<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<T> fmt::Debug for RecordFn<T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("RecordFn").finish_non_exhaustive()
     }
 }
 

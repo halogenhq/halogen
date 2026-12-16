@@ -7,18 +7,22 @@ use crate::schema;
 /// A checkbox, bound to a `bool` column. It starts unchecked, so a create that leaves it out
 /// writes `false`.
 pub struct Checkbox<M> {
+    spec: CheckboxSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct CheckboxSpec {
     field: Field,
     accepted: bool,
     declined: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Checkbox<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Checkbox")
-            .field("accepted", &self.accepted)
-            .field("declined", &self.declined)
+            .field("accepted", &self.spec.accepted)
+            .field("declined", &self.spec.declined)
             .finish_non_exhaustive()
     }
 }
@@ -34,16 +38,18 @@ impl<M> Checkbox<M> {
         field.set_json_schema(<bool as FormValue>::json_schema);
         field.set_default(false.into());
         Self {
-            field,
-            accepted: false,
-            declined: false,
+            spec: CheckboxSpec {
+                field,
+                accepted: false,
+                declined: false,
+            },
             model: PhantomData,
         }
     }
 
     /// Sets whether the box starts checked, which a create also writes when the input leaves it out.
     pub fn default(mut self, checked: bool) -> Self {
-        self.field.set_default(checked.into());
+        self.spec.field.set_default(checked.into());
         self
     }
 
@@ -56,10 +62,14 @@ impl<M> Checkbox<M> {
         mut self,
         default: impl Fn(&U) -> bool + Send + Sync + 'static,
     ) -> Self {
-        self.field.set_default_with(default, |checked| Some(checked.into()));
+        self.spec
+            .field
+            .set_default_with(default, |checked| Some(checked.into()));
         self
     }
+}
 
+impl CheckboxSpec {
     fn to_builtin(&self) -> schema::Checkbox {
         schema::Checkbox {
             field: self.field.base(),
@@ -68,7 +78,7 @@ impl<M> Checkbox<M> {
     }
 }
 
-field!(Checkbox);
+field!(Checkbox, CheckboxSpec);
 consent!(Checkbox, "checkbox");
 
 macro_rules! consent {
@@ -82,15 +92,15 @@ macro_rules! consent {
             /// When the field is [`declined`](Self::declined), so that the panel fails to boot.
             #[track_caller]
             pub fn accepted(mut self) -> Self {
-                let name = self.field.name();
+                let name = self.spec.field.name();
                 assert!(
-                    !self.declined,
+                    !self.spec.declined,
                     "the `{name}` {} can't be both accepted and declined",
                     $what
                 );
-                if !self.accepted {
-                    self.accepted = true;
-                    self.field.rules_mut().add(
+                if !self.spec.accepted {
+                    self.spec.accepted = true;
+                    self.spec.field.rules_mut().add(
                         $crate::form::RuleKind::Accepted,
                         ::laravel::validation::Rule::accepted(),
                     );
@@ -106,15 +116,15 @@ macro_rules! consent {
             /// When the field is [`accepted`](Self::accepted), so that the panel fails to boot.
             #[track_caller]
             pub fn declined(mut self) -> Self {
-                let name = self.field.name();
+                let name = self.spec.field.name();
                 assert!(
-                    !self.accepted,
+                    !self.spec.accepted,
                     "the `{name}` {} can't be both accepted and declined",
                     $what
                 );
-                if !self.declined {
-                    self.declined = true;
-                    self.field.rules_mut().add(
+                if !self.spec.declined {
+                    self.spec.declined = true;
+                    self.spec.field.rules_mut().add(
                         $crate::form::RuleKind::Declined,
                         ::laravel::validation::Rule::declined(),
                     );
@@ -136,19 +146,19 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn a_checkbox_starts_unchecked_unless_it_has_a_default() {
         let unchecked = Checkbox::new(Post::PUBLISHED);
-        assert_eq!(unchecked.field.default_value(), Some(&json!(false)));
-        assert!(!unchecked.field.is_nullable());
-        assert!(unchecked.field.rules().is_empty());
+        assert_eq!(unchecked.spec.field.default_value(), Some(&json!(false)));
+        assert!(!unchecked.spec.field.is_nullable());
+        assert!(unchecked.spec.field.rules().is_empty());
 
         let checked = Checkbox::new(Post::PUBLISHED).default(true).label("Live");
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&checked)).unwrap(),
+            serde_json::to_value(checked.spec.to_schema()).unwrap(),
             json!({ "component": "Checkbox", "name": "published", "label": "Live", "required": false, "default": true })
         );
     }
@@ -156,18 +166,30 @@ mod tests {
     #[test]
     fn an_accepted_checkbox_must_be_checked() {
         let terms = Checkbox::new(Post::PUBLISHED).accepted().accepted();
-        let rules: Vec<_> = terms.field.rules().iter().map(|rule| format!("{rule:?}")).collect();
+        let rules: Vec<_> = terms
+            .spec
+            .field
+            .rules()
+            .iter()
+            .map(|rule| format!("{rule:?}"))
+            .collect();
         assert_eq!(rules, [format!("{:?}", Rule::accepted())]);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&terms)).unwrap();
+        let schema = serde_json::to_value(terms.spec.to_schema()).unwrap();
         assert_eq!(schema["accepted"], json!(true));
     }
 
     #[test]
     fn a_declined_checkbox_must_be_unchecked() {
         let declined = Checkbox::new(Post::PUBLISHED).declined().declined();
-        let rules: Vec<_> = declined.field.rules().iter().map(|rule| format!("{rule:?}")).collect();
+        let rules: Vec<_> = declined
+            .spec
+            .field
+            .rules()
+            .iter()
+            .map(|rule| format!("{rule:?}"))
+            .collect();
         assert_eq!(rules, [format!("{:?}", Rule::declined())]);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&declined)).unwrap();
+        let schema = serde_json::to_value(declined.spec.to_schema()).unwrap();
         assert!(schema.get("accepted").is_none());
 
         let form = Form::<Post>::new().components((declined,));
@@ -175,7 +197,9 @@ mod tests {
             let Value::Object(input) = json!({ "published": value }) else {
                 unreachable!()
             };
-            let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+            let rules = form
+                .spec
+                .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
             let mut validation = pin!(rules.validate(&input));
             match validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
                 Poll::Ready(Ok(_)) => Vec::new(),

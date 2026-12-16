@@ -26,7 +26,7 @@ macro_rules! modifiers {
             /// [`after_state_updated`](Self::after_state_updated) as its value changes, at once,
             /// which a field with one does unless told otherwise.
             pub fn live(mut self) -> Self {
-                self.field.set_live($crate::form::live::ON_CHANGE);
+                self.spec.field.set_live($crate::form::live::ON_CHANGE);
                 self
             }
 
@@ -34,7 +34,7 @@ macro_rules! modifiers {
             /// [`after_state_updated`](Self::after_state_updated) once the user leaves the field,
             /// rather than as they type.
             pub fn live_on_blur(mut self) -> Self {
-                self.field.set_live($crate::form::live::ON_BLUR);
+                self.spec.field.set_live($crate::form::live::ON_BLUR);
                 self
             }
 
@@ -42,7 +42,7 @@ macro_rules! modifiers {
             /// [`after_state_updated`](Self::after_state_updated) once its value has stopped
             /// changing for `delay`, as in `live_debounced(500.milliseconds())`.
             pub fn live_debounced(mut self, delay: impl Into<::laravel::time::ZonedDateTimeArithmetic>) -> Self {
-                self.field.set_live($crate::form::live::debounced($crate::time::exact(delay)));
+                self.spec.field.set_live($crate::form::live::debounced($crate::time::exact(delay)));
                 self
             }
 
@@ -82,8 +82,8 @@ macro_rules! modifiers {
                 U: Send + Sync + 'static,
                 F: for<'s> $crate::form::StateUpdated<'s, M, U> + Send + Sync + 'static,
             {
-                let owner = format!("the `{}` field's `after_state_updated`", self.field.name());
-                self.field
+                let owner = format!("the `{}` field's `after_state_updated`", self.spec.field.name());
+                self.spec.field
                     .set_after_state_updated($crate::form::state::StateHook::new(owner, hook));
                 self
             }

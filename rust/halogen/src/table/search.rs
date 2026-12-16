@@ -6,7 +6,7 @@ use std::sync::Arc;
 use laravel::db::Builder;
 use laravel::model::Model;
 
-use super::{PaginationMode, RowField, Table};
+use super::{PaginationMode, RowField, Table, TableSpec};
 use crate::model_column::{HasRelation, ModelColumn, RelationKey, RelationSource, RelationValue};
 use crate::resource::BoxFuture;
 pub use crate::schema::SearchMode;
@@ -129,7 +129,7 @@ impl<M: 'static> Table<M> {
     /// relation's path in the `table()` that declares it.
     #[track_caller]
     pub fn searchable(mut self, columns: impl IntoSearchColumns<M>) -> Self {
-        for key in columns.search_keys(&self.relation_keys) {
+        for key in columns.search_keys(&self.spec.relation_keys) {
             let name = key.unwrap_or_else(|| {
                 panic!(
                     "a table can't search a related record's column without its relation's name: write the \
@@ -137,8 +137,8 @@ impl<M: 'static> Table<M> {
                      `#[halogen::resource]`"
                 )
             });
-            if !self.searched_columns.contains(&name) {
-                self.searched_columns.push(name);
+            if !self.spec.searched_columns.contains(&name) {
+                self.spec.searched_columns.push(name);
             }
         }
         self
@@ -156,7 +156,7 @@ impl<M: 'static> Table<M> {
     /// word, and any other column a word that decodes as its type and equals its value, as the key
     /// does.
     pub fn search_mode(mut self, mode: SearchMode) -> Self {
-        self.search_mode = mode;
+        self.spec.search_mode = mode;
         self
     }
 
@@ -176,8 +176,8 @@ impl<M: 'static> Table<M> {
             .map(|field| field.name)
             .collect();
         let keys: Arc<KeysFn<M::Key>> = Arc::new(move |terms, limit| Box::pin(search(terms).limit(limit).keys()));
-        self.search_mode = SearchMode::Engine;
-        self.search_engine = Some(Arc::new(Engine::<M> { keys, text_fields }));
+        self.spec.search_mode = SearchMode::Engine;
+        self.spec.search_engine = Some(Arc::new(Engine::<M> { keys, text_fields }));
         self
     }
 
@@ -186,7 +186,7 @@ impl<M: 'static> Table<M> {
     /// through `unaccent`. MySQL and MariaDB split words with the index's parser, and SQLite with the
     /// FTS5 table's tokenizer.
     pub fn search_language(mut self, language: &'static str) -> Self {
-        self.search_language = Some(language);
+        self.spec.search_language = Some(language);
         self
     }
 
@@ -196,10 +196,12 @@ impl<M: 'static> Table<M> {
     /// migration adds the column, generated in the search's language over the columns that the list
     /// searches, with a GIN index. The model has no field for it.
     pub fn search_vector(mut self) -> Self {
-        self.search_vector = true;
+        self.spec.search_vector = true;
         self
     }
+}
 
+impl TableSpec {
     pub(crate) fn has_search_vector(&self) -> bool {
         self.search_vector
     }
@@ -404,10 +406,10 @@ impl<T: 'static, M> SearchColumn<M> for crate::model_column::fixtures::Column<T,
 /// without terms, keeps the records.
 pub async fn engine_searched<M: Model>(
     builder: Builder<M>,
-    table: &Table<M>,
+    table: &TableSpec,
     search: &str,
 ) -> laravel::Result<(Builder<M>, bool)> {
-    let Some(engine) = engine(table) else {
+    let Some(engine) = engine::<M>(table) else {
         return Ok((builder, false));
     };
     if table.search_terms(search).is_empty() {
@@ -421,11 +423,11 @@ pub async fn engine_searched<M: Model>(
 
 /// The text fields of the index of `table`'s search engine, which a global search asks the engine for
 /// only when the user may search each of them. None without an engine.
-pub fn engine_text_fields<M: Model>(table: &Table<M>) -> &[&'static str] {
-    engine(table).map_or(&[], |engine| engine.text_fields.as_slice())
+pub fn engine_text_fields<M: Model>(table: &TableSpec) -> &[&'static str] {
+    engine::<M>(table).map_or(&[], |engine| engine.text_fields.as_slice())
 }
 
-fn engine<M: Model>(table: &Table<M>) -> Option<&Engine<M>> {
+fn engine<M: Model>(table: &TableSpec) -> Option<&Engine<M>> {
     table.search_engine.as_ref()?.downcast_ref::<Engine<M>>()
 }
 
@@ -493,9 +495,9 @@ mod tests {
             "user__email",
         )];
         let table = Table::<Post>::with_relation_keys(keys).searchable((Post::ID, (Post::user, User::EMAIL)));
-        assert_eq!(table.searchable_columns(), ["id", "user__email"]);
+        assert_eq!(table.spec.searchable_columns(), ["id", "user__email"]);
         assert_eq!(
-            table.search_labels(),
+            table.spec.search_labels(),
             Some(vec!["Id".to_owned(), "User email".to_owned()])
         );
     }
@@ -509,15 +511,15 @@ mod tests {
     #[test]
     fn tables_search_the_text_that_columns_contain_unless_set() {
         let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE).searchable(),));
-        assert_eq!(table.search_mode, SearchMode::Contains);
-        assert!(!table.orders_by_relevance(Some("rust")));
+        assert_eq!(table.spec.search_mode, SearchMode::Contains);
+        assert!(!table.spec.orders_by_relevance(Some("rust")));
         let table = table
             .search_mode(SearchMode::FullText)
             .search_language("english_unaccent");
-        assert_eq!(table.search_mode, SearchMode::FullText);
-        assert_eq!(table.full_text_language(), Some("english_unaccent"));
-        assert!(table.orders_by_relevance(Some("rust")));
-        assert!(!table.orders_by_relevance(Some("  ")) && !table.orders_by_relevance(None));
+        assert_eq!(table.spec.search_mode, SearchMode::FullText);
+        assert_eq!(table.spec.full_text_language(), Some("english_unaccent"));
+        assert!(table.spec.orders_by_relevance(Some("rust")));
+        assert!(!table.spec.orders_by_relevance(Some("  ")) && !table.spec.orders_by_relevance(None));
     }
 
     #[test]
@@ -526,11 +528,12 @@ mod tests {
         assert!(
             table()
                 .search_mode(SearchMode::FullText)
+                .spec
                 .search_problems("Posts")
                 .is_empty()
         );
         assert_eq!(
-            table().search_problems("Posts"),
+            table().spec.search_problems("Posts"),
             [
                 "Posts reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, \
                  or remove `search_vector()`"
@@ -541,25 +544,25 @@ mod tests {
     #[test]
     fn a_full_text_search_needs_a_table_that_pages_by_number() {
         let table = || Table::<Post>::new().search_mode(SearchMode::FullText);
-        assert!(table().search_problems("Posts").is_empty());
-        assert!(table().simple_paginate().search_problems("Posts").is_empty());
+        assert!(table().spec.search_problems("Posts").is_empty());
+        assert!(table().simple_paginate().spec.search_problems("Posts").is_empty());
         assert_eq!(
-            table().cursor_paginate().search_problems("Posts"),
+            table().cursor_paginate().spec.search_problems("Posts"),
             [
                 "Posts orders what its full-text search finds by relevance, which `cursor_paginate()` can't page by: \
                  remove `search_mode(SearchMode::FullText)` or `cursor_paginate()`"
             ]
         );
-        assert_eq!(table().infinite_scroll().search_problems("Posts").len(), 1);
+        assert_eq!(table().infinite_scroll().spec.search_problems("Posts").len(), 1);
         let trigram = Table::<Post>::new().search_mode(SearchMode::Trigram).infinite_scroll();
-        assert!(trigram.search_problems("Posts").is_empty());
+        assert!(trigram.spec.search_problems("Posts").is_empty());
     }
 
     #[test]
     fn a_client_side_table_leaves_no_search_mode_to_use() {
         let table = Table::<Post>::new().search_mode(SearchMode::Trigram).client_side();
         assert_eq!(
-            table.search_problems("Posts"),
+            table.spec.search_problems("Posts"),
             [
                 "Posts searches in the browser, which leaves its search mode unused: remove \
                  `search_mode(SearchMode::Trigram)` or `client_side()`"
@@ -578,20 +581,20 @@ mod tests {
     fn a_search_closure_leaves_no_search_mode_to_use() {
         let table = full_text(Table::<Post>::new()).search_mode(SearchMode::Trigram);
         assert_eq!(
-            table.search_problems("Posts"),
+            table.spec.search_problems("Posts"),
             [
                 "Posts searches through its `search_with`, which leaves its search mode unused: remove \
                  `search_with(..)` or `search_mode(SearchMode::Trigram)`"
             ]
         );
-        assert!(full_text(Table::<Post>::new()).search_problems("Posts").is_empty());
+        assert!(full_text(Table::<Post>::new()).spec.search_problems("Posts").is_empty());
     }
 
     #[test]
     fn an_engine_search_names_its_engine() {
         let table = Table::<Post>::new().search_mode(SearchMode::Engine);
         assert_eq!(
-            table.search_problems("Posts"),
+            table.spec.search_problems("Posts"),
             [
                 "Posts searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` \
                  with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`"

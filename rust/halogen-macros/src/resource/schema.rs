@@ -18,7 +18,7 @@ pub(super) fn resource_schema(
         fn resource_schema(resource: &#resource) -> ::halogen::schema::Resource {
             ::halogen::schema::Resource {
                 form: resource.form.to_schema(),
-                infolist: resource.infolist.as_ref().map(::halogen::entries::Infolist::to_schema),
+                infolist: resource.infolist.as_ref().map(::halogen::macro_support::InfolistSpec::to_schema),
                 table: ::halogen::schema::Table {
                     record_actions: resource.record_actions.to_schema(),
                     toolbar_actions: resource.toolbar_actions.to_schema(),
@@ -31,10 +31,10 @@ pub(super) fn resource_schema(
         /// The schema of the resource's table as `table` is, with its import and export, and no action.
         fn resource_table(
             resource: &#resource,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
         ) -> ::halogen::schema::Table {
             ::halogen::schema::Table {
-                importer: resource.import.as_ref().map(|import| import.to_schema(&resource.form)),
+                importer: resource.import.as_ref().map(|import| import.importer().to_schema(&resource.form)),
                 exporter: resource.export.as_ref().map(|export| export.to_schema(table)),
                 ..::halogen::macro_support::resource_table(table, #title_column)
             }

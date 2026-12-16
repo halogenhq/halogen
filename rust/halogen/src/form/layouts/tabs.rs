@@ -1,13 +1,15 @@
-use super::wizard::Step;
+use super::wizard::StepSpec;
 use super::{
-    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
     infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::form_action::FormActionEntry;
-use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
-
-use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction, relation_name};
+use crate::entries::{
+    EntryRelationSpec, EntrySpec, InfolistAccess, InfolistComponent, InfolistComponentSpec, InfolistEntry,
+    InfolistLayout,
+};
+use crate::form::{Field, FieldAccess, FormComponent, FormComponentSpec, IntoComponents, Restriction, relation_name};
 use crate::i18n::Label;
 use crate::model_column::HasRelation;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names};
@@ -22,10 +24,14 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names
 ///     .tab(Tab::new("SEO").schema((TextInput::new(Post::slug),)))
 /// ```
 ///
-/// It holds its tabs' components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a
-/// `Form<M>`, and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust
+/// It holds its tabs' components as boxed `C`s: [`dyn FormComponent<M>`](crate::form::FormComponent) in a
+/// `Form<M>`, and [`dyn InfolistComponent<M>`](crate::entries::InfolistComponent) in an `Infolist<M>`, which Rust
 /// infers from where the tabs are.
-pub struct Tabs<C: ?Sized> {
+pub struct Tabs<C: LayoutChild + ?Sized> {
+    spec: TabsSpec<C::Spec>,
+}
+
+pub(super) struct TabsSpec<C: LayoutChildSpec + ?Sized> {
     vertical: bool,
     active_tab: Option<usize>,
     contained: bool,
@@ -35,43 +41,45 @@ pub struct Tabs<C: ?Sized> {
     column_order: Responsive<i16>,
     inline_label: bool,
     shown: Shown,
-    tabs: Vec<Tab<C>>,
+    tabs: Vec<TabSpec<C>>,
 }
 
-impl<C: ?Sized> std::fmt::Debug for Tabs<C> {
+impl<C: LayoutChild + ?Sized> std::fmt::Debug for Tabs<C> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Tabs")
-            .field("vertical", &self.vertical)
-            .field("active_tab", &self.active_tab)
-            .field("contained", &self.contained)
-            .field("persist_tab", &self.persist_tab)
-            .field("inline_label", &self.inline_label)
+            .field("vertical", &self.spec.vertical)
+            .field("active_tab", &self.spec.active_tab)
+            .field("contained", &self.spec.contained)
+            .field("persist_tab", &self.spec.persist_tab)
+            .field("inline_label", &self.spec.inline_label)
             .finish_non_exhaustive()
     }
 }
 
-impl<C: ?Sized> Tabs<C> {
+impl<C: LayoutChild + ?Sized> Tabs<C> {
     /// A set of tabs with no tabs.
     pub fn new() -> Self {
         Self {
-            vertical: false,
-            active_tab: None,
-            contained: true,
-            persist_tab: false,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            inline_label: false,
-            shown: Shown::default(),
-            tabs: Vec::new(),
+            spec: TabsSpec {
+                vertical: false,
+                active_tab: None,
+                contained: true,
+                persist_tab: false,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                inline_label: false,
+                shown: Shown::default(),
+                tabs: Vec::new(),
+            },
         }
     }
 
     /// Lists the tabs beside their components rather than above them, from the window's `md`
     /// breakpoint up. Below it, they read across in a strip that scrolls.
     pub fn vertical(mut self) -> Self {
-        self.vertical = true;
+        self.spec.vertical = true;
         self
     }
 
@@ -79,48 +87,48 @@ impl<C: ?Sized> Tabs<C> {
     /// `active_tab(2)` for the second. It opens the first otherwise, and when no tab is at
     /// `position` or the user may not see it.
     pub fn active_tab(mut self, position: usize) -> Self {
-        self.active_tab = Some(position);
+        self.spec.active_tab = Some(position);
         self
     }
 
     /// Leaves out the box around the tabs and their content, for tabs that a section or a card
     /// already holds.
     pub fn without_container(mut self) -> Self {
-        self.contained = false;
+        self.spec.contained = false;
         self
     }
 
     /// Has the browser remember the tab that the user opened, which opens on their next visit
     /// when the URL names none.
     pub fn persist_tab(mut self) -> Self {
-        self.persist_tab = true;
+        self.spec.persist_tab = true;
         self
     }
 
     /// Sets how many of its parent's grid columns the tabs spans: a number at every
     /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
     pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
+        self.spec.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Responsive::all(ColumnSpan::Full);
+        self.spec.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
     /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
-        self.inline_label = true;
+        self.spec.inline_label = true;
         self
     }
 
     /// Starts the tabs at a column of its parent's grid: a number at every container size,
     /// or [`Responsive`] of them.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into().map(|n| n.max(1));
+        self.spec.column_start = start.into().map(|n| n.max(1));
         self
     }
 
@@ -128,10 +136,35 @@ impl<C: ?Sized> Tabs<C> {
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
     /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
-        self.column_order = order.into();
+        self.spec.column_order = order.into();
         self
     }
+}
 
+impl<C: LayoutChild + ?Sized> Tabs<C> {
+    /// Adds a tab after the ones the tabs already have.
+    pub fn tab(mut self, mut tab: Tab<C>) -> Self {
+        tab.spec.hide_children(&self.spec.shown.visibility);
+        self.spec.tabs.push(tab.spec);
+        self
+    }
+}
+
+impl<C: LayoutChildSpec + ?Sized> Layout for TabsSpec<C> {
+    fn shown(&mut self) -> &mut Shown {
+        &mut self.shown
+    }
+
+    fn hide_children(&mut self, layout: &Visibility) {
+        for tab in &mut self.tabs {
+            tab.hide_children(layout);
+        }
+    }
+}
+
+visibility!(Tabs, "tabs", infolist);
+
+impl<C: LayoutChildSpec + ?Sized> TabsSpec<C> {
     fn with_children(&self, tabs: Vec<(usize, schema::Tab)>) -> schema::Component {
         let active = self.active_tab.and_then(|position| {
             tabs.iter()
@@ -154,37 +187,18 @@ impl<C: ?Sized> Tabs<C> {
     }
 }
 
-impl<C: LayoutChild + ?Sized> Tabs<C> {
-    /// Adds a tab after the ones the tabs already have.
-    pub fn tab(mut self, mut tab: Tab<C>) -> Self {
-        tab.hide_children(&self.shown.visibility);
-        self.tabs.push(tab);
-        self
-    }
-}
-
-impl<C: LayoutChild + ?Sized> Layout for Tabs<C> {
-    fn shown(&mut self) -> &mut Shown {
-        &mut self.shown
-    }
-
-    fn hide_children(&mut self, layout: &Visibility) {
-        for tab in &mut self.tabs {
-            tab.hide_children(layout);
-        }
-    }
-}
-
-visibility!(Tabs, "tabs", infolist);
-
-impl<C: ?Sized> Default for Tabs<C> {
+impl<C: LayoutChild + ?Sized> Default for Tabs<C> {
     fn default() -> Self {
         Self::new()
     }
 }
 
 /// One tab of [`Tabs`], whose components are laid out in the form's columns unless it sets its own.
-pub struct Tab<C: ?Sized> {
+pub struct Tab<C: LayoutChild + ?Sized> {
+    spec: TabSpec<C::Spec>,
+}
+
+pub(super) struct TabSpec<C: LayoutChildSpec + ?Sized> {
     label: String,
     icon: Option<Icon>,
     badge: Option<Label>,
@@ -195,48 +209,50 @@ pub struct Tab<C: ?Sized> {
     components: Vec<Box<C>>,
 }
 
-impl<C: ?Sized> std::fmt::Debug for Tab<C> {
+impl<C: LayoutChild + ?Sized> std::fmt::Debug for Tab<C> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Tab")
-            .field("label", &self.label)
-            .field("badge", &self.badge)
-            .field("badge_count", &self.badge_count)
+            .field("label", &self.spec.label)
+            .field("badge", &self.spec.badge)
+            .field("badge_count", &self.spec.badge_count)
             .finish_non_exhaustive()
     }
 }
 
-impl<C: ?Sized> Tab<C> {
+impl<C: LayoutChild + ?Sized> Tab<C> {
     /// A tab labelled `label`, whose key in the `tab` query string is the label in kebab case,
     /// as `Search engines` is `search-engines`.
     pub fn new(label: impl Into<String>) -> Self {
         Self {
-            label: label.into(),
-            icon: None,
-            badge: None,
-            badge_count: None,
-            badge_color: None,
-            columns: Responsive::default(),
-            shown: Shown::default(),
-            components: Vec::new(),
+            spec: TabSpec {
+                label: label.into(),
+                icon: None,
+                badge: None,
+                badge_count: None,
+                badge_color: None,
+                columns: Responsive::default(),
+                shown: Shown::default(),
+                components: Vec::new(),
+            },
         }
     }
 
     /// Shows `icon` before the label.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+        self.spec.icon = Some(icon);
         self
     }
 
     /// Shows `badge`, words or a catalog's key, after the label, such as "New".
     pub fn badge(mut self, badge: impl Into<Label>) -> Self {
-        self.badge = Some(badge.into());
+        self.spec.badge = Some(badge.into());
         self
     }
 
     /// Colors the badge. It is gray unless set.
     pub fn badge_color(mut self, color: Color) -> Self {
-        self.badge_color = Some(color);
+        self.spec.badge_color = Some(color);
         self
     }
 
@@ -244,22 +260,8 @@ impl<C: ?Sized> Tab<C> {
     /// shows as many as keep 14rem each, or [`Responsive`] of them, each at least one. Each component
     /// then spans one column unless it sets its `column_span`.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
-    }
-
-    fn with_children(&self, children: Vec<schema::Component>) -> schema::Tab {
-        schema::Tab {
-            key: names::kebab(&self.label),
-            label: self.label.clone(),
-            icon: self.icon,
-            badge: self.badge.as_ref().map(Label::text),
-            badge_count: self.badge_count.map(Into::into),
-            badge_color: self.badge_color,
-            columns: self.columns,
-            visibility: self.shown.visibility.clone(),
-            children,
-        }
     }
 }
 
@@ -267,13 +269,13 @@ impl<C: LayoutChild + ?Sized> Tab<C> {
     /// Adds components after the ones the tab already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.shown.visibility);
-        self.components.extend(components);
+        hide_children(&mut components, &self.spec.shown.visibility);
+        self.spec.components.extend(components);
         self
     }
 }
 
-impl<C: LayoutChild + ?Sized> Layout for Tab<C> {
+impl<C: LayoutChildSpec + ?Sized> Layout for TabSpec<C> {
     fn shown(&mut self) -> &mut Shown {
         &mut self.shown
     }
@@ -293,8 +295,31 @@ impl<M: 'static> Tab<dyn FormComponent<M>> {
         Rel: Fn(&M) -> Q + 'static,
         M: HasRelation<Rel>,
     {
-        self.badge_count = Some(relation_name::<Rel>());
+        self.spec.badge_count = Some(relation_name::<Rel>());
         self
+    }
+}
+
+impl<C: LayoutChildSpec + ?Sized> TabSpec<C> {
+    fn with_children(&self, children: Vec<schema::Component>) -> schema::Tab {
+        schema::Tab {
+            key: names::kebab(&self.label),
+            label: self.label.clone(),
+            icon: self.icon,
+            badge: self.badge.as_ref().map(Label::text),
+            badge_count: self.badge_count.map(Into::into),
+            badge_color: self.badge_color,
+            columns: self.columns,
+            visibility: self.shown.visibility.clone(),
+            children,
+        }
+    }
+}
+
+impl TabSpec<dyn FormComponentSpec> {
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        let own = self.shown.restriction(children_fields(&self.components));
+        own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 
     fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Tab> {
@@ -303,14 +328,15 @@ impl<M: 'static> Tab<dyn FormComponent<M>> {
         }
         children_schema(&self.components, access).map(|children| self.with_children(children))
     }
-
-    fn restrictions(&self) -> Vec<Restriction<'_>> {
-        let own = self.shown.restriction(children_fields(&self.components));
-        own.into_iter().chain(children_restrictions(&self.components)).collect()
-    }
 }
 
 impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl FormComponentSpec for TabsSpec<dyn FormComponentSpec> {
     fn to_schema(&self) -> schema::Component {
         self.to_schema_for(&FieldAccess::default())
             .unwrap_or_else(|| self.with_children(Vec::new()))
@@ -342,7 +368,7 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
         self.hide(layout);
     }
 
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
+    fn entries(&self) -> Vec<&dyn EntrySpec> {
         self.tabs
             .iter()
             .flat_map(|tab| children_entries(&tab.components))
@@ -359,11 +385,11 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
     fn restrictions(&self) -> Vec<Restriction<'_>> {
         let own = self.shown.restriction(self.fields());
         own.into_iter()
-            .chain(self.tabs.iter().flat_map(Tab::restrictions))
+            .chain(self.tabs.iter().flat_map(TabSpec::restrictions))
             .collect()
     }
 
-    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+    fn steps(&self) -> Vec<&StepSpec> {
         self.tabs
             .iter()
             .flat_map(|tab| children_steps(&tab.components))
@@ -372,6 +398,12 @@ impl<M: 'static> FormComponent<M> for Tabs<dyn FormComponent<M>> {
 }
 
 impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {
+    fn into_spec(self: Box<Self>) -> Box<dyn InfolistComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl InfolistComponentSpec for TabsSpec<dyn InfolistComponentSpec> {
     fn to_schema(&self) -> schema::Component {
         let tabs = self.tabs.iter().enumerate();
         self.with_children(
@@ -398,7 +430,7 @@ impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {
         (!tabs.is_empty() || self.tabs.is_empty()).then(|| self.with_children(tabs))
     }
 
-    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+    fn layouts(&self) -> Vec<InfolistLayout<'_>> {
         let own = InfolistLayout::new(&self.shown, self.entries(), None);
         let tabs = self
             .tabs
@@ -411,13 +443,13 @@ impl<M: 'static> InfolistComponent<M> for Tabs<dyn InfolistComponent<M>> {
         self.hide(layout);
     }
 
-    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
+    fn bind_relations(&mut self, relations: &[EntryRelationSpec]) {
         for tab in &mut self.tabs {
             bind_children(&mut tab.components, relations);
         }
     }
 
-    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+    fn entries(&self) -> Vec<InfolistEntry<'_>> {
         self.tabs
             .iter()
             .flat_map(|tab| infolist_entries(&tab.components))
@@ -459,7 +491,7 @@ mod tests {
                     .schema((TextInput::new(Post::TITLE).required(), Textarea::new(Post::BODY))),
             )
             .tab(Tab::new("Search engines").schema((Toggle::new(Post::PUBLISHED),))),));
-        assert_eq!(form.writable(Operation::Edit), ["title", "body", "published"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["title", "body", "published"]);
 
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let tabs = &schema["components"][0];
@@ -479,7 +511,7 @@ mod tests {
     #[test]
     fn a_tabs_key_is_its_label_by_the_contracts_naming_rule() {
         let tab = Tab::<dyn FormComponent<Post>>::new("Editor's notes on GitHub");
-        assert_eq!(tab.with_children(Vec::new()).key, "editor-s-notes-on-git-hub");
+        assert_eq!(tab.spec.with_children(Vec::new()).key, "editor-s-notes-on-git-hub");
     }
 
     #[test]
@@ -490,14 +522,14 @@ mod tests {
                 .tab(Tab::new("Admin").schema((Toggle::new(Post::PUBLISHED).visible_for(never),))),
             Tabs::new().tab(Tab::new("Secret").schema((Textarea::new(Post::BODY).visible_for(never),))),
         ));
-        let access = ready(form.access(&())).unwrap();
-        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        let access = ready(form.spec.access(&())).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
         let components = schema["components"].as_array().unwrap();
         assert_eq!(components.len(), 1, "tabs whose every tab is hidden are left out");
         assert_eq!(components[0]["children"].as_array().unwrap().len(), 1);
         assert_eq!(components[0]["children"][0]["label"], json!("Details"));
         assert_eq!(
-            serde_json::to_value(Tabs::<dyn FormComponent<Post>>::new().to_schema()).unwrap(),
+            serde_json::to_value(Tabs::<dyn FormComponent<Post>>::new().spec.to_schema()).unwrap(),
             json!({ "component": "Tabs", "children": [] })
         );
     }
@@ -512,9 +544,9 @@ mod tests {
                     .visible_for(never)
                     .schema((Toggle::new(Post::PUBLISHED),)),
             ),));
-        let access = ready(form.access(&())).unwrap();
+        let access = ready(form.spec.access(&())).unwrap();
         assert!(access.is_hidden("published") && !access.is_hidden("title"));
-        let schema = serde_json::to_value(form.to_schema_for(&access)).unwrap();
+        let schema = serde_json::to_value(form.spec.to_schema_for(&access)).unwrap();
         let tabs = &schema["components"][0];
         assert_eq!(tabs["children"].as_array().unwrap().len(), 1);
         assert!(tabs.get("activeTab").is_none(), "the user may not see the active tab");
@@ -536,7 +568,7 @@ mod tests {
                     .visible_when(field(Post::PUBLISHED).is_true())
                     .schema((TextInput::new(Post::TITLE),)),
             );
-        let schema = serde_json::to_value(tabs.to_schema()).unwrap();
+        let schema = serde_json::to_value(tabs.spec.to_schema()).unwrap();
         assert_eq!(
             (&schema["contained"], &schema["persistTab"], &schema["hiddenOn"]),
             (&json!(false), &json!(true), &json!(["view"]))

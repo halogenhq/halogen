@@ -1,0 +1,334 @@
+use std::any::Any;
+
+use schemars::Schema;
+use serde_json::{Map, Value};
+
+use super::field::FieldAbility;
+use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
+use crate::action::form_action::FormActionEntry;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::{ComponentAbility, Decides};
+use crate::entries::{EntrySpec, entry_states};
+use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
+use crate::schema::{self, Operation, Responsive, Visibility, Width};
+
+/// What the panel reads of a component of a form: a field, an entry, or a layout that holds them.
+pub trait FormComponentSpec: Send + Sync + 'static {
+    /// The field's or layout's schema.
+    fn to_schema(&self) -> schema::Component;
+
+    /// The component as one user may see it, by their `access`: without the fields hidden from
+    /// them, and with those they may not change read-only. `None` when it hides the component.
+    fn to_schema_for(&self, access: &FieldAccess) -> Option<schema::Component> {
+        let _ = access;
+        Some(self.to_schema())
+    }
+
+    /// The fields the component writes: the field itself, or a layout's fields.
+    fn fields(&self) -> Vec<&Field>;
+
+    /// Hides the component wherever `layout`, the visibility of a layout that holds it, hides that
+    /// layout, so that a field it hides submits nothing there, and the server neither validates nor
+    /// writes it.
+    fn hide_with(&mut self, layout: &Visibility);
+
+    /// The entries the component shows: the entry itself, or a layout's entries.
+    fn entries(&self) -> Vec<&dyn EntrySpec> {
+        Vec::new()
+    }
+
+    /// The form actions the component shows: a field's, a row's of [`FormActions`](super::FormActions), or a layout's.
+    fn form_actions(&self) -> Vec<&FormActionEntry> {
+        Vec::new()
+    }
+
+    /// The `visible_for` of each layout in the component, the component itself included, with the
+    /// fields that it hides from the users it denies.
+    fn restrictions(&self) -> Vec<Restriction<'_>> {
+        Vec::new()
+    }
+
+    /// The steps of the wizards in the component: a wizard's own, or a layout's.
+    fn steps(&self) -> Vec<&StepSpec> {
+        Vec::new()
+    }
+}
+
+/// A layout's `visible_for`, with the fields that it hides from the users it denies, which
+/// [`FormComponentSpec::restrictions`] gives.
+pub struct Restriction<'a> {
+    pub(crate) ability: &'a FieldAbility,
+    pub(crate) fields: Vec<&'a Field>,
+}
+
+impl std::fmt::Debug for Restriction<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Restriction").finish_non_exhaustive()
+    }
+}
+
+/// What the panel reads of a form.
+pub struct FormSpec {
+    pub(crate) id: DeclarationId,
+    pub(super) columns: Responsive<u8>,
+    pub(super) max_width: Option<Width>,
+    pub(super) table_of_contents: bool,
+    pub(super) components: Vec<Box<dyn FormComponentSpec>>,
+    pub(super) disabled_when: Option<schema::Expr>,
+}
+
+impl std::fmt::Debug for FormSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FormSpec")
+            .field("table_of_contents", &self.table_of_contents)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FormSpec {
+    pub(crate) fn add(&mut self, components: Vec<Box<dyn FormComponentSpec>>) {
+        self.components.extend(components);
+    }
+
+    /// Whether the form's `disabled_when` holds over `record`, the stored record that the edit page
+    /// opens.
+    pub fn is_disabled_for(&self, record: &Map<String, Value>) -> bool {
+        self.disabled_when.as_ref().is_some_and(|expr| expr.evaluate(record))
+    }
+
+    /// Every field of the form, in order, including those inside layouts.
+    pub fn fields(&self) -> impl Iterator<Item = &Field> {
+        self.components.iter().flat_map(|component| component.fields())
+    }
+
+    /// Every form action of the form, in order, on its fields and in its rows of [`FormActions`](super::FormActions).
+    pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
+        self.components.iter().flat_map(|component| component.form_actions())
+    }
+
+    pub(crate) fn steps(&self) -> impl Iterator<Item = &StepSpec> {
+        self.components.iter().flat_map(|component| component.steps())
+    }
+
+    /// What the entries shown on `operation`'s page show of `record`: their values, which the page
+    /// receives in the record, and their URLs. `attributes` is the record as its model serializes it.
+    ///
+    /// # Errors
+    ///
+    /// When an entry's state fails.
+    pub fn entry_states(
+        &self,
+        operation: Operation,
+        record: &ErasedRecord<'_>,
+        attributes: &Map<String, Value>,
+    ) -> laravel::Result<schema::EntryStates> {
+        let entries = self.components.iter().flat_map(|component| component.entries());
+        entry_states(entries, operation, record, attributes)
+    }
+
+    pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {
+        self.components
+            .iter()
+            .flat_map(|component| component.entries())
+            .map(|entry| entry.base().name())
+    }
+
+    /// The columns that `operation` may write: the fields that its page shows, neither disabled nor
+    /// read-only, and not extra inputs. A request may write fewer: those that a user may change, and that no
+    /// expression hides or disables.
+    pub fn writable(&self, operation: Operation) -> Vec<&'static str> {
+        self.fields()
+            .filter(|field| field.is_writable_on(operation) && !field.is_extra_input())
+            .map(Field::name)
+            .collect()
+    }
+
+    /// The JSON Schema 2020-12 of the input that `operation` writes for a user with `access`, which a
+    /// client that writes without the panel's pages, such as an MCP client, fills in: an object of
+    /// the fields that `operation`'s page lets them change, each by [`Field::json_schema`], extra
+    /// inputs among them, closed to any other key, and requiring those that the page requires.
+    /// `FieldAccess::default()` gives every user's shape.
+    ///
+    /// It leaves out what such a client can't send: a file upload, which
+    /// [`required_uploads`](Self::required_uploads) names when the page requires it, a current
+    /// password, and a field that the server fills on create.
+    pub fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema {
+        self.object_json_schema(operation, access, true)
+    }
+
+    // A has-many repeater's item holds its record's key too, so a list's item isn't closed to other keys.
+    pub(crate) fn object_json_schema(&self, operation: Operation, access: &FieldAccess, closed: bool) -> Schema {
+        fields_json_schema(self.fields(), operation, access, closed)
+    }
+
+    /// The file uploads that `operation`'s page requires of a user with `access`, which
+    /// [`json_schema`](Self::json_schema) leaves out, so that a client that writes without the
+    /// panel's pages can't make that write.
+    pub fn required_uploads(&self, operation: Operation, access: &FieldAccess) -> Vec<&'static str> {
+        self.fillable(operation, access)
+            .filter(|field| field.is_file_upload() && field.is_required_on(operation))
+            .map(Field::name)
+            .collect()
+    }
+
+    fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
+        fillable(self.fields(), operation, access)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dehydrate(
+        &self,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&Map<String, Value>>,
+    ) -> laravel::Result<Map<String, Value>> {
+        Ok(self.resolve(operation, input, record, &FieldAccess::default(), &[])?.1)
+    }
+
+    /// What `user` may do with the fields, by the policy methods of their `visible_for` and
+    /// `editable_for` called with `user`, and the values their `default_with` starts `user`'s create
+    /// page with.
+    pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<FieldAccess> {
+        self.access_of(user).await
+    }
+
+    // Boxed, since an item's form asks for its own items' access.
+    pub(crate) fn access_of<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(self.field_access(user))
+    }
+
+    async fn field_access(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
+        let mut access = FieldAccess::default();
+        let restrictions = self.components.iter().flat_map(|component| component.restrictions());
+        for (position, restriction) in restrictions.enumerate() {
+            if restriction.ability.allows(Some(user)).await? {
+                continue;
+            }
+            access.denied.push((position, restriction.ability.clone()));
+            for field in restriction.fields {
+                if !access.hidden.contains(&field.name()) {
+                    access.hidden.push(field.name());
+                }
+            }
+        }
+        for field in self.fields() {
+            if access.is_hidden(field.name()) {
+                continue;
+            }
+            if !field.is_visible_for(user).await? {
+                access.hidden.push(field.name());
+                continue;
+            }
+            if !field.is_editable_by(user).await? {
+                access.read_only.push(field.name());
+            }
+            if let Some(default) = field.hydrated_default(user)? {
+                access.defaults.insert(field.name(), default);
+            }
+            if let Some(items) = field.items() {
+                items.access(field, user, &mut access).await?;
+            }
+        }
+        Ok(access)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
+        let mut abilities = Vec::new();
+        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
+            for field in restriction.fields {
+                abilities.push(ComponentAbility::field(
+                    field.name(),
+                    Decides::Visible,
+                    restriction.ability,
+                ));
+            }
+        }
+        for field in self.fields() {
+            for (decides, ability) in field.abilities() {
+                abilities.push(ComponentAbility::field(field.name(), decides, ability));
+            }
+            if let Some(items) = field.items() {
+                abilities.extend(items.abilities(field.name()));
+            }
+        }
+        abilities
+    }
+
+    /// The record as the edit and View pages show it: each field's value after its
+    /// `after_state_hydrated` and `format_state`, and each item of a repeater after its own fields'.
+    /// A field that the record leaves out, such as a password, stays out.
+    ///
+    /// # Errors
+    ///
+    /// A `413` when a repeater holds more items than it processes, and a `500` when an
+    /// `after_state_hydrated` hook can't read its field's value.
+    pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
+        if let Value::Object(attributes) = &mut record {
+            for field in self.fields() {
+                if let Some(value) = attributes.get_mut(field.name()) {
+                    *value = field.hydrate_state(format_items(field, value.take())?)?;
+                }
+            }
+        }
+        Ok(record)
+    }
+
+    /// The form's schema.
+    pub fn to_schema(&self) -> schema::Form {
+        self.to_schema_for(&FieldAccess::default())
+    }
+
+    /// The form as one user may see it, by their `access` (see [`FormComponentSpec::to_schema_for`]).
+    pub fn to_schema_for(&self, access: &FieldAccess) -> schema::Form {
+        schema::Form {
+            columns: self.columns,
+            max_width: self.max_width,
+            table_of_contents: self.table_of_contents,
+            locked: false,
+            components: self
+                .components
+                .iter()
+                .filter_map(|component| component.to_schema_for(access))
+                .collect(),
+        }
+    }
+
+    /// The form as `user` may see it, and what they may do with its fields.
+    pub async fn schema_for<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
+        let access = self.access(user).await?;
+        Ok((self.to_schema_for(&access), access))
+    }
+}
+
+pub(crate) fn fields_json_schema<'a>(
+    fields: impl Iterator<Item = &'a Field>,
+    operation: Operation,
+    access: &'a FieldAccess,
+    closed: bool,
+) -> Schema {
+    let mut properties = Map::new();
+    let mut required = Vec::new();
+    for field in fillable(fields, operation, access).filter(|field| !field.is_file_upload()) {
+        properties.insert(field.name().into(), field.json_schema_for(operation, access).to_value());
+        if field.is_required_on(operation) {
+            required.push(field.name());
+        }
+    }
+    json_schema::object(properties, required, closed)
+}
+
+fn fillable<'a>(
+    fields: impl Iterator<Item = &'a Field>,
+    operation: Operation,
+    access: &'a FieldAccess,
+) -> impl Iterator<Item = &'a Field> {
+    fields.filter(move |field| {
+        field.is_writable_on(operation)
+            && !access.is_hidden(field.name())
+            && !access.is_read_only(field.name())
+            && !field.is_current_password()
+            && !field.is_filled_on_create()
+    })
+}

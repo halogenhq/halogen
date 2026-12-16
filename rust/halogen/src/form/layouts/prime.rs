@@ -13,20 +13,24 @@ use crate::schema::{self, Color, ColumnSpan, Responsive, Visibility};
 /// prime::Text::new("Readers see a post once it is published.")
 /// ```
 pub struct Text<M> {
+    spec: TextSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct TextSpec {
     content: String,
     color: Option<Color>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Text<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Text")
-            .field("content", &self.content)
+            .field("content", &self.spec.content)
             .finish_non_exhaustive()
     }
 }
@@ -35,22 +39,26 @@ impl<M> Text<M> {
     /// Text that reads `content`.
     pub fn new(content: impl Into<String>) -> Self {
         Self {
-            content: content.into(),
-            color: None,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: TextSpec {
+                content: content.into(),
+                color: None,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
 
     /// Colors the text.
     pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+        self.spec.color = Some(color);
         self
     }
+}
 
+impl TextSpec {
     fn to_builtin(&self) -> schema::prime::Text {
         schema::prime::Text {
             content: self.content.clone(),
@@ -63,7 +71,7 @@ impl<M> Text<M> {
     }
 }
 
-content!(Text, "text");
+content!(Text, TextSpec, "text");
 
 /// An icon among a form's components, in the muted text's color unless [`color`](Self::color) sets
 /// one. It is decorative unless [`label`](Self::label) says what it means.
@@ -72,6 +80,11 @@ content!(Text, "text");
 /// prime::Icon::new(Icon::Lock).label("Only admins see this")
 /// ```
 pub struct Icon<M> {
+    spec: IconSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct IconSpec {
     icon: schema::Icon,
     color: Option<Color>,
     label: Option<Label>,
@@ -79,14 +92,13 @@ pub struct Icon<M> {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Icon<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Icon")
-            .field("label", &self.label)
+            .field("label", &self.spec.label)
             .finish_non_exhaustive()
     }
 }
@@ -95,29 +107,33 @@ impl<M> Icon<M> {
     /// Shows `icon`.
     pub fn new(icon: schema::Icon) -> Self {
         Self {
-            icon,
-            color: None,
-            label: None,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: IconSpec {
+                icon,
+                color: None,
+                label: None,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
 
     /// Colors the icon.
     pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+        self.spec.color = Some(color);
         self
     }
 
     /// Says what the icon means, for assistive technology and in a tooltip.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.label = Some(label.into());
+        self.spec.label = Some(label.into());
         self
     }
+}
 
+impl IconSpec {
     fn to_builtin(&self) -> schema::prime::Icon {
         schema::prime::Icon {
             icon: self.icon,
@@ -131,7 +147,7 @@ impl<M> Icon<M> {
     }
 }
 
-content!(Icon, "icon");
+content!(Icon, IconSpec, "icon");
 
 /// An image among a form's components. It fills its column unless [`width`](Self::width) sets its
 /// size. [`new`](Self::new) takes its text alternative, and [`decorative`](Self::decorative) makes
@@ -141,6 +157,11 @@ content!(Icon, "icon");
 /// prime::Image::new("/images/stream-setup.png", "The stream key field in the streaming app")
 /// ```
 pub struct Image<M> {
+    spec: ImageSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct ImageSpec {
     url: String,
     alt: Option<String>,
     width: Option<u32>,
@@ -149,17 +170,16 @@ pub struct Image<M> {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Image<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Image")
-            .field("url", &self.url)
-            .field("alt", &self.alt)
-            .field("width", &self.width)
-            .field("height", &self.height)
+            .field("url", &self.spec.url)
+            .field("alt", &self.spec.alt)
+            .field("width", &self.spec.width)
+            .field("height", &self.spec.height)
             .finish_non_exhaustive()
     }
 }
@@ -177,30 +197,34 @@ impl<M> Image<M> {
 
     fn with_alt(url: String, alt: Option<String>) -> Self {
         Self {
-            url,
-            alt,
-            width: None,
-            height: None,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: ImageSpec {
+                url,
+                alt,
+                width: None,
+                height: None,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
 
     /// Sets the image's width in CSS pixels.
     pub fn width(mut self, width: u32) -> Self {
-        self.width = Some(width);
+        self.spec.width = Some(width);
         self
     }
 
     /// Sets the image's height in CSS pixels. Without it, the image keeps its proportions.
     pub fn height(mut self, height: u32) -> Self {
-        self.height = Some(height);
+        self.spec.height = Some(height);
         self
     }
+}
 
+impl ImageSpec {
     fn to_builtin(&self) -> schema::prime::Image {
         schema::prime::Image {
             url: self.url.clone(),
@@ -215,7 +239,7 @@ impl<M> Image<M> {
     }
 }
 
-content!(Image, "image");
+content!(Image, ImageSpec, "image");
 
 /// A bulleted list of lines among a form's components, such as the steps that a page asks for.
 ///
@@ -223,19 +247,23 @@ content!(Image, "image");
 /// UnorderedList::new(["Pick the publication date", "Check the cover", "Send it to the printer"])
 /// ```
 pub struct UnorderedList<M> {
+    spec: UnorderedListSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct UnorderedListSpec {
     items: Vec<String>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for UnorderedList<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("UnorderedList")
-            .field("items", &self.items)
+            .field("items", &self.spec.items)
             .finish_non_exhaustive()
     }
 }
@@ -244,15 +272,19 @@ impl<M> UnorderedList<M> {
     /// A list of `items`, in order.
     pub fn new<I: Into<String>>(items: impl IntoIterator<Item = I>) -> Self {
         Self {
-            items: items.into_iter().map(Into::into).collect(),
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: UnorderedListSpec {
+                items: items.into_iter().map(Into::into).collect(),
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
+}
 
+impl UnorderedListSpec {
     fn to_builtin(&self) -> schema::prime::UnorderedList {
         schema::prime::UnorderedList {
             items: self.items.clone(),
@@ -264,7 +296,7 @@ impl<M> UnorderedList<M> {
     }
 }
 
-content!(UnorderedList, "list");
+content!(UnorderedList, UnorderedListSpec, "list");
 
 #[cfg(test)]
 mod tests {
@@ -274,8 +306,8 @@ mod tests {
     use crate::form::{Form, FormComponent, Operation, Toggle, field};
     use crate::model_column::fixtures::Post;
 
-    fn one(component: &dyn FormComponent<Post>) -> Value {
-        serde_json::to_value(component.to_schema()).unwrap()
+    fn one(component: impl FormComponent<Post>) -> Value {
+        serde_json::to_value(Box::new(component).into_spec().to_schema()).unwrap()
     }
 
     #[test]
@@ -288,7 +320,7 @@ mod tests {
             Image::decorative("/rule.png").hidden_on(Operation::Create),
             UnorderedList::new(["Pick a date", "Check the cover"]).visible_when(field(Post::PUBLISHED).is_true()),
         ));
-        assert_eq!(form.writable(Operation::Edit), ["published"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["published"]);
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let components = &schema["components"];
         assert_eq!(
@@ -313,7 +345,7 @@ mod tests {
             json!({ "op": "isTrue", "field": "published" })
         );
         assert_eq!(
-            one(&Text::new("Wide").column_span_full())["columnSpan"],
+            one(Text::new("Wide").column_span_full())["columnSpan"],
             json!({ "default": "full" })
         );
     }

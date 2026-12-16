@@ -1,4 +1,4 @@
-use super::{PaginationMode, Table};
+use super::{PaginationMode, Table, TableSpec};
 
 impl<M: 'static> Table<M> {
     /// Counts at most `limit` records, for a large table that users search and filter: the count
@@ -16,10 +16,12 @@ impl<M: 'static> Table<M> {
     #[track_caller]
     pub fn count_limit(mut self, limit: u64) -> Self {
         assert!(limit > 0, "a count limit counts at least one record");
-        self.pagination.count_limit = Some(limit);
+        self.spec.pagination.count_limit = Some(limit);
         self
     }
+}
 
+impl TableSpec {
     /// The most records that the table counts, if it counts up to a [limit](Self::count_limit).
     pub fn counts_up_to(&self) -> Option<u64> {
         self.pagination.count_limit
@@ -74,10 +76,10 @@ mod tests {
 
     #[test]
     fn a_table_counts_exactly_unless_it_sets_a_limit() {
-        assert_eq!(Table::<Post>::new().counts_up_to(), None);
+        assert_eq!(Table::<Post>::new().spec.counts_up_to(), None);
         let table = Table::<Post>::new().count_limit(10_000);
-        assert_eq!(table.counts_up_to(), Some(10_000));
-        assert!(table.count_problems("Subscribers").is_empty());
+        assert_eq!(table.spec.counts_up_to(), Some(10_000));
+        assert!(table.spec.count_problems("Subscribers").is_empty());
         let schema = serde_json::to_value(table.to_schema()).unwrap();
         assert_eq!(schema["countLimit"], json!(10_000));
         let schema = serde_json::to_value(Table::<Post>::new().to_schema()).unwrap();
@@ -86,7 +88,7 @@ mod tests {
 
     #[test]
     fn a_count_limit_needs_a_table_that_counts() {
-        let problems = |table: Table<Post>| table.count_limit(500).count_problems("Subscribers");
+        let problems = |table: Table<Post>| table.count_limit(500).spec.count_problems("Subscribers");
         assert_eq!(
             problems(Table::new().simple_paginate()),
             [

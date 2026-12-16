@@ -277,7 +277,7 @@ impl Field {
 
     /// Whether `operation` may write the field: its page shows it, and neither disabled nor
     /// read-only. A field that the user may not change, or that an expression hides or disables, is
-    /// still left out on the request (see [`Form::access`](super::Form::access)).
+    /// still left out on the request (see [`FieldAccess`](super::FieldAccess)).
     pub fn is_writable_on(&self, operation: Operation) -> bool {
         !self.is_hidden_on(operation) && !self.is_disabled_on(operation) && !self.read_only
     }

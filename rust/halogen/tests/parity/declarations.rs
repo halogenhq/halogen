@@ -28,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::Labels;
+use halogen::macro_support::{InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -47,8 +47,8 @@ use halogen::widgets::{
     ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue, Widgets,
 };
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
-    ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions,
+    HasRelation, Icon, ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -1871,10 +1871,11 @@ fn infolist_section_actions() -> Vec<Built> {
             ),
         )
         .schema((TextEntry::new(Post::title),)),));
+    let infolist = InfolistSpec::from(infolist);
     let actions = Actions::<Posts>::new().add::<Feature>();
     let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let access = runtime
-        .block_on(infolist.access_on::<Posts>(&Editor, &Post, &[&actions], None))
+        .block_on(infolist.access_on::<Posts>(&Editor, &ErasedRecord::new("posts", &Post), &[&actions], None))
         .unwrap();
     vec![Built::infolist(infolist.to_schema_for(&access))]
 }
@@ -2277,7 +2278,7 @@ fn tables() -> Vec<Built> {
             // The resource sets these beside its table, as `#[halogen::resource]` does; no builder sets the
             // reserved `live` yet.
             table.toolbar_actions = BulkActions::<Posts>::new().add_import().add_export().to_schema();
-            table.importer = Some(import.to_schema(&form));
+            table.importer = Some(import.importer().to_schema(&form.into()));
             table.live = Some(schema::Live { auto: false });
             table
         }),

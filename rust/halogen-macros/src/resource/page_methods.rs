@@ -26,11 +26,12 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
         /// What the list's row of `model` carries beside its attributes: the values of the table's
         /// computed columns, as `lazy` says, and the record's own title.
         fn record_states(
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
+            slug: &str,
             model: &ResourceModel,
             lazy: ::halogen::table::LazyStates,
         ) -> Map<::std::string::String, Value> {
-            let mut states = table.computed_states(model, lazy);
+            let mut states = table.computed_states(&::halogen::ErasedRecord::new(slug, model), lazy);
             if let ::core::option::Option::Some(title) = own_title(model) {
                 states.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
             }

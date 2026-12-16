@@ -10,14 +10,14 @@ use serde_json::{Number, Value};
 use super::ExportedColumn;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, BuiltinColumn};
-use crate::table::{Table, TableColumn};
+use crate::table::{ColumnSpec, TableSpec};
 use crate::{ModelColumn, i18n};
 
 /// What a list's items are separated by in a cell, unless [`ExportColumn::separator`] sets another.
 pub const SEPARATOR: &str = ", ";
 
-type StateFn<M> = Arc<dyn Fn(&M) -> Value + Send + Sync>;
 type FormatFn = Arc<dyn Fn(&Value) -> Option<String> + Send + Sync>;
 
 /// A column of the model `M` that an export writes, whose value is a `V`, as in
@@ -29,8 +29,8 @@ type FormatFn = Arc<dyn Fn(&Value) -> Option<String> + Send + Sync>;
 /// the table withholds from the user, because it is hidden or its `visible_when` denies them, stays
 /// out of their export.
 pub struct ExportColumn<M, V = Value> {
-    pub(super) column: Column<M>,
-    value: PhantomData<fn() -> V>,
+    pub(super) column: Column,
+    value: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for ExportColumn<M, V> {
@@ -39,12 +39,12 @@ impl<M, V> std::fmt::Debug for ExportColumn<M, V> {
     }
 }
 
-pub(super) struct Column<M> {
+pub(super) struct Column {
     pub(super) name: &'static str,
     relation: Option<RelationSource>,
     label: Option<Label>,
     is_protected: bool,
-    state: Option<StateFn<M>>,
+    state: Option<RecordFn<Value>>,
     format: Option<FormatFn>,
     prefix: Option<String>,
     suffix: Option<String>,
@@ -52,7 +52,7 @@ pub(super) struct Column<M> {
     separator: Option<String>,
 }
 
-impl<M> Column<M> {
+impl Column {
     fn new(name: &'static str, relation: Option<RelationSource>) -> Self {
         Self {
             name,
@@ -139,7 +139,7 @@ impl<M> ExportColumn<M> {
 }
 
 impl<M, V> ExportColumn<M, V> {
-    fn of(column: Column<M>) -> Self {
+    fn of(column: Column) -> Self {
         Self {
             column,
             value: PhantomData,
@@ -168,10 +168,13 @@ impl<M, V> ExportColumn<M, V> {
 
     /// Writes what `state_with` computes from the record, rather than the column's value, as in
     /// `.state_with(|post: &Post| post.word_count())`.
-    pub fn state_with<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S> {
+    pub fn state_with<S: Serialize>(self, state: impl Fn(&M) -> S + Send + Sync + 'static) -> ExportColumn<M, S>
+    where
+        M: 'static,
+    {
         let mut column = self.column;
         // A state that doesn't serialize, such as a map with non-string keys, writes nothing.
-        column.state = Some(Arc::new(move |record| {
+        column.state = Some(RecordFn::new(move |record: &M| {
             serde_json::to_value(state(record)).unwrap_or(Value::Null)
         }));
         ExportColumn::of(column)
@@ -267,24 +270,24 @@ macro_rules! tuple_export_columns {
 crate::form::tuples!(tuple_export_columns);
 
 /// The columns that an export writes for one user, with what each needs to write its cells.
-pub struct Sheet<M> {
-    columns: Vec<SheetColumn<M>>,
+pub struct Sheet {
+    columns: Vec<SheetColumn>,
 }
 
-impl<M> std::fmt::Debug for Sheet<M> {
+impl std::fmt::Debug for Sheet {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("Sheet").finish_non_exhaustive()
     }
 }
 
-struct SheetColumn<M> {
+struct SheetColumn {
     name: &'static str,
     label: String,
     table: Format,
     is_protected: bool,
     selected: bool,
-    computed: Option<Arc<dyn TableColumn<M>>>,
-    state: Option<StateFn<M>>,
+    computed: Option<Arc<dyn ColumnSpec>>,
+    state: Option<RecordFn<Value>>,
     format: Option<FormatFn>,
     prefix: Option<String>,
     suffix: Option<String>,
@@ -292,10 +295,10 @@ struct SheetColumn<M> {
     separator: Option<String>,
 }
 
-impl<M: 'static> Sheet<M> {
+impl Sheet {
     // An image column has no text to write.
-    pub(crate) fn new(table: &Table<M>, overrides: &[ExportColumn<M>], selected: bool) -> Self {
-        let mut columns: Vec<SheetColumn<M>> = table
+    pub(super) fn new(table: &TableSpec, overrides: &[Column], selected: bool) -> Self {
+        let mut columns: Vec<SheetColumn> = table
             .shown_columns()
             .filter_map(|column| {
                 let schema = column.to_schema();
@@ -316,7 +319,7 @@ impl<M: 'static> Sheet<M> {
                 })
             })
             .collect();
-        for ExportColumn { column, .. } in overrides {
+        for column in overrides {
             let shown = match columns.iter_mut().find(|shown| shown.name == column.name) {
                 Some(shown) => shown,
                 None if table.is_withheld(column.name) => continue,
@@ -385,17 +388,18 @@ impl<M: 'static> Sheet<M> {
             .collect()
     }
 
-    pub(crate) fn cells(&self, model: &M, record: &Value) -> Vec<Value> {
+    /// The cells of `record`, whose attributes and relation columns are in `attributes`.
+    pub(crate) fn cells(&self, record: &ErasedRecord<'_>, attributes: &Value) -> Vec<Value> {
         let zone = i18n::timezone();
         self.columns
             .iter()
             .map(|column| {
                 let computed = match (&column.state, &column.computed) {
-                    (Some(state), _) => Some(state(model)),
-                    (None, Some(computed)) => computed.state(model),
+                    (Some(state), _) => Some(state.call(record)),
+                    (None, Some(computed)) => computed.state(record),
                     (None, None) => None,
                 };
-                let value = computed.as_ref().unwrap_or(&record[column.name]);
+                let value = computed.as_ref().unwrap_or(&attributes[column.name]);
                 let text = column.text(value, &zone);
                 match value {
                     Value::Number(number) if number.to_string() == text => Value::Number(number.clone()),
@@ -417,7 +421,7 @@ impl<M: 'static> Sheet<M> {
     }
 }
 
-impl<M> SheetColumn<M> {
+impl SheetColumn {
     fn text(&self, value: &Value, zone: &TimeZone) -> String {
         let separator = self.separator.as_deref().unwrap_or(SEPARATOR);
         let text = match &self.format {
@@ -581,15 +585,21 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::entries::tests::record as erased;
     use crate::export::csv;
     use crate::model_column::fixtures::{Comment, Post, Tag};
-    use crate::table::{IconColumn, ImageColumn, TextColumn};
+    use crate::table::{IconColumn, ImageColumn, Table, TextColumn};
 
-    fn sheet(table: Table<Post>, overrides: impl IntoExportColumns<Post>) -> Sheet<Post> {
-        Sheet::new(&table, &overrides.into_export_columns(), true)
+    fn sheet(table: Table<Post>, overrides: impl IntoExportColumns<Post>) -> Sheet {
+        let overrides: Vec<Column> = overrides
+            .into_export_columns()
+            .into_iter()
+            .map(|column| column.column)
+            .collect();
+        Sheet::new(&table.into(), &overrides, true)
     }
 
-    fn header(sheet: &Sheet<Post>) -> String {
+    fn header(sheet: &Sheet) -> String {
         let headers = sheet
             .columns
             .iter()
@@ -597,8 +607,8 @@ mod tests {
         format!("{}{}", csv::BOM, csv::line(headers))
     }
 
-    fn row(sheet: &Sheet<Post>, record: &Value) -> String {
-        let cells = sheet.cells(&Post, record);
+    fn row(sheet: &Sheet, record: &Value) -> String {
+        let cells = sheet.cells(&erased(&Post), record);
         csv::line(
             cells
                 .iter()
@@ -710,7 +720,7 @@ mod tests {
 
     #[test]
     fn a_column_writes_its_state_format_affixes_limit_and_separator() {
-        let mut columns = (
+        let columns = (
             ExportColumn::new(Post::TITLE)
                 .state_with(|_: &Post| "A long headline")
                 .limit(6),
@@ -722,10 +732,11 @@ mod tests {
             ExportColumn::sum(Post::comments, Comment::VOTES),
         )
             .into_export_columns();
-        for ExportColumn { column, .. } in &mut columns {
+        let mut columns: Vec<Column> = columns.into_iter().map(|column| column.column).collect();
+        for column in &mut columns {
             column.name_relation(&keys());
         }
-        let sheet = Sheet::new(&Table::<Post>::new(), &columns, true);
+        let sheet = Sheet::new(&Table::<Post>::new().into(), &columns, true);
         assert_eq!(
             sheet.names(),
             ["title", "views", "tags__name", "comments_count", "comments_sum_votes"]
@@ -738,7 +749,7 @@ mod tests {
             "comments_sum_votes": 0,
         });
         assert_eq!(
-            sheet.cells(&Post, &record),
+            sheet.cells(&erased(&Post), &record),
             [
                 json!("A long..."),
                 json!("12 k"),
@@ -748,10 +759,10 @@ mod tests {
             ]
         );
         assert_eq!(
-            sheet.cells(&Post, &json!({ "comments_count": 0 }))[3],
+            sheet.cells(&erased(&Post), &json!({ "comments_count": 0 }))[3],
             json!("0 comments")
         );
-        assert_eq!(sheet.cells(&Post, &json!({ "tags__name": [] }))[2], json!(""));
+        assert_eq!(sheet.cells(&erased(&Post), &json!({ "tags__name": [] }))[2], json!(""));
     }
 
     #[test]
@@ -761,6 +772,7 @@ mod tests {
             TextColumn::new(Post::VIEWS).toggleable_hidden_by_default(),
             TextColumn::new(Post::BODY),
         ));
+        let table = TableSpec::from(table);
         let sheet = || Sheet::new(&table, &[], true);
         assert_eq!(sheet().select(None).unwrap().names(), ["title", "body"]);
         let chosen = ["body".to_owned(), "views".to_owned()];

@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
@@ -19,7 +18,7 @@ use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Relationships, Skip,
 };
-use crate::form::{Field, FieldAccess, FileRules};
+use crate::form::{Field, FieldAccess, FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
 use crate::relation_manager::RelationManager;
@@ -616,12 +615,12 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn create_option_form_for<'a>(
         &'a self,
         user: &'a U,
-        form: &'a (dyn Any + Send + Sync),
+        form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
         self.inner.schema().create_option_form_for(user, form)
     }
 
-    fn create_option_form_problems(&self, form: &(dyn Any + Send + Sync)) -> Vec<String> {
+    fn create_option_form_problems(&self, form: &FormSpec) -> Vec<String> {
         self.inner.schema().create_option_form_problems(form)
     }
 

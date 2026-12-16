@@ -6,20 +6,20 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
-use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, RecordFn, Words};
+use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, Words};
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
 use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
 use super::run::{ModalAccess, Runner, Typed, check_modal, erase_fill, throttle};
-use super::url::{UrlAbility, UrlAction, UrlFn, safe_url};
+use super::url::{UrlAbility, UrlAction, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
 use crate::i18n::Label;
 use crate::icon_nodes;
-use crate::resource::{BoxFuture, ModelResource, ReplacedDelete, ReplacedSave};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
@@ -30,13 +30,13 @@ pub struct RecordAction<R: ModelResource> {
     pub(super) schema: schema::Action,
     source: Cow<'static, str>,
     words: Words,
-    visible: Option<Box<RecordFn<R::Model>>>,
-    disabled: Option<Box<RecordFn<R::Model>>>,
+    visible: Option<RecordFn<bool>>,
+    disabled: Option<RecordFn<bool>>,
     authorization: Authorization,
     per_record: PerRecord<R::Model>,
     rate_limit: Option<RateLimit>,
     fill: Option<Box<FillFn<R>>>,
-    record_modal: RecordModal<R::Model>,
+    record_modal: RecordModal,
     selected_records: Option<&'static str>,
     pub(super) kind: Kind<R>,
     downloads: bool,
@@ -66,8 +66,8 @@ impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
 pub(super) type FillFn<R> = dyn Fn(&Model<R>, &User<R>) -> laravel::Result<Value> + Send + Sync;
 
 pub(super) enum Kind<R: ModelResource> {
-    Run(Box<dyn Runner<R>>, Option<Box<UrlFn<R::Model>>>),
-    Url(Box<UrlFn<R::Model>>, Option<UrlAbility>),
+    Run(Box<dyn Runner<R>>, Option<RecordFn<Option<String>>>),
+    Url(RecordFn<Option<String>>, Option<UrlAbility>),
 }
 
 /// Whether a record offers an action to a user.
@@ -175,7 +175,7 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
-    pub(super) fn from_url(action: UrlAction<R::Model>) -> Self {
+    pub(super) fn from_url(action: UrlActionSpec) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
         let source = Cow::Owned(action.source());
@@ -321,7 +321,9 @@ impl<R: ModelResource> RecordAction<R> {
             modal.option_labels = relationships.labels(user, components, &values).await?;
             modal.fill = Some(values);
         }
-        self.record_modal.apply(&mut modal, user, record, attributes).await?;
+        self.record_modal
+            .apply(&mut modal, user, &erased::<R>(record), attributes)
+            .await?;
         let footers = runner.footers();
         if !footers.is_empty() {
             let mut states = std::collections::BTreeMap::new();
@@ -352,7 +354,7 @@ impl<R: ModelResource> RecordAction<R> {
                     Some(ability) => ability.allows(self.name(), user).await?,
                     None => true,
                 };
-                return Ok(match (allowed, safe_url(url, record)) {
+                return Ok(match (allowed, safe_url(url, &erased::<R>(record))) {
                     (true, Some(_)) => ActionState::Enabled,
                     _ => ActionState::Hidden,
                 });
@@ -420,7 +422,7 @@ impl<R: ModelResource> RecordAction<R> {
             },
             ActionState::Enabled => schema::RecordActionState {
                 url: match &self.kind {
-                    Kind::Url(url, _) | Kind::Run(_, Some(url)) => safe_url(url, record),
+                    Kind::Url(url, _) | Kind::Run(_, Some(url)) => safe_url(url, &erased::<R>(record)),
                     Kind::Run(_, None) => None,
                 },
                 ..schema::RecordActionState::default()
@@ -563,11 +565,15 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     fn is_visible(&self, record: &R::Model) -> bool {
-        self.visible.as_ref().is_none_or(|visible| visible(record))
+        self.visible
+            .as_ref()
+            .is_none_or(|visible| visible.call(&erased::<R>(record)))
     }
 
     fn is_disabled(&self, record: &R::Model) -> bool {
-        self.disabled.as_ref().is_some_and(|disabled| disabled(record))
+        self.disabled
+            .as_ref()
+            .is_some_and(|disabled| disabled.call(&erased::<R>(record)))
     }
 }
 
@@ -616,4 +622,9 @@ pub(crate) fn version_text(version: &Value) -> String {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
+}
+
+// The record as the closures of the action's definition read it.
+pub(super) fn erased<R: ModelResource>(record: &R::Model) -> ErasedRecord<'_> {
+    ErasedRecord::new(type_name::<R>(), record)
 }

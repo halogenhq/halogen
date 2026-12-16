@@ -3,11 +3,12 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::action::Input;
-use crate::entries::{Entry, InfolistComponent};
+use crate::entries::InfolistComponent;
 use crate::form::{FormComponent, HostLayout, Operation};
 use crate::model_column::fixtures::Post;
+use crate::resource::ErasedRecord;
 use crate::schema;
-use crate::table::TableColumn;
+use crate::table::{TableColumn, TableFilter};
 
 #[derive(Serialize)]
 struct PickerProps {
@@ -41,8 +42,9 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
         .label("Where")
         .required()
         .hidden_on(Operation::View);
+    let picker = Box::new(picker).into_spec();
     assert_eq!(
-        serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap(),
+        serde_json::to_value(picker.to_schema()).unwrap(),
         json!({
             "component": "MapPicker",
             "custom": "field",
@@ -53,19 +55,21 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
             "props": { "zoom": 12 },
         })
     );
-    let fields = FormComponent::<Post>::fields(&picker);
+    let fields = picker.fields();
     assert_eq!(fields[0].name(), "body");
     assert!(fields[0].is_nullable());
     assert!(!fields[0].rules().is_empty());
 
     let picker = <Picker as CustomField>::new(Post::TITLE, PickerProps { zoom: 12 });
-    assert!(!FormComponent::<Post>::fields(&picker)[0].is_nullable());
+    assert!(!Box::new(picker).into_spec().fields()[0].is_nullable());
 }
 
 #[test]
 fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
     let column = <Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 }).sortable();
-    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
     assert_eq!(
         (
             &schema["component"],
@@ -82,7 +86,9 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
     );
 
     let entry = <Picker as CustomEntry>::new(Post::TITLE, PickerProps { zoom: 5 }).label("Map");
-    let schema = serde_json::to_value(InfolistComponent::<Post>::to_schema(&entry)).unwrap();
+    let entry: Box<dyn InfolistComponent<Post>> = Box::new(entry);
+    let entry = entry.into_spec();
+    let schema = serde_json::to_value(entry.to_schema()).unwrap();
     assert_eq!(
         schema,
         json!({
@@ -93,7 +99,7 @@ fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
             "props": { "zoom": 5 },
         })
     );
-    assert_eq!(Entry::<Post>::name(&entry), "title");
+    assert_eq!(entry.entries()[0].entry.base().name(), "title");
 }
 
 #[test]
@@ -104,7 +110,7 @@ fn a_custom_field_is_live_as_a_built_in_is() {
     let picker = <Picker as CustomField>::new(Post::BODY, PickerProps { zoom: 12 })
         .live_on_blur()
         .after_state_updated(keep);
-    let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap();
+    let schema = serde_json::to_value(Box::new(picker).into_spec().to_schema()).unwrap();
     assert_eq!(schema["live"], json!({ "onBlur": true }));
 }
 
@@ -116,7 +122,9 @@ fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
         .tooltip("Where it is")
         .description(Post::BODY)
         .description_with(|_: &Post| Some("Hà Nội".to_owned()));
-    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
     assert_eq!(
         (
             &schema["searchable"],
@@ -133,8 +141,8 @@ fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
             &json!("body")
         )
     );
-    assert_eq!(TableColumn::<Post>::column(&column).description(), Some("body"));
-    let cell = TableColumn::<Post>::cell_state(&column, &Post).unwrap();
+    assert_eq!(column.column().description(), Some("body"));
+    let cell = column.cell_state(&ErasedRecord::new("posts", &Post)).unwrap();
     assert_eq!(cell.description.as_deref(), Some("Hà Nội"));
     assert_eq!(cell.tooltip, None);
 }
@@ -166,14 +174,14 @@ fn custom_filters_and_layouts_name_their_component() {
     }
 
     let filter = <Radius as CustomFilter>::new::<Post>("near", PickerProps { zoom: 11 });
-    let schema = serde_json::to_value(crate::table::TableFilter::<Post>::to_schema(&filter)).unwrap();
+    let schema = serde_json::to_value(TableFilter::into_spec(Box::new(filter)).to_schema()).unwrap();
     assert_eq!(
         (&schema["component"], &schema["custom"], &schema["props"]),
         (&json!("VenueRadius"), &json!("filter"), &json!({ "zoom": 11 }))
     );
 
     let layout: HostLayout<dyn FormComponent<Post>> = <Radius as CustomLayout>::new(());
-    let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&layout)).unwrap();
+    let schema = serde_json::to_value(Box::new(layout).into_spec().to_schema()).unwrap();
     assert_eq!(
         schema,
         json!({ "component": "Postcard", "custom": "layout", "props": null, "children": [] })

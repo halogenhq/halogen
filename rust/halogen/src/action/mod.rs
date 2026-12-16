@@ -140,6 +140,7 @@ pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub(crate) use self::result::start_download;
 pub use self::result::{ActionResult, ActionStep};
 pub use self::run::ActionsAccess;
+pub(crate) use self::url::UrlActionSpec;
 pub use self::url::{ResourceUrlAction, UrlAction};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;

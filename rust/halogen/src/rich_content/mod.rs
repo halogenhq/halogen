@@ -43,7 +43,7 @@ use crate::action::Input;
 use crate::form::fields::rich_editor::{
     Piece, Rules, escape, html_builder, is_tag, node_type, pieces, rewrite_images, settle_nodes, tag_attributes,
 };
-use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, RichEditorPlugin, TextColor};
+use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, FormSpec, RichEditorPlugin, TextColor};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, RecordOptions};
@@ -111,8 +111,8 @@ impl<B> Block<B> {
 }
 
 impl<B: CustomBlock> Block<B> {
-    async fn form() -> laravel::Result<Form<B>> {
-        let form = B::form(Form::new()).await?;
+    async fn form() -> laravel::Result<FormSpec> {
+        let form = FormSpec::from(B::form(Form::new()).await?);
         let unsupported = form.fields().find(|field| {
             field.is_unique() || field.upload().is_some() || field.relationship().is_some() || field.has_policy()
         });

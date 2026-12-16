@@ -5,7 +5,7 @@ macro_rules! text_rules {
             pub fn max_length(mut self, max: usize) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().max_length(max);
+                self.spec.field.rules_mut().max_length(max);
                 self
             }
 
@@ -13,7 +13,7 @@ macro_rules! text_rules {
             pub fn min_length(mut self, min: usize) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().min_length(min);
+                self.spec.field.rules_mut().min_length(min);
                 self
             }
 
@@ -33,7 +33,7 @@ macro_rules! text_rules {
             pub fn regex(mut self, pattern: &str) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().regex(pattern);
+                self.spec.field.rules_mut().regex(pattern);
                 self
             }
 
@@ -42,7 +42,7 @@ macro_rules! text_rules {
             pub fn alpha(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().alpha();
+                self.spec.field.rules_mut().alpha();
                 self
             }
 
@@ -50,7 +50,7 @@ macro_rules! text_rules {
             pub fn alpha_num(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().alpha_num();
+                self.spec.field.rules_mut().alpha_num();
                 self
             }
 
@@ -59,7 +59,7 @@ macro_rules! text_rules {
             pub fn alpha_dash(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().alpha_dash();
+                self.spec.field.rules_mut().alpha_dash();
                 self
             }
 
@@ -68,7 +68,7 @@ macro_rules! text_rules {
             pub fn uuid(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().uuid();
+                self.spec.field.rules_mut().uuid();
                 self
             }
 
@@ -78,7 +78,7 @@ macro_rules! text_rules {
             pub fn not_regex(mut self, pattern: &str) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().not_regex(pattern);
+                self.spec.field.rules_mut().not_regex(pattern);
                 self
             }
 
@@ -87,7 +87,7 @@ macro_rules! text_rules {
             pub fn starts_with(mut self, prefixes: impl IntoIterator<Item = impl Into<String>>) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::StartsWith,
                     ::laravel::validation::Rule::starts_with(prefixes),
                 );
@@ -98,7 +98,7 @@ macro_rules! text_rules {
             pub fn ends_with(mut self, suffixes: impl IntoIterator<Item = impl Into<String>>) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::EndsWith,
                     ::laravel::validation::Rule::ends_with(suffixes),
                 );
@@ -109,7 +109,7 @@ macro_rules! text_rules {
             pub fn doesnt_start_with(mut self, prefixes: impl IntoIterator<Item = impl Into<String>>) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::DoesntStartWith,
                     ::laravel::validation::Rule::doesnt_start_with(prefixes),
                 );
@@ -120,7 +120,7 @@ macro_rules! text_rules {
             pub fn doesnt_end_with(mut self, suffixes: impl IntoIterator<Item = impl Into<String>>) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::DoesntEndWith,
                     ::laravel::validation::Rule::doesnt_end_with(suffixes),
                 );
@@ -131,7 +131,7 @@ macro_rules! text_rules {
             pub fn ascii(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add($crate::form::RuleKind::Ascii, ::laravel::validation::Rule::ascii());
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Ascii, ::laravel::validation::Rule::ascii());
                 self
             }
 
@@ -139,7 +139,7 @@ macro_rules! text_rules {
             pub fn ulid(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add($crate::form::RuleKind::Ulid, ::laravel::validation::Rule::ulid());
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Ulid, ::laravel::validation::Rule::ulid());
                 self
             }
 
@@ -147,7 +147,7 @@ macro_rules! text_rules {
             pub fn mac_address(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::MacAddress, ::laravel::validation::Rule::mac_address());
                 self
@@ -157,7 +157,7 @@ macro_rules! text_rules {
             pub fn ipv4(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::Ipv4,
                     ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V4),
                 );
@@ -168,7 +168,7 @@ macro_rules! text_rules {
             pub fn ipv6(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::Ipv6,
                     ::laravel::validation::Rule::custom($crate::form::rules::IpVersion::V6),
                 );
@@ -179,7 +179,7 @@ macro_rules! text_rules {
             pub fn ip(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add($crate::form::RuleKind::Ip, ::laravel::validation::Rule::ip());
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Ip, ::laravel::validation::Rule::ip());
                 self
             }
 
@@ -187,7 +187,7 @@ macro_rules! text_rules {
             pub fn json(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().add($crate::form::RuleKind::Json, ::laravel::validation::Rule::json());
+                self.spec.field.rules_mut().add($crate::form::RuleKind::Json, ::laravel::validation::Rule::json());
                 self
             }
 
@@ -196,7 +196,7 @@ macro_rules! text_rules {
             pub fn hex_color(mut self) -> Self
             $(where $v: $bound)?
             {
-                self.field.rules_mut().hex_color();
+                self.spec.field.rules_mut().hex_color();
                 self
             }
 
@@ -209,7 +209,7 @@ macro_rules! text_rules {
             ) -> Self
             $(where $v: $bound)?
             {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::OneOf, ::laravel::validation::Rule::one_of(values));
                 self
@@ -222,7 +222,7 @@ macro_rules! text_rules {
             ) -> Self
             $(where $v: $bound)?
             {
-                self.field
+                self.spec.field
                     .rules_mut()
                     .add($crate::form::RuleKind::NotOneOf, ::laravel::validation::Rule::not_one_of(values));
                 self
@@ -244,7 +244,7 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::After,
                     ::laravel::validation::Rule::after(column.name()),
                 );
@@ -257,7 +257,7 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::AfterOrEqual,
                     ::laravel::validation::Rule::after_or_equal(column.name()),
                 );
@@ -270,7 +270,7 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::Before,
                     ::laravel::validation::Rule::before(column.name()),
                 );
@@ -283,7 +283,7 @@ macro_rules! date_rules {
                 C: $crate::ModelColumn<M>,
                 C::Value: $bound,
             {
-                self.field.rules_mut().add(
+                self.spec.field.rules_mut().add(
                     $crate::form::RuleKind::BeforeOrEqual,
                     ::laravel::validation::Rule::before_or_equal(column.name()),
                 );

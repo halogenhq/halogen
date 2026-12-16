@@ -34,7 +34,12 @@ impl Projection {
                 let mut record = to_json(model)?;
                 if let Value::Object(attributes) = &mut record {
                     attributes.extend(relation_values(model, &shown)?);
-                    attributes.extend(record_states(table, model, narrowing.lazy_states()));
+                    attributes.extend(record_states(
+                        table,
+                        &resource.labels.slug,
+                        model,
+                        narrowing.lazy_states(),
+                    ));
                 }
                 record
             }),
@@ -96,7 +101,7 @@ impl Projection {
                     /// The attributes that the list page receives of a record when it shows `table`: its
                     /// route key, its title, and the table's columns with the columns of their
                     /// descriptions.
-                    fn index_names(table: &::halogen::table::Table<ResourceModel>) -> ::std::vec::Vec<&'static str> {
+                    fn index_names(table: &::halogen::macro_support::TableSpec) -> ::std::vec::Vec<&'static str> {
                         let is_shown = |key: &str| {
                             key == <ResourceModel as ::laravel::model::Model>::META.route_key
                                 #is_title
@@ -159,7 +164,12 @@ impl Projection {
             index_row_of: quote!({
                 let relations = relation_values(model, &shown)?;
                 let mut row = ::halogen::macro_support::attributes_of(model, &names, relations)?;
-                row.extend(record_states(table, model, narrowing.lazy_states()));
+                row.extend(record_states(
+                    table,
+                    &resource.labels.slug,
+                    model,
+                    narrowing.lazy_states(),
+                ));
                 Value::Object(row)
             }),
             edit_record_of: quote!(Value::Object(::halogen::macro_support::attributes_of(

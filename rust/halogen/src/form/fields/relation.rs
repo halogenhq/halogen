@@ -6,10 +6,10 @@ use schemars::Schema;
 use serde_json::{Value, json};
 
 use super::checkbox_list::CheckboxList;
-use super::select::{Select, as_text};
+use super::select::{Select, SelectSpec, as_text};
 use crate::Resource;
 use crate::form::json_schema::{array_of, schema};
-use crate::form::{Field, Form, FormValue, List};
+use crate::form::{Field, Form, FormSpec, FormValue, List};
 use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
@@ -40,6 +40,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     {
         let mut select = Self::for_column(key.name());
         select
+            .spec
             .field
             .set_relationship(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
         select
@@ -71,7 +72,7 @@ impl<M> Select<M, RelatedKeys> {
         T::Value: Searchable,
     {
         let mut select = Select::for_column(relation_name::<Rel>());
-        select.field.set_relationship(
+        select.spec.field.set_relationship(
             RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<Rel>>::Related>(),
         );
         select
@@ -89,7 +90,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
         U: Send + Sync + 'static,
         F: Fn(R::Query, &U) -> R::Query + Send + Sync + 'static,
     {
-        self.options_mut().set_modify_query(modify);
+        self.spec.options_mut().set_modify_query(modify);
         self
     }
 
@@ -100,7 +101,8 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
         C: ModelColumn<R>,
         C::Value: Searchable,
     {
-        self.options_mut()
+        self.spec
+            .options_mut()
             .set_search_columns(columns.into_iter().map(|column| column.name()));
         self
     }
@@ -108,7 +110,8 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// Labels each option with `label` of its record, as in
     /// `option_label(|user: &User| format!("{} ({})", user.name, user.email))`, in place of its title.
     pub fn option_label_with<L: Into<String>>(mut self, label: impl Fn(&R) -> L + Send + Sync + 'static) -> Self {
-        self.options_mut()
+        self.spec
+            .options_mut()
             .set_option_label(move |record: &R| label(record).into());
         self
     }
@@ -116,20 +119,20 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// Describes each option with `describe` of its record, in a line under its label, as in
     /// `option_description(|user: &User| Some(user.email.clone()))`.
     pub fn option_description_with(mut self, describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.options_mut().set_option_description(describe);
+        self.spec.options_mut().set_option_description(describe);
         self
     }
 
     /// Shows the image at the URL that `image` gives each option's record before its label, such as
     /// a person's avatar: `option_image(User::avatar_url)`.
     pub fn option_image_with(mut self, image: impl Fn(&R) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.options_mut().set_option_image(image);
+        self.spec.options_mut().set_option_image(image);
         self
     }
 
     /// Loads at most `limit` options at a time, rather than [`OPTIONS_LIMIT`].
     pub fn options_limit(mut self, limit: u64) -> Self {
-        self.options_mut().set_limit(limit);
+        self.spec.options_mut().set_limit(limit);
         self
     }
 
@@ -138,7 +141,7 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// policy allows to `create`; the record is saved through the resource's write path, with its
     /// validation, hooks and events, and labelled as the select labels its options.
     pub fn create_option_form(mut self) -> Self {
-        self.options_mut().set_create_option_form();
+        self.spec.options_mut().set_create_option_form();
         self
     }
 
@@ -150,23 +153,25 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// hooks and events. The panel fails to boot when the form has a field that the resource's own
     /// form hasn't, or leaves out a column that a create needs.
     pub fn create_option_form_with(mut self, form: impl FnOnce(Form<R>) -> Form<R>) -> Self {
-        self.options_mut().set_create_form(form(Form::new()));
+        self.spec.options_mut().set_create_form(form(Form::new()).into());
         self
     }
 
     /// Lets the user edit the chosen record of the related model in a modal, through the form of its
     /// resource in the panel, under that resource's policy's `update`, and relabels it.
     pub fn edit_option_form(mut self) -> Self {
-        self.options_mut().set_edit_option_form();
+        self.spec.options_mut().set_edit_option_form();
         self
     }
 
     /// Loads the first options as the select shows, rather than when it first opens.
     pub fn preload(mut self) -> Self {
-        self.preload = true;
+        self.spec.preload = true;
         self
     }
+}
 
+impl SelectSpec {
     fn options_mut(&mut self) -> &mut RecordOptions {
         self.field
             .relationship_mut()
@@ -178,7 +183,7 @@ impl<M: HasQuery, V> Select<M, V, M> {
     /// Leaves the record being edited out of the options of a relationship to the form's own model,
     /// such as a category's parent, and keeps a write from choosing it.
     pub fn ignore_record(mut self) -> Self {
-        self.options_mut().set_ignore_record();
+        self.spec.options_mut().set_ignore_record();
         self
     }
 }
@@ -199,7 +204,7 @@ impl<M> CheckboxList<M, RelatedKeys> {
     }
 }
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     /// The options of the relationship field `field` for `search`: the first page of the records of
     /// `related`, its related model's resource, that the field offers, without the record whose
     /// route key is `record` when the field ignores the record being edited. None when `field`
@@ -304,13 +309,13 @@ pub(crate) fn attached(value: &Value, linked: Option<&Value>) -> Option<Vec<Stri
 
 /// The error of a relationship field that chooses a record it may not: the usual `422`, with the
 /// `exists` rule's message, labelled as the form labels the field.
-pub fn invalid_choice<M: 'static>(form: &Form<M>, field: &'static str) -> laravel::Error {
+pub fn invalid_choice(form: &FormSpec, field: &'static str) -> laravel::Error {
     let mut errors = InvalidInput::new();
     add_invalid_choice(&mut errors, form, field);
     errors.into()
 }
 
-pub(crate) fn add_invalid_choice<M: 'static>(errors: &mut InvalidInput, form: &Form<M>, field: &'static str) {
+pub(crate) fn add_invalid_choice(errors: &mut InvalidInput, form: &FormSpec, field: &'static str) {
     let label = form
         .fields()
         .find(|candidate| candidate.name() == field)
@@ -340,11 +345,11 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{FieldAccess, FormComponent, Operation, OptionFormGrant, TextInput};
+    use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, OptionFormGrant, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(select)).unwrap()
+        serde_json::to_value(select.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -361,7 +366,7 @@ mod tests {
             schema(&select)["relationship"],
             json!({ "titleAttribute": "name", "preload": true })
         );
-        let options = select.field.relationship().unwrap();
+        let options = select.spec.field.relationship().unwrap();
         assert_eq!(options.title(), "name");
         assert_eq!(options.search_columns(), ["name", "email"]);
         assert_eq!(
@@ -376,7 +381,7 @@ mod tests {
         assert_eq!(options.option(&User, &ann, "id").label, "Ann (ann@example.com)");
 
         let plain = Select::relationship(Post::ID, User::NAME);
-        let plain = plain.field.relationship().unwrap();
+        let plain = plain.spec.field.relationship().unwrap();
         assert_eq!(plain.search_columns(), ["name"]);
         assert_eq!(plain.modify_query(vec!["kept".to_owned()], &1).unwrap(), ["kept"]);
         assert_eq!(plain.option(&User, &ann, "id").label, "Ann");
@@ -386,12 +391,13 @@ mod tests {
     fn a_relationship_to_its_own_model_can_ignore_the_record_being_edited() {
         let parent = Select::relationship(Post::ID, Post::TITLE).ignore_record();
         assert_eq!(schema(&parent)["relationship"]["ignoreRecord"], json!(true));
-        let mut options = parent.field.relationship().unwrap().clone();
+        let mut options = parent.spec.field.relationship().unwrap().clone();
         assert_eq!(options.except(), None);
         options.set_except(Some("4"));
         assert_eq!(options.except(), Some("4"));
 
         let mut other = Select::relationship(Post::ID, Post::TITLE)
+            .spec
             .field
             .relationship()
             .unwrap()
@@ -406,7 +412,7 @@ mod tests {
             .option_description_with(|_: &User| Some("Section editor".into()))
             .option_image_with(|_: &User| Some("/storage/avatars/ann.png".into()))
             .options_limit(10);
-        let options = select.field.relationship().unwrap();
+        let options = select.spec.field.relationship().unwrap();
         assert_eq!(options.limit(), 10);
         let option = options.option(&User, &json!({ "id": 7, "name": "Ann" }), "id");
         assert_eq!(
@@ -420,6 +426,7 @@ mod tests {
         );
         let tree = Select::tree(Post::ID, Post::TITLE, Post::ID);
         let option = tree
+            .spec
             .field
             .relationship()
             .unwrap()
@@ -432,10 +439,10 @@ mod tests {
         let select = Select::relationship(Post::ID, User::NAME)
             .create_option_form()
             .edit_option_form();
-        let options = select.field.relationship().unwrap();
+        let options = select.spec.field.relationship().unwrap();
         assert!(options.has_create_option_form() && options.has_edit_option_form());
         let shown = |access: &FieldAccess| {
-            let schema = FormComponent::<Post>::to_schema_for(&select, access).unwrap();
+            let schema = select.spec.to_schema_for(access).unwrap();
             (
                 schema.props.get("createOptionForm").cloned(),
                 schema.props.get("editOptionForm").cloned(),
@@ -457,10 +464,9 @@ mod tests {
     fn a_create_option_form_of_its_own_offers_the_create_modal_with_its_form() {
         let select = Select::relationship(Post::ID, User::NAME)
             .create_option_form_with(|form: Form<User>| form.components((TextInput::new(User::NAME).required(),)));
-        let options = select.field.relationship().unwrap();
+        let options = select.spec.field.relationship().unwrap();
         assert!(options.has_create_option_form() && !options.has_edit_option_form());
         let form = options.create_form().expect("the select's own form");
-        let form = form.downcast_ref::<Form<User>>().expect("a form of the related model");
         assert_eq!(form.fields().map(Field::name).collect::<Vec<_>>(), ["name"]);
     }
 
@@ -474,21 +480,15 @@ mod tests {
 
     #[test]
     fn a_belongs_to_many_field_is_named_after_its_relation_and_chooses_several() {
-        let select = serde_json::to_value(FormComponent::<Post>::to_schema(&Select::belongs_to_many(
-            Post::tags,
-            Tag::NAME,
-        )))
-        .unwrap();
+        let select = serde_json::to_value(Select::belongs_to_many(Post::tags, Tag::NAME).spec.to_schema()).unwrap();
         assert_eq!(select["name"], "tags");
         assert_eq!(select["multiple"], true);
         assert_eq!(select["default"], json!([]));
         assert_eq!(select["relationship"], json!({ "titleAttribute": "name" }));
         assert!(select.get("options").is_none());
 
-        let list = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &CheckboxList::belongs_to_many(Post::tags, Tag::NAME).columns(2),
-        ))
-        .unwrap();
+        let list = CheckboxList::<Post, _>::belongs_to_many(Post::tags, Tag::NAME).columns(2);
+        let list = serde_json::to_value(Box::new(list).into_spec().to_schema()).unwrap();
         assert_eq!(list["component"], "CheckboxList");
         assert_eq!(list["name"], "tags");
         assert_eq!(list["relationship"], json!({ "titleAttribute": "name" }));
@@ -526,7 +526,7 @@ mod tests {
         let form = Form::<Post>::new().components((Select::belongs_to_many(Post::tags, Tag::NAME),));
         let input = Map::from_iter([("tags".to_owned(), Value::Array(keys.clone()))]);
         let started = Instant::now();
-        let error = form.dehydrate(Operation::Edit, input, None).unwrap_err();
+        let error = form.spec.dehydrate(Operation::Edit, input, None).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
         assert_eq!(error.to_string(), "The tags field has more than 500 items.");
 
@@ -538,9 +538,9 @@ mod tests {
         let capped = Select::belongs_to_many(Post::tags, Tag::NAME).max_items_for_processing(2);
         let form = Form::<Post>::new().components((capped,));
         let three = Map::from_iter([("tags".to_owned(), json!(["1", "2", "3"]))]);
-        assert!(form.dehydrate(Operation::Edit, three.clone(), None).is_err());
+        assert!(form.spec.dehydrate(Operation::Edit, three.clone(), None).is_err());
         let uncapped = Select::belongs_to_many(Post::tags, Tag::NAME).without_max_items_for_processing();
         let form = Form::<Post>::new().components((uncapped,));
-        assert!(form.dehydrate(Operation::Edit, three, None).is_ok());
+        assert!(form.spec.dehydrate(Operation::Edit, three, None).is_ok());
     }
 }

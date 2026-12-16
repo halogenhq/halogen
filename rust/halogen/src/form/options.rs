@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 
 use crate::form::{
-    FieldAccess, Form, item_fields, item_form_fields, item_search_result_labels, located, search_result_labels,
+    FieldAccess, FormSpec, item_fields, item_form_fields, item_search_result_labels, located, search_result_labels,
     search_results,
 };
 use crate::panel::AnyPanel;
@@ -13,10 +13,10 @@ use crate::schema::SelectOption;
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::{PanelUser, Resource};
 
-pub(crate) async fn form_options<M: 'static, U: PanelUser>(
+pub(crate) async fn form_options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    form: &Form<M>,
+    form: &FormSpec,
     access: &FieldAccess,
     field: &str,
     search: Option<&str>,
@@ -53,10 +53,10 @@ pub(crate) async fn form_options<M: 'static, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))
 }
 
-pub(crate) async fn form_option_labels<M: 'static, U: PanelUser>(
+pub(crate) async fn form_option_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    form: &Form<M>,
+    form: &FormSpec,
     values: &Map<String, Value>,
 ) -> laravel::Result<OptionLabels> {
     let mut labels = OptionLabels::default();
@@ -144,7 +144,7 @@ async fn viewable<'p, U: PanelUser>(
         .then_some(&**related))
 }
 
-pub(crate) fn related_models<M: 'static>(form: &Form<M>) -> Vec<(&'static str, TypeId)> {
+pub(crate) fn related_models(form: &FormSpec) -> Vec<(&'static str, TypeId)> {
     let items = item_form_fields(form.fields());
     form.fields()
         .chain(items.into_iter().map(|(_, field)| field))
@@ -152,9 +152,9 @@ pub(crate) fn related_models<M: 'static>(form: &Form<M>) -> Vec<(&'static str, T
         .collect()
 }
 
-pub(crate) fn related_resources<'p, M: 'static, U: PanelUser>(
+pub(crate) fn related_resources<'p, U: PanelUser>(
     panel: &'p AnyPanel<U>,
-    form: &Form<M>,
+    form: &FormSpec,
 ) -> Vec<(&'static str, &'p dyn Resource<U>)> {
     related_models(form)
         .into_iter()

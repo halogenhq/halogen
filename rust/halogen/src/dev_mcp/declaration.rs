@@ -7,12 +7,12 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::entries::Infolist;
+use crate::entries::InfolistSpec;
 use crate::form::field::FieldAbility;
-use crate::form::{FieldAccess, Form, Operation};
+use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::model_column::{HasKey, table_rows};
 use crate::resource::{BoxFuture, ExposedActions, ModelResource, parse_key, without_required};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::{PolicyAbility, schema};
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -95,16 +95,16 @@ pub struct JsonSchemas {
 /// The [`ResourceDeclaration`] of a resource of `R`, which the code that `#[halogen::resource]` generates calls with
 /// its form, table, infolist and action lists.
 pub fn resource_declaration<R: ModelResource>(
-    form: &Form<R::Model>,
-    table: &Table<R::Model>,
-    infolist: Option<&Infolist<R::Model>>,
+    form: &FormSpec,
+    table: &TableSpec,
+    infolist: Option<&InfolistSpec>,
     actions: ExposedActions<'_, R>,
     title: Option<&str>,
 ) -> ResourceDeclaration {
     let table = table.declared();
     let mut abilities = form.abilities();
     abilities.extend(table.abilities::<R::User>());
-    abilities.extend(infolist.into_iter().flat_map(Infolist::abilities));
+    abilities.extend(infolist.into_iter().flat_map(InfolistSpec::abilities));
     let everyone = FieldAccess::default();
     let records = actions.records.iter().flat_map(|list| list.declared_inputs());
     ResourceDeclaration {

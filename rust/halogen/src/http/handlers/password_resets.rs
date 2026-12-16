@@ -13,7 +13,7 @@ use crate::auth::{
     validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
-use crate::form::Form;
+use crate::form::{Form, FormSpec};
 use crate::http::handlers::auth::throttled;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -200,12 +200,12 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     Ok(Redirect::to(panel.login_url()))
 }
 
-fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> Form<Q::Data> {
-    Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel))
+fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> FormSpec {
+    Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel)).into()
 }
 
-fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> Form<R::Data> {
-    R::form(Form::new().columns(1), ResetPasswordFields::new(panel))
+fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> FormSpec {
+    R::form(Form::new().columns(1), ResetPasswordFields::new(panel)).into()
 }
 
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {

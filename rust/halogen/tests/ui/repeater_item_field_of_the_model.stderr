@@ -16,8 +16,8 @@ help: the trait `FormComponent<Member>` is not implemented for `halogen::form::T
    |
   ::: src/form/fields/text_input.rs
    |
-   | field!(TextInput<V, S>);
-   | ----------------------- in this macro invocation
+   | field!(TextInput<V, S>, TextInputSpec);
+   | -------------------------------------- in this macro invocation
    = help: for that trait implementation, expected `Team`, found `Member`
    = note: required for `(halogen::form::TextInput<Team, std::string::String>,)` to implement `IntoComponents<(dyn FormComponent<Member> + 'static)>`
 note: required by a bound in `halogen::form::Form::<M>::components`

@@ -16,11 +16,15 @@ use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 /// ))
 /// ```
 pub struct AiAccess<M> {
+    spec: AiAccessSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct AiAccessSpec {
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for AiAccess<M> {
@@ -33,14 +37,18 @@ impl<M> AiAccess<M> {
     /// The user's AI access, where the component stands among the page's.
     pub fn new() -> Self {
         Self {
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: AiAccessSpec {
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
+}
 
+impl AiAccessSpec {
     fn to_builtin(&self) -> schema::AiAccess {
         schema::AiAccess {
             column_span: self.column_span,
@@ -57,7 +65,7 @@ impl<M> Default for AiAccess<M> {
     }
 }
 
-content!(AiAccess, "section");
+content!(AiAccess, AiAccessSpec, "section");
 
 pub(crate) fn places_ai_access(form: &schema::Form) -> bool {
     fn holds(value: &serde_json::Value) -> bool {
@@ -79,15 +87,15 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation, Section};
+    use crate::form::{Form, FormComponentSpec, Operation, Section};
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn the_ai_access_writes_nothing_and_shows_where_the_form_places_it() {
         let access = AiAccess::<Post>::new().hidden_on(Operation::Create);
-        assert!(FormComponent::<Post>::fields(&access).is_empty());
+        assert!(access.spec.fields().is_empty());
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&access)).unwrap(),
+            serde_json::to_value(access.spec.to_schema()).unwrap(),
             json!({ "component": "AiAccess", "hiddenOn": ["create"] })
         );
         let nested = Form::<Post>::new().components((Section::new("AI").schema((AiAccess::new(),)),));

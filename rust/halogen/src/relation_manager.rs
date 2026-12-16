@@ -49,12 +49,12 @@ use serde_json::{Map, Value};
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Actions, BulkActions, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
+use crate::form::{FormInput, FormSpec, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::{Badge, PanelUser, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
@@ -198,12 +198,7 @@ pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
 /// `join_rows`, which holds them by route key, to the records of `page`, whose route key is the
 /// attribute `route_key`, rendered as the columns show them. A record without a join row shows
 /// none.
-pub fn add_join_rows<M: 'static>(
-    page: &mut Value,
-    route_key: &str,
-    table: &Table<M>,
-    join_rows: &BTreeMap<String, Value>,
-) {
+pub fn add_join_rows(page: &mut Value, route_key: &str, table: &TableSpec, join_rows: &BTreeMap<String, Value>) {
     let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
         return;
     };
@@ -897,8 +892,8 @@ pub const LINKED: &str = "records";
 
 /// The input that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
 /// attach modal's, once it passes the fields' rules, for the attach to take column by column.
-pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
-    form: &Form<J>,
+pub async fn validate_join_row<U: Send + Sync + 'static>(
+    form: &FormSpec,
     user: &U,
     input: &Map<String, Value>,
 ) -> laravel::Result<FormInput> {
@@ -918,11 +913,11 @@ pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
 }
 
 /// What keeps `form`, `manager`'s `join_row_form`, from filling the rows of the join row `row` that
-/// the attach writes through `columns`, those that the form's body names: what [`Form::check`] and
+/// the attach writes through `columns`, those that the form's body names: what a form's check and
 /// an action's modal refuse, a field of another column, a `unique` field, which the join table's
 /// index decides, a relationship select, whose records no resource of the join row scopes, and a
 /// select that loads its options or a file field, which the attach modal doesn't serve.
-pub fn join_row_problems<J: 'static>(manager: &str, row: &str, form: &Form<J>, columns: &[&str]) -> Vec<String> {
+pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&str]) -> Vec<String> {
     let mut problems = Vec::new();
     if let Err(error) = form.check(&[]) {
         problems.push(format!("{manager}'s `join_row_form`: {error}"));
@@ -1497,12 +1492,13 @@ mod tests {
 
     #[test]
     fn each_record_of_a_page_takes_the_rendered_columns_of_its_join_row_that_the_user_sees() {
-        use crate::table::{IconColumn, TextColumn};
+        use crate::table::{IconColumn, Table, TextColumn};
 
         let table = Table::<Tag>::new().columns((
             IconColumn::join_row(Beat::lead_editor).boolean(),
             TextColumn::join_row(Beat::notes).markdown().visible_for(read_notes),
         ));
+        let table = TableSpec::from(table);
         let page = || {
             serde_json::json!({
                 "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],
@@ -1540,11 +1536,12 @@ mod tests {
 
     #[test]
     fn a_join_row_form_holds_only_what_the_attach_writes() {
-        use crate::form::{Select, TextInput, Toggle};
+        use crate::form::{Form, Select, TextInput, Toggle};
         use crate::model_column::fixtures::Post;
 
-        let problems =
-            |form: &Form<Post>, columns: &[&str]| join_row_problems("BeatsRelationManager", "Beat", form, columns);
+        let problems = |form: &Form<Post>, columns: &[&str]| {
+            join_row_problems("BeatsRelationManager", "Beat", &form.spec, columns)
+        };
         let form = || Form::<Post>::new().components((Toggle::new(Post::PUBLISHED), TextInput::new(Post::TITLE)));
         assert!(problems(&form(), &["published", "title"]).is_empty());
         // A field that a helper adds is no column of the body's, whose value the attach would drop.

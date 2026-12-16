@@ -14,6 +14,11 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 ///     .visible_when(field(Issue::sponsor_id).blank())
 /// ```
 pub struct EmptyState<M> {
+    spec: EmptyStateSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct EmptyStateSpec {
     heading: Label,
     description: Option<Label>,
     icon: Option<Icon>,
@@ -21,15 +26,14 @@ pub struct EmptyState<M> {
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
     visibility: Visibility,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for EmptyState<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("EmptyState")
-            .field("heading", &self.heading)
-            .field("description", &self.description)
+            .field("heading", &self.spec.heading)
+            .field("description", &self.spec.description)
             .finish_non_exhaustive()
     }
 }
@@ -39,29 +43,33 @@ impl<M> EmptyState<M> {
     /// application's [`Catalog`](crate::i18n::Catalog).
     pub fn new(heading: impl Into<Label>) -> Self {
         Self {
-            heading: heading.into(),
-            description: None,
-            icon: None,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
+            spec: EmptyStateSpec {
+                heading: heading.into(),
+                description: None,
+                icon: None,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+            },
             model: PhantomData,
         }
     }
 
     /// Shows `description` under the heading, such as what to do next.
     pub fn description(mut self, description: impl Into<Label>) -> Self {
-        self.description = Some(description.into());
+        self.spec.description = Some(description.into());
         self
     }
 
     /// Shows `icon` above the heading.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+        self.spec.icon = Some(icon);
         self
     }
+}
 
+impl EmptyStateSpec {
     fn to_builtin(&self) -> schema::EmptyState {
         schema::EmptyState {
             heading: self.heading.text(),
@@ -75,14 +83,14 @@ impl<M> EmptyState<M> {
     }
 }
 
-content!(EmptyState, "placeholder");
+content!(EmptyState, EmptyStateSpec, "placeholder");
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{FormComponent, Operation};
+    use crate::form::{FormComponentSpec, Operation};
     use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::Post;
 
@@ -92,9 +100,9 @@ mod tests {
             .description("Comments show here once readers write some.")
             .icon(Icon::Inbox)
             .hidden_on(Operation::Create);
-        assert!(FormComponent::<Post>::fields(&empty).is_empty());
+        assert!(empty.spec.fields().is_empty());
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&empty)).unwrap(),
+            serde_json::to_value(empty.spec.to_schema()).unwrap(),
             json!({
                 "component": "EmptyState",
                 "heading": "No comments yet",
@@ -114,7 +122,7 @@ mod tests {
     #[laravel::test(app = application)]
     fn its_words_read_in_the_requests_locale(_app: laravel::Application) {
         let empty = EmptyState::<Post>::new(TestCatalog::Calendar).description(TestCatalog::Calendar);
-        let shown = || serde_json::to_value(FormComponent::<Post>::to_schema(&empty)).unwrap();
+        let shown = || serde_json::to_value(empty.spec.to_schema()).unwrap();
         assert_eq!(
             shown(),
             json!({ "component": "EmptyState", "heading": "Calendar", "description": "Calendar" })

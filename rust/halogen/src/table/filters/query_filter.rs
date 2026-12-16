@@ -2,13 +2,13 @@ use std::marker::PhantomData;
 
 use schemars::Schema;
 
-use super::custom::{FilterForm, Indicator, InputForm, input};
+use super::custom::{FilterInput, Indicator, input};
 use crate::action::Input;
 use crate::form::{Form, json_schema};
 use crate::model_column::HasQuery;
 use crate::schema;
 use crate::table::callback::{Argument, QueryClosure};
-use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifiers};
+use crate::table::{Constraint, Filter, FilterSpec, FilterValue, TableFilter, filter_modifiers};
 
 /// A filter that applies its own query, as Filament's `Filter` does: a checkbox while it is on, or
 /// with [`schema`](Self::schema), the values of a form of its own over the input `I`. Its
@@ -41,18 +41,22 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifier
 /// no record while the filter is on. A filter without `query_with` keeps every record, which the
 /// panel refuses at boot.
 pub struct QueryFilter<M, I = bool> {
+    spec: QueryFilterSpec,
+    model: PhantomData<fn() -> (M, I)>,
+}
+
+struct QueryFilterSpec {
     filter: Filter,
     toggle: bool,
     default: bool,
-    form: Option<InputForm<I>>,
-    model: PhantomData<fn() -> M>,
+    input: Option<FilterInput>,
 }
 
 impl<M, I> std::fmt::Debug for QueryFilter<M, I> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("QueryFilter")
-            .field("name", &self.filter.name())
+            .field("name", &self.spec.filter.name())
             .finish_non_exhaustive()
     }
 }
@@ -62,24 +66,26 @@ impl<M> QueryFilter<M> {
     /// [`query_with`](Self::query_with) keeps while it is on.
     pub fn new(name: &'static str) -> Self {
         Self {
-            filter: Filter::query(name),
-            toggle: false,
-            default: false,
-            form: None,
+            spec: QueryFilterSpec {
+                filter: Filter::query(name),
+                toggle: false,
+                default: false,
+                input: None,
+            },
             model: PhantomData,
         }
     }
 
     /// Shows a toggle rather than a checkbox.
     pub fn toggle(mut self) -> Self {
-        self.toggle = true;
+        self.spec.toggle = true;
         self
     }
 
     /// Turns the filter on while the query string sets none of the table's filters, as when the
     /// list first opens.
     pub fn default(mut self) -> Self {
-        self.default = true;
+        self.spec.default = true;
         self
     }
 
@@ -89,10 +95,12 @@ impl<M> QueryFilter<M> {
     /// so give it after the form.
     pub fn schema<I: Input + Sync>(self, form: impl FnOnce(Form<I>) -> Form<I>) -> QueryFilter<M, I> {
         QueryFilter {
-            filter: self.filter.without_closure(),
-            toggle: false,
-            default: false,
-            form: Some(InputForm::new(form(Form::new()))),
+            spec: QueryFilterSpec {
+                filter: self.spec.filter.without_closure(),
+                toggle: false,
+                default: false,
+                input: Some(FilterInput::of_form(form(Form::new()))),
+            },
             model: PhantomData,
         }
     }
@@ -106,7 +114,8 @@ impl<M: HasQuery> QueryFilter<M> {
         U: Send + Sync + 'static,
         F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
     {
-        self.filter
+        self.spec
+            .filter
             .set_closure(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
                 query(builder, user)
             }));
@@ -131,8 +140,8 @@ impl<M, I: Input + Sync> QueryFilter<M, I> {
     ///     })
     /// ```
     pub fn indicators_with(mut self, indicators: impl Fn(&I) -> Vec<Indicator> + Send + Sync + 'static) -> Self {
-        if let Some(form) = &mut self.form {
-            form.set_indicators(indicators);
+        if let Some(input) = &mut self.spec.input {
+            input.set_indicators(indicators);
         }
         self
     }
@@ -147,7 +156,7 @@ impl<M: HasQuery, I: Input + Sync> QueryFilter<M, I> {
         U: Send + Sync + 'static,
         F: Fn(M::Query, &U, &I) -> M::Query + Send + Sync + 'static,
     {
-        self.filter.set_closure(QueryClosure::new(
+        self.spec.filter.set_closure(QueryClosure::new(
             move |builder: M::Query, user: &U, argument: &Argument| match argument {
                 Argument::Value(value) => match input::<I>(value) {
                     Some(input) => query(builder, user, &input),
@@ -160,13 +169,13 @@ impl<M: HasQuery, I: Input + Sync> QueryFilter<M, I> {
     }
 }
 
-impl<M: 'static> TableFilter<M> for QueryFilter<M> {
+impl FilterSpec for QueryFilterSpec {
     fn to_schema(&self) -> schema::Filter {
         schema::QueryFilter {
             filter: self.filter.base(),
             toggle: self.toggle,
             default: self.default.then(|| "1".to_owned()),
-            form: None,
+            form: self.input.as_ref().and_then(FilterInput::form_schema),
         }
         .into()
     }
@@ -176,53 +185,38 @@ impl<M: 'static> TableFilter<M> for QueryFilter<M> {
     }
 
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        if value.is_on() {
+        let applies = match &self.input {
+            Some(input) => value.fields().is_some() && input.decodes(value),
+            None => value.is_on(),
+        };
+        if applies {
             self.filter.queried(Argument::Value(value.clone()))
         } else {
             None
         }
     }
 
-    /// `true`, for the checkbox that turns it on.
+    fn input(&self) -> Option<&FilterInput> {
+        self.input.as_ref()
+    }
+
     fn json_schema(&self) -> Schema {
-        json_schema::schema(serde_json::json!({ "const": true }))
+        match &self.input {
+            Some(input) => input.json_schema(),
+            None => json_schema::schema(serde_json::json!({ "const": true })),
+        }
+    }
+}
+
+impl<M: 'static> TableFilter<M> for QueryFilter<M> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
     }
 }
 
 impl<M: 'static, I: Input + Sync> TableFilter<M> for QueryFilter<M, I> {
-    fn to_schema(&self) -> schema::Filter {
-        schema::QueryFilter {
-            filter: self.filter.base(),
-            toggle: false,
-            default: None,
-            form: self.form.as_ref().map(InputForm::to_schema),
-        }
-        .into()
-    }
-
-    fn filter(&self) -> &Filter {
-        &self.filter
-    }
-
-    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        let form = self.form.as_ref()?;
-        if value.fields().is_some() && form.decodes(value) {
-            self.filter.queried(Argument::Value(value.clone()))
-        } else {
-            None
-        }
-    }
-
-    fn form(&self) -> Option<&dyn FilterForm> {
-        self.form.as_ref().map(|form| form as &dyn FilterForm)
-    }
-
-    /// Its form's fields.
-    fn json_schema(&self) -> Schema {
-        match &self.form {
-            Some(form) => form.json_schema(),
-            None => json_schema::schema(serde_json::json!({ "type": "object" })),
-        }
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        Box::new(self.spec)
     }
 }
 
@@ -245,12 +239,12 @@ mod tests {
     fn a_query_filter_is_a_checkbox_or_a_toggle_on_no_column() {
         let filter = QueryFilter::<Post>::new("mine").label("My posts").toggle().default();
         assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap(),
+            serde_json::to_value(filter.spec.to_schema()).unwrap(),
             json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true, "default": "1" })
         );
-        assert_eq!(filter.filter().column(), None);
-        assert!(filter.filter().is_query());
-        let schema = serde_json::to_value(QueryFilter::<Post>::new("mine").to_schema()).unwrap();
+        assert_eq!(filter.spec.filter().column(), None);
+        assert!(filter.spec.filter().is_query());
+        let schema = serde_json::to_value(QueryFilter::<Post>::new("mine").spec.to_schema()).unwrap();
         assert_eq!(schema["label"], json!("Mine"));
         assert!(schema.get("toggle").is_none());
     }
@@ -262,16 +256,16 @@ mod tests {
             query
         });
         for on in ["1", "true"] {
-            assert_eq!(queried(filter.constraint(&on.into())), ["posts of ann"]);
+            assert_eq!(queried(filter.spec.constraint(&on.into())), ["posts of ann"]);
         }
         for off in [FilterValue::from("0"), "yes".into(), ["1"].into()] {
-            assert_eq!(filter.constraint(&off), None, "{off:?}");
+            assert_eq!(filter.spec.constraint(&off), None, "{off:?}");
         }
     }
 
     #[test]
     fn without_a_closure_it_asks_nothing_of_the_list() {
-        assert_eq!(QueryFilter::<Post>::new("mine").constraint(&"1".into()), None);
+        assert_eq!(QueryFilter::<Post>::new("mine").spec.constraint(&"1".into()), None);
     }
 
     #[derive(Serialize, Deserialize)]
@@ -301,12 +295,12 @@ mod tests {
             })
             .indicators_with(|input: &Reading| vec![Indicator::new(format!("From {} min", input.min))]);
         let value = FilterValue::from([("min", "5".into())]);
-        assert_eq!(queried(filter.constraint(&value)), ["at least 5 min"]);
-        assert_eq!(filter.form().unwrap().indicators(&value)[0].label, "From 5 min");
+        assert_eq!(queried(filter.spec.constraint(&value)), ["at least 5 min"]);
+        assert_eq!(filter.spec.input().unwrap().indicators(&value)[0].label, "From 5 min");
         for invalid in [FilterValue::from([("min", "five".into())]), "1".into()] {
-            assert_eq!(filter.constraint(&invalid), None, "{invalid:?}");
+            assert_eq!(filter.spec.constraint(&invalid), None, "{invalid:?}");
         }
-        let schema = serde_json::to_value(filter.to_schema()).unwrap();
+        let schema = serde_json::to_value(filter.spec.to_schema()).unwrap();
         assert_eq!(
             (&schema["label"], schema["form"].is_object()),
             (&json!("Reading time"), true)

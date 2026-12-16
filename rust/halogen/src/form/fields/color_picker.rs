@@ -15,19 +15,23 @@ use crate::schema::{self, ColorFormat};
 /// ColorPicker::new(Category::color).swatches(["#ef4444", "#f59e0b"]).default("#6366f1")
 /// ```
 pub struct ColorPicker<M> {
+    spec: ColorPickerSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct ColorPickerSpec {
     field: Field,
     format: ColorFormat,
     alpha: bool,
     swatches: Vec<String>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for ColorPicker<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ColorPicker")
-            .field("alpha", &self.alpha)
-            .field("swatches", &self.swatches)
+            .field("alpha", &self.spec.alpha)
+            .field("swatches", &self.spec.swatches)
             .finish_non_exhaustive()
     }
 }
@@ -43,10 +47,12 @@ impl<M> ColorPicker<M> {
         field.set_json_schema(<String as FormValue>::json_schema);
         field.rules_mut().hex_color();
         Self {
-            field,
-            format: ColorFormat::Hex,
-            alpha: false,
-            swatches: Vec::new(),
+            spec: ColorPickerSpec {
+                field,
+                format: ColorFormat::Hex,
+                alpha: false,
+                swatches: Vec::new(),
+            },
             model: PhantomData,
         }
     }
@@ -55,27 +61,27 @@ impl<M> ColorPicker<M> {
     /// which the server requires.
     pub fn format(mut self, format: ColorFormat) -> Self {
         let rule = (format != ColorFormat::Hex).then(|| Rule::custom(Notation(format)));
-        self.field.rules_mut().color(rule);
-        self.format = format;
+        self.spec.field.rules_mut().color(rule);
+        self.spec.format = format;
         self
     }
 
     /// Adds a slider that makes the color transparent, which the color's text then says.
     pub fn alpha(mut self) -> Self {
-        self.alpha = true;
+        self.spec.alpha = true;
         self
     }
 
     /// Offers `colors` to choose at once, such as a brand's palette, each as CSS text.
     pub fn swatches<T: Into<String>>(mut self, colors: impl IntoIterator<Item = T>) -> Self {
-        self.swatches = colors.into_iter().map(Into::into).collect();
+        self.spec.swatches = colors.into_iter().map(Into::into).collect();
         self
     }
 
     /// Sets the color the create page starts with, which a create also writes when the input
     /// leaves the field out.
     pub fn default(mut self, color: impl Into<String>) -> Self {
-        self.field.set_default(color.into().into());
+        self.spec.field.set_default(color.into().into());
         self
     }
 
@@ -89,10 +95,14 @@ impl<M> ColorPicker<M> {
         U: Send + Sync + 'static,
         S: Into<String>,
     {
-        self.field.set_default_with(default, |color| Some(color.into().into()));
+        self.spec
+            .field
+            .set_default_with(default, |color| Some(color.into().into()));
         self
     }
+}
 
+impl ColorPickerSpec {
     fn to_builtin(&self) -> schema::ColorPicker {
         schema::ColorPicker {
             field: self.field.base(),
@@ -104,7 +114,7 @@ impl<M> ColorPicker<M> {
     }
 }
 
-field!(ColorPicker);
+field!(ColorPicker, ColorPickerSpec);
 
 #[derive(Debug, Clone, Copy)]
 struct Notation(ColorFormat);
@@ -141,7 +151,7 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -156,7 +166,7 @@ mod tests {
         let form = Form::<Post>::new().components((picker,));
         let input = Map::from_iter([("body".to_owned(), value)]);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-        match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
+        match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
             Ok(_) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
@@ -201,7 +211,7 @@ mod tests {
         let back = ColorPicker::new(Post::BODY)
             .format(ColorFormat::Rgb)
             .format(ColorFormat::Hex);
-        assert_eq!(back.field.rules().len(), 1);
+        assert_eq!(back.spec.field.rules().len(), 1);
         assert!(errors(back, json!("#0ea5e9")).is_empty());
     }
 
@@ -209,7 +219,7 @@ mod tests {
     fn a_color_picker_gives_the_browser_its_default_and_nullability() {
         let picker = ColorPicker::new(Post::BODY).default("#6366f1");
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap(),
+            serde_json::to_value(picker.spec.to_schema()).unwrap(),
             json!({
                 "component": "ColorPicker",
                 "name": "body",
@@ -219,18 +229,20 @@ mod tests {
                 "nullable": true,
             })
         );
-        let title = serde_json::to_value(FormComponent::<Post>::to_schema(&ColorPicker::new(Post::TITLE))).unwrap();
+        let title = serde_json::to_value(ColorPicker::new(Post::TITLE).spec.to_schema()).unwrap();
         assert!(title.get("nullable").is_none());
     }
 
     #[test]
     fn a_color_picker_sends_its_format_alpha_and_swatches() {
-        let accent = serde_json::to_value(FormComponent::<Post>::to_schema(
-            &ColorPicker::new(Post::BODY)
+        let accent = serde_json::to_value(
+            ColorPicker::new(Post::BODY)
                 .format(ColorFormat::Oklch)
                 .alpha()
-                .swatches(["#ef4444", "#f59e0b"]),
-        ))
+                .swatches(["#ef4444", "#f59e0b"])
+                .spec
+                .to_schema(),
+        )
         .unwrap();
         assert_eq!(
             (&accent["format"], &accent["alpha"], &accent["swatches"]),
