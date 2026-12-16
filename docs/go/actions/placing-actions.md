@@ -78,11 +78,11 @@ The menu disappears for a user who can see none of its actions. Each action keep
 
 ## In the user menu
 
-A change to the signed-in account implements `action.UserMenu`. `ChangeMyName` asks for a name of up to 255 characters and writes it on the user:
+A change to the signed-in account implements `action.Panel`. `ChangeMyName` asks for a name of up to 255 characters and writes it on the user:
 
 ::include[../../../go/examples/shop/docs/actions/placing-actions/admin/change_my_name.go#actions/placing-actions/5]{meta='title="admin/change_my_name.go"'}
 
-Pass `navigation.NewActionMenuItem(action.NewUserMenuAction(ChangeMyName{}))` to the panel's [`UserMenuItems`](../panels/user-menu.md). The menu has no record and no upload endpoint, so its modal can hold neither a relationship select nor a file upload.
+Pass `navigation.NewActionMenuItem(action.NewPanelAction(ChangeMyName{}))` to the panel's [`UserMenuItems`](../panels/user-menu.md). The menu has no record and no upload endpoint, so its modal can hold neither a relationship select nor a file upload.
 
 ## Show other actions in each panel
 

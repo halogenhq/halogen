@@ -631,7 +631,7 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Re
 		return pg.deleteLocked(r, writes, record)
 	})
 	if err != nil {
-		return web.Fail(err)
+		return pg.actionFailed(r, err)
 	}
 	if err := pg.deletedToast(r, r.PathValue("record")); err != nil {
 		return web.Fail(err)

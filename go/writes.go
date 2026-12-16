@@ -622,7 +622,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		}
 		validated = append(validated, field)
 		listed = append(listed, i)
-		_, sent := input[column]
+		value, sent := input[column]
 		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
 			continue
@@ -646,7 +646,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			own = append(own, rules...)
 		}
 		rules = append(rules, validate.Field{Ptr: target.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
-		if sent || operation == schema.OperationCreate {
+		if (sent || operation == schema.OperationCreate) && field.Dehydrates(value) {
 			inputs = append(inputs, i)
 		}
 	}

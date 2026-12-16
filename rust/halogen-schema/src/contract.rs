@@ -10,7 +10,8 @@
 pub const BASE: &str = "https://halogenhq.dev/contract/v1/";
 
 /// Each file of the contract, by its name, with its JSON.
-pub const FILES: [(&str, &str); 12] = [
+pub const FILES: [(&str, &str); 13] = [
+    ("api.schema.json", include_str!("../contract/v1/api.schema.json")),
     (
         "broadcast.schema.json",
         include_str!("../contract/v1/broadcast.schema.json"),

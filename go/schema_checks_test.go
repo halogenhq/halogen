@@ -72,8 +72,8 @@ func TestAPanelRefusesANavigationIconItCantDraw(t *testing.T) {
 		Pages(halogen.NewPage[preferences]("Preferences", everyone).NavigationIcon("no-such-sliders")).
 		Dashboards(panels.NewDashboard[struct{}]("desk").NavigationIcon("no-such-desk")))
 	for _, want := range []string{
-		`the admin panel's books resource names the icon "no-such-book", which isn't one of Lucide`,
-		`the admin panel's books resource names the icon "no-such-open-book"`,
+		`the admin panel's shelf/books resource names the icon "no-such-book", which isn't one of Lucide`,
+		`the admin panel's shelf/books resource names the icon "no-such-open-book"`,
 		`the admin panel's shelf cluster names the icon "no-such-shelf"`,
 		`preferences page names the icon "no-such-sliders"`,
 		`names the icon "no-such-desk"`,

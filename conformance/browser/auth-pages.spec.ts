@@ -25,8 +25,9 @@ async function nextLink(pattern: RegExp, count: number) {
 test("a new staff member's reset, verification and profile", async ({ page, browser, run }) => {
     const email = `auth-${run}@example.com`;
     const name = `Auth Tester ${run}`;
+    // The Go edition's panel with tenants puts the token first, as its guide says.
     const resetLinks = new RegExp(
-        `https?://[^\\s"'\\\\]+/admin/reset-password/[^\\s"'\\\\]+${encodeURIComponent(email)}`,
+        `https?://[^\\s"'\\\\]+/admin/(?:reset-password/[^\\s"'\\\\]+|[^\\s"'\\\\/]+/reset-password\\?[^\\s"'\\\\]*)${encodeURIComponent(email)}`,
         'g',
     );
     // The application's route, at the path that each edition's guide gives it.

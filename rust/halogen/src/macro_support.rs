@@ -31,8 +31,8 @@ pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_
 pub use crate::resource::engine::boot::table_problems;
 pub use crate::resource::engine::children::ChildFact;
 pub use crate::resource::engine::columns::{
-    ColumnFact, ColumnType, NullableColumn, RequiredColumn, TextColumnType, TypedColumn, UnsearchedColumnType,
-    UntypedColumn, ValueColumnType,
+    ColumnFact, ColumnType, DescribedColumn, Named, NullableColumn, RequiredColumn, TextColumnType, TypedColumn,
+    UndescribedColumn, UnsearchedColumnType, UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::deletes::{
     DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,

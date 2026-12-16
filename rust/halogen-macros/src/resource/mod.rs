@@ -4,7 +4,7 @@ use syn::spanned::Spanned;
 use syn::{Ident, ImplItem, ImplItemFn, ItemImpl, Type};
 
 use crate::args::Args;
-use crate::columns::{BoundColumns, ShownColumns, bound_columns, shown_columns};
+use crate::columns::{BoundColumns, ShownColumns, bound_columns, entry_columns, shown_columns};
 use crate::relation_manager::Manager;
 
 mod actions;
@@ -443,6 +443,16 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     // What the list reads, with what an import or a relationship column looks a record up by: the form's columns.
     let read_columns = with_columns(&columns, search_columns(&args, table, &table_columns).into_iter());
     let read_columns = with_columns(&read_columns, sort_columns(model, table, &table_columns).into_iter());
+    let entries = declaration
+        .function("infolist")
+        .filter(|_| manager.is_none())
+        .map(|infolist| entry_columns(model, infolist))
+        .unwrap_or_default();
+    let described = with_columns(&columns, shown.iter().cloned());
+    let described = with_columns(
+        &described,
+        entries.into_iter().chain(args.record_title_attribute.clone()),
+    );
     let named = named_relations(
         &args,
         &relation_columns,
@@ -480,7 +490,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         projected_keys,
         capabilities.items,
         write_helpers(&columns),
-        model_facts(&args, &read_columns, &named, &relations.columns),
+        model_facts(&args, &read_columns, &named, &relations.columns, &described),
         engine,
         write_facts,
         record_writes,

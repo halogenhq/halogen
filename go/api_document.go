@@ -58,7 +58,7 @@ func (p *panel) OpenAPIDocument(ctx context.Context) (jsontext.Value, bool, erro
 
 // apiDescription describes what the panel opens to the API, for every user: what a user may do of it is narrower.
 func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
-	schemas, err := contractSchemas()
+	schemas, err := contractComponents()
 	if err != nil {
 		return nil, err
 	}
@@ -77,11 +77,8 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 	paths := map[string]map[string]any{}
 	tags := []any{}
 	hasActions := false
-	for _, resource := range p.resources {
+	for _, resource := range p.apiResources() {
 		exposure := resource.exposures[bind.InterfaceAPI]
-		if first, _ := p.resourceOf(resource.modelType()); first != resource || !exposure.IsOpen() {
-			continue
-		}
 		hasActions = hasActions || exposure.HasActions()
 		slug := resource.labels.Slug
 		base := "/" + slug
@@ -93,11 +90,8 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 			tag["description"] = exposure.Description
 		}
 		tags = append(tags, tag)
-		record := componentRef("Record")
-		if exposure.Representation != nil {
-			record = typeSchema(exposure.Representation)
-		}
-		described := describedResource{slug: slug, record: record, nested: resource.parent() != nil}
+		described := describedResource{slug: slug, nested: resource.parent() != nil}
+		described.row, described.record = resource.recordComponents(exposure, schemas)
 		described.add(resource, exposure, base, paths)
 	}
 	if api := p.ai.api; api != nil {
@@ -158,10 +152,24 @@ func (p *panel) apiServer(ctx context.Context) map[string]any {
 	}
 }
 
+// recordComponents are the schemas of a list's row and of a record that a read or a write answers: the
+// representation's, or else the attributes that the list and the View page show, as the components posts.row and
+// posts.record.
+func (r *resource) recordComponents(exposure bind.Exposure, schemas map[string]any) (row, record map[string]any) {
+	if exposure.Representation != nil {
+		represented := typeSchema(exposure.Representation)
+		return represented, represented
+	}
+	name := strings.ReplaceAll(r.labels.Slug, "/", ".")
+	schemas[name+".row"], schemas[name+".record"] = r.describedRecords(exposure)
+
+	return componentRef(name + ".row"), componentRef(name + ".record")
+}
+
 type describedResource struct {
-	slug   string
-	record map[string]any
-	nested bool
+	slug        string
+	row, record map[string]any
+	nested      bool
 }
 
 func (d describedResource) add(resource *resource, exposure bind.Exposure, base string, paths map[string]map[string]any) {
@@ -239,16 +247,10 @@ func (d describedResource) list() map[string]any {
 		d.withParameters(operation, queryParameter(parameter.name, parameter.description, parameter.schema, "form"))
 	}
 	d.withParameters(operation, queryParameter("filter", "Each filter's value by its name, as `filter[status]=published`.", map[string]any{"type": "object"}, "deepObject"))
-	page := map[string]any{
-		"type":        "object",
-		"description": "The framework's paginator, with the records in `data`, the page's groups when it is grouped, and the summaries when it asks for them.",
-		"properties": map[string]any{
-			"data":      map[string]any{"type": "array", "items": d.record},
-			"groups":    map[string]any{"type": "array", "items": componentRef("RecordGroup")},
-			"summaries": componentRef("TableSummaries"),
-		},
-		"required": []string{"data"},
-	}
+	page := map[string]any{"allOf": []any{
+		componentRef("RecordPage"),
+		map[string]any{"properties": map[string]any{"data": map[string]any{"items": d.row}}},
+	}}
 	operation["responses"] = responses(map[int]any{200: jsonResponse("The page of records.", page, false)}, 401, 403, 404, 422, 429)
 
 	return operation
@@ -338,7 +340,7 @@ func (d describedResource) action(name string, bulk bool) map[string]any {
 		"additionalProperties": false,
 	})
 	operation["responses"] = responses(map[int]any{
-		200: jsonResponse("The outcome of each record, and the action's data.", outcomesSchema(), false),
+		200: jsonResponse("The outcome of each record, and the action's data.", componentRef("ActionRunResult"), false),
 		202: acceptedResponse(),
 	}, 401, 403, 404, 406, 412, 422, 423, 428, 429)
 
@@ -369,20 +371,9 @@ func (d describedResource) relationship(relation, verb string) map[string]any {
 		"required":             []string{"keys"},
 		"additionalProperties": false,
 	})
-	operation["responses"] = responses(map[int]any{200: jsonResponse("The outcome of each record.", outcomesSchema(), false)}, 401, 403, 404, 422, 429)
+	operation["responses"] = responses(map[int]any{200: jsonResponse("The outcome of each record.", componentRef("ActionRunResult"), false)}, 401, 403, 404, 422, 429)
 
 	return operation
-}
-
-func outcomesSchema() map[string]any {
-	return map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"records": map[string]any{"type": "array", "items": componentRef("RecordOutcome")},
-			"data":    map[string]any{"description": "The action's data, or `null` without any."},
-		},
-		"required": []string{"records", "data"},
-	}
 }
 
 func searchOperation() map[string]any {
@@ -392,7 +383,7 @@ func searchOperation() map[string]any {
 		"operationId": "search",
 		"parameters":  []any{queryParameter("search", "What to search for, cut to 1,000 characters.", map[string]any{"type": "string"}, "form")},
 		"responses": responses(map[int]any{200: jsonResponse("The results by resource, as the panel's global search groups them.",
-			map[string]any{"type": "array", "items": map[string]any{"type": "object"}}, false)}, 401, 429),
+			map[string]any{"type": "array", "items": componentRef("GlobalSearchResultGroup")}, false)}, 401, 429),
 	}
 }
 
@@ -406,8 +397,8 @@ func panelActionOperation(name string) map[string]any {
 			"properties":           map[string]any{"input": map[string]any{"type": "object", "description": "The action's input, as its modal takes it."}},
 			"additionalProperties": false,
 		}),
-		"responses": responses(map[int]any{200: jsonResponse("The action's data.",
-			map[string]any{"type": "object", "properties": map[string]any{"data": true}, "required": []string{"data"}}, false)}, 401, 403, 404, 406, 422, 429),
+		"responses": responses(map[int]any{200: jsonResponse("The action's data.", componentRef("PanelActionResult"), false)},
+			401, 403, 404, 406, 422, 423, 429),
 	}
 }
 
@@ -417,17 +408,8 @@ func runOperation() map[string]any {
 		"summary":     "Read a queued run",
 		"operationId": "runs.read",
 		"parameters":  []any{pathParameter("id", "The run's ID, from the `Location` of its `202`.")},
-		"responses": responses(map[int]any{200: jsonResponse("The run's status and, once it ended, its outcome on each record.", map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"id":       map[string]any{"type": "string"},
-				"action":   map[string]any{"type": "string"},
-				"status":   map[string]any{"enum": []string{"queued", "finished", "cancelled"}},
-				"progress": map[string]any{"type": "integer", "minimum": 0, "maximum": 100},
-				"records":  map[string]any{"type": "array", "items": componentRef("RecordOutcome")},
-			},
-			"required": []string{"id", "action", "status", "progress"},
-		}, false)}, 401, 404, 405, 429),
+		"responses": responses(map[int]any{200: jsonResponse("The run's status and, once it ended, its outcome on each record.",
+			componentRef("RunStatus"), false)}, 401, 404, 405, 429),
 	}
 }
 
@@ -487,11 +469,7 @@ func plainResponse(description string) map[string]any {
 }
 
 func acceptedResponse() map[string]any {
-	response := jsonResponse("The run is queued: its status is at `Location`, which `run` repeats.", map[string]any{
-		"type":       "object",
-		"properties": map[string]any{"run": map[string]any{"type": "string", "format": "uri"}},
-		"required":   []string{"run"},
-	}, false)
+	response := jsonResponse("The run is queued: its status is at `Location`, which `run` repeats.", componentRef("AcceptedRun"), false)
 	response["headers"] = map[string]any{"Location": headerOf("The URL of the run, `{api}/runs/{id}`.")}
 
 	return response
@@ -513,9 +491,24 @@ func responses(own map[int]any, problems ...int) map[string]any {
 	return answers
 }
 
-// The contract's definitions that the document names, whose references point to its components.
-func contractSchemas() (map[string]any, error) {
-	read := func(file string) (map[string]jsontext.Value, error) {
+// The contract's definitions that the document refers to, with those that they name.
+var contractDefinitions = map[string][]string{
+	"api.schema.json":       {"AcceptedRun", "ActionRunResult", "PanelActionResult", "RecordPage", "RunState", "RunStatus"},
+	"errors.schema.json":    {"Problem", "ProblemError"},
+	"pages.schema.json":     {"GlobalSearchResult", "GlobalSearchResultAction", "GlobalSearchResultDetail", "GlobalSearchResultGroup"},
+	"paginator.schema.json": {"PaginatorLink"},
+	"records.schema.json":   {"ColumnSummaries", "Outcome", "RecordGroup", "RecordOutcome", "TableSummaries"},
+	"schema.schema.json":    {"Color"},
+}
+
+func contractComponents() (map[string]any, error) {
+	schemas := map[string]any{
+		// The API takes out what a page's record carries under keys that start with $.
+		"Record": map[string]any{"description": "A record's attributes, by name.", "type": "object"},
+		// The contract lists every icon, which a client that draws none has no use for.
+		"Icon": map[string]any{"description": "An icon's name.", "type": "string"},
+	}
+	for file, names := range contractDefinitions {
 		content, err := fs.ReadFile(schema.Contract(), file)
 		if err != nil {
 			return nil, err
@@ -523,32 +516,16 @@ func contractSchemas() (map[string]any, error) {
 		var document struct {
 			Defs map[string]jsontext.Value `json:"$defs"`
 		}
-		return document.Defs, json.Unmarshal(content, &document)
-	}
-	errorsDefs, err := read("errors.schema.json")
-	if err != nil {
-		return nil, err
-	}
-	records, err := read("records.schema.json")
-	if err != nil {
-		return nil, err
-	}
-	schemas := map[string]any{}
-	for name, definition := range map[string]jsontext.Value{
-		"Problem":         errorsDefs["Problem"],
-		"ProblemError":    errorsDefs["ProblemError"],
-		"Record":          records["ResourceRecord"],
-		"RecordGroup":     records["RecordGroup"],
-		"TableSummaries":  records["TableSummaries"],
-		"ColumnSummaries": records["ColumnSummaries"],
-		"RecordOutcome":   records["RecordOutcome"],
-		"Outcome":         records["Outcome"],
-	} {
-		var decoded any
-		if err := json.Unmarshal(definition, &decoded); err != nil {
-			return nil, fmt.Errorf("the contract's %s: %w", name, err)
+		if err := json.Unmarshal(content, &document); err != nil {
+			return nil, fmt.Errorf("the contract's %s: %w", file, err)
 		}
-		schemas[name] = toComponents(decoded)
+		for _, name := range names {
+			var decoded any
+			if err := json.Unmarshal(document.Defs[name], &decoded); err != nil {
+				return nil, fmt.Errorf("the contract's %s: %w", name, err)
+			}
+			schemas[name] = toComponents(decoded)
+		}
 	}
 
 	return schemas, nil

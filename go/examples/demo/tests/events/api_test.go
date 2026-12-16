@@ -73,7 +73,7 @@ func withProgrammes(_ testing.TB, options *laravel.Options) {
 		Renderer(halogentest.NewFixtureRenderer()).
 		AccessTokens(admin.AccessTokens).
 		API(api.New()).
-		Resources(meetups))
+		Resources(meetups, admin.AgendaItems(meetups)))
 }
 
 // A slot moved by the editors changes the meetup's ETag, so a script that read

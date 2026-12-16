@@ -1,21 +1,32 @@
 package panel
 
 import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
+	"demo/bootstrap"
 	"demo/models"
+	"demo/policies"
 	"demo/tests"
 )
 
@@ -41,11 +52,16 @@ func TestTheAPIDescribesWhatTheNewsroomOpensToItsScripts(t *testing.T) {
 		Paths map[string]map[string]struct {
 			Responses map[string]any `json:"responses"`
 		} `json:"paths"`
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]jsontext.Value `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
 	}]()
 	if document.OpenAPI != "3.1.0" || document.Info.Title != "The Forge API" {
 		t.Errorf("the document is OpenAPI %s, titled %s", document.OpenAPI, document.Info.Title)
 	}
-	if len(document.Servers) != 1 || document.Servers[0].URL != "http://localhost/admin/{tenant}/api" {
+	if len(document.Servers) != 1 || document.Servers[0].URL != "http://example.com/admin/{tenant}/api" {
 		t.Errorf("the document's servers are %+v", document.Servers)
 	}
 	has := func(path, method string) bool {
@@ -59,6 +75,32 @@ func TestTheAPIDescribesWhatTheNewsroomOpensToItsScripts(t *testing.T) {
 	}
 	if strings.Contains(response.Body, `"fee"`) {
 		t.Error("the document names the posts' fee")
+	}
+	// What the digest reads has the types of the posts' columns. The words
+	// are counted by a function, which may read the fee.
+	row, record := document.Components.Schemas["posts.row"].Properties, document.Components.Schemas["posts.record"].Properties
+	for name, read := range map[string]struct {
+		in   map[string]jsontext.Value
+		want string
+	}{
+		"title":          {row, `{"type":"string"}`},
+		"user__name":     {row, `{"type":["null","string"]}`},
+		"comments_count": {row, `{"minimum":0,"type":"integer"}`},
+		"slug":           {record, `{"type":"string"}`},
+	} {
+		described := read.in[name].Clone()
+		if err := described.Canonicalize(); err != nil || string(described) != read.want {
+			t.Errorf("%s reads %s, not %s: %v", name, described, read.want, err)
+		}
+	}
+	if _, ok := record["word_count"]; ok {
+		t.Error("the record holds the words that a function counts")
+	}
+	for _, rest := range strings.Split(response.Body, `"$ref":"#/components/schemas/`)[1:] {
+		name, _, _ := strings.Cut(rest, `"`)
+		if _, ok := document.Components.Schemas[name]; !ok {
+			t.Errorf("the document has no schema %s", name)
+		}
 	}
 	// The venue's screen reads a meetup's programme under the meetup alone.
 	if !has("/meetups/{parent_key}/agenda-items/{key}", "get") || document.Paths["/agenda-items"] != nil {
@@ -111,7 +153,7 @@ func TestATokenNarrowedToTheCommentsReadsNoPost(t *testing.T) {
 
 	refused := api.Index("posts")
 	halogentest.AssertProblemStatus(t, refused, http.StatusForbidden)
-	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `resource_metadata="http://localhost/.well-known/oauth-protected-resource/admin/forge/api"`) {
+	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/api"`) {
 		t.Errorf("the refusal challenges with %q", challenge)
 	}
 	api.Index("comments").AssertOK()
@@ -169,4 +211,74 @@ func TestTheAPIsLimitsCountCallsAndWritesApart(t *testing.T) {
 	halogentest.AssertProblemStatus(t, writer.Request(http.MethodPost, "/openapi.json", map[string]any{}), http.StatusMethodNotAllowed)
 	halogentest.AssertProblemStatus(t, writer.Request(http.MethodPost, "/openapi.json", map[string]any{}), http.StatusTooManyRequests)
 	writer.OpenAPI().AssertOK()
+}
+
+// CountDrafts counts the drafts of the desk, up to a number. No page and no
+// menu shows it: a script alone runs it.
+type CountDrafts struct{}
+
+type CountDraftsInput struct {
+	Most int `json:"most"`
+}
+
+func (CountDrafts) Definition(d *action.Definition[struct{}, CountDraftsInput]) *action.Definition[struct{}, CountDraftsInput] {
+	return d.RateLimit(rate.PerMinute(2)).Schema(func(input *CountDraftsInput) []form.Component {
+		return []form.Component{form.NewTextInput(&input.Most).Required().MinValue(1)}
+	})
+}
+
+func (CountDrafts) Authorize(_ context.Context, user *models.User) error {
+	if user.Role != models.RoleAdmin {
+		return auth.Deny("The admins count the drafts.")
+	}
+
+	return nil
+}
+
+func (CountDrafts) Handle(ctx context.Context, _ *models.User, input CountDraftsInput) (*action.Result, error) {
+	count, err := model.Query[models.Post]().WhereEq("published", false).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return action.Success("Counted.").Data(map[string]int{"drafts": min(count, input.Most)}), nil
+}
+
+// EraseDrafts asks for the password, which no script has.
+type EraseDrafts struct{}
+
+func (EraseDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.RequiresPasswordConfirmation()
+}
+
+func (EraseDrafts) Authorize(context.Context, *models.User) error { return nil }
+
+func (EraseDrafts) Handle(context.Context, *models.User, struct{}) (*action.Result, error) {
+	return nil, errors.New("no script confirms a password")
+}
+
+// A panel without pages has no other action than its resources' and those that
+// it adds itself, which pass every check that a page's do.
+func TestAPanelWithoutUIRunsItsOwnActionForWhomItsPolicyAllows(t *testing.T) {
+	options := bootstrap.Options()
+	options.Packages = append(options.Packages, halogen.NewPanel("scripts", policies.ViewPanel).WithoutUI().
+		AccessTokens(admin.AccessTokens).
+		Actions(action.NewPanelAction(CountDrafts{}), action.NewPanelAction(EraseDrafts{})).
+		API(api.New().Action[CountDrafts]().Action[EraseDrafts]()))
+	client := tests.NewOf(t, options)
+	ctx := client.Context()
+	of := func(role models.Role) *halogentest.API {
+		return halogentest.NewAPI(t, client, "scripts", "/scripts/api", tests.Staff(t, ctx, role))
+	}
+	most := func(number int) map[string]any { return map[string]any{"input": map[string]any{"most": number}} }
+
+	admin := of(models.RoleAdmin).Scopes(ai.ScopeActions)
+	if counted := admin.Action[CountDrafts](most(1)).AssertOK().Body; counted != `{"data":{"drafts":1}}` {
+		t.Errorf("the count answers %s", counted)
+	}
+	halogentest.AssertProblem(t, admin.Action[CountDrafts](most(0)), http.StatusUnprocessableEntity, "/input/most")
+	halogentest.AssertProblemStatus(t, admin.Action[CountDrafts](most(1)), http.StatusTooManyRequests)
+	halogentest.AssertProblemStatus(t, admin.Action[EraseDrafts](map[string]any{}), http.StatusLocked)
+	halogentest.AssertProblemStatus(t, of(models.RoleEditor).Scopes(ai.ScopeActions).Action[CountDrafts](most(1)), http.StatusForbidden)
+	halogentest.AssertProblemStatus(t, of(models.RoleAdmin).Scopes(ai.ScopeRead).Action[CountDrafts](most(1)), http.StatusForbidden)
 }

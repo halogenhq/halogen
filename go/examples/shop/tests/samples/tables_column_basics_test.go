@@ -62,7 +62,7 @@ func TestACellLinksWhereItsColumnSays(t *testing.T) {
 	browser := client.ActingAs(&staff)
 
 	browser.Get("/admin/orders").AssertOK().
-		AssertProp("records.data.0.$cells.customer__name.url", "http://localhost/admin/customers/"+strconv.FormatInt(customer.ID, 10)+"/edit")
+		AssertProp("records.data.0.$cells.customer__name.url", "http://example.com/admin/customers/"+strconv.FormatInt(customer.ID, 10)+"/edit")
 	browser.Get("/admin/customers").AssertOK().
 		AssertProp("records.data.0.$cells.email.url", "mailto:"+customer.Email)
 }

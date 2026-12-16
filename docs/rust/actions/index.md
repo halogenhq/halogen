@@ -23,7 +23,7 @@ Actions let the team perform a named task, such as shipping an order, with an ac
 | A selection together | `BulkCollectionAction<R>` | Selection bar |
 | A resource without a record | `ResourceAction<R>` | List header or toolbar |
 | A page | `PageAction<P>` | Page header |
-| The signed-in user | `UserMenuAction<U>` | User menu |
+| The signed-in user | `PanelAction<U>` | User menu |
 | Unsaved input | `FormAction<M>` | Field or form section |
 
 A URL action follows a link. A client action changes browser form state. Neither has a server handler; their eventual destinations and saves enforce their own access rules.

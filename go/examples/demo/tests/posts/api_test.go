@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 
@@ -84,6 +85,9 @@ func etagOf(t *testing.T, api *halogentest.API, post models.Post) string {
 func TestTheWeeklyDigestListsThePublishedPostsBySectionWithoutTheirFees(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits")
+	}
 	admin := tests.Staff(t, ctx, models.RoleAdmin)
 	news, reviews := filedUnder(t, ctx, "Zephyr news"), filedUnder(t, ctx, "Zephyr reviews")
 	digested(t, ctx, "Zephyr 1.92 lands", news, 2_000_000)

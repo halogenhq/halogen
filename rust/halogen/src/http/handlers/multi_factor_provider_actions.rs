@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::action::MenuAction;
+use crate::action::AnyPanelAction;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::http::handlers::user_menu_actions;
 use crate::panel::AnyPanel;
@@ -22,7 +22,7 @@ pub(super) fn find<'a, U: PanelUser>(
     panel: &'a AnyPanel<U>,
     provider: &str,
     action: &str,
-) -> laravel::Result<&'a MenuAction<U>> {
+) -> laravel::Result<&'a AnyPanelAction<U>> {
     multi_factor_authentication(panel)?
         .provider_action(provider, action)
         .ok_or_else(|| laravel::abort(404))

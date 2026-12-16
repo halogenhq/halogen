@@ -2,13 +2,17 @@ use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use laravel::config::Config;
+use serde_json::{Map, Value};
 
+use super::pages::PageActionRunner;
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
+use crate::action::{ActionResult, AnyPanelAction, PanelAction};
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
 use crate::panel_id::PanelId;
+use crate::resource::exposed::ExposedAction;
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
@@ -82,6 +86,30 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Adds the action `A` to the panel, which no page and no menu shows, for the panel's API and MCP
+    /// server to run on no record: `.action::<RebuildIndex>().api(Api::new().action::<RebuildIndex>())`.
+    /// A panel [`without_ui`](Self::without_ui) has no other action than its resources'. One with pages
+    /// opens a page's header action the same way, without adding it here.
+    ///
+    /// The panel fails to boot when neither its API nor its MCP server opens `A`, and when it adds `A`
+    /// twice.
+    ///
+    /// # Panics
+    ///
+    /// When `A` takes the name of a built-in action, or its modal can't be submitted.
+    pub fn action<A: PanelAction<U>>(mut self) -> Self {
+        let action = AnyPanelAction::new::<A>();
+        if self.actions.iter().any(|known| known.name() == action.name()) {
+            self.checks.problem(format!(
+                "it adds the action `{}` twice, or two actions of that name: add each once",
+                action.name()
+            ));
+            return self;
+        }
+        self.actions.push(Arc::new(action));
+        self
+    }
+
     /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
     /// on, in the host type `S`, which `#[derive(halogen::OauthStore)]` declares over the models that
     /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
@@ -104,9 +132,54 @@ impl<U> AnyPanel<U> {
     }
 }
 
+// An action that the API or the MCP server opens outside the resources: one of a page's header, or the panel's own.
+pub(crate) enum OpenAction<'a, U> {
+    OfPage(PageActionRunner<U>),
+    OfPanel(&'a AnyPanelAction<U>),
+}
+
+impl<U: PanelUser> AnyPanel<U> {
+    // The boot found one place alone for each name that an interface opens.
+    pub(crate) fn open_action(&self, name: &str) -> Option<OpenAction<'_, U>> {
+        let of_panel = self.actions.iter().find(|action| action.name() == name);
+        match of_panel {
+            Some(action) => Some(OpenAction::OfPanel(action)),
+            None => self
+                .page_actions
+                .iter()
+                .find(|runner| (runner.names)(self).iter().any(|action| action == name))
+                .map(|runner| OpenAction::OfPage(*runner)),
+        }
+    }
+}
+
+impl<U: PanelUser> OpenAction<'_, U> {
+    // Fails for a user who may not open the page or run the action.
+    pub(crate) async fn exposed(&self, panel: &AnyPanel<U>, user: &U, name: &str) -> laravel::Result<ExposedAction> {
+        match self {
+            Self::OfPage(runner) => (runner.exposed)(panel, user, name).await,
+            Self::OfPanel(action) => action.exposed(user).await,
+        }
+    }
+
+    pub(crate) async fn run(
+        &self,
+        panel: &AnyPanel<U>,
+        user: &U,
+        name: &str,
+        input: Map<String, Value>,
+    ) -> laravel::Result<ActionResult> {
+        match self {
+            Self::OfPage(runner) => (runner.run)(panel, user, name, input).await,
+            Self::OfPanel(action) => action.run_in(panel, user, input).await,
+        }
+    }
+}
+
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems = mcp_problems(panel);
     problems.extend(api_problems(panel));
+    problems.extend(unopened_actions(panel));
     problems.extend(identity_provider_problem(panel, config));
     problems
 }
@@ -134,7 +207,7 @@ fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "it lets clients register without an authorization server: add `.oauth()` to its `Mcp`".to_owned(),
             );
         }
-        problems.extend(page_action_problems(panel, "its MCP server opens", &mcp.actions));
+        problems.extend(open_action_problems(panel, "its MCP server opens", &mcp.actions));
     }
     if has_oauth && panel.ai.oauth.is_none() {
         problems.push(
@@ -173,7 +246,7 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             ));
         }
     }
-    problems.extend(page_action_problems(panel, "its API serves", &api.actions));
+    problems.extend(open_action_problems(panel, "its API serves", &api.actions));
     if api.has_search && !panel.has_ui {
         problems.push(
             "its API searches the records with the global search, whose results lead to pages that a panel \
@@ -184,7 +257,27 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-fn page_action_problems<U: PanelUser>(panel: &AnyPanel<U>, interface: &str, names: &[&'static str]) -> Vec<String> {
+// Only a program runs the panel's own actions, so one that neither interface opens runs for nobody.
+fn unopened_actions<U: PanelUser>(panel: &AnyPanel<U>) -> impl Iterator<Item = String> {
+    let ai = &panel.ai;
+    let is_open = |name: &str| {
+        ai.mcp.as_ref().is_some_and(|mcp| mcp.actions.contains(&name))
+            || ai.api.as_ref().is_some_and(|api| api.actions.contains(&name))
+    };
+    panel
+        .actions
+        .iter()
+        .map(|action| action.name())
+        .filter(move |name| !is_open(name))
+        .map(|name| {
+            format!(
+                "it adds the action `{name}`, which neither its API nor its MCP server opens: open it with \
+                 `.action::<A>()` on its `Api` or its `Mcp`, or show it in the user menu with `MenuItem::action`"
+            )
+        })
+}
+
+fn open_action_problems<U: PanelUser>(panel: &AnyPanel<U>, interface: &str, names: &[&'static str]) -> Vec<String> {
     let mut problems = Vec::new();
     for name in names {
         let pages: Vec<&str> = panel
@@ -196,13 +289,18 @@ fn page_action_problems<U: PanelUser>(panel: &AnyPanel<U>, interface: &str, name
                 Some(page.slug())
             })
             .collect();
-        match pages.as_slice() {
-            [] => problems.push(format!(
-                "{interface} the action `{name}`, which no page of the panel runs: add it to a page's header \
-                 actions, or drop `.action::<A>()`"
+        let is_panel_s = panel.actions.iter().any(|action| action.name() == *name);
+        match (pages.as_slice(), is_panel_s) {
+            ([], false) => problems.push(format!(
+                "{interface} the action `{name}`, which no page of the panel runs and the panel doesn't add: add it \
+                 to a page's header actions, or to the panel with `Panel::action`"
             )),
-            [_] => {}
-            pages => problems.push(format!(
+            ([_], false) | ([], true) => {}
+            ([page, ..], true) => problems.push(format!(
+                "{interface} the action `{name}`, which the page `{page}` runs and the panel adds: keep it in one of \
+                 them"
+            )),
+            (pages, false) => problems.push(format!(
                 "{interface} the action `{name}`, which the pages {} all run: keep it in one page's header",
                 pages
                     .iter()

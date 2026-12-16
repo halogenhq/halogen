@@ -17,6 +17,11 @@ pub(crate) enum Wire {
     UploadToken,
     ValidationErrorResponse,
     Problem,
+    RecordPage,
+    ActionRunResult,
+    PanelActionResult,
+    AcceptedRun,
+    RunStatus,
     #[cfg(feature = "dev-mcp")]
     Resource,
 }
@@ -90,6 +95,11 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
         Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),
         Wire::Problem => "errors.schema.json#/$defs/Problem".to_owned(),
+        Wire::RecordPage => "api.schema.json#/$defs/RecordPage".to_owned(),
+        Wire::ActionRunResult => "api.schema.json#/$defs/ActionRunResult".to_owned(),
+        Wire::PanelActionResult => "api.schema.json#/$defs/PanelActionResult".to_owned(),
+        Wire::AcceptedRun => "api.schema.json#/$defs/AcceptedRun".to_owned(),
+        Wire::RunStatus => "api.schema.json#/$defs/RunStatus".to_owned(),
         #[cfg(feature = "dev-mcp")]
         Wire::Resource => "schema.schema.json#/$defs/Resource".to_owned(),
     };
@@ -231,6 +241,8 @@ mod tests {
         assert_contract(Wire::ValidationErrorResponse, "the errors", &errors);
         assert!(check(&Wire::ValidationErrorResponse, &json!({ "errors": { "status": [] } })).is_err());
         assert!(check(&Wire::OptionForm, &json!({ "heading": 3 })).is_err());
+        assert_contract(Wire::PanelActionResult, "the action's answer", &json!({ "data": null }));
+        assert!(check(&Wire::PanelActionResult, &json!({})).is_err());
         assert_contract(Wire::ActionModal, "the modal", &json!({ "heading": "Publish" }));
         assert!(check(&Wire::ActionModal, &json!({ "heading": 3 })).is_err());
     }

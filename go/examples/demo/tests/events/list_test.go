@@ -120,7 +120,7 @@ func TestTheListShowsUpcomingMeetupsByStart(t *testing.T) {
 	// upcoming ones.
 	all := viewer.Get("/admin/forge/meetups?filter[upcoming]=false&per_page=100").AssertOK()
 	halogentest.ReadList(t, all).AssertCanSeeTableRecords(sooner.ID, later.ID, past.ID)
-	if _, order := rows(all); !(slices.Index(order, "Sooner") < slices.Index(order, "Later") && slices.Index(order, "Later") < slices.Index(order, "Past")) {
+	if _, order := rows(all); slices.Index(order, "Sooner") >= slices.Index(order, "Later") || slices.Index(order, "Later") >= slices.Index(order, "Past") {
 		t.Errorf("the whole list shows %v", order)
 	}
 }

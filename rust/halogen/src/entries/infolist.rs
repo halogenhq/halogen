@@ -497,7 +497,7 @@ impl InfolistSpec {
             .collect()
     }
 
-    fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
+    pub(crate) fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
         self.components.iter().flat_map(|component| component.entries())
     }
 

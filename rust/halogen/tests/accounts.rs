@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 use std::sync::{Mutex, PoisonError};
 
-use halogen::action::UserMenuAction;
+use halogen::action::PanelAction;
 use halogen::auth::social::Provider;
 use halogen::auth::{HasSocialLogin, NewAccount, Registration};
 use halogen::events::{
@@ -188,7 +188,7 @@ impl Registration for Register {
 #[derive(Action)]
 struct LogOutOtherDevices;
 
-impl UserMenuAction<Member> for LogOutOtherDevices {
+impl PanelAction<Member> for LogOutOtherDevices {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

@@ -4,7 +4,7 @@
 //! the tokens that a panel with no MCP server gives for its API.
 //! The challenge to a script without a credential is the HTTP case `api/unauthenticated.json`.
 
-use halogen::action::{ActionDefinition, PageAction, PageActions};
+use halogen::action::{ActionDefinition, PageAction, PageActions, PanelAction};
 use halogen::ai::{Mcp, Scope};
 use halogen::api::{Api, ApiAccess};
 use halogen::events::{AuthorizationDenied, Origin};
@@ -25,7 +25,7 @@ pub mod support;
 
 use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
-use support::{EDITOR, User, boot_report};
+use support::{EDITOR, User, WRITER, boot_report};
 
 /// A book of the catalog, which no test reads from a database.
 #[model]
@@ -148,6 +148,63 @@ impl PageAction<DeskPage> for Reindex {
     }
 }
 
+/// Takes stock of one shelf, which no page shows. Only an editor runs it, twice a minute.
+#[derive(Action)]
+struct TakeStock;
+
+impl PanelAction<User> for TakeStock {
+    type Input = ReindexInput;
+
+    fn definition(definition: ActionDefinition<(), ReindexInput>) -> ActionDefinition<(), ReindexInput> {
+        definition
+            .rate_limit(Limit::per_minute(2))
+            .schema((TextInput::new(ReindexInput::shelf).required().max_length(3),))
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok((user.id == EDITOR.id).into())
+    }
+
+    async fn handle(user: &User, input: ReindexInput) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Counted.").data(json!({ "shelf": input.shelf, "by": user.id })))
+    }
+}
+
+/// Empties the catalog, behind the editor's password.
+#[derive(Action)]
+struct EmptyCatalog;
+
+impl PanelAction<User> for EmptyCatalog {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.requires_password_confirmation()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        panic!("no program gives the password");
+    }
+}
+
+/// A panel without pages whose API runs actions of its own.
+fn api_with_actions() -> Panel<User> {
+    Panel::new(any_user::<User>)
+        .without_ui()
+        .resource::<BookResource>()
+        .access_tokens::<AccessTokens>()
+        .action::<TakeStock>()
+        .action::<EmptyCatalog>()
+        .api(Api::new().action::<TakeStock>().action::<EmptyCatalog>())
+}
+
+fn api_with_actions_app() -> Application {
+    support::create(api_with_actions())
+}
+
 /// A panel without pages that serves its API alone.
 fn api_only() -> Panel<User> {
     Panel::new(any_user::<User>)
@@ -236,9 +293,64 @@ fn an_action_of_no_page_fails_to_boot() {
     let panel = api_only().api(Api::new().action::<Reindex>());
     let report = boot_report(&panel);
     assert!(
-        report.contains("its API serves the action `reindex`, which no page of the panel runs"),
+        report
+            .contains("its API serves the action `reindex`, which no page of the panel runs and the panel doesn't add"),
         "{report}"
     );
+}
+
+#[test]
+fn a_panel_s_action_that_nothing_opens_or_that_it_adds_twice_fails_to_boot() {
+    let report = boot_report(&api_only().action::<TakeStock>());
+    assert!(
+        report.contains("it adds the action `take-stock`, which neither its API nor its MCP server opens"),
+        "{report}"
+    );
+    let report = boot_report(&api_with_actions().action::<TakeStock>());
+    assert!(report.contains("it adds the action `take-stock` twice"), "{report}");
+}
+
+#[laravel::test(app = api_with_actions_app)]
+async fn a_panel_without_ui_runs_its_own_action_for_whom_its_policy_allows(app: Application) -> laravel::Result<()> {
+    let editor = app.halogen::<User>().api(&EDITOR).scopes([Scope::Actions]);
+    editor
+        .action::<TakeStock>(json!({ "input": { "shelf": "A12" } }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "data": { "shelf": "A12", "by": EDITOR.id } }));
+    editor
+        .action::<TakeStock>(json!({ "input": { "shelf": "A1234" } }))
+        .await
+        .assert_problem(422, "/input/shelf");
+    // The two runs are its limit.
+    editor
+        .action::<TakeStock>(json!({ "input": { "shelf": "A12" } }))
+        .await
+        .assert_problem_status(429);
+
+    app.halogen::<User>()
+        .api(&WRITER)
+        .scopes([Scope::Actions])
+        .action::<TakeStock>(json!({ "input": { "shelf": "A12" } }))
+        .await
+        .assert_problem_status(403);
+    app.halogen::<User>()
+        .api(&EDITOR)
+        .scopes([Scope::Read])
+        .action::<TakeStock>(json!({ "input": { "shelf": "A12" } }))
+        .await
+        .assert_problem_status(403);
+    Ok(())
+}
+
+#[laravel::test(app = api_with_actions_app)]
+async fn an_action_behind_the_password_runs_for_no_program(app: Application) {
+    app.halogen::<User>()
+        .api(&EDITOR)
+        .scopes([Scope::Actions])
+        .action::<EmptyCatalog>(json!({}))
+        .await
+        .assert_problem_status(423);
 }
 
 #[laravel::test(app = api_only_app)]
@@ -327,6 +439,30 @@ async fn the_openapi_document_is_openapi_3_1_of_what_the_api_opens(app: Applicat
         books["get"]["responses"]["401"],
         json!({ "$ref": "#/components/responses/Problem" })
     );
+    let schemas = &document["components"]["schemas"];
+    assert_eq!(
+        books["get"]["responses"]["200"]["content"]["application/json"]["schema"],
+        json!({ "allOf": [
+            { "$ref": "#/components/schemas/RecordPage" },
+            { "properties": { "data": { "items": { "$ref": "#/components/schemas/books.row" } } } },
+        ] })
+    );
+    assert_eq!(schemas["books.row"]["properties"]["title"], json!({ "type": "string" }));
+    assert!(
+        schemas["books.row"]["properties"]["isbn"].is_null(),
+        "the list shows no ISBN"
+    );
+    assert_eq!(
+        schemas["books.record"]["properties"]["isbn"],
+        json!({ "type": "string" }),
+        "the View page shows the form's fields"
+    );
+    for reference in references(&document) {
+        assert!(
+            document.pointer(&reference[1..]).is_some(),
+            "`{reference}` leads nowhere"
+        );
+    }
 }
 
 #[laravel::test(app = api_only_app)]
@@ -426,4 +562,19 @@ async fn a_credential_without_the_actions_scope_is_refused_as_a_denial_of_the_ap
         matches!(&event.origin, Origin::Api { client, .. } if client == "API client")
             && event.path == "/admin/api/actions/reindex"
     });
+}
+
+// Every `$ref` of the document.
+fn references(document: &Value) -> Vec<&str> {
+    match document {
+        Value::Object(members) => members
+            .iter()
+            .flat_map(|(key, value)| match value {
+                Value::String(reference) if key == "$ref" => vec![reference.as_str()],
+                _ => references(value),
+            })
+            .collect(),
+        Value::Array(items) => items.iter().flat_map(references).collect(),
+        _ => Vec::new(),
+    }
 }

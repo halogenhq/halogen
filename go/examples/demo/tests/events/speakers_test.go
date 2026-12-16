@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -138,7 +139,11 @@ func TestTheListOfSpeakersIsValidatedBesideItsItems(t *testing.T) {
 	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup(long))); !slices.Equal(got, []string{"speakers"}) {
 		t.Errorf("500 speakers fail %v", got)
 	}
-	organiser.PostJSON("/admin/forge/meetups", meetup(append(long, speaker("Minh")))).AssertStatus(http.StatusRequestEntityTooLarge).AssertSee("processes at most 500 items")
+	crowded, create := meetup(append(long, speaker("Minh"))), "/admin/forge/meetups/create"
+	organiser.WithPrecognition().PostJSON("/admin/forge/meetups", crowded).AssertStatus(http.StatusRequestEntityTooLarge).AssertSee("processes at most 500 items")
+	// A save goes back to its form with the error, as any write that fails for the user does.
+	organiser.WithoutRedirects().From(create).PostJSON("/admin/forge/meetups", crowded).AssertRedirect(create)
+	halogentest.AssertNotified(t, organiser.Get(create).AssertOK(), schema.StatusDanger, "The `speakers` field processes at most 500 items.")
 	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup([]any{"Linh"}))); !slices.Equal(got, []string{"speakers.0"}) {
 		t.Errorf("a speaker that isn't an object fails %v", got)
 	}

@@ -1,0 +1,54 @@
+{
+    "description": "The keys of `RecordPage` that a page carries when the request asks for them.",
+    "ref": "api.schema.json#/$defs/RecordPage",
+    "document": {
+        "current_page": 1,
+        "current_page_url": "https://forge.example.com/admin/api/posts?page=1",
+        "data": [
+            {
+                "id": 7,
+                "title": "Phở at dawn"
+            }
+        ],
+        "first_page_url": "https://forge.example.com/admin/api/posts?page=1",
+        "from": 1,
+        "next_page_url": null,
+        "path": "https://forge.example.com/admin/api/posts",
+        "per_page": 25,
+        "prev_page_url": null,
+        "to": 1
+    },
+    "cases": [
+        {
+            "field": "groups",
+            "state": "absent"
+        },
+        {
+            "field": "groups",
+            "state": "value",
+            "value": [
+                {
+                    "count": 1,
+                    "key": "published",
+                    "start": 0,
+                    "title": "Published"
+                }
+            ]
+        },
+        {
+            "field": "summaries",
+            "state": "absent"
+        },
+        {
+            "field": "summaries",
+            "state": "value",
+            "value": {
+                "all": {
+                    "views": {
+                        "sum": 1250
+                    }
+                }
+            }
+        }
+    ]
+}

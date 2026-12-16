@@ -83,7 +83,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `NavigationItem::make(..)->parentItem(..)`, `->activeIcon(..)` | `navigation.NewItem(..).ParentItem(Products())`, under the item of a resource or a page that the panel registers; `.ActiveIcon(schema.IconShoppingBag)` |
 | `->navigation(fn (NavigationBuilder $b) => ..)` | `.NavigationFunc(func(user *models.User) *navigation.Builder { .. })` |
 | `->topNavigation()`, `->topbar(false)`, `->navigation(false)` | `.TopNavigation()`, `.WithoutTopbar()`, `.WithoutNavigation()` |
-| `->userMenuItems([...])` | `.UserMenuItems(..)`, with `navigation.NewMenuItem` links and typed actions of `action.NewUserMenuAction` |
+| `->userMenuItems([...])` | `.UserMenuItems(..)`, with `navigation.NewMenuItem` links and typed actions of `action.NewPanelAction` |
 | `->sidebarCollapsibleOnDesktop()`, `->sidebarWidth(..)` | `.Sidebar(halogen.NewSidebar()..)`, with `Width`, `FullyCollapsible` and `WithoutCollapsing` |
 | `->maxContentWidth(..)` | `.MaxContentWidth(..)` on the panel, a resource or a page |
 | `->unsavedChangesAlerts()` | `.UnsavedChangesAlerts()` |

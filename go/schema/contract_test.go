@@ -227,6 +227,8 @@ func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 		"BuiltinComponent":                                roundTrip[schema.BuiltinComponent],
 		"BuiltinColumn":                                   roundTrip[schema.BuiltinColumn],
 		"HostPageProps":                                   roundTrip[schema.HostPageProps],
+		"RecordPage":                                      roundTrip[schema.RecordPage],
+		"RunStatus":                                       roundTrip[schema.RunStatus],
 		"SavedViewWrite":                                  roundTrip[schema.SavedViewWrite],
 		"DiscussionMessageWrite":                          roundTrip[schema.DiscussionMessageWrite],
 	}[name]

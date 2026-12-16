@@ -195,8 +195,8 @@ func (lockMagazine) Handle(context.Context, *editor, struct{}) (*action.Result, 
 func TestTheTenantMenuRefusesALinkToNowhereAndAnActionTwice(t *testing.T) {
 	refuses(t, magazines().TenantMenuItems(
 		navigation.NewMenuItem("Style guide"),
-		navigation.NewActionMenuItem(action.NewUserMenuAction(lockMagazine{})),
-		navigation.NewActionMenuItem(action.NewUserMenuAction(lockMagazine{})),
+		navigation.NewActionMenuItem(action.NewPanelAction(lockMagazine{})),
+		navigation.NewActionMenuItem(action.NewPanelAction(lockMagazine{})),
 	),
 		"the admin panel's tenant menu: the Style guide user menu item leads nowhere",
 		"the admin panel's tenant menu has the action lock-magazine twice",

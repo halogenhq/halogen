@@ -14,6 +14,9 @@ import (
 type Entry struct {
 	// Name is the entry's key in the record.
 	Name string
+	// Type is the Go type of its state, or nil for one that a function
+	// computes and for a relationship's records themselves.
+	Type reflect.Type
 	// HiddenOn is the pages that leave it out, its layouts' among them.
 	HiddenOn []schema.Operation
 	// Lazy is the key of the lazy section that holds it, or "" outside one.

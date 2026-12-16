@@ -189,7 +189,7 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 	)
 	admin := halogen.NewPanel("admin", team).Renderer(renderer).LoginField("username").Timebox(time.Millisecond).
 		PasswordReset().PasswordConfirmation(15 * time.Minute).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(logOutOtherDevices{}))).
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(logOutOtherDevices{}))).
 		Registration(registration).SocialLogin(accounts.NewProvider(social.GitHub))
 	for _, change := range change {
 		change(admin)
