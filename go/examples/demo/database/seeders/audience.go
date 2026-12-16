@@ -249,16 +249,16 @@ func sections(subject string) []models.IssueSection {
 		{Type: models.IssueSectionStory, Data: models.StoryBlock{
 			Title:   subject + ": the full story",
 			Summary: "The week's lead story, from the magazine.",
-			URL:     "https://theforge.example/posts",
+			URL:     "https://example.com/posts",
 		}},
 		{Type: models.IssueSectionStory, Data: models.StoryBlock{
 			Title:   "From the community",
 			Summary: "What readers built, asked and shared.",
-			URL:     "https://theforge.example/community",
+			URL:     "https://example.com/community",
 		}},
 		{Type: models.IssueSectionSponsor, Data: models.SponsorBlock{
 			Name:  "Anvil Cloud",
-			URL:   "https://anvil.example",
+			URL:   "https://example.com/anvil-cloud",
 			Blurb: "Hosting for teams who ship on Fridays.",
 		}},
 	}

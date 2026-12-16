@@ -54,7 +54,8 @@ pub(crate) async fn badges<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
-    if panel.navigation.shell.without_navigation {
+    // The error page of a tenant that the user can't open asks for them too.
+    if panel.navigation.shell.without_navigation || panel.is_outside_tenant() {
         return Ok(badges);
     }
     if let Some(build) = &panel.navigation.builder {

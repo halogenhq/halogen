@@ -58,7 +58,7 @@ func headerActionUploadField(r *web.Request, p *panel, items []bind.ActionItem, 
 	if !ok {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	if err := (&resourcePages{panel: p}).offers(r, action, nil); err != nil {
+	if err := (&resourcePages{panel: p}).shows(r, action, nil); err != nil {
 		return bind.Input{}, err
 	}
 

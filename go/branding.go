@@ -497,10 +497,10 @@ func (l *panelLook) appearance(r *web.Request) (schema.ThemeMode, bool) {
 }
 
 func (l *panelLook) sidebarSchema(r *web.Request) schema.Sidebar {
-	if l.sidebar == nil {
-		return schema.Sidebar{}
+	var sidebar schema.Sidebar
+	if l.sidebar != nil {
+		sidebar = l.sidebar.schema
 	}
-	sidebar := l.sidebar.schema
 	// The browser writes the cookie, false once the user collapses the
 	// sidebar.
 	if cookie, err := r.Cookie(sidebarCookie); err == nil && cookie.Value == "false" && sidebar.Collapsible != schema.SidebarCollapsibleNone {

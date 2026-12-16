@@ -2,6 +2,7 @@ import { createPopoverController, type PopoverController } from '@ui-sdk/react/p
 import { renderElement } from '@ui-sdk/react/primitive';
 import { createTooltipController, type TooltipController } from '@ui-sdk/react/tooltip';
 import { createContext, use, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -19,18 +20,18 @@ export function SharedTips({ children }: { children: ReactNode }) {
         tip: createTooltipController<ReactNode>(),
         reason: createPopoverController<string>(),
     }));
+    const [text, setText] = useState<ReactNode>();
     return (
         <SharedTipsContext value={controllers}>
             {children}
-            <Tooltip controller={controllers.tip} type="description">
-                <TooltipContent
-                    render={(props, state) => (
-                        <div {...props}>
-                            {state.payload as ReactNode}
-                            {props.children}
-                        </div>
-                    )}
-                />
+            <Tooltip
+                controller={controllers.tip}
+                type="description"
+                // UI SDK places the tooltip by its size as it opens: a text that rendered later would grow it over its
+                // trigger, whose click it would take.
+                onPayloadChange={(payload) => flushSync(() => setText(payload as ReactNode))}
+            >
+                <TooltipContent>{text}</TooltipContent>
             </Tooltip>
             <Popover controller={controllers.reason} openOnHover delay={REASON_DELAY}>
                 <ReasonContent>{(state) => state.payload as string}</ReasonContent>

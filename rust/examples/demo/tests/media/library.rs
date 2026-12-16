@@ -14,6 +14,7 @@ use halogen::{RecordAbility, Status};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::{event, task};
+use serde_json::{Value, json};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
 use crate::support::{draft, forge, staff};
@@ -134,6 +135,42 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
         .await
         .assert_invalid(&["name"]);
     local.assert_contents("posts/saigon-stage.jpg", STAGE).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_activity_page_lists_a_rename_with_no_link_since_an_image_has_no_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
+    app.halogen()
+        .tenant(&forge)
+        .update::<MediaResource>(
+            "hanoi-room.jpg",
+            FormData::new()
+                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
+                .version(version),
+        )
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let log = app
+        .get("/admin/forge/activity?filter%5Bresource%5D%5B%5D=media")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    log.equals("records.data.0.record_key", "hanoi-meetup-room.jpg");
+    let entry = log
+        .prop("records.data.0.id")
+        .and_then(Value::as_str)
+        .expect("the entry's id");
+    log.equals(&format!("recordUrls.{entry}"), json!(null));
     Ok(())
 }
 

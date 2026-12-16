@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/stores"
@@ -57,6 +58,11 @@ func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 	editor.From(edit).WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg", "version": version}).
 		AssertRedirect("/admin/forge/media/hanoi-meetup-hall.jpg/edit")
 	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-meetup-hall.jpg")
+	// An image has no page of its own, so its entry has no link.
+	log := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/activity?filter[resource][]=media").AssertOK().AssertProp("records.data.0.record_key", "hanoi-meetup-hall.jpg")
+	if url, listed := log.Prop[schema.RecordURLs]("recordUrls")[log.Prop[string]("records.data.0.id")]; !listed || url != nil {
+		t.Errorf("the entry links to %v", url)
+	}
 	editor.From("/admin/forge/media/hanoi-meetup-hall.jpg/edit").PatchJSON("/admin/forge/media/hanoi-meetup-hall.jpg", map[string]any{"name": "hanoi-meetup-crowd.jpg", "version": version}).
 		AssertUnprocessable().AssertInvalid("name")
 }

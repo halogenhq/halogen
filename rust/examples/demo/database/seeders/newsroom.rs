@@ -635,7 +635,7 @@ async fn post(
         featured: published && index.is_multiple_of(12),
         reading_time: 4 + (index as i32 * 7) % 15,
         fee: (writer.role == Role::Contributor).then_some(1_500_000 + (index as i64 % 3) * 500_000),
-        canonical_url: syndicated.then(|| format!("https://blog.example.org/{}", title.slug())),
+        canonical_url: syndicated.then(|| format!("https://example.org/{}", title.slug())),
         title,
         created_at,
     })
