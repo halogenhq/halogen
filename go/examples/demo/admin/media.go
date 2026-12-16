@@ -2,6 +2,7 @@ package admin
 
 import (
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -28,6 +29,10 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).
 		RecordTitleAttribute(func(f *stores.MediaFile) *string { return &f.Name }).
+		// The newsletter's layout script, on an editor's personal access
+		// token, asks for each image that it places by name, since an editor
+		// may have renamed or deleted it.
+		API(func(*stores.MediaFile) *api.Access { return api.NewReadAccess() }).
 		Policy(policies.Media()).
 		WithoutCreatePage().
 		WithoutViewPage().
