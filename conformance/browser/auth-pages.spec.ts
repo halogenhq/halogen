@@ -29,7 +29,8 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
         `https?://[^\\s"'\\\\]+/admin/reset-password/[^\\s"'\\\\]+${encodeURIComponent(email)}`,
         'g',
     );
-    const verifyLinks = /https?:\/\/[^\s"'\\]+\/verify-email\/\d+\/[^\s"'\\]+/g;
+    // The application's route, at the path that each edition's guide gives it.
+    const verifyLinks = /https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'\\]+/g;
 
     // An admin invites the staff member, whose email isn't verified, and who sets their password themselves.
     const admin = await browser.newPage();

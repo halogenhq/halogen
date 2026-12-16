@@ -74,7 +74,8 @@ test('a new freelance writer signs up, verifies their address and waits for an e
     // The portal answers a writer of no title with a 403, whose page says that they wait for an editor.
     errors.allow(/status of 403/);
     const email = `freelance-${run}@example.com`;
-    const verifyLinks = /https?:\/\/[^\s"'\\]+\/verify-email\/\d+\/[^\s"'\\]+/g;
+    // The application's route, at the path that each edition's guide gives it.
+    const verifyLinks = /https?:\/\/[^\s"'\\]+\/(?:verify-email|email\/verify)\/\d+\/[^\s"'\\]+/g;
 
     await page.goto('/login');
     await page.getByRole('link', { name: 'Sign up to write for us' }).click();
