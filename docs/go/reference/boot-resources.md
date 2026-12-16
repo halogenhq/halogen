@@ -176,6 +176,18 @@ Add a relationship select to the resource's form with the same column and the sa
 halogen: the admin panel's products resource's change-category action's category_id select: the panel has no resource of Category, whose policy and scope bound the records it chooses: register one
 ```
 
+A modal asks the resource's form for the options that the server finds, with `OptionsFunc` or `SearchResultsFunc`. So the form needs a select at the same path, over the same parents:
+
+```text
+halogen: the admin panel's customers resource: its form has no select of the same path and parents as the move action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options
+```
+
+A relation manager's action asks the manager's own form, and the message names the manager. An action of a page or of the user menu has no form to ask, so it lists its choices with `Options`:
+
+```text
+the move-store action can't show the select city, whose options the server finds: a page has no form that answers for it: list the choices with Options
+```
+
 ### A relationship select over a column no relation holds
 
 ```text
