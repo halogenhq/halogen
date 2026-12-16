@@ -1,6 +1,8 @@
 package posts
 
 import (
+	"fmt"
+	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -102,6 +104,60 @@ func TestASavedCardKeepsItsPreviewOnceItsMeetupStartsIsCalledOffOrIsDeleted(t *t
 
 	author.PostJSON(block+"/preview", map[string]any{"meetup_id": "soon"}).AssertUnprocessable()
 	author.PostJSON("/admin/forge/posts/fields/content/blocks/poll/preview", map[string]any{}).AssertNotFound()
+}
+
+func TestTheWebsitesPreviewShowsThePostAsItsEditorDoes(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	author := tests.As(t, client, models.RoleAuthor)
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	meetup := models.Meetup{Title: "Rust Hanoi", StartsAt: time.Now().Add(7 * 24 * time.Hour)}
+	if err := model.Create(ctx, &meetup); err != nil {
+		t.Fatal(err)
+	}
+	card := fmt.Sprintf(`<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:%d}"></div>`, meetup.ID)
+	mention := fmt.Sprintf(`<span data-type="mention" data-id="%d" data-label="%s" data-mention-suggestion-char="@">@%[2]s</span>`, editor.ID, editor.Name)
+	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{
+		"title":   "Rust Hanoi returns",
+		"content": "<h2>See you there</h2>" + card + "<p>" + mention + ", can you check the date?</p>",
+	}).AssertFound()
+	post := titled(t, ctx, "Rust Hanoi returns")
+
+	// What the editor shows: the stored content, with the card as the server
+	// previews it.
+	preview := author.PostJSON(block, map[string]any{"meetup_id": meetup.ID}).AssertOK().JSON[schema.RichEditorBlockPreview]().Preview
+	if !strings.Contains(*post.Content, card) {
+		t.Fatalf("the post stores %s", *post.Content)
+	}
+	shown := strings.Replace(*post.Content, card, preview, 1)
+
+	link := author.Get("/admin/forge/posts/" + strconv.FormatInt(post.ID, 10) + "/edit").AssertOK().Prop[string]("actionStates.preview.url")
+	if !strings.Contains(link, "signature=") || !strings.Contains(link, "expires=") {
+		t.Fatalf("Preview opens %s", link)
+	}
+	guest := client.NewBrowser()
+	guest.Get(link).AssertOK().AssertSee(shown).AssertSee("<h1>Rust Hanoi returns</h1>")
+	guest.Get(strings.Replace(link, "signature=", "signature=x", 1)).AssertForbidden()
+}
+
+func TestTheWebsitesPreviewShowsAPostsPrivateImagesBySignedURLs(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := client.Find[models.Post](5)
+	content := `<p>The room:</p><img data-id="posts/hanoi-meetup-room.jpg" alt="The room">`
+	if err := model.Update(ctx, &post, map[string]any{"content": content}); err != nil {
+		t.Fatal(err)
+	}
+
+	link := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/5").AssertOK().Prop[string]("actionStates.preview.url")
+	guest := client.NewBrowser()
+	page := guest.Get(link).AssertOK().Body
+	_, source, _ := strings.Cut(page, `alt="The room" src="`)
+	source, _, _ = strings.Cut(source, `"`)
+	if !strings.Contains(source, "signature=") {
+		t.Fatalf("the website shows the private image as %s", page)
+	}
+	guest.Get(html.UnescapeString(source)).AssertOK()
 }
 
 func TestAMentionFindsTheStaffThatTheWriterMaySee(t *testing.T) {

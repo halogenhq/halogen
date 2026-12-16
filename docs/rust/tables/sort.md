@@ -46,7 +46,7 @@ In descending order, `waiting_first` puts null shipment times first, then sorts 
 OrderResource's `waiting_first` sort orders nothing: give `Sort::named("waiting_first", ..)` its order with `query_with`
 ```
 
-For a computed column backed by stored values, use `sortable_by` to name those columns instead.
+For a computed column backed by stored values, use `sortable_by` to name those columns instead. It says that the column shows those values, as a full name shows a first and a last name, so the column sorts for every user who sees it, even one from whom a column that it names is withheld by `visible_for`. Its order then tells that user something of the hidden values: name only what the column's viewers may know.
 
 ## Put empty values first
 
