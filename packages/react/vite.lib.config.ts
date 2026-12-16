@@ -11,7 +11,7 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 export default defineConfig({
     publicDir: false,
     // React's plugin only adds Fast Refresh, and would strip the declarations too.
-    plugins: [dts()],
+    plugins: [dts({ cwd: import.meta.dirname })],
     // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
     oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     resolve: {

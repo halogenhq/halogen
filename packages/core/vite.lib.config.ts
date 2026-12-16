@@ -18,7 +18,7 @@ const external = [pkg.name, ...Object.keys(pkg.peerDependencies), ...Object.keys
 
 export default defineConfig({
     publicDir: false,
-    plugins: [dts()],
+    plugins: [dts({ cwd: import.meta.dirname })],
     // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
     oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     build: {
