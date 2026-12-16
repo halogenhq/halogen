@@ -139,14 +139,26 @@ type SheetColumn struct {
 // Sheet is the columns that an export may write for a user, in order.
 type Sheet []SheetColumn
 
-// NewSheet returns the columns of a table that the user sees, as columns
-// holds them, but its image columns, which have no text, with the export's
-// own columns, each changing the table's column of its name or added after
-// them, but those of the withheld columns. Selected says whether the dialog
-// starts with the columns checked: a column that the table hides until the
-// user shows it starts unchecked either way. The labels read in the locale
-// of ctx.
-func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, selected bool, withheld []string) Sheet {
+// Labels returns the headers that a catalog or the export gives its own
+// columns, in the locale of ctx, "" for a column that keeps the table's.
+func (e *Exporter) Labels(ctx context.Context) []string {
+	labels := make([]string, len(e.Columns))
+	for i, column := range e.Columns {
+		labels[i] = column.Label.Message(ctx)
+	}
+
+	return labels
+}
+
+// Sheet returns the columns of a table that the user sees, as columns holds
+// them, but its image columns, which have no text, with the export's own
+// columns, each changing the table's column of its name or added after them,
+// but those of the withheld columns. The dialog starts with the columns
+// checked unless the export is Unselected, but for a column that the table
+// hides until the user shows it. Labels are the export's own, as Labels
+// returns them.
+func (e *Exporter) Sheet(columns []schema.Column, labels, withheld []string) Sheet {
+	selected := !e.Unselected
 	var sheet Sheet
 	for _, column := range columns {
 		var builtin schema.BuiltinColumn
@@ -174,8 +186,8 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 		}
 		sheet = append(sheet, shown)
 	}
-	for i := range own {
-		column := &own[i]
+	for i := range e.Columns {
+		column := &e.Columns[i]
 		at := slices.IndexFunc(sheet, func(shown SheetColumn) bool { return shown.Name == column.Name })
 		if at < 0 {
 			if slices.Contains(withheld, column.Name) {
@@ -184,8 +196,8 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 			sheet = append(sheet, SheetColumn{Name: column.Name, Label: Field{Column: column.Name}.Label(), Selected: selected})
 			at = len(sheet) - 1
 		}
-		if label := column.Label.Message(ctx); label != "" {
-			sheet[at].Label = label
+		if labels[i] != "" {
+			sheet[at].Label = labels[i]
 		}
 		sheet[at].Protected, sheet[at].own = !column.Unprotected, column
 	}

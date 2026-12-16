@@ -132,14 +132,18 @@ func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
 	return errors.Join(problems...)
 }
 
+func (t *SourceTable[R, U]) tableFor(ctx context.Context) (*userTable, error) {
+	return userTables(ctx, tableView{viewerOf[U](ctx), &t.list})
+}
+
 func (t *SourceTable[R, U]) declared(ctx context.Context, labels Labels) (schema.Resource, error) {
-	list, hidden, err := t.list.For(ctx)
+	seen, err := t.tableFor(ctx)
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	table, err := bind.AdjustTable(ctx, list.Adjustments, list.Schema)
+	table, err := bind.AdjustTable(ctx, seen.list.Adjustments, seen.list.Schema)
 	labels = labels.In(ctx)
-	return schema.Resource{Slug: labels.Slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: list.Withhold(table, hidden)}, err
+	return schema.Resource{Slug: labels.Slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: seen.withheld.Table(table)}, err
 }
 
 // Query reads the list state from the request.
@@ -179,16 +183,17 @@ func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.Ta
 }
 
 func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name string) (recordList, error) {
-	list, hidden, err := t.list.For(r)
+	seen, err := t.tableFor(r)
 	if err != nil {
 		return recordList{}, err
 	}
-	asked := t.query(list, hidden, query)
+	list := seen.list
+	asked := t.query(list, seen.hidden, query)
 	read, err := t.source.Records(r, asked, auth.User[U](r))
 	if err != nil {
 		return recordList{}, err
 	}
-	columns := indexColumns(t.key, "", list.Withhold(list.Schema, hidden))
+	columns := indexColumns(t.key, "", seen.settings)
 	rows := make([]schema.ResourceRecord, len(read.Rows))
 	listed := recordList{Rows: make([]any, len(rows)), FilterIndicators: map[string][]schema.FilterIndicator{}}
 	for i := range read.Rows {

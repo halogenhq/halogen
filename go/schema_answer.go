@@ -1,0 +1,503 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"slices"
+	"sync"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/schema"
+)
+
+// A viewer is whom a table or a schema answers: all that Halogen puts on a context for the functions that shape one. A
+// request has one, and a job that delivers to several users one for each.
+type viewer struct {
+	user, panel                          any
+	guest                                bool
+	tenant, locale, formatting, timezone string
+	defaults                             bind.FormDefaults
+}
+
+func viewerOf[U any](ctx context.Context) viewer {
+	v := viewer{
+		panel:      ctx.Value(panelKey{}),
+		guest:      accountflows.IsGuest(ctx),
+		locale:     i18n.Locale(ctx),
+		formatting: i18n.FormattingLocale(ctx),
+		timezone:   i18n.Timezone(ctx).String(),
+		defaults:   bind.FormDefaultsOf(ctx),
+	}
+	if auth.ID(ctx) != "" {
+		v.user = auth.User[U](ctx)
+	}
+	if tenant, ok := tenantOf(ctx); ok {
+		v.tenant = fmt.Sprint(tenant.Model, "/", tenant.Segment, "/", tenant.Key)
+	}
+
+	return v
+}
+
+type tableView struct {
+	viewer
+	table *bind.Table
+}
+
+// A userTable is a table as its viewer sees it, which every read of its records shares.
+type userTable struct {
+	// Without the columns that VisibleFor withholds from the viewer.
+	list     *bind.Table
+	hidden   []string
+	withheld bind.Withheld
+	readOnly bool
+	// The schema as the table was bound, without what the viewer doesn't see. Its words are no request's.
+	settings schema.Table
+}
+
+// The abilities of a table's columns, asked once per request.
+var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*userTable, error) {
+	list, hidden, err := view.table.For(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
+	seen.settings = seen.withheld.Table(view.table.Schema)
+	if view.guest {
+		seen.settings = accountflows.GuestSchema(schema.Resource{Table: seen.settings}).Table
+		return seen, nil
+	}
+	if view.table.ReadOnlyFor != nil {
+		if seen.readOnly, err = view.table.ReadOnlyFor(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if seen.readOnly {
+		seen.settings = readOnlyTable(seen.settings)
+	}
+
+	return seen, nil
+})
+
+// Sorted returns query without the levels of the columns that the viewer doesn't see.
+func (t *userTable) sorted(query schema.TableQuery) schema.TableQuery {
+	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(t.hidden, level.Name) })
+
+	return query
+}
+
+// A declaration is a resource's schema as its boot bound it, with the functions that each request answers.
+type declaration struct {
+	schema                        *schema.Resource
+	labels                        Labels
+	recordActions, toolbarActions []bind.ActionItem
+	tableAdjustments              []bind.TableAdjustment
+	adjustments                   []bind.Adjustment
+	inputs                        []bind.Input
+	export                        *bind.Exporter
+	imports                       *bind.Importer
+}
+
+// Revision is the hash of everything that the boot decides of the schema. A
+// request's answer goes over it, so it is built of an answer that changes
+// nothing and leaves nothing out.
+func (d declaration) revision() (string, error) {
+	neutral := schemaAnswer{
+		Slug: d.schema.Slug, ModelLabel: d.labels.ModelLabel, PluralModelLabel: d.labels.PluralModelLabel, NavigationLabel: d.labels.NavigationLabel,
+		RecordActions: neutralActions(d.recordActions), ToolbarActions: neutralActions(d.toolbarActions),
+	}
+	if d.export != nil {
+		neutral.ExportLabels = make([]string, len(d.export.Columns))
+	}
+	if d.imports != nil {
+		neutral.ImportLabels = make([]string, len(d.imports.Columns))
+	}
+	declared, err := d.build(&neutral)
+	if err != nil {
+		return "", err
+	}
+	// Another version of Halogen may draw another schema from the same declaration.
+	encoded, err := json.Marshal(struct {
+		Version string
+		Schema  schema.Resource
+	}{ownVersion(), declared}, json.Deterministic(true))
+
+	return bundle.ContentHash(encoded), err
+}
+
+var ownVersion = sync.OnceValue(func() string { return optional.Value(moduleVersion(builtModules(), declaration{})) })
+
+func neutralActions(items []bind.ActionItem) []actionAnswer {
+	answers := make([]actionAnswer, len(items))
+	for i, item := range items {
+		switch {
+		case item.Action != nil:
+			answers[i] = neutralAction(item.Action)
+		case item.Group != nil:
+			answers[i].Items = neutralActions(item.Group.Items)
+		}
+	}
+
+	return answers
+}
+
+func neutralAction(action *bind.Action) actionAnswer {
+	var answer actionAnswer
+	for _, footer := range action.Footers {
+		answer.Footers = append(answer.Footers, neutralAction(footer))
+	}
+
+	return answer
+}
+
+// A schemaAnswer is all that a request decides of a resource's schema: what its user may see of it, in the request's
+// words. The schema is built from the declaration and the answer alone, with neither the request nor the user, so the
+// browser keeps it under a hash of the two: two schemas that differ never share a key. What can't be named, such as a
+// plugin's columns, is here as it is shown.
+type schemaAnswer struct {
+	Slug             string              `json:"slug"`
+	Breadcrumbs      []schema.Breadcrumb `json:"breadcrumbs,omitempty"`
+	Locale           string              `json:"locale"`
+	ModelLabel       string              `json:"modelLabel"`
+	PluralModelLabel string              `json:"pluralModelLabel"`
+	NavigationLabel  string              `json:"navigationLabel"`
+	Guest            bool                `json:"guest,omitzero"`
+	ReadOnly         bool                `json:"readOnly,omitzero"`
+	// Whether the policy's Reorder denies the order to the user.
+	Unordered      bool               `json:"unordered,omitzero"`
+	Withheld       bind.Withheld      `json:"withheld"`
+	Table          bind.AdjustedTable `json:"table,omitempty"`
+	RecordActions  []actionAnswer     `json:"recordActions,omitempty"`
+	ToolbarActions []actionAnswer     `json:"toolbarActions,omitempty"`
+	Added          shownAdditions     `json:"added"`
+	ExportLabels   []string           `json:"exportLabels,omitempty"`
+	ImportLabels   []string           `json:"importLabels,omitempty"`
+	Form           formAnswer         `json:"form"`
+
+	declaration declaration
+	revision    string
+	built       func() (schema.Resource, error)
+}
+
+// What a plugin adds to the resources of its panel, as the request shows it.
+type shownAdditions struct {
+	RecordActions  []schema.ActionItem `json:"recordActions,omitempty"`
+	ToolbarActions []schema.ActionItem `json:"toolbarActions,omitempty"`
+	Columns        []schema.Column     `json:"columns,omitempty"`
+}
+
+type accessView struct {
+	viewer
+	resource anyResource
+}
+
+// What the fields' VisibleFor and EditableFor leave the viewer, asked once per request.
+var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (bind.Access, error) {
+	return bind.ResolveAccess(ctx, view.resource.formInputs())
+})
+
+type schemaView struct {
+	viewer
+	resource answering
+}
+
+type answering interface {
+	declaration() declaration
+	schemaRevision() string
+	tableFor(ctx context.Context) (*userTable, error)
+	fieldAccess(ctx context.Context) (bind.Access, error)
+	optionForms(ctx context.Context) (map[string]optionForm, error)
+	additions(ctx context.Context) (shownAdditions, error)
+	isUnordered(ctx context.Context) (bool, error)
+}
+
+var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (*schemaAnswer, error) {
+	table, err := view.resource.tableFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d := view.resource.declaration()
+	labels := d.labels.In(ctx)
+	answer := &schemaAnswer{
+		Slug: d.schema.Slug, Breadcrumbs: d.schema.Breadcrumbs, Locale: view.locale,
+		ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel,
+		Guest: view.guest, ReadOnly: table.readOnly, Withheld: table.withheld,
+		declaration: d, revision: view.resource.schemaRevision(),
+	}
+	answer.built = sync.OnceValues(func() (schema.Resource, error) { return d.build(answer) })
+	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
+		return nil, err
+	}
+	if answer.Added, err = view.resource.additions(ctx); err != nil {
+		return nil, err
+	}
+	if view.guest {
+		answer.Added.RecordActions, answer.Added.ToolbarActions = nil, nil
+		return answer, nil
+	}
+	if answer.RecordActions, err = answerActions(ctx, d.recordActions); err != nil {
+		return nil, err
+	}
+	if answer.ToolbarActions, err = answerActions(ctx, d.toolbarActions); err != nil {
+		return nil, err
+	}
+	if answer.Unordered, err = view.resource.isUnordered(ctx); err != nil {
+		return nil, err
+	}
+	if d.export != nil {
+		answer.ExportLabels = d.export.Labels(ctx)
+	}
+	if d.imports != nil {
+		answer.ImportLabels = d.imports.Labels(ctx)
+	}
+	answer.Form, err = answerForm(ctx, view.resource)
+
+	return answer, err
+})
+
+func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
+	declared := *d.schema
+	declared.Slug, declared.Breadcrumbs = answer.Slug, answer.Breadcrumbs
+	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = answer.ModelLabel, answer.PluralModelLabel, answer.NavigationLabel
+	table := declared.Table
+	var err error
+	if !answer.Guest {
+		if table.RecordActions, err = shownActions(d.recordActions, answer.RecordActions); err != nil {
+			return schema.Resource{}, err
+		}
+		if table.ToolbarActions, err = shownActions(d.toolbarActions, answer.ToolbarActions); err != nil {
+			return schema.Resource{}, err
+		}
+		table.RecordActions = append(table.RecordActions, answer.Added.RecordActions...)
+		table.ToolbarActions = append(table.ToolbarActions, answer.Added.ToolbarActions...)
+	}
+	table.Columns = slices.Concat(table.Columns, answer.Added.Columns)
+	if table, err = answer.Table.Table(table); err != nil {
+		return schema.Resource{}, err
+	}
+	declared.Table = answer.Withheld.Table(table)
+	if answer.Guest {
+		return accountflows.GuestSchema(declared), nil
+	}
+	if answer.Unordered {
+		declared.Table.Reorderable = nil
+	}
+	if answer.ReadOnly {
+		declared.Table = readOnlyTable(declared.Table)
+	}
+	if d.export != nil {
+		declared.Table.Exporter = new(d.export.Schema(d.export.Sheet(declared.Table.Columns, answer.ExportLabels, answer.Withheld.Columns)))
+	}
+	if d.imports != nil {
+		declared.Table.Importer = new(d.imports.Schema(answer.ImportLabels))
+	}
+	declared.Form, err = answer.Form.form(declared.Form)
+
+	return declared, err
+}
+
+// A formAnswer is what a request decides of a resource's form.
+type formAnswer struct {
+	Adjusted bind.Adjusted               `json:"adjusted"`
+	Access   bind.Access                 `json:"access"`
+	Defaults map[string]jsontext.Value   `json:"defaults,omitempty"`
+	Grants   map[string]bind.OptionForms `json:"grants,omitempty"`
+}
+
+func answerForm(ctx context.Context, resource answering) (formAnswer, error) {
+	d := resource.declaration()
+	var answer formAnswer
+	var err error
+	if answer.Access, err = resource.fieldAccess(ctx); err != nil {
+		return formAnswer{}, err
+	}
+	if answer.Adjusted, err = bind.ResolveAdjustments(ctx, d.adjustments); err != nil {
+		return formAnswer{}, err
+	}
+	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
+		return formAnswer{}, err
+	}
+	granted, err := resource.optionForms(ctx)
+	if err != nil {
+		return formAnswer{}, err
+	}
+	for column, form := range granted {
+		if answer.Grants == nil {
+			answer.Grants = map[string]bind.OptionForms{}
+		}
+		answer.Grants[column] = form.grant
+	}
+
+	return answer, nil
+}
+
+func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
+	form, err := a.Adjusted.Form(declared)
+	if err != nil {
+		return schema.Form{}, err
+	}
+	form = bind.Fill(a.Access.Form(form), a.Defaults)
+	if len(a.Grants) == 0 {
+		return form, nil
+	}
+
+	return bind.GrantOptionForms(form, a.Grants), nil
+}
+
+func (a formAnswer) locked(inputs []bind.Input) formAnswer {
+	a.Access, a.Grants = a.Access.LockAll(inputs), nil
+
+	return a
+}
+
+// A formLock is what locks a record's form: every field read-only, under the reason when there is one.
+type formLock struct {
+	Reason string     `json:"reason,omitempty"`
+	Form   formAnswer `json:"form"`
+}
+
+func (l formLock) form(declared schema.Form) (schema.Form, error) {
+	form, err := l.Form.form(declared)
+	if err != nil {
+		return schema.Form{}, err
+	}
+	form.Locked = new(true)
+	if l.Reason != "" {
+		notice, err := schema.ComponentOf(schema.BuiltinComponent{Callout: &schema.Callout{Heading: l.Reason, Status: schema.StatusWarning}})
+		if err != nil {
+			return schema.Form{}, err
+		}
+		form.Components = append([]schema.Component{notice}, form.Components...)
+	}
+
+	return form, nil
+}
+
+// What a page changes of the resource's schema, each part under the key with the answer.
+type schemaChanges struct {
+	// The cluster's, before the resource's own.
+	Crumb *schema.Breadcrumb `json:"crumb,omitzero"`
+	// What the create page's URL fills its fields with.
+	Fill map[string]jsontext.Value `json:"fill,omitempty"`
+	Lock *formLock                 `json:"lock,omitzero"`
+	// The form that a guest reads on the View page.
+	Form     *formAnswer      `json:"form,omitzero"`
+	Infolist *schema.Infolist `json:"infolist,omitzero"`
+}
+
+func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
+	declared, err := a.built()
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	if changes.Crumb != nil {
+		declared.Breadcrumbs = append([]schema.Breadcrumb{*changes.Crumb}, declared.Breadcrumbs...)
+	}
+	declared.Form = bind.Fill(declared.Form, changes.Fill)
+	if changes.Infolist != nil {
+		declared.Infolist = changes.Infolist
+	}
+	switch {
+	case changes.Lock != nil:
+		declared.Form, err = changes.Lock.form(a.declaration.schema.Form)
+	case changes.Form != nil:
+		declared.Form, err = changes.Form.form(a.declaration.schema.Form)
+	}
+
+	return declared, err
+}
+
+// The pages of a resource share the prop, which the browser keeps until its key changes. A partial reload that doesn't
+// ask for it answers nothing, and a visit of a browser that holds it builds none of it.
+func schemaProp(ctx context.Context, live *panelBroadcasting, resource anyResource, change func() (schemaChanges, error)) *inertia.Prop {
+	return inertia.Lazy(func(context.Context) (*inertia.Prop, error) {
+		answer, err := resource.schemaAnswer(ctx)
+		if err != nil {
+			return nil, err
+		}
+		changes, err := change()
+		if err != nil {
+			return nil, err
+		}
+		key, err := schemaKey(live, answer, changes)
+		if err != nil {
+			return nil, err
+		}
+
+		// The drawings follow from the schema, so they stay out of the key.
+		return inertia.Lazy(func(context.Context) (schema.Resource, error) {
+			declared, err := answer.changed(changes)
+			if err != nil {
+				return schema.Resource{}, err
+			}
+			live.liveTable(&declared.Table)
+			declared.IconNodes = icons.Of(declared)
+
+			return declared, nil
+		}).Once().As(key), nil
+	})
+}
+
+func schemaKey(live *panelBroadcasting, answer *schemaAnswer, changes schemaChanges) (string, error) {
+	return onceKey("schema."+answer.Slug, struct {
+		Revision  string        `json:"revision"`
+		Answer    *schemaAnswer `json:"answer"`
+		Changes   schemaChanges `json:"changes"`
+		Live      bool          `json:"live"`
+		Connected bool          `json:"connected"`
+	}{answer.revision, answer, changes, live.enabled, live.isConnected()})
+}
+
+func (r *Resource[M, U]) declaration() declaration {
+	return declaration{
+		schema: &r.declared, labels: r.labels,
+		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
+		tableAdjustments: r.list.Adjustments, adjustments: r.adjustments, inputs: r.inputs,
+		export: r.export, imports: r.imports,
+	}
+}
+
+func (r *Resource[M, U]) schemaRevision() string {
+	return r.revision
+}
+
+func (r *Resource[M, U]) tableFor(ctx context.Context) (*userTable, error) {
+	return userTables(ctx, tableView{viewerOf[U](ctx), &r.list})
+}
+
+func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
+	return formAccesses(ctx, accessView{viewerOf[U](ctx), r})
+}
+
+func (r *Resource[M, U]) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
+	return schemaAnswers(ctx, schemaView{viewerOf[U](ctx), r})
+}
+
+// The request's readers share what it returns, so they replace its slices and maps rather than write to them.
+func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, error) {
+	answer, err := r.schemaAnswer(ctx)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+
+	return answer.built()
+}
+
+func (r *Resource[M, U]) isUnordered(ctx context.Context) (bool, error) {
+	if r.list.Reorder == nil {
+		return false, nil
+	}
+	allowed, err := isAllowed(authorizeWith(ctx, grantedWith(ctx, r.ability("reorder", false), r.policy.Reorder)))
+
+	return !allowed, err
+}

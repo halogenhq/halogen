@@ -408,13 +408,14 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if form, err = bind.Defaults(r, pg.inputs, access.Form(form)); err != nil {
+	defaults, err := bind.ResolveDefaults(r, pg.inputs)
+	if err != nil {
 		return web.Fail(err)
 	}
 	page := schema.Page{
 		Slug:         pg.path(),
 		Title:        pg.pageTitle(r),
-		Form:         form,
+		Form:         bind.Fill(access.Form(form), defaults),
 		SubmitDenial: denial,
 	}
 	if pg.submit != nil && denial == nil {

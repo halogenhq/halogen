@@ -394,16 +394,13 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 	if err != nil {
 		return nil, err
 	}
-	declared, err := mp.resource.declaredFor(r)
-	if err != nil {
-		return nil, err
-	}
+	title := mp.resource.declaration().schema.RecordTitleAttribute
 	for i, item := range offered {
 		picker := item.Action.Picker
-		if picker == nil || declared.RecordTitleAttribute == nil {
+		if picker == nil || title == nil {
 			continue
 		}
-		relationship := &schema.Relationship{TitleAttribute: *declared.RecordTitleAttribute}
+		relationship := &schema.Relationship{TitleAttribute: *title}
 		if picker.Preload {
 			relationship.Preload = new(true)
 		}

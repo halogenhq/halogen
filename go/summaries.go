@@ -44,10 +44,11 @@ func (r *Resource[M, U]) pageSummaries(ctx context.Context, query schema.TableQu
 	if !isPaged(listing.Records) {
 		return nil, nil
 	}
-	list, _, err := r.list.For(ctx)
-	if err != nil || len(list.Summaries) == 0 {
+	table, err := r.tableFor(ctx)
+	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
+	list := table.list
 	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return nil, err
@@ -64,10 +65,11 @@ func (r *Resource[M, U]) pageSummaries(ctx context.Context, query schema.TableQu
 }
 
 func (r *Resource[M, U]) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
-	list, _, err := r.list.For(ctx)
-	if err != nil || len(list.Summaries) == 0 {
+	table, err := r.tableFor(ctx)
+	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
 	}
+	list := table.list
 	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return nil, err

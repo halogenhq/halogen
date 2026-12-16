@@ -215,10 +215,11 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if ok, err := isAllowed(r.authorizeViewAny(ctx)); !ok {
 		return nil, err
 	}
-	list, hidden, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
+	list, hidden := table.list, table.hidden
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })

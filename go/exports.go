@@ -191,25 +191,25 @@ func exportInvalid(field, message string) error {
 }
 
 func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
+	seen, err := r.tableFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	table, err := bind.AdjustTable(ctx, r.list.Adjustments, r.declared.Table)
 	if err != nil {
 		return nil, err
 	}
-	list, withheld, err := r.list.For(ctx)
-	if err != nil {
-		return nil, err
-	}
 
-	return r.sheet(ctx, list.Withhold(table, withheld), withheld), nil
+	return r.export.Sheet(seen.withheld.Table(table).Columns, r.export.Labels(ctx), seen.hidden), nil
 }
 
 func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
-	list, withheld, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	query := bind.ParseQuery(body.Query, list)
-	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	list := table.list
+	query := table.sorted(bind.ParseQuery(body.Query, list))
 	filtered := r.aggregateQueries(ctx, list.Aggregates)
 	scoped := r.trashScope(ctx, query)
 	if body.Keys != nil {
@@ -228,11 +228,12 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 
 func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
 	return func(yield func([]bind.ExportCell, error) bool) {
-		list, _, err := r.list.For(ctx)
+		table, err := r.tableFor(ctx)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
+		list := table.list
 		names := sheet.Names()
 		zone := i18n.Timezone(ctx)
 		for chunk := range slices.Chunk(keys, exportChunk) {

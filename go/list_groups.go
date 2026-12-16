@@ -16,10 +16,11 @@ type groupedReads interface {
 }
 
 func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
-	list, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return schema.Nullable[[]schema.RecordGroup]{}, err
 	}
+	list := table.list
 	group, ok := list.OpenGroup(query)
 	if !ok {
 		return schema.Null[[]schema.RecordGroup](), nil

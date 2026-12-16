@@ -932,11 +932,7 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 }
 
 func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
-	declared, err := pg.resource.declaredFor(r)
-	if err != nil {
-		return nil, err
-	}
-	most := int(declared.Table.MaxSelectableRecords)
+	most := int(pg.resource.declaration().schema.Table.MaxSelectableRecords)
 	if queued {
 		most = maxQueuedRecords
 	}
@@ -955,6 +951,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 		if !ok || pg.resource.isStored() {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
+		var err error
 		keys, fits, err = locks.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
 		if err != nil {
 			return nil, err

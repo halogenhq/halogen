@@ -74,15 +74,19 @@ type anyResource interface {
 	recordTitle(record any) (string, error)
 
 	// Its schema.
+	answering
+	schemaAnswer(ctx context.Context) (*schemaAnswer, error)
 	declaredFor(ctx context.Context) (schema.Resource, error)
 	declaredSchema() any
+	// The route key's column, and the record title attribute's when there is one.
+	namingColumns() []string
 	formInputs() []bind.Input
 	uploadInputs() []bind.Input
 	firstUpload() string
 	columnNames() []string
-	fieldAccess(ctx context.Context) (bind.Access, error)
-	guestForm(ctx context.Context) (schema.Form, error)
+	filledWith(ctx context.Context, fill map[string]any) (map[string]jsontext.Value, error)
 	lockedForm(ctx context.Context, record any) (*schema.Form, error)
+	formLock(ctx context.Context, record any) (*formLock, error)
 	formLockReason(ctx context.Context, record any) (string, error)
 	updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error)
 	pageHeading(ctx context.Context, page RecordLessPage) (*schema.PageHeading, error)
@@ -151,7 +155,6 @@ type anyResource interface {
 	optionLabels(ctx context.Context, record any) (schema.OptionLabels, error)
 	fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error)
 	guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error)
-	optionForms(ctx context.Context) (map[string]optionForm, error)
 
 	// Its relation managers.
 	relationManagers() []registeredManager
