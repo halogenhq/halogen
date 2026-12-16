@@ -1,6 +1,7 @@
 package staff
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -391,6 +392,33 @@ func TestARefreshTokenReplayedWhileItRotatesLeavesNoTokenActive(t *testing.T) {
 	if err != nil || active != 0 {
 		t.Errorf("%d tokens stay active after the replay: %v", active, err)
 	}
+}
+
+func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *testing.T) {
+	app := tests.New(t).Freeze()
+	ask := func(address, client string) *webtest.Response {
+		return app.NewBrowser().WithIP(address).Post(tokenURL, url.Values{"client_id": {client}, "grant_type": {"refresh_token"}, "refresh_token": {"guess"}})
+	}
+	for i := range 60 {
+		ask(fmt.Sprintf("10.0.1.%d", i), "one-client").AssertUnauthorized()
+		ask("10.0.2.1", fmt.Sprintf("client-%d", i)).AssertUnauthorized()
+	}
+	for _, refused := range []*webtest.Response{ask("10.0.3.1", "one-client"), ask("10.0.2.1", "another-client")} {
+		refused.AssertStatus(http.StatusTooManyRequests)
+		if refused.Header.Get("Retry-After") == "" {
+			t.Error("the refusal doesn't say when to try again")
+		}
+	}
+	ask("10.0.3.1", "another-client").AssertUnauthorized()
+
+	register := func() *webtest.Response {
+		return app.NewBrowser().WithIP("10.0.4.1").PostJSON("/admin/oauth/register", map[string]any{"redirect_uris": []string{callback}})
+	}
+	for range 10 {
+		register().AssertStatus(http.StatusCreated)
+	}
+	register().AssertStatus(http.StatusTooManyRequests)
+	app.AssertDatabaseCount("halogen_oauth_clients", 10)
 }
 
 func TestATokenIssuedForAnotherResourceIsRefused(t *testing.T) {
