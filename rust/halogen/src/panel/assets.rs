@@ -49,7 +49,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// The page's import map resolves Halogen's specifiers, `@halogenhq/core`,
-    /// `@halogenhq/core/registry` and `@inertiajs/core`, and those of the panel's
+    /// `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`, and those of the panel's
     /// [`renderer`](Self::renderer) to the entries of its bundle, so the host builds the module with
     /// those left external, and its components share the panel's framework, Inertia router and
     /// registry.

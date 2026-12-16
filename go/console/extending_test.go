@@ -27,7 +27,7 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	assertHolds(t, read(t, base, "resources/js/halogen/map-picker.schema.json"), `"title": "MapPickerProps"`, `"MapPickerValue": {`)
 	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "The control of the `MapPicker` field.")
 	assertHolds(t, read(t, base, "vite.halogen.config.ts"),
-		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']",
+		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', '@halogenhq/fixture']",
 		"outDir: 'public/build/halogen-extensions'",
 		"fileName: () => 'extensions.js'",
 		"manifest: 'manifest.json'",

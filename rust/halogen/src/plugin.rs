@@ -790,11 +790,13 @@ pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
         .collect()
 }
 
-// A host's asset module shares the panel's module instances: one core, one registry and one Inertia router.
-pub(crate) const SHARED_MODULES: [(&str, &str); 3] = [
+// A host's asset module shares the panel's module instances: one core, one registry, one Inertia router and one TipTap
+// core, on which a rich editor's extensions run.
+pub(crate) const SHARED_MODULES: [(&str, &str); 4] = [
     ("@halogenhq/core", "runtime/halogen-core.js"),
     ("@halogenhq/core/registry", "runtime/halogen-core-registry.js"),
     ("@inertiajs/core", "runtime/inertia-core.js"),
+    ("@tiptap/core", "runtime/tiptap-core.js"),
 ];
 
 // The import map must precede every module script.

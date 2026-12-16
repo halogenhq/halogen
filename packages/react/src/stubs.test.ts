@@ -33,12 +33,12 @@ const external = [
     '@halogenhq/core',
     '@halogenhq/core/registry',
     '@inertiajs/core',
+    '@tiptap/core',
     'react',
     'react/jsx-runtime',
     'react-dom',
     '@inertiajs/react',
     '@halogenhq/react',
-    '@tiptap/core',
 ]
     .map((specifier) => `'${specifier}'`)
     .join(', ');

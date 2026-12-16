@@ -668,7 +668,7 @@ mod tests {
         let config = project.read(VITE_CONFIG);
         assert!(
             config.contains(
-                "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']"
+                "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', '@halogenhq/fixture']"
             ),
             "{config}"
         );
