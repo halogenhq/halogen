@@ -19,9 +19,9 @@ type headerActionUploads interface {
 	actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error)
 }
 
-func (pg *Page[D, U]) uploadPath() string { return pg.slug }
+func (pg *schemaPage) uploadPath() string { return pg.slug }
 
-func (pg *Page[D, U]) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
+func (pg *schemaPage) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
 	if err := pg.allows(r); err != nil {
 		return bind.Input{}, err
 	}
@@ -41,9 +41,9 @@ func (c *customPage) actionUploadField(r *web.Request, p *panel, name, path stri
 
 func (c *customPage) uploadInputs() []bind.Input { return modalInputs(c.bound) }
 
-func (d *Dashboard[U, F]) uploadPath() string { return d.slug }
+func (d *dashboard) uploadPath() string { return d.slug }
 
-func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
+func (d *dashboard) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
 	if err := d.authorize(r); err != nil {
 		return bind.Input{}, err
 	}
@@ -51,7 +51,7 @@ func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *panel, name, path
 	return headerActionUploadField(r, p, d.boundActions, name, path)
 }
 
-func (d *Dashboard[U, F]) uploadInputs() []bind.Input { return modalInputs(d.boundActions) }
+func (d *dashboard) uploadInputs() []bind.Input { return modalInputs(d.boundActions) }
 
 func headerActionUploadField(r *web.Request, p *panel, items []bind.ActionItem, name, path string) (bind.Input, error) {
 	action, ok := findAction(items, name)
@@ -76,7 +76,7 @@ func modalInputs(items []bind.ActionItem) []bind.Input {
 
 func (p *panel) headerActionPage(path string) headerActionUploads {
 	for _, page := range p.pages {
-		if page, ok := page.(headerActionUploads); ok && page.uploadPath() == path {
+		if page.uploadPath() == path {
 			return page
 		}
 	}
@@ -86,8 +86,8 @@ func (p *panel) headerActionPage(path string) headerActionUploads {
 		}
 	}
 	for _, dashboard := range p.dashboards {
-		if page, ok := dashboard.(headerActionUploads); ok && page.uploadPath() == path {
-			return page
+		if dashboard.uploadPath() == path {
+			return dashboard
 		}
 	}
 
@@ -117,7 +117,7 @@ func (p *panel) ownUploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	registration := p.tenantOptions.registration
 	path, ok := sent.Page.Get()
-	if !ok || path == nil || registration == nil || *path != registration.pageSlug() || sent.Resource != "" || sent.Action != "" || sent.Field == "" {
+	if !ok || path == nil || registration == nil || *path != registration.path() || sent.Resource != "" || sent.Action != "" || sent.Field == "" {
 		return bind.Input{}, "", notFound
 	}
 	field, err := registration.uploadField(r, sent.Field)

@@ -18,7 +18,7 @@ func panelURL(ctx context.Context, slug, verb string, params ...any) (string, er
 	return urls.Route(ctx, panel.routeName(slug, verb), routeParams(ctx, params...)...)
 }
 
-func routeOf(resource anyResource) (string, []any, error) {
+func routeOf(resource *resource) (string, []any, error) {
 	name, key, ok, err := resource.nestedRoute()
 	if err != nil {
 		return resource.Labels().Slug, nil, err
@@ -30,14 +30,14 @@ func routeOf(resource anyResource) (string, []any, error) {
 	return resource.Labels().Slug, nil, nil
 }
 
-func pageURL(ctx context.Context, resource anyResource, verb, key string) (string, error) {
+func pageURL(ctx context.Context, resource *resource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panelURL(ctx, slug, verb, params...)
 	}, resource, verb, key)
 }
 
 // The resource boots first, so one that a function builds afresh takes its cluster's and its parent's place in the URL.
-func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource anyResource, verb, key string) (string, error) {
+func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource *resource, verb, key string) (string, error) {
 	if err := resource.boot(); err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ type recordAuthorizer[M, U any] interface {
 // A is one of the resource's record actions, named as its definition names
 // it. The list checks the action's authorization as the modal opens.
 func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context, record *M) (string, error) {
-	action, err := r.placedRecordAction(reflect.TypeFor[A]())
+	action, err := r.engine.placedRecordAction(reflect.TypeFor[A]())
 	if err != nil {
 		return "", err
 	}
@@ -85,7 +85,7 @@ func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context
 	if err != nil {
 		return "", err
 	}
-	key, err := r.routeKeyOf(record)
+	key, err := r.engine.routeKeyOf(record)
 	if err != nil {
 		return "", err
 	}

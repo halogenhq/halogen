@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"reflect"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -54,20 +54,18 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		if t.ignoreRecord && reflect.TypeFor[R]() != probe.Type() {
 			return selectSource{}, fmt.Errorf("the %s tree select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", column.Column, reflect.TypeFor[R]())
 		}
-		choices := bind.Choices[R]{Title: titleColumn}
+		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn}
 		if narrow := t.narrow; narrow != nil {
 			if narrow.related != reflect.TypeFor[R]() {
 				return selectSource{}, fmt.Errorf("the %s tree select's QueryFunc narrows a query of %s, but the relationship's records are %s", column.Column, narrow.related, reflect.TypeFor[R]())
 			}
-			choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
-				return narrow.narrow(ctx, query).(*model.Builder[R])
-			}
+			choices.Narrow = narrow.narrow
 		}
 		records, err := bind.NewRecords(choices)
 		if err != nil {
 			return selectSource{}, err
 		}
-		options, err := treeOptions[R](titleColumn, parentColumn, t.ignoreRecord, choices.Narrow)
+		options, err := treeOptions(choices, parentColumn, t.ignoreRecord)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -86,7 +84,7 @@ func NewTreeSelect[V, R any](field *V, relation **R, titleColumn, parentColumn s
 		}, nil
 	}
 	t.node = func() (func(ctx context.Context, key any) (any, bool, error), error) {
-		return bind.TreeNode[R](parentColumn)
+		return bind.TreeNode(rows.ModelOf[R](), parentColumn)
 	}
 
 	return t
@@ -108,10 +106,7 @@ func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 // [Select.QueryFunc] does. A record whose parent the query leaves out leaves
 // the tree with it.
 func (t *TreeSelect) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
-	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: func(ctx context.Context, query any) any {
-		user := auth.User[U](ctx)
-		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
-	}}
+	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.NarrowedFor(narrow)}
 
 	return t
 }
@@ -165,21 +160,21 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 }
 
 // An option under a record that is left out still names it as its parent, so that the renderer leaves it out too.
-func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool, narrow func(ctx context.Context, query *model.Builder[R]) *model.Builder[R]) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
-	t := reflect.TypeFor[R]()
+func treeOptions(choices bind.Choices, parentColumn string, ignoreRecord bool) (func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error), error) {
+	t := choices.Model.Type()
 	key, err := model.KeyField(t)
 	if err != nil {
 		return nil, err
 	}
 	routed := key.Index
 	routeKey := ""
-	if named, ok := any(new(R)).(interface{ RouteKeyName() string }); ok {
+	if named, ok := choices.Model.New().(interface{ RouteKeyName() string }); ok {
 		routeKey = named.RouteKeyName()
 	}
 	var title, parent []int
 	for _, field := range db.Fields(t) {
 		switch field.Column {
-		case titleColumn:
+		case choices.Title:
 			title = field.Index
 		case parentColumn:
 			parent = field.Index
@@ -189,24 +184,24 @@ func treeOptions[R any](titleColumn, parentColumn string, ignoreRecord bool, nar
 		}
 	}
 	if title == nil || parent == nil {
-		return nil, fmt.Errorf("%s has no %s and %s columns to show its records by and nest them under", t, titleColumn, parentColumn)
+		return nil, fmt.Errorf("%s has no %s and %s columns to show its records by and nest them under", t, choices.Title, parentColumn)
 	}
 
 	return func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
-		b := model.Query[R]()
-		if base, ok := query.Base.(*model.Builder[R]); ok {
-			b = base
+		offered := query.Base
+		if offered == nil {
+			offered = choices.Model.Query()
 		}
-		if narrow != nil {
-			b = narrow(ctx, b)
+		if choices.Narrow != nil {
+			offered = choices.Narrow(ctx, offered)
 		}
-		found, err := bind.OrderBy(ctx, b, titleColumn, false).Limit(treeOptionsLimit).Get(ctx)
+		found, err := bind.OrderBy(ctx, offered, choices.Title, false).Limit(treeOptionsLimit).Get(ctx)
 		if err != nil {
 			return nil, err
 		}
 		options := make([]schema.SelectOption, 0, len(found))
-		for i := range found {
-			record := reflect.ValueOf(&found[i]).Elem()
+		for _, held := range found {
+			record := reflect.ValueOf(held).Elem()
 			if ignoreRecord && query.Record != "" && fmt.Sprint(record.FieldByIndex(routed).Interface()) == query.Record {
 				continue
 			}

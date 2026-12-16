@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -100,7 +101,7 @@ func (e *entry[C]) ofAggregate(self C, binder form.EntryBinder, relation any, fn
 func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name string, state func(record *M) any) {
 	e.self, e.carrier, e.source, e.name = self, form.EntryOf(binder), sourceComputed, name
 	e.model = reflect.TypeFor[M]()
-	e.compute = func(record any) any { return state(record.(*M)) }
+	e.compute = func(record any) any { return state(rows.As[M](record)) }
 }
 
 // Label sets the label, words or a catalog's key, which defaults to the
@@ -160,7 +161,7 @@ func (e *entry[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 // holds. An infolist's entry alone takes it.
 func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	e.visibleModel = reflect.TypeFor[M]()
-	e.visible = func(record any) bool { return visible(record.(*M)) }
+	e.visible = func(record any) bool { return visible(rows.As[M](record)) }
 
 	return e.self
 }
@@ -207,7 +208,7 @@ func (e *entry[C]) Alignment(alignment schema.Alignment) C {
 // links nowhere.
 func (e *entry[C]) URLFunc[M any](url func(record *M) string) C {
 	e.urlModel = reflect.TypeFor[M]()
-	e.url = func(record any) string { return url(record.(*M)) }
+	e.url = func(record any) string { return url(rows.As[M](record)) }
 
 	return e.self
 }

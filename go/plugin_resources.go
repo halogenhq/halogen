@@ -163,8 +163,8 @@ type boundAdditions struct {
 	columns []*panelColumn
 }
 
-func (p *panel) bindAdditions(booted map[anyResource]bool) []error {
-	p.additions = map[anyResource]*boundAdditions{}
+func (p *panel) bindAdditions(booted map[*resource]bool) []error {
+	p.additions = map[*resource]*boundAdditions{}
 	if len(p.resourcesFuncs) == 0 {
 		return nil
 	}
@@ -188,7 +188,7 @@ func (p *panel) bindAdditions(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *panel) bindAddition(resource anyResource, additions *resourceAdditions) (*boundAdditions, error) {
+func (p *panel) bindAddition(resource *resource, additions *resourceAdditions) (*boundAdditions, error) {
 	target := bind.ActionTarget{User: p.users.Type(), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
 	ownActions, ownColumns := ownNames(resource)
 	bound := &boundAdditions{columns: additions.columns}
@@ -226,19 +226,17 @@ func (p *panel) bindAddition(resource anyResource, additions *resourceAdditions)
 	return bound, errors.Join(problems...)
 }
 
-func ownNames(resource anyResource) (actions, columns []string) {
-	if lists, ok := resource.(actionLists); ok {
-		for place := range places {
-			for _, action := range bind.Actions(lists.boundActions(place)) {
-				actions = append(actions, action.Schema.Name)
-			}
+func ownNames(resource *resource) (actions, columns []string) {
+	for place := range places {
+		for _, action := range bind.Actions(resource.boundActions(place)) {
+			actions = append(actions, action.Schema.Name)
 		}
 	}
 
 	return actions, resource.columnNames()
 }
 
-func (r *Resource[M, U]) columnNames() []string {
+func (r *resource) columnNames() []string {
 	var names []string
 	for _, column := range r.list.Schema.Columns {
 		var name string
@@ -250,7 +248,7 @@ func (r *Resource[M, U]) columnNames() []string {
 	return names
 }
 
-func authorizeAddition(resource anyResource, bound *bind.Action) {
+func authorizeAddition(resource *resource, bound *bind.Action) {
 	own, ability := bound.Authorize, bound.Ability
 	bound.Authorize = func(ctx context.Context, record any) error {
 		var err error
@@ -268,7 +266,7 @@ func authorizeAddition(resource anyResource, bound *bind.Action) {
 	}
 }
 
-func authorizeResource(ctx context.Context, resource anyResource, ability action.ResourceAbility) error {
+func authorizeResource(ctx context.Context, resource *resource, ability action.ResourceAbility) error {
 	switch ability {
 	case action.ResourceAbilityViewAny:
 		return resource.authorizeViewAny(ctx)
@@ -283,11 +281,11 @@ func authorizeResource(ctx context.Context, resource anyResource, ability action
 	return auth.DenyAsNotFound()
 }
 
-func (p *panel) addedTo(resource anyResource) *boundAdditions {
+func (p *panel) addedTo(resource *resource) *boundAdditions {
 	return p.additions[resource]
 }
 
-func additionsOf(ctx context.Context, resource anyResource) *boundAdditions {
+func additionsOf(ctx context.Context, resource *resource) *boundAdditions {
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		return panel.addedTo(resource)
 	}
@@ -295,7 +293,7 @@ func additionsOf(ctx context.Context, resource anyResource) *boundAdditions {
 	return nil
 }
 
-func (r *Resource[M, U]) additions(ctx context.Context) (shownAdditions, error) {
+func (r *resource) additions(ctx context.Context) (shownAdditions, error) {
 	added := additionsOf(ctx, r)
 	if added == nil {
 		return shownAdditions{}, nil

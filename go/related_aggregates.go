@@ -13,7 +13,7 @@ import (
 )
 
 // Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
-func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
+func (r *resource) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
 	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if panel == nil || len(aggregates) == 0 {
 		return nil
@@ -31,7 +31,7 @@ func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind
 	return filtered
 }
 
-func (r *Resource[M, U]) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
+func (r *resource) aggregateOf(ctx context.Context, a bind.Aggregate, rows *db.Query, key string) *db.Query {
 	rel := a.Relation
 	q := db.TableSub(rows, "halogen_related")
 	local, remote := rel.LocalKey, "halogen_related."+rel.ForeignKey
@@ -42,7 +42,7 @@ func (r *Resource[M, U]) aggregateOf(ctx context.Context, a bind.Aggregate, rows
 		q = q.Join(rel.JoinTable, rel.JoinTable+"."+rel.RelatedColumn, "=", "halogen_related."+key)
 		local, remote = r.keyColumn, rel.JoinTable+"."+rel.ParentColumn
 	}
-	q = q.WhereColumn(remote, "=", bind.TableOf(reflect.TypeFor[M]())+"."+local)
+	q = q.WhereColumn(remote, "=", bind.TableOf(r.model.Type())+"."+local)
 	switch a.Fn {
 	case "sum":
 		q = q.SelectRaw("coalesce(sum(" + db.From(ctx).Dialect().Quote("halogen_related."+a.Column) + "), 0)")
@@ -57,12 +57,12 @@ func (r *Resource[M, U]) aggregateOf(ctx context.Context, a bind.Aggregate, rows
 	return q
 }
 
-func (r *Resource[M, U]) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
-	return withScope(r.scoped(ctx), scope).Select().Reorder(), r.keyColumn
+func (r *resource) scopedRows(ctx context.Context, scope string) (*db.Query, string) {
+	return r.model.Scoped(r.scoped(ctx), scope).Select().Reorder(), r.keyColumn
 }
 
 // A user whom the related resource doesn't let list its records sees no aggregate of them.
-func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggregates []bind.Aggregate) error {
+func (r *resource) entryAggregates(ctx context.Context, stored any, aggregates []bind.Aggregate) error {
 	if len(aggregates) == 0 || r.records != nil {
 		return nil
 	}
@@ -70,7 +70,7 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 	filtered := map[string]*db.Query{}
 	var whole []bind.Aggregate
 	for _, a := range aggregates {
-		var related scopedResource
+		var related *resource
 		ok := false
 		if panel != nil {
 			related, ok = panel.resourceOf(a.Relation.Related)
@@ -88,7 +88,7 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 			filtered[a.Field.Column] = r.aggregateOf(ctx, a, rows, key)
 		}
 	}
-	items := []M{*stored}
+	items := []any{stored}
 	if err := r.loadAggregates(ctx, items, aggregates, filtered); err != nil {
 		return err
 	}
@@ -97,44 +97,35 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 		if err != nil {
 			return err
 		}
-		loaded, err := bind.WithAggregates(model.Query[M]().WhereEq(r.keyColumn, key), whole, nil).First(ctx)
+		loaded, err := bind.WithAggregates(r.model.Query().Where(r.keyColumn, "=", key), whole, nil).First(ctx)
 		if err != nil {
 			return err
 		}
-		into, from := reflect.ValueOf(&items[0]).Elem(), reflect.ValueOf(&loaded).Elem()
+		into, from := reflect.ValueOf(stored).Elem(), reflect.ValueOf(loaded).Elem()
 		for _, a := range whole {
 			into.FieldByIndex(a.Field.Index).Set(from.FieldByIndex(a.Field.Index))
 		}
 	}
-	*stored = items[0]
 
 	return nil
 }
 
-func (r *Resource[M, U]) aggregateRows(scope string) (*db.Query, string) {
-	return r.untrashed(withScope(model.Query[M](), scope)).Select().Reorder(), r.keyColumn
-}
-
-func withScope[M any](q *model.Builder[M], scope string) *model.Builder[M] {
-	if scope == "" {
-		return q
-	}
-
-	return q.Scope(reflect.ValueOf(new(M)).MethodByName(scope).Interface().(func(*model.Builder[M]) *model.Builder[M]))
+func (r *resource) aggregateRows(scope string) (*db.Query, string) {
+	return r.untrashed(r.model.Scoped(r.model.Query(), scope)).Select().Reorder(), r.keyColumn
 }
 
 // One query fills the page's aggregate fields with their declared Go types.
-func (r *Resource[M, U]) loadAggregates(ctx context.Context, items []M, aggregates []bind.Aggregate, filtered map[string]*db.Query) error {
+func (r *resource) loadAggregates(ctx context.Context, items []any, aggregates []bind.Aggregate, filtered map[string]*db.Query) error {
 	if len(filtered) == 0 || len(items) == 0 {
 		return nil
 	}
-	key, err := model.KeyField(reflect.TypeFor[M]())
+	key, err := model.KeyField(r.model.Type())
 	if err != nil {
 		return err
 	}
 	fields := []reflect.StructField{{Name: "Owner", Type: key.Type}}
 	var destinations []bind.Field
-	query := db.Table(bind.TableOf(reflect.TypeFor[M]())).Select(r.keyColumn + " as owner")
+	query := db.Table(bind.TableOf(r.model.Type())).Select(r.keyColumn + " as owner")
 	for _, a := range aggregates {
 		sub := filtered[a.Field.Column]
 		if sub == nil || slices.ContainsFunc(destinations, func(f bind.Field) bool { return f.Column == a.Field.Column }) {
@@ -154,7 +145,7 @@ func (r *Resource[M, U]) loadAggregates(ctx context.Context, items []M, aggregat
 		keys := make([]any, len(chunk))
 		byKey := map[string]reflect.Value{}
 		for i := range chunk {
-			record := reflect.ValueOf(&chunk[i]).Elem()
+			record := reflect.ValueOf(chunk[i]).Elem()
 			keys[i] = record.FieldByIndex(key.Index).Interface()
 			byKey[fmt.Sprint(keys[i])] = record
 		}

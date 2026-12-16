@@ -182,21 +182,21 @@ func (p *panel) pageGate(page any) web.Middleware {
 }
 
 // A route needs the subscription when any resource that it reaches does: a parent, a nested or a related one.
-func (p *panel) resourceGate(resource anyResource) web.Middleware {
+func (p *panel) resourceGate(gated *resource) web.Middleware {
 	return p.subscriptionGate(func(r *web.Request) bool {
-		reached := []anyResource{resource}
-		if parent := resource.parent(); parent != nil {
+		reached := []*resource{gated}
+		if parent := gated.parent(); parent != nil {
 			reached = append(reached, parent)
 		}
 		// The routes that childRoutes shares with the nested resources name
 		// the child in {child} or {downloads}.
 		for _, segment := range []string{r.PathValue("child"), r.PathValue("downloads")} {
-			if child := p.nestedChild(resource, segment); segment != "" && child != nil {
+			if child := p.nestedChild(gated, segment); segment != "" && child != nil {
 				reached = append(reached, child)
 			}
 		}
 		if relation := r.PathValue("relation"); relation != "" {
-			for _, entry := range resource.relationManagers() {
+			for _, entry := range gated.relationManagers() {
 				if entry.manager.name() != relation {
 					continue
 				}
@@ -206,7 +206,7 @@ func (p *panel) resourceGate(resource anyResource) web.Middleware {
 			}
 		}
 		if r.PathValue("field") != "" {
-			for _, model := range resource.relatedModels() {
+			for _, model := range gated.relatedModels() {
 				if related, ok := p.resourceOf(model); ok {
 					reached = append(reached, related)
 				}

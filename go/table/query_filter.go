@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -29,7 +30,7 @@ type QueryFilter struct {
 
 	shown    schema.QueryFilter
 	query    *bind.Callback
-	scope    func(ctx context.Context, query any) (any, error)
+	scope    func(ctx context.Context, query rows.Rows) rows.Rows
 	problems []error
 }
 
@@ -88,8 +89,8 @@ func (f *QueryFilter) Default() *QueryFilter {
 // The resource checks M and U against its own when the panel registers.
 func (f *QueryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *QueryFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query any) (any, error) {
-		return narrow(query.(*model.Builder[M]), auth.User[U](ctx)), nil
+	f.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
+		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx)))
 	}
 
 	return f
@@ -129,7 +130,7 @@ type FormQueryFilter[I any] struct {
 	// What the form's components change for each request, once the filter is bound.
 	formAdjustments []bind.Adjustment
 	query           *bind.Callback
-	scope           func(ctx context.Context, query any, input *I) (any, error)
+	scope           func(ctx context.Context, query rows.Rows, input *I) rows.Rows
 	indicators      func(input *I) []*Indicator
 	problems        []error
 }
@@ -181,8 +182,8 @@ func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
 // The resource checks M and U against its own when the panel registers.
 func (f *FormQueryFilter[I]) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, input *I) *model.Builder[M]) *FormQueryFilter[I] {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query any, input *I) (any, error) {
-		return narrow(query.(*model.Builder[M]), auth.User[U](ctx), input), nil
+	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
+		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), input))
 	}
 
 	return f
@@ -241,7 +242,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 			if err != nil || !ok {
 				return nil, err
 			}
-			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query any) (any, error) {
+			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
 				return scope(ctx, query, read)
 			}}}, nil
 		},

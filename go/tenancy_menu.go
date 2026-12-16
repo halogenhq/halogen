@@ -133,7 +133,7 @@ func (p *panel) tenantMenu(ctx context.Context, current tenant.Current) (schema.
 			menu.Items = append(menu.Items, shown)
 		}
 	}
-	link := func(page anyPage, url func() (string, error)) (*schema.MenuItem, error) {
+	link := func(page *schemaPage, url func() (string, error)) (*schema.MenuItem, error) {
 		if page == nil {
 			return nil, nil
 		}
@@ -145,11 +145,11 @@ func (p *panel) tenantMenu(ctx context.Context, current tenant.Current) (schema.
 		if err != nil {
 			return nil, err
 		}
-		return &schema.MenuItem{Label: page.pageTitle(ctx), URL: &to, Icon: page.pageIcon()}, nil
+		return &schema.MenuItem{Label: page.pageTitle(ctx), URL: &to, Icon: page.navigation.icon}, nil
 	}
 	var err error
 	if menu.Profile, err = link(p.tenantOptions.profile, func() (string, error) {
-		return p.tenantURL(ctx, current.Segment, "/"+p.tenantOptions.profile.pageSlug())
+		return p.tenantURL(ctx, current.Segment, "/"+p.tenantOptions.profile.path())
 	}); err != nil {
 		return schema.TenantMenu{}, err
 	}
@@ -161,7 +161,7 @@ func (p *panel) tenantMenu(ctx context.Context, current tenant.Current) (schema.
 		menu.Billing = &schema.MenuItem{Label: p.trans(ctx, "tenancy.menu.billing", nil), URL: &billing, Icon: schema.IconCreditCard}
 	}
 	if menu.Registration, err = link(p.tenantOptions.registration, func() (string, error) {
-		return p.ownURL(ctx, p.path+"/"+p.tenantOptions.registration.pageSlug()), nil
+		return p.ownURL(ctx, p.path+"/"+p.tenantOptions.registration.path()), nil
 	}); err != nil {
 		return schema.TenantMenu{}, err
 	}

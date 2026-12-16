@@ -262,7 +262,7 @@ func (p *panel) importFindings(ctx context.Context) []string {
 	return findings
 }
 
-func (r *Resource[M, U]) doctorImports() []string {
+func (r *resource) doctorImports() []string {
 	var imports []string
 	slug := r.Labels().Slug
 	if r.importer != nil {
@@ -277,7 +277,7 @@ func (r *Resource[M, U]) doctorImports() []string {
 	return imports
 }
 
-func (m *RelationManager[O, R, U]) importsRecords() bool {
+func (m *relationManager) importsRecords() bool {
 	return m.declared.importer != nil
 }
 
@@ -293,11 +293,11 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 // A field that implements it reads the database's value itself, NULL included.
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
-func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
+func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
 	if r.records != nil {
 		return nil, r.policyFunctions(), nil
 	}
-	t := reflect.TypeFor[M]()
+	t := r.model.Type()
 	var inspection doctor.Inspection
 	for _, field := range db.Fields(t) {
 		inspection.ModelColumns = append(inspection.ModelColumns, field.Column)
@@ -353,26 +353,27 @@ func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy
 	return inspection.Findings(), r.policyFunctions(), nil
 }
 
-func (r *Resource[M, U]) policyFunctions() []doctor.Policy {
-	view := any(r.policy.View)
-	if r.policy.View == nil {
-		view = r.policy.Update
+func (r *resource) policyFunctions() []doctor.Policy {
+	functions := r.policy.functions
+	view := functions["view"]
+	if r.policy.view == nil {
+		view = functions["update"]
 	}
 	abilities := []struct {
 		name     string
 		function any
 		asked    bool
 	}{
-		{"view_any", r.policy.ViewAny, true},
-		{"create", r.policy.Create, true},
+		{"view_any", functions["view_any"], true},
+		{"create", functions["create"], true},
 		{"view", view, true},
-		{"update", r.policy.Update, true},
-		{"delete", r.policy.Delete, true},
-		{"restore", r.policy.Restore, r.hasSoftDeletes()},
-		{"force_delete", r.policy.ForceDelete, r.hasSoftDeletes()},
-		{"export", r.policy.Export, r.export != nil},
-		{"import", r.policy.Import, r.imports != nil},
-		{"reorder", r.policy.Reorder, r.list.Reorder != nil},
+		{"update", functions["update"], true},
+		{"delete", functions["delete"], true},
+		{"restore", functions["restore"], r.hasSoftDeletes()},
+		{"force_delete", functions["force_delete"], r.hasSoftDeletes()},
+		{"export", functions["export"], r.export != nil},
+		{"import", functions["import"], r.imports != nil},
+		{"reorder", functions["reorder"], r.list.Reorder != nil},
 	}
 	policy := []doctor.Policy{}
 	for _, ability := range abilities {

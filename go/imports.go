@@ -71,7 +71,7 @@ func importFailuresFile(at origin, id string) string {
 	return at.directory() + "/" + id + "-failures.csv"
 }
 
-func (r *Resource[M, U]) importExample(p *panel, req *web.Request) *web.Response {
+func (r *resource) importExample(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -91,7 +91,7 @@ func (r *Resource[M, U]) importExample(p *panel, req *web.Request) *web.Response
 	return web.Attachment(r.originAt(req, p).fileName(r.labels.Slug)+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-func (r *Resource[M, U]) storeImport(p *panel, req *web.Request) *web.Response {
+func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -182,7 +182,7 @@ func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, use
 	return moves.importOne(ctx, p, at, headers, cells, chosen)
 }
 
-func (r *Resource[M, U]) importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
+func (r *resource) importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
 	if r.imports == nil {
 		return false, "", web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -204,7 +204,7 @@ func refuseFile(message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-func (r *Resource[M, U]) readImport(ctx context.Context, p *panel, upload *web.Upload) ([][]string, error) {
+func (r *resource) readImport(ctx context.Context, p *panel, upload *web.Upload) ([][]string, error) {
 	if upload == nil {
 		return nil, refuseFile(p.trans(ctx, "imports.file.unreadable", nil))
 	}
@@ -242,7 +242,7 @@ func (r *Resource[M, U]) readImport(ctx context.Context, p *panel, upload *web.U
 	return rows, nil
 }
 
-func (r *Resource[M, U]) importFiles(p *panel) files.Storage {
+func (r *resource) importFiles(p *panel) files.Storage {
 	if r.imports != nil && r.imports.Disk != "" {
 		return files.Storage{Disk: r.imports.Disk}
 	}
@@ -256,7 +256,7 @@ type importedRow struct {
 }
 
 // The rows that an earlier try of the chunk wrote are skipped.
-func (r *Resource[M, U]) importChunk(ctx context.Context, p *panel, run *queuedImport, chunk int) error {
+func (r *resource) importChunk(ctx context.Context, p *panel, run *queuedImport, chunk int) error {
 	if err := r.authorizeImport(ctx); err != nil {
 		return err
 	}
@@ -299,7 +299,7 @@ func (r *Resource[M, U]) importChunk(ctx context.Context, p *panel, run *queuedI
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
 }
 
-func (r *Resource[M, U]) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
+func (r *resource) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
 	input := map[string]jsontext.Value{}
 	for _, column := range r.imports.Columns {
 		at, ok := run.Positions[column.Name]
@@ -343,9 +343,9 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *panel, run *queuedImp
 		if err != nil {
 			return err
 		}
-		var record *M
+		var record any
 		if len(found) > 0 {
-			record = &found[0]
+			record = found[0]
 		}
 		written, reason, err = r.writeImported(ctx, p, input, record, row)
 		return err
@@ -360,7 +360,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *panel, run *queuedImp
 const importRowLock = time.Minute
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
-func (r *Resource[M, U]) writeImported(ctx context.Context, p *panel, input map[string]jsontext.Value, record *M, row *importedRow) (bool, string, error) {
+func (r *resource) writeImported(ctx context.Context, p *panel, input map[string]jsontext.Value, record any, row *importedRow) (bool, string, error) {
 	if record == nil && r.imports.UpdateOnly {
 		return false, p.trans(ctx, "imports.row.no_record", nil), nil
 	}
@@ -432,7 +432,7 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *panel, input map[
 }
 
 // The import finds its record by the value as the field stores it, such as an address lowercased.
-func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
+func (r *resource) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
 	field, ok := r.input(column, schema.OperationCreate)
 	var state any
 	if err := json.Unmarshal(value, &state); err != nil || !ok {
@@ -481,7 +481,7 @@ func imported(ctx context.Context, fields []bind.Input) []bind.Input {
 	return fields
 }
 
-func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
+func (r *resource) relatedKey(ctx context.Context, column bind.ImportColumn, value jsontext.Value) (jsontext.Value, bool, error) {
 	var title string
 	if err := json.Unmarshal(value, &title); err != nil {
 		return nil, false, err
@@ -491,7 +491,7 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 		titles = append(titles, *column.Fallback)
 	}
 	related := column.Related
-	var scoped scopedResource
+	var scoped *resource
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		scoped, _ = panel.resourceOf(related.Model)
 	}
@@ -519,11 +519,11 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 	return nil, false, nil
 }
 
-func (r *Resource[M, U]) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
-	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck[any](ctx, key)
+func (r *resource) keysByTitle(ctx context.Context, title, key, value string) ([]any, error) {
+	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck(ctx, key)
 }
 
-func (r *Resource[M, U]) rowReason(req *web.Request, p *panel, err error) (string, bool) {
+func (r *resource) rowReason(req *web.Request, p *panel, err error) (string, bool) {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		var messages []string
 		for _, field := range invalid.Fields {
@@ -549,7 +549,7 @@ func (r *Resource[M, U]) rowReason(req *web.Request, p *panel, err error) (strin
 }
 
 // A retry after the notification does nothing.
-func (r *Resource[M, U]) finishImport(ctx context.Context, p *panel, run *queuedImport) error {
+func (r *resource) finishImport(ctx context.Context, p *panel, run *queuedImport) error {
 	disk := run.storage().Use(ctx)
 	notified := run.work() + "/notified"
 	done, err := disk.Exists(ctx, notified)
@@ -589,7 +589,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *panel, run *queued
 	return disk.Put(ctx, notified, nil)
 }
 
-func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
+func (r *resource) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
 	sensitive := map[int]bool{}
 	for _, column := range r.imports.Columns {
 		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
@@ -620,7 +620,7 @@ func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *panel, run *queuedI
 
 // Another user's import, or one under another panel, tenant or list, is a 404, and of two clicks at once the store
 // retries the run once.
-func (r *Resource[M, U]) retryImport(p *panel, req *web.Request) *web.Response {
+func (r *resource) retryImport(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -699,7 +699,7 @@ func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun,
 	return retried, err
 }
 
-func (r *Resource[M, U]) importFailures(p *panel, req *web.Request) *web.Response {
+func (r *resource) importFailures(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}

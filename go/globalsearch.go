@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -54,25 +55,28 @@ type GlobalSearchAction struct {
 	OpenURLInNewTab bool   `json:"openUrlInNewTab,omitzero"`
 }
 
-type globalSearch[M any] struct {
-	fields  func(*M) []any
+type globalSearch struct {
+	fields  func(probe *bind.Probe) []any
 	columns []string
 	related []bind.RelatedColumn
 	limit   *int
 	order   int
 	split   *bool
-	modify  func(*model.Builder[M], string) *model.Builder[M]
-	details func(context.Context, *M) []GlobalSearchDetail
-	title   func(*M) string
-	url     func(*M) string
-	actions func(context.Context, *M) ([]GlobalSearchAction, error)
+	modify  func(query rows.Rows, text string) rows.Rows
+	details func(ctx context.Context, record any) []GlobalSearchDetail
+	title   func(record any) string
+	url     func(record any) string
+	actions func(ctx context.Context, record any) ([]GlobalSearchAction, error)
 	parent  bind.Relation
 }
 
 // GloballySearchableAttributes opts the resource into the palette. Each
 // pointer names a field of the probe, as in return []any{&p.Title, &p.Excerpt}.
 func (r *Resource[M, U]) GloballySearchableAttributes(fields func(*M) []any) *Resource[M, U] {
-	r.search.fields = fields
+	r.engine.search.fields = nil
+	if fields != nil {
+		r.engine.search.fields = func(probe *bind.Probe) []any { return fields(rows.As[M](probe.Value())) }
+	}
 	return r
 }
 
@@ -108,63 +112,71 @@ func GlobalSearchRelationship[R, V any](relation **R, field func(*R) *V) any {
 // GlobalSearchResultsLimit sets the maximum number of matches, ten by
 // default: the most relevant to a full-text search, then the highest keys.
 func (r *Resource[M, U]) GlobalSearchResultsLimit(limit int) *Resource[M, U] {
-	r.search.limit = &limit
+	r.engine.search.limit = &limit
 	return r
 }
 
 // GlobalSearchSort places the group before groups of a higher order.
 func (r *Resource[M, U]) GlobalSearchSort(order int) *Resource[M, U] {
-	r.search.order = order
+	r.engine.search.order = order
 	return r
 }
 
 // SplitGlobalSearchTerms matches words independently, overriding the panel default.
 func (r *Resource[M, U]) SplitGlobalSearchTerms() *Resource[M, U] {
-	r.search.split = new(true)
+	r.engine.search.split = new(true)
 	return r
 }
 
 // WithoutSplitGlobalSearchTerms looks for the whole phrase in one column.
 func (r *Resource[M, U]) WithoutSplitGlobalSearchTerms() *Resource[M, U] {
-	r.search.split = new(false)
+	r.engine.search.split = new(false)
 	return r
 }
 
 // ModifyGlobalSearchQueryFunc tunes the scoped query, for example to load
 // the relations that a result's details read.
 func (r *Resource[M, U]) ModifyGlobalSearchQueryFunc(modify func(*model.Builder[M], string) *model.Builder[M]) *Resource[M, U] {
-	r.search.modify = modify
+	r.engine.search.modify = nil
+	if modify != nil {
+		r.engine.search.modify = func(query rows.Rows, text string) rows.Rows {
+			return query.Scope(rows.Narrowed(func(b *model.Builder[M]) *model.Builder[M] { return modify(b, text) }))
+		}
+	}
 	return r
 }
 
 // GlobalSearchResultDetailsFunc sets the lines under each title.
 func (r *Resource[M, U]) GlobalSearchResultDetailsFunc(details func(context.Context, *M) []GlobalSearchDetail) *Resource[M, U] {
-	r.search.details = details
+	r.engine.search.details = nil
+	if details != nil {
+		r.engine.search.details = func(ctx context.Context, record any) []GlobalSearchDetail { return details(ctx, rows.As[M](record)) }
+	}
 	return r
 }
 
 // GlobalSearchResultTitleFunc replaces the record's usual title.
 func (r *Resource[M, U]) GlobalSearchResultTitleFunc(title func(*M) string) *Resource[M, U] {
-	r.search.title = title
+	r.engine.search.title = valueOver(title)
 	return r
 }
 
 // GlobalSearchResultURLFunc replaces a result's link when it returns a URL.
 func (r *Resource[M, U]) GlobalSearchResultURLFunc(link func(*M) string) *Resource[M, U] {
-	r.search.url = link
+	r.engine.search.url = valueOver(link)
 	return r
 }
 
 // GlobalSearchResultActionsFunc gives each result the links the user may follow.
 func (r *Resource[M, U]) GlobalSearchResultActionsFunc(actions func(context.Context, *M) ([]GlobalSearchAction, error)) *Resource[M, U] {
-	r.search.actions = actions
+	r.engine.search.actions = readOver(actions)
 	return r
 }
 
-func (r *Resource[M, U]) bootSearch(probe *bind.Probe, p *M) []error {
+func (r *resource) bootSearch(probe *bind.Probe) []error {
 	s := &r.search
 	if r.nested != nil {
-		s.parent, _ = r.nested.relationship(probe, p)
+		s.parent, _ = r.nested.relationship(probe)
 	}
 	if s.fields == nil {
 		if s.limit != nil || s.order != 0 || s.details != nil || s.title != nil || s.modify != nil || s.url != nil || s.actions != nil || s.split != nil {
@@ -176,7 +188,7 @@ func (r *Resource[M, U]) bootSearch(probe *bind.Probe, p *M) []error {
 	if s.limit != nil && *s.limit < 1 {
 		problems = append(problems, fmt.Errorf("GlobalSearchResultsLimit must be positive"))
 	}
-	for _, ptr := range s.fields(p) {
+	for _, ptr := range s.fields(probe) {
 		if relation, ok := ptr.(searchRelation); ok {
 			col, err := relation(probe)
 			if err != nil {
@@ -205,11 +217,11 @@ func (r *Resource[M, U]) bootSearch(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-func (r *Resource[M, U]) globalSearchOrder() (int, bool) {
+func (r *resource) globalSearchOrder() (int, bool) {
 	return r.search.order, r.search.fields != nil
 }
 
-func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
+func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
 	if r.search.fields == nil || strings.TrimSpace(strings.ReplaceAll(text, `"`, "")) == "" {
 		return nil, nil
 	}
@@ -236,12 +248,12 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if (s.split != nil && !*s.split) || (s.split == nil && panel != nil && panel.palette.withoutSplit) {
 		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
 	}
-	narrow := func(b *model.Builder[M]) *model.Builder[M] {
+	narrow := func(b rows.Rows) rows.Rows {
 		b = r.underParents(ctx, b)
 		if s.modify == nil {
 			return b
 		}
-		return b.Scope(func(b *model.Builder[M]) *model.Builder[M] { return s.modify(b, text) })
+		return s.modify(b, text)
 	}
 	limit := 10
 	if s.limit != nil {
@@ -252,8 +264,7 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 		return nil, err
 	}
 	var results []GlobalSearchResult
-	for i := range records {
-		record := &records[i]
+	for _, record := range records {
 		resource, err := r.forParent(ctx, record)
 		if err != nil {
 			return nil, err
@@ -272,9 +283,9 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	return results, nil
 }
 
-func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSearchResult, error) {
+func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchResult, error) {
 	verb := "edit"
-	if r.policy.View != nil && !r.simple {
+	if r.policy.view != nil && !r.simple {
 		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 		if err != nil {
 			return nil, err
@@ -414,7 +425,7 @@ func (p *panel) globalSearch(r *web.Request) *web.Response {
 
 func (p *panel) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
 	type target struct {
-		search anyResource
+		search *resource
 		order  int
 		labels Labels
 	}

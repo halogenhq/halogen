@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // A list of records of which a page reads its windows, and how often it was counted.
@@ -96,7 +98,7 @@ func TestAnOrderByColumnsAloneReadsFromItsEnd(t *testing.T) {
 	}
 	for name, term := range map[string]orderTerm{
 		"a count": {count: "Replies"}, "a group's labels": {column: "stage", values: []any{"draft"}},
-		"a function": {named: func(query any, _ bool) any { return query }},
+		"a function": {named: func(query rows.Rows, _ bool) rows.Rows { return query }},
 	} {
 		if _, ok := reversed(append(slices.Clone(terms), term)); ok {
 			t.Errorf("%s reads from its end", name)

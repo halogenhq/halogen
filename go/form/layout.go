@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -215,7 +216,7 @@ func (l *layout[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 // infolist's layout alone takes it.
 func (l *layout[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	l.visibleModel = reflect.TypeFor[M]()
-	l.visibleOn = func(record any) bool { return visible(record.(*M)) }
+	l.visibleOn = func(record any) bool { return visible(rows.As[M](record)) }
 
 	return l.self
 }
@@ -244,7 +245,7 @@ func (p *pane[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 // for which visible holds, as a layout's VisibleFunc does.
 func (p *pane[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 	p.visibleModel = reflect.TypeFor[M]()
-	p.visibleOn = func(record any) bool { return visible(record.(*M)) }
+	p.visibleOn = func(record any) bool { return visible(rows.As[M](record)) }
 
 	return p.self
 }

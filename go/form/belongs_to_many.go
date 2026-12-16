@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -31,7 +32,7 @@ func linkTo[R any](relation *[]R, titleColumn string) func(probe *bind.Probe) (l
 		if found.Kind != "belongs_to_many" {
 			return linked{}, fmt.Errorf("the %s relationship is a %s: a field of its records' keys takes a belongs_to_many", found.Name, found.Kind)
 		}
-		records, err := bind.NewRecords(bind.Choices[R]{Title: titleColumn})
+		records, err := bind.NewRecords(bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn})
 		if err != nil {
 			return linked{}, err
 		}

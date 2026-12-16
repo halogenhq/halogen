@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -276,7 +277,7 @@ func (d *Definition[M, I]) recordModal(inputs []bind.Input) func(ctx context.Con
 
 	return func(ctx context.Context, record any) (schema.ActionModal, error) {
 		var modal schema.ActionModal
-		of := record.(*M)
+		of := rows.As[M](record)
 		if heading != nil {
 			modal.Heading = new(heading(of))
 		}
@@ -384,11 +385,11 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	}
 	if d.visible != nil {
 		visible := d.visible
-		action.Visible = func(_ context.Context, record any) bool { return visible(record.(*M)) }
+		action.Visible = func(_ context.Context, record any) bool { return visible(rows.As[M](record)) }
 	}
 	if d.disabled != nil {
 		disabled := d.disabled
-		action.Disabled = func(_ context.Context, record any) bool { return disabled(record.(*M)) }
+		action.Disabled = func(_ context.Context, record any) bool { return disabled(rows.As[M](record)) }
 	}
 	action.Prepare = func(r *web.Request) (any, error) {
 		if len(inputs) == 0 {

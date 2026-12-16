@@ -34,7 +34,7 @@ type renderHook struct {
 	item      schema.RenderHookComponent
 	props     func(ctx context.Context, page HookPage) (any, error)
 	visible   users.Check
-	resources []anyResource
+	resources []*resource
 	has       bool
 	problems  []error
 }
@@ -202,7 +202,7 @@ func (p *panel) renderHookProps(ctx context.Context, page HookPage) (map[string]
 }
 
 // The panel shares the page of no record, before the record is read and authorized.
-func (p *panel) enterRecord(r *web.Request, resource anyResource, record any) error {
+func (p *panel) enterRecord(r *web.Request, resource *resource, record any) error {
 	if !p.hasLazyHookProps() {
 		return nil
 	}

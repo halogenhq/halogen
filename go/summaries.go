@@ -14,19 +14,11 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
-
-// Each of nil when the list summarizes no column that the user sees.
-type summarizing interface {
-	// Of the records that listing shows, nil too when they are all that match.
-	pageSummaries(ctx context.Context, query schema.TableQuery, listing recordList) (schema.ColumnSummaries, error)
-	// Of every record that query's search, filters and tab match.
-	allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error)
-}
 
 func summarizes(table schema.Table) bool {
 	return slices.ContainsFunc(table.Columns, func(column schema.Column) bool { return column.Props["summarizers"] != nil })
@@ -40,7 +32,7 @@ func nullableSummaries(summaries schema.ColumnSummaries, err error) (schema.Null
 	return schema.NewNullable(summaries), err
 }
 
-func (r *Resource[M, U]) pageSummaries(ctx context.Context, query schema.TableQuery, listing recordList) (schema.ColumnSummaries, error) {
+func (r *resource) pageSummaries(ctx context.Context, query schema.TableQuery, listing recordList) (schema.ColumnSummaries, error) {
 	if !isPaged(listing.Records) {
 		return nil, nil
 	}
@@ -64,7 +56,7 @@ func (r *Resource[M, U]) pageSummaries(ctx context.Context, query schema.TableQu
 	return summarize(ctx, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries)
 }
 
-func (r *Resource[M, U]) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
+func (r *resource) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil || len(table.list.Summaries) == 0 {
 		return nil, err
@@ -79,7 +71,7 @@ func (r *Resource[M, U]) allSummaries(ctx context.Context, query schema.TableQue
 	return summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
 }
 
-func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (*model.Builder[M], error) {
+func (r *resource) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (rows.Rows, error) {
 	matched, _, err := bind.Searches(ctx, r.trashScope(ctx, query), list, query)
 	if err != nil {
 		return nil, err
@@ -87,7 +79,7 @@ func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, quer
 	return bind.Narrow(ctx, matched, list, query)
 }
 
-func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, column string, rows []any, groups []schema.RecordGroup) error {
+func (r *resource) summarizeGroups(ctx context.Context, list *bind.Table, query schema.TableQuery, column string, rows []any, groups []schema.RecordGroup) error {
 	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return err
@@ -100,7 +92,7 @@ func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, 
 		rows:      matching.Reorder().Select(names...),
 		blank:     matching.WhereNull(column).Reorder().Select(names...),
 		column:    column,
-		samples:   db.Table(bind.TableOf(reflect.TypeFor[M]())).Select(r.keyColumn+" as "+groupKey, column+" as "+groupValue),
+		samples:   db.Table(bind.TableOf(r.model.Type())).Select(r.keyColumn+" as "+groupKey, column+" as "+groupValue),
 		keyColumn: r.keyColumn,
 		keys:      make([]any, len(groups)),
 	}

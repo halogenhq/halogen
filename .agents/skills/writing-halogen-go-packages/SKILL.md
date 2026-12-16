@@ -48,6 +48,16 @@ The setter grammar is `.agents/skills/halogen-components/references/vocabulary.m
 - A method takes type parameters where the caller names a model, a field or a label's kind: `Panel.Tenant[T]()`, `Resource.Version[V](func(p *M) *V)`, `ModelLabel[T i18n.Words](label T)`. A host writes `func(p *models.Product) *form.Form` with no interface of ours in its signature.
 - Text that a user reads is `i18n.Words`, plain words or a catalog's `i18n.Label`. Take it with `i18n.WordsOf`, which gives the words as they read at boot and the label that each request reads in its own locale. Keep both.
 
+## The engine and its shells
+
+Go compiles a generic type again in every package that names it. So a type that a host declares over its model or its user is a shell, whose one field, `engine`, points to a type without parameters that does the work: `Panel[U]` holds a `panel`, `Resource[M, U]` a `resource`, `RelationManager[O, R, U]` a `relationManager`, and each page, dashboard and source table its own. A request, a job, a boot check and the other resources see engines alone.
+
+- **A shell only converts.** Its setter wraps the host's function and keeps it on the engine, and its getter calls the engine's. A loop, a query or a check belongs in the engine, where it compiles once.
+- **What crosses has one form.** A user is an `auth.Authenticatable` that holds the `*U`, and a record an `any` that holds the `*M`. No user and no record are a plain nil. A query is a `rows.Rows`, a host's model a `rows.Model` and its users a `users.Users`.
+- **`internal/rows` and `internal/users` convert,** with `As`, `Held` and `HeldAll`. The engine asserts no model's or user's type itself. A pointer that may be nil goes in through `Held`, since a nil `*M` in an `any` isn't nil.
+- **A wrapped function keeps nil.** The engine reads a nil function as a setting that the host left out, so wrap with `hookOver`, `readOver`, `valueOver` and the others of `resource_hooks.go`, which return nil for nil, and keep the result in a field of a function type, never in an `any`.
+- **The host's types stay checked.** An unexported method that takes the shell's `*Panel[U]` seals what a panel lists, so a resource of another user type doesn't compile. What only the boot can compare, such as a filter's model with its resource's, compares `reflect.Type`s kept at declaration.
+
 ## Fields and the probe
 
 A resource hands its form, table and infolist functions a probe, a zero value of the model. A builder takes a pointer into it, `form.NewTextInput(&p.Name)`, so the compiler checks the field. `bind.Probe.Resolve` matches the pointer's address and type against `db.Fields`, the framework's own reading of the model's columns, which follows the `db` tags. A repeater's item and a block have a probe over their own struct, and an action's modal one over its input.
@@ -110,7 +120,7 @@ Every way in ends at the same checks: the panel's ability, then the second facto
 
 ## Resources
 
-`Panel.Resources` takes `PanelResource[U]`, which only `NewResource[M, U]` and `NewStoreResource` return. It is sealed by an unexported method, so a resource of another user type fails to compile and the panel's needs can change freely. Those needs are `resourceFor[U]` and `anyResource` in `resource_contract.go`, where a record is an `any` that holds the resource's `*M`.
+`Panel.Resources` takes `PanelResource[U]`, which only `NewResource[M, U]` and `NewStoreResource` return, in `resource_contract.go`. It gives the panel the resource's engine, so what the panel needs of a resource can change freely.
 
 A resource over records outside a table takes a `TableSource` and a key. What its store implements decides its pages: `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`. The panel refuses to boot a page that the store can't serve.
 

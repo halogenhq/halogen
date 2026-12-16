@@ -16,6 +16,8 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -67,11 +69,29 @@ type SourcePage[R any] struct {
 
 // SourceTable binds a table to a source and a field that uniquely identifies each row.
 type SourceTable[R any, U auth.Authenticatable] struct {
-	source  TableSource[R, U]
+	engine *sourceTable
+}
+
+// A row crosses it as an any that holds an *R.
+type sourceTable struct {
+	users   users.Users
+	records func(ctx context.Context, query SourceQuery) (rows []any, total *int, err error)
+	row     string
 	key     string
 	list    bind.Table
 	problem error
-	title   func(row *R) string
+	title   func(row any) string
+}
+
+func newSourceTable[R any, U auth.Authenticatable](source TableSource[R, U], key string, list bind.Table) *sourceTable {
+	return &sourceTable{
+		users: users.Of[U](), row: bind.TypeName(reflect.TypeFor[R]()), key: key, list: list,
+		records: func(ctx context.Context, query SourceQuery) ([]any, *int, error) {
+			page, err := source.Records(ctx, query, auth.User[U](ctx))
+
+			return rows.HeldAll(page.Rows), page.Total, err
+		},
+	}
 }
 
 // NewSourceTable builds a table over rows of R. Every paginated sort ends with the key.
@@ -79,12 +99,13 @@ func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source 
 	probe, p := bind.NewProbe[R]()
 	field, keyErr := probe.Resolve(key(p))
 	list, err := build(p).BindTable(probe, field.Column)
-	t := &SourceTable[R, U]{source: source, key: field.Column, list: list}
+	t := newSourceTable(source, field.Column, list)
 	t.problem = errors.Join(keyErr, err, t.check(source.Capabilities()))
-	return t
+
+	return &SourceTable[R, U]{t}
 }
 
-func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
+func (t *sourceTable) check(c SourceCapabilities) error {
 	var problems []error
 	list := &t.list
 	if list.Cursor {
@@ -132,26 +153,26 @@ func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
 	return errors.Join(problems...)
 }
 
-func (t *SourceTable[R, U]) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf[U](ctx), &t.list})
+func (t *sourceTable) tableFor(ctx context.Context) (*userTable, error) {
+	return userTables(ctx, tableView{viewerOf(ctx, t.users), &t.list})
 }
 
-func (t *SourceTable[R, U]) declared(ctx context.Context, labels Labels) (schema.Resource, error) {
+func (t *sourceTable) declaredFor(ctx context.Context, slug string) (schema.Resource, error) {
 	seen, err := t.tableFor(ctx)
 	if err != nil {
 		return schema.Resource{}, err
 	}
 	table, err := bind.AdjustTable(ctx, seen.list.Adjustments, seen.list.Schema)
-	labels = labels.In(ctx)
-	return schema.Resource{Slug: labels.Slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: seen.withheld.Table(table)}, err
+	labels := labelsOf(t.row)
+	return schema.Resource{Slug: slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: seen.withheld.Table(table)}, err
 }
 
 // Query reads the list state from the request.
 func (t *SourceTable[R, U]) Query(r *web.Request) schema.TableQuery {
-	return bind.ParseQuery(r.URL.RawQuery, &t.list)
+	return bind.ParseQuery(r.URL.RawQuery, &t.engine.list)
 }
 
-func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.TableQuery) SourceQuery {
+func (t *sourceTable) query(list *bind.Table, hidden []string, q schema.TableQuery) SourceQuery {
 	asked := SourceQuery{Page: max(1, int(optional.Value(q.Page))), PerPage: list.PageSizes[0], Filters: map[string]schema.FilterValue{}}
 	if size := int(optional.Value(q.PerPage)); slices.Contains(list.PageSizes, size) {
 		asked.PerPage = size
@@ -182,28 +203,24 @@ func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.Ta
 	return asked
 }
 
-func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name string) (recordList, error) {
+func (t *sourceTable) read(r *web.Request, query schema.TableQuery, name string) (recordList, error) {
 	seen, err := t.tableFor(r)
 	if err != nil {
 		return recordList{}, err
 	}
 	list := seen.list
 	asked := t.query(list, seen.hidden, query)
-	read, err := t.source.Records(r, asked, auth.User[U](r))
+	rows, total, err := t.records(r, asked)
 	if err != nil {
 		return recordList{}, err
 	}
 	columns := indexColumns(t.key, "", seen.settings)
-	rows := make([]any, len(read.Rows))
-	for i := range read.Rows {
-		rows[i] = &read.Rows[i]
-	}
 	page := r.PageNamed(name, asked.PerPage)
 	page.Number = asked.Page
 	blank := make([]schema.ResourceRecord, len(rows))
 	var paginator json.Marshaler = pagination.NewSimple(blank, page).WithQueryString()
-	if read.Total != nil {
-		paginator = pagination.New(blank[:min(len(blank), asked.PerPage)], *read.Total, page).WithQueryString()
+	if total != nil {
+		paginator = pagination.New(blank[:min(len(blank), asked.PerPage)], *total, page).WithQueryString()
 	}
 	records, err := rowWriter{list: list, columns: columns, title: t.addTitle}.write(paginator, rows)
 	if err != nil {
@@ -214,11 +231,11 @@ func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name s
 	return recordList{Records: records, Rows: rows[:len(data)], FilterIndicators: map[string][]schema.FilterIndicator{}, CellIcons: list.CellIcons(data)}, nil
 }
 
-func (t *SourceTable[R, U]) addTitle(row schema.ResourceRecord, record any) error {
+func (t *sourceTable) addTitle(row schema.ResourceRecord, record any) error {
 	if t.title == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(t.title(record.(*R)))
+	encoded, err := json.Marshal(t.title(record))
 	row[schema.RecordTitle] = encoded
 
 	return err
@@ -226,18 +243,19 @@ func (t *SourceTable[R, U]) addTitle(row schema.ResourceRecord, record any) erro
 
 // Table places a source table below the page's form. Its query lives under table.
 func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
-	pg.tableProblem = t.problem
-	pg.table = func(r *web.Request) (schema.TableWidgetData, error) {
-		labels := labelsOf(bind.TypeName(reflect.TypeFor[R]()))
-		labels.Slug = pg.path()
-		declared, err := t.declared(r, labels)
-		if err != nil {
-			return schema.TableWidgetData{}, err
-		}
-		query := t.Query(namespaced(r, "table"))
-		declared.IconNodes = icons.Of(declared)
-		listing, err := t.read(r, query, "table[page]")
-		return schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
-	}
+	pg.engine.table = t.engine
+
 	return pg
+}
+
+func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) {
+	declared, err := pg.table.declaredFor(r, pg.path())
+	if err != nil {
+		return schema.TableWidgetData{}, err
+	}
+	query := bind.ParseQuery(namespaced(r, "table").URL.RawQuery, &pg.table.list)
+	declared.IconNodes = icons.Of(declared)
+	listing, err := pg.table.read(r, query, "table[page]")
+
+	return schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
 }

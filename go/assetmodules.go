@@ -437,7 +437,7 @@ type renderedComponent struct {
 	plugin    string
 }
 
-func (p *panel) renderedComponents(booted map[anyResource]bool) []renderedComponent {
+func (p *panel) renderedComponents(booted map[*resource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
 		if !booted[resource] {
@@ -463,19 +463,13 @@ func (p *panel) renderedComponents(booted map[anyResource]bool) []renderedCompon
 		rendered = append(rendered, renderedComponent{p.owner(page.slug+" page", plugin), page.component, true, plugin})
 	}
 	for _, page := range p.pages {
-		if withComponents, ok := page.(hostComponentOwner); ok {
-			for _, component := range withComponents.hostComponents() {
-				rendered = append(rendered, renderedComponent{owner: p.owner(page.pageSlug()+" page", ""), component: component})
-			}
+		for _, component := range hostComponentsOf(page.declared) {
+			rendered = append(rendered, renderedComponent{owner: p.owner(page.path()+" page", ""), component: component})
 		}
 	}
 	rendered = append(rendered, p.renderedByManagersAndWidgets(booted)...)
 
 	return rendered
-}
-
-type hostComponentOwner interface {
-	hostComponents() []string
 }
 
 func (m *AssetModule) lists(component string, isPage bool) bool {
@@ -486,7 +480,7 @@ func (m *AssetModule) lists(component string, isPage bool) bool {
 	return slices.Contains(m.components, component)
 }
 
-func (p *panel) moduleProblems(booted map[anyResource]bool) []error {
+func (p *panel) moduleProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, module := range p.look.modules {
 		if module.plugin != "" {
@@ -588,12 +582,8 @@ func (p *panel) moduleOwner(module *AssetModule) string {
 	return "asset module " + module.name()
 }
 
-func (r *Resource[M, U]) hostComponents() []string {
+func (r *resource) hostComponents() []string {
 	return hostComponentsOf(r.declared)
-}
-
-func (pg *Page[D, U]) hostComponents() []string {
-	return hostComponentsOf(pg.declared)
 }
 
 func hostComponentsOf(declared any) []string {

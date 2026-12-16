@@ -7,20 +7,19 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
-type nesting[M any, U auth.Authenticatable] struct {
-	parent       anyResource
-	relationship func(probe *bind.Probe, p *M) (bind.Relation, error)
+type nesting struct {
+	parent       *resource
+	relationship func(probe *bind.Probe) (bind.Relation, error)
 	// title is a parent record's, and owner the value that the relationship's foreign key holds.
 	title func(record any) (string, error)
 	owner func(record any, column string) (any, error)
@@ -48,19 +47,19 @@ type nesting[M any, U auth.Authenticatable] struct {
 //
 //	agenda.ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup })
 func (r *Resource[M, U]) ParentResource[P any](parent *Resource[P, U], relationship func(m *M) **P) *Resource[M, U] {
-	r.nested = &nesting[M, U]{
-		parent: parent,
-		relationship: func(probe *bind.Probe, p *M) (bind.Relation, error) {
+	r.engine.nested = &nesting{
+		parent: parent.engine,
+		relationship: resolvedOver(func(probe *bind.Probe, p *M) (bind.Relation, error) {
 			return probe.Relation(relationship(p))
-		},
-		title: parent.recordTitle,
+		}),
+		title: parent.engine.recordTitle,
 		owner: columnValue,
 	}
 
 	return r
 }
 
-func (r *Resource[M, U]) parent() anyResource {
+func (r *resource) parent() *resource {
 	if r.nested == nil {
 		return nil
 	}
@@ -68,11 +67,11 @@ func (r *Resource[M, U]) parent() anyResource {
 	return r.nested.parent
 }
 
-func (r *Resource[M, U]) isNested() bool {
+func (r *resource) isNested() bool {
 	return r.parent() != nil
 }
 
-func (r *Resource[M, U]) parentLabels() (Labels, bool) {
+func (r *resource) parentLabels() (Labels, bool) {
 	if parent := r.parent(); parent != nil {
 		return parent.Labels(), true
 	}
@@ -80,7 +79,7 @@ func (r *Resource[M, U]) parentLabels() (Labels, bool) {
 	return Labels{}, false
 }
 
-func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
+func (r *resource) nestedProblems(probe *bind.Probe) []error {
 	if r.parentBadge != nil && (r.nested == nil || r.parentType != r.nested.parent.modelType()) {
 		return []error{fmt.Errorf("ParentNavigationBadgeFunc needs the model of its ParentResource")}
 	}
@@ -93,24 +92,24 @@ func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
 	if r.isSimple() {
 		return []error{fmt.Errorf("a nested resource cannot be simple")}
 	}
-	relation, err := r.nested.relationship(probe, p)
+	relation, err := r.nested.relationship(probe)
 	if err != nil {
 		return []error{fmt.Errorf("its ParentResource: %w", err)}
 	}
 	if relation.Kind != "belongs_to" {
 		return []error{fmt.Errorf("its ParentResource's relationship %s is %s: point it at the belongs-to relationship to the parent's model", relation.FieldName, relation.Kind)}
 	}
-	index := slices.IndexFunc(db.Fields(reflect.TypeFor[M]()), func(field db.Field) bool { return field.Column == relation.ForeignKey })
+	index := slices.IndexFunc(db.Fields(r.model.Type()), func(field db.Field) bool { return field.Column == relation.ForeignKey })
 	if index < 0 {
-		return []error{fmt.Errorf("its ParentResource's relationship %s holds its key in %s, which isn't a column of %s", relation.FieldName, relation.ForeignKey, reflect.TypeFor[M]().Name())}
+		return []error{fmt.Errorf("its ParentResource's relationship %s holds its key in %s, which isn't a column of %s", relation.FieldName, relation.ForeignKey, r.model.Type().Name())}
 	}
 	r.nested.foreignKey, r.nested.ownerKey = relation.ForeignKey, relation.OwnerKey
-	r.nested.field = db.Fields(reflect.TypeFor[M]())[index].Index
+	r.nested.field = db.Fields(r.model.Type())[index].Index
 
 	return nil
 }
 
-func (p *panel) nestedProblems(resource anyResource, owner string) []error {
+func (p *panel) nestedProblems(resource *resource, owner string) []error {
 	var problems []error
 	parent, slug := resource.parent(), resource.Labels().Slug
 	if !slices.Contains(p.resources, parent) {
@@ -131,7 +130,7 @@ func (p *panel) nestedProblems(resource anyResource, owner string) []error {
 	return problems
 }
 
-func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (anyResource, error) {
+func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, error) {
 	parent := r.nested.parent
 	record, err := parent.find(ctx, key)
 	if err != nil {
@@ -153,9 +152,9 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (anyRe
 	nested.key, nested.record, nested.slug = key, record, r.labels.Slug
 	bound.nested = &nested
 	foreignKey, field := r.nested.foreignKey, r.nested.field
-	bound.relation = &relationBinding[M]{
-		related: func() *model.Builder[M] { return model.Query[M]().Where(foreignKey, "=", owner) },
-		fill: func(record *M) error {
+	bound.relation = &relationBinding{
+		related: func() rows.Rows { return r.model.Query().Where(foreignKey, "=", owner) },
+		fill: func(record any) error {
 			return setField(reflect.ValueOf(record).Elem().FieldByIndex(field), owner)
 		},
 	}
@@ -174,7 +173,7 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (anyRe
 	return &bound, nil
 }
 
-func (r *Resource[M, U]) nestedRoute() (string, string, bool, error) {
+func (r *resource) nestedRoute() (string, string, bool, error) {
 	if r.nested == nil {
 		return "", "", false, nil
 	}
@@ -196,15 +195,19 @@ func (r *Resource[M, U]) nestedRoute() (string, string, bool, error) {
 //
 // Its URLs fail when the resource nests under no resource of P.
 func (r *Resource[M, U]) Under[P any](parent *P) *Resource[M, U] {
+	return &Resource[M, U]{r.engine.under(parent, reflect.TypeFor[P]())}
+}
+
+func (r *resource) under(parent any, model reflect.Type) *resource {
 	bound := *r
 	if r.nested == nil {
-		bound.nested = &nesting[M, U]{unnamed: fmt.Errorf("halogen: the %s resource nests under no resource: drop Under", r.labels.Slug)}
+		bound.nested = &nesting{unnamed: fmt.Errorf("halogen: the %s resource nests under no resource: drop Under", r.labels.Slug)}
 		return &bound
 	}
 	nested := *r.nested
 	bound.nested = &nested
-	if !nested.isParent(reflect.TypeFor[P]()) {
-		nested.unnamed = fmt.Errorf("halogen: the %s resource nests under the %s resource, whose records aren't %s", r.labels.Slug, nested.parent.Labels().Slug, reflect.TypeFor[P]())
+	if !nested.isParent(model) {
+		nested.unnamed = fmt.Errorf("halogen: the %s resource nests under the %s resource, whose records aren't %s", r.labels.Slug, nested.parent.Labels().Slug, model)
 		return &bound
 	}
 	nested.key, nested.unnamed = "", nil
@@ -214,7 +217,7 @@ func (r *Resource[M, U]) Under[P any](parent *P) *Resource[M, U] {
 	return &bound
 }
 
-func (n *nesting[M, U]) isParent(model reflect.Type) bool {
+func (n *nesting) isParent(model reflect.Type) bool {
 	return n.parent != nil && n.parent.modelType() == model
 }
 
@@ -233,7 +236,7 @@ func columnValue(record any, column string) (any, error) {
 }
 
 // The create and the View pages answer through the parent's record's routes, whose shape they share.
-func (p *panel) nestedRoutes(route *routing.Router, parent anyResource) {
+func (p *panel) nestedRoutes(route *routing.Router, parent *resource) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
 		pages := &resourcePages{panel: p, resource: child}
@@ -243,8 +246,8 @@ func (p *panel) nestedRoutes(route *routing.Router, parent anyResource) {
 	}
 }
 
-func (p *panel) nestedUnder(parent anyResource) []anyResource {
-	var children []anyResource
+func (p *panel) nestedUnder(parent *resource) []*resource {
+	var children []*resource
 	for _, resource := range p.resources {
 		if resource.parent() == parent {
 			children = append(children, resource)
@@ -254,7 +257,7 @@ func (p *panel) nestedUnder(parent anyResource) []anyResource {
 	return children
 }
 
-func (p *panel) nestedPages(child anyResource) func(r *web.Request) (*resourcePages, error) {
+func (p *panel) nestedPages(child *resource) func(r *web.Request) (*resourcePages, error) {
 	return func(r *web.Request) (*resourcePages, error) {
 		bound, err := child.nestUnder(r, p.base(r), r.PathValue("parent"))
 		if err != nil {
@@ -265,7 +268,7 @@ func (p *panel) nestedPages(child anyResource) func(r *web.Request) (*resourcePa
 	}
 }
 
-func (p *panel) nestedChild(parent anyResource, slug string) anyResource {
+func (p *panel) nestedChild(parent *resource, slug string) *resource {
 	for _, child := range p.nestedUnder(parent) {
 		if child.Labels().Slug == slug {
 			return child
@@ -275,7 +278,7 @@ func (p *panel) nestedChild(parent anyResource, slug string) anyResource {
 	return nil
 }
 
-func (r *Resource[M, U]) parentRecord() (anyResource, any, string, string) {
+func (r *resource) parentRecord() (*resource, any, string, string) {
 	if r.nested == nil || r.nested.key == "" {
 		return nil, nil, "", ""
 	}

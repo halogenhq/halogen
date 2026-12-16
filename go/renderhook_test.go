@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -67,7 +69,7 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 // It serves the panel's hooks the page of the story it shows.
 type storyPage struct {
 	panel   *panel
-	stories *Resource[story, storyUser]
+	stories *resource
 }
 
 func (s storyPage) Register(app *laravel.Registrar) error {
@@ -90,7 +92,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
 	)
 	panel.engine.renderHooks[0].item.PropsKey = new("0")
-	stories := &Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}
+	stories := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), keyColumn: "id", labels: labelsOf("Story")}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{storyPage{panel.engine, stories}}})
 
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &storyUser{ID: 1}) })
@@ -102,7 +104,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	panel.engine.resources = []anyResource{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
+	panel.engine.resources = []*resource{{model: rows.ModelOf[story](), users: users.Of[storyUser](), keyColumn: "id", labels: labelsOf("Story")}}
 
 	if page := panel.engine.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
 		t.Errorf("a story's page is %+v", page)

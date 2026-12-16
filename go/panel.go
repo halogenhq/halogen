@@ -52,7 +52,7 @@ type panel struct {
 	palette               searchPalette
 	grants                []func(ctx context.Context, user auth.Authenticatable, ability PolicyAbility) (*bool, error)
 	resourcesFuncs        []func(resource any, additions *resourceAdditions) *resourceAdditions
-	additions             map[anyResource]*boundAdditions
+	additions             map[*resource]*boundAdditions
 	presets               []*Theme
 	id                    string
 	path                  string
@@ -63,7 +63,7 @@ type panel struct {
 	decided               func(ctx context.Context, user string) (struct{}, error)
 	renderer              Renderer
 	rendererBundle        RendererBundle
-	resources             []anyResource
+	resources             []*resource
 	declared              []any
 	tenancy               members
 	tenantOptions         tenantOptions
@@ -83,15 +83,15 @@ type panel struct {
 	sessionLock           sessionLock
 	shell                 panelShell
 	renderHooks           []*renderHook
-	dashboards            []anyDashboard
+	dashboards            []*dashboard
 	widgets               []WidgetItem
 	boundWidgets          []bind.Widget
 	home                  *homeURL
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
 	savedViews            SavedViewStore
-	pages                 []anyPage
-	profile               anyPage
+	pages                 []*schemaPage
+	profile               *schemaPage
 	mfa                   multiFactorSettings
 	factors               *accountflows.MultiFactor
 	factorActions         map[string][]*bind.Action
@@ -398,7 +398,7 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
 	var owned [][2]string
-	booted := map[anyResource]bool{}
+	booted := map[*resource]bool{}
 	for i, resource := range p.resources {
 		slug := resource.Labels().Slug
 		owner := p.owner(slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
@@ -467,7 +467,7 @@ func (p *panel) layoutProblems() []error {
 }
 
 // A manager takes its policy and scope from the related resource, and waits for one that didn't boot.
-func (p *panel) managerProblems(booted map[anyResource]bool) []error {
+func (p *panel) managerProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
 		if !booted[resource] {

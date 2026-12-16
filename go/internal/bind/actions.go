@@ -8,10 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -247,22 +249,20 @@ type Action struct {
 	// SuccessTitle and FailureTitle head a bulk run's toast in place of the
 	// panel's count, when it ran on every record or skipped some.
 	SuccessTitle, FailureTitle string
-	// Save is the built-in Edit's write in place of the model's update, a
-	// func(ctx context.Context, record *M, values db.Values) error, nil for
-	// the update.
-	Save any
+	// Save is the built-in Edit's write in place of the model's update, nil
+	// for the update.
+	Save func(ctx context.Context, record any, values db.Values) error
 	// Delete is the built-in Delete's write in place of the model's delete,
-	// a func(ctx context.Context, record *M) error, nil for the delete.
-	Delete any
+	// nil for the delete.
+	Delete func(ctx context.Context, record any) error
 	// Excluded are the columns that the built-in Replicate leaves out of the
-	// copy, and Mutate the func(data *form.FormData[M], record *M) that
-	// changes the copy's values, nil for none.
+	// copy, and Mutate what changes the values of copied, the copy of
+	// record, nil for nothing.
 	Excluded []string
-	Mutate   any
+	Mutate   func(copied any, values *FormValues, record any)
 	// Create is a relation manager's Create's write in place of the insert,
-	// a func(ctx context.Context, record *M) (*M, error) over the related
-	// model M, nil for the insert.
-	Create any
+	// nil for the insert.
+	Create func(ctx context.Context, record any) (any, error)
 	// Picker is what a relation manager's Attach or Associate picks its
 	// records from.
 	Picker *Picker
@@ -279,8 +279,8 @@ type Picker struct {
 	// Related and User are the model and the user that Narrow takes, nil
 	// without it.
 	Related, User reflect.Type
-	// Narrow narrows a *model.Builder of Related's for the user on ctx.
-	Narrow func(ctx context.Context, query any) any
+	// Narrow narrows a query of Related's for the user on ctx.
+	Narrow func(ctx context.Context, query rows.Rows) rows.Rows
 }
 
 // Denied is what an action that the policy denies shows on a record.

@@ -21,6 +21,8 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -53,7 +55,7 @@ func expr(t *testing.T, text string) *schema.Expr {
 }
 
 // configure sets each field over the probe's resolved columns.
-func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resource[story, storyUser] {
+func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *resource {
 	t.Helper()
 	probe, p := bind.NewProbe[story]()
 	byColumn := map[string]*bind.Input{}
@@ -70,7 +72,7 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resou
 	}
 	configure(byColumn)
 
-	return &Resource[story, storyUser]{inputs: inputs, labels: labelsOf("Story")}
+	return &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), inputs: inputs, labels: labelsOf("Story")}
 }
 
 func submit(method, body string) *web.Request {
@@ -335,7 +337,8 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, values := resource.formData(&written, schema.OperationEdit)
+	values := resource.formValues(&written, schema.OperationEdit)
+	data := form.FormDataOf(written.scratch.Interface().(*story), values)
 	record := data.Record()
 	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
 		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
@@ -366,11 +369,11 @@ func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 func TestTheRulesOfAColumnRunOnItsFieldWithTheRecord(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	var checked *story
-	resource.columnRules = map[string][]func(ctx context.Context, record *story) ([]validation.Rule, error){
-		"title": {func(_ context.Context, record *story) ([]validation.Rule, error) {
+	resource.columnRules = map[string][]rulesFunc{
+		"title": {readOver(func(_ context.Context, record *story) ([]validation.Rule, error) {
 			checked = record
 			return []validation.Rule{rule.In(record.Title)}, nil
-		}},
+		})},
 	}
 	record := &story{ID: 5, Title: "TypeScript 6"}
 
@@ -387,12 +390,12 @@ func TestASaveOfALockedFormFailsBeforeItValidates(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["title"].RequiredOn = []schema.Operation{schema.OperationEdit}
 	})
-	resource.formLocked = func(_ context.Context, record *story) (string, error) {
+	resource.formLocked = readOver(func(_ context.Context, record *story) (string, error) {
 		if record.Published {
 			return "This story is out, so it can't change.", nil
 		}
 		return "", nil
-	}
+	})
 
 	err := resource.update(submit(http.MethodPatch, `{"title":""}`), &story{ID: 5, Title: "TypeScript 6", Published: true})
 	failed, ok := errors.AsType[*web.Error](err)
@@ -459,12 +462,12 @@ func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 
 func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
-	resource.formLocked = func(_ context.Context, record *story) (string, error) {
+	resource.formLocked = readOver(func(_ context.Context, record *story) (string, error) {
 		if record.Published {
 			return "This story is out, so it can't change.", nil
 		}
 		return "", nil
-	}
+	})
 	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
 
 	ctx := laraveltest.New(t, laravel.Options{}).Context()
@@ -591,11 +594,11 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 		t.Errorf("the create page starts with %v, not %v", defaults, want)
 	}
 
-	query, err := resource.fillQuery([]func(data *form.FormData[story]){func(data *form.FormData[story]) {
+	query, err := resource.fillQuery(fillOver([]func(data *form.FormData[story]){func(data *form.FormData[story]) {
 		data.Set(&data.Record().Title, "Go 1.27")
 		data.Set(&data.Record().Published, true)
 		data.Set(&data.Record().Note, "Not on a create")
-	}})
+	}}))
 	if err != nil {
 		t.Fatal(err)
 	}

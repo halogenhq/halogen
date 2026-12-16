@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -135,7 +136,7 @@ func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 	style := d.style
 	action.Style = func(_ context.Context, record any) schema.RecordActionState {
 		var state schema.RecordActionState
-		typed := record.(*M)
+		typed := rows.As[M](record)
 		if style.label != nil {
 			state.Label = new(style.label(typed))
 		}
