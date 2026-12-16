@@ -575,6 +575,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 		},
 	}
 	if f.relationship != nil {
+		bound.Tells = []string{relation.foreignKey, relation.name + "__" + relation.title}
 		bound.Related = relation.related
 		bound.Options = relation.records.Options
 		bound.OptionLabels = relation.records.Labels

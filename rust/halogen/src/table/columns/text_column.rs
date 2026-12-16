@@ -639,7 +639,8 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
-    /// Shows the record's value of `column` below the value, smaller and muted.
+    /// Shows the record's value of `column` below the value, smaller and muted, but to a user from
+    /// whom the table withholds `column`.
     pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
         self.spec.column.set_description(column.name());
         self.spec.builtin.description = Some(column.name().into());

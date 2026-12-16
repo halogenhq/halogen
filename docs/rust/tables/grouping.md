@@ -12,53 +12,62 @@ prerequisites:
 filament: Group
 ---
 
-Give staff two ways to scan the [orders list](index.md). They can work through one status at a time or review orders by the day they arrived.
+A group puts a list's records under headings. On the [orders list](index.md), staff pack one status at a time, or go through the orders by the day they came in.
 
 ## Offer the groups
 
-In `OrderResource::table`, pass both choices to `Table::groups`. A tuple lets you combine a status and a timestamp. An array works for groups of one value type. Select **Day placed** in **View** to see the latest day first.
+Pass the groups to `Table::groups` in the resource's `table`, as a tuple when their columns hold different types. Each one is a choice in the list's **View** menu. Here **Day placed** opens with the latest day:
 
 ::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/1]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."'}
 
-The URL records the choice. Open `?group=status` to group by status or `?group=-status` to reverse the order. The list applies its other sorts after the group order. A group that spans pages repeats its heading on each page.
+The URL holds the choice: `?group=status` groups by status, and `?group=-status` turns the order of the groups around. The list's sort orders the records inside each group. A group that continues on the next page repeats its heading there.
 
 ## Group by a column's value
 
-Build a `Group` over `Order::status`. Import `HasOptions` to use `OrderStatus::options()`. Passing those pairs to `labels` sets both the headings and their order. Unmapped values follow the mapped ones. Null values appear under **None**.
+`Group::new` takes a column, such as `Order::status`, and gives each of its values a heading. Records without a value come under **None**.
 
-Use `label` to name the choice in **View**. Add `collapsible()` so users can close a status group while working on another.
+`labels` takes pairs of a value and its heading, in the order that the groups follow. `OrderStatus::options()`, from the `HasOptions` trait, gives them for an enum. A value without a label comes after the labelled ones.
+
+`label` names the choice in **View**, which is otherwise the column's name in sentence case. `collapsible()` lets users fold a group's records away.
 
 ## Group by day
 
-`Group::date` groups `Order::placed_at` under localized day headings. `descending()` starts with the latest day and lets users reverse the order. The query orders by the stored timestamp, so times within a day take priority over the user's sort.
+`Group::date` takes a timestamp, date or date-time column and gives each day a heading in the reader's language. A timestamp falls on its day in the [request's time zone](../panels/time-zones.md), and a civil date keeps its own. Any other column fails to compile.
 
-Timestamps follow the request's time zone. Civil dates keep their stored day. A text column fails the date bound.
+`descending()` starts with the latest day, and users can still turn the order around. The query orders by the stored value, so the time of day comes before the list's sort within one day.
 
 ## Group by a related record
 
-For products, pass `Product::category` and `Category::name` to `Group::relationship`. Each category gets a collapsible group. The name supplies the heading and sort order. The foreign key keeps two categories with identical names in separate groups.
+`Group::relationship` takes a `#[belongs_to]` relation and the related column that titles each group. This products list has a collapsible group for each category:
 
 ::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/2]{meta='title="src/admin/resources/products.rs"'}
 
-Use `?group=category__name` to select this grouping. The control takes the relation's name unless you set `label`. Records missing a related record appear last under **None**.
+The choice is `?group=category__name` in the URL and **Category**, the relation's name, in **View**. The groups follow the category's name, and the product's foreign key tells them apart, so two categories called **Accessories** have a heading each. Products without a category come last, under **None**.
 
-Write both paths in the resource's `table` method so the macro can load the categories and join them for ordering. Rust checks that the title belongs to the related model. A collection fails boot with ``ProductResource can't group by `order_items__quantity`: a table groups by a related record through a `#[belongs_to]` relation, whose foreign key the record holds``.
+Write both paths in the resource's `table` method, where the macro reads the relation's name. The panel refuses to boot with a relation whose foreign key is on the other table:
+
+```text
+ProductResource can't group by `order_items__quantity`: a table groups by a related record through a `#[belongs_to]` relation, whose foreign key the record holds
+```
 
 ## Group from the start
 
-This `table` function takes and returns `Table<Order>`. `Table::default_group` adds **Day placed** to the choices and selects it on the first visit. An empty `?group=` clears the default.
+`Table::default_group` offers its group first and opens the list with it. An empty `?group=` in the URL shows the records without groups.
 
 ::include[../../../rust/examples/shop/docs/tables/src/grouping.rs#tables/grouping/3]{meta='preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."'}
 
 ## Sum up each group
 
-Attach [summaries](summaries.md) to show totals below each value group and in the footer for the page and all matches. Day headings don't have summary rows.
+A column's [summaries](summaries.md) add a row of totals under each group of values or related records, over every matching record and not the page's alone. The days of a date group have no totals.
 
 ## Limits
 
-Cursor and infinite pagination require non-null group keys ordered by value. An optional relation or label ordering fails boot there. Infinite scrolling joins continued groups under one heading. Browser tables reject grouping.
+- A table that pages by cursor, `infinite_scroll()` included, groups by a column that is never null and takes no `labels`. The panel checks both at boot.
+- A table that [works in the browser](client-side.md) has no groups.
 
-A user can't choose a group when `visible_for` withholds the table column of the same name. For a heading above several columns, use a [column group](layout.md#head-columns-together).
+A user is offered no group by a column that `visible_for` withholds from them, and a `?group=` that names it changes nothing. A group by a related record goes when either the foreign key or the related column is withheld. With `Product::category_id` out of sight, the list offers neither the category group nor a [relationship filter](select-filter.md) by category, since both tell which category a product is in.
+
+For a heading over several columns, use a [column group](layout.md#head-columns-together).
 
 ## See also
 

@@ -631,6 +631,86 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
     assert_eq!(table.constraints(None, on([("body", "1")])), []);
 }
 
+// As `#[halogen::resource]` declares a table over a model whose `user_id` is the foreign key of `user`.
+fn signed(column: impl TableColumn<Post>) -> TableSpec {
+    let keys = [RelationKey::new(
+        Post::user,
+        RelationValue::Column("name"),
+        "user__name",
+    )];
+    let table = Table::with_relation_keys(keys)
+        .columns((TextColumn::new(Post::TITLE), column))
+        .filters((
+            SelectFilter::relationship(Post::user, User::NAME).name("author"),
+            QueryBuilder::new().constraints((
+                TextConstraint::new(Post::TITLE),
+                RelationshipConstraint::new(Post::user),
+            )),
+        ))
+        .groups([Group::new(Post::TITLE)])
+        .default_group(Group::relationship(Post::user, User::NAME));
+    let mut table = TableSpec::from(table);
+    table.foreign_keys = vec![("user", "user_id")];
+    table
+}
+
+#[test]
+fn a_relation_whose_foreign_key_is_withheld_neither_groups_nor_filters() {
+    let table = signed(TextColumn::new(Post::USER_ID).visible_for(view_rating));
+    let grouped = TableQuery::parse("group=user__name");
+    let values = on([("author", "7")]);
+
+    let writer = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    for seen in [&writer, &table.clone().withholding(&["user_id"])] {
+        let schema = seen.to_schema();
+        assert_eq!(names(&schema.groups), [json!("title")]);
+        assert_eq!(schema.default_group, None);
+        assert_eq!(seen.group_order(&grouped), None);
+        assert_eq!(names(&schema.filters), [json!("builder")]);
+        assert_eq!(
+            names(schema.filters[0].props["constraints"].as_array().unwrap()),
+            [json!("title")]
+        );
+        assert!(seen.constraints(None, &values).is_empty());
+    }
+
+    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    let schema = admin.to_schema();
+    assert_eq!(names(&schema.groups), [json!("user__name"), json!("title")]);
+    assert_eq!(schema.default_group.unwrap().column, "user__name");
+    assert!(admin.group_order(&grouped).is_some());
+    assert_eq!(names(&schema.filters), [json!("author"), json!("builder")]);
+    assert_eq!(
+        names(schema.filters[1].props["constraints"].as_array().unwrap()),
+        [json!("title"), json!("user")]
+    );
+    assert_eq!(admin.constraints(None, &values).len(), 1);
+
+    // The boot checks read every group, and the options' endpoint a filter that it found in the user's table.
+    assert_eq!(table.group_columns(), [("user__name", false), ("title", false)]);
+    assert!(table.relationship_options("user", 1).is_some());
+}
+
+#[test]
+fn a_relation_whose_title_is_withheld_neither_groups_nor_filters_by_it() {
+    let table = signed(TextColumn::relationship(Post::user, User::NAME).visible_for(view_rating));
+    let schema = ready(table.for_user(Some(&Viewer { is_admin: false })))
+        .unwrap()
+        .to_schema();
+    assert_eq!(names(&schema.groups), [json!("title")]);
+    assert_eq!(names(&schema.filters), [json!("builder")]);
+    assert_eq!(
+        names(schema.filters[0].props["constraints"].as_array().unwrap()),
+        [json!("title"), json!("user")],
+        "whether a post has an author tells no name"
+    );
+    let schema = ready(table.for_user(Some(&Viewer { is_admin: true })))
+        .unwrap()
+        .to_schema();
+    assert_eq!(names(&schema.groups), [json!("user__name"), json!("title")]);
+    assert_eq!(names(&schema.filters), [json!("author"), json!("builder")]);
+}
+
 #[test]
 fn computed_columns_compute_their_states_and_sort_by_their_columns() {
     let table = Table::<Post>::new().columns((
