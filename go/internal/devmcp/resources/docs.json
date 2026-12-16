@@ -574,7 +574,7 @@
     {
      "depth": 2,
      "heading": "Products and categories have storage",
-     "markdown": "Generate the migrations in this order. Keep their generated filenames and entries in `database/migrations/migrations.go`. The titles below identify the functions by the part after the timestamp.\n\n```shell\nlaravel make:migration create_unaccent_extension\nlaravel make:migration create_categories_table\nlaravel make:migration create_products_table\n```\n\nReplace the generated functions. Each takes `context.Context`. The table definitions use `go.laravel.com/schema`. A top-level category has no parent, and a product must belong to a category.\n\n```go title=\"database/migrations/create_categories_table.go\"\n\nfunc createCategoriesTable(ctx context.Context) error {\n\treturn schema.Create(ctx, \"categories\", func(table *schema.Blueprint) {\n\t\ttable.ID()\n\t\ttable.ForeignID(\"parent_id\").Nullable().References(\"categories\").NullOnDelete()\n\t\ttable.String(\"name\")\n\t\ttable.String(\"slug\").Unique()\n\t\ttable.Timestamps()\n\t\ttable.Index(\"parent_id\")\n\t})\n}\n\n```\n\n```go title=\"database/migrations/create_products_table.go\"\n\nfunc createProductsTable(ctx context.Context) error {\n\treturn schema.Create(ctx, \"products\", func(table *schema.Blueprint) {\n\t\ttable.ID()\n\t\ttable.ForeignID(\"category_id\").Constrained()\n\t\ttable.String(\"name\")\n\t\ttable.String(\"slug\").Unique()\n\t\ttable.String(\"sku\").Length(32).Unique()\n\t\ttable.Text(\"description\").Nullable()\n\t\ttable.Decimal(\"price\", 10, 2)\n\t\ttable.Integer(\"stock\").Default(0)\n\t\ttable.String(\"status\").Default(\"draft\")\n\t\ttable.Boolean(\"featured\").Default(false)\n\t\ttable.JSON(\"images\").Nullable()\n\t\ttable.Timestamps()\n\t\ttable.Index(\"name\")\n\t})\n}\n\n```\n\nFor the extension migration, import `go.laravel.com/db` alongside `context`. PostgreSQL uses `unaccent` for accent-insensitive searches. Your database user needs permission to install it if it's absent.\n\n```go title=\"database/migrations/create_unaccent_extension.go\"\n\n// PostgreSQL uses unaccent to fold accents in substring searches.\nfunc createUnaccentExtension(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\t_, err := db.Exec(ctx, \"CREATE EXTENSION IF NOT EXISTS unaccent\")\n\n\treturn err\n}\n\n```"
+     "markdown": "Generate the migrations in this order. Keep their generated filenames and entries in `database/migrations/migrations.go`. The titles below identify the functions by the part after the timestamp.\n\n```shell\nlaravel make:migration create_unaccent_extension\nlaravel make:migration create_categories_table\nlaravel make:migration create_products_table\n```\n\nReplace the generated functions. Each takes `context.Context`. The table definitions use `go.laravel.com/schema`. A top-level category has no parent, and a product must belong to a category.\n\n```go title=\"database/migrations/create_categories_table.go\"\n\nfunc createCategoriesTable(ctx context.Context) error {\n\treturn schema.Create(ctx, \"categories\", func(table *schema.Blueprint) {\n\t\ttable.ID()\n\t\ttable.ForeignID(\"parent_id\").Nullable().References(\"categories\").NullOnDelete()\n\t\ttable.String(\"name\")\n\t\ttable.String(\"slug\").Unique()\n\t\ttable.Timestamps()\n\t\ttable.Index(\"parent_id\")\n\t})\n}\n\n```\n\n```go title=\"database/migrations/create_products_table.go\"\n\nfunc createProductsTable(ctx context.Context) error {\n\treturn schema.Create(ctx, \"products\", func(table *schema.Blueprint) {\n\t\ttable.ID()\n\t\ttable.ForeignID(\"category_id\").Constrained()\n\t\ttable.String(\"name\")\n\t\ttable.String(\"slug\").Unique()\n\t\ttable.String(\"sku\").Length(32).Unique()\n\t\ttable.Text(\"description\").Nullable()\n\t\ttable.Decimal(\"price\", 10, 2)\n\t\ttable.Integer(\"stock\").Default(0)\n\t\ttable.String(\"status\").Default(\"draft\")\n\t\ttable.Boolean(\"featured\").Default(false)\n\t\ttable.JSON(\"images\").Nullable()\n\t\ttable.Timestamps()\n\t\ttable.Index(\"name\")\n\t})\n}\n\n```\n\nFor the extension migration, import `go.laravel.com/db` alongside `context`. PostgreSQL uses `unaccent` for accent-insensitive searches. Your database user needs permission to install it if it's absent.\n\n```go title=\"database/migrations/create_unaccent_extension.go\"\n\n\n// PostgreSQL uses unaccent to fold accents in substring searches.\nfunc createUnaccentExtension(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\t_, err := db.Exec(ctx, \"CREATE EXTENSION IF NOT EXISTS unaccent\")\n\n\treturn err\n}\n\n\n```"
     },
     {
      "depth": 2,
@@ -6704,6 +6704,107 @@
    ]
   },
   {
+   "page": "tables/search",
+   "title": "Search a table",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Search a table",
+     "markdown": "Configure global and column searches, folding, indexed search modes, a model's search engine and a search function of your own.\n\nLet staff find an order by its number or its customer's name, and search other targets of the [resource's table](index.md) without giving each one a visible column."
+    },
+    {
+     "depth": 2,
+     "heading": "Make a column searchable",
+     "markdown": "In the orders resource's `Table`, `Searchable` on a column adds the order's number and the related customer's name to the search box, and `Searchable` on the table adds the order's ID and shipping country. The dollar total stays out of the search.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// OrdersTable finds an order by its number, its customer's name, its ID or\n// the country it ships to.\nfunc OrdersTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number).Prefix(\"#\").Searchable(),\n\t\ttable.NewRelationshipTextColumn(&o.Customer, \"name\").Label(\"Customer\").Searchable(),\n\t\ttable.NewTextColumn(&o.Total).Money(\"USD\"),\n\t).Searchable(&o.ID, &o.ShippingCountry)\n}\n\n```\n\nA text column matches without regard to case and accents. A column of another type, such as the ID, matches any part of its value written as text, so `26` finds order 263.\n\nThe server splits up to 1,000 characters into words and quoted phrases, and every term must match somewhere: one may match the customer and another the order's number. Past 50 terms, the server searches for the input as one piece."
+    },
+    {
+     "depth": 2,
+     "heading": "Search for the whole input",
+     "markdown": "For a phrase that must occur whole in the notes, `WithoutSplitSearchTerms` on the table searches for the input as it is.\n\n```go title=\"admin/orders.go\"\n\n// NotesTable finds the orders whose notes hold the whole phrase.\nfunc NotesTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Notes).Searchable(),\n\t).WithoutSplitSearchTerms()\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Word the box and pace the search",
+     "markdown": "The default placeholder names the search's targets. `SearchPlaceholder` takes words or a catalog's label, and this table names the two targets and shortens the pause after typing from 500 ms to 250 ms with a `time.Duration`.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"time\"\n\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// WordedTable says what the search looks in, and searches sooner.\nfunc WordedTable(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number).Searchable(),\n\t\ttable.NewRelationshipTextColumn(&o.Customer, \"name\").Label(\"Customer\").Searchable(),\n\t).\n\t\tSearchPlaceholder(\"Search by order number or customer\").\n\t\tSearchDebounce(250 * time.Millisecond)\n}\n\n```\n\n`SearchOnBlur` waits until the user leaves the box or presses `Enter`."
+    },
+    {
+     "depth": 2,
+     "heading": "Ignore case and accents",
+     "markdown": "PostgreSQL folds through `unaccent`, MySQL through `utf8mb4_0900_ai_ci` and MariaDB through `utf8mb4_uca1400_ai_ci`. SQLite folds the case of ASCII letters in a substring match, and its FTS5 search may fold accents. A [browser table](client-side.md) ignores case and accents, so `ha noi` matches **Hà Nội**.\n\nInstall `unaccent` in a migration, whose dialect check skips the statement on other databases.\n\n```go title=\"database/migrations/create_unaccent_extension.go\"\n\n// PostgreSQL uses unaccent to fold accents in substring searches.\nfunc createUnaccentExtension(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\t_, err := db.Exec(ctx, \"CREATE EXTENSION IF NOT EXISTS unaccent\")\n\n\treturn err\n}\n\n```\n\nFor product codes, `WithoutSearchFolding` on the searchable SKU column matches the spelling as typed. On a column that isn't text, it stops the boot.\n\n```go title=\"admin/products.go\"\n\n// CodesTable finds a product by its SKU as it is spelled.\nfunc CodesTable(p *models.Product) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&p.SKU).Searchable().WithoutSearchFolding(),\n\t)\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Give a column its own search box",
+     "markdown": "These columns of the customers' table each offer a search box of their own. `WithoutGlobalSearch` keeps the email out of the shared box, while the phone takes both searches.\n\n```go title=\"admin/customers.go\"\n\n// ContactsTable searches the emails and the phones in boxes of their own.\nfunc ContactsTable(c *models.Customer) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&c.Email).SearchableIndividually().WithoutGlobalSearch(),\n\t\ttable.NewTextColumn(&c.Phone).SearchableIndividually(),\n\t)\n}\n\n```\n\nThe URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user receives and that takes its own search. A computed column names the stored fields to search with `SearchableBy`."
+    },
+    {
+     "depth": 2,
+     "heading": "Search a related record's column",
+     "markdown": "The table's `Searchable` takes a `table.NewRelatedSearch` beside its field pointers, which names a relation and a column of its target. This orders table shows the order's number alone, and also searches its ID and its customer's email.\n\n```go title=\"admin/orders.go\"\n\n// FindByEmail finds an order by its customer's email, which no column shows.\nfunc FindByEmail(o *models.Order) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&o.Number).Searchable(),\n\t).Searchable(&o.ID, table.NewRelatedSearch(&o.Customer, \"email\"))\n}\n\n```\n\nThe default placeholder names the target **Customer email**, after the relation and the column. The column is a string, which the panel looks up on the related model when it boots: a name that the model lacks stops the boot, and so does a relation other than a `belongs_to`.\n\nEach term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, and filters through the subquery past that."
+    },
+    {
+     "depth": 2,
+     "heading": "Choose a search mode",
+     "markdown": "`SearchMode` matches substrings in `schema.SearchModeContains` by default. The other modes change how the model's text columns match. A browser table and a `SearchFunc` need `SearchModeContains`, which the boot checks."
+    },
+    {
+     "depth": 3,
+     "heading": "Trigram matching",
+     "markdown": "`schema.SearchModeTrigram` searches substrings through an index on PostgreSQL. This customer table searches the email.\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// EmailsTable finds any part of an email through a trigram index.\nfunc EmailsTable(c *models.Customer) *table.Table {\n\treturn table.New(\n\t\ttable.NewTextColumn(&c.Email).Searchable(),\n\t).SearchMode(schema.SearchModeTrigram)\n}\n\n```\n\nAfter `unaccent`, enable `pg_trgm` and index the expression that the search uses: the migration defines `immutable_unaccent` and builds a GIN index of the folded email with `gin_trgm_ops`.\n\n```go title=\"database/migrations/index_customers_email_trigram.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n)\n\nfunc indexCustomersEmailTrigram(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\tfor _, statement := range []string{\n\t\t\"CREATE EXTENSION IF NOT EXISTS pg_trgm\",\n\t\t`CREATE OR REPLACE FUNCTION immutable_unaccent(text) RETURNS text\n\t\t\tLANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT\n\t\t\tAS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$`,\n\t\t`CREATE INDEX customers_email_trigram ON customers\n\t\t\tUSING gin (immutable_unaccent(email) gin_trgm_ops)`,\n\t} {\n\t\tif _, err := db.Exec(ctx, statement); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nA column that opts out of folding can't use that folded index, and other databases match substrings as `SearchModeContains` does."
+    },
+    {
+     "depth": 3,
+     "heading": "Full-text matching",
+     "markdown": "For words and phrases in products' names and descriptions, `schema.SearchModeFullText` lists the most relevant records first, unless the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. A number or a boolean outside the index matches a term equal to its value. Each column's own box keeps matching substrings, and the boot refuses relevance with `CursorPaginate` or `InfiniteScroll`.\n\n```go title=\"admin/products.go\"\n\n// ProductsTable lists the products that the words describe best first.\nfunc ProductsTable(p *models.Product) *table.Table {\n\treturn table.New(table.NewTextColumn(&p.Name)).\n\t\tSearchable(&p.Name, &p.Description).\n\t\tSearchMode(schema.SearchModeFullText).\n\t\tSearchLanguage(\"english\")\n}\n\n```\n\nIndex the same columns in the same order, with the index that the migration chooses for its dialect.\n\n```go title=\"database/migrations/index_products_full_text.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n\t\"go.laravel.com/schema\"\n)\n\nfunc indexProductsFullText(ctx context.Context) error {\n\tswitch db.From(ctx).Dialect() {\n\tcase db.Postgres:\n\t\treturn schema.Alter(ctx, \"products\", func(table *schema.Blueprint) {\n\t\t\ttable.FullText(\"name\", \"description\").Language(\"english\")\n\t\t})\n\tcase db.MySQL, db.MariaDB:\n\t\treturn schema.Alter(ctx, \"products\", func(table *schema.Blueprint) {\n\t\t\ttable.FullText(\"name\", \"description\")\n\t\t})\n\t}\n\tfor _, statement := range []string{\n\t\t`CREATE VIRTUAL TABLE products_fts USING fts5(name, description,\n\t\t\tcontent = 'products', content_rowid = 'id',\n\t\t\ttokenize = 'unicode61 remove_diacritics 2')`,\n\t\t`CREATE TRIGGER products_fts_insert AFTER INSERT ON products BEGIN\n\t\t\tINSERT INTO products_fts (rowid, name, description)\n\t\t\tVALUES (new.id, new.name, new.description); END`,\n\t\t`CREATE TRIGGER products_fts_delete AFTER DELETE ON products BEGIN\n\t\t\tINSERT INTO products_fts (products_fts, rowid, name, description)\n\t\t\tVALUES ('delete', old.id, old.name, old.description); END`,\n\t\t`CREATE TRIGGER products_fts_update AFTER UPDATE ON products BEGIN\n\t\t\tINSERT INTO products_fts (products_fts, rowid, name, description)\n\t\t\tVALUES ('delete', old.id, old.name, old.description);\n\t\t\tINSERT INTO products_fts (rowid, name, description)\n\t\t\tVALUES (new.id, new.name, new.description); END`,\n\t\t\"INSERT INTO products_fts (products_fts) VALUES ('rebuild')\",\n\t} {\n\t\tif _, err := db.Exec(ctx, statement); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nPostgreSQL searches with `websearch_to_tsquery` in the index's language, `english` by default. MySQL and MariaDB match `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word. SQLite searches `products_fts`, whose triggers keep it current and whose rebuild includes the existing products.\n\nPostgreSQL's index finds the words, but ranking a record parses its text again, which a search with many matches in long text spends most of its time on. `SearchVector` reads the parsed words from the table's `search_vector` column instead, and changes nothing on other databases.\n\n```go title=\"admin/products.go\"\n\n// StoredProductsTable ranks the products by their stored words.\nfunc StoredProductsTable(p *models.Product) *table.Table {\n\treturn table.New(table.NewTextColumn(&p.Name)).\n\t\tSearchable(&p.Name, &p.Description).\n\t\tSearchMode(schema.SearchModeFullText).\n\t\tSearchLanguage(\"english\").\n\t\tSearchVector()\n}\n\n```\n\nA migration adds that column in place of the full-text index. PostgreSQL rewrites the table once to fill it and keeps it current on each save. Name every column that the list searches in full, in the search's language, and leave `search_vector` out of the model.\n\n```go title=\"database/migrations/store_products_search_vector.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/db\"\n)\n\nfunc storeProductsSearchVector(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\tfor _, statement := range []string{\n\t\t`ALTER TABLE products ADD COLUMN search_vector tsvector GENERATED ALWAYS AS (\n\t\t\tto_tsvector('english', coalesce(name, ''))\n\t\t\t|| to_tsvector('english', coalesce(description, ''))) STORED`,\n\t\t\"CREATE INDEX products_search_vector ON products USING gin (search_vector)\",\n\t} {\n\t\tif _, err := db.Exec(ctx, statement); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nWhen `VisibleFor` withholds an indexed column from a user, their search matches substrings in the other columns in the default order, so that a match in the hidden column tells nothing of its contents."
+    },
+    {
+     "depth": 3,
+     "heading": "Search-engine matching",
+     "markdown": "`schema.SearchModeEngine` hands the search to the model's search engine in Laravel for Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:\"text\"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.\n\nKeep a searchable column on the table, which shows the box. The engine looks in the tagged fields whatever the table declares, hidden columns included, so tag only those that every searcher may read.\n\nThe engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.\n\nThe boot doesn't check the `Searchable` option. Without the model in it, the list opens and its first search answers a `500`:\n\n```text\nsearch: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Search through a function of yours",
+     "markdown": "`SearchFunc` replaces the searchable columns with a function that takes the list's `*model.Builder`, the panel's user and the whole search. This one keeps the orders whose number equals the input or whose notes match it as a `LIKE` pattern.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// NumberOrNotes finds an order by its whole number or any part of its notes.\nfunc NumberOrNotes(o *models.Order) *table.Table {\n\treturn table.New(table.NewTextColumn(&o.Number)).SearchFunc(numberOrNotes)\n}\n\nfunc numberOrNotes(query *model.Builder[models.Order], _ *models.User, search string) *model.Builder[models.Order] {\n\treturn query.WhereEq(\"number\", search).OrWhereLike(\"notes\", \"%\"+search+\"%\", false)\n}\n\n```\n\nThe function gives the search's conditions, which stay within the list's own, and the table shows its search box without a searchable column. `SearchPlaceholder` tells users what to enter, since the default can't name the function's targets.\n\nThe panel refuses to boot when the function's model isn't the resource's or its user isn't the panel's, or when the table also sets a search mode other than `SearchModeContains`. On a list open to guests, the function receives a `nil` user."
+    },
+    {
+     "depth": 2,
+     "heading": "Test a search",
+     "markdown": "Request the list as staff with [the table test helpers](../testing/tables.md). The test searches for `40263`, and checks that the matching number shows and `40481` doesn't.\n\n```go title=\"tests/orders_test.go\"\nimport (\n\t\"testing\"\n\n\t\"halogenhq.dev/halogen/halogentest\"\n\n\t\"shop/database/factories\"\n\t\"shop/models\"\n\t\"shop/tests\"\n)\n\nfunc TestStaffFindAnOrderByItsNumber(t *testing.T) {\n\tclient := tests.New(t)\n\tstaff := client.Create(factories.User.State(factories.Staff))\n\twanted := client.Create(factories.Order, func(o *models.Order) { o.Number = \"40263\" })\n\tother := client.Create(factories.Order, func(o *models.Order) { o.Number = \"40481\" })\n\n\tpage := client.ActingAs(&staff).Get(\"/admin/orders?search=40263\").AssertOK()\n\n\thalogentest.ReadList(t, page).\n\t\tAssertCanSeeTableRecords(wanted.Number).\n\t\tAssertCanNotSeeTableRecords(other.Number)\n}\n\n```\n\nOrder numbers are unique, and the seed numbers its orders from `10001` to `10320`, so the test's numbers stay clear of them."
+    },
+    {
+     "depth": 2,
+     "heading": "Troubleshooting",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "The search box doesn't show",
+     "markdown": "Check what the user can see: the list needs a searchable column, a table's search target or a `SearchFunc`, and a column that a policy hides gives that user no target."
+    },
+    {
+     "depth": 3,
+     "heading": "\"pho\" doesn't find \"Phở\" on SQLite",
+     "markdown": "SQLite's substring search folds only the case of ASCII letters. For accents, use the FTS5 tokenizer of the [full-text migration](#fulltext)."
+    },
+    {
+     "depth": 3,
+     "heading": "A full-text search on MySQL finds nothing in a test",
+     "markdown": "Check when the test commits: InnoDB's full-text indexes read committed rows, so a fixture inside the test's open transaction stays out of the index."
+    },
+    {
+     "depth": 3,
+     "heading": "A full-text search lists some users' results in the default sort",
+     "markdown": "Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [TextColumn](text-column.md)\n- How-to: [Search and sort loaded records in the browser](client-side.md)\n- Reference: [Databases](../reference/databases.md)\n- Explanation: [Policies and record scopes](../concepts/authorization.md)\n- Testing: [Test tables](../testing/tables.md)"
+    }
+   ]
+  },
+  {
    "page": "tables/sort",
    "title": "Sort a table",
    "sections": [
@@ -12723,7 +12824,7 @@
     {
      "depth": 2,
      "heading": "Guides",
-     "markdown": "- [Set up tests](set-up.md) with a database per test and a user of each role.\n- [Smoke-test every resource](smoke-tests.md), and check that each panel boots and matches the database.\n- [Test resource pages and writes](resources.md) for lists, create and edit pages, validation and conflicts.\n- [Test forms](forms.md) for field access, validation errors and changes to live fields.\n- [Test tables](tables.md) for sorting, searching, filters, tabs and pagination.\n- [Test actions](actions.md) for record, bulk, header and queued runs, their modals and their undo.\n- [Test authorization](authorization.md) for what each role reaches and a snapshot of what it sees.\n- [Test events, notifications and collaboration](events-and-notifications.md) through Laravel for Go's fakes.\n- [Test exports and imports](exports-and-imports.md) row by row, through the dialogs and through the queue.\n- [Test server extensions and stores](extensions.md) for plugins, component props, record stores and renderers.\n- [Test tenant isolation](tenancy.md) for scoped reads, forged ownership and subscriptions.\n- [Test in a browser](browser-tests.md) for keyboard interaction, feedback and accessibility."
+     "markdown": "- [Set up tests](set-up.md) with a database per test and a user of each role.\n- [Smoke-test every resource](smoke-tests.md), and check that each panel boots and matches the database.\n- [Test resource pages and writes](resources.md) for lists, create and edit pages, validation and conflicts.\n- [Test forms](forms.md) for field access, validation errors and changes to live fields.\n- [Test tables](tables.md) for sorting, searching, filters, tabs and pagination.\n- [Test actions](actions.md) for record, bulk, header and queued runs, their modals and their undo.\n- [Test authorization](authorization.md) for what each role reaches and a snapshot of what it sees.\n- [Test pages, dashboards and widgets](pages-and-widgets.md) for their access, forms, uploads and widget data.\n- [Test events, notifications and collaboration](events-and-notifications.md) through Laravel for Go's fakes.\n- [Test exports and imports](exports-and-imports.md) row by row, through the dialogs and through the queue.\n- [Test server extensions and stores](extensions.md) for plugins, component props, record stores and renderers.\n- [Test tenant isolation](tenancy.md) for scoped reads, forged ownership and subscriptions.\n- [Test in a browser](browser-tests.md) for keyboard interaction, feedback and accessibility."
     },
     {
      "depth": 2,
@@ -13131,6 +13232,72 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- Explanation: [Types and boot checks](../concepts/type-safety.md)\n- How-to: [Control field access](../forms/field-authorization.md)\n- How-to: [Edit records in the table](../tables/editable-cells.md)"
+    }
+   ]
+  },
+  {
+   "page": "testing/pages-and-widgets",
+   "title": "Test pages, dashboards and widgets",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Test pages, dashboards and widgets",
+     "markdown": "Check who opens a page and saves it, what its form answers and the data of its widgets.\n\nSet up [a test client](set-up.md#import-the-preludes) and open the page as each role. Check the controls that the role sees, then send the request that it shouldn't make and check the refusal."
+    },
+    {
+     "depth": 2,
+     "heading": "Open a dashboard and read its widgets",
+     "markdown": "A home dashboard answers at the panel's path, and another at its slug under it. Import your widgets' package, since `halogentest` names a widget by its Go type. Shop's test opens the home dashboard as staff and checks its URL, two of its widgets and the first stat's label:\n\n```go title=\"tests/dashboard_test.go\"\nimport (\n\t\"slices\"\n\t\"testing\"\n\n\t\"halogenhq.dev/halogen/halogentest\"\n\n\t\"shop/admin/widgets\"\n\t\"shop/database/factories\"\n\t\"shop/models\"\n\t\"shop/tests\"\n)\n\nfunc TestTheDashboardCountsTheMonthsOrdersByStatus(t *testing.T) {\n\tclient := tests.New(t)\n\tstaff := client.Create(factories.User.State(factories.Staff))\n\tbefore := halogentest.ChartData[widgets.OrdersByStatus](t, client.ActingAs(&staff).Get(\"/admin\"))\n\tclient.Create(factories.Order)\n\tclient.Create(factories.Order)\n\tclient.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusCancelled })\n\n\thome := client.ActingAs(&staff).Get(\"/admin\").\n\t\tAssertOK().\n\t\tAssertInertia(\"Halogen/Dashboard\").\n\t\tAssertProp(\"dashboard.url\", \"/admin\")\n\thalogentest.AssertWidgetVisible[widgets.ShopOverview](t, home)\n\thalogentest.AssertWidgetVisible[widgets.RevenuePerWeek](t, home)\n\n\toverview := halogentest.StatsOverviewData[widgets.ShopOverview](t, home)\n\tif overview.Stats[0].Label != \"Revenue\" {\n\t\tt.Errorf(\"the overview opens on %s\", overview.Stats[0].Label)\n\t}\n\n\tstatuses := halogentest.ChartData[widgets.OrdersByStatus](t, home)\n\tif statuses.Labels[0] != \"Pending\" {\n\t\tt.Errorf(\"the statuses start with %s\", statuses.Labels[0])\n\t}\n\tadded := make([]float64, len(statuses.Datasets[0].Data))\n\tfor i, count := range statuses.Datasets[0].Data {\n\t\tadded[i] = count - before.Datasets[0].Data[i]\n\t}\n\tif !slices.Equal(added, []float64{2, 0, 0, 0, 1}) {\n\t\tt.Errorf(\"the new orders count as %v by status\", added)\n\t}\n}\n\n```\n\n`StatsOverviewData[W]` and `ChartData[W]` return the widget's data from the page, or from the partial reload that the browser sends for a widget that loads after it. `TableWidgetData[W]` and `CustomWidgetData[W, D]` do the same for a table and for a component of your own. The chart counts every order of the last 30 days, the seed's among them, so the test reads the counts before it creates its orders and compares.\n\n`AssertWidgetHidden[W]` checks that a widget is missing for a user whom its ability denies, and that the page holds none of its data. Check which records a table widget shows on [the resource's list](tables.md), and [what it returns](../widgets/table-widgets.md#testing) with the widget."
+    },
+    {
+     "depth": 2,
+     "heading": "Filter a dashboard",
+     "markdown": "Filters travel in the query string, as `/admin/reports?filters[from]=2026-11-01`. Read the values that the dashboard accepted from its `filters` prop, the chosen records' labels from `optionLabels`, and the messages of the values that it refused from `filterErrors`. With one refused value, the widgets read the filters' defaults.\n\nA relationship filter loads its choices from `GET {dashboard}/fields/{field}/options`, with the text that the user typed in `search`. Request it with `GetJSON`, and decode the list with `JSON[[]schema.SelectOption]()`. The dashboard's ability comes first. A filter that the user may not see or change, or whose related resource's `ViewAny` denies them, answers `403`, and a filter that loads no options `404`."
+    },
+    {
+     "depth": 2,
+     "heading": "Run a page's header action",
+     "markdown": "`AssertPageActionVisible(t, page, name)` and `AssertPageActionHidden` check the header of a dashboard, a schema page or a custom page. `AssertPageActionEnabled` and `AssertPageActionDisabled(t, page, name, tooltip)` check whether the user can run the action, and the reason they read when they can't.\n\n`halogentest.CallAction(browser, path, name, input)` runs the action, where `path` is the page's own, such as `/admin/reports`. The page's ability and the action's both apply: expect `404` for an action that the page doesn't register, and `403` for one that is denied, hidden or disabled. An action that needs a recent [password confirmation](../users-and-access/password-confirmation.md) answers `423` until the client comes from `halogentest.WithPasswordConfirmed`."
+    },
+    {
+     "depth": 2,
+     "heading": "Open and save a schema page",
+     "markdown": "A schema page answers at its slug with the component `Halogen/Pages/Show`. When a role reads the page but may not save it, `page.submit` is absent and `page.submitDenial` holds the ability's reason. Send the save too, as a `PATCH` to the page's path, and check the `403`.\n\nTo check a validation error as the user sees it, send the form with `From`, which names the page that the request came from. Here a member of Shop's staff submits their profile with a blank name:\n\n```go title=\"tests/profile_test.go\"\nimport (\n\t\"net/url\"\n\t\"testing\"\n\n\t\"halogenhq.dev/halogen/halogentest\"\n\n\t\"shop/database/factories\"\n\t\"shop/tests\"\n)\n\nfunc TestAnEmptyNameGoesBackToItsField(t *testing.T) {\n\tclient := tests.New(t)\n\tstaff := client.Create(factories.User.State(factories.Staff))\n\tconst profile = \"/admin/profile\"\n\n\trefused := client.ActingAs(&staff).From(profile).\n\t\tPatch(profile, url.Values{\"name\": {\"\"}}).\n\t\tAssertRedirectBackWithErrors(\"name\").\n\t\tAssertInertia(\"Halogen/Pages/Show\")\n\thalogentest.ReadFormPage(t, refused).AssertHasFormErrors(\"name\")\n\thalogentest.AssertNotNotified(t, refused)\n}\n\n```\n\nThe client follows the redirect back, so the response is the profile with the error on its field, and no toast says that it was saved. `PatchJSON` asks for JSON and gets a `422` with the same errors.\n\nThe table under a page's form reads its query under `table`, as `table[page]=2`. The widgets in the page's header and footer take the dashboard's assertions."
+    },
+    {
+     "depth": 3,
+     "heading": "Live fields",
+     "markdown": "`halogentest.ResourceAt` takes a page's path as well as a list's. `ResourceAt(\"/admin/delivery\").FormState(state).Set(\"supplier\", \"Saigon\")` changes a live field of the page's form, and `Send` posts it to `{page}/form-state`. Read what the field's `AfterStateUpdated` changed with [`AssertSet`, `AssertNotSet` and `Patch`](forms.md#change-a-live-field). `FormAction(name, state)` runs an action beside a field the same way.\n\nBoth need the ability to save the page: a user who may only read it gets `403`. A field without an `AfterStateUpdated`, and an action that the form doesn't hold, answer `404`."
+    },
+    {
+     "depth": 3,
+     "heading": "Uploads",
+     "markdown": "Post the file to the panel's `uploads` route with the page's path under the panel in `page` and the field's name in `field`:\n\n```text\nPOST /admin/uploads\npage=delivery\nfield=slip\nfile=slip.pdf\n```\n\nSend it with the client's `Upload`, put the `token` that it answers in the save from the same client, and fake both disks as [the form's upload test](forms.md#upload-a-file) does. A token belongs to the page and the field that it was uploaded for. A file that the field's rules refuse is a `422` on `file`, a user who may not save the page gets `403`, and a field that takes no files is a `404`."
+    },
+    {
+     "depth": 2,
+     "heading": "Open and save a record page",
+     "markdown": "A record page answers at its slug under the record, as `/admin/products/linen-apron/shelf`, with the same `Halogen/Pages/Show` component. Check `record` for the values that the page loads, `subNavigation` for the items that the user reaches, and `breadcrumbs` for the resource, the record and the page. Save it with a `PATCH` to the same path.\n\nA user whom the page's `VisibleFor` denies gets `403`, and the item is missing from their sub-navigation. A record outside the resource's scope is a `404`, as is a save of a page without a `SubmitFunc`.\n\nA relationship select on the page loads its choices from `GET {record}/{page}/fields/{field}/options`, under the abilities that save the page. A schema page has no such route, so give a select on its form fixed options. An upload names the page by its path under the panel, so `page` is `products/linen-apron/shelf`."
+    },
+    {
+     "depth": 2,
+     "heading": "Check a render hook's props",
+     "markdown": "`halogentest.AssertRenderHookProps(t, page, component, schema)` reloads the page for the props that a hook's `PropsFunc` computes, checks them against `schema`, the bytes of the component's `<name>.schema.json`, and returns them. For the props that the panel sets once with `Props`, use [`AssertCustomProps`](extensions.md#check-a-custom-components-props)."
+    },
+    {
+     "depth": 2,
+     "heading": "Open a custom page",
+     "markdown": "Check the page's component with `AssertInertia`, which takes the name that `Component` returns, and its own data under `props`, as `props.shipUrl`. `title`, `maxContentWidth`, `headerActions` and `actionStates` sit beside `props`, and `LoadDeferredProps` loads the counts of the header's actions into `actionBadges`. Put the page's query parameters in the path that you request.\n\nPost to a handler with `PostJSON` at the URL that the page gives its component. Check its result, the `422` of an invalid input and the `403` of a user whom its `Authorize` denies. What the component draws needs [a browser test](browser-tests.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Read a page in several panels",
+     "markdown": "Each panel serves a shared page under its own path, so request it once per panel: Shop's settings are at `/admin/store/settings` in the admin panel and at `/warehouse/rates` in [the warehouse's](../panels/multiple-panels.md#configure-a-shared-page-per-panel). For a panel on a domain of its own, request the full URL, such as `http://warehouse.example.com/rates`. Check the access, the header's actions and the locale in each, since each panel sets its own."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Testing: [Test forms](forms.md)\n- Testing: [Smoke-test every resource](smoke-tests.md)\n- How-to: [Build a dashboard](../widgets/dashboards.md)\n- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)"
     }
    ]
   },
@@ -14241,7 +14408,7 @@
     {
      "depth": 3,
      "heading": "PostgreSQL",
-     "markdown": "Install `unaccent` in each database where lists search text with accent folding. Shop imports `context` and `go.laravel.com/db` and registers this function as the migration's `Run`.\n\n```go title=\"database/migrations/migrations.go\"\n\n\n// PostgreSQL uses unaccent to fold accents in substring searches.\nfunc createUnaccentExtension(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\t_, err := db.Exec(ctx, \"CREATE EXTENSION IF NOT EXISTS unaccent\")\n\n\treturn err\n}\n\n\n```\n\nFor trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`.\n\nA full-text index finds the words, but ranking a record parses its text again. `Table.SearchVector` reads the parsed words from the table's `search_vector` column, a stored generated `tsvector` over the columns that the list searches, with a GIN index. Leave the column out of the model. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) sets up the trigram indexes and the vector."
+     "markdown": "Install `unaccent` in each database where lists search text with accent folding. Shop imports `context` and `go.laravel.com/db` and registers this function as the migration's `Run`.\n\n```go title=\"database/migrations/migrations.go\"\n\n\n\n// PostgreSQL uses unaccent to fold accents in substring searches.\nfunc createUnaccentExtension(ctx context.Context) error {\n\tif db.From(ctx).Dialect() != db.Postgres {\n\t\treturn nil\n\t}\n\t_, err := db.Exec(ctx, \"CREATE EXTENSION IF NOT EXISTS unaccent\")\n\n\treturn err\n}\n\n\n\n```\n\nFor trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`.\n\nA full-text index finds the words, but ranking a record parses its text again. `Table.SearchVector` reads the parsed words from the table's `search_vector` column, a stored generated `tsvector` over the columns that the list searches, with a GIN index. Leave the column out of the model. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) sets up the trigram indexes and the vector."
     },
     {
      "depth": 3,
