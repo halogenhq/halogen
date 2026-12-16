@@ -10,6 +10,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
@@ -46,6 +47,10 @@ func (e editor) AuthRememberToken() string { return "" }
 func (e *editor) Tenants(context.Context) ([]magazine, error) { return nil, nil }
 
 func (e *editor) CanAccessTenant(context.Context, *magazine) (bool, error) { return false, nil }
+
+func (e editor) CanImpersonate() bool { return true }
+
+func (e *editor) MailAddress() mail.Address { return mail.Address{Email: "ada@example.com"} }
 
 type article struct {
 	ID         int64  `json:"id"`

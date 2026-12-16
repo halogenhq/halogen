@@ -87,7 +87,6 @@ func (p *panel) passwordResetRoutes(guest *routing.Router) {
 	guest.Post("/"+p.resetPasswordSlug(), p.resetPassword).Name("password.update")
 }
 
-// The router takes /reset-password/{token} and /{tenant}/posts as equally specific, so with tenants the token leads.
 func (p *panel) passwordResetLinkRoute(route *routing.Router) {
 	if !p.passwordReset {
 		return
@@ -96,8 +95,10 @@ func (p *panel) passwordResetLinkRoute(route *routing.Router) {
 		Get(p.resetLinkPath(), p.showResetPassword).Name("password.reset")
 }
 
+// The router takes /reset-password/{token} and /{tenant}/posts as equally specific, so the token leads beside a tenant
+// that is the path's first segment.
 func (p *panel) resetLinkPath() string {
-	if p.tenancy != nil {
+	if p.tenancy != nil && p.tenantOptions.domain == "" && p.tenantOptions.prefix == "" {
 		return "/{token}/" + p.resetPasswordSlug()
 	}
 
