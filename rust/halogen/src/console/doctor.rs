@@ -20,6 +20,7 @@ use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
+use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
@@ -29,6 +30,8 @@ use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
 use crate::{Panel, PanelId, PanelUser};
+
+mod advisories;
 
 /// How many rows a table holds before its list should page without counting them.
 pub(crate) const LARGE_TABLE: u64 = 100_000;
@@ -281,6 +284,9 @@ struct PluginReport {
     /// Its config section: `set` when the application's configuration holds it, `none` for a plugin
     /// without settings, and `default` for a panel that registered it without the configuration.
     config_section: &'static str,
+    /// The directory's advisories that name its version, with `--advisories`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advisories: Option<Vec<Match>>,
 }
 
 /// One of a plugin's asset modules, and the renderer whose panels load it.
@@ -305,6 +311,12 @@ pub(crate) struct Report {
 impl Report {
     fn count(&self) -> usize {
         self.panel.len()
+            + self
+                .plugins
+                .iter()
+                .flat_map(|plugin| &plugin.advisories)
+                .map(Vec::len)
+                .sum::<usize>()
             + self
                 .resources
                 .iter()
@@ -389,6 +401,7 @@ fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
                 PluginSection::NoSettings => "none",
                 PluginSection::Default => "default",
             },
+            advisories: None,
         })
         .collect()
 }
@@ -630,6 +643,9 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
+    /// Fetch the plugin directory's advisories, and warn about each plugin whose version one names.
+    #[arg(long)]
+    advisories: bool,
     /// Exit with a failure when there is a problem.
     #[arg(long)]
     strict: bool,
@@ -638,7 +654,10 @@ pub(crate) async fn doctor(
     json: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let checkups = checkups(&panels).await?;
+    let mut checkups = checkups(&panels).await?;
+    if advisories {
+        checkups.advise(&Advisories::fetch().await?);
+    }
     if json {
         console.line(serde_json::to_string_pretty(&checkups)?);
     } else {
@@ -664,6 +683,15 @@ struct PanelReport {
 pub(crate) struct Checkups {
     panels: Vec<PanelReport>,
     problems: usize,
+}
+
+impl Checkups {
+    fn advise(&mut self, advisories: &Advisories) {
+        for plugin in self.panels.iter_mut().flat_map(|panel| &mut panel.report.plugins) {
+            plugin.advisories = Some(advisories.of(plugin.id, plugin.version));
+        }
+        self.problems = self.panels.iter().map(|panel| panel.report.count()).sum();
+    }
 }
 
 pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
@@ -696,6 +724,18 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
                 ["Plugin", "Version", "Schema", "Asset modules", "Config section"],
                 report.plugins.iter().map(plugin_row),
             );
+            for plugin in &report.plugins {
+                for advisory in plugin.advisories.iter().flatten() {
+                    console.warn(advisory.line(plugin.id, plugin.version.unwrap_or_default()));
+                }
+            }
+            if report
+                .plugins
+                .iter()
+                .all(|plugin| plugin.advisories.as_ref().is_some_and(Vec::is_empty))
+            {
+                console.line("No advisories name the plugins' versions.");
+            }
         }
         for resource in &report.resources {
             console.new_line();

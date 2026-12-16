@@ -2,15 +2,19 @@ package console
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/advisories"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -36,6 +40,46 @@ func TestTheDoctorPrintsThePanelsPlugins(t *testing.T) {
 		AssertOutputContains(`"module": "uptime/uptime.js",`).
 		AssertOutputContains(`"renderer": null`).
 		AssertOutputContains(`"settings": "none"`)
+}
+
+func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
+	directory := httpclienttest.New(client).
+		Respond(advisories.URL, httpclienttest.Text("")).
+		PreventStrayRequests()
+
+	client.Command("halogen:doctor").AssertSuccessful()
+	directory.AssertNothingSent()
+
+	// The test's own module has no version, which no advisory names.
+	client.Command("halogen:doctor --advisories").AssertSuccessful().
+		AssertOutputContains("No advisories name the plugins' versions.")
+	client.Command("halogen:doctor --advisories --json").AssertSuccessful().
+		AssertOutputContains(`"advisories": []`)
+}
+
+func TestAnAdvisorysWarningNamesTheVersionThatFixesIt(t *testing.T) {
+	plugin := doctor.Plugin{ID: "redirects", Version: new("v0.2.0")}
+	advisory := doctor.Advisory{ID: "HALOGEN-2026-0001", Severity: "high", Summary: "An old link redirects to another origin", URL: "https://github.com/halogenhq/plugins/issues/1", Fixed: new("v0.3.4")}
+
+	want := "The `redirects` plugin v0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to v0.3.4: https://github.com/halogenhq/plugins/issues/1"
+	if line := advisoryLine(plugin, advisory); line != want {
+		t.Errorf("the warning is %q", line)
+	}
+	advisory.Fixed = nil
+	if line := advisoryLine(plugin, advisory); !strings.Contains(line, ". No version fixes it yet: https://") {
+		t.Errorf("the warning is %q", line)
+	}
+}
+
+func TestTheDoctorFailsWithoutTheAdvisoriesItWasAskedFor(t *testing.T) {
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
+	httpclienttest.New(client).Respond(advisories.URL, httpclienttest.Status(404))
+
+	client.Command("halogen:doctor --advisories").AssertExitCode(1).
+		AssertErrorOutputContains("the plugin directory's advisories couldn't be fetched from " + advisories.URL)
 }
 
 type customer struct{ operator }

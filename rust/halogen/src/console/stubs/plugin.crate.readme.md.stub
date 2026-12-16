@@ -29,6 +29,8 @@ Each field of `{{ plugin }}Config` reads the environment variable that its `#[en
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+
 ## Development
 
 halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable {{ readme_drivers }} in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
@@ -41,6 +43,13 @@ cargo package --list
 ```
 
 The tests run on SQLite, or on the database that `DATABASE_URL` names.{{ readme_frontend }}
+
+## Reporting a vulnerability
+
+Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
+
+- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
+- The [RustSec database](https://github.com/rustsec/advisory-db), which `cargo audit` reads, through a pull request, once the crate meets [its lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md).
 
 ## License
 
