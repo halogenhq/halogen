@@ -7,6 +7,7 @@ use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::queue::BatchId;
 use laravel::workflow::RunId;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
@@ -307,6 +308,21 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
 pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
+
+    /// The JSON Schema of what a client reads under `name` in a row of the list or in a record, for the
+    /// API's document: that of the column's type, any value where the type has none, and `None` for a
+    /// value that the resource computes.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let _ = name;
+        None
+    }
+
+    /// Whether the form shows the record's value under `name` as a hook of its field makes it, rather
+    /// than as the column holds it.
+    fn formats_state(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
 
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its
     /// schema with every field, column and action.

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::validation::{Rule, Rules};
+use schemars::Schema;
 use serde_json::{Map, Value, json};
 
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
@@ -21,7 +22,7 @@ use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
+use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles, json_schema};
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -930,6 +931,13 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceSchema<R::User> for R {
+    // A store's columns hold what their closures read, whose types it doesn't name.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let mut columns = self.parts().table().iter_columns();
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed());
+        (!is_computed).then(json_schema::any)
+    }
+
     fn declared(&self) -> schema::Resource {
         self.parts().schema()
     }

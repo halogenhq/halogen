@@ -1,4 +1,5 @@
 use schemars::Schema;
+use schemars::transform::{RecursiveTransform, Transform};
 use serde_json::{Map, Value, json};
 
 // Crockford's base 32, in either case, the first letter `0` to `7` so that it fits 128 bits, as laravel-rust's `ulid`
@@ -83,6 +84,27 @@ pub(crate) fn nullable(schema: Schema) -> Schema {
         choices.push(json!({ "type": "null" }));
     }
     Schema::from(object)
+}
+
+// `schema`, of what a field takes, as a client reads the value: an integer past what a JavaScript number holds exactly
+// is its text.
+pub(crate) fn as_read(mut schema: Schema) -> Schema {
+    RecursiveTransform(|schema: &mut Schema| {
+        if schema.get("minimum").is_some() && schema.get("maximum").is_some() {
+            return;
+        }
+        let mut types = match schema.get("type") {
+            Some(Value::String(name)) => vec![Value::String(name.clone())],
+            Some(Value::Array(names)) => names.clone(),
+            _ => return,
+        };
+        if types.contains(&"integer".into()) {
+            types.push("string".into());
+            schema.insert("type".into(), Value::Array(types));
+        }
+    })
+    .transform(&mut schema);
+    schema
 }
 
 pub(crate) fn type_of(schema: &Schema) -> Option<&str> {

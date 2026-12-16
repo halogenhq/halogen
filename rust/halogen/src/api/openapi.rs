@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::problem::CONTENT_TYPE as PROBLEM;
 use crate::form::{FieldAccess, Operation as Write, fields_json_schema};
 use crate::panel::AnyPanel;
+use crate::resource::exposed::DescribedRecords;
 use crate::resource::{Exposure, Resource};
 use crate::{Panel, PanelId, PanelUser};
 
@@ -77,7 +78,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
             description: access.description().map(str::to_owned),
             ..Default::default()
         });
-        let record = record_schema(slug, access, &mut components)?;
+        let (row, record) = record_schemas(&**resource, access, &mut components)?;
         let input = access
             .input_schema()
             .map(|schema| hoisted(slug, schema, &mut components))
@@ -85,6 +86,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
         let described = Described {
             slug,
             base: &base,
+            row: &row,
             record: &record,
             input: input.as_ref(),
             is_nested: resource.identity().parent_model().is_some(),
@@ -173,6 +175,7 @@ fn server<U: PanelUser>(panel: &AnyPanel<U>) -> Server {
 struct Described<'a> {
     slug: &'a str,
     base: &'a str,
+    row: &'a Schema,
     record: &'a Schema,
     input: Option<&'a Schema>,
     is_nested: bool,
@@ -287,15 +290,10 @@ impl Described<'_> {
             QueryStyle::DeepObject,
         ));
         let page = json!({
-            "type": "object",
-            "description": "The framework's paginator, with the records in `data`, the page's groups when it is \
-                            grouped, and the summaries when it asks for them.",
-            "properties": {
-                "data": { "type": "array", "items": self.record.as_value() },
-                "groups": { "type": "array", "items": reference("RecordGroup").to_value() },
-                "summaries": reference("TableSummaries").to_value(),
-            },
-            "required": ["data"],
+            "allOf": [
+                reference("RecordPage").to_value(),
+                { "properties": { "data": { "items": self.row.as_value() } } },
+            ],
         });
         operation.responses = Some(responses(
             [(200, json_response("The page of records.", page, false))],
@@ -423,7 +421,11 @@ impl Described<'_> {
             [
                 (
                     200,
-                    json_response("The outcome of each record, and the action's data.", outcomes(), false),
+                    json_response(
+                        "The outcome of each record, and the action's data.",
+                        reference("ActionRunResult").to_value(),
+                        false,
+                    ),
                 ),
                 (202, accepted()),
             ],
@@ -461,7 +463,14 @@ impl Described<'_> {
                 &[401, 403, 404, 422, 429],
             ),
             _ => responses(
-                [(200, json_response("The outcome of each record.", outcomes(), false))],
+                [(
+                    200,
+                    json_response(
+                        "The outcome of each record.",
+                        reference("ActionRunResult").to_value(),
+                        false,
+                    ),
+                )],
                 &[401, 403, 404, 422, 429],
             ),
         });
@@ -469,22 +478,25 @@ impl Described<'_> {
     }
 }
 
-fn outcomes() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "records": { "type": "array", "items": reference("RecordOutcome").to_value() },
-            "data": { "description": "The action's data, or `null` without any." },
-        },
-        "required": ["records", "data"],
-    })
-}
-
-fn record_schema(slug: &str, access: &Exposure, components: &mut Components) -> laravel::Result<Schema> {
-    match access.representation_schema() {
-        Some(schema) => hoisted(slug, schema, components),
-        None => Ok(reference("Record")),
+// The schemas of a list's row and of a record that a read or a write answers: the representation's, or else the
+// attributes that the list and the View page show, as the components `posts.row` and `posts.record`.
+fn record_schemas<U>(
+    resource: &dyn Resource<U>,
+    access: &Exposure,
+    components: &mut Components,
+) -> laravel::Result<(Schema, Schema)> {
+    let slug = resource.identity().slug();
+    if let Some(schema) = access.representation_schema() {
+        let record = hoisted(slug, schema, components)?;
+        return Ok((record.clone(), record));
     }
+    let described = DescribedRecords::of(resource, access);
+    let mut component = |kind: &str, schema: Schema| {
+        let name = format!("{}.{kind}", slug.replace('/', "."));
+        components.schemas.insert(name.clone(), object(schema));
+        reference(&name)
+    };
+    Ok((component("row", described.row), component("record", described.record)))
 }
 
 fn hoisted(slug: &str, mut schema: Schema, components: &mut Components) -> laravel::Result<Schema> {
@@ -524,37 +536,75 @@ fn to_components(schema: &mut Schema) {
     .transform(schema);
 }
 
+// The contract's definitions that the document refers to, with those that they name.
+const CONTRACT: [(&str, &[&str]); 6] = [
+    (
+        "api.schema.json",
+        &[
+            "AcceptedRun",
+            "ActionRunResult",
+            "PanelActionResult",
+            "RecordPage",
+            "RunState",
+            "RunStatus",
+        ],
+    ),
+    ("errors.schema.json", &["Problem", "ProblemError"]),
+    (
+        "pages.schema.json",
+        &[
+            "GlobalSearchResult",
+            "GlobalSearchResultAction",
+            "GlobalSearchResultDetail",
+            "GlobalSearchResultGroup",
+        ],
+    ),
+    ("paginator.schema.json", &["PaginatorLink"]),
+    (
+        "records.schema.json",
+        &[
+            "ColumnSummaries",
+            "Outcome",
+            "RecordGroup",
+            "RecordOutcome",
+            "TableSummaries",
+        ],
+    ),
+    ("schema.schema.json", &["Color"]),
+];
+
 fn contract_schemas() -> Vec<(String, Schema)> {
-    let errors: Value = serde_json::from_str(halogen_schema::contract::file("errors.schema.json")).unwrap_or_default();
-    let records: Value =
-        serde_json::from_str(halogen_schema::contract::file("records.schema.json")).unwrap_or_default();
-    [
-        ("Problem", &errors["$defs"]["Problem"]),
-        ("ProblemError", &errors["$defs"]["ProblemError"]),
-        ("Record", &records["$defs"]["ResourceRecord"]),
-        ("RecordGroup", &records["$defs"]["RecordGroup"]),
-        ("TableSummaries", &records["$defs"]["TableSummaries"]),
-        ("ColumnSummaries", &records["$defs"]["ColumnSummaries"]),
-        ("RecordOutcome", &records["$defs"]["RecordOutcome"]),
-        ("Outcome", &records["$defs"]["Outcome"]),
-    ]
-    .into_iter()
-    .filter_map(|(name, definition)| {
-        let mut schema = Schema::try_from(definition.clone()).ok()?;
-        RecursiveTransform(|schema: &mut Schema| {
-            if let Some(Value::String(reference)) = schema.get_mut("$ref") {
-                let name = match reference.rsplit_once("/$defs/") {
-                    Some((_, "ResourceRecord")) => "Record",
-                    Some((_, name)) => name,
-                    None => return,
-                };
-                *reference = format!("#/components/schemas/{name}");
-            }
+    let definitions = CONTRACT.iter().flat_map(|(file, names)| {
+        let contract: Value = serde_json::from_str(halogen_schema::contract::file(file)).unwrap_or_default();
+        names.iter().map(move |&name| (name, contract["$defs"][name].clone()))
+    });
+    let own = [
+        // The API takes out what a page's record carries under keys that start with `$`.
+        (
+            "Record",
+            json!({ "description": "A record's attributes, by name.", "type": "object" }),
+        ),
+        // The contract lists every icon, which a client that draws none has no use for.
+        ("Icon", json!({ "description": "An icon's name.", "type": "string" })),
+    ];
+    definitions
+        .chain(own)
+        .filter_map(|(name, definition)| {
+            let mut schema = Schema::try_from(definition).ok()?;
+            RecursiveTransform(|schema: &mut Schema| {
+                if let Some(Value::String(reference)) = schema.get_mut("$ref") {
+                    let name = match reference.rsplit_once("/$defs/") {
+                        Some((_, "ResourceRecord")) => "Record",
+                        Some((_, name)) => name,
+                        None => return,
+                    };
+                    *reference = format!("#/components/schemas/{name}");
+                }
+            })
+            .transform(&mut schema);
+            Some((name.to_owned(), schema))
         })
-        .transform(&mut schema);
-        Some((name.to_owned(), schema))
-    })
-    .collect()
+        .collect()
 }
 
 fn search() -> Operation {
@@ -573,7 +623,7 @@ fn search() -> Operation {
                 200,
                 json_response(
                     "The results by resource, as the panel's global search groups them.",
-                    json!({ "type": "array", "items": { "type": "object" } }),
+                    json!({ "type": "array", "items": reference("GlobalSearchResultGroup").to_value() }),
                     false,
                 ),
             )],
@@ -596,11 +646,7 @@ fn panel_action(name: &str) -> Operation {
         responses: Some(responses(
             [(
                 200,
-                json_response(
-                    "The action's data.",
-                    json!({ "type": "object", "properties": { "data": true }, "required": ["data"] }),
-                    false,
-                ),
+                json_response("The action's data.", reference("PanelActionResult").to_value(), false),
             )],
             &[401, 403, 404, 406, 422, 429],
         )),
@@ -619,17 +665,7 @@ fn run() -> Operation {
                 200,
                 json_response(
                     "The run's status and, once it ended, its outcome on each record.",
-                    json!({
-                        "type": "object",
-                        "properties": {
-                            "id": { "type": "string" },
-                            "action": { "type": "string" },
-                            "status": { "enum": ["queued", "finished", "cancelled"] },
-                            "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
-                            "records": { "type": "array", "items": reference("RecordOutcome").to_value() },
-                        },
-                        "required": ["id", "action", "status", "progress"],
-                    }),
+                    reference("RunStatus").to_value(),
                     false,
                 ),
             )],
@@ -756,11 +792,7 @@ fn plain_response(description: &str) -> Answer {
 fn accepted() -> Answer {
     let mut response = json_response(
         "The run is queued: its status is at `Location`, which `run` repeats.",
-        json!({
-            "type": "object",
-            "properties": { "run": { "type": "string", "format": "uri" } },
-            "required": ["run"],
-        }),
+        reference("AcceptedRun").to_value(),
         false,
     );
     response.headers.insert(
@@ -828,6 +860,17 @@ mod tests {
             json!({ "$ref": "#/components/schemas/Record" })
         );
         assert_eq!(schemas["Record"]["type"], "object");
+        let written = serde_json::to_string(&schemas).unwrap();
+        for reference in written
+            .split("\"$ref\":\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+        {
+            let name = reference
+                .strip_prefix("#/components/schemas/")
+                .expect("a component's reference");
+            assert!(schemas.contains_key(name), "the document has no `{name}`");
+        }
     }
 
     #[test]

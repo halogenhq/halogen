@@ -4,13 +4,18 @@ use std::marker::PhantomData;
 
 use laravel::db::{self, Expr};
 use laravel::model::Column;
+use schemars::Schema;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::conditions::untyped;
+use crate::form::FormValue;
 use crate::model_database::is_null;
 
 pub(super) type Literal = fn(Value) -> Option<Expr>;
+
+/// The name of a column, with the JSON Schema of what its type holds.
+pub type DescribedAs = (&'static str, fn() -> Schema);
 
 /// A column of a model, with what its type decides: how a filter's value and a search's term bind.
 pub struct ColumnFact {
@@ -18,6 +23,7 @@ pub struct ColumnFact {
     pub(super) is_nullable: bool,
     pub(super) literal: Literal,
     pub(super) search: Searched,
+    pub(super) json_schema: Option<fn() -> Schema>,
 }
 
 impl ColumnFact {
@@ -28,7 +34,15 @@ impl ColumnFact {
             is_nullable,
             literal,
             search,
+            json_schema: None,
         }
+    }
+
+    /// With the JSON Schema of its type, which [`Named`] reads.
+    #[must_use]
+    pub fn described(mut self, described: Option<DescribedAs>) -> Self {
+        self.json_schema = described.map(|(_, schema)| schema);
+        self
     }
 
     pub(crate) fn name(&self) -> &'static str {
@@ -159,6 +173,45 @@ pub trait UnsearchedColumnType {
 }
 
 impl<T> UnsearchedColumnType for ColumnType<T> {}
+
+/// What a declaration names, as `Post::title` in `TextColumn::new(Post::title)`. The macro reads the
+/// JSON Schema of a column's type off it, as it reads a [`ColumnFact`] off a [`ColumnType`].
+pub struct Named<'a, C>(&'a C);
+
+impl<'a, C> Named<'a, C> {
+    /// `named`, a column or anything else.
+    pub fn new(named: &'a C) -> Self {
+        Self(named)
+    }
+}
+
+impl<C> fmt::Debug for Named<'_, C> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("Named").field(&type_name::<C>()).finish()
+    }
+}
+
+/// Of a column whose type a form's field holds.
+pub trait DescribedColumn {
+    /// The column's name, with the JSON Schema of its type.
+    fn described(&self) -> Option<DescribedAs>;
+}
+
+impl<M, T: FormValue> DescribedColumn for &Named<'_, Column<M, T>> {
+    fn described(&self) -> Option<DescribedAs> {
+        Some((self.0.name(), T::json_schema))
+    }
+}
+
+/// Of anything else.
+pub trait UndescribedColumn {
+    /// `None`.
+    fn described(&self) -> Option<DescribedAs> {
+        None
+    }
+}
+
+impl<C> UndescribedColumn for Named<'_, C> {}
 
 fn typed_literal<T: DeserializeOwned + Into<db::Value<'static>>>(value: Value) -> Option<Expr> {
     bound(serde_json::from_value::<T>(value).ok()?)

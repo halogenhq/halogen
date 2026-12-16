@@ -7,17 +7,20 @@ use std::time::{Duration, Instant};
 use laravel::queue::BatchId;
 use laravel::task;
 use laravel::validation::InvalidInput;
+use schemars::Schema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable};
+use super::{
+    Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes, view_attributes,
+};
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
 };
 use crate::broadcast::gathered;
 use crate::form::input::save_alone;
-use crate::form::{FieldAccess, FormSpec, Operation};
+use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
@@ -1301,6 +1304,45 @@ fn shaped(attributes: Map<String, Value>, kept_out: &KeptOut<'_>, labels: &Map<S
             (name, value)
         })
         .collect()
+}
+
+/// The JSON Schemas of a list's row and of the record alone, as a client of `exposure` reads them where
+/// the resource sets no representation. What each user may see differs, so no attribute is required.
+pub(crate) struct DescribedRecords {
+    pub(crate) row: Schema,
+    pub(crate) record: Schema,
+}
+
+impl DescribedRecords {
+    pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
+        let declared = resource.schema().declared();
+        let kept_out = KeptOut::of(resource, exposure.excluded_fields());
+        let relations = resource.identity().entry_relations();
+        let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
+        // A client kept from a field reads the record's own value, which no hook of the form's made.
+        let is_formatted = |name: &str| kept_out.is_empty() && resource.schema().formats_state(name);
+        let described = |names: Vec<String>, of_form: bool| {
+            let properties = names
+                .into_iter()
+                .filter(|name| !kept_out.holds(name))
+                .filter_map(|name| {
+                    // A client kept from a field reads nothing that the resource computes.
+                    let schema = match resource.schema().attribute_schema(&name) {
+                        Some(_) if of_form && is_formatted(&name) => json_schema::any(),
+                        Some(schema) => schema,
+                        None if kept_out.is_empty() || is_related(&name) => json_schema::any(),
+                        None => return None,
+                    };
+                    Some((name, schema.to_value()))
+                })
+                .collect();
+            json_schema::object(properties, Vec::new(), false)
+        };
+        Self {
+            row: described(index_attributes(&declared), false),
+            record: described(view_attributes(&declared), declared.infolist.is_none()),
+        }
+    }
 }
 
 fn names(schema: &Value) -> BTreeSet<String> {

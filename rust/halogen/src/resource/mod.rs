@@ -860,6 +860,36 @@ pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     unique(record_keys(schema).chain(fields))
 }
 
+/// The attributes that a client reads of one record, as the View page shows it: its route key, its
+/// title and the infolist's entries but those of a lazy section, or the form's fields without an
+/// infolist.
+pub(crate) fn view_attributes(schema: &schema::Resource) -> Vec<String> {
+    let Some(infolist) = &schema.infolist else {
+        return edit_attributes(schema);
+    };
+    let mut entries = Vec::new();
+    for component in &infolist.components {
+        entry_names(&component.component, &component.props, &mut entries);
+    }
+    unique(record_keys(schema).chain(entries))
+}
+
+// A repeatable entry's children show its items rather than the record.
+fn entry_names(component: &str, props: &Map<String, Value>, names: &mut Vec<String>) {
+    if let Some(Value::String(name)) = props.get("name") {
+        names.push(name.clone());
+        return;
+    }
+    if component == "Section" && props.get("lazy").is_some_and(Value::is_string) {
+        return;
+    }
+    for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
+        if let (Some(Value::String(component)), Some(props)) = (child.get("component"), child.as_object()) {
+            entry_names(component, props, names);
+        }
+    }
+}
+
 fn record_keys(schema: &schema::Resource) -> impl Iterator<Item = String> {
     [
         Some(schema.record_route_key_name.clone()),

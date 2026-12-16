@@ -118,6 +118,40 @@ pub(crate) fn entry_relations(model: &Path, infolist: &syn::ImplItemFn) -> Vec<E
     entries.found
 }
 
+// The columns that the infolist's entries show, as `Post::title` in `TextEntry::new(Post::title)`.
+pub(crate) fn entry_columns(model: &Path, infolist: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Entries<'a> {
+        finder: Finder<'a>,
+        found: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Entries<'_> {
+        fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+            let is_new = matches!(
+                &*call.func,
+                Expr::Path(function) if function.path.segments.last().is_some_and(|name| name.ident == "new")
+            );
+            if is_new
+                && is_entry(call)
+                && let Some(column) = self.finder.column(call.args.first())
+                && !self.found.contains(column)
+            {
+                self.found.push(column.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast ItemFn) {}
+    }
+
+    let mut entries = Entries {
+        finder: Finder::new(model),
+        found: Vec::new(),
+    };
+    entries.visit_block(&infolist.block);
+    entries.found
+}
+
 struct EntryRelations<'a> {
     finder: Finder<'a>,
     found: Vec<EntryRelation>,
