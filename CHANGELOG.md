@@ -76,6 +76,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
 - **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
 - A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
+- A list encodes only the columns that it shows, and reads a record's version from its column, where it encoded each record whole.
+- A list asks the policy once about each record and ability. The record's abilities and the states of its actions each asked.
+- Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
+- The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
+- A record of a Rust store that isn't a JSON object fails the list, where its row was empty.
 
 ### Fixed
 
@@ -87,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
+- Go: a save of a record whose title a function words, and that has neither a version column nor `updated_at`, conflicts with another save alone, where every save conflicted.
 
 ## [0.4.0] - 2026-12-16
 
