@@ -27,6 +27,8 @@ export default defineConfig({
         minify: false,
         lib: { entry: { index: 'src/index.ts' }, formats: ['es'] },
         rolldownOptions: {
+            // The registry's "use client", which a panel's bundle has no use for.
+            checks: { moduleLevelDirective: false },
             external: (id) =>
                 id !== 'cn' && external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
         },
