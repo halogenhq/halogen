@@ -1,0 +1,325 @@
+name: port-check
+
+# The lane's compiler. Its last commit deletes this file.
+on:
+  push:
+    branches: [fix/rust-dispatch-in-transaction]
+
+permissions: {}
+
+concurrency:
+  group: port-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-copies
+
+  lint:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: lint
+          save: 'false'
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p halogen-demo --all-targets --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.name }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: The Forge on PostgreSQL
+            args: -p halogen-demo
+            postgres: postgres:19
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: The Forge on SQLite
+            args: -p halogen-demo --no-default-features --features sqlite --test-threads 1
+            upgrade: true
+            url: sqlite:///tmp/halogen.sqlite?mode=rwc
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+      ARGS: ${{ matrix.args }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
+      - if: ${{ !cancelled() && matrix.doc }}
+        run: cargo test $ARGS --doc --profile ci --locked
+      - if: ${{ !cancelled() && matrix.docs }}
+        run: |
+          status=0
+          for manifest in examples/shop/docs/*/Cargo.toml; do
+            [ "$manifest" = examples/shop/docs/previews/Cargo.toml ] && continue
+            cargo nextest run --manifest-path "$manifest" --cargo-profile ci --locked --no-fail-fast --no-tests pass \
+              || status=1
+          done
+          exit "$status"
+      - if: ${{ !cancelled() && matrix.docs }}
+        run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
+      - if: ${{ !cancelled() && matrix.upgrade }}
+        run: >-
+          cargo nextest run --manifest-path examples/shop/docs/upgrade/Cargo.toml --cargo-profile ci --locked
+          --no-fail-fast --test-threads 1
+
+  # The least stack that each test passes on, and where an overflow's stack goes, on this branch and on main before it.
+  stack:
+    name: stack (${{ matrix.name }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: head }
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - run: sudo apt-get update -q && sudo apt-get install -yq gdb
+      - run: cargo test -p halogen-demo --test posts --test staff --test audience --profile ci --no-run --locked 2>&1 | tee "$RUNNER_TEMP/built"
+      - run: |
+          cat > "$RUNNER_TEMP/frames.py" <<'PY'
+          import gdb
+
+          gdb.execute("set pagination off")
+          gdb.execute("set backtrace limit 4000")
+          gdb.execute("run")
+          frame, frames = gdb.newest_frame(), []
+          while frame is not None:
+              try:
+                  frames.append((int(frame.read_register("rsp")), frame.name() or "?"))
+                  frame = frame.older()
+              except gdb.error as error:
+                  print("stopped:", error)
+                  break
+          print("FRAMES", len(frames), "BYTES", frames[-1][0] - frames[0][0])
+          for index in range(len(frames) - 1):
+              size = frames[index + 1][0] - frames[index][0]
+              if size >= 1024:
+                  print(f"{index:5} {size:8} {frames[index][1][:260]}")
+          PY
+          measure() {
+            binary=$(sed -n "s|.*Executable tests/$1/main.rs (\(.*\))|\1|p" "$RUNNER_TEMP/built")
+            cd examples/demo
+            export CARGO_MANIFEST_DIR="$PWD"
+            least=4096
+            for kib in 3584 3072 2560 2048 1792 1536 1280 1024 896 768 640 512; do
+              RUST_MIN_STACK=$((kib * 1024)) timeout 120 "../../$binary" --exact "$2" --test-threads 1 > "$RUNNER_TEMP/out" 2>&1 || break
+              least=$kib
+            done
+            echo "LEAST $least KiB $1 $2"
+            grep -h "overflowed\|panicked" "$RUNNER_TEMP/out" | head -2 || true
+            echo "::group::$1 $2"
+            RUST_MIN_STACK=$((kib * 1024)) timeout 300 gdb -batch -x "$RUNNER_TEMP/frames.py" \
+              --args "../../$binary" --exact "$2" --nocapture --test-threads 1 || true
+            echo "::endgroup::"
+            cd ../..
+          }
+          measure posts actions::changing_the_author_writes_it_and_dispatches_action_ran
+          measure posts crud::posts_are_updated_through_the_model_hooks_under_policy
+          measure staff form::the_password_section_saves_alone
+          measure staff list::staff_are_deleted_one_by_one_or_from_the_selection
+          measure audience export::only_the_member_who_exported_the_list_gets_its_workbook
+          measure audience subscribers::the_selected_readers_are_emailed_once_as_blind_copies
+          measure audience subscribers::every_bounced_reader_but_two_is_unsubscribed_at_once
+
+  # The same on a server's 2 MiB worker threads, as `cargo run` and a release build give them, with the queue inline.
+  serve:
+    name: serve (${{ matrix.profile }}, ${{ matrix.name }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { profile: ci, name: head }
+          - { profile: release, name: head }
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - run: cargo build -p halogen-demo --profile ${{ matrix.profile }} --locked
+      - run: |
+          cat > "$RUNNER_TEMP/serve.py" <<'PY'
+          import http.cookiejar, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+          binary, base = os.path.abspath(sys.argv[1]), "http://127.0.0.1:8001"
+          app = "examples/demo"
+          log = open(os.path.join(os.environ["RUNNER_TEMP"], "server.log"), "w+")
+
+          def start(kib):
+              env = dict(os.environ, QUEUE_CONNECTION="sync", LOG_LEVEL="error", SERVER_PORT="8001", APP_URL=base)
+              if kib:
+                  env["RUST_MIN_STACK"] = str(kib * 1024)
+              server = subprocess.Popen([binary, "serve"], cwd=app, env=env, stdout=log, stderr=log)
+              for _ in range(150):
+                  try:
+                      urllib.request.urlopen(base + "/admin/login", timeout=5).read()
+                      return server
+                  except urllib.error.HTTPError:
+                      return server
+                  except OSError:
+                      time.sleep(0.2)
+              raise SystemExit("the server didn't start")
+
+          class Browser:
+              def __init__(self, email):
+                  self.jar = http.cookiejar.CookieJar()
+                  self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+                  self.send("GET", "/admin/login")
+                  print("login", email, self.send("POST", "/admin/login", {"email": email, "password": "password"}), flush=True)
+
+              def send(self, method, path, data=None):
+                  token = next((c.value for c in self.jar if c.name.startswith("XSRF-TOKEN")), "")
+                  request = urllib.request.Request(base + path, method=method)
+                  request.add_header("Accept", "text/html")
+                  request.add_header("Referer", base + "/admin/forge/posts")
+                  if data is not None:
+                      request.data = json.dumps(data).encode()
+                      request.add_header("Content-Type", "application/json")
+                      request.add_header("X-XSRF-TOKEN", urllib.parse.unquote(token))
+                  try:
+                      response = self.opener.open(request, timeout=60)
+                      return response.status, response.url.removeprefix(base)
+                  except urllib.error.HTTPError as error:
+                      return error.code, error.read()[:200]
+                  except (OSError, http.client.HTTPException) as error:
+                      return "no answer", repr(error)[:80]
+
+          def query(sql):
+              return subprocess.run(["psql", os.environ["DATABASE_URL"], "-Atc", sql], check=True, capture_output=True, text=True).stdout.strip()
+
+          server = start(16384)
+          author, moderator = Browser("author@example.com"), Browser("moderator@example.com")
+          post = query("select p.id from posts p join users u on u.id = p.user_id join publications b on b.id = p.publication_id where b.slug = 'forge' and u.email = 'author@example.com' limit 1")
+          comments = iter(query("select c.id from comments c join posts p on p.id = c.post_id join publications b on b.id = p.publication_id where b.slug = 'forge' and c.status = 'pending' and c.deleted_at is null").split())
+          server.kill(), server.wait()
+          for kib in [None, 1792, 1536, 1280, 1024, 768, 512, 384, 256]:
+              server, crashed = start(kib), False
+              steps = [
+                  ("the edit page", author, "GET", f"/admin/forge/posts/{post}/edit", None),
+                  ("a save", author, "PATCH", f"/admin/forge/posts/{post}", {"title": f"Saved on {kib}"}),
+                  ("an action", moderator, "POST", f"/admin/forge/comments/{next(comments, 1)}/actions/approve", {}),
+                  ("a queued export", moderator, "POST", "/admin/forge/subscribers/exports", {}),
+              ]
+              for name, browser, *request in steps:
+                  answer = browser.send(*request)
+                  time.sleep(0.3)
+                  died = server.poll() is not None
+                  print(f"{kib or 'default 2048'} KiB: {name}: {'OVERFLOW' if died else 'ok'} {answer}", flush=True)
+                  if died:
+                      crashed = True
+                      server = start(kib)
+              server.kill(), server.wait()
+              if crashed and kib and kib <= 1280:
+                  break
+          print("titles:", query(f"select title from posts where id = {post}"))
+          print("exports told:", query("select count(*) from notifications"))
+          log.seek(0)
+          print("".join(sorted(set(line for line in log if "overflow" in line or "ERROR" in line or "panicked" in line)))[:4000])
+          PY
+          binary=target/${{ matrix.profile }}/halogen-demo
+          cp examples/demo/.env.example examples/demo/.env
+          (cd examples/demo && "../../$binary" key:generate && "../../$binary" migrate:fresh --seed --force) 2>&1 | tail -3
+          python3 "$RUNNER_TEMP/serve.py" "$binary"
+
+  # The least stack that a batch takes on the `sync` queue inside a request, in an application with nothing but the
+  # framework.
