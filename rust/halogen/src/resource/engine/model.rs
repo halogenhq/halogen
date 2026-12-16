@@ -1,0 +1,513 @@
+use std::collections::HashSet;
+use std::fmt;
+
+use laravel::db::{self, Builder, Condition, Connection, Expr, IntoExpr, Row};
+use laravel::model::{Column, Model};
+use laravel::routing::RouteModel;
+use laravel::stream::{BoxStream, StreamExt};
+use laravel::time::Timestamp;
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use super::columns::{ColumnFact, Literal, Searched};
+use super::conditions::untyped;
+use super::order::RelatedTrash;
+use super::query::ModelQuery;
+use super::records::Records;
+use super::relations::{ForeignKey, RelationColumn, RelationFact};
+use crate::form::input::to_wire;
+use crate::model_database::text_matches;
+use crate::resource::attributes::{attribute_of, attributes_of};
+use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
+use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
+
+/// What the engine knows of a resource's model: its table, the columns and the relations that the
+/// resource's declarations name, and how its keys and its records read. `#[halogen::resource]`
+/// gathers them once per resource.
+pub struct ModelFacts {
+    pub(crate) name: &'static str,
+    pub(crate) table: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) route_key: &'static str,
+    connection: Option<&'static str>,
+    pub(crate) deleted_at: Option<&'static str>,
+    fields: Vec<FieldFact>,
+    record: Box<dyn RecordFacts>,
+    columns: Vec<ColumnFact>,
+    relations: Vec<RelationFact>,
+    pub(crate) relation_columns: Vec<RelationColumn>,
+    // The related columns that the global search looks in, by relation.
+    searched_related: Vec<(&'static str, ColumnFact)>,
+}
+
+struct FieldFact {
+    name: &'static str,
+    required: bool,
+    relations: &'static [&'static str],
+}
+
+trait RecordFacts: Send + Sync {
+    fn query(&self) -> ModelQuery;
+
+    fn no_records(&self) -> Records;
+
+    fn route_key(&self, text: &str) -> Option<Expr>;
+
+    fn parse_key(&self, text: &str) -> Option<Expr>;
+
+    fn key(&self, value: &Value) -> Option<Expr>;
+
+    fn key_text(&self, value: &Value) -> Option<String>;
+
+    fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String>;
+
+    fn keys(&self, texts: &[String]) -> Option<Vec<Expr>>;
+
+    fn get_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>>;
+
+    fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>>;
+
+    fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value>;
+
+    fn attributes(
+        &self,
+        record: &ErasedRecord<'_>,
+        names: &[&str],
+        beside: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>>;
+
+    fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value>;
+}
+
+struct Of<M>(fn() -> Builder<M>);
+
+impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
+    fn query(&self) -> ModelQuery {
+        ModelQuery::new((self.0)())
+    }
+
+    fn no_records(&self) -> Records {
+        Records::new(Vec::<M>::new())
+    }
+
+    fn route_key(&self, text: &str) -> Option<Expr> {
+        parse_key::<<M as RouteModel>::Key>(text).ok().map(db::expr)
+    }
+
+    fn parse_key(&self, text: &str) -> Option<Expr> {
+        parse_key::<<M as Model>::Key>(text).ok().map(db::expr)
+    }
+
+    fn key(&self, value: &Value) -> Option<Expr> {
+        decode_key::<<M as Model>::Key>(value).map(db::expr)
+    }
+
+    fn key_text(&self, value: &Value) -> Option<String> {
+        decode_key::<<M as Model>::Key>(value).map(|key| key.to_string())
+    }
+
+    fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String> {
+        let key: <M as Model>::Key = row.try_get(column)?;
+        Ok(key.to_string())
+    }
+
+    fn keys(&self, texts: &[String]) -> Option<Vec<Expr>> {
+        let keys = texts
+            .iter()
+            .map(|text| parse_key::<<M as Model>::Key>(text).ok())
+            .collect::<Option<HashSet<_>>>()?;
+        Some(keys.into_iter().map(db::expr).collect())
+    }
+
+    fn get_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
+        let keys = keys.get::<<M as Model>::Key>();
+        Box::pin(async move { Ok(keys.await?.iter().map(serde_json::to_value).collect::<Result<_, _>>()?) })
+    }
+
+    fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
+        let keys = keys.cursor::<<M as Model>::Key>();
+        Box::pin(keys.map(|key| Ok(serde_json::to_value(key?)?)))
+    }
+
+    fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        Ok(to_wire(serde_json::to_value(record.downcast_ref::<M>()?)?))
+    }
+
+    fn attributes(
+        &self,
+        record: &ErasedRecord<'_>,
+        names: &[&str],
+        beside: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        attributes_of(record.downcast_ref::<M>()?, names, beside)
+    }
+
+    fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+        attribute_of(record.downcast_ref::<M>()?, name)
+    }
+}
+
+impl ModelFacts {
+    /// Those of the model that `query` reads.
+    pub fn of<M: Model + Serialize + RouteModel<Key: IntoExpr>>(query: fn() -> Builder<M>) -> Self {
+        let meta = M::META;
+        Self {
+            name: meta.name,
+            table: meta.table,
+            key: meta.key.name(),
+            route_key: meta.route_key,
+            connection: meta.connection,
+            deleted_at: None,
+            fields: meta
+                .columns
+                .iter()
+                .map(|field| FieldFact {
+                    name: field.name,
+                    required: field.required,
+                    relations: field.relations,
+                })
+                .collect(),
+            record: Box::new(Of(query)),
+            columns: Vec::new(),
+            relations: Vec::new(),
+            relation_columns: Vec::new(),
+            searched_related: Vec::new(),
+        }
+    }
+
+    /// With the column of the deletion time that a resource that soft-deletes its records sets.
+    #[must_use]
+    pub fn deleted_at<M: Model>(mut self, column: Column<M, Option<Timestamp>>) -> Self {
+        self.deleted_at = Some(column.name());
+        self
+    }
+
+    /// With the model's columns that the declarations name.
+    #[must_use]
+    pub fn columns(mut self, columns: Vec<ColumnFact>) -> Self {
+        self.columns = columns;
+        self
+    }
+
+    /// With the model's relations that the table's columns, filters and constraints go through.
+    #[must_use]
+    pub fn relations(mut self, relations: Vec<RelationFact>) -> Self {
+        self.relations = relations;
+        self
+    }
+
+    /// With the columns that show the records of those relations.
+    #[must_use]
+    pub fn relation_columns(mut self, columns: Vec<RelationColumn>) -> Self {
+        self.relation_columns = columns;
+        self
+    }
+
+    /// With the related columns that the global search looks in, each with the name of its relation.
+    #[must_use]
+    pub fn searched_related(mut self, columns: Vec<(&'static str, ColumnFact)>) -> Self {
+        self.searched_related = columns;
+        self
+    }
+
+    // Whether the global search's column `column` of the records that `relation` relates holds text.
+    pub(crate) fn is_related_text(&self, relation: &str, column: &str) -> bool {
+        self.searched_related
+            .iter()
+            .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
+    }
+
+    // Every record, whatever the resource's query scope.
+    pub(crate) fn query(&self) -> ModelQuery {
+        self.record.query()
+    }
+
+    pub(crate) fn no_records(&self) -> Records {
+        self.record.no_records()
+    }
+
+    pub(crate) fn connection(&self) -> laravel::Result<Connection> {
+        match self.connection {
+            Some(name) => db::connection(name),
+            None => db::default_connection(),
+        }
+    }
+
+    /// The name of `column` with its table's, as the list's joins need it.
+    pub fn qualified(&self, column: &str) -> String {
+        format!("{}.{column}", self.table)
+    }
+
+    /// The column `name` of the model's table.
+    pub fn column(&self, name: &str) -> Expr {
+        db::col(self.qualified(name))
+    }
+
+    /// The column of the model's key.
+    pub fn key_column(&self) -> Expr {
+        self.column(self.key)
+    }
+
+    /// The column of the key that URLs name a record by.
+    pub fn route_key_column(&self) -> Expr {
+        self.column(self.route_key)
+    }
+
+    pub(crate) fn deletion_time(&self) -> Option<Expr> {
+        self.deleted_at.map(|name| self.column(name))
+    }
+
+    // `None` for a text that isn't a route key of the model's.
+    pub(crate) fn parse_route_key(&self, text: &str) -> Option<Expr> {
+        self.record.route_key(text)
+    }
+
+    pub(crate) fn parse_route_keys<'k>(&self, texts: impl IntoIterator<Item = &'k String>) -> Vec<Expr> {
+        texts
+            .into_iter()
+            .filter_map(|text| self.parse_route_key(text))
+            .collect()
+    }
+
+    // As `parse_route_key`, for the model's key.
+    pub(crate) fn parse_key(&self, text: &str) -> Option<Expr> {
+        self.record.parse_key(text)
+    }
+
+    // `None` for a value that isn't a key of the model's.
+    pub(crate) fn decode_key(&self, value: &Value) -> Option<Expr> {
+        self.record.key(value)
+    }
+
+    // The key of `value` as a text that tells it from every other key, or `None` for a value that isn't one.
+    pub(crate) fn key_text(&self, value: &Value) -> Option<String> {
+        self.record.key_text(value)
+    }
+
+    // As `key_text`, of the key in the `column` of `row`.
+    pub(crate) fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String> {
+        self.record.row_key_text(row, column)
+    }
+
+    // Each key once, or `None` when one of `texts` isn't a key of the model's.
+    pub(crate) fn parse_keys(&self, texts: &[String]) -> Option<Vec<Expr>> {
+        self.record.keys(texts)
+    }
+
+    // The keys that `keys`, a query that selects the model's key alone, finds.
+    pub(crate) fn get_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
+        self.record.get_keys(keys)
+    }
+
+    // As `get_keys`, one after the other.
+    pub(crate) fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
+        self.record.stream_keys(keys)
+    }
+
+    // `record` as the wire holds it.
+    pub(crate) fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        self.record.json(record)
+    }
+
+    pub(crate) fn attributes(
+        &self,
+        record: &ErasedRecord<'_>,
+        names: &[&str],
+        beside: Map<String, Value>,
+    ) -> laravel::Result<Map<String, Value>> {
+        self.record.attributes(record, names, beside)
+    }
+
+    pub(crate) fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+        self.record.attribute(record, name)
+    }
+
+    pub(crate) fn key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        self.attribute(record, self.key)
+    }
+
+    // The text that URLs and a bulk action's selection name `record` by.
+    pub(crate) fn route_key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
+        self.route_key_text(&self.attribute(record, self.route_key)?)
+    }
+
+    // As `route_key_of`, of a record's attributes.
+    pub(crate) fn route_key_in(&self, record: &Value) -> laravel::Result<String> {
+        self.route_key_text(&record[self.route_key])
+    }
+
+    fn route_key_text(&self, key: &Value) -> laravel::Result<String> {
+        option_text(key).ok_or_else(|| {
+            let (name, route_key) = (self.name, self.route_key);
+            laravel::Error::msg(format!("a `{name}` record serializes no route key `{route_key}`"))
+        })
+    }
+
+    pub(crate) fn has_column(&self, name: &str) -> bool {
+        self.fields.iter().any(|field| field.name == name)
+    }
+
+    // Of the model's `#[belongs_to]` relation of that name.
+    pub(crate) fn foreign_key(&self, relation: &str) -> Option<ForeignKey> {
+        self.fields
+            .iter()
+            .find(|field| field.relations.contains(&relation))
+            .map(|field| ForeignKey {
+                name: field.name,
+                required: field.required,
+            })
+    }
+
+    pub(crate) fn relation(&self, name: &str) -> Option<&RelationFact> {
+        self.relations.iter().find(|relation| relation.name() == name)
+    }
+
+    // `query` with the relations of the relation columns that `shown` names, or their aggregates, without the related
+    // records in `trash`.
+    pub(crate) fn with_relations(&self, query: ModelQuery, shown: &[&str], trash: &RelatedTrash) -> ModelQuery {
+        self.relation_columns
+            .iter()
+            .filter(|column| shown.contains(&column.key()))
+            .fold(query, |query, column| column.load(query, trash.of(column.relation())))
+    }
+
+    // The values of the relation columns that `shown` names, from the relations that `with_relations` loaded.
+    pub(crate) fn relation_values(
+        &self,
+        record: &ErasedRecord<'_>,
+        shown: &[&str],
+    ) -> laravel::Result<Map<String, Value>> {
+        self.relation_columns
+            .iter()
+            .filter(|column| shown.contains(&column.key()))
+            .map(|column| Ok((column.key().to_owned(), column.read(record)?)))
+            .collect()
+    }
+
+    // The attributes of `record` that `names` names, a relation column's among them.
+    pub(crate) fn shown_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Value> {
+        let relations = self.relation_values(record, names)?;
+        Ok(Value::Object(self.attributes(record, names, relations)?))
+    }
+
+    // The relation column of the table that shows the column of a related record under `name`.
+    pub(crate) fn related_column(&self, name: &str) -> Option<(&RelationColumn, &RelationFact, &ColumnFact)> {
+        let shown = self.table_column(name)?;
+        Some((shown, self.relation(shown.relation)?, shown.column.as_ref()?))
+    }
+
+    pub(crate) fn table_column(&self, name: &str) -> Option<&RelationColumn> {
+        self.relation_columns
+            .iter()
+            .find(|column| column.key == name && !column.only_exported)
+    }
+
+    fn declared(&self, name: &str) -> Option<&ColumnFact> {
+        self.columns.iter().find(|column| column.name() == name)
+    }
+
+    /// `value` bound as the type of the model's column `name`, so that a date compares as one rather
+    /// than as text. `None` for a value that doesn't decode as that type, or that is `null`.
+    pub fn literal(&self, name: &str, value: Value) -> Option<Expr> {
+        self.declared(name).map_or(untyped as Literal, |column| column.literal)(value)
+    }
+
+    // Whether the table's column `name` can hold NULL. A record without a related record has NULL in a relationship's
+    // column.
+    pub(crate) fn is_nullable(&self, name: &str) -> bool {
+        if let Some(column) = self.declared(name) {
+            return column.is_nullable;
+        }
+        self.related_column(name).is_some_and(|(_, relation, column)| {
+            column.is_nullable
+                || self
+                    .foreign_key(relation.name())
+                    .is_none_or(|foreign| !foreign.required)
+        })
+    }
+
+    // Whether the table's column `name` holds text, which a sort's collation orders.
+    pub(crate) fn is_text(&self, name: &str) -> bool {
+        self.declared(name)
+            .or_else(|| self.related_column(name).map(|(_, _, column)| column))
+            .is_some_and(ColumnFact::is_text)
+    }
+
+    // Whether `name` is one of the model's own text columns, which a full-text search looks in.
+    pub(crate) fn is_text_column(&self, name: &str) -> bool {
+        self.related_column(name).is_none() && self.declared(name).is_some_and(ColumnFact::is_text)
+    }
+
+    pub(crate) fn can_search(&self, name: &str) -> bool {
+        self.related_column(name).is_some() || self.declared(name).is_some()
+    }
+
+    pub(crate) fn text_matches(
+        &self,
+        column: &str,
+        term: &str,
+        folded: bool,
+        mode: SearchMode,
+    ) -> laravel::Result<Condition> {
+        text_matches(&self.connection()?, column, term, folded, mode)
+    }
+
+    // The condition that the term `term` of a search puts on the searchable column `name`, or `None` when no value of
+    // the column can match it.
+    pub(crate) async fn search_condition(
+        &self,
+        name: &str,
+        term: &str,
+        folded: bool,
+        mode: SearchMode,
+    ) -> laravel::Result<Option<Condition>> {
+        if let Some((_, relation, column)) = self.related_column(name) {
+            if !column.is_text() {
+                return Ok(None);
+            }
+            // Named alone, which the related model's query reads from its own table, even when the relation relates the
+            // model's table to itself.
+            let matches = self.text_matches(column.name(), term, folded, mode)?;
+            return self.related_matches(relation, matches).await;
+        }
+        let Some(column) = self.declared(name) else {
+            return Ok(None);
+        };
+        Ok(match column.search {
+            Searched::Text => Some(self.text_matches(&self.qualified(name), term, folded, mode)?),
+            Searched::Value(decode) => decode(term).map(|value| self.column(name).eq(value)),
+            Searched::Nothing => None,
+        })
+    }
+
+    // The records whose related record through `relation` meets `matches`, or `None` when no related record does.
+    // Through a `#[belongs_to]` relation, the related records' keys come first, so that the foreign key's index finds
+    // the records, beside the search's other columns, as `fk in (keys)`; past `MAX_RELATED_MATCHES` of them, and
+    // through any other relation, a subquery finds the records.
+    pub(crate) async fn related_matches(
+        &self,
+        relation: &RelationFact,
+        matches: Condition,
+    ) -> laravel::Result<Option<Condition>> {
+        if let (Some(foreign), Some(related)) = (self.foreign_key(relation.name()), relation.query()) {
+            let keys = related
+                .filter(matches.clone())
+                .limit(MAX_RELATED_MATCHES + 1)
+                .keys()
+                .await?;
+            if keys.len() as u64 <= MAX_RELATED_MATCHES {
+                return Ok((!keys.is_empty()).then(|| self.column(foreign.name).is_in(keys)));
+            }
+        }
+        Ok(Some(relation.relates(matches)))
+    }
+}
+
+impl fmt::Debug for ModelFacts {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ModelFacts")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}

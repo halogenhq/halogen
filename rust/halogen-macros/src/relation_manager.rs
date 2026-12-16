@@ -458,27 +458,24 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let has_links = uses.attach.is_some() || uses.associate.is_some();
     let linkable_fn = has_links.then(|| {
         quote! {
-            /// The records of the related resource's scope for `user` that the header's `action`, its
-            /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
-            /// yet, unless the action allows duplicates, as its `query_with` narrows them.
-            fn linkable(
-                user: &#user,
-                scope: Scope<'_>,
-                action: &::halogen::relation_manager::HeaderAction,
-                options: &::halogen::macro_support::RecordOptions,
-            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let key = ::std::format!("{}.{}", meta.table, meta.key.name());
-                let mut related: ::laravel::db::Builder<ResourceModel> = scope
-                    .related
-                    .authorization()
-                    .scope(::core::option::Option::Some(user), ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
-                    .downcast();
-                if !action.allows_duplicates() {
-                    related = related
-                        .filter(!::laravel::db::col(&key).is_in(related_query(scope.owner).select_column(key)));
+            impl Bound<'_> {
+                /// The records of the related resource's scope for `user` that the header's `action`, its
+                /// `AttachAction` or `AssociateAction`, may link: those that the owner isn't related to
+                /// yet, unless the action allows duplicates, as its `query_with` narrows them.
+                fn linkable_records(
+                    &self,
+                    user: &#user,
+                    action: &::halogen::relation_manager::HeaderAction,
+                    options: &::halogen::macro_support::RecordOptions,
+                ) -> ::laravel::Result<::halogen::ModelQuery> {
+                    let records = ::halogen::ModelQuery::new(ResourceModel::query());
+                    let records = self.related.authorization().scope(::core::option::Option::Some(user), records);
+                    let related = (!action.allows_duplicates()).then(|| {
+                        ::halogen::ModelQuery::new(related_query(&self.owner))
+                    });
+                    let engine = self.engine(::core::option::Option::Some(user));
+                    ::halogen::macro_support::linkable(&*engine, records, related, options)
                 }
-                options.modify_query(related, user)
             }
         }
     });
@@ -617,7 +614,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
-                let meta = <ResourceModel as ::laravel::model::Model>::META;
+                type Key = <ResourceModel as ::laravel::model::Model>::Key;
+                let linkable = |key: Key| -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+                    let records = self.linkable_records(user, entry, &options)?.downcast::<ResourceModel>();
+                    ::core::result::Result::Ok(records.filter(model_facts().key_column().eq(key)))
+                };
                 let invalid = || -> ::laravel::Error {
                     ::laravel::validation::InvalidInput::new()
                         .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
@@ -630,10 +631,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         #check_foreign_key
                     }
                     for key in keys {
-                        let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
-                            ::core::result::Result::Ok(key) => {
-                                first(linkable(user, scope, entry, &options)?.filter(column(meta.key.name()).eq(key))).await?
-                            }
+                        let record = match ::halogen::macro_support::parse_key::<Key>(key) {
+                            ::core::result::Result::Ok(key) => first(linkable(key)?).await?,
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
                         let record = record.ok_or_else(invalid)?;
@@ -643,10 +642,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
                 transaction(#database_transactions, async || {
                     for key in keys {
-                        let record = match ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key) {
-                            ::core::result::Result::Ok(key) => {
-                                first(linkable(user, scope, entry, &options)?.filter(column(meta.key.name()).eq(key)).lock_for_update()).await?
-                            }
+                        let record = match ::halogen::macro_support::parse_key::<Key>(key) {
+                            ::core::result::Result::Ok(key) => first(linkable(key)?.lock_for_update()).await?,
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
                         let mut record = record.ok_or_else(invalid)?;
@@ -679,21 +676,13 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, search);
-                let mut builder = linkable(user, scope, entry, &options)?;
-                if let ::core::option::Option::Some(term) = options.search() {
-                    let conditions = options
-                        .search_columns()
-                        .iter()
-                        .map(|name| text_matches(&qualified(name), term, true, ::halogen::table::SearchMode::Contains))
-                        .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
-                    builder = builder.filter(::laravel::db::any(conditions));
-                }
-                let records = builder
-                    .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .limit(options.limit())
-                    .get()
-                    .await?;
-                record_options(&records, &options)
+                let records = self.linkable_records(user, entry, &options)?;
+                ::halogen::macro_support::link_options(
+                    self.engine(::core::option::Option::Some(user)),
+                    records,
+                    &options,
+                )
+                .await
             })
         }
     } else {
@@ -876,11 +865,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
-                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+                self.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
             }
 
             fn has_queued_export(&self) -> bool {
-                self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
+                self.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
             }
 
             fn bind<'a>(
@@ -949,7 +938,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         // The relation's query: a model query for a relation through a foreign key, and the query
-        // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart as `Lookup` is.
+        // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart by its type.
         struct Managed<Q>(Q);
 
         trait ThroughJoinTable {
@@ -1023,8 +1012,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ) -> ::halogen::macro_support::BoxFuture<'static, ::std::collections::BTreeMap<::std::string::String, Value>> {
                 let joined = ::core::clone::Clone::clone(&self.0).joined();
                 ::std::boxed::Box::pin(async move {
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    let rows = joined.query(|query| query.filter(column(route_key_name).is_in(keys))).get().await?;
+                    let rows = joined.query(|query| query.filter(model_facts().route_key_column().is_in(keys))).get().await?;
                     let mut join_rows = ::std::collections::BTreeMap::new();
                     for row in &rows {
                         let join_row = ::halogen::macro_support::to_wire(::halogen::json::to_value(&row.join)?);
@@ -1055,7 +1043,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             scope
                 .related
                 .authorization()
-                .scope(user.into(), ::halogen::relation_manager::ModelQuery::new(related_query(scope.owner)))
+                .scope(user.into(), ::halogen::ModelQuery::new(related_query(scope.owner)))
                 .downcast()
         }
 
@@ -1251,10 +1239,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             if let ::core::option::Option::Some(version) = &version {
                 resource.record_actions.set_version(&mut actions, version);
             }
-            states.insert(key.clone(), actions);
-            if !allowed.is_empty() {
-                bulk.insert(key.clone(), allowed);
-            }
+            row.record_actions = ::core::option::Option::Some(actions);
+            row.bulk_actions = allowed;
         },
         form_record_actions: quote! {
             let _ = user;
@@ -1359,7 +1345,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
                 let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 let records: ::std::vec::Vec<ResourceModel> =
-                    trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
+                    trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
                     keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
@@ -1396,12 +1382,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ::core::result::Result::Err(::laravel::abort(404))
         },
         scope: quote! {
-            let meta = <ResourceModel as ::laravel::model::Model>::META;
-            let key = ::std::format!("{}.{}", meta.table, meta.key.name());
-            let query: ::laravel::db::Builder<ResourceModel> = query.downcast();
-            ::halogen::relation_manager::ModelQuery::new(
-                query.filter(::laravel::db::col(&key).is_in(scoped(user, scope).select_column(key))),
-            )
+            let key = model_facts().key_column();
+            let reached = scoped(user, scope).select_column(::core::clone::Clone::clone(&key));
+            ::halogen::ModelQuery::new(query.downcast::<ResourceModel>().filter(key.is_in(reached)))
         },
         access: quote!(scope.related.authorization().access(user, record, ability).await),
         boot_checks: quote! {

@@ -1,0 +1,356 @@
+use std::borrow::Cow;
+
+use laravel::db::{self, AssertSqlSafe, Condition, Direction, Driver, Expr, raw};
+use serde_json::Value;
+
+use super::full_text::{Relevance, ranked};
+use super::model::ModelFacts;
+use super::query::ModelQuery;
+use super::search::table_relevance;
+use super::viewer::Viewer;
+use crate::model_database::quote_column;
+use crate::resource::TableQuery;
+use crate::table::{Collation, Nulls, RelationValue, SortCallback, SortTarget, TableSpec};
+
+// The conditions that keep the records that the table's relation columns show or count out of the trash, by relation,
+// for each relation whose related model's resource in the panel soft-deletes its records.
+#[derive(Clone, Default)]
+pub(crate) struct RelatedTrash(Vec<(&'static str, Condition)>);
+
+impl RelatedTrash {
+    pub(crate) async fn read(model: &ModelFacts, viewer: &dyn Viewer) -> laravel::Result<Self> {
+        let mut read = Vec::new();
+        let mut trash = Vec::new();
+        for name in model.relation_columns.iter().map(|column| column.relation()) {
+            if read.contains(&name) {
+                continue;
+            }
+            read.push(name);
+            if let Some(relation) = model.relation(name)
+                && let Some(untrashed) = viewer.untrashed(relation.related).await?
+            {
+                trash.push((name, untrashed));
+            }
+        }
+        Ok(Self(trash))
+    }
+
+    pub(crate) fn of(&self, relation: &str) -> Option<Condition> {
+        self.0
+            .iter()
+            .find(|(name, _)| *name == relation)
+            .map(|(_, untrashed)| untrashed.clone())
+    }
+}
+
+// The order of a table's group and sort: the group's labels and column, and a group by a related record's foreign key,
+// then a full-text search's relevance, then each level of the sort, by its columns or its named sort's closure, then the
+// key unless a level holds it. The key breaks ties, so that every record has one place in the order and pages neither
+// repeat nor skip records that sort alike.
+#[derive(Clone)]
+pub(crate) struct Sort<'m> {
+    model: &'m ModelFacts,
+    levels: Vec<Level>,
+    pub(super) trash: RelatedTrash,
+}
+
+#[derive(Clone)]
+struct Level {
+    name: String,
+    direction: Direction,
+    // None orders by the column alone.
+    ordering: Option<Ordering>,
+    by: By,
+}
+
+#[derive(Clone)]
+enum By {
+    // The column of the level's name.
+    Column,
+    // A named sort's `query_with`.
+    Query(SortCallback),
+    // Whether the column of the level's name holds each of these values, in turn: a group's labels.
+    Labels(Vec<Value>),
+    // How relevant each record is to a full-text search.
+    Relevance(Box<Relevance>),
+}
+
+// How a sort orders a column beyond its direction (D41).
+#[derive(Clone, Copy)]
+struct Ordering {
+    nulls: Nulls,
+    collation: Collation,
+    driver: Driver,
+}
+
+impl<'m> Sort<'m> {
+    pub(crate) fn of(
+        model: &'m ModelFacts,
+        table: &TableSpec,
+        query: &TableQuery,
+        trash: RelatedTrash,
+    ) -> laravel::Result<Self> {
+        let driver = model.connection()?.driver();
+        // A cursor compares the columns as they are, so a cursor-paginated table orders by them alone, never by an
+        // expression.
+        let cursor = table.pagination_mode().is_cursor();
+        let ordering = |sort: &str| {
+            (!cursor).then(|| Ordering {
+                nulls: table.sort_nulls(sort),
+                collation: table.sort_collation(sort),
+                driver,
+            })
+        };
+        let mut levels = Vec::new();
+        if let Some(group) = table.group_order(query) {
+            let direction = direction(group.descending);
+            let level = |name: &str, ordering, by| Level {
+                name: name.to_owned(),
+                direction,
+                ordering,
+                by,
+            };
+            if !group.labels.is_empty() {
+                levels.push(level(group.column, None, By::Labels(group.labels)));
+            }
+            levels.push(level(group.column, ordering(group.column), By::Column));
+            // Two related records of one title are two groups.
+            if let Some(foreign) = group.relation.and_then(|relation| model.foreign_key(relation)) {
+                levels.push(level(foreign.name, None, By::Column));
+            }
+        }
+        // A full-text search orders what its index finds by relevance while the list asks for no sort, and the table's
+        // default sort orders the records found elsewhere.
+        let mut sort = Cow::Borrowed(&query.sort);
+        if let Some(search) = &query.search
+            && query.sort.is_empty()
+            && table.orders_by_relevance(Some(search))
+        {
+            sort = Cow::Owned(table.default_sort_levels());
+            if let Some(relevance) = table_relevance(model, table, search)? {
+                levels.push(Level {
+                    name: "relevance".to_owned(),
+                    direction: relevance.direction,
+                    ordering: None,
+                    by: By::Relevance(Box::new(relevance)),
+                });
+            }
+        }
+        for level in sort.iter() {
+            let direction = direction(level.descending);
+            match table.sort_target(&level.name) {
+                Some(SortTarget::Columns(names)) => {
+                    for name in names {
+                        if !orders_by_column(&levels, name) {
+                            levels.push(Level {
+                                name: name.to_owned(),
+                                direction,
+                                ordering: ordering(&level.name),
+                                by: By::Column,
+                            });
+                        }
+                    }
+                }
+                Some(SortTarget::Query(callback)) => levels.push(Level {
+                    name: callback.name().to_owned(),
+                    direction,
+                    ordering: None,
+                    by: By::Query(callback),
+                }),
+                None => {}
+            }
+        }
+        if !orders_by_column(&levels, model.key) {
+            // An engine's scores run in a direction of their own.
+            let last = levels
+                .iter()
+                .rfind(|level| !matches!(level.by, By::Relevance(_)))
+                .map_or(Direction::Asc, |level| level.direction);
+            levels.push(Level {
+                name: model.key.to_owned(),
+                direction: last,
+                ordering: None,
+                by: By::Column,
+            });
+        }
+        Ok(Self { model, levels, trash })
+    }
+
+    // Whether the order is by columns alone, which a keyset can page after a record by.
+    pub(crate) fn is_keyset(&self) -> bool {
+        self.levels.iter().all(|level| matches!(level.by, By::Column))
+    }
+
+    // The order the other way round, which reads the last records of a keyset order first.
+    pub(crate) fn reversed(&self) -> Self {
+        let mut reversed = self.clone();
+        for level in &mut reversed.levels {
+            level.direction = opposite(level.direction);
+            if let Some(ordering) = &mut level.ordering {
+                ordering.nulls = match ordering.nulls {
+                    Nulls::First => Nulls::Last,
+                    Nulls::Last => Nulls::First,
+                };
+            }
+        }
+        reversed
+    }
+
+    // Fails when a named sort's closure takes another query.
+    pub(crate) fn apply(&self, mut query: ModelQuery) -> laravel::Result<ModelQuery> {
+        for level in &self.levels {
+            query = match &level.by {
+                By::Column => self.by_column(query, level),
+                By::Query(callback) => callback.apply(query, level.direction)?,
+                By::Relevance(relevance) => ranked(self.model, query, relevance, level.direction),
+                By::Labels(values) => self.by_labels(query, level, values),
+            };
+        }
+        Ok(query)
+    }
+
+    fn by_column(&self, query: ModelQuery, level: &Level) -> ModelQuery {
+        let target = self.target(&level.name, level.ordering);
+        let nulls = level
+            .ordering
+            .filter(|_| self.model.is_nullable(&level.name))
+            .and_then(|ordering| nulls_key(ordering.driver, level.direction, ordering.nulls));
+        let query = self.joined(query, &level.name);
+        let query = match nulls {
+            Some(first) => query.order_by(db::expr(target.clone().is_null()).order(first)),
+            None => query,
+        };
+        query.order_by(target.order(level.direction))
+    }
+
+    // The records of the first label first, each label's a run of its own.
+    fn by_labels(&self, query: ModelQuery, level: &Level, values: &[Value]) -> ModelQuery {
+        let values: Box<dyn Iterator<Item = &Value>> = match level.direction {
+            Direction::Asc => Box::new(values.iter()),
+            Direction::Desc => Box::new(values.iter().rev()),
+        };
+        values
+            .filter_map(|value| self.model.literal(&level.name, value.clone()))
+            .fold(query, |query, value| {
+                query.order_by(db::expr(self.target(&level.name, None).eq(value)).order(Direction::Desc))
+            })
+    }
+
+    // `query` with the related table that a sort by a relationship's column reads, joined under the column's name, so
+    // that a relation to the model's own table, or two relations to one table, don't clash, and without the related
+    // record's other columns, which a raw condition on the list could otherwise name.
+    fn joined(&self, query: ModelQuery, name: &str) -> ModelQuery {
+        let Some((shown, relation, column)) = self.model.related_column(name) else {
+            return query;
+        };
+        let foreign = self
+            .model
+            .foreign_key(relation.name())
+            .map_or("", |foreign| foreign.name);
+        let values =
+            db::table(relation.related_table).select((db::col(relation.related_key).alias(RELATED_KEY), column.name()));
+        query.left_join(
+            db::sub(values, shown.key()),
+            db::col(format!("{}.{RELATED_KEY}", shown.key())).eq(self.model.column(foreign)),
+        )
+    }
+
+    // What a sort by the column `name` orders by: a relationship's joined column, a count's subquery, or the model's
+    // column.
+    fn target(&self, name: &str, ordering: Option<Ordering>) -> Expr {
+        if let Some((shown, _, column)) = self.model.related_column(name) {
+            return self.collated(&format!("{}.{}", shown.key(), column.name()), name, ordering);
+        }
+        if let Some(shown) = self.model.table_column(name)
+            && matches!(shown.value, RelationValue::Count)
+            && let Some(relation) = self.model.relation(shown.relation())
+        {
+            return relation.count(self.trash.of(relation.name()));
+        }
+        self.collated(&self.model.qualified(name), name, ordering)
+    }
+
+    // Text in the collation that `ordering` asks for (D41).
+    fn collated(&self, column: &str, name: &str, ordering: Option<Ordering>) -> Expr {
+        let collation = ordering
+            .and_then(|ordering| Some((ordering.driver, collation_name(ordering.driver, ordering.collation)?)))
+            .filter(|_| self.model.is_text(name));
+        match collation {
+            Some((driver, collation)) => {
+                let quoted = quote_column(driver, column);
+                Expr::from(raw!(AssertSqlSafe(format!("{quoted} collate {collation}"))))
+            }
+            None => db::col(column),
+        }
+    }
+}
+
+const RELATED_KEY: &str = "halogen_related_key";
+
+fn orders_by_column(levels: &[Level], name: &str) -> bool {
+    levels
+        .iter()
+        .any(|level| matches!(level.by, By::Column) && level.name == name)
+}
+
+fn direction(descending: bool) -> Direction {
+    if descending { Direction::Desc } else { Direction::Asc }
+}
+
+fn opposite(direction: Direction) -> Direction {
+    match direction {
+        Direction::Asc => Direction::Desc,
+        Direction::Desc => Direction::Asc,
+    }
+}
+
+// The direction of an order by whether a column is NULL, before the column's own in `direction`, that puts its NULLs
+// where `nulls` says. `None` where `driver` puts them there itself, as its indexes hold them: Postgres puts them last
+// going up and first going down, and the other engines the other way round. The query builder names no place of its own
+// for them (U22).
+pub(crate) fn nulls_key(driver: Driver, direction: Direction, nulls: Nulls) -> Option<Direction> {
+    let puts_first = (direction == Direction::Desc) == (driver == Driver::Postgres);
+    match nulls {
+        Nulls::First => (!puts_first).then_some(Direction::Desc),
+        Nulls::Last => puts_first.then_some(Direction::Asc),
+    }
+}
+
+// The collation that a sort compares a text column's values in on `driver`, as `collation` asks (D41), or `None` for the
+// column's own.
+pub(crate) fn collation_name(driver: Driver, collation: Collation) -> Option<&'static str> {
+    match (collation, driver) {
+        (Collation::CaseInsensitive, Driver::Sqlite) => Some("nocase"),
+        (Collation::Binary, Driver::Postgres) => Some("\"C\""),
+        (Collation::Binary, Driver::MySql | Driver::MariaDb) => Some("utf8mb4_bin"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nulls_are_ordered_apart_only_where_an_index_holds_them_at_the_other_end() {
+        use Direction::{Asc, Desc};
+        for (driver, direction, nulls, key) in [
+            (Driver::Postgres, Desc, Nulls::Last, Some(Asc)),
+            (Driver::Postgres, Asc, Nulls::Last, None),
+            (Driver::Postgres, Asc, Nulls::First, Some(Desc)),
+            (Driver::Postgres, Desc, Nulls::First, None),
+            (Driver::MySql, Desc, Nulls::Last, None),
+            (Driver::MySql, Asc, Nulls::Last, Some(Asc)),
+            (Driver::MariaDb, Asc, Nulls::First, None),
+            (Driver::MariaDb, Desc, Nulls::First, Some(Desc)),
+            (Driver::Sqlite, Desc, Nulls::Last, None),
+            (Driver::Sqlite, Asc, Nulls::Last, Some(Asc)),
+        ] {
+            assert_eq!(
+                nulls_key(driver, direction, nulls),
+                key,
+                "{driver:?} {direction:?} {nulls:?}"
+            );
+        }
+    }
+}

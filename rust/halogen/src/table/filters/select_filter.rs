@@ -379,6 +379,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ErasedRecord;
     use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
 
@@ -627,12 +628,10 @@ mod tests {
             .record_options()
             .expect("a relationship filter offers records");
         assert!(options.modifies_query());
-        assert_eq!(
-            options.modify_query(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-            ["writers of ann"]
-        );
+        assert_eq!(options.modified(&"ann".to_owned()).unwrap(), ["writers of ann"]);
         let ann = json!({ "id": 4, "name": "Ann" });
-        assert_eq!(options.option(&User, &ann, "id").label, "A writer");
+        let user = ErasedRecord::new("users", &User);
+        assert_eq!(options.option(&user, &ann, "id").label, "A writer");
         assert!(SelectFilter::<Post>::new(Post::TITLE).spec.record_options().is_none());
     }
 }

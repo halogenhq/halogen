@@ -1,0 +1,182 @@
+use serde_json::Value;
+
+use super::model::ModelFacts;
+use super::relations::RelationColumn;
+use crate::table::{PaginationMode, RelationValue, TableSpec};
+
+/// Why `table` can't list the records of `model`, for `owner`'s boot check. `relation_filters` are the
+/// relations that its relationship filters name as `Model::relation`.
+pub fn table_problems(
+    owner: &str,
+    table: &TableSpec,
+    model: &ModelFacts,
+    relation_filters: &[&str],
+    is_manager: bool,
+) -> Vec<String> {
+    let mut problems = relation_problems(owner, table, model);
+    let name = model.name;
+    if table.has_trashed_filter() && model.deletion_time().is_none() {
+        problems.push(format!(
+            "{owner}'s `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete \
+             them with `soft_deletes = {name}::deleted_at`"
+        ));
+    }
+    for filter in table.to_schema().filters {
+        if let Some(Value::String(relation)) = filter.props.get("relationship").and_then(|related| related.get("name"))
+            && !relation_filters.contains(&relation.as_str())
+        {
+            problems.push(format!(
+                "{owner} can't filter through `{relation}`: write its relation as `{name}::{relation}` in `table()`"
+            ));
+        }
+    }
+    for column in table.searchable_columns() {
+        if !model.can_search(column) {
+            problems.push(format!(
+                "{owner} can't search `{column}`: write its column as `{name}::{column}` in `table()`"
+            ));
+        }
+    }
+    problems.extend(cursor_problems(owner, table, model));
+    problems.extend(table.list_problems(owner));
+    if !is_manager {
+        for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
+            problems.push(format!(
+                "{owner} can't show `{}` of a join row: only a relation manager's table reads the join row that links \
+                 its records to its owner",
+                column.name(),
+            ));
+        }
+    } else if table.is_lazy_loaded() {
+        problems.push(format!(
+            "{owner} can't load its records after its tab: a relation manager's tab loads them as it opens. Remove \
+             `lazy_loaded()`"
+        ));
+    }
+    problems
+}
+
+// A related record's column sorts and groups through the foreign key that the record holds.
+fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<String> {
+    let has_no_key = |name: &str| {
+        model
+            .related_column(name)
+            .is_some_and(|(_, relation, _)| model.foreign_key(relation.name()).is_none())
+    };
+    let sorts = table.sortable_columns().into_iter().filter(|name| has_no_key(name));
+    let sorts = sorts.map(|name| {
+        format!(
+            "{owner} can't sort by `{name}`: a table sorts by a related record's column through a `#[belongs_to]` \
+             relation, whose foreign key the record holds"
+        )
+    });
+    let groups = table.group_columns().into_iter().filter(|(name, _)| has_no_key(name));
+    let groups = groups.map(|(name, _)| {
+        format!(
+            "{owner} can't group by `{name}`: a table groups by a related record through a `#[belongs_to]` relation, \
+             whose foreign key the record holds"
+        )
+    });
+    sorts.chain(groups).collect()
+}
+
+// A cursor holds the values of the columns that order the records, none of them NULL.
+fn cursor_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !table.pagination_mode().is_cursor() {
+        return problems;
+    }
+    let paging = match table.pagination_mode() {
+        PaginationMode::Infinite => "infinite_scroll()",
+        _ => "cursor_paginate()",
+    };
+    for (column, labelled) in table.group_columns() {
+        if labelled {
+            problems.push(format!(
+                "{owner} can't order its `{column}` groups by their labels: a cursor-paginated table orders by columns \
+                 alone. Remove the group's `labels(..)` or `{paging}`"
+            ));
+        } else if model.is_nullable(column) {
+            problems.push(format!(
+                "{owner} can't group by `{column}`: a cursor-paginated table can't order by a column that holds NULL. \
+                 Remove the group or `{paging}`"
+            ));
+        }
+    }
+    for name in table.named_sorts() {
+        problems.push(format!(
+            "{owner} can't sort by `{name}`: a cursor-paginated table can't sort through a closure. Remove \
+             `Sort::named({name:?}, ..)` or `{paging}`"
+        ));
+    }
+    for sortable in table.sortable_columns() {
+        for column in table.sort_columns(sortable).unwrap_or_default() {
+            if model.is_nullable(column) && column == sortable {
+                problems.push(format!(
+                    "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a column that holds \
+                     NULL. Remove `sortable()` or `{paging}`"
+                ));
+            } else if model.is_nullable(column) {
+                problems.push(format!(
+                    "{owner} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort by a column \
+                     that holds NULL. Sort it by columns that hold none, or remove `{paging}`"
+                ));
+            }
+            let is_count = |shown: &RelationColumn| matches!(shown.value, RelationValue::Count);
+            if model.table_column(column).is_some_and(is_count) {
+                problems.push(format!(
+                    "{owner} can't sort by `{column}`: a cursor-paginated table can't sort by a count. Remove \
+                     `sortable()` or `{paging}`"
+                ));
+            }
+        }
+    }
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fixtures::{Article, articles};
+    use super::*;
+    use crate::table::{Table, TextColumn, TrashedFilter};
+
+    fn problems(table: Table<Article>) -> Vec<String> {
+        table_problems("Articles", &table.into(), &articles(), &[], false)
+    }
+
+    #[test]
+    fn a_table_names_only_columns_that_the_resource_declares() {
+        let columns = || (TextColumn::new(Article::title).searchable(),);
+        assert!(problems(Table::new().columns(columns())).is_empty());
+        assert_eq!(
+            problems(Table::new().searchable((Article::id,)).columns(columns())),
+            ["Articles can't search `id`: write its column as `Article::id` in `table()`"]
+        );
+    }
+
+    #[test]
+    fn a_cursor_orders_by_columns_that_hold_no_null() {
+        let columns = (
+            TextColumn::new(Article::votes).sortable(),
+            TextColumn::new(Article::title).sortable(),
+        );
+        assert_eq!(
+            problems(Table::new().cursor_paginate().columns(columns)),
+            [
+                "Articles can't sort by `title`: a cursor-paginated table can't sort by a column that holds NULL. \
+                 Remove `sortable()` or `cursor_paginate()`"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_filter_of_the_trash_takes_a_resource_that_keeps_one() {
+        let table = || Table::new().filters((TrashedFilter::new(),));
+        let [problem] = &*problems(table()) else {
+            panic!("the filter passes");
+        };
+        assert!(problem.contains("`soft_deletes = Article::deleted_at`"), "{problem}");
+        let model = articles().deleted_at(Article::deleted_at);
+        assert!(table_problems("Articles", &table().into(), &model, &[], false).is_empty());
+    }
+}

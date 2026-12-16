@@ -13,11 +13,11 @@ mod capabilities;
 mod changes;
 mod column_types;
 mod columns;
-mod conditions;
 mod construct;
 mod database;
 pub(crate) mod development;
 mod doctor;
+mod engine;
 mod export;
 mod exposure;
 mod finders;
@@ -29,7 +29,6 @@ mod infolist;
 pub(crate) mod labels;
 mod lifecycle;
 mod links;
-mod list;
 pub(crate) mod mode;
 pub(crate) mod navigation;
 mod nesting;
@@ -44,7 +43,6 @@ mod reordering;
 mod resource_impl;
 mod saving;
 mod schema;
-mod search;
 mod soft_deleting;
 mod tenancy;
 mod transactions;
@@ -57,9 +55,9 @@ use self::capabilities::capabilities;
 use self::changes::change_items;
 use self::column_types::column_types;
 use self::columns::{record_title_attribute, search_columns, sort_columns, title_name, with_columns};
-use self::conditions::conditions;
 use self::construct::{Constructor, constructor};
 use self::database::database;
+use self::engine::{engine, engine_of, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
 use self::form_records::{FormRecords, edit_record, form_records};
@@ -69,19 +67,16 @@ use self::infolist::Infolist;
 use self::labels::resource_labels;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
-use self::list::{rows, sorting};
 use self::mode::resource_mode;
 use self::navigation::{Navigation, simple_and_cluster};
 use self::page_methods::{page_methods, record_titles};
 use self::projection::Projection;
-use self::query::queries;
 use self::records::{RecordWrites, delete_record_write, record_writes};
 use self::relation_filters::relation_filters;
 use self::relations::relations;
 use self::resource_impl::{ResourceImpl, resource_impl};
 use self::saving::{Saving, Writes, write_impl};
 use self::schema::resource_schema;
-use self::search::search;
 use self::soft_deleting::{SoftDeleting, soft_deleting};
 use self::tenancy::tenancy;
 use self::transactions::Transactions;
@@ -269,12 +264,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         columns: shown,
         relations: relation_columns,
     } = shown_columns(model, table);
-    let relations = relations(resource, user, &relation_columns, &exchange.export_relations);
-    let search_fns = search(
-        &relations.searches,
-        &relations.search_keys,
-        &search_columns(&args, table, &table_columns),
-    );
+    let relations = relations(&relation_columns, &exchange.export_relations);
     let saving = Saving::of(declaration, &columns, &lifecycle, &version)?;
     let filters = relation_filters(declaration, table, &table_filters, &relationships);
     let links = links(resource, &many);
@@ -431,6 +421,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         &quote!(::std::vec::Vec::new()),
         &mode.resource_methods,
     );
+    resource_impls.extend(engine_of(&mode.target, user));
     let mut write_impls = write_impl(&write_target, &writes);
     if let Some(nested) = &mode.nested {
         resource_impls.extend(resource_impl(
@@ -440,6 +431,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
             &nested.breadcrumbs,
             &nested.methods,
         ));
+        resource_impls.extend(engine_of(&nested.target, user));
         write_impls.extend(write_impl(&nested.write_target, &writes));
     }
 
@@ -447,8 +439,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         keys: projected_keys,
         attributes_fields,
         construct,
-        index_names,
-        index_row_of,
+        index_attributes,
         edit_record_of,
     } = projection;
     let constructor = constructor(Constructor {
@@ -498,10 +489,17 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         has_links: !many.is_empty(),
         rules: &rules,
     });
-    // The columns that an import looks a record up by: its own form's, to update a record, and a
-    // related resource's, for a relationship column.
-    let lookup_columns = with_columns(&columns, table_columns.iter().cloned());
-    let sort_columns = sort_columns(model, table, &table_columns);
+    // What the list reads, with what an import or a relationship column looks a record up by: the form's columns.
+    let read_columns = with_columns(&columns, search_columns(&args, table, &table_columns).into_iter());
+    let read_columns = with_columns(&read_columns, sort_columns(model, table, &table_columns).into_iter());
+    let named = named_relations(
+        &args,
+        &relation_columns,
+        &exchange.export_relations,
+        &table_filters,
+        &filters.constrained,
+    );
+    let engine = engine(declaration, &mode, &title_column, &index_attributes);
     let items = [
         tenancy.items,
         labels_of,
@@ -513,9 +511,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         capabilities.items,
         resource_schema(declaration, &record_title_attribute, &title_column),
         write_helpers(&columns),
-        queries(declaration),
-        sorting(&index_names, &index_row_of, resource, user),
-        rows(resource, &mode.row_states, user),
+        model_facts(&args, &read_columns, &named, &relations.columns),
+        engine,
         record_writes,
         change_items(&columns),
         database(),
@@ -528,18 +525,9 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         links.fns,
         children.fns,
         finders(&saving.creates_itself, user),
-        column_types(&relations.nullable, &sort_columns, &relations.texts),
-        relations.fns,
+        column_types(),
         infolist.load_relations,
-        search_fns,
         validation,
-        filters.offered_condition,
-        conditions(
-            filters.related_conditions.iter(),
-            filters.unrelated_conditions.iter(),
-            &table_columns,
-            &lookup_columns,
-        ),
         resource_impls,
     ];
     let action_fields = &mode.action_fields;
@@ -609,7 +597,7 @@ fn expansion(
             form: ::halogen::macro_support::FormSpec,
             infolist: ::core::option::Option<::halogen::macro_support::InfolistSpec>,
             table: ::halogen::macro_support::TableSpec,
-            export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
+            export: ::core::option::Option<::halogen::export::ExportSpec>,
             import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
             labels: ::halogen::macro_support::Labels,
             /// What `new` found wrong with the resource, which the panel reports at boot.

@@ -148,7 +148,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                             ::core::option::Option::Some(field) => field.dehydrate_state(value),
                             ::core::option::Option::None => value,
                         };
-                        lookup_literal(name, ::core::clone::Clone::clone(&value)).map(|literal| (name, value, literal))
+                        model_facts().literal(name, ::core::clone::Clone::clone(&value)).map(|literal| (name, value, literal))
                     }
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
@@ -167,7 +167,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     let scope = self.current_scope();
                     let resolved = match resolve {
                         ::core::option::Option::Some((name, _, literal)) => {
-                            first(scoped(user, scope).filter(column(name).eq(literal))).await?
+                            first(scoped(user, scope).filter(model_facts().column(name).eq(literal))).await?
                         }
                         ::core::option::Option::None => ::core::option::Option::None,
                     };

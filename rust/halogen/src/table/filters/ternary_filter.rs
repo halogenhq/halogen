@@ -221,7 +221,7 @@ mod tests {
         let Some(Constraint::Query(callback)) = constraint else {
             panic!("{value:?} runs the filter's closure");
         };
-        callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap()
+        callback.queried(&"ann".to_owned())
     }
 
     #[test]

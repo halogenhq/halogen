@@ -26,30 +26,19 @@ pub(super) fn soft_deleting(
         .soft_deletes
         .as_ref()
         .map(|column| quote_spanned!(column.span()=> ResourceModel::#column));
-    let trash_column = match &deleted_at {
-        Some(deleted_at) => quote!(::core::option::Option::Some(#deleted_at)),
-        None => quote!(::core::option::Option::None),
+    let outside_trash = match &deleted_at {
+        Some(deleted_at) => quote!(builder.filter(#deleted_at.is_null())),
+        None => quote!(builder),
     };
-    let scopes = quote! {
-        /// The column of the records' deletion time, when the resource soft-deletes them.
-        const DELETED_AT: ::core::option::Option<::halogen::macro_support::DeletedAt<ResourceModel>> = #trash_column;
-
+    let untrashed = quote! {
         /// `builder` without the records in the trash.
         fn untrashed(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-            ::halogen::macro_support::untrashed(builder, DELETED_AT)
-        }
-
-        /// `builder`'s records outside the trash, or as a `TrashedFilter` asks, with them or only them.
-        fn trashed_scope(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            trashed: ::core::option::Option<::halogen::table::Trashed>,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            ::halogen::macro_support::trashed_scope(builder, DELETED_AT, trashed)
+            #outside_trash
         }
     };
     let (Some(column), Some(deleted_at)) = (&args.soft_deletes, deleted_at) else {
         return SoftDeleting {
-            items: scopes,
+            items: untrashed,
             delete: quote!(record.delete()),
             model_resource: TokenStream::new(),
             soft_deletes_impl: TokenStream::new(),
@@ -71,7 +60,7 @@ pub(super) fn soft_deleting(
                     #deleted_at;
             };
 
-            #scopes
+            #untrashed
 
             /// Puts `record` in the trash through the model's setter.
             async fn trash_record(mut record: ResourceModel) -> ::laravel::Result<()> {
@@ -153,9 +142,8 @@ pub(super) fn soft_deleting(
                         .iter()
                         .filter_map(|key| ::halogen::macro_support::parse_key::<RouteKey>(key).ok())
                         .collect();
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
                     let records: ::std::vec::Vec<ResourceModel> = scoped(user, scope)
-                        .filter(column(route_key_name).is_in(wanted))
+                        .filter(model_facts().route_key_column().is_in(wanted))
                         .filter(#deleted_at.is_not_null())
                         .get()
                         .await?;

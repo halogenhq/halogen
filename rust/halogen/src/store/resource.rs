@@ -26,12 +26,12 @@ use crate::macro_support::{
     FormActionEntry, FormInput, TimeBudget, dispatch_write, form_access, table_for, to_wire, written_by,
 };
 use crate::navigation::{Badge, NavigationParent};
-use crate::relation_manager::{ModelQuery, RelationManager};
+use crate::relation_manager::RelationManager;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
-use crate::resource::finders::record_object;
+use crate::resource::engine::finders::record_object;
 use crate::resource::{
-    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
+    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, ModelQuery, Narrowing, PageHeaders,
     RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery,
     Update, edit_attributes, index_attributes, version_token,
 };
@@ -40,6 +40,7 @@ use crate::resource::{
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
+use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
@@ -597,7 +598,7 @@ impl<R: StoreResource> StoreParts<R> {
                 })
             }
         };
-        crate::macro_support::resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
+        resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
         table.render_values(&mut records);
         index.record_icon_nodes = table.record_icon_nodes(&records, &index.record_actions);
         index.records = records;

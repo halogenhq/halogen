@@ -551,11 +551,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             if let ::core::option::Option::Some(version) = &version {
                 resource.record_actions.set_version(&mut actions, version);
             }
-            states.insert(key.clone(), actions);
-            let allowed = resource.toolbar_actions.allowed(user, model).await?;
-            if !allowed.is_empty() {
-                bulk.insert(key.clone(), allowed);
-            }
+            row.record_actions = ::core::option::Option::Some(actions);
+            row.bulk_actions = resource.toolbar_actions.allowed(user, model).await?;
         },
         form_record_actions: quote! {
             let actions = match operation {
@@ -628,7 +625,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
                 let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 let records: ::std::vec::Vec<ResourceModel> =
-                    trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
+                    trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
                     keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
@@ -674,7 +671,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         scope: quote! {
-            ::halogen::relation_manager::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
+            ::halogen::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
         },
         access: quote! {
             let record = record.downcast_ref::<ResourceModel>()?;

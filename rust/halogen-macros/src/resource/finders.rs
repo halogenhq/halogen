@@ -7,13 +7,6 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             ::halogen::macro_support::record_json(record)
         }
 
-        /// The records' route keys, as URLs and a bulk action's selection name them.
-        fn route_keys(
-            records: ::std::vec::Vec<ResourceModel>,
-        ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
-            ::halogen::macro_support::route_keys(&records)
-        }
-
         /// The route key of `record`, a record's attributes as its model serializes them.
         fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
             ::halogen::macro_support::route_key::<ResourceModel>(record)
@@ -48,48 +41,6 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             first(by_route_key(user, key, scope).lock_for_update()).await
         }
 
-        async fn find_by_key(
-            user: &#user,
-            key: <ResourceModel as ::laravel::model::Model>::Key,
-            scope: Scope<'_>,
-        ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
-            ::halogen::macro_support::find_record(scoped(user, scope), key).await
-        }
-
-        /// The page of `builder`'s records that `options` asks for, with their total. Its signature
-        /// names `ResourceModel`, so a struct that isn't a model gives one error rather than many.
-        async fn offered_page(
-            builder: &::laravel::db::Builder<ResourceModel>,
-            options: &::halogen::macro_support::RecordOptions,
-        ) -> ::laravel::Result<::laravel::pagination::Paginator<ResourceModel>> {
-            ::halogen::macro_support::offered_page(builder, options).await
-        }
-
-        /// The records of the user's scope that a relationship offers: as its `modify_query` narrows
-        /// them, without the record being edited when it ignores it.
-        fn offered(
-            user: &#user,
-            scope: Scope<'_>,
-            options: &::halogen::macro_support::RecordOptions,
-        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-            let mut builder = untrashed(scoped(user, scope));
-            if let ::core::option::Option::Some(key) =
-                options.except().and_then(|key| ::halogen::macro_support::parse_key::<RouteKey>(key).ok())
-            {
-                let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                builder = builder.filter(column(route_key).ne(key));
-            }
-            options.modify_query(builder, user)
-        }
-
-        /// The records as the options of a relationship, labelled as `options` labels them.
-        fn record_options(
-            records: &[ResourceModel],
-            options: &::halogen::macro_support::RecordOptions,
-        ) -> ::laravel::Result<::std::vec::Vec<::halogen::schema::SelectOption>> {
-            ::halogen::macro_support::select_options(records, options)
-        }
-
         async fn find_by_route_key<'u>(
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             key: RouteKey,
@@ -104,8 +55,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             key: RouteKey,
             scope: Scope<'_>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
-            scoped(user, scope).filter(column(route_key).eq(key))
+            scoped(user, scope).filter(model_facts().route_key_column().eq(key))
         }
 
         async fn first(
@@ -113,13 +63,6 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
         ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
             ::halogen::macro_support::first_record(query).await
         }
-
-        #[allow(dead_code)]
-        fn reaches_nothing(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-            ::halogen::reaches_nothing(builder)
-        }
-
-        use ::halogen::macro_support::finds_every_key;
 
         /// The columns that a create must set: none when the resource's `create_record` inserts.
         fn required() -> ::std::vec::Vec<&'static str> {

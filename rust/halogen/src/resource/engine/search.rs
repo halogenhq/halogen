@@ -1,0 +1,284 @@
+use laravel::db::{self, Condition, Expr};
+use serde_json::Value;
+
+use super::ResourceEngine;
+use super::conditions::{condition, related};
+use super::full_text::{Relevance, found, full_text_match, relevance};
+use super::model::ModelFacts;
+use super::query::ModelQuery;
+use super::viewer::ErasedUser;
+use crate::resource::TableQuery;
+use crate::table::{Constraint, MAX_ENGINE_RESULTS, SearchMode, TableSpec, Trashed};
+
+// The records of the viewer's scope that a table's search and filters match, and whether its search engine found more
+// than the list reads of it. `table` is the one that the viewer sees, which searches and filters by no column that it
+// withholds from them.
+pub(crate) async fn filtered(
+    engine: &dyn ResourceEngine,
+    table: &TableSpec,
+    query: &TableQuery,
+) -> laravel::Result<(ModelQuery, bool)> {
+    let (model, user) = (engine.model(), engine.viewer().user());
+    let (mut records, capped) = match &query.search {
+        Some(search) => found_by_search(model, engine.scoped(), table, search, user).await?,
+        None => (engine.scoped(), false),
+    };
+    // A column's own search matches the text that it contains, through a trigram index in `Trigram` mode.
+    let mode = match table.matching_search_mode() {
+        SearchMode::Trigram => SearchMode::Trigram,
+        _ => SearchMode::Contains,
+    };
+    for (columns, search) in table.individual_searches(query) {
+        records = searched(model, records, table, &columns, search, mode).await?;
+    }
+    let mut trashed = None;
+    for constraint in table.constraints(query.tab.as_deref(), &query.filters) {
+        records = match constraint {
+            Constraint::Query(callback) => match user {
+                Some(user) => callback.apply(records, user)?,
+                None => nothing(model, records),
+            },
+            Constraint::Trashed(which) => {
+                trashed = Some(which);
+                records
+            }
+            Constraint::Related(name, keys) => records.filter_some(offered_condition(model, table, name, &keys, user)?),
+            constraint => records.filter_some(condition(model, constraint)),
+        };
+    }
+    Ok((trashed_scope(model, records, trashed), capped))
+}
+
+async fn found_by_search(
+    model: &ModelFacts,
+    records: ModelQuery,
+    table: &TableSpec,
+    search: &str,
+    user: Option<ErasedUser<'_>>,
+) -> laravel::Result<(ModelQuery, bool)> {
+    let columns = table.searchable_columns();
+    if let Some(callback) = table.search_callback(search) {
+        let records = match user {
+            Some(user) => callback.apply(records, user)?,
+            None => nothing(model, records),
+        };
+        let records = searched(model, records, table, &columns, search, SearchMode::Contains).await?;
+        return Ok((records, false));
+    }
+    match table.matching_search_mode() {
+        SearchMode::Engine => found_by_engine(model, records, table, search).await,
+        SearchMode::FullText => Ok((
+            full_text_searched(model, records, table, &columns, search).await?,
+            false,
+        )),
+        mode => Ok((searched(model, records, table, &columns, search, mode).await?, false)),
+    }
+}
+
+// The records that the table's search engine finds, at most `MAX_ENGINE_RESULTS` of them, and whether it found more.
+pub(super) async fn found_by_engine(
+    model: &ModelFacts,
+    records: ModelQuery,
+    table: &TableSpec,
+    search: &str,
+) -> laravel::Result<(ModelQuery, bool)> {
+    let Some(engine) = table.search_engine().filter(|_| !table.search_terms(search).is_empty()) else {
+        return Ok((records, false));
+    };
+    let mut keys = engine.keys(search, MAX_ENGINE_RESULTS + 1).await?;
+    let capped = keys.len() as u64 > MAX_ENGINE_RESULTS;
+    keys.truncate(MAX_ENGINE_RESULTS as usize);
+    Ok((records.filter(model.key_column().is_in(keys)), capped))
+}
+
+// The records that match each term of `search` in one of `columns`.
+async fn searched(
+    model: &ModelFacts,
+    mut records: ModelQuery,
+    table: &TableSpec,
+    columns: &[&str],
+    search: &str,
+    mode: SearchMode,
+) -> laravel::Result<ModelQuery> {
+    if columns.is_empty() {
+        return Ok(records);
+    }
+    for term in table.search_terms(search) {
+        records = records.filter(db::any(term_conditions(model, table, columns, &term, mode).await?));
+    }
+    Ok(records)
+}
+
+async fn term_conditions(
+    model: &ModelFacts,
+    table: &TableSpec,
+    columns: &[&str],
+    term: &str,
+    mode: SearchMode,
+) -> laravel::Result<Vec<Condition>> {
+    let mut conditions = Vec::new();
+    for name in columns {
+        conditions.extend(
+            model
+                .search_condition(name, term, table.is_search_folded(name), mode)
+                .await?,
+        );
+    }
+    Ok(conditions)
+}
+
+// The records whose folded text columns hold every word of `search` in their full-text index, or that match each term
+// in another of `columns`: a relationship's, a value's such as the key's, or a text column that the search doesn't fold.
+async fn full_text_searched(
+    model: &ModelFacts,
+    records: ModelQuery,
+    table: &TableSpec,
+    columns: &[&str],
+    search: &str,
+) -> laravel::Result<ModelQuery> {
+    let terms = table.search_terms(search);
+    if columns.is_empty() || terms.is_empty() {
+        return Ok(records);
+    }
+    let (texts, others): (Vec<&str>, Vec<&str>) = columns
+        .iter()
+        .partition(|name| is_in_full_text_index(model, table, name));
+    let mut elsewhere = Vec::with_capacity(terms.len());
+    for term in &terms {
+        elsewhere.push(term_conditions(model, table, &others, term, SearchMode::Contains).await?);
+    }
+    let indexed = full_text_match(model, table, &texts, &terms)?;
+    Ok(records.filter(found(model, indexed, elsewhere)))
+}
+
+fn is_in_full_text_index(model: &ModelFacts, table: &TableSpec, name: &str) -> bool {
+    model.is_text_column(name) && table.is_search_folded(name)
+}
+
+// How a full-text search of `search` ranks the records that it finds.
+pub(super) fn table_relevance(
+    model: &ModelFacts,
+    table: &TableSpec,
+    search: &str,
+) -> laravel::Result<Option<Relevance>> {
+    let mut columns = table.searchable_columns();
+    columns.retain(|name| is_in_full_text_index(model, table, name));
+    relevance(model, table, &columns, search)
+}
+
+// The condition that the relation `name` of a relationship filter relates the record of one of `keys`, among those that
+// the filter's `query_with` offers the user when it narrows them. A guest, who is offered none, reaches no record.
+fn offered_condition(
+    model: &ModelFacts,
+    table: &TableSpec,
+    name: &str,
+    keys: &[Value],
+    user: Option<ErasedUser<'_>>,
+) -> laravel::Result<Option<Condition>> {
+    let Some(relation) = model.relation(name).filter(|_| table.narrows_relationship(name)) else {
+        return Ok(related(model, name, keys));
+    };
+    let Some(user) = user else {
+        return Ok(Some(db::any(Vec::<Condition>::new())));
+    };
+    let keys = relation.decode_keys(keys);
+    if keys.is_empty() {
+        return Ok(None);
+    }
+    let query = relation.query().ok_or_else(|| {
+        laravel::Error::msg(format!(
+            "the relationship filter `{name}` narrows its records without a query of them"
+        ))
+    })?;
+    let key = relation.key();
+    let offered = table.relationship_query(name, query, user)?.select_column(key.clone());
+    Ok(Some(relation.relates(key.clone().is_in(keys) & key.is_in(offered))))
+}
+
+// The records outside the trash, or as a `TrashedFilter` asks, with them or only them. A model that keeps no trash has
+// every record, whatever the filter asks.
+pub(crate) fn trashed_scope(model: &ModelFacts, records: ModelQuery, trashed: Option<Trashed>) -> ModelQuery {
+    let Some(deleted_at) = model.deletion_time() else {
+        return records;
+    };
+    match trashed {
+        None => records.filter(deleted_at.is_null()),
+        Some(Trashed::With) => records,
+        Some(Trashed::Only) => records.filter(deleted_at.is_not_null()),
+    }
+}
+
+// No record: what a guest reaches through a closure that takes the user.
+fn nothing(model: &ModelFacts, records: ModelQuery) -> ModelQuery {
+    records.filter(model.key_column().is_in(Vec::<Expr>::new()))
+}
+
+// The records without those whose route keys `except` names, which a selection of every matching record leaves out: at
+// most `limit` of them, beyond which none is left out.
+pub(crate) fn without_keys(model: &ModelFacts, records: ModelQuery, except: &[String], limit: u64) -> ModelQuery {
+    let keys = model.parse_route_keys(except.iter().take(limit as usize));
+    if keys.is_empty() {
+        records
+    } else {
+        records.filter(model.route_key_column().is_not_in(keys))
+    }
+}
+
+// The records whose route keys `keys` names alone.
+pub(crate) fn with_keys<'k>(
+    model: &ModelFacts,
+    records: ModelQuery,
+    keys: impl IntoIterator<Item = &'k String>,
+) -> ModelQuery {
+    let keys = model.parse_route_keys(keys);
+    records.filter(model.route_key_column().is_in(keys))
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::db::Builder;
+
+    use super::super::fixtures::{Article, articles};
+    use super::*;
+
+    fn same(records: ModelQuery, expected: Builder<Article>) {
+        assert_eq!(format!("{:?}", records.downcast::<Article>()), format!("{expected:?}"));
+    }
+
+    #[test]
+    fn a_model_with_a_trash_keeps_its_records_out_of_it_unless_a_filter_asks() {
+        let model = articles().deleted_at(Article::deleted_at);
+        let deleted_at = || db::col("articles.deleted_at");
+        for (trashed, expected) in [
+            (None, Article::query().filter(deleted_at().is_null())),
+            (Some(Trashed::With), Article::query()),
+            (Some(Trashed::Only), Article::query().filter(deleted_at().is_not_null())),
+        ] {
+            same(trashed_scope(&model, model.query(), trashed), expected);
+        }
+    }
+
+    #[test]
+    fn a_model_without_a_trash_has_every_record() {
+        let model = articles();
+        for trashed in [None, Some(Trashed::With), Some(Trashed::Only)] {
+            same(trashed_scope(&model, model.query(), trashed), Article::query());
+        }
+    }
+
+    #[test]
+    fn a_selection_names_records_by_the_route_keys_that_parse() {
+        let model = articles();
+        let keys = ["7".to_owned(), "x".to_owned()];
+        let key = || db::col("articles.id");
+        same(
+            with_keys(&model, model.query(), &keys),
+            Article::query().filter(key().is_in([db::expr(7_i64)])),
+        );
+        same(
+            without_keys(&model, model.query(), &keys, 100),
+            Article::query().filter(key().is_not_in([db::expr(7_i64)])),
+        );
+        same(without_keys(&model, model.query(), &keys[1..], 100), Article::query());
+    }
+}

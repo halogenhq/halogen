@@ -1,0 +1,398 @@
+use std::any::TypeId;
+use std::fmt;
+
+use laravel::db::{self, Builder, Condition, Expr};
+use laravel::model::{BelongsTo, Column, IntoAggregate, IntoCount, IntoEager, Model, Numeric, Ordered, Relation};
+use serde_json::Value;
+
+use super::columns::ColumnFact;
+use super::query::ModelQuery;
+use crate::form::input::to_wire;
+use crate::resource::{ErasedRecord, RecordFn, decode_key};
+use crate::table::RelationValue;
+
+#[derive(Clone, Copy)]
+pub(crate) struct ForeignKey {
+    pub(crate) name: &'static str,
+    pub(super) required: bool,
+}
+
+/// A relation of a resource's model that its table goes through.
+pub struct RelationFact {
+    name: &'static str,
+    pub(crate) related: TypeId,
+    pub(crate) related_table: &'static str,
+    pub(crate) related_key: &'static str,
+    exists: Box<dyn Fn(Option<Condition>) -> Condition + Send + Sync>,
+    count: Box<dyn Fn(Option<Condition>) -> Expr + Send + Sync>,
+    keys: fn(&[Value]) -> Vec<Expr>,
+    query: Option<Box<dyn Fn() -> ModelQuery + Send + Sync>>,
+}
+
+impl RelationFact {
+    /// The relation `relation`, whose method is `name`, with a query of its related model where the
+    /// table searches its records or a filter narrows them.
+    pub fn new<M: Model, R: Relation<M>>(
+        name: &'static str,
+        relation: R,
+        query: Option<fn() -> Builder<R::Related>>,
+    ) -> Self {
+        let related = <R::Related as Model>::META;
+        Self {
+            name,
+            related: TypeId::of::<R::Related>(),
+            related_table: related.table,
+            related_key: related.key.name(),
+            exists: Box::new(move |condition| match condition {
+                Some(condition) => relation.exists_where(condition),
+                None => relation.exists(),
+            }),
+            count: Box::new(move |condition| match condition {
+                Some(condition) => db::expr(relation.count_where(condition)),
+                None => db::expr(relation.count()),
+            }),
+            keys: |values| {
+                values
+                    .iter()
+                    .filter_map(decode_key::<<R::Related as Model>::Key>)
+                    .map(db::expr)
+                    .collect()
+            },
+            query: query.map(|query| Box::new(move || ModelQuery::new(query())) as Box<_>),
+        }
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
+    pub(crate) fn is_unrelated(&self) -> Condition {
+        !(self.exists)(None)
+    }
+
+    pub(crate) fn relates(&self, condition: Condition) -> Condition {
+        (self.exists)(Some(condition))
+    }
+
+    pub(crate) fn key(&self) -> Expr {
+        db::col(format!("{}.{}", self.related_table, self.related_key))
+    }
+
+    // Those of `values` that are keys of the related model's.
+    pub(crate) fn decode_keys(&self, values: &[Value]) -> Vec<Expr> {
+        (self.keys)(values)
+    }
+
+    pub(crate) fn query(&self) -> Option<ModelQuery> {
+        self.query.as_ref().map(|query| query())
+    }
+
+    // The related records that meet `untrashed`, or all of them.
+    pub(crate) fn count(&self, untrashed: Option<Condition>) -> Expr {
+        (self.count)(untrashed)
+    }
+}
+
+impl fmt::Debug for RelationFact {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("RelationFact").field(&self.name).finish()
+    }
+}
+
+/// A column that shows the records of a [`RelationFact`], or an aggregate over them.
+pub struct RelationColumn {
+    pub(super) key: &'static str,
+    pub(super) relation: &'static str,
+    pub(crate) value: RelationValue,
+    pub(super) column: Option<ColumnFact>,
+    // The table doesn't show it, so it neither sorts by it nor searches in it.
+    pub(super) only_exported: bool,
+    load: Box<dyn Fn(ModelQuery, Option<Condition>) -> ModelQuery + Send + Sync>,
+    read: RecordFn<laravel::Result<Value>>,
+}
+
+impl RelationColumn {
+    /// The `column` of the related records, under `key`. `related` gives a record's related record
+    /// once the relation has loaded, or its list of them, as JSON, and `alone` reads the column of a
+    /// `#[belongs_to]` relation without its record.
+    pub fn column<M: Model, R: Relation<M> + IntoEager<M>>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        column: ColumnFact,
+        alone: Option<TitleAlone<M>>,
+        related: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self {
+        let name = column.name();
+        let belongs_to = M::META
+            .columns
+            .iter()
+            .any(|field| field.relations.contains(&relation_name));
+        let (load_alone, read_alone) = alone
+            .filter(|_| belongs_to)
+            .map(|alone| (alone.load, alone.read))
+            .unzip();
+        Self {
+            key,
+            relation: relation_name,
+            value: RelationValue::Column(name),
+            column: Some(column),
+            only_exported: false,
+            load: Box::new(move |query, untrashed| {
+                let query = query.downcast::<M>();
+                ModelQuery::new(match (&load_alone, untrashed) {
+                    (Some(load), _) => load(query),
+                    // The related records that a relation to many loads leave out those in the trash.
+                    (None, Some(untrashed)) if !belongs_to => {
+                        query.with(Relation::query(relation, |related| related.filter(untrashed)))
+                    }
+                    (None, _) => query.with(relation),
+                })
+            }),
+            read: RecordFn::new(move |record: &M| {
+                Ok(to_wire(match &read_alone {
+                    Some(read) => read(record),
+                    None => titles(related(record)?, name),
+                }))
+            }),
+        }
+    }
+
+    /// How many records `relation` relates, under `key`.
+    pub fn count<M: Model, R: Relation<M> + IntoCount<M>>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self {
+        Self::aggregate(
+            key,
+            relation_name,
+            RelationValue::Count,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => query.with_count(Relation::query(relation, |related| related.filter(untrashed))),
+                None => query.with_count(relation),
+            },
+        )
+    }
+
+    /// Whether `relation` relates any record, under `key`.
+    pub fn exists<M: Model, R: Relation<M> + IntoCount<M>>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self {
+        Self::aggregate(
+            key,
+            relation_name,
+            RelationValue::Exists,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => query.with_exists(Relation::query(relation, |related| related.filter(untrashed))),
+                None => query.with_exists(relation),
+            },
+        )
+    }
+
+    /// The sum of `column` over the records that `relation` relates, under `key`.
+    pub fn sum<M, N, T, R>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        column: Column<N, T>,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self
+    where
+        M: Model,
+        N: Model,
+        T: Numeric + 'static,
+        R: Relation<M, Related = N> + IntoAggregate<M, Related = N>,
+    {
+        let value = RelationValue::Sum(column.name());
+        Self::aggregate(
+            key,
+            relation_name,
+            value,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => {
+                    query.with_sum(Relation::query(relation, |related| related.filter(untrashed)), column)
+                }
+                None => query.with_sum(relation, column),
+            },
+        )
+    }
+
+    /// The average of `column` over the records that `relation` relates, under `key`.
+    pub fn avg<M, N, T, R>(
+        key: &'static str,
+        relation_name: &'static str,
+        relation: R,
+        column: Column<N, T>,
+        read: fn(&M) -> serde_json::Result<Value>,
+    ) -> Self
+    where
+        M: Model,
+        N: Model,
+        T: Numeric + 'static,
+        R: Relation<M, Related = N> + IntoAggregate<M, Related = N>,
+    {
+        let value = RelationValue::Avg(column.name());
+        Self::aggregate(
+            key,
+            relation_name,
+            value,
+            read,
+            move |query, untrashed| match untrashed {
+                Some(untrashed) => {
+                    query.with_avg(Relation::query(relation, |related| related.filter(untrashed)), column)
+                }
+                None => query.with_avg(relation, column),
+            },
+        )
+    }
+
+    fn aggregate<M: Model>(
+        key: &'static str,
+        relation: &'static str,
+        value: RelationValue,
+        read: fn(&M) -> serde_json::Result<Value>,
+        load: impl Fn(Builder<M>, Option<Condition>) -> Builder<M> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            key,
+            relation,
+            value,
+            column: None,
+            only_exported: false,
+            load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
+            read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
+        }
+    }
+
+    /// Of the export alone.
+    #[must_use]
+    pub fn only_exported(mut self) -> Self {
+        self.only_exported = true;
+        self
+    }
+
+    pub(crate) fn key(&self) -> &'static str {
+        self.key
+    }
+
+    pub(crate) fn relation(&self) -> &'static str {
+        self.relation
+    }
+
+    pub(crate) fn load(&self, query: ModelQuery, untrashed: Option<Condition>) -> ModelQuery {
+        (self.load)(query, untrashed)
+    }
+
+    pub(crate) fn read(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        self.read.call(record)
+    }
+}
+
+impl fmt::Debug for RelationColumn {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("RelationColumn").field(&self.key).finish()
+    }
+}
+
+// A relation to many records, such as tags, holds the column of each.
+fn titles(related: Value, column: &str) -> Value {
+    let title = |mut record: Value| record.get_mut(column).map_or(Value::Null, Value::take);
+    match related {
+        Value::Array(records) => records.into_iter().map(title).collect(),
+        record => title(record),
+    }
+}
+
+/// How a `#[belongs_to]` relation's column reads without its record: as a subquery of the list's own
+/// query.
+pub struct TitleAlone<M> {
+    load: Box<dyn Fn(Builder<M>) -> Builder<M> + Send + Sync>,
+    read: Box<dyn Fn(&M) -> Value + Send + Sync>,
+}
+
+impl<M> fmt::Debug for TitleAlone<M> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("TitleAlone").finish_non_exhaustive()
+    }
+}
+
+/// A related record's column with the relation that a record's field of the type `F` holds, whose title the macro
+/// reads with the traits below in scope.
+pub struct RelatedTitle<M, R, F, N, T> {
+    relation: R,
+    field: fn(&M) -> &F,
+    column: Column<N, T>,
+}
+
+impl<M, R, F, N, T> RelatedTitle<M, R, F, N, T> {
+    /// The `column` of the record that `relation` relates and `field` holds.
+    pub fn new(relation: R, field: fn(&M) -> &F, column: Column<N, T>) -> Self {
+        Self {
+            relation,
+            field,
+            column,
+        }
+    }
+}
+
+impl<M, R, F, N, T> fmt::Debug for RelatedTitle<M, R, F, N, T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("RelatedTitle").field(&self.column).finish()
+    }
+}
+
+/// Of a `#[belongs_to]` relation and a column whose type orders.
+pub trait ReadsTitleAlone<M> {
+    /// The column read without its record.
+    fn alone(&self) -> Option<TitleAlone<M>>;
+}
+
+impl<M, R, N, T> ReadsTitleAlone<M> for &RelatedTitle<M, R, BelongsTo<N>, N, T>
+where
+    M: Model,
+    R: IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
+    N: Model,
+    T: Ordered + 'static,
+{
+    fn alone(&self) -> Option<TitleAlone<M>> {
+        let (relation, field, column) = (self.relation, self.field, self.column);
+        Some(TitleAlone {
+            load: Box::new(move |query| query.with_max(relation, column)),
+            read: Box::new(move |record| serde_json::to_value(field(record).max(column)).unwrap_or(Value::Null)),
+        })
+    }
+}
+
+impl<M, R, N, T> ReadsTitleAlone<M> for &RelatedTitle<M, R, BelongsTo<Option<N>>, N, T>
+where
+    M: Model,
+    R: IntoAggregate<M, Related = N> + Copy + Send + Sync + 'static,
+    N: Model,
+    T: Ordered + 'static,
+{
+    fn alone(&self) -> Option<TitleAlone<M>> {
+        let (relation, field, column) = (self.relation, self.field, self.column);
+        Some(TitleAlone {
+            load: Box::new(move |query| query.with_max(relation, column)),
+            read: Box::new(move |record| serde_json::to_value(field(record).max(column)).unwrap_or(Value::Null)),
+        })
+    }
+}
+
+/// Of any other.
+pub trait ReadsRelatedTitle<M> {
+    /// `None`.
+    fn alone(&self) -> Option<TitleAlone<M>> {
+        None
+    }
+}
+
+impl<M, R, F, N, T> ReadsRelatedTitle<M> for RelatedTitle<M, R, F, N, T> {}

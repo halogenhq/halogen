@@ -13,47 +13,54 @@ pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
-pub use crate::console::default_order::{DefaultOrder, default_order};
+pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::entries::infolist::InfolistSpec;
-pub use crate::entries::relation::EntryRelationSpec;
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
-pub use crate::model_database::{connection, is_null, lost_race, quote_column, text_matches, transaction};
+pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
-pub use crate::resource::conditions::{
-    FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
-};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
-pub use crate::resource::finders::{
-    find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
-    route_key, route_key_of, route_keys, select_options,
+pub use crate::resource::engine::boot::table_problems;
+pub use crate::resource::engine::columns::{
+    ColumnFact, ColumnType, NullableColumn, RequiredColumn, TextColumnType, TypedColumn, UnsearchedColumnType,
+    UntypedColumn, ValueColumnType,
 };
-pub use crate::resource::list::{ListOrder, counts, cursor_page, numbered_page, simple_page};
-pub use crate::resource::order::{collation_name, nulls_key};
+pub use crate::resource::engine::export::{export, export_chunk, plan_export};
+pub use crate::resource::engine::finders::{
+    find_key, finds_every_key, first_record, key_value, record_json, record_object, required_columns, route_key,
+    route_key_by_key, route_key_of, tree_node,
+};
+pub use crate::resource::engine::global_search::global_searched;
+pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
+pub use crate::resource::engine::model::ModelFacts;
+pub use crate::resource::engine::options::{
+    can_choose, link_options, linkable, offer_related, record_options, record_options_for,
+};
+pub use crate::resource::engine::records::Records;
+pub use crate::resource::engine::relations::{
+    ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelationColumn, RelationFact,
+};
+pub use crate::resource::engine::viewer::Viewer;
+pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::pages::replicated;
-pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
-pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions, linked_change, takes_files};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, UserTable, bound_slug,
-    configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key,
-    registration_slug, version_token,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, bound_slug, configured_labels,
+    decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key, registration_slug,
+    version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
-pub use crate::table::columns::image_column::resolve_image_urls;
-pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
-pub use crate::table::search::{engine_searched, engine_text_fields};
 pub use crate::table::spec::TableSpec;
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
@@ -70,7 +77,7 @@ use crate::form::{FieldAccess, FormData, FormValue, Operation, OptionFormGrant};
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
-use crate::resource::Asker;
+use crate::resource::{Asker, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
 
@@ -184,7 +191,7 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
 /// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
 /// panel that serves the request, or whose request dispatched the current job. None when the panel
 /// has no resource of `model`, or its resource doesn't soft-delete its records.
-pub async fn untrashed_condition<U: PanelUser>(
+pub(crate) async fn untrashed_condition<U: PanelUser>(
     model: std::any::TypeId,
 ) -> laravel::Result<Option<laravel::db::Condition>> {
     let panel = crate::panel::current::<U>().await?;
@@ -235,17 +242,10 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
-/// How `table`'s search matches its searchable columns for the user who sees it: as its
-/// `search_mode` set it, but `Contains` for a full-text search that can't read its index.
-pub fn search_mode(table: &TableSpec) -> crate::table::SearchMode {
-    table.matching_search_mode()
-}
-
-/// Gives `table` the text columns of its full-text index: its searchable columns that `is_text`
-/// tells are text, but those that the search doesn't fold, as a user who sees every column searches
-/// them.
-pub fn index_full_text(table: &mut TableSpec, is_text: impl Fn(&str) -> bool) {
-    table.index_full_text(is_text);
+/// Gives `table` the text columns of its full-text index: its searchable columns that are text ones of
+/// `model`, but those that the search doesn't fold, as a user who sees every column searches them.
+pub fn index_full_text(table: &mut TableSpec, model: &ModelFacts) {
+    table.index_full_text(|name| model.is_text_column(name));
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
@@ -434,7 +434,7 @@ fn query_text(value: Value) -> String {
 
 /// `query` with the custom filters' values that their forms' rules accept, which every read of the
 /// list validates before it filters by them.
-pub async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
+pub(crate) async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
     query.filters = table.validate_filters(query.filters).await?;
     Ok(query)
 }

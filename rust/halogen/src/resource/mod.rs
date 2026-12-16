@@ -2,21 +2,16 @@ mod additions;
 mod answer;
 pub(crate) mod attributes;
 mod capabilities;
-pub(crate) mod conditions;
 mod configuration;
 pub(crate) mod decisions;
+pub(crate) mod engine;
 pub(crate) mod exposed;
 mod exposure;
-pub(crate) mod finders;
-pub(crate) mod list;
-pub(crate) mod order;
 pub(crate) mod pages;
-pub(crate) mod query;
 mod record;
-pub(crate) mod trash;
 pub(crate) mod writes;
 
-use std::any::{Any, TypeId, type_name};
+use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
@@ -43,6 +38,10 @@ pub use self::capabilities::{
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
 use self::decisions::ReadRecord;
+pub use self::engine::finders::reaches_nothing;
+use self::engine::query::AnyQuery;
+pub use self::engine::query::ModelQuery;
+use self::engine::viewer::ErasedUser;
 #[cfg(feature = "dev-mcp")]
 pub(crate) use self::exposed::without_required;
 pub use self::exposed::{
@@ -50,7 +49,6 @@ pub use self::exposed::{
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
-pub use self::finders::reaches_nothing;
 pub use self::record::{ErasedRecord, RecordFn};
 use crate::Notification;
 use crate::ResourcePage;
@@ -59,7 +57,7 @@ use crate::entries::InfolistAccess;
 use crate::form::{FieldAccess, FormData, FormSpec};
 use crate::hash::content_hash;
 use crate::i18n::Label;
-use crate::relation_manager::{ModelQuery, scoped_query};
+use crate::relation_manager::scoped_query;
 use crate::schema;
 use crate::schema::names;
 use crate::schema::props::{ColumnSummaries, RecordGroup, SortLevel};
@@ -124,9 +122,18 @@ pub fn nested_parent(slug: &str) -> laravel::Result<String> {
         })
 }
 
-type ModifyFn =
-    dyn Fn(Box<dyn Any + Send>, &(dyn Any + Send + Sync)) -> laravel::Result<Box<dyn Any + Send>> + Send + Sync;
-type LabelFn = dyn Fn(&dyn Any) -> Option<String> + Send + Sync;
+// A relationship's `modify_query`, with the types that it takes.
+#[derive(Clone)]
+struct ModifyQuery {
+    query_type: &'static str,
+    user_type: &'static str,
+    run: Arc<ModifyFn>,
+}
+
+type ModifyFn = dyn Fn(AnyQuery, ErasedUser<'_>) -> Option<AnyQuery> + Send + Sync;
+
+// A narrowing's closure over the query of its resource's model.
+pub(crate) type Narrow = Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>;
 
 /// Which records of a related model a relationship offers as its options, and how it labels them,
 /// which [`ResourceReads::record_options`] reads from the related model's resource: the records of its
@@ -138,10 +145,10 @@ type LabelFn = dyn Fn(&dyn Any) -> Option<String> + Send + Sync;
 pub struct RecordOptions {
     title: &'static str,
     search_columns: Vec<&'static str>,
-    modify_query: Option<Arc<ModifyFn>>,
-    option_label: Option<Arc<LabelFn>>,
-    option_description: Option<Arc<LabelFn>>,
-    option_image: Option<Arc<LabelFn>>,
+    modify_query: Option<ModifyQuery>,
+    option_label: Option<RecordFn<String>>,
+    option_description: Option<RecordFn<Option<String>>>,
+    option_image: Option<RecordFn<Option<String>>>,
     parent: Option<&'static str>,
     create_option_form: bool,
     create_form: Option<Arc<FormSpec>>,
@@ -217,19 +224,19 @@ impl RecordOptions {
         self.page
     }
 
-    /// `query`, a query of the related model, as the relationship's `modify_query` narrows it for
-    /// `user`. A query or a user of another type than `modify_query` takes is a `500` that names
-    /// both types.
-    pub fn modify_query<Q: Send + 'static, U: Send + Sync + 'static>(&self, query: Q, user: &U) -> laravel::Result<Q> {
+    // `query`, a query of the related model, as the relationship's `modify_query` narrows it for `user`.
+    pub(crate) fn modify_query(&self, query: ModelQuery, user: ErasedUser<'_>) -> laravel::Result<ModelQuery> {
         let Some(modify) = &self.modify_query else {
             return Ok(query);
         };
-        let modified = modify(Box::new(query), user)?;
-        modified.downcast().map(|query| *query).map_err(|_| {
+        let given = query.type_name();
+        query.through(&|query| (modify.run)(query, user)).ok_or_else(|| {
             laravel::Error::msg(format!(
-                "the `modify_query` of the relationship titled by `{}` returned another query than a `{}`",
-                self.title,
-                type_name::<Q>()
+                "a relationship's `modify_query` takes a `{}` and a `{}`, its related model's query and the panel's \
+                 user, not a `{given}` and a `{}`",
+                modify.query_type,
+                modify.user_type,
+                user.type_name(),
             ))
         })
     }
@@ -238,16 +245,18 @@ impl RecordOptions {
         self.modify_query.is_some()
     }
 
-    /// The option of `record`, a related record, whose JSON is `json` and whose key column is `key`:
-    /// its key, as text, its label, the description and the image that the relationship gives it,
-    /// and, in a tree, the key of its parent.
-    pub fn option<R: Any>(&self, record: &R, json: &Value, key: &str) -> schema::SelectOption {
+    // The option of `record`, a related record, whose JSON is `json` and whose key column is `key`: its key, as text,
+    // its label, the description and the image that the relationship gives it, and, in a tree, the key of its parent.
+    pub(crate) fn option(&self, record: &ErasedRecord<'_>, json: &Value, key: &str) -> schema::SelectOption {
         let mut option = crate::form::option_of(json, key, self.title);
-        if let Some(label) = self.option_label.as_ref().and_then(|label| label(record)) {
-            option.label = label;
+        if let Some(label) = &self.option_label {
+            option.label = label.call(record);
         }
-        option.description = self.option_description.as_ref().and_then(|describe| describe(record));
-        option.image = self.option_image.as_ref().and_then(|image| image(record));
+        option.description = self
+            .option_description
+            .as_ref()
+            .and_then(|describe| describe.call(record));
+        option.image = self.option_image.as_ref().and_then(|image| image.call(record));
         option.parent = self.parent.and_then(|parent| crate::table::option_text(&json[parent]));
         option
     }
@@ -262,38 +271,32 @@ impl RecordOptions {
         U: Send + Sync + 'static,
         F: Fn(Q, &U) -> Q + Send + Sync + 'static,
     {
-        self.modify_query = Some(Arc::new(move |query, user| {
-            let (Ok(query), Some(user)) = (query.downcast::<Q>(), user.downcast_ref::<U>()) else {
-                return Err(laravel::abort_with(
-                    500,
-                    format!(
-                        "a relationship's `modify_query` takes a `{}` and a `{}`, a query of its related model and \
-                         the panel's user",
-                        type_name::<Q>(),
-                        type_name::<U>()
-                    ),
-                ));
-            };
-            Ok(Box::new(modify(*query, user)))
-        }));
+        self.modify_query = Some(ModifyQuery {
+            query_type: type_name::<Q>(),
+            user_type: type_name::<U>(),
+            run: Arc::new(move |query, user| {
+                let user = user.downcast_ref::<U>()?;
+                Some(Box::new(modify(*query.downcast::<Q>().ok()?, user)))
+            }),
+        });
     }
 
     pub(crate) fn set_option_label<R: 'static>(&mut self, label: impl Fn(&R) -> String + Send + Sync + 'static) {
-        self.option_label = Some(Arc::new(move |record| record.downcast_ref::<R>().map(&label)));
+        self.option_label = Some(RecordFn::new(label));
     }
 
     pub(crate) fn set_option_description<R: 'static>(
         &mut self,
         describe: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
     ) {
-        self.option_description = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&describe)));
+        self.option_description = Some(RecordFn::new(describe));
     }
 
     pub(crate) fn set_option_image<R: 'static>(
         &mut self,
         image: impl Fn(&R) -> Option<String> + Send + Sync + 'static,
     ) {
-        self.option_image = Some(Arc::new(move |record| record.downcast_ref::<R>().and_then(&image)));
+        self.option_image = Some(RecordFn::new(image));
     }
 
     pub(crate) fn set_parent(&mut self, parent: &'static str) {
@@ -558,13 +561,23 @@ mod sealed {
 /// the policy allows them.
 pub type Abilities = Vec<&'static str>;
 
+// The fixtures' queries are the clauses that the closures add to them.
+#[cfg(test)]
+impl RecordOptions {
+    pub(crate) fn modified<U: std::any::Any + Send + Sync>(&self, user: &U) -> Option<Vec<String>> {
+        let modify = self.modify_query.as_ref().expect("the relationship modifies its query");
+        let query = (modify.run)(Box::<Vec<String>>::default(), ErasedUser::new(user))?;
+        Some(*query.downcast().expect("the closure's query"))
+    }
+}
+
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
 /// The list itself narrows nothing, but to reload the rows of some of its records. A client outside
 /// the panel's pages reads the list without the columns that its interface keeps out.
 #[derive(Default)]
 pub struct Narrowing {
-    query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
+    query: Option<Narrow>,
     limit: Option<u64>,
     of_widget: bool,
     lazy_states: LazyStates,
@@ -576,7 +589,7 @@ pub struct Narrowing {
 }
 
 impl Narrowing {
-    pub(crate) fn new(query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>, limit: Option<u64>) -> Self {
+    pub(crate) fn new(query: Option<Narrow>, limit: Option<u64>) -> Self {
         Self {
             query,
             limit,
@@ -633,14 +646,10 @@ impl Narrowing {
         &self.withheld
     }
 
-    /// `query`, a query of the resource's model, narrowed.
-    ///
-    /// # Panics
-    ///
-    /// When `query` is a query of another model than the one the narrowing was written for.
-    pub fn narrow<Q: Send + 'static>(&self, query: Q) -> Q {
+    // `query`, a query of the resource's model, narrowed.
+    pub(crate) fn narrow(&self, query: ModelQuery) -> ModelQuery {
         match &self.query {
-            Some(narrow) => narrow(ModelQuery::new(query)).downcast(),
+            Some(narrow) => narrow(query),
             None => query,
         }
     }

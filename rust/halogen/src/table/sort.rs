@@ -223,9 +223,6 @@ mod tests {
             .level();
         let order = next.order.expect("the named sort orders through its closure");
         assert_eq!(order.name(), "next_occurrence");
-        assert_eq!(
-            order.apply(Vec::<String>::new(), Direction::Desc),
-            ["next occurrence Desc"]
-        );
+        assert_eq!(order.ordered(Direction::Desc), ["next occurrence Desc"]);
     }
 }

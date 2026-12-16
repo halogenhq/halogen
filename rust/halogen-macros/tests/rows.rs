@@ -79,25 +79,6 @@ impl halogen::ResourceHooks for IndirectColumnResource {
     }
 }
 
-/// Whether the list shows each post's body, which it doesn't.
-const SHOWS_BODY: bool = false;
-
-#[halogen::resource(model = Post, policy = PostPolicy)]
-impl halogen::ResourceHooks for ConditionalColumnResource {
-    fn form(form: Form<Post>) -> Form<Post> {
-        form
-    }
-
-    fn table(table: Table<Post>) -> Table<Post> {
-        let table = table.columns((TextColumn::new(Post::title),));
-        if SHOWS_BODY {
-            table.columns((TextColumn::new(Post::body),))
-        } else {
-            table
-        }
-    }
-}
-
 /// A post as its model serializes it.
 fn post() -> Value {
     json!({
@@ -118,25 +99,9 @@ fn shown(record: &Value, names: &[&str]) -> Value {
 }
 
 #[test]
-fn a_list_row_has_exactly_the_route_key_the_title_and_the_shown_columns() {
-    let posts = PostResource::new();
-    let row = shown(&post(), &PostResource::index_names(&posts.table));
+fn a_list_row_may_carry_the_route_key_the_title_and_the_shown_columns_alone() {
+    let row = shown(&post(), PostResource::INDEX_KEYS);
     assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
-}
-
-#[test]
-fn a_list_row_leaves_out_a_column_that_the_built_table_does_not_show() {
-    let posts = ConditionalColumnResource::new();
-    let row = shown(&post(), &ConditionalColumnResource::index_names(&posts.table));
-    assert_eq!(row, json!({ "id": 1, "title": "Hello" }));
-}
-
-#[test]
-fn a_list_row_leaves_out_a_column_that_the_user_may_not_see() {
-    let resource = FullTextPostResource::new();
-    let guest = ready(resource.table.for_user(None::<&User>)).unwrap();
-    let names = FullTextPostResource::index_names(&guest);
-    assert_eq!(shown(&post(), &names), json!({ "id": 1, "title": "Hello" }));
 }
 
 #[test]
@@ -154,7 +119,7 @@ fn an_edit_record_has_no_password() {
     let users = UserResource::new();
     let user = json!({ "id": 1, "name": "Ann", "password": "$2y$12$hash" });
     assert_eq!(shown(&user, &users.edit_attributes), json!({ "id": 1, "name": "Ann" }));
-    let row = shown(&user, &UserResource::index_names(&users.table));
+    let row = shown(&user, UserResource::INDEX_KEYS);
     assert_eq!(row, json!({ "id": 1, "name": "Ann" }));
 }
 
@@ -162,7 +127,7 @@ fn an_edit_record_has_no_password() {
 fn a_row_has_the_model_route_key() {
     let categories = CategoryResource::new();
     let category = json!({ "id": 7, "name": "News", "slug": "news", "status": "draft" });
-    let row = shown(&category, &CategoryResource::index_names(&categories.table));
+    let row = shown(&category, CategoryResource::INDEX_KEYS);
     assert_eq!(row, json!({ "slug": "news", "name": "News" }));
     let record = shown(&category, &categories.edit_attributes);
     assert_eq!(record, json!({ "slug": "news", "name": "News" }));
@@ -170,8 +135,7 @@ fn a_row_has_the_model_route_key() {
 
 #[test]
 fn a_row_leaves_out_what_the_model_does_not_serialize() {
-    let posts = PostResource::new();
-    let row = shown(&json!({ "id": 1 }), &PostResource::index_names(&posts.table));
+    let row = shown(&json!({ "id": 1 }), PostResource::INDEX_KEYS);
     assert_eq!(row, json!({ "id": 1 }));
 }
 
@@ -254,7 +218,7 @@ impl halogen::ResourceHooks for ArticleResource {
 fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
     let articles = ArticleResource::new();
     // A computed column is no attribute of the record: the row gets its value beside them.
-    let names = ArticleResource::index_names(&articles.table);
+    let names = ArticleResource::INDEX_KEYS;
     assert_eq!(
         names,
         [
@@ -286,7 +250,7 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
         unreachable!("the relation columns' values are an object");
     };
     assert_eq!(
-        Value::Object(halogen::macro_support::attributes_of(&record, &names, relations).unwrap()),
+        Value::Object(halogen::macro_support::attributes_of(&record, names, relations).unwrap()),
         json!({
             "id": 1,
             "title": "Hello",

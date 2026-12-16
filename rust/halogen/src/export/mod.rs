@@ -49,8 +49,9 @@ pub(crate) use queued::{
 };
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
-use crate::PanelUser;
 use crate::model_column::RelationKey;
+use crate::resource::engine::records::Records;
+use crate::resource::engine::viewer::Viewer;
 use crate::resource::{ErasedRecord, TableQuery};
 use crate::schema;
 use crate::table::TableSpec;
@@ -102,26 +103,13 @@ pub struct ExportRequest {
 /// sees them and those that [`ExportColumn`]s add, and a header row. Every cell of a CSV file that a
 /// spreadsheet would run as a formula starts with a single quote, unless its column opts out (D12).
 pub struct ExportAction<M> {
-    columns: Vec<Column>,
-    relation_keys: Vec<RelationKey>,
-    max_rows: u64,
-    timeout: Duration,
-    is_queued: bool,
-    formats: Vec<Arc<dyn ExportFormat>>,
-    file_disk: Option<String>,
-    is_selected: bool,
+    spec: ExportSpec,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for ExportAction<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ExportAction")
-            .field("max_rows", &self.max_rows)
-            .field("is_queued", &self.is_queued)
-            .field("file_disk", &self.file_disk)
-            .field("is_selected", &self.is_selected)
-            .finish_non_exhaustive()
+        formatter.debug_tuple("ExportAction").field(&self.spec).finish()
     }
 }
 
@@ -130,14 +118,16 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// within [`TIMEOUT`], and queued above.
     pub fn new() -> Self {
         Self {
-            columns: Vec::new(),
-            relation_keys: Vec::new(),
-            max_rows: MAX_ROWS,
-            timeout: TIMEOUT,
-            is_queued: false,
-            formats: vec![Arc::new(Csv)],
-            file_disk: None,
-            is_selected: true,
+            spec: ExportSpec {
+                columns: Vec::new(),
+                relation_keys: Vec::new(),
+                max_rows: MAX_ROWS,
+                timeout: TIMEOUT,
+                is_queued: false,
+                formats: vec![Arc::new(Csv)],
+                file_disk: None,
+                is_selected: true,
+            },
             model: PhantomData,
         }
     }
@@ -145,10 +135,9 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// The export that `#[halogen::resource]` builds, which names its relation columns by `keys`,
     /// read from the paths of their relations in the resource's `table()` and `export()`.
     pub fn with_relation_keys(keys: impl IntoIterator<Item = RelationKey>) -> Self {
-        Self {
-            relation_keys: keys.into_iter().collect(),
-            ..Self::new()
-        }
+        let mut action = Self::new();
+        action.spec.relation_keys.extend(keys);
+        action
     }
 
     /// Changes how the export writes some columns, or adds columns that the table doesn't show (see
@@ -161,8 +150,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     #[track_caller]
     pub fn columns(mut self, columns: impl IntoExportColumns<M>) -> Self {
         for ExportColumn { mut column, .. } in columns.into_export_columns() {
-            column.name_relation(&self.relation_keys);
-            self.columns.push(column);
+            column.name_relation(&self.spec.relation_keys);
+            self.spec.columns.push(column);
         }
         self
     }
@@ -177,15 +166,14 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     #[track_caller]
     pub fn max_rows(mut self, rows: u64) -> Self {
         assert!(rows > 0, "an export downloads at least one row");
-        self.max_rows = rows;
+        self.spec.max_rows = rows;
         self
     }
 
     /// Sets how long a streamed export may take, [`TIMEOUT`] by default. The download stops when it
     /// runs out, and the browser marks it as failed rather than saving a file that looks complete.
     pub fn timeout(mut self, timeout: impl Into<ZonedDateTimeArithmetic>) -> Self {
-        let timeout = crate::time::exact(timeout);
-        self.timeout = timeout;
+        self.spec.timeout = crate::time::exact(timeout);
         self
     }
 
@@ -193,7 +181,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// database notification links the user to the file once it is written. The panel needs
     /// database notifications (`Panel::database_notifications`), or it fails to boot.
     pub fn queued(mut self) -> Self {
-        self.is_queued = true;
+        self.spec.is_queued = true;
         self
     }
 
@@ -219,7 +207,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             }
         }
         assert!(!chosen.is_empty(), "an export offers at least one format");
-        self.formats = chosen;
+        self.spec.formats = chosen;
         self
     }
 
@@ -227,7 +215,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// it starts with the columns that the table shows checked, but those that it hides until the
     /// user shows them.
     pub fn without_default_selection(mut self) -> Self {
-        self.is_selected = false;
+        self.spec.is_selected = false;
         self
     }
 
@@ -235,11 +223,49 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// `files_disk`. The panel fails to boot when the disk isn't configured, or is public without
     /// `Panel::allow_public_files_disk`.
     pub fn file_disk(mut self, disk: impl Into<String>) -> Self {
-        self.file_disk = Some(disk.into());
+        self.spec.file_disk = Some(disk.into());
         self
     }
+}
 
-    /// The disk that [`file_disk`](Self::file_disk) named, if any.
+impl<M: Send + Sync + 'static> Default for ExportAction<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What an [`ExportAction`] declares, which the resource reads.
+pub struct ExportSpec {
+    columns: Vec<Column>,
+    relation_keys: Vec<RelationKey>,
+    max_rows: u64,
+    timeout: Duration,
+    is_queued: bool,
+    formats: Vec<Arc<dyn ExportFormat>>,
+    file_disk: Option<String>,
+    is_selected: bool,
+}
+
+impl<M> From<ExportAction<M>> for ExportSpec {
+    fn from(action: ExportAction<M>) -> Self {
+        action.spec
+    }
+}
+
+impl std::fmt::Debug for ExportSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ExportSpec")
+            .field("max_rows", &self.max_rows)
+            .field("is_queued", &self.is_queued)
+            .field("file_disk", &self.file_disk)
+            .field("is_selected", &self.is_selected)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ExportSpec {
+    /// The disk of the queued exports' files, if the action names one.
     pub fn file_disk_name(&self) -> Option<&str> {
         self.file_disk.as_deref()
     }
@@ -254,19 +280,19 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     }
 
     /// The most rows the export streams.
-    pub fn row_cap(&self) -> u64 {
+    pub(crate) fn row_cap(&self) -> u64 {
         self.max_rows
     }
 
     /// Whether an export may run over a queue batch whatever the list's size: the action is
-    /// [`queued`](Self::queued), or offers a format that can't stream, such as XLSX. The panel needs
+    /// [`queued`](ExportAction::queued), or offers a format that can't stream, such as XLSX. The panel needs
     /// database notifications to send the file's link then.
     pub fn can_queue(&self) -> bool {
         self.is_queued || self.formats.iter().any(|format| !format.is_streamed())
     }
 
-    /// Every column that the export may write from `table`, the table that the user sees.
-    pub fn sheet(&self, table: &TableSpec) -> Sheet {
+    // Every column that the export may write from `table`, the table that the user sees.
+    pub(crate) fn sheet(&self, table: &TableSpec) -> Sheet {
         Sheet::new(table, &self.columns, self.is_selected)
     }
 
@@ -290,54 +316,46 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         }
     }
 
-    /// The columns that `request` chooses from `table`, the table that the user sees, and the kind of
-    /// file it asks for. A column that the sheet doesn't have, a choice of none, and a kind of file
-    /// that the action doesn't offer are a `422`.
-    pub async fn choose<U: PanelUser>(
+    // The columns that `request` chooses from `table`, the table that the viewer sees, and the kind of file it asks for.
+    // A column that the sheet doesn't have, a choice of none, and a kind of file that the action doesn't offer are a
+    // `422`.
+    pub(crate) async fn choose(
         &self,
         table: &TableSpec,
         request: &ExportRequest,
+        viewer: &dyn Viewer,
     ) -> laravel::Result<(Sheet, Arc<dyn ExportFormat>)> {
-        let panel = crate::panel::current::<U>().await?;
         let chosen = match &request.format {
             None => self.formats.first(),
             Some(id) => self.formats.iter().find(|format| format.id() == id),
         };
-        let format = match chosen {
-            Some(format) => Arc::clone(format),
-            None => {
-                let message = panel.trans("exports.format.unknown", &[]);
-                return Err(InvalidInput::new().with("format", message).into());
-            }
+        let Some(format) = chosen else {
+            let message = viewer.trans("exports.format.unknown", &[]).await?;
+            return Err(InvalidInput::new().with("format", message).into());
         };
-        let sheet = self
-            .sheet(table)
-            .select(request.columns.as_deref())
-            .map_err(|refused| {
-                let message = match refused {
-                    Some(column) => panel.trans("exports.columns.unknown", &[("column", &column)]),
-                    None => panel.trans("exports.columns.required", &[]),
+        match self.sheet(table).select(request.columns.as_deref()) {
+            Ok(sheet) => Ok((sheet, Arc::clone(format))),
+            Err(refused) => {
+                let message = match &refused {
+                    Some(column) => viewer.trans("exports.columns.unknown", &[("column", column)]).await?,
+                    None => viewer.trans("exports.columns.required", &[]).await?,
                 };
-                laravel::Error::from(InvalidInput::new().with("columns", message))
-            })?;
-        Ok((sheet, format))
+                Err(InvalidInput::new().with("columns", message).into())
+            }
+        }
     }
 
-    /// The export of the `rows` records that `request` selects, as a `format` file of the columns of
-    /// `sheet`, whose `pages` it reads [`CHUNK_SIZE`] at a time, with the relations that the sheet's
-    /// columns show, and of at most [`row_cap`](Self::row_cap) of them when it streams. `record` gives
-    /// each record's JSON with the values of those relation columns. `#[halogen::resource]` calls it.
-    pub fn prepare<F>(
+    // The export of the `rows` records that `request` selects, as a `format` file of the columns of `sheet`, whose
+    // `pages` it reads, and of at most `row_cap` of them when it streams. `attributes` gives each record's JSON with the
+    // values of the sheet's relation columns.
+    pub(crate) fn prepare(
         &self,
         (sheet, format): (Sheet, Arc<dyn ExportFormat>),
         rows: u64,
         request: ExportRequest,
-        mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
-        record: F,
-    ) -> Export
-    where
-        F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
-    {
+        mut pages: BoxStream<'static, laravel::Result<Records>>,
+        attributes: impl Fn(&ErasedRecord<'_>) -> laravel::Result<Value> + Send + 'static,
+    ) -> Export {
         let (max_rows, timeout) = (self.max_rows, self.timeout);
         let columns = sheet.exported_columns();
         let deadline = Instant::now() + timeout;
@@ -356,8 +374,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
                 };
                 page.truncate(usize::try_from(max_rows - written).unwrap_or(usize::MAX));
                 written += page.len() as u64;
-                for model in &page {
-                    let cells = sheet.cells(&ErasedRecord::new("", model), &record(model)?);
+                for record in page.iter("") {
+                    let cells = sheet.cells(&record, &attributes(&record)?);
                     yield cells;
                 }
             }
@@ -372,12 +390,6 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             request,
             columns,
         }
-    }
-}
-
-impl<M: Send + Sync + 'static> Default for ExportAction<M> {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -482,19 +494,19 @@ mod tests {
     use crate::table::{Table, TextColumn};
     use crate::testing::FakeExportFormat;
 
-    fn prepare(action: &ExportAction<Post>, table: &TableSpec, rows: u64) -> Export {
+    fn prepare(action: &ExportSpec, table: &TableSpec, rows: u64) -> Export {
         action.prepare(
             (action.sheet(table), Arc::new(Csv)),
             rows,
             ExportRequest::default(),
-            Box::pin(stream::iter([Ok(vec![Post])])),
+            Box::pin(stream::iter([Ok(Records::new(vec![Post]))])),
             |_| Ok(json!({ "title": "Hello" })),
         )
     }
 
     #[test]
     fn an_export_that_runs_out_of_time_fails_after_its_header() {
-        let action = ExportAction::<Post>::new().timeout(Duration::ZERO);
+        let action = ExportAction::<Post>::new().timeout(Duration::ZERO).into();
         let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let mut body = prepare(&action, &table, 1).body;
         let mut context = Context::from_waker(Waker::noop());
@@ -510,22 +522,22 @@ mod tests {
 
     #[test]
     fn an_export_above_its_row_cap_is_queued() {
-        let action = ExportAction::<Post>::new().max_rows(2);
+        let action = ExportAction::<Post>::new().max_rows(2).into();
         let table: TableSpec = Table::<Post>::new().into();
         assert!(!prepare(&action, &table, 2).is_above_row_cap());
         assert!(!prepare(&action, &table, 2).is_queued());
         assert!(prepare(&action, &table, 3).is_above_row_cap());
         assert!(prepare(&action, &table, 3).is_queued());
-        assert_eq!(ExportAction::<Post>::new().row_cap(), MAX_ROWS);
+        assert_eq!(ExportSpec::from(ExportAction::<Post>::new()).row_cap(), MAX_ROWS);
     }
 
     #[test]
     #[cfg(feature = "xlsx")]
     fn a_queued_export_or_one_that_offers_xlsx_may_queue_whatever_its_size() {
         let table: TableSpec = Table::<Post>::new().into();
-        let queued = ExportAction::<Post>::new().queued();
+        let queued = ExportSpec::from(ExportAction::<Post>::new().queued());
         assert!(queued.can_queue() && prepare(&queued, &table, 1).is_queued());
-        let xlsx = ExportAction::<Post>::new().formats((Csv, Xlsx));
+        let xlsx = ExportSpec::from(ExportAction::<Post>::new().formats((Csv, Xlsx)));
         assert!(xlsx.can_queue());
         let workbook = xlsx.prepare(
             (xlsx.sheet(&table), Arc::new(Xlsx)),
@@ -536,16 +548,18 @@ mod tests {
         );
         assert!(workbook.is_always_queued());
         assert!(!prepare(&xlsx, &table, 0).is_queued(), "its CSV file streams");
-        assert!(!ExportAction::<Post>::new().can_queue());
+        assert!(!ExportSpec::from(ExportAction::<Post>::new()).can_queue());
     }
 
     #[test]
     #[cfg(feature = "xlsx")]
     fn the_dialog_offers_the_formats_in_their_order_once_each() {
         let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
-        let action = ExportAction::<Post>::new()
-            .formats((Xlsx, Csv, Xlsx))
-            .without_default_selection();
+        let action = ExportSpec::from(
+            ExportAction::<Post>::new()
+                .formats((Xlsx, Csv, Xlsx))
+                .without_default_selection(),
+        );
         let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
         assert_eq!(
             schema,
@@ -556,7 +570,8 @@ mod tests {
     #[test]
     fn the_dialog_names_a_plugins_format_that_the_renderer_doesnt() {
         let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
-        let action = ExportAction::<Post>::new().formats((Csv, FakeExportFormat::new("json-lines", "jsonl")));
+        let formats = (Csv, FakeExportFormat::new("json-lines", "jsonl"));
+        let action = ExportSpec::from(ExportAction::<Post>::new().formats(formats));
         let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
         assert_eq!(schema["formats"], json!(["csv", "json-lines"]));
         assert_eq!(schema["formatLabels"], json!({ "json-lines": "json-lines" }));
@@ -571,7 +586,7 @@ mod tests {
     #[laravel::test]
     async fn an_export_in_a_plugins_format_downloads_its_file() -> laravel::Result<()> {
         let format = FakeExportFormat::new("json-lines", "jsonl");
-        let action = ExportAction::<Post>::new().formats((Csv, format.clone()));
+        let action = ExportSpec::from(ExportAction::<Post>::new().formats((Csv, format.clone())));
         let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let chosen = || (action.sheet(&table), Arc::clone(&action.formats[1]));
         let export = |chosen| {
@@ -582,7 +597,7 @@ mod tests {
                     format: Some("json-lines".into()),
                     ..ExportRequest::default()
                 },
-                Box::pin(stream::iter([Ok(vec![Post])])),
+                Box::pin(stream::iter([Ok(Records::new(vec![Post]))])),
                 |_| Ok(json!({ "title": "Hello" })),
             )
         };

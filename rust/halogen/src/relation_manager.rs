@@ -35,7 +35,7 @@
 //! which the tab's `<WhenVisible>` asks for. [`RelationManager::eager`] sends it with the page, and
 //! so does a link to the page that opens the manager's tab.
 
-use std::any::{Any, TypeId, type_name};
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
@@ -352,37 +352,6 @@ pub fn exchange_actions(exports: bool, imports: bool) -> Vec<ActionItem> {
     .filter(|(shown, _)| *shown)
     .map(|(_, name)| ActionItem::from(RecordLessAction::<()>::builtin_schema(name)))
     .collect()
-}
-
-/// A query of a resource's model, with its type erased, which
-/// [`ResourceAuthorization::scope`](crate::ResourceAuthorization::scope) narrows to the resource's
-/// query scope.
-pub struct ModelQuery(Box<dyn Any + Send>);
-
-impl std::fmt::Debug for ModelQuery {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("ModelQuery").finish_non_exhaustive()
-    }
-}
-
-impl ModelQuery {
-    /// The query `query`.
-    pub fn new<Q: Send + 'static>(query: Q) -> Self {
-        Self(Box::new(query))
-    }
-
-    /// The query, as the type `Q`.
-    ///
-    /// # Panics
-    ///
-    /// When it is a query of another type. The panel checks at boot that a manager's related model is
-    /// its related resource's, which only scopes queries of its own model.
-    pub fn downcast<Q: 'static>(self) -> Q {
-        match self.0.downcast() {
-            Ok(query) => *query,
-            Err(_) => panic!("a `{}` scopes no other query", type_name::<Q>()),
-        }
-    }
 }
 
 /// A relation manager's tab, as the edit and View pages list them in `relationManagers`: its

@@ -281,10 +281,7 @@ mod tests {
         };
         assert_eq!(*columns, Constraint::Equals("published", json!(false)));
         assert_eq!(callback.owner(), "scheduled");
-        assert_eq!(
-            callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-            ["scheduled for ann"]
-        );
+        assert_eq!(callback.queried(&"ann".to_owned()), ["scheduled for ann"]);
         assert!(tab.spec.closure().is_some() && Tab::<Post>::new("all").spec.closure().is_none());
     }
 }

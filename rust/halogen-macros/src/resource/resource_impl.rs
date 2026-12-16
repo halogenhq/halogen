@@ -666,30 +666,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             user: &'a #user,
             options: &'a ::halogen::macro_support::RecordOptions,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::pagination::Paginator<::halogen::schema::SelectOption>> {
-            ::std::boxed::Box::pin(async move {
-                let mut builder = offered(user, self.current_scope(), options)?;
-                if let ::core::option::Option::Some(term) = options.search() {
-                    let conditions = options
-                        .search_columns()
-                        .iter()
-                        .map(|name| text_matches(&qualified(name), term, true, ::halogen::table::SearchMode::Contains))
-                        .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
-                    builder = builder.filter(::laravel::db::any(conditions));
-                }
-                // The key after the title keeps the pages apart when two records share a title.
-                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                let ordered = builder
-                    .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .order_by(column(key).order(::laravel::db::Direction::Asc));
-                let page = offered_page(&ordered, options).await?;
-                let offered = record_options(page.items(), options)?;
-                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(
-                    offered,
-                    page.total(),
-                    page.per_page(),
-                    page.current_page(),
-                ))
-            })
+            ::halogen::macro_support::record_options(self.engine(::core::option::Option::Some(user)), options)
         }
 
         fn record_options_for<'a>(
@@ -698,25 +675,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             options: &'a ::halogen::macro_support::RecordOptions,
             keys: &'a [Value],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::core::option::Option<::halogen::schema::SelectOption>>> {
-            ::std::boxed::Box::pin(async move {
-                type Key = <ResourceModel as ::laravel::model::Model>::Key;
-                let decoded: ::std::vec::Vec<::core::option::Option<Key>> =
-                    keys.iter().map(::halogen::macro_support::decode_key::<Key>).collect();
-                let wanted: ::std::collections::HashSet<Key> = decoded.iter().flatten().cloned().collect();
-                let mut found = ::std::collections::HashMap::new();
-                if !wanted.is_empty() {
-                    let column = <ResourceModel as ::laravel::model::Model>::META.key;
-                    let records: ::std::vec::Vec<ResourceModel> = offered(user, self.current_scope(), options)?
-                        .filter(column.is_in(wanted))
-                        .get()
-                        .await?;
-                    let keys = ::laravel::model::ModelList::keys(records.as_slice());
-                    found.extend(keys.into_iter().zip(record_options(&records, options)?));
-                }
-                ::core::result::Result::Ok(
-                    decoded.iter().map(|key| key.as_ref().and_then(|key| found.get(key).cloned())).collect(),
-                )
-            })
+            ::halogen::macro_support::record_options_for(self.engine(::core::option::Option::Some(user)), options, keys)
         }
 
         fn can_choose<'a>(
@@ -725,9 +684,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             options: &'a ::halogen::macro_support::RecordOptions,
             keys: &'a [::std::string::String],
         ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-            ::std::boxed::Box::pin(async move {
-                finds_every_key(offered(user, self.current_scope(), options)?, keys).await
-            })
+            ::halogen::macro_support::can_choose(self.engine(::core::option::Option::Some(user)), options, keys)
         }
 
         fn route_key_of<'a>(
@@ -735,18 +692,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             user: &'a #user,
             key: &'a str,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::string::String>> {
-            ::std::boxed::Box::pin(async move {
-                type Key = <ResourceModel as ::laravel::model::Model>::Key;
-                let ::core::result::Result::Ok(key) = ::halogen::macro_support::parse_key::<Key>(key) else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                match find_by_key(user, key, self.current_scope()).await? {
-                    ::core::option::Option::Some(record) => {
-                        ::core::result::Result::Ok(::core::option::Option::Some(route_key_of(&record)?))
-                    }
-                    ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
-                }
-            })
+            ::halogen::macro_support::route_key_by_key(self.engine(::core::option::Option::Some(user)), key)
         }
 
         fn tree_node<'a>(
@@ -754,19 +700,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             parent: &'a str,
             key: &'a Value,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<(::std::string::String, Value)>> {
-            ::std::boxed::Box::pin(async move {
-                type Key = <ResourceModel as ::laravel::model::Model>::Key;
-                let ::core::option::Option::Some(key) = ::halogen::macro_support::decode_key::<Key>(key) else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                match ResourceModel::query().lock_for_update().find(key).await? {
-                    ::core::option::Option::Some(record) => {
-                        let json = to_json(&record)?;
-                        ::core::result::Result::Ok(::core::option::Option::Some((route_key(&json)?, json[parent].clone())))
-                    }
-                    ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
-                }
-            })
+            ::halogen::macro_support::tree_node(self.engine(::core::option::Option::None), parent, key)
         }
     }
 }
@@ -781,7 +715,6 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
     let Mode {
         can_view_any,
         can_create,
-        authorize_view_any,
         ..
     } = mode;
     quote! {
@@ -808,13 +741,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             query: ::halogen::macro_support::TableQuery,
             narrowing: ::halogen::macro_support::Narrowing,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
-                #authorize_view_any
-                let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
-                trace.query(paginate(self, query, &narrowing, user, scope)).await
-            })
+            ::halogen::macro_support::index(self.engine(user), query, narrowing)
         }
 
         fn tab_counts<'a>(
@@ -822,22 +749,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             user: ::core::option::Option<&'a #user>,
             tabs: ::std::vec::Vec<::std::string::String>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::collections::BTreeMap<::std::string::String, u64>> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
-                #authorize_view_any
-                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
-                let mut kept = ::std::vec::Vec::with_capacity(tabs.len());
-                for tab in &tabs {
-                    let query = ::halogen::macro_support::TableQuery {
-                        tab: ::core::option::Option::Some(::core::clone::Clone::clone(tab)),
-                        ..::core::default::Default::default()
-                    };
-                    kept.push(filtered(&table, &query, user, scope).await?.0);
-                }
-                let counts = trace.query(::halogen::macro_support::counts(kept, table.counts_up_to())).await?;
-                ::core::result::Result::Ok(tabs.into_iter().zip(counts).collect())
-            })
+            ::halogen::macro_support::tab_counts(self.engine(user), tabs)
         }
 
         fn summaries<'a>(
@@ -849,20 +761,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             'a,
             ::core::option::Option<::halogen::schema::props::ColumnSummaries>,
         > {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
-                #authorize_view_any
-                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
-                let table = table.without(&withheld);
-                if !table.has_summaries() {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                }
-                let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
-                let (matching, _) = filtered(&table, &client_query(&table, query), user, scope).await?;
-                let summaries = trace.query(table.summarize(matching)).await?;
-                ::core::result::Result::Ok(::core::option::Option::Some(summaries))
-            })
+            ::halogen::macro_support::summaries(self.engine(user), query, withheld)
         }
 
         fn matching_keys<'a>(
@@ -872,22 +771,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             except: ::std::vec::Vec<::std::string::String>,
             limit: u64,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
-                #authorize_view_any
-                let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
-                let query = ::halogen::macro_support::validate_filters(&table, query).await?;
-                let query = client_query(&table, query);
-                let (matching, _) = filtered(&table, &query, user, scope).await?;
-                let records = without_keys(matching, &except, table.selection_limit())
-                    .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
-                    .limit(limit)
-                    .get();
-                let records = trace.query(records).await?;
-                route_keys(records)
-            })
+            ::halogen::macro_support::matching_keys(self.engine(::core::option::Option::Some(user)), query, except, limit)
         }
 
                 #capabilities
@@ -898,25 +782,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             name: &'a str,
             value: Value,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
-            ::std::boxed::Box::pin(async move {
-                let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let ::core::option::Option::Some(value) = meta
-                    .columns
-                    .iter()
-                    .any(|column| column.name == name)
-                    .then(|| lookup_literal(name, value))
-                    .flatten()
-                else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                let scope = self.current_scope();
-                match first(scoped(user, scope).filter(column(name).eq(value))).await? {
-                    ::core::option::Option::Some(record) => {
-                        ::core::result::Result::Ok(::core::option::Option::Some(key_value(&record)?))
-                    }
-                    ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
-                }
-            })
+            ::halogen::macro_support::find_key(self.engine(::core::option::Option::Some(user)), name, value)
         }
 
         fn view_record<'a>(
@@ -958,19 +824,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             user: ::core::option::Option<&'a #user>,
             key: &'a str,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::EntryStates>> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                // The expansion belongs to the list, so it shows what the list may.
-                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
-                #authorize_view_any
-                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
-                let model = trace.query(find(user, key, scope)).await?;
-                let Value::Object(attributes) = to_json(&model)? else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                let record = ::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model);
-                table.expansion_states(user, &record, &attributes).await
-            })
+            ::halogen::macro_support::expansion(self.engine(user), key)
         }
 
         fn is_table_read_only<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
@@ -1176,8 +1030,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
         fn scope(
             &self,
             user: ::core::option::Option<&#user>,
-            query: ::halogen::relation_manager::ModelQuery,
-        ) -> ::halogen::relation_manager::ModelQuery {
+            query: ::halogen::ModelQuery,
+        ) -> ::halogen::ModelQuery {
             let scope = self.current_scope();
             #scope
         }

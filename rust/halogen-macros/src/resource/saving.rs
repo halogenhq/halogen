@@ -72,8 +72,8 @@ impl Saving {
                 (Some(_), _) => (
                     TokenStream::new(),
                     quote! {
-                        let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                        let related = related_query(scope.owner).filter(column(key).eq(key_of(&record))).exists().await?;
+                        let key = model_facts().key_column().eq(key_of(&record));
+                        let related = related_query(scope.owner).filter(key).exists().await?;
                         if !related {
                             attach(scope.owner, &record).await?;
                         }
