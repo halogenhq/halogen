@@ -539,10 +539,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ),
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, model).await?;
-            if resource.record_actions.requires_version() {
-                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.set_version(&mut actions, version);
-                }
+            if let ::core::option::Option::Some(version) = &version {
+                resource.record_actions.set_version(&mut actions, version);
             }
             states.insert(key.clone(), actions);
             let allowed = resource.toolbar_actions.allowed(user, model).await?;

@@ -1247,10 +1247,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
                 allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
             }
-            if resource.record_actions.requires_version() {
-                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.set_version(&mut actions, version);
-                }
+            if let ::core::option::Option::Some(version) = &version {
+                resource.record_actions.set_version(&mut actions, version);
             }
             states.insert(key.clone(), actions);
             if !allowed.is_empty() {

@@ -39,6 +39,9 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
             let mut versions = ::std::collections::BTreeMap::new();
             let mut lazy_states = ::std::collections::BTreeMap::new();
             let mut keys = ::std::vec::Vec::with_capacity(records.len());
+            let shows_versions = resource.record_actions.requires_version()
+                || resource.toolbar_actions.requires_version()
+                || table.has_editable_columns();
             for model in records {
                 let (row, lazy) = row(model)?;
                 let key = route_key(&row)?;
@@ -51,6 +54,11 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                         urls.insert(key.clone(), ::core::option::Option::None);
                     }
                 }
+                let version = if shows_versions {
+                    current_version(resource, model)?
+                } else {
+                    ::core::option::Option::None
+                };
                 // A guest runs no action.
                 if let ::core::option::Option::Some(user) = user {
                     #row_states
@@ -60,7 +68,7 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                 if (bulk.contains_key(&key) && resource.toolbar_actions.requires_version())
                     || table.has_editable_columns()
                 {
-                    if let ::core::option::Option::Some(version) = current_version(resource, model)? {
+                    if let ::core::option::Option::Some(version) = version {
                         versions.insert(key.clone(), version);
                     }
                 }
