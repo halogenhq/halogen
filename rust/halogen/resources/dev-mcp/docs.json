@@ -19482,7 +19482,7 @@
     {
      "depth": 2,
      "heading": "Check a declaration by its schema",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code calls a method of `Form`, `Table`, `Infolist` or `ImportAction` that isn't a setter, such as `Table::for_user` or `Infolist::access`, or if the items of a `RepeatableEntry` or a form page's data hold a type that isn't `Send + Sync`, such as a `Cell`.\n\n**How you'll notice** Rust can't find the method, or a type doesn't meet the bound.\n\n**What to do** Call `to_schema`, which a form, a table and an infolist keep, as a form keeps `json_schema` and `fields`. Check what one user sees on the page, with [the test kit](../testing/index.md). Keep a `Cell` or an `Rc` out of the type."
+     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your code calls a method of `Form`, `Table`, `Infolist`, `ImportAction` or `ExportAction` that isn't a setter, such as `Table::for_user`, `Infolist::access` or `ExportAction::row_cap`, names `GlobalSearch<M>` or `halogen::relation_manager::ModelQuery`, or if the items of a `RepeatableEntry` or a form page's data hold a type that isn't `Send + Sync`, such as a `Cell`.\n\n**How you'll notice** Rust can't find the method, or a type doesn't meet the bound.\n\n**What to do** Call `to_schema`, which a form, a table and an infolist keep, as a form keeps `json_schema` and `fields`. Check what one user sees on the page, and what an export writes, with [the test kit](../testing/index.md). Write `GlobalSearch` without its parameter and `halogen::ModelQuery`. Keep a `Cell` or an `Rc` out of the type."
     },
     {
      "depth": 2,
