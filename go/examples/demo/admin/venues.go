@@ -107,7 +107,7 @@ func Venues(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Reso
 }
 
 // The meetups within 50 km of the venue, other venues' among them, which an
-// organiser checks before booking another night there.
+// organizer checks before booking another night there.
 func meetupsNearby(meetups *halogen.Resource[models.Meetup, models.User]) *action.URLAction[models.Venue] {
 	degrees := func(at float64) schema.FilterValue {
 		return schema.FilterValue{Value: strconv.FormatFloat(at, 'f', -1, 64)}

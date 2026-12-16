@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::admin::resources::MeetupResource;
 use crate::models::Venue;
 
-/// Opens the meetups within 50 km of the venue, other venues' among them, which an organiser checks before booking
+/// Opens the meetups within 50 km of the venue, other venues' among them, which an organizer checks before booking
 /// another night there.
 pub fn meetups_nearby() -> UrlAction<Venue> {
     UrlAction::new("Meetups nearby")

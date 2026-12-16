@@ -1,6 +1,7 @@
 use halogen::action::{
     ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
 };
+use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
@@ -38,7 +39,7 @@ const LANGUAGES: [(&str, &str); 6] = [
     ("fr", "French"),
 ];
 
-/// The "Near a place" filter's form: a pin on the map, and how far around it the organiser looks.
+/// The "Near a place" filter's form: a pin on the map, and how far around it the organizer looks.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Near {
     pub place: Location,
@@ -456,7 +457,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .query_with(|query: Builder<Meetup>, _user: &User| {
                         query.filter(Meetup::starts_at.ge(Timestamp::now()))
                     }),
-                // Two nights in one city share its readers, so an organiser looks around a place before booking it.
+                // Two nights in one city share its readers, so an organizer looks around a place before booking it.
                 QueryFilter::new("near")
                     .label("Near a place")
                     .schema(|form: Form<Near>| {

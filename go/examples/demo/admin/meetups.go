@@ -98,7 +98,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Sortable().Searchable(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			).Filters(
-				// Two nights in one city share its readers, so an organiser
+				// Two nights in one city share its readers, so an organizer
 				// looks around a place before booking it.
 				table.NewFormQueryFilter("near", nearForm).
 					Label("Near a place").
@@ -116,7 +116,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 }
 
 // Near is the "Near a place" filter's input: a pin on the map, and how far
-// around it the organiser looks.
+// around it the organizer looks.
 type Near struct {
 	Place *models.Location `json:"place"`
 	Km    int32            `json:"km"`

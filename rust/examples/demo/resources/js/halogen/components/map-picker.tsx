@@ -11,7 +11,7 @@ type Coordinates = Record<keyof Location, string>;
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-// Six decimals place a point to about ten centimeters, closer than an organiser can click.
+// Six decimals place a point to about ten centimeters, closer than an organizer can click.
 const round = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
 
 function degrees(text: string): number | null {
