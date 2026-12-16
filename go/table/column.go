@@ -1,7 +1,6 @@
 package table
 
 import (
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -43,7 +42,7 @@ type column[C any] struct {
 	texts                  texts
 	alignment              schema.Alignment
 	hidden                 bool
-	visibleFor             func(ctx context.Context) (bool, error)
+	visibleFor             *bind.Ability
 	card                   schema.CardRole
 	wrapHeader             bool
 	verticalAlignment      schema.VerticalAlignment
@@ -237,7 +236,7 @@ type columnOptions struct {
 	nullsFirst bool
 	exact      bool
 	collation  Collation
-	visibleFor func(ctx context.Context) (bool, error)
+	visibleFor *bind.Ability
 }
 
 // Hidden leaves the column out of the table: out of its schema, the records
@@ -255,7 +254,7 @@ func (c *column[C]) Hidden() C {
 //
 //	table.NewTextColumn(&p.Fee).VisibleFor(policies.ViewFee)
 func (c *column[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
-	c.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+	c.visibleFor = bind.AbilityOf(ability)
 
 	return c.self
 }

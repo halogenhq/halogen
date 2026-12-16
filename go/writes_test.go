@@ -152,9 +152,7 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 	}
 }
 
-func deny(context.Context) (bool, error) {
-	return false, nil
-}
+var deny = &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
 
 func TestAPrecognitiveRequestLeavesAValueOfTheWrongTypeToTheFieldThatHoldsIt(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})

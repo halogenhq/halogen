@@ -39,6 +39,8 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
     let share_views_method = is_resource.then(|| crate::saved_view::share_views_method(user));
     let revoke_ai_access_method = is_resource.then(|| crate::access_token::revoke_ai_access_method(user));
     let exposure_methods = is_resource.then(|| super::exposure::methods(user));
+    let development_methods =
+        (is_resource && cfg!(feature = "dev-mcp")).then(|| super::development::methods(args, user));
     let activity_methods =
         (is_resource && !args.without_activity_log).then(|| crate::activity_log::resource_methods(user));
     let discussion_methods = (is_resource && args.discussions).then(|| crate::discussion::resource_methods(user));
@@ -79,6 +81,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #share_views_method
             #revoke_ai_access_method
             #exposure_methods
+            #development_methods
             #activity_methods
             #discussion_methods
             #export_method

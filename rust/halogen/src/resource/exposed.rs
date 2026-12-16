@@ -269,7 +269,7 @@ fn write_schema(mut schema: Value, excluded: &[&'static str], requires: &mut Vec
     schema
 }
 
-fn without_required(mut schema: Value) -> Value {
+pub(crate) fn without_required(mut schema: Value) -> Value {
     if let Some(object) = schema.as_object_mut() {
         object.remove("required");
     }

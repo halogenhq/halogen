@@ -754,6 +754,17 @@ impl<R: ModelResource> BulkActions<R> {
             .any(|(action, _)| action == name.as_str())
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared_inputs(&self) -> impl Iterator<Item = (&str, Schema)> {
+        self.actions().map(|action| (action.name(), action.declared_input()))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn record_less_inputs(&self) -> impl Iterator<Item = (&str, Schema)> {
+        self.record_less()
+            .filter_map(|action| Some((action.name(), action.declared_input()?)))
+    }
+
     fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
         self.shown().flat_map(BulkEntry::actions)
     }
@@ -988,6 +999,11 @@ impl<R: ModelResource> BulkRecordAction<R> {
         self.runner.input_json_schema(user).await
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared_input(&self) -> Schema {
+        self.runner.declared_input()
+    }
+
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
     /// once.
     pub fn is_all_records(&self) -> bool {
@@ -1174,6 +1190,9 @@ trait BulkRunner<R: ModelResource>: Send + Sync {
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
 
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema;
+
     fn prepare<'a>(
         &'a self,
         user: &'a R::User,
@@ -1244,6 +1263,11 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         Box::pin(input_json_schema(self.form.as_ref(), user))
     }
 
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema {
+        super::run::declared_input(self.form.as_ref())
+    }
+
     fn prepare<'a>(
         &'a self,
         user: &'a R::User,
@@ -1296,6 +1320,11 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
         Box::pin(input_json_schema(self.form.as_ref(), user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema {
+        super::run::declared_input(self.form.as_ref())
     }
 
     fn prepare<'a>(

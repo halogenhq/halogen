@@ -68,7 +68,7 @@ npm test
 
 Run checks appropriate to the change. CI runs the checks of the areas a pull request touches and reports them in one `ci` check, which a pull request needs to merge. The [server reference](../rust/reference/server-api.md) lists backend commands and features. [Frontend conformance](frontend-conformance.md) describes renderer verification.
 
-CI commits renderer bundles, catalog copies and demo build output, which `npm run copies` builds and writes. Build them locally when verification needs them, then run `npm run copies:restore` before submitting.
+CI commits renderer bundles, catalog copies, the docs that the development server searches and demo build output, which `npm run copies` builds and writes. Build them locally when verification needs them, then run `npm run copies:restore` before submitting.
 
 ## Send a pull request
 

@@ -33,6 +33,8 @@ pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
 pub use self::additions::{ColumnValues, PanelColumn, ResourceAdditions};
 pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
+#[cfg(feature = "dev-mcp")]
+pub use self::capabilities::ResourceDevelopment;
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
@@ -41,6 +43,8 @@ pub use self::capabilities::{
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
 use self::decisions::ReadRecord;
+#[cfg(feature = "dev-mcp")]
+pub(crate) use self::exposed::without_required;
 pub use self::exposed::{
     ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
 };
@@ -1197,7 +1201,11 @@ type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send 
 
 // A method that takes `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
 // `None`, as laravel-rust's `Ability` does.
-pub(crate) struct BoxAbility<U>(Arc<CheckFn<U>>);
+pub(crate) struct BoxAbility<U> {
+    check: Arc<CheckFn<U>>,
+    #[cfg(feature = "dev-mcp")]
+    method: &'static str,
+}
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
     pub(crate) fn new<F, M>(ability: F) -> Self
@@ -1205,21 +1213,34 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
-        Self(Arc::new(move |user| Box::pin(ability.check(user, ()))))
+        Self {
+            check: Arc::new(move |user| Box::pin(ability.check(user, ()))),
+            #[cfg(feature = "dev-mcp")]
+            method: std::any::type_name::<F>(),
+        }
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn method(&self) -> &'static str {
+        self.method
     }
 
     pub(crate) fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
-        (self.0)(Some(user))
+        (self.check)(Some(user))
     }
 
     pub(crate) fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
-        (self.0)(user)
+        (self.check)(user)
     }
 }
 
 impl<U> Clone for BoxAbility<U> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self {
+            check: Arc::clone(&self.check),
+            #[cfg(feature = "dev-mcp")]
+            method: self.method,
+        }
     }
 }
 

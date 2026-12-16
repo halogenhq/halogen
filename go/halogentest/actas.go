@@ -33,15 +33,22 @@ type ActAs func(browser *webtest.Client, persona string) *webtest.Client
 func ActAsFirst[U auth.Authenticatable](t testing.TB, ctx context.Context, column string) ActAs {
 	return func(browser *webtest.Client, persona string) *webtest.Client {
 		t.Helper()
-		user, err := model.Query[U]().WhereEq(column, persona).OrderBy(keyColumn[U](t)).First(ctx)
-		if err != nil {
-			t.Fatalf("no user's %s is %s: %v", column, persona, err)
-		}
+		user := firstOf[U](t, ctx, column, persona)
 
 		return browser.WithContext(func(ctx context.Context) context.Context {
 			return WithMultiFactorChallengePassed(ctx, &user)
 		})
 	}
+}
+
+func firstOf[U any](t testing.TB, ctx context.Context, column, persona string) U {
+	t.Helper()
+	user, err := model.Query[U]().WhereEq(column, persona).OrderBy(keyColumn[U](t)).First(ctx)
+	if err != nil {
+		t.Fatalf("no user's %s is %s: %v", column, persona, err)
+	}
+
+	return user
 }
 
 func keyColumn[U any](t testing.TB) string {

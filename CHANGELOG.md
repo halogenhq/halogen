@@ -32,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
+- `halogen:mcp`, a local MCP server that lets a coding agent read the docs of the installed version, each resource's declaration, the schema that a page sends to a user and the doctor's findings. It answers where `APP_ENV` is `local` or `testing`, and changes nothing. Start it with `cargo run --features halogen/dev-mcp -- halogen:mcp` in Rust, and with `go run -tags halogen_dev_mcp . halogen:mcp` in Go. No other build holds it.
+- `halogen:install --agents` prints the command that starts that server, and Go's installer has the flag, which writes the agent skill.
+- `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
+- `{ "$contains": [..] }` in an HTTP case's expected values matches a list that holds an item for each of its own.
 
 ### Changed
 
@@ -105,6 +109,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
+- **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
 
 ### Fixed
 
@@ -126,6 +131,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
+- `halogen:doctor` writes an error of the database or a disk to the application's log, where its report printed the error's text.
 
 ## [0.4.0] - 2026-12-16
 

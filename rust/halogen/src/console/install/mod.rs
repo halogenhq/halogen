@@ -34,6 +34,8 @@ const NEXT_STEPS: &str = "Add a resource with `make:halogen-resource User --gene
 
 /// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../../resources/agents/halogen/SKILL.md");
+/// What starts the development server, which the developer registers in their agent's own configuration.
+const SERVER_COMMAND: &str = "cargo run --features halogen/dev-mcp -- halogen:mcp";
 
 /// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, its
 /// dashboard, the test that it boots and the `make:halogen-user` command, and register the panel in
@@ -64,8 +66,8 @@ pub(super) async fn install(
     /// panel's OAuth server, with which AI clients act as them.
     #[arg(long)]
     ai: bool,
-    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with links to the
-    /// documentation index and per-page Markdown on halogenhq.dev.
+    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, and print the command that
+    /// a coding agent starts the development server with.
     #[arg(long)]
     agents: bool,
     console: &mut Console,
@@ -164,6 +166,12 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
 
     if notes.is_empty() {
         notes.push(Note::Done("Halogen is already installed.".to_owned()));
+    }
+    if options.agents {
+        notes.push(Note::Snippet(
+            "Register the server `halogen` with your coding agent, to start from the application's root".to_owned(),
+            SERVER_COMMAND.to_owned(),
+        ));
     }
     Ok(notes)
 }

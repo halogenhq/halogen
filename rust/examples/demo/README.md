@@ -323,6 +323,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | The readiness route | The deploy sends traffic to a release once its tables, its disk and its queue pass `halogen:doctor`. | `readiness_route()` | `ReadinessRoute()` | [Production checklist](../../../docs/rust/deployment/checklist.md) |
 | Pages that come with their content, rendered on the server | An editor opens a post from a link in the newsroom's mail and reads it before the panel's script has run. The public deployment leaves `INERTIA_SSR` off, as a single container without Node. `server-rendering.spec.ts`, `trace.spec.ts`. | `ssr()` | `SSR()` | [Render pages on the server](../../../docs/rust/deployment/server-rendering.md) |
 | `halogen:doctor` over the magazine's tables and indexes | It flags a writers' list without its index before the archive grows. | `tests/panel/doctor.rs` | `tests/panel/doctor_test.go` | [Check a release with halogen:doctor](../../../docs/rust/deployment/doctor.md) |
+| `halogen:mcp`, the development server for coding agents | The magazine's developers have their agent describe the posts, and read what an author gets of the list, before it changes a policy. It runs the doctor on the magazine's schema after a migration. | `tests/panel/dev_mcp.rs` | `tests/panel/dev_mcp_test.go` | [Build with coding agents](../../../docs/rust/getting-started/coding-agents.md) |
 | Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | T70.42 | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
 | Spans around authorization, validation, writes and queries | Operations times the posts' save action by action, and no span carries an embargoed draft's text. | `tests/posts/spans.rs` | `tests/posts/trace_test.go` | [Trace requests and audit security](../../../docs/rust/deployment/observability.md) |
@@ -871,7 +872,6 @@ In both editions, each place waits for the task that brings its feature:
 - **Staff's "Top writers by published posts this quarter",** a lens of the staff list (P49 T49.5).
 - **A token's or a consent's limit to some titles,** a post's tags opened to agents through their manager, and an action's own input for agents (P55 T55.8).
 - **The assistant** (P56): the summary of a post's review notes, a suggested excerpt beside an unsaved draft, and a moderator's pending comments in the conversation.
-- **The development server** (P57), which describes `PostResource` to the application's developers and runs the doctor.
 
 The Go column names the task that brings each row to the Go edition. These places wait for more than one row:
 

@@ -26,6 +26,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Plugins and assets | `plugin*.go`, `assetmodules.go`, `renderer.go`, `custom_elements.go` |
 | Tenants | `tenancy*.go`, with package `tenancy` for what a host implements |
 | The rest, a file each | Global search, the activity log, discussions, collaboration, notifications, saved views, exports, imports, broadcasting, the doctor |
+| The development server | `development.go`, what a coding agent reads of a panel; `internal/development`, its types and the hook that hands them over; `internal/devmcp`, the tools and the docs search; `internal/devmcp/stdio`, the MCP SDK; `console/mcp.go`, the command |
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
 
@@ -174,6 +175,17 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 - **`views/app.html`** paints its shell only where `.SSR` is false, which a failed render leaves it.
 
 `internal/ssr` writes and compares the files of `bootstrap/ssr`, for `halogen:ssr` and for the doctor. `Panel.ServerRendering` gives both what one panel needs: the bundle's `ssr.js`, each locale's messages and the version.
+
+### The development server
+
+`halogen:mcp` has the build tag `halogen_dev_mcp`, so an application links neither the MCP SDK nor the embedded docs without it:
+
+- Only `console/mcp.go` and `internal/devmcp/stdio` import the SDK. The test kit's `NewDevMCP` calls the tools without it.
+- The root package imports `internal/development` alone, and hands it the panels through its hooks.
+- The tools' names, schemas and messages are `conformance/dev-mcp`'s, the same in Rust.
+- `internal/redaction` takes out of an answer what it takes out of a schema snapshot.
+
+### The asset version
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

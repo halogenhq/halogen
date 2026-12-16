@@ -523,13 +523,23 @@ func listItem(t reflect.Type) (reflect.Type, bool) {
 }
 
 // A JSON list is written whole, so one with an item's field that the user may not see or change is read-only.
-func itemsEditableFor(own func(ctx context.Context) (bool, error), inputs []bind.Input) func(ctx context.Context) (bool, error) {
-	checks := []func(ctx context.Context) (bool, error){own}
+func itemsEditableFor(own *bind.Ability, inputs []bind.Input) *bind.Ability {
+	abilities := []*bind.Ability{own}
 	for _, input := range inputs {
-		checks = append(checks, input.VisibleFor, input.EditableFor)
+		abilities = append(abilities, input.VisibleFor, input.EditableFor)
 	}
 
-	return allowedBy(checks...)
+	joined := bind.AllOf(abilities...)
+	if joined == nil {
+		return nil
+	}
+	// The items' fields name the functions that decide them.
+	restricted := &bind.Ability{Allows: joined.Allows}
+	if own != nil {
+		restricted.Functions = own.Functions
+	}
+
+	return restricted
 }
 
 func dehydrateItems(column, item reflect.Type, block func(written bind.Item, into reflect.Value) error) func(wire, value reflect.Value) error {

@@ -6,23 +6,18 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/redaction"
 )
-
-const redacted = "[redacted]"
 
 // AssertSchemaSnapshot asserts that the schema of resource, as user, whose role is role, sees it in
 // the panel whose ID is panel, is the one in testdata/snapshots/<slug>.<role>.json beside the test,
@@ -75,7 +70,7 @@ func AssertSchemaSnapshot[M any, U auth.Authenticatable, R ~string](t testing.TB
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}
-	snapshot, err := redact(declared, strings.TrimSuffix(config.From(client.Context()).App.URL, "/"))
+	snapshot, err := redaction.Redact(declared, config.From(client.Context()).App.URL, jsontext.WithIndent("  "))
 	if err != nil {
 		t.Fatalf("the %s schema: %v", slug, err)
 	}
@@ -104,146 +99,12 @@ func declaredSchema(schema jsontext.Value, defaultFuncColumns []string) (jsontex
 	}
 	delete(resource, "iconNodes")
 	if form, ok := resource["form"]; ok {
-		redacted, err := redactDefaults(form, defaultFuncColumns)
+		form, err := redaction.Defaults(form, defaultFuncColumns)
 		if err != nil {
 			return nil, err
 		}
-		resource["form"] = redacted
+		resource["form"] = form
 	}
 
 	return json.Marshal(resource, json.Deterministic(true))
-}
-
-func redactDefaults(value jsontext.Value, columns []string) (jsontext.Value, error) {
-	switch value.Kind() {
-	case '{':
-		var object map[string]jsontext.Value
-		if err := json.Unmarshal(value, &object); err != nil {
-			return nil, err
-		}
-		var name string
-		if raw, ok := object["name"]; ok && raw.Kind() == '"' {
-			if err := json.Unmarshal(raw, &name); err != nil {
-				return nil, err
-			}
-		}
-		for key, member := range object {
-			if key == "default" && slices.Contains(columns, name) {
-				object[key] = jsontext.Value(`"[DefaultFunc]"`)
-				continue
-			}
-			redacted, err := redactDefaults(member, columns)
-			if err != nil {
-				return nil, err
-			}
-			object[key] = redacted
-		}
-		return json.Marshal(object, json.Deterministic(true))
-	case '[':
-		var items []jsontext.Value
-		if err := json.Unmarshal(value, &items); err != nil {
-			return nil, err
-		}
-		for i, item := range items {
-			redacted, err := redactDefaults(item, columns)
-			if err != nil {
-				return nil, err
-			}
-			items[i] = redacted
-		}
-		return json.Marshal(items)
-	}
-
-	return value, nil
-}
-
-// The members are sorted, since a component's props come from a map.
-func redact(value jsontext.Value, appURL string) ([]byte, error) {
-	value = slices.Clone(value)
-	if err := value.Canonicalize(); err != nil {
-		return nil, err
-	}
-	decoder := jsontext.NewDecoder(bytes.NewReader(value))
-	var out bytes.Buffer
-	encoder := jsontext.NewEncoder(&out, jsontext.WithIndent("  "))
-	for {
-		token, err := decoder.ReadToken()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, err
-		}
-		if token.Kind() != '"' {
-			if err := encoder.WriteToken(token); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		text := token.String()
-		if kind, length := decoder.StackIndex(decoder.StackDepth()); kind == '{' && length%2 == 1 {
-			if err := encoder.WriteToken(token); err != nil {
-				return nil, err
-			}
-			if isSecret(text) {
-				if err := decoder.SkipValue(); err != nil {
-					return nil, err
-				}
-				if err := encoder.WriteToken(jsontext.String(redacted)); err != nil {
-					return nil, err
-				}
-			}
-			continue
-		}
-		if err := encoder.WriteToken(jsontext.String(redactText(text, appURL))); err != nil {
-			return nil, err
-		}
-	}
-
-	return out.Bytes(), nil
-}
-
-func redactText(text, appURL string) string {
-	if isTimestamp(text) {
-		return "[timestamp]"
-	}
-	if appURL != "" && strings.HasPrefix(text, appURL) {
-		text = "{APP_URL}" + text[len(appURL):]
-	}
-	url, query, ok := strings.Cut(text, "?")
-	if !ok {
-		return text
-	}
-	pairs := strings.Split(query, "&")
-	for i, pair := range pairs {
-		if name, _, _ := strings.Cut(pair, "="); name == "signature" {
-			pairs[i] = "signature=" + redacted
-		}
-	}
-
-	return url + "?" + strings.Join(pairs, "&")
-}
-
-func isSecret(key string) bool {
-	key = strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
-	for _, name := range []string{"token", "csrf", "xsrf", "password", "secret", "apikey"} {
-		if strings.HasSuffix(key, name) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// A date alone holds from run to run.
-var timestampLayouts = []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05.999999999", "2006-01-02T15:04", "2006-01-02 15:04"}
-
-func isTimestamp(text string) bool {
-	for _, layout := range timestampLayouts {
-		if _, err := time.Parse(layout, text); err == nil {
-			return true
-		}
-	}
-
-	return false
 }

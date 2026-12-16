@@ -23,6 +23,8 @@ use super::state::StateHook;
 use super::text::{Slot, Text};
 use super::{FieldAccess, Operation};
 use crate::action::form_action::FormActionEntry;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::Decides;
 use crate::i18n::Label;
 use crate::model_column::{HasUniqueInRule, ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
@@ -882,6 +884,12 @@ impl Field {
         self.editable_for = Some(ability);
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities(&self) -> impl Iterator<Item = (Decides, &FieldAbility)> {
+        let visible = self.visible_for.iter().map(|ability| (Decides::Visible, ability));
+        visible.chain(self.editable_for.iter().map(|ability| (Decides::Editable, ability)))
+    }
+
     pub(crate) fn options_from(&self) -> Option<&OptionsFrom> {
         self.options_from.as_ref()
     }
@@ -1073,7 +1081,11 @@ type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<
 // A form doesn't name the panel's user type, so the method is boxed over any user: another type than the one it checks
 // is a server error.
 #[derive(Clone)]
-pub(crate) struct FieldAbility(Arc<CheckFn>);
+pub(crate) struct FieldAbility {
+    check: Arc<CheckFn>,
+    #[cfg(feature = "dev-mcp")]
+    method: &'static str,
+}
 
 impl FieldAbility {
     pub(crate) fn new<U, A, Mk>(ability: A) -> Self
@@ -1081,34 +1093,43 @@ impl FieldAbility {
         U: Send + Sync + 'static,
         A: Ability<U, (), Mk> + 'static,
     {
-        Self(Arc::new(move |user| {
-            Box::pin(async move {
-                let Some(user) = user else {
-                    return ability.check(None, ()).await;
-                };
-                let Some(user) = user.downcast_ref::<U>() else {
-                    return Err(laravel::abort_with(
-                        500,
-                        format!(
-                            "a field's policy method checks a `{}`, not the panel's user",
-                            type_name::<U>()
-                        ),
-                    ));
-                };
-                ability.check(Some(user), ()).await
-            })
-        }))
+        Self {
+            check: Arc::new(move |user| {
+                Box::pin(async move {
+                    let Some(user) = user else {
+                        return ability.check(None, ()).await;
+                    };
+                    let Some(user) = user.downcast_ref::<U>() else {
+                        return Err(laravel::abort_with(
+                            500,
+                            format!(
+                                "a field's policy method checks a `{}`, not the panel's user",
+                                type_name::<U>()
+                            ),
+                        ));
+                    };
+                    ability.check(Some(user), ()).await
+                })
+            }),
+            #[cfg(feature = "dev-mcp")]
+            method: type_name::<A>(),
+        }
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn method(&self) -> &'static str {
+        self.method
     }
 
     pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
-        Ok((self.0)(user).await?.allowed())
+        Ok((self.check)(user).await?.allowed())
     }
 }
 
 // Equal to itself alone, so that a page tells apart the layouts that it hides.
 impl PartialEq for FieldAbility {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.check, &other.check)
     }
 }
 

@@ -63,7 +63,7 @@ type entry[C any] struct {
 	inlineLabel  bool
 	hiddenOn     []schema.Operation
 	visibleOn    []schema.Operation
-	visibleFor   func(ctx context.Context) (bool, error)
+	visibleFor   *bind.Ability
 	visible      func(record any) bool
 	visibleModel reflect.Type
 	placeholder  string
@@ -151,7 +151,7 @@ func (e *entry[C]) VisibleOn(operations ...schema.Operation) C {
 // leaves it out, with its value. An infolist's entry alone takes it: a
 // form's entry hides with a layout's VisibleFor.
 func (e *entry[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
-	e.visibleFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+	e.visibleFor = bind.AbilityOf(ability)
 
 	return e.self
 }
@@ -358,7 +358,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 	if !place.Infolist && (e.visibleFor != nil || e.visible != nil || e.suffixAction != nil || e.suffixURLAction != nil) {
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
-	b.entry.VisibleFor = allowedBy(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
+	b.entry.VisibleFor = bind.AllOf(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
 	visibleOn := slices.Clone(place.VisibleOn)
 	if e.visible != nil {
 		if e.visibleModel != probe.Type() {
@@ -505,22 +505,6 @@ func textOf(state any) (string, bool) {
 	}
 
 	return "", false
-}
-
-func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx context.Context) (bool, error) {
-	checks = slices.DeleteFunc(checks, func(check func(ctx context.Context) (bool, error)) bool { return check == nil })
-	if len(checks) == 0 {
-		return nil
-	}
-
-	return func(ctx context.Context) (bool, error) {
-		for _, check := range checks {
-			if allowed, err := check(ctx); err != nil || !allowed {
-				return false, err
-			}
-		}
-		return true, nil
-	}
 }
 
 func labelFor(name string) string {
