@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:install --ai` writes the stores and migrations of the tokens and the OAuth server, `halogen:prune` deletes what ended more than a day ago, and `halogen:doctor` reports a missing table.
 - Go: `halogentest.CreateAccessToken` and `halogentest.ReadAIAccess`, and `AssertSecurityEvent` takes the events of package `ai`.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
+- Go: the HTTP API, which `API(api.New())` serves at `{panel}/api` with personal access tokens, and a resource's `API` function opens: reads, writes over the edit page's version in `If-Match`, actions, queued runs, relation managers, its own representation and input, problem details and an OpenAPI 3.1 document.
+- Go: `WithoutUI` serves a panel's API and MCP server alone, and `halogen:openapi` writes the API's document.
+- Go: `halogentest.NewAPI` calls the API as a user's script, and `AssertProblem`, `AssertPreconditionRequired`, `AssertPreconditionFailed` and `AssertRunQueued` read its answers.
+- `halogen:mcp`'s `list-resources` gives what the MCP server and the HTTP API open of each resource in Go too.
 - Go's `entries.TextEntry` and `richcontent.Renderer` take `FileAttachmentsDisk` and `FileAttachmentsVisibility`, and show the images that a rich editor stored by their disk's URLs, signed on a private disk. `richcontent.ShowAttachments` does it for any HTML.
 - The confirm page takes a recovery code, as the challenge does. A user with neither a password nor a second factor confirms with a recent login, and the page offers to log in again after that.
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.

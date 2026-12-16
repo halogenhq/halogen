@@ -221,8 +221,42 @@ func (r *resource) development(ctx context.Context) development.Resource {
 		tab := entry.manager.tab(ctx)
 		summary.RelationManagers = append(summary.RelationManagers, development.RelationManager{Name: entry.manager.name(), Label: tab.Label})
 	}
+	summary.MCPAccess = developedAccess(r.exposures[bind.InterfaceMCP])
+	summary.APIAccess = developedAccess(r.exposures[bind.InterfaceAPI])
 
 	return summary
+}
+
+func developedAccess(exposure bind.Exposure) *development.Access {
+	if !exposure.IsOpen() {
+		return nil
+	}
+	access := &development.Access{
+		Operations:       []string{},
+		Actions:          actionNames(exposure.Actions),
+		BulkActions:      actionNames(exposure.BulkActions),
+		RelationManagers: append([]string{}, exposure.RelationManagers...),
+		ExcludedFields:   append([]string{}, exposure.ExcludedFields...),
+	}
+	for _, operation := range []struct {
+		opens bool
+		name  string
+	}{{exposure.Reads, "read"}, {exposure.Creates, "create"}, {exposure.Updates, "update"}, {exposure.Deletes, "delete"}} {
+		if operation.opens {
+			access.Operations = append(access.Operations, operation.name)
+		}
+	}
+
+	return access
+}
+
+func actionNames(refs []bind.ActionRef) []string {
+	names := []string{}
+	for _, ref := range refs {
+		names = append(names, ref.Name)
+	}
+
+	return names
 }
 
 func (r *resource) developmentPages() []string {

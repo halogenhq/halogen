@@ -33,6 +33,8 @@ Each path below is relative to the module. Application code imports these public
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | The database log and its entries |
 | `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
+| `ai` | [Scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md) for AI clients |
+| `api` | [The panel's HTTP API](../integrations/http-api.md) and what each resource opens to it |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
@@ -40,9 +42,10 @@ Each path below is relative to the module. Application code imports these public
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |
-| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |
+| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the [HTTP API's client](../testing/http-api.md) |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
+| `mcp` | The panel's MCP server and what each resource opens to AI clients |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | Rich-text blocks, mentions, merge tags and rendering |
 | `savedviews` | `New` creates the storage of saved list settings and the changes to them |

@@ -109,7 +109,7 @@ func TestAQueuedBulkRunsToastKeepsTheActionsTitles(t *testing.T) {
 	run := &queuedRun{Kind: queuedBulk, Label: "Email the readers", Keys: []string{"1", "2"}, Chunk: chunkOf(action, 2), SuccessTitle: action.SuccessTitle, FailureTitle: action.FailureTitle}
 
 	// A cancelled run attempted none of its records.
-	toast, err := panel.engine.finishRun(client.Context(), run, true)
+	toast, _, err := panel.engine.finishRun(client.Context(), run, true)
 	if err != nil {
 		t.Fatal(err)
 	}

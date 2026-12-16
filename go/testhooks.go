@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"halogenhq.dev/halogen/ai"
@@ -62,6 +63,14 @@ func init() {
 		}
 
 		return p.ai.tokens.Create(ctx, user, token)
+	}
+	testhook.APIActionPath = func(ctx context.Context, panel string, action reflect.Type) (string, error) {
+		p, err := registeredPanel(ctx, panel)
+		if err != nil {
+			return "", err
+		}
+
+		return p.apiActionPath(action)
 	}
 	testhook.InstalledPlugins = func(value any) []testhook.InstalledPlugin {
 		p, ok := engineOf(value).(*panel)

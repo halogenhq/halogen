@@ -65,7 +65,7 @@ Four tools read the application as it runs, so the agent sees what the builders 
 
 | Tool | Takes | Answers |
 |---|---|---|
-| `list-resources` | Nothing | Each panel with its plugins and resources: the resource's model, pages, relation managers and the policy function behind each ability |
+| `list-resources` | Nothing | Each panel with its plugins and resources: the resource's model, pages, relation managers, the policy function behind each ability, and what its [HTTP API](../integrations/http-api.md) and MCP server open |
 | `describe-resource` | `panel`, `resource` | The resource as its code declares it: the form, table and infolist, the pages' header actions, the widgets, and the policy function behind each field, column and entry that only some users see or change |
 | `page-schema` | `panel`, `resource`, `page`, `as` | What one page sends to the user whose key is `as`, after the panel's and the resource's policies |
 | `doctor` | Nothing | The findings of [`halogen:doctor`](../deployment/doctor.md) for each panel |

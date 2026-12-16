@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -162,6 +163,10 @@ func Panel() *halogen.Panel[models.User] {
 		// from Settings, once the admin confirms it.
 		OAuth(OAuth).
 		MCP(mcp.New().Action[PurgeCache]()).
+		// The newsroom's scripts, the weekly digest and the moderators'
+		// hourly sweep, call /admin/{publication}/api with a staff member's
+		// personal access token.
+		API(api.New()).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

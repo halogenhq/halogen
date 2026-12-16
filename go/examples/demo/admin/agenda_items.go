@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -35,6 +36,9 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 		NavigationIcon(schema.IconListOrdered).
 		GloballySearchableAttributes(func(p *models.AgendaItem) []any { return []any{&p.Title} }).GlobalSearchResultDetailsFunc(searchAgendaItemDetails).
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
+		// The venue's screen shows the evening's programme as the editors
+		// confirm it, read under its meetup with a staff member's token.
+		API(func(*models.AgendaItem) *api.Access { return api.NewReadAccess() }).
 		Policy(Policy[models.AgendaItem]{
 			ViewAny: policies.ViewAnyAgendaItems,
 			Create:  policies.CreateAgendaItem,

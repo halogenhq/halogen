@@ -465,12 +465,13 @@ func Columns(t reflect.Type) (nullable, text, enums []string) {
 }
 
 // For returns the table as the user on ctx sees it, with the names of the
-// columns that their VisibleFor withholds from the user, which it leaves
-// out of its search, sorts, filters and rows. A table that searches its
-// model's engine matches as Contains does for a user from whom it withholds
-// a column of the engine's index. It is t when it withholds none.
-func (t *Table) For(ctx context.Context) (*Table, []string, error) {
-	var withheld []string
+// columns that their VisibleFor withholds from the user and of those in
+// without, which it leaves out of its search, sorts, filters and rows. A
+// table that searches its model's engine matches as Contains does for a user
+// from whom it withholds a column of the engine's index. It is t when it
+// withholds none.
+func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, error) {
+	withheld := slices.Clone(without)
 	for name, visible := range t.VisibleFor {
 		shown, err := visible.Allows(ctx)
 		if err != nil {
@@ -484,6 +485,7 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 		return t, nil, nil
 	}
 	slices.Sort(withheld)
+	withheld = slices.Compact(withheld)
 	out := func(name string) bool { return slices.Contains(withheld, name) }
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
