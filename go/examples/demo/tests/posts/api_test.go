@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -188,7 +189,8 @@ func TestTheSEOScriptRewritesATitleOnlyOverTheVersionItRead(t *testing.T) {
 	}
 	// The script's save is the edit page's: its hooks, its event and its log.
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
-		return e.Resource == "posts" && slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool { return change.Field == "seo_title" })
+		return e.Resource == "posts" && e.Origin.Kind == schema.ActivityOriginKindAPI && e.Origin.Client != "" && e.Origin.Token != "" &&
+			slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool { return change.Field == "seo_title" })
 	})
 	current := saved.Header.Get("ETag")
 	if current == etag {

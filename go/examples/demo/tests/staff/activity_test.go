@@ -7,10 +7,14 @@ import (
 	"time"
 
 	"go.laravel.com/cache"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/activitylog"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -176,4 +180,71 @@ func TestADeletedPostLeavesItsHistoryOnlyWithItsOwnTitle(t *testing.T) {
 	const path = "/activity?filter[resource][]=posts&filter[event][]=deleted&search=5"
 	chief.Get("/admin/forge"+path).AssertOK().AssertProp("records.data.0.entry.kind", "deleted").AssertPropMissing("records.data.0.entry.recordUrl")
 	chief.Get("/admin/anvil"+path).AssertOK().AssertProp("records.data", []any{})
+}
+
+// assertActedThrough checks how the admin reads actor's update of post: from
+// origin on its timeline, as shown on the Activity page, and never with the
+// token.
+func assertActedThrough(t *testing.T, c *laraveltest.Client, post string, origin halogen.Origin, shown string) {
+	t.Helper()
+	chief := tests.As(t, c, models.RoleAdmin)
+	timeline := chief.Get("/admin/forge/posts/" + post).AssertOK().ReloadOnly("activity").AssertOK()
+	entries := timeline.Prop[[]schema.ActivityEntry]("activity.data")
+	if !slices.ContainsFunc(entries, func(e schema.ActivityEntry) bool {
+		return e.Event == "updated" && e.Origin != nil && e.Origin.Kind == origin.Kind && e.Origin.Client != nil && *e.Origin.Client == origin.Client
+	}) {
+		t.Errorf("no update comes from %s: %+v", origin.Client, entries)
+	}
+	page := chief.Get("/admin/forge/activity?filter[resource][]=posts&filter[event][]=updated&search="+post).AssertOK().
+		AssertProp("records.data.0.actor", shown)
+	for _, response := range []*webtest.Response{timeline, page} {
+		if origin.Token == "" || strings.Contains(response.Body, origin.Token) {
+			t.Errorf("the page holds the token %q: %s", origin.Token, response.Body)
+		}
+	}
+}
+
+func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
+	c := tests.New(t, laraveltest.Queue("database"))
+	ctx := c.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	script := halogentest.NewAPI(t, c, "admin", "/admin/forge/api", editor).Scopes(ai.ScopeRead, ai.ScopeWrite)
+	version := script.Get("posts", 2).AssertOK().Header.Get("ETag")
+	script.WithHeader("If-Match", version).Patch("posts", 2, map[string]any{"seo_title": "A handbook of the compiler"}).AssertOK()
+	c.Command("queue:work --stop-when-empty").AssertSuccessful()
+
+	of := func(event string) halogen.Origin {
+		t.Helper()
+		return halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
+			return e.Event == event && e.Origin != nil
+		}).Origin.V
+	}
+	origin := of("updated")
+	if origin.Kind != schema.ActivityOriginKindAPI || origin.Client != "API client" {
+		t.Errorf("the script's edit comes from %+v", origin)
+	}
+	if queued := of("reindexed"); queued != origin {
+		t.Errorf("the job that the edit queued comes from %+v", queued)
+	}
+	assertActedThrough(t, c, "2", origin, editor.Name+" via the API")
+
+	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/posts/2", map[string]any{"seo_title": "By hand"}).AssertFound()
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
+		return e.Event == "updated" && e.Origin == nil
+	})
+}
+
+func TestAnEditThroughClaudeReadsViaClaude(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	claude := halogen.Origin{Kind: schema.ActivityOriginKindMCP, Client: "Claude", Token: "01kcj2q3nb4s1v3w9x7y5z6a8m"}
+	if err := admin.Activity.Record(ctx, activitylog.Entry{
+		UserID: new(editor.AuthIdentifier()), Panel: "/admin", Resource: new("posts"), RecordKey: new("2"), Event: "updated", Tenant: new("1"),
+		Origin: new(db.NewJSON(claude)), Changes: db.NewJSON([]halogen.FieldChange{}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	assertActedThrough(t, c, "2", claude, editor.Name+" via Claude")
 }
