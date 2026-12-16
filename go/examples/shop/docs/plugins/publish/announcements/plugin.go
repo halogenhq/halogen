@@ -98,3 +98,22 @@ func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
 }
 
 //#endregion plugins/publish/7
+
+//#region plugins/publish/directory-check
+
+// CheckUser is the user whom the plugin directory's check signs in.
+type CheckUser struct{}
+
+// AuthIdentifier returns the user's key.
+func (CheckUser) AuthIdentifier() string { return "1" }
+
+// AuthPassword returns no password: the check signs in without one.
+func (CheckUser) AuthPassword() string { return "" }
+
+// AuthRememberToken returns no token.
+func (CheckUser) AuthRememberToken() string { return "" }
+
+// CanPublishAnnouncements lets the check's user publish.
+func (CheckUser) CanPublishAnnouncements() bool { return true }
+
+//#endregion plugins/publish/directory-check

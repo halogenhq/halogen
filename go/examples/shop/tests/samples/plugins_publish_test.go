@@ -66,3 +66,12 @@ func TestTheAnnouncementsAskTheApplicationsUserWhoPublishes(t *testing.T) {
 	publisher.From(list).PostJSON(list, closed).AssertFound()
 	client.AssertDatabaseHas("announcements", db.Values{"title": "Closed on Friday"})
 }
+
+// As the plugin directory's check runs it, over the user type that the module exports.
+func TestTheAnnouncementsConformOverTheirOwnUser(t *testing.T) {
+	everyone := func() auth.Ability[announcements.CheckUser] {
+		return func(context.Context, *announcements.CheckUser) error { return nil }
+	}
+	checked := halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(announcements.New[announcements.CheckUser]())
+	halogentest.AssertPluginConforms(t, checked, "announcements", os.DirFS(t.TempDir()))
+}
