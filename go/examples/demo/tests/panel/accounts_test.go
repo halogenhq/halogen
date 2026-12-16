@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 
@@ -170,4 +172,7 @@ func TestAccountsImpersonationChecksBothPoliciesAndRestoresTheAdmin(t *testing.T
 	browser.Delete("/admin/impersonation").AssertRedirect("/admin")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.ImpersonationStopped) bool { return e.Actor == "1" && e.Impersonated == "3" })
 	halogentest.AssertNotImpersonating(t, browser.Get("/admin/forge").AssertOK().AssertProp("auth.user.name", "Linh Tran (Admin)"))
+	// Nobody logged in, whoever the session belongs to.
+	events.AssertNotDispatched[auth.LoggedIn[models.User]]()
+	events.AssertNotDispatched[halogen.LoggedIn]()
 }
