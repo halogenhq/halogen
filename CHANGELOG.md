@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
 - `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.

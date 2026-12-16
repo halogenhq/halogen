@@ -173,7 +173,7 @@ The home dashboard leaves out each of the panel's widgets whose name its `Withou
 
 ::include[../../../go/examples/shop/docs/plugins/reference/dashboard/dashboard.go#plugins/reference/10]{meta='title="admin/dashboard.go"'}
 
-A dashboard at a slug of its own shows none of the panel's widgets, and a panel without a home dashboard refuses them. The boot also refuses two widgets of one name on the home dashboard, a `WithoutPanelWidgets` on a dashboard at a slug, and one that names a widget that the panel doesn't add:
+A dashboard at a slug of its own shows none of the panel's widgets. Without a home dashboard, they appear nowhere. The boot refuses two widgets of one name on the home dashboard, a `WithoutPanelWidgets` on a dashboard at a slug, and one that names a widget that the panel doesn't add:
 
 ```text
 halogen: the admin panel's home dashboard leaves out the widget out-of-stock, which the panel's Widgets don't add
