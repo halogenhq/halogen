@@ -33,7 +33,7 @@ halogen: the admin panel resets passwords by email, but its user type isn't a ma
 ## Follow the reset flow
 
 1. The member submits their address at `/admin/forgot-password`, and the panel dispatches `halogen.PasswordResetRequested`. When the account exists and the [panel's access rule](panel-access.md) lets it in, the panel queues `auth.ResetPasswordEmail`.
-2. The link opens `/admin/reset-password/{token}` with the address in its `email` parameter, or `/admin/{token}/reset-password` in a panel with tenants. Opening it checks the token and the access, and leaves the token valid.
+2. The link opens `/admin/reset-password/{token}` with the address in its `email` parameter, or `/admin/{token}/reset-password` in a panel whose tenants come right after its path, as in `/admin/{tenant}`. Opening it checks the token and the access, and leaves the token valid.
 3. The member types the new password twice. The panel saves it, spends the token, ends the member's other sessions, dispatches `halogen.PasswordReset` and goes to the login page.
 
 A link lasts 60 minutes, and a later one replaces it. A second request within 60 seconds sends nothing. A link that is spent, replaced, expired or made up opens **This link has expired**.
