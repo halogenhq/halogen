@@ -42,15 +42,6 @@ type recordLocks interface {
 	matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error)
 }
 
-func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
-	attributes, err := r.editAttributes(record.(*M))
-	if err != nil {
-		return schema.RecordVersion{}, err
-	}
-
-	return r.versionOf(record.(*M), attributes)
-}
-
 func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
 	if r.records != nil {
 		// A store's record has no row to lock: its store reads it again.

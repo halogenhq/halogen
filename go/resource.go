@@ -1475,7 +1475,7 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
-	version, err := r.versionOf(stored, attributes)
+	version, err := r.recordVersion(ctx, stored)
 	if err != nil {
 		return nil, err
 	}

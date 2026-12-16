@@ -213,15 +213,15 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 			return err
 		}
 		if checked {
-			theirs, err := r.editAttributes(&current)
-			if err != nil {
-				return err
-			}
-			version, err := r.versionOf(&current, theirs)
+			version, err := r.recordVersion(req, &current)
 			if err != nil {
 				return err
 			}
 			if version.String() != sent {
+				theirs, err := r.editAttributes(&current)
+				if err != nil {
+					return err
+				}
 				access, err := bind.ResolveAccess(req, r.inputs)
 				if err != nil {
 					return err
@@ -1042,9 +1042,10 @@ func sameJSON(a, b jsontext.Value) bool {
 }
 
 // The version column, or else updated_at, or else a hash of the record as its edit page receives it.
-func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) (schema.RecordVersion, error) {
+// A record is encoded only when neither its store, its version's column nor its updated_at versions it.
+func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
 	if r.records != nil {
-		if version, ok := r.storedVersion(record); ok {
+		if version, ok := r.storedVersion(record.(*M)); ok {
 			return version, nil
 		}
 	}
@@ -1061,6 +1062,10 @@ func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) 
 		if json.Unmarshal(encoded, &stamp) == nil && stamp != "" {
 			return schema.StringVersion(stamp), nil
 		}
+	}
+	attributes, err := r.editAttributes(record.(*M))
+	if err != nil {
+		return schema.RecordVersion{}, err
 	}
 	encoded, err := json.Marshal(attributes, json.Deterministic(true))
 	if err != nil {
