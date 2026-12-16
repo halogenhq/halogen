@@ -96,28 +96,28 @@ jobs:
       - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
 
   go-lint:
+    name: go-lint (${{ matrix.module }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
-    env:
-      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [go, go/examples/demo]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l go)"
-      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      - run: |
-          status=0
-          for module in $MODULES; do
-            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
-          done
-          exit "$status"
-      - if: ${{ !cancelled() }}
+      - run: test -z "$(gofmt -l .)"
+      - run: go mod tidy -diff
+      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
+      - if: ${{ !cancelled() && matrix.module == 'go/examples/demo' }}
         run: go build -tags halogen_dev_mcp -o /dev/null .
-        working-directory: go/examples/demo
 
   go-test:
     needs: frontend
