@@ -1183,12 +1183,12 @@
     {
      "depth": 1,
      "heading": "The life of a write",
-     "markdown": "Follow authorization, validation, hooks, persistence, events and conflict handling through a resource write.\n\nWhen a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your hooks and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes."
+     "markdown": "Follow authorization, validation, hooks, persistence, events and conflict handling through a resource write.\n\nWhen a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your [hooks](../resources/lifecycle-hooks.md) and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes."
     },
     {
      "depth": 2,
      "heading": "From input to stored record",
-     "markdown": "A create asks the policy's `Create`. An update finds the record within the resource's scope and asks `Update`. The fields' access and expressions then decide which submitted values take part: a field that the user may not see or change, or that an expression hides or disables, writes nothing.\n\nThe server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.\n\n| Stage | What runs |\n|---|---|\n| Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |\n| Check the operation | `BeforeCreate` or `BeforeSave` |\n| Write the record | `model.Create` or `model.Update`, or the create that `CreateRecordFunc` replaces |\n| Write related data | The links of a belongs-to-many field and the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) |\n| Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |\n| Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |\n| Finish the request | A redirect and the toast |\n\nAn error ends the write at its stage. Whether an earlier database change survives depends on the transaction around it."
+     "markdown": "A create asks the policy's `Create`. An update finds the record within the resource's scope and asks `Update`. The fields' access and expressions then decide which submitted values take part: a field that the user may not see or change, or that an expression hides or disables, writes nothing.\n\nThe server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.\n\n| Stage | What runs |\n|---|---|\n| Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |\n| Check the operation | `BeforeCreate` or `BeforeSave` |\n| Write the record | `model.Create` or `model.Update`, or the function that `CreateRecordFunc` or `SaveRecordFunc` sets in its place |\n| Write related data | The links of a belongs-to-many field and the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) |\n| Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |\n| Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |\n| Finish the request | A redirect and the toast |\n\nAn error ends the write at its stage. Whether an earlier database change survives depends on the transaction around it."
     },
     {
      "depth": 2,
@@ -1203,12 +1203,12 @@
     {
      "depth": 2,
      "heading": "Hooks and write events",
-     "markdown": "This resource refuses to delete an order that has left the warehouse:\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\t\"net/http\"\n\n\t\"go.laravel.com/web\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders keeps an order that left the warehouse on the books: the user\n// cancels it instead.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tBeforeDelete(func(_ context.Context, order *models.Order) error {\n\t\t\tif !order.Status.IsOpen() {\n\t\t\t\treturn web.Errorf(http.StatusConflict, \"Order #%s has shipped. Cancel it instead.\", order.Number)\n\t\t\t}\n\t\t\treturn nil\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n```\n\n`BeforeDelete` runs before `model.Delete`, and its error refuses the delete with its message.\n\nA write's event holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:\n\n```go title=\"listeners/restock_cancelled_order.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\n\t\"shop/models\"\n)\n\n// RestockCancelledOrder puts a cancelled order's items back on the shelf,\n// with the save that cancels it. List it with\n// laravel.ListenAtDispatch(listeners.RestockCancelledOrder), so that it runs\n// in the save's transaction. The event's Key is the order's ID.\nfunc RestockCancelledOrder(ctx context.Context, e halogen.RecordUpdated) error {\n\tstatus, changed := e.Change(\"status\")\n\tif e.Resource != \"orders\" || !changed || string(status.New) != `\"cancelled\"` {\n\t\treturn nil\n\t}\n\titems, err := model.Query[models.OrderItem]().WhereEq(\"order_id\", e.Key).Get(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, item := range items {\n\t\trestocked := model.Query[models.Product]().WhereEq(\"id\", item.ProductID)\n\t\tif _, err := restocked.Increment(ctx, \"stock\", int64(item.Quantity)); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nRegister it with [`laravel.ListenAtDispatch`](https://laravel.com/go/docs/0.x/events#running-listeners-in-the-transaction), and it runs in the write's transaction, where its error rolls the write back. Any other listener waits for the commit, and a rollback drops its event. Once the record is saved, a listener's error can't undo the write: the error is reported, and the user reads that the order saved.\n\nThe jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's [activity log](../resources/activity-log.md) builds each record's history from the write events, and needs a store of its own.\n\nTest the change of status and the stock that the database holds after it. Decide what happens when an order reopens and is cancelled again."
+     "markdown": "This resource refuses to delete an order that has left the warehouse:\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\t\"net/http\"\n\n\t\"go.laravel.com/web\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders keeps an order that left the warehouse on the books: the user\n// cancels it instead.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tBeforeDelete(func(_ context.Context, order *models.Order) error {\n\t\t\tif !order.Status.IsOpen() {\n\t\t\t\treturn web.Errorf(http.StatusConflict, \"Order #%s has shipped. Cancel it instead.\", order.Number)\n\t\t\t}\n\t\t\treturn nil\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&o.Number).Required().MaxLength(20))\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n```\n\n`BeforeDelete` runs before `model.Delete`, or the function that `DeleteRecordFunc` sets, and its error refuses the delete with its message. The create and save hooks read the values of fields that no column stores with [`form.Extra`](../forms/extra-inputs.md).\n\nA write's event holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:\n\n```go title=\"listeners/restock_cancelled_order.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\n\t\"shop/models\"\n)\n\n// RestockCancelledOrder puts a cancelled order's items back on the shelf,\n// with the save that cancels it. List it with\n// laravel.ListenAtDispatch(listeners.RestockCancelledOrder), so that it runs\n// in the save's transaction. The event's Key is the order's ID.\nfunc RestockCancelledOrder(ctx context.Context, e halogen.RecordUpdated) error {\n\tstatus, changed := e.Change(\"status\")\n\tif e.Resource != \"orders\" || !changed || string(status.New) != `\"cancelled\"` {\n\t\treturn nil\n\t}\n\titems, err := model.Query[models.OrderItem]().WhereEq(\"order_id\", e.Key).Get(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, item := range items {\n\t\trestocked := model.Query[models.Product]().WhereEq(\"id\", item.ProductID)\n\t\tif _, err := restocked.Increment(ctx, \"stock\", int64(item.Quantity)); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nRegister it with [`laravel.ListenAtDispatch`](https://laravel.com/go/docs/0.x/events#running-listeners-in-the-transaction), and it runs in the write's transaction, where its error rolls the write back. Any other listener waits for the commit, and a rollback drops its event. Once the record is saved, a listener's error can't undo the write: the error is reported, and the user reads that the order saved.\n\nThe jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's [activity log](../resources/activity-log.md) builds each record's history from the write events, and needs a store of its own.\n\nTest the change of status and the stock that the database holds after it. Decide what happens when an order reopens and is cancelled again."
     },
     {
      "depth": 2,
      "heading": "Why it works this way",
-     "markdown": "Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. `CreateRecordFunc` replaces the insert and keeps the checks around it.\n\nFilament has lifecycle hooks at the same stages. Halogen's receive the record and the form's values as Go types.\n\nAsking the policy and dispatching an event for each record costs more than one SQL statement over a whole selection. In return, your application decides about each record and accounts for each result.\n\nChoose where a failure belongs. A stock change that must succeed with the order goes in the write's transaction. A delivery that can retry goes in a job after the commit."
+     "markdown": "Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. [`CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`](../resources/replacing-writes.md) replace the model's write and keep the checks around it.\n\nFilament has lifecycle hooks at the same stages. Halogen's receive the record and the form's values as Go types.\n\nAsking the policy and dispatching an event for each record costs more than one SQL statement over a whole selection. In return, your application decides about each record and accounts for each result.\n\nChoose where a failure belongs. A stock change that must succeed with the order goes in the write's transaction. A delivery that can retry goes in a job after the commit."
     },
     {
      "depth": 2,
@@ -2674,6 +2674,103 @@
    ]
   },
   {
+   "page": "resources/lifecycle-hooks",
+   "title": "Run code around a write",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Run code around a write",
+     "markdown": "Refuse a write, change validated form values and run follow-up work in a resource's hooks.\n\nA [policy](authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the resource's hooks check the record, supply trusted values and run follow-up work. Each hook is a setter of `*halogen.Resource` that takes a function, so a misspelt name or a wrong signature fails to compile."
+    },
+    {
+     "depth": 2,
+     "heading": "Refuse a validated write",
+     "markdown": "In the customers' `BeforeDelete`, count the customer's pending and processing orders. If any remain, return a `409` from `web.Errorf` with the count, and tell the user how to proceed.\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"context\"\n\t\"net/http\"\n\n\t\"go.laravel.com/model\"\n\t\"go.laravel.com/web\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Customers keeps a customer whose order hasn't shipped yet, so that the\n// order keeps its address.\nfunc Customers() *halogen.Resource[models.Customer, models.User] {\n\treturn panels.NewResource[models.Customer]().\n\t\tPolicy(halogen.Policy[models.Customer, models.User]{\n\t\t\tViewAny: policies.ViewAnyCustomers,\n\t\t\tCreate:  policies.CreateCustomer,\n\t\t\tUpdate:  policies.UpdateCustomer,\n\t\t\tDelete:  policies.DeleteCustomer,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).\n\t\tBeforeDelete(keepOpenOrders).\n\t\tForm(func(c *models.Customer) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))\n\t\t}).\n\t\tTable(func(c *models.Customer) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Sortable().Searchable())\n\t\t})\n}\n\nfunc keepOpenOrders(ctx context.Context, customer *models.Customer) error {\n\topen, err := model.Query[models.Order]().\n\t\tWhereEq(\"customer_id\", customer.ID).\n\t\tWhereIn(\"status\", []models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing}).\n\t\tCount(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\tif open > 0 {\n\t\treturn web.Errorf(http.StatusConflict, \"%s has %d orders to ship. Ship or cancel them first.\", customer.Name, open)\n\t}\n\n\treturn nil\n}\n\n```\n\nThe refusal stops the delete and shows its message in a danger toast. A bulk delete skips that customer and goes on with the others. A client error during a form's submission keeps the page and its input.\n\n| Hook | Arguments after the context |\n|---|---|\n| `BeforeCreate` | None |\n| `BeforeSave` | The record as it is stored |\n| `BeforeDelete` | The record to delete |"
+    },
+    {
+     "depth": 2,
+     "heading": "Run follow-up work",
+     "markdown": "`AfterCreate` and `AfterSave` receive the saved record. `AfterDelete` receives the record as it was. This product resource deletes each image from the public disk with Laravel for Go's `storage`.\n\n```go title=\"admin/products.go\"\nimport (\n\t\"context\"\n\n\t\"go.laravel.com/storage\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Products deletes a product's photos with the product.\nfunc Products() *halogen.Resource[models.Product, models.User] {\n\treturn panels.NewResource[models.Product]().\n\t\tPolicy(halogen.Policy[models.Product, models.User]{\n\t\t\tViewAny: policies.ViewAnyProducts,\n\t\t\tCreate:  policies.CreateProduct,\n\t\t\tUpdate:  policies.UpdateProduct,\n\t\t\tDelete:  policies.DeleteProduct,\n\t\t}).\n\t\tRecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).\n\t\tAfterDelete(deleteImages).\n\t\tForm(func(p *models.Product) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))\n\t\t}).\n\t\tTable(func(p *models.Product) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&p.Name).Sortable().Searchable())\n\t\t})\n}\n\nfunc deleteImages(ctx context.Context, product *models.Product) error {\n\tif product.Images == nil {\n\t\treturn nil\n\t}\n\tdisk := storage.From(ctx).Disk(\"public\")\n\tfor _, path := range product.Images.V {\n\t\tif err := disk.Delete(ctx, path); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\n\treturn nil\n}\n\n```\n\nA database rollback can't restore a file. Defer the delete until the commit if the write can still fail. If you restore products, keep their images until the permanent delete."
+    },
+    {
+     "depth": 2,
+     "heading": "Change validated values",
+     "markdown": "`MutateBeforeCreate` and `MutateBeforeSave` pass the same `*form.FormData[models.Order]` to `stampShipment`. The save's hook also receives the stored order.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\t\"time\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders dates an order that the form ships without a time.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tMutateBeforeCreate(func(_ context.Context, data *form.FormData[models.Order]) error {\n\t\t\tstampShipment(data)\n\t\t\treturn nil\n\t\t}).\n\t\tMutateBeforeSave(func(_ context.Context, data *form.FormData[models.Order], _ *models.Order) error {\n\t\t\tstampShipment(data)\n\t\t\treturn nil\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&o.Number).Required().MaxLength(20),\n\t\t\t\tform.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...),\n\t\t\t\tform.NewDateTimePicker(&o.ShippedAt),\n\t\t\t)\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\nfunc stampShipment(data *form.FormData[models.Order]) {\n\torder := data.Record()\n\tstatus, _ := data.Get(&order.Status)\n\tshippedAt, sent := data.Get(&order.ShippedAt)\n\tif status == models.OrderStatusShipped && sent && shippedAt == nil {\n\t\tdata.Set(&order.ShippedAt, new(time.Now()))\n\t}\n}\n\n```\n\n`data.Get` takes a pointer to a field of `data.Record()`, and returns its value and whether the form has it: whether the request sent it or a hook set it. The helper sets a shipment time only for a shipped order whose request sent an empty time.\n\n`data.Set` changes a value that the write takes. Validation has already run, so supply trusted values. Only the columns of the form's fields reach the record, and the panel supplies the tenant's key. A pointer to anything but a field of the record or of the [extra input](../forms/extra-inputs.md) fails the write."
+    },
+    {
+     "depth": 2,
+     "heading": "Change initial form values",
+     "markdown": "`MutateBeforeFill` receives a copy of the order as `data` and the stored order. For a shipped or delivered order with no shipment time, it shows the placement time in the picker.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders starts the shipment time of an order that left without one at\n// the time it was placed.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tMutateBeforeFill(func(_ context.Context, data *form.FormData[models.Order], order *models.Order) error {\n\t\t\tleft := order.Status == models.OrderStatusShipped || order.Status == models.OrderStatusDelivered\n\t\t\tif left && order.ShippedAt == nil {\n\t\t\t\tdata.Set(&data.Record().ShippedAt, &order.PlacedAt)\n\t\t\t}\n\t\t\treturn nil\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&o.Number).Required().MaxLength(20),\n\t\t\t\tform.NewDateTimePicker(&o.ShippedAt),\n\t\t\t)\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n```\n\nFilling the form writes nothing, and the version that a save compares stays the stored record's. The value shows wherever the form fills from the record: the edit page, a simple resource's edit modal, a select's edit option form, and View when it shows the form. An editor can change it before saving."
+    },
+    {
+     "depth": 2,
+     "heading": "Keep operation order explicit",
+     "markdown": "1. Halogen authorizes the create or the save, and checks the form's lock and the record's version.\n2. It validates the input, stores the uploads, fills what `FillOnCreateFunc` sets on a create and calls the mutation hook.\n3. It runs the before hook, then writes the record and its relationships.\n4. It runs the after hook and dispatches the record's event. Only a change dispatches `RecordUpdated`.\n\nA delete runs `BeforeDelete`, removes or trashes the record, dispatches `RecordDeleted` and calls `AfterDelete`. Pages, simple modals, built-in actions and import rows share the hooks."
+    },
+    {
+     "depth": 2,
+     "heading": "Errors and transactions",
+     "markdown": "Every hook takes the request's `ctx context.Context` first and returns an `error`, which stops the write at its stage. Inside the write's transaction, an after hook's error rolls the database changes back too. A resource leaves the panel's [`DatabaseTransactions`](../panels/configuration.md) with `WithoutDatabaseTransactions`. A version check, a form lock, a belongs-to-many link and a file field run in a transaction either way.\n\nUse [event listeners](../reference/events.md) for shared work. A listener that `laravel.ListenAtDispatch` registers joins the write's transaction. The others wait for the commit."
+    },
+    {
+     "depth": 2,
+     "heading": "Read extra input",
+     "markdown": "The create and save hooks read a resource's extra input with `form.Extra[OrderInput](ctx)`, once `FormWithExtra` declares it. [Add inputs the record doesn't store](../forms/extra-inputs.md) covers the struct, its defaults and what the fill shows.\n\nImport rows give the extra fields their zero values. Scope the queries that you run in a hook to the tenant yourself, with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store)."
+    },
+    {
+     "depth": 2,
+     "heading": "Troubleshooting",
+     "markdown": "A misspelt hook isn't a method of `*halogen.Resource`, so the build fails and names the method that the type lacks. A hook of another signature fails against the setter's parameter, which the error shows: `AfterSave` takes `func(ctx context.Context, record *models.Order) error`.\n\nA custom action runs no resource hook. A direct `model.Update` skips the resource's save hooks."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [Events](../reference/events.md)\n- How-to: [Replace a resource's writes](replacing-writes.md)\n- Explanation: [The life of a write](../concepts/writes.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
+    }
+   ]
+  },
+  {
+   "page": "resources/replacing-writes",
+   "title": "Replace a write",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Replace a write",
+     "markdown": "Write a resource's records through your own functions, for the resource or one built-in action, inside its authorization, validation, hooks and events.\n\nWrite the record yourself when an order needs a number that the store assigns, or a delete must keep the customer's row. Halogen still runs the [write's checks](../concepts/writes.md) around it. For work before or after the operation, use [hooks](lifecycle-hooks.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Replace creation",
+     "markdown": "`CreateRecordFunc` takes the order that the form's valid values fill, and returns the order that it created. The form collects the customer, the total, the destination and the placement time, and `nextNumber` supplies the number before `model.Create` saves it.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\t\"errors\"\n\t\"strconv\"\n\n\t\"go.laravel.com/db\"\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders gives an order that the team enters the next number, as the\n// store's own orders take.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tCreateRecordFunc(func(ctx context.Context, order *models.Order) (*models.Order, error) {\n\t\t\tnumber, err := nextNumber(ctx)\n\t\t\tif err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n\t\t\torder.Number = number\n\t\t\treturn order, model.Create(ctx, order)\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\").Required(),\n\t\t\t\tform.NewTextInput(&o.Total).Prefix(\"$\").Required().MinValue(0),\n\t\t\t\tform.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),\n\t\t\t\tform.NewDateTimePicker(&o.PlacedAt).Required(),\n\t\t\t)\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n// nextNumber is the number after the last order's.\nfunc nextNumber(ctx context.Context) (string, error) {\n\tlast, err := model.Query[models.Order]().OrderByDesc(\"id\").First(ctx)\n\tif _, missing := errors.AsType[*db.NotFoundError](err); err != nil && !missing {\n\t\treturn \"\", err\n\t}\n\tnumber, err := strconv.ParseUint(last.Number, 10, 64)\n\tif err != nil {\n\t\tnumber = 10_000\n\t}\n\n\treturn strconv.FormatUint(number+1, 10), nil\n}\n\n```\n\nYour function sets every column that the model requires and the form leaves out, so the boot check of the required columns leaves them to it. The create page goes to the record that the function returns.\n\n`nextNumber` adds one to the last order's number, so two requests at once can read the same number. Take a database sequence or another atomic allocator for orders that arrive together."
+    },
+    {
+     "depth": 2,
+     "heading": "Replace saving or deletion",
+     "markdown": "Each replacement is a setter of `*halogen.Resource` that takes a function, which you set only for the operations you replace.\n\n| Setter | Arguments after the context | Returns |\n|---|---|---|\n| `CreateRecordFunc` | The record that the form fills | `(*M, error)` |\n| `SaveRecordFunc` | The record as it is stored, and the form's columns as `db.Values` | `error` |\n| `DeleteRecordFunc` | The record | `error` |\n\n`SaveRecordFunc` receives the columns by name, as `model.Update` takes them and as `MutateBeforeSave` changed them. It saves them and reads them back into the record.\n\nThis `DeleteRecordFunc` replaces the name and the email with `model.Update` and clears the phone. The row stays for the orders that reference it.\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"context\"\n\t\"fmt\"\n\n\t\"go.laravel.com/db\"\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Customers erases a customer's personal data and keeps the row that their\n// orders point to.\nfunc Customers() *halogen.Resource[models.Customer, models.User] {\n\treturn panels.NewResource[models.Customer]().\n\t\tPolicy(halogen.Policy[models.Customer, models.User]{\n\t\t\tViewAny: policies.ViewAnyCustomers,\n\t\t\tCreate:  policies.CreateCustomer,\n\t\t\tUpdate:  policies.UpdateCustomer,\n\t\t\tDelete:  policies.DeleteCustomer,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).\n\t\tDeleteRecordFunc(func(ctx context.Context, customer *models.Customer) error {\n\t\t\treturn model.Update(ctx, customer, db.Values{\n\t\t\t\t\"name\":  \"Erased customer\",\n\t\t\t\t\"email\": fmt.Sprintf(\"erased-%d@shop.invalid\", customer.ID),\n\t\t\t\t\"phone\": nil,\n\t\t\t})\n\t\t}).\n\t\tForm(func(c *models.Customer) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))\n\t\t}).\n\t\tTable(func(c *models.Customer) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Sortable().Searchable())\n\t\t})\n}\n\n```\n\nThe other columns, the addresses among them, stay as they are. Review every stored field before you take this pattern to erase personal data.\n\nA resource's replacements apply to its pages, its modals, its editable cells and its built-in actions, the bulk Delete included. Import rows take the create and save replacements. With `DeleteRecordFunc`, you decide whether the row goes, stays or moves to the trash."
+    },
+    {
+     "depth": 2,
+     "heading": "Retain the surrounding guarantees",
+     "markdown": "Halogen checks the access, the form's lock and the version before it calls your function. Validation, the mutation hooks and the before hooks still run, and a stale save never reaches your function.\n\nAfter it succeeds, Halogen advances the resource's `Version` column when your function doesn't, dispatches the events and runs the after hooks. A transaction that the write needs covers your code too, so defer the external effects that depend on success until the commit.\n\nFor records that a column ties to a tenant, the record that your function receives holds the current tenant's key. A created record of another tenant, or a save that leaves the record to one, is a `403`."
+    },
+    {
+     "depth": 2,
+     "heading": "Replace one action's write",
+     "markdown": "To change the row menu's **Delete** alone, pass `erase` to the built-in action's `DeleteFunc`. This version keeps the standard **Edit** beside it in the menu.\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"context\"\n\t\"fmt\"\n\n\t\"go.laravel.com/db\"\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/action\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Customers erases a customer from the row menu's Delete alone.\nfunc Customers() *halogen.Resource[models.Customer, models.User] {\n\treturn panels.NewResource[models.Customer]().\n\t\tPolicy(halogen.Policy[models.Customer, models.User]{\n\t\t\tViewAny: policies.ViewAnyCustomers,\n\t\t\tCreate:  policies.CreateCustomer,\n\t\t\tUpdate:  policies.UpdateCustomer,\n\t\t\tDelete:  policies.DeleteCustomer,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).\n\t\tRecordActions(action.NewActionGroup(\n\t\t\taction.NewEditAction(),\n\t\t\taction.NewDeleteAction().DeleteFunc(erase),\n\t\t)).\n\t\tForm(func(c *models.Customer) *form.Form {\n\t\t\treturn form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))\n\t\t}).\n\t\tTable(func(c *models.Customer) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Sortable().Searchable())\n\t\t})\n}\n\nfunc erase(ctx context.Context, customer *models.Customer) error {\n\treturn model.Update(ctx, customer, db.Values{\n\t\t\"name\":  \"Erased customer\",\n\t\t\"email\": fmt.Sprintf(\"erased-%d@shop.invalid\", customer.ID),\n\t\t\"phone\": nil,\n\t})\n}\n\n```\n\nThe function takes the same arguments as the resource's replacement, and the boot refuses one over another model. A record's Delete runs the first Delete by its name: the rows', then the edit and View pages' headers'. The headers' **Delete** therefore erases too, while the bulk Delete and the import rows keep the resource's write.\n\n`action.NewCreateAction().CreateFunc` replaces a relation manager's create, which relates the returned record to its owner. `action.NewEditAction().SaveFunc` replaces the save of a manager's or a simple resource's edit modal, and the boot refuses it on an Edit action that opens a page. A relation manager replaces its own writes with its `CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`."
+    },
+    {
+     "depth": 2,
+     "heading": "Respect other resource kinds",
+     "markdown": "A [nested resource](nested-resources.md) sets the parent's key on the record before `CreateRecordFunc` receives it. A [record store](record-stores.md) writes through its store, and `StoreResource` has no replacement.\n\nTest a replacement that succeeds and one that returns an error, and check the stored data after the rollback."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [Built-in actions](../actions/built-in-actions.md)\n- How-to: [Run code around a write](lifecycle-hooks.md)\n- Explanation: [The life of a write](../concepts/writes.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
+    }
+   ]
+  },
+  {
    "page": "resources/stale-saves",
    "title": "Handle concurrent edits",
    "sections": [
@@ -3455,6 +3552,57 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- Explanation: [Form values and their lifecycle](form-state.md)\n- Reference: [TextInput](text-input.md)\n- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)"
+    }
+   ]
+  },
+  {
+   "page": "forms/extra-inputs",
+   "title": "Add inputs the record doesn't store",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Add inputs the record doesn't store",
+     "markdown": "Collect validated input for a resource's hooks in a struct beside the model, without writing it to any column.\n\nAn order form can ask whether to email the customer without a column on `Order` for the answer. Declare the answer in a struct beside the resource and read it in a [lifecycle hook](../resources/lifecycle-hooks.md)."
+    },
+    {
+     "depth": 2,
+     "heading": "Add an input to a resource's form",
+     "markdown": "Give `OrderInput` a `bool` with its JSON name in snake case, and set the orders' form with `FormWithExtra` in place of `Form`. Its function receives a probe of `OrderInput` beside the order's, and the fields point into either: `&o.Number` and the customer select beside `&in.SendConfirmation`.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"context\"\n\t\"errors\"\n\t\"fmt\"\n\n\t\"go.laravel.com/db\"\n\t\"go.laravel.com/mail\"\n\t\"go.laravel.com/model\"\n\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// OrderInput is what the order form asks besides the order's columns.\ntype OrderInput struct {\n\t// SendConfirmation emails the customer a confirmation of the order.\n\tSendConfirmation bool `json:\"send_confirmation\"`\n}\n\n// Orders is the customers' orders, whose create form asks whether to email\n// the customer.\nfunc Orders() *halogen.Resource[models.Order, models.User] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(halogen.Policy[models.Order, models.User]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tFormWithExtra(func(o *models.Order, in *OrderInput) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&o.Number).Prefix(\"#\").Required().MaxLength(20),\n\t\t\t\tform.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\").Searchable().Required(),\n\t\t\t\tform.NewTextInput(&o.Total).Prefix(\"$\").Required().MinValue(0),\n\t\t\t\tform.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),\n\t\t\t\tform.NewDateTimePicker(&o.PlacedAt).Required(),\n\t\t\t\tform.NewToggle(&in.SendConfirmation).\n\t\t\t\t\tLabel(\"Email the customer a confirmation\").\n\t\t\t\t\tDefault(true).\n\t\t\t\t\tVisibleOn(schema.OperationCreate),\n\t\t\t)\n\t\t}).\n\t\tAfterCreate(sendConfirmation).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Searchable())\n\t\t})\n}\n\n// sendConfirmation mails the customer their order's confirmation, unless the\n// team turned it off.\nfunc sendConfirmation(ctx context.Context, order *models.Order) error {\n\tif !form.Extra[OrderInput](ctx).SendConfirmation {\n\t\treturn nil\n\t}\n\tcustomer, err := model.Find[models.Customer](ctx, order.CustomerID)\n\tif _, missing := errors.AsType[*db.NotFoundError](err); missing {\n\t\treturn nil\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\tmessage := mail.Message{\n\t\tSubject: \"Your order #\" + order.Number,\n\t\tText:    fmt.Sprintf(\"Hi %s,\\n\\nThanks for your order.\", customer.Name),\n\t}\n\n\treturn mail.To(mail.Addr(customer.Email, customer.Name)).Queue(ctx, message)\n}\n\n```\n\nThe toggle starts on and shows on Create alone. `AfterCreate` reads it with `form.Extra[OrderInput](ctx)`, and queues the message when the user leaves it on and the customer is found.\n\nThe form validates the extra fields as its others and writes none of them. A [relation manager](https://pkg.go.dev/halogenhq.dev/halogen#RelationManager.FormWithExtra) takes `FormWithExtra` too.\n\n**Checked at boot:** the input is a struct, and none of its fields has a column's JSON name, `Unique`, an upload or collaboration, since only a column of the record holds those. An `OrderInput` field tagged `json:\"number\"` stops `laravel.New`:\n\n```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its form: the extra input's number field has the name of a column of models.Order: give the field another name, and write the column from the field of models.Order\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Receive the input in the hooks",
+     "markdown": "`form.Extra[OrderInput](ctx)` returns a pointer to what the user entered, in each hook of the write and of the fill: `MutateBeforeCreate`, `BeforeCreate`, `CreateRecordFunc` and `AfterCreate` on a create, `MutateBeforeSave`, `BeforeSave`, `SaveRecordFunc` and `AfterSave` on a save, and `MutateBeforeFill`. A mutation hook changes what the later hooks receive through that pointer.\n\n`form.Extra` panics outside those hooks, and for another type than the form's input, as `auth.User` does for another user type. The type argument names the struct, so a hook reads the fields it needs without an assertion."
+    },
+    {
+     "depth": 2,
+     "heading": "Leave an input out of some saves",
+     "markdown": "Edit submits without the toggle. On a create, a field that the request leaves out holds its `Default`. A field that a save leaves out, or that an expression or an ability hides, holds its Go zero value, so `SendConfirmation` is `false` in a save hook.\n\nWrite the hooks for the zero value wherever a visibility rule leaves the field out."
+    },
+    {
+     "depth": 2,
+     "heading": "Confirm a value typed twice",
+     "markdown": "Set `Confirmed` on the input of the value you store, and give the extra input a field whose JSON name is the column's followed by `_confirmation`. In `Customers`, the two inputs bind to `&c.Email` and `&in.EmailConfirmation`.\n\n```go title=\"admin/customers.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// CustomerInput is the address typed again, which nothing stores.\ntype CustomerInput struct {\n\tEmailConfirmation string `json:\"email_confirmation\"`\n}\n\n// Customers is the shop's customers, whose form asks for the email address\n// twice.\nfunc Customers() *halogen.Resource[models.Customer, models.User] {\n\treturn panels.NewResource[models.Customer]().\n\t\tPolicy(halogen.Policy[models.Customer, models.User]{\n\t\t\tViewAny: policies.ViewAnyCustomers,\n\t\t\tCreate:  policies.CreateCustomer,\n\t\t\tUpdate:  policies.UpdateCustomer,\n\t\t\tDelete:  policies.DeleteCustomer,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).\n\t\tFormWithExtra(func(c *models.Customer, in *CustomerInput) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&c.Name).Required().MaxLength(255),\n\t\t\t\tform.NewTextInput(&c.Email).Email().Required().Unique().Confirmed(),\n\t\t\t\tform.NewTextInput(&in.EmailConfirmation).Label(\"Confirm email\").Email().Required(),\n\t\t\t\tform.NewTextInput(&c.Country).Required().MaxLength(100),\n\t\t\t)\n\t\t}).\n\t\tTable(func(c *models.Customer) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Searchable())\n\t\t})\n}\n\n```\n\nA mismatch puts the error on `email` and stops the write. For a password, tag the second field `json:\"password_confirmation\"` and give both inputs `Password`. A password input may sit over a column that the record's JSON leaves out with `json:\"-\"`, as a hash is."
+    },
+    {
+     "depth": 2,
+     "heading": "Show a value on the edit page",
+     "markdown": "The record holds no value for an extra field on Edit, so the edit page shows it empty. Supply one in `MutateBeforeFill`, which runs before the form fills and formats its fields: take `in := form.Extra[OrderInput](ctx)` and call `data.Set(&in.SendConfirmation, true)`. Only a field that the hook sets has a value on the page.\n\nThe View page leaves the extra fields out. On submit, a mutation hook changes what the other hooks receive."
+    },
+    {
+     "depth": 2,
+     "heading": "Inputs of actions and schema pages",
+     "markdown": "An [action's modal](../actions/modals.md) binds an input struct of its own, the second type argument of its `action.Definition`, and its `Handle` receives the decoded value. A [schema page](../pages/schema-pages.md) edits a struct `D` that `MountFunc` fills and `SubmitFunc` receives. A [repeater](repeater.md)'s item is a struct too, and its data lives in the column's JSON list."
+    },
+    {
+     "depth": 2,
+     "heading": "What the record never stores",
+     "markdown": "Extra fields stay out of the write events' changes and the import's columns. An import's rows and `Replicate` show no form, so a hook that runs there receives the fields' zero values, and a `Required` extra field doesn't stop them. Browser drafts remember ordinary extra fields, and password fields stay out of drafts."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- Reference: [Field basics](field-basics.md)\n- Reference: [Validation rules](validation-rules.md)\n- Explanation: [Form values and their lifecycle](form-state.md)\n- How-to: [Run code around writes](../resources/lifecycle-hooks.md)"
     }
    ]
   },
@@ -6612,6 +6760,192 @@
      "depth": 2,
      "heading": "See also",
      "markdown": "- How-to: [Validate input](validation.md)\n- How-to: [Nest a resource under its parent](../resources/nested-resources.md)\n- Reference: [RepeatableEntry](../infolists/repeatable-entry.md)\n- Explanation: [The life of a write](../concepts/writes.md)"
+    }
+   ]
+  },
+  {
+   "page": "forms/builder",
+   "title": "Builder",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Builder",
+     "markdown": "Builder edits a JSON list of typed blocks, each with its own input form.\n\n`Builder` lets users assemble an ordered page from several kinds of block in one JSON list."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "The categories' resource binds `form.NewBuilder` to a category's `Page`. The team combines a banner with an image, Markdown text and product cards. The page holds 20 blocks at most, and one banner.\n\n```go title=\"admin/categories.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Categories is the catalog's shelves, each with its page on the store.\nfunc Categories() *halogen.Resource[models.Category, models.User] {\n\treturn panels.NewResource[models.Category]().\n\t\tPolicy(halogen.Policy[models.Category, models.User]{\n\t\t\tViewAny: policies.ViewAnyCategories,\n\t\t\tCreate:  policies.CreateCategory,\n\t\t\tUpdate:  policies.UpdateCategory,\n\t\t\tDelete:  policies.DeleteCategory,\n\t\t}).\n\t\tRecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).\n\t\tForm(func(c *models.Category) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&c.Name).Required().MaxLength(255),\n\t\t\t\tform.NewTextInput(&c.Slug).Required().Unique(),\n\t\t\t\tform.NewBuilder(&c.Page).\n\t\t\t\t\t// A page opens with one banner at most.\n\t\t\t\t\tBlock(form.NewBuilderBlock(models.PageBlockBanner, func(b *models.BannerBlock) []form.Component {\n\t\t\t\t\t\treturn []form.Component{\n\t\t\t\t\t\t\tform.NewTextInput(&b.Heading).Required().MaxLength(80),\n\t\t\t\t\t\t\tform.NewTextarea(&b.Subheading).Rows(2).MaxLength(200),\n\t\t\t\t\t\t\tform.NewFileUpload(&b.Image).Image().Disk(\"public\").Directory(\"categories\"),\n\t\t\t\t\t\t}\n\t\t\t\t\t}).Icon(schema.IconImage).MaxItems(1)).\n\t\t\t\t\tBlock(form.NewBuilderBlock(models.PageBlockText, func(t *models.TextBlock) []form.Component {\n\t\t\t\t\t\treturn []form.Component{form.NewMarkdownEditor(&t.Content).HiddenLabel().Required()}\n\t\t\t\t\t}).Icon(schema.IconType)).\n\t\t\t\t\tBlock(form.NewBuilderBlock(models.PageBlockProduct, func(p *models.ProductBlock) []form.Component {\n\t\t\t\t\t\treturn []form.Component{\n\t\t\t\t\t\t\tform.NewSelect(&p.ProductID).Relationship(&p.Product, \"name\").\n\t\t\t\t\t\t\t\tLabel(\"Product\").\n\t\t\t\t\t\t\t\tSearchable().\n\t\t\t\t\t\t\t\tRequired(),\n\t\t\t\t\t\t\tform.NewTextInput(&p.Note).MaxLength(80),\n\t\t\t\t\t\t}\n\t\t\t\t\t}).Icon(schema.IconPackage)).\n\t\t\t\t\tBlockIcons().\n\t\t\t\t\tAddActionLabel(\"Add a block\").\n\t\t\t\t\tAddBetween().\n\t\t\t\t\tMaxItems(20).\n\t\t\t\t\tCollapsible().\n\t\t\t\t\tColumnSpanFull(),\n\t\t\t)\n\t\t}).\n\t\tTable(func(c *models.Category) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&c.Name).Searchable())\n\t\t})\n}\n\n```\n\nEach block is a struct with a `type` and a `data` member. `Type` names the block, and `Data` holds the struct whose fields its form points into. A product card carries the product's belongs-to field beside its key, which its relationship select resolves:\n\n```go title=\"models/catalog.go\"\n\n// BannerBlock is a wide picture with a heading, which opens a category's\n// page.\ntype BannerBlock struct {\n\tHeading    string  `json:\"heading\"`\n\tSubheading *string `json:\"subheading\"`\n\t// Image is the path of the banner's picture on the public disk.\n\tImage *string `json:\"image\"`\n}\n\n// TextBlock is a passage of text on a category's page, in Markdown.\ntype TextBlock struct {\n\tContent string `json:\"content\"`\n}\n\n// ProductBlock is one of the catalog's products, shown as a card on a\n// category's page.\ntype ProductBlock struct {\n\tProductID int64    `json:\"product_id\"`\n\tProduct   *Product `json:\"product,omitzero\" model:\"belongs_to\"`\n\t// Note is a line above the card, such as \"Our pick for the gym\".\n\tNote *string `json:\"note\"`\n}\n\n// PageBlock is one of the blocks a category's page on the store is built\n// from, in order, which its type names and its data holds.\ntype PageBlock struct {\n\tType string `json:\"type\"`\n\tData any    `json:\"data\"`\n}\n\n// The types of a category page's blocks.\nconst (\n\tPageBlockBanner  = \"banner\"\n\tPageBlockText    = \"text\"\n\tPageBlockProduct = \"product\"\n)\n\n```\n\nA stored block's `Data` reads back as its JSON decodes into the field's type, a `map[string]any` for an `any`.\n\n**Binds to:** a `db.JSON[[]T]` field, or a pointer to one for a nullable column, whose struct `T` has a string field tagged `json:\"type\"` and a field tagged `json:\"data\"`.\n\n**Checked at boot:** the column holds such a list, the builder has a block, no two blocks share a name, and the data field can hold each block's struct.\n\n<details>\n<summary>Boot error</summary>\n\n`laravel.New` returns, for a builder over a category's name:\n\n```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's categories resource: its form: the form's component 1: the name builder writes a list of blocks, which its column, of type string, can't hold: use a db.JSON of a list of structs with a type and a data field\n```\n\n</details>"
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Block declarations](#block) | `Block`, `form.NewBuilderBlock` | a `*form.BuilderBlock`, and a name with `func(block *B) []form.Component` | Registers a type and its form. |\n| [Block label](#blocklabel) | `BuilderBlock.Label` | `string` or an `i18n.Label` | Names a type. |\n| [Block icon](#blockicon) | `BuilderBlock.Icon` | `schema.Icon` | Identifies the type visually. |\n| [Block group](#blockgroup) | `BuilderBlock.Group` | `string` or an `i18n.Label` | Groups picker choices. |\n| [Per-type count](#blockmax_items) | `BuilderBlock.MaxItems` | `int` | Limits one type. |\n| [Picker columns](#block_picker_columns) | `BlockPickerColumns` | `int` | Arranges picker choices. |\n| [Picker width](#block_picker_width) | `BlockPickerWidth` | `schema.Width` | Limits the picker's width. |\n| [Search input](#searchable) | `Searchable` | None | Filters the type list. |\n| [Icons in headings](#block_icons) | `BlockIcons` | None | Repeats icons in headings. |\n| [Headings without positions](#without_block_numbers) | `WithoutBlockNumbers` | None | Leaves out position numbers. |\n| [Wrapped block headings](#without_block_label_truncation) | `WithoutBlockLabelTruncation` | None | Wraps long headings. |\n| [Read-only block previews](#block_previews) | `BlockPreviews` | None | Shows values until editing. |\n| [Add-button label](#add_action_label) | `AddActionLabel` | `string` or an `i18n.Label` | Names the add button. |\n| [Add-button position](#add_action_alignment) | `AddActionAlignment` | `schema.Alignment` | Aligns the add button. |\n| [Insertion between items](#add_between) | `AddBetween` | None | Inserts between blocks. |\n| [Minimum count](#min_items) | `MinItems` | `int` | Requires a minimum count. |\n| [Maximum count](#max_items) | `MaxItems` | `int` | Caps the whole page. |\n| [Copying items](#cloneable) | `Cloneable` | None | Duplicates a block. |\n| [Folding items](#collapsible) | `Collapsible` | None | Allows folding. |\n| [Initially folded items](#collapsed) | `Collapsed` | None | Starts folded. |\n| [Insertion controls](#without_adding) | `WithoutAdding` | None | Hides add controls. |\n| [Removal controls](#without_deleting) | `WithoutDeleting` | None | Hides removal controls. |\n| [Confirmation before removal](#requires_delete_confirmation) | `RequiresDeleteConfirmation` | None | Confirms a removal. |\n| [Fixed insertion order](#without_reordering) | `WithoutReordering` | None | Hides movement controls. |\n| [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | None | Offers movement buttons. |\n| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Bounds per-request work. |\n| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Removes the processing limit. |\n\n[Field basics](field-basics.md) covers placement. [Validation rules](validation-rules.md) lists count and child errors."
+    },
+    {
+     "depth": 2,
+     "heading": "Blocks",
+     "markdown": "Each block evaluates its expressions against its own data. A missing heading on the first banner fails at `page.0.data.heading`. A block of a type that the builder doesn't declare fails at its own path, such as `page.0`. Uploads and options name the field by its block's type, as `page.product.product_id`."
+    },
+    {
+     "depth": 3,
+     "heading": "Block declarations",
+     "markdown": "`form.NewBuilderBlock` takes the block's name, the `type` that its items store, and a function over a probe of its struct. `models.PageBlockBanner` names the banner, whose form points into a `*models.BannerBlock`. The [item form restrictions](repeater.md#schema) apply. Two blocks of one name stop boot:\n\n```text\nthe page builder has two types of block named banner\n```\n\n[`Builder.Block` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.Block)"
+    },
+    {
+     "depth": 3,
+     "heading": "Block label",
+     "markdown": "`Label` names a type in the picker and in the heading of each of its blocks. It replaces the label that the block's name gives.\n\n[`BuilderBlock.Label` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#BuilderBlock.Label)"
+    },
+    {
+     "depth": 3,
+     "heading": "Block icon",
+     "markdown": "`Icon` pairs the type with an icon in the picker. The example gives the banner `schema.IconImage`.\n\n[`BuilderBlock.Icon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#BuilderBlock.Icon)"
+    },
+    {
+     "depth": 3,
+     "heading": "Block group",
+     "markdown": "`Group` puts related types under one heading. Ungrouped choices come first, then the groups in the order they're declared.\n\n[`BuilderBlock.Group` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#BuilderBlock.Group)"
+    },
+    {
+     "depth": 3,
+     "heading": "Per-type count",
+     "markdown": "`MaxItems` on a block limits its type. After the first banner, the picker disables that choice. An extra banner that a request sends fails on `page`.\n\n[`BuilderBlock.MaxItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#BuilderBlock.MaxItems)"
+    },
+    {
+     "depth": 2,
+     "heading": "The picker",
+     "markdown": "A builder with one type inserts it directly. With several, **Add a block** opens the picker, in the order the blocks are added."
+    },
+    {
+     "depth": 3,
+     "heading": "Picker columns",
+     "markdown": "`BlockPickerColumns` lays the choices out in columns. A group stays together in one column.\n\n[`Builder.BlockPickerColumns` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.BlockPickerColumns)"
+    },
+    {
+     "depth": 3,
+     "heading": "Picker width",
+     "markdown": "This category form gives each block one field. It arranges the three choices in two columns and caps the picker at `schema.WidthLG`.\n\n```go title=\"admin/categories.go\"\nimport (\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\n\t\"shop/models\"\n)\n\n// PickerForm offers the three blocks in two columns of a large picker.\nfunc PickerForm(c *models.Category) *form.Form {\n\treturn form.New(\n\t\tform.NewBuilder(&c.Page).\n\t\t\tBlock(form.NewBuilderBlock(models.PageBlockBanner, func(b *models.BannerBlock) []form.Component {\n\t\t\t\treturn []form.Component{form.NewTextInput(&b.Heading).Required()}\n\t\t\t})).\n\t\t\tBlock(form.NewBuilderBlock(models.PageBlockText, func(t *models.TextBlock) []form.Component {\n\t\t\t\treturn []form.Component{form.NewMarkdownEditor(&t.Content).Required()}\n\t\t\t})).\n\t\t\tBlock(form.NewBuilderBlock(models.PageBlockProduct, func(p *models.ProductBlock) []form.Component {\n\t\t\t\treturn []form.Component{form.NewSelect(&p.ProductID).Relationship(&p.Product, \"name\")}\n\t\t\t})).\n\t\t\tAddActionLabel(\"Add a block\").\n\t\t\tBlockPickerColumns(2).\n\t\t\tBlockPickerWidth(schema.WidthLG),\n\t)\n}\n\n```\n\n[`Builder.BlockPickerWidth` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.BlockPickerWidth)"
+    },
+    {
+     "depth": 3,
+     "heading": "Search input",
+     "markdown": "`Searchable` lets users narrow the picker by typing part of a block's label.\n\n[`Builder.Searchable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.Searchable)"
+    },
+    {
+     "depth": 2,
+     "heading": "Headings",
+     "markdown": "A heading starts with the block's position and its type's label. Choose what stays visible when a user scans a long page."
+    },
+    {
+     "depth": 3,
+     "heading": "Icons in headings",
+     "markdown": "`BlockIcons` repeats the picker's icons beside the headings. On this page the package icon marks the product cards.\n\n[`Builder.BlockIcons` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.BlockIcons)"
+    },
+    {
+     "depth": 3,
+     "heading": "Headings without positions",
+     "markdown": "`WithoutBlockNumbers` keeps the type labels and drops the positions.\n\n[`Builder.WithoutBlockNumbers` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutBlockNumbers)"
+    },
+    {
+     "depth": 3,
+     "heading": "Wrapped block headings",
+     "markdown": "`WithoutBlockLabelTruncation` lets a whole heading wrap onto more lines.\n\n[`Builder.WithoutBlockLabelTruncation` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutBlockLabelTruncation)"
+    },
+    {
+     "depth": 3,
+     "heading": "Read-only block previews",
+     "markdown": "`BlockPreviews` shows each block's values as the View page does. The block's edit control opens its fields.\n\n[`Builder.BlockPreviews` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.BlockPreviews)"
+    },
+    {
+     "depth": 2,
+     "heading": "Adding, ordering and deleting",
+     "markdown": "A user chooses a type before the form fills its defaults. Moving a block works as the [repeater's keyboard controls](repeater.md#ordering) do. A builder has no simple, grid or table layout and no extra item actions."
+    },
+    {
+     "depth": 3,
+     "heading": "Add-button label",
+     "markdown": "`AddActionLabel` gives the category page its **Add a block** button.\n\n[`Builder.AddActionLabel` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.AddActionLabel)"
+    },
+    {
+     "depth": 3,
+     "heading": "Add-button position",
+     "markdown": "The button starts at `schema.AlignmentStart`. Pass `schema.AlignmentCenter` or `schema.AlignmentEnd` to `AddActionAlignment` to move it.\n\n[`Builder.AddActionAlignment` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.AddActionAlignment)"
+    },
+    {
+     "depth": 3,
+     "heading": "Insertion between items",
+     "markdown": "`AddBetween` opens the picker between blocks as well as after the last one.\n\n[`Builder.AddBetween` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.AddBetween)"
+    },
+    {
+     "depth": 3,
+     "heading": "Minimum count",
+     "markdown": "`MinItems` checks the number of blocks in a list that a request sends. Add `Required` when an empty page must fail too.\n\n[`Builder.MinItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.MinItems)"
+    },
+    {
+     "depth": 3,
+     "heading": "Maximum count",
+     "markdown": "`MaxItems` on the builder counts every type. At 20 blocks the example stops offering more, and a longer list that a request sends fails validation.\n\n[`Builder.MaxItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.MaxItems)"
+    },
+    {
+     "depth": 3,
+     "heading": "Copying items",
+     "markdown": "`Cloneable` inserts a copy right after the block.\n\n[`Builder.Cloneable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.Cloneable)"
+    },
+    {
+     "depth": 3,
+     "heading": "Folding items",
+     "markdown": "`Collapsible` lets a user fold an open block down to its heading.\n\n[`Builder.Collapsible` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.Collapsible)"
+    },
+    {
+     "depth": 3,
+     "heading": "Initially folded items",
+     "markdown": "`Collapsed` starts the blocks folded. An error opens the block that holds the invalid field.\n\n[`Builder.Collapsed` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.Collapsed)"
+    },
+    {
+     "depth": 3,
+     "heading": "Insertion controls",
+     "markdown": "`WithoutAdding` hides the controls that add a block. It shapes the control alone, so use `MaxItems` to bound what a request sends.\n\n[`Builder.WithoutAdding` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutAdding)"
+    },
+    {
+     "depth": 3,
+     "heading": "Removal controls",
+     "markdown": "`WithoutDeleting` hides the delete buttons. Keep `MinItems` when the page needs a number of blocks.\n\n[`Builder.WithoutDeleting` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutDeleting)"
+    },
+    {
+     "depth": 3,
+     "heading": "Confirmation before removal",
+     "markdown": "`RequiresDeleteConfirmation` asks the user to confirm before the form removes a block.\n\n[`Builder.RequiresDeleteConfirmation` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.RequiresDeleteConfirmation)"
+    },
+    {
+     "depth": 3,
+     "heading": "Fixed insertion order",
+     "markdown": "`WithoutReordering` hides the movement controls, so the blocks stay in the order they were added.\n\n[`Builder.WithoutReordering` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutReordering)"
+    },
+    {
+     "depth": 3,
+     "heading": "Movement buttons",
+     "markdown": "`ReorderableWithButtons` adds up and down buttons beside the drag handles.\n\n[`Builder.ReorderableWithButtons` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.ReorderableWithButtons)"
+    },
+    {
+     "depth": 3,
+     "heading": "Processing limit",
+     "markdown": "`MaxItemsForProcessing` defaults to 500 blocks. A save of a longer list returns `413` before any block is read, and so does the edit page of a record that holds more.\n\nLaravel for Go has a [request limit](https://laravel.com/go/docs/0.x/routing#request-limits) of its own, which counts each member of each block. Raise `SERVER_MAX_INPUT_VARS` above its default of 1,000 when a page holds many blocks.\n\n[`Builder.MaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.MaxItemsForProcessing)"
+    },
+    {
+     "depth": 3,
+     "heading": "Unbounded processing",
+     "markdown": "`WithoutMaxItemsForProcessing` removes the cap. Keep a finite one when each request must bound the work that its blocks cost.\n\n[`Builder.WithoutMaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.WithoutMaxItemsForProcessing)"
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "This [test](../testing/forms.md) serves the category form with its page builder, puts a banner after a text block and leaves the banner's heading empty. The update answers `422` with the error at the second block's path, `page.1.data.heading`.\n\n```go title=\"tests/categories_test.go\"\nimport (\n\t\"strconv\"\n\t\"testing\"\n\n\t\"go.laravel.com/laraveltest\"\n\n\t\"halogenhq.dev/halogen/halogentest\"\n\n\t\"shop/database/factories\"\n\t\"shop/models\"\n\t\"shop/tests\"\n)\n\nfunc TestABannerNeedsAHeading(t *testing.T) {\n\tclient := tests.New(t, laraveltest.OptionFunc(withPageBuilder))\n\tstaff := client.Create(factories.User.State(factories.Staff))\n\tcategory := client.Create(factories.Category)\n\tedit := \"/admin/categories/\" + strconv.FormatInt(category.ID, 10) + \"/edit\"\n\tbrowser := client.ActingAs(&staff).Client.From(edit)\n\tpage := browser.Get(edit).AssertOK()\n\tinput := halogentest.ReadFormPage(t, page).Submitted()\n\tinput[\"page\"] = []models.PageBlock{\n\t\t{Type: models.PageBlockText, Data: models.TextBlock{Content: \"Sound for every room.\"}},\n\t\t{Type: models.PageBlockBanner, Data: models.BannerBlock{}},\n\t}\n\n\thalogentest.ResourceAt(\"/admin/categories\").\n\t\tSubmittedFrom(t, page).\n\t\tUpdate(t, browser, category.ID, input).\n\t\tAssertInvalid(\"page.1.data.heading\")\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- How-to: [Validate input](validation.md)\n- Reference: [Field basics](field-basics.md)\n- Explanation: [Form values and their lifecycle](form-state.md)\n- Testing: [Test forms](../testing/forms.md)"
     }
    ]
   },
@@ -16635,7 +16969,7 @@
     {
      "depth": 3,
      "heading": "An option form the related resource can't save",
-     "markdown": "`CreateOptionForm` and `EditOptionForm` open the related resource's own form, and save through its create and its save, under its policy, validation and hooks. There is no second form to check against it. The option form shows to a user whom the related resource lets list its records, and `CreateOptionForm` to one whom it lets create them.\n\nThe boot refuses an option form on a select that chooses no related record, and an edit among several:\n\n```text\nthe status select has an option form, which creates or edits a related record: call Relationship\n```\n\n```text\nthe tags select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm\n```"
+     "markdown": "`CreateOptionForm` and `EditOptionForm` open the related resource's own form. `CreateOptionFormWith` opens a form of its own over the related model. Each saves through the related resource's create or save, under its policy, validation, hooks and events. The option form shows to a user whom the related resource lets list its records, and a create form to one whom it lets create them.\n\nA form of its own reads its options, uploads and live fields through the related resource's own form, and a create through it leaves the other columns as they are. So the boot refuses a field that the resource's form lacks, and a required column that the resource's form fills on a create and this form leaves out:\n\n```text\nhalogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: the resource's own form has no field description, which it could save\n```\n\n```text\nhalogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: it leaves out slug, whose column the model requires and the resource's own form fills on a create: add the field\n```\n\nGive that form only fields of the related resource's own form, and each required one of them that a create fills. Make a required column's field `Required`, or give it a `Default`, as the resource's own form must.\n\nThe boot also refuses an option form on a select that chooses no related record, an edit among several, and a form of another model than the select's records:\n\n```text\nthe status select has an option form, which creates or edits a related record: call Relationship\n```\n\n```text\nthe tags select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm\n```\n\n```text\nthe category_id select's CreateOptionFormWith builds a form of models.Product, but the select chooses records of models.Category: take a *Category\n```"
     },
     {
      "depth": 3,
