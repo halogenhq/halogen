@@ -576,7 +576,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
 			return err
 		}
-		link, err := urls.Route(ctx, p.transferRoute(run.Origin, importsRoute+".failures"), run.Origin.routeParams(ctx, "import", run.ID)...)
+		link, err := urls.Route(ctx, p.transferRoute(run.Origin, importsRoute+".failures"), run.Origin.routeParams("import", run.ID)...)
 		if err != nil {
 			return err
 		}

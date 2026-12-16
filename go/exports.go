@@ -135,7 +135,7 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
 			return web.Fail(err)
 		}
-		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams(req, "token", token)...)
+		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams("token", token)...)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -693,7 +693,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	if err := disk.Put(ctx, export.file(), file.Bytes()); err != nil {
 		return err
 	}
-	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
+	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams("exports", "exports", "file", export.ID+"."+export.Extension)...)
 	if err != nil {
 		return err
 	}

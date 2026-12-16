@@ -187,7 +187,7 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 }
 
 func (p *Panel[U]) importRetryURL(ctx context.Context, at origin, id string) (string, error) {
-	return urls.Route(ctx, p.transferRoute(at, importsRoute+".retry"), at.routeParams(ctx, "import", id)...)
+	return urls.Route(ctx, p.transferRoute(at, importsRoute+".retry"), at.routeParams("import", id)...)
 }
 
 // Each step is recorded, so the run resumes at the batch it waited for, and the files go last, once the user is told.
