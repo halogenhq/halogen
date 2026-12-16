@@ -53,11 +53,8 @@ updates:
     ignore:
       # The contract lists the icons of one Lucide release, so a release is raised by hand with the contract.
       - dependency-name: 'lucide-*'
-      # Node's types follow the lowest Node that the packages run on (`engines`).
+      # Node's types follow `.node-version`.
       - dependency-name: '@types/node'
-        update-types: ['version-update:semver-major']
-      # TypeScript 7.0 has no compiler API, which unplugin-dts and the renderer's tests use.
-      - dependency-name: typescript
         update-types: ['version-update:semver-major']
     groups:
       npm:

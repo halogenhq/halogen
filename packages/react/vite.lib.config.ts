@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import dts from 'unplugin-dts/vite';
+import { dts } from 'rolldown-plugin-dts';
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
@@ -11,16 +11,9 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 
 export default defineConfig({
     publicDir: false,
-    plugins: [
-        react(),
-        // The declarations keep the module layout of `src`, with the `@/` alias resolved to relative paths.
-        dts({
-            tsconfigPath: './tsconfig.json',
-            entryRoot: 'src',
-            include: ['src'],
-            exclude: ['src/**/*.test.*', 'src/**/*.test-d.*', 'src/test/**', 'src/app.tsx', 'src/ssr.ts'],
-        }),
-    ],
+    plugins: [react(), dts()],
+    // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
+    oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     resolve: {
         alias: [
             { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
@@ -31,6 +24,7 @@ export default defineConfig({
     build: {
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         emptyOutDir: true,
+        minify: false,
         lib: { entry: { index: 'src/index.ts' }, formats: ['es'] },
         rolldownOptions: {
             external: (id) =>

@@ -56,7 +56,7 @@ The browser suite in `conformance/browser` runs Chromium. It doesn't establish a
 
 ## Node and optional capabilities
 
-Serving the panel needs no Node process because the renderer's crate embeds its bundle. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 24 or later. Your application's frontend, themes and asset modules have their own build requirements. This repository's npm workspace requires Node 24 or later.
+Serving the panel needs no Node process because the renderer's crate embeds its bundle. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 26 or later. Your application's frontend, themes and asset modules have their own build requirements. This repository's npm workspace requires Node 26 or later.
 
 [Optional capabilities](../reference/optional-features.md) lists the Cargo features. Storage, notifications, imports, broadcasting and machine interfaces also need application configuration. Compiling a feature doesn't provision its service.
 

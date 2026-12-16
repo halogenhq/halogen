@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import dts from 'unplugin-dts/vite';
+import { dts } from 'rolldown-plugin-dts';
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
@@ -12,19 +12,19 @@ const entry = Object.fromEntries(
     ),
 );
 
-// The host provides Inertia, so that its code and the panel share one router.
-const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
+// The host provides Inertia, so that its code and the panel share one router. The declarations read the `en` catalog,
+// whose keys type `MessageKey`, from the package's own `lang/en.json`.
+const external = [pkg.name, ...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
 export default defineConfig({
     publicDir: false,
-    // The declarations import the `en` catalog, whose keys type `MessageKey`, from `lang/en.json`, which the package
-    // ships beside `dist/` as the sources import it beside `src/`.
-    plugins: [
-        dts({ tsconfigPath: './tsconfig.json', entryRoot: 'src', include: ['src'], exclude: ['src/**/*.test.*'] }),
-    ],
+    plugins: [dts()],
+    // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
+    oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     build: {
         outDir: fileURLToPath(new URL('./dist', import.meta.url)),
         emptyOutDir: true,
+        minify: false,
         lib: { entry, formats: ['es'] },
         rolldownOptions: {
             external: (id) => external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),

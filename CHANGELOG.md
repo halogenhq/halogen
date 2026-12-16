@@ -36,6 +36,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** the `translations` prop is gone. The panel serves each locale's messages as a module at `{panel}/lang/{locale}.js`, compressed once and immutable at its content hash, and `panel.catalogUrl` names it. Read a message with `useTranslator()` of `@halogenhq/react` or `translator(props)` of `@halogenhq/core`, which takes `panel` alone, in place of `props.translations`.
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
+- **Breaking:** the npm packages, and the Node process of server rendering, require Node 26.
+- Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
 - A list page draws its table once as it opens. The tabs' counts, the summaries of every record and a widget's data each draw what shows them, and the navigation's badges draw no widget, where each answer drew the page's charts again.
