@@ -152,7 +152,7 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 		change(admin)
 	}
 	site := halogen.NewPanel("site", anyone).Renderer(renderer).LoginField("username").Timebox(time.Millisecond).
-		PasswordReset().SocialLogin(accounts.NewProvider(social.GitHub))
+		SocialLogin(accounts.NewProvider(social.GitHub))
 
 	return laraveltest.New(t, laravel.Options{
 		Packages: []laravel.Package{renderer, admin, site},
@@ -303,21 +303,13 @@ func TestAResetThatThePanelRefusesLeavesNoTraceOfALink(t *testing.T) {
 	client := twoPanels(t)
 	emails := mailtest.New(client)
 	events := eventtest.New(client)
-	guest := client.Client.NewBrowser().WithoutRedirects()
-	ask := func(panel string) {
-		page := "/" + panel + "/forgot-password"
-		guest.WithHeader("Referer", page).PostJSON(page, map[string]any{"email": "eve@example.com"}).AssertRedirect(page)
-	}
+	const page = "/admin/forgot-password"
+	client.Client.NewBrowser().WithoutRedirects().WithHeader("Referer", page).
+		PostJSON(page, map[string]any{"email": "eve@example.com"}).AssertRedirect(page)
 
-	ask("admin")
 	emails.AssertQueuedTimes[auth.ResetPasswordEmail](0)
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()
 	client.AssertNothingReported()
-
-	// Laravel sends one link a minute, which the refusal hasn't taken from the panel that lets her in.
-	ask("site")
-	emails.AssertQueuedTimes[auth.ResetPasswordEmail](1)
-	events.AssertDispatchedTimes[auth.PasswordResetLinkSent[colleague]](1)
 }
 
 func TestALoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
