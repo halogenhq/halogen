@@ -27,10 +27,10 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Auth/ConfirmPassword` | `url`, `providers`, `cancelUrl` |
 | `Halogen/Dashboard` | None |
 | `Halogen/Error` | `error` |
-| `Halogen/Pages/Show` | `page`, `fileUrls`, `entryUrls`, `formActions`, `isProfile`, `headerWidgets`, `footerWidgets` |
+| `Halogen/Pages/Show` | `page`, `fileUrls`, `downloadUrls`, `entryUrls`, `formActions`, `isProfile`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Index` | `canCreate`, `headerActions`, `actionStates`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Create` | `optionLabels`, `formActions`, `headerActions`, `actionStates` |
-| `Halogen/Resources/Edit` | `record`, `optionLabels`, `fileUrls`, `entryUrls`, `headerActions`, `actionStates`, `formActions`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
+| `Halogen/Resources/Edit` | `record`, `optionLabels`, `fileUrls`, `downloadUrls`, `entryUrls`, `headerActions`, `actionStates`, `formActions`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/View` | `record`, `entryUrls`, `headerActions`, `actionStates`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
@@ -182,6 +182,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `aiAccess` | Optional, nullable | The user's AI access, which the form's `AiAccess` component shows, when it places one. |
 | `breadcrumbs` | Optional | A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's page's, the cluster and the page. |
 | `discussion` | Optional, nullable | The page's discussion, when it has one. |
+| `downloadUrls` | Required | The signed URLs that download the files of the mounted data's `downloadable` fields, under their original names where the field keeps them. |
 | `entryUrls` | Required | The URLs that the entries link to, by name. |
 | `fileUrls` | Required | The URLs of the files that the mounted data's file fields hold. |
 | `footerWidgets` | Required | The widgets below the page's content that the user may see. |
@@ -246,6 +247,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
 | `canView` | Required | Whether the user may open the record's View page, which its breadcrumb then links to. |
 | `discussion` | Optional, nullable | The record's discussion, for a user who may read it, when the resource has one. |
+| `downloadUrls` | Required | The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them. |
 | `entryUrls` | Required | The URLs that the record's entries link to, by name. |
 | `fileUrls` | Required | The URLs of the files that the record's file fields hold. |
 | `footerWidgets` | Required | The widgets below the form that the user may see. |
@@ -272,6 +274,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `aiAccess` | Optional, nullable | The AI access of the user whom the record is, which the resource's policy's `revoke_ai_access` lets an admin see and revoke here. |
 | `canView` | Required | Whether the user may view the record, which the previews of its private files require. |
 | `discussion` | Optional, nullable | The record's discussion, for a user who may read it, when the resource has one. |
+| `downloadUrls` | Optional, nullable | The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs. |
 | `entryUrls` | Required | The URLs that the record's entries link to, by name. |
 | `fileUrls` | Optional, nullable | The URLs of the files that the form's file fields hold, which only the form needs. |
 | `footerWidgets` | Required | The widgets below the record that the user may see. |
@@ -328,6 +331,7 @@ A View action that opens in a modal, and a row that previews its record, read th
 
 | Property | Presence | Meaning |
 |---|---|---|
+| `downloadUrls` | Optional | The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs. |
 | `entryUrls` | Required | The URLs that the record's entries link to, by name. |
 | `fileUrls` | Optional | The URLs of the files that the form's file fields hold, which only the form needs. |
 | `lazyEntries` | Optional | The states of the entries of the infolist's lazy sections, by section key. |

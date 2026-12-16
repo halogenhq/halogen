@@ -97,7 +97,7 @@ Add `export` to the existing policy alongside `view_any`. Keep the other resourc
 
 Without `export`, list access suffices. A denial hides the control. Starting the export, running each job and downloading the file all repeat authorization.
 
-The file belongs to the requester. Configure a private panel files disk or set `file_disk` on the action. Boot checks for a missing disk or public access without an explicit opt-in. Files expire after a week by default. Downloads return `410` after expiry, even before pruning.
+The file belongs to the requester. Configure a private panel files disk or set `file_disk` on the action. Boot checks for a missing disk or public access without an explicit opt-in. Files expire after a week by default. Downloads return `410` after expiry, even before pruning. The disk serves a download, so a `Range` request gets the part it asks for and a browser resumes a large workbook.
 
 ## Export a relationship
 
