@@ -59,6 +59,31 @@ func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 		AssertInvalid("location")
 }
 
+func TestAVenuesPinNeedsBothCoordinates(t *testing.T) {
+	client := tests.New(t)
+	organiser := tests.As(t, client, models.RoleModerator).WithHeader("Accept", "application/json")
+	loft := venueNamed(t, client, "The Forge Loft")
+	points := map[string]struct {
+		point   any
+		invalid string
+	}{
+		"no longitude":     {map[string]any{"lat": 21.0245}, "location.lng"},
+		"a null latitude":  {map[string]any{"lat": nil, "lng": 105.8532}, "location.lat"},
+		"a word":           {map[string]any{"lat": "north", "lng": 105.8532}, "location.lat"},
+		"a list of values": {[]float64{21.0245, 105.8532}, "location"},
+	}
+	for name, test := range points {
+		t.Run(name, func(t *testing.T) {
+			organiser.PatchJSON("/admin/forge/venues/"+itoa(loft.ID), venue(loft.Name, loft.City, map[string]any{"location": test.point})).
+				AssertUnprocessable().
+				AssertInvalid(test.invalid)
+		})
+	}
+	if pin := venueNamed(t, client, loft.Name).Location; pin == nil || pin.V != loft.Location.V {
+		t.Errorf("the venue's pin is %v", pin)
+	}
+}
+
 func TestTheDashboardLeadsToTheNextMeetupOnItsVenuesMap(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

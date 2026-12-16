@@ -804,9 +804,7 @@ func (mp *managed[U]) link(r *web.Request, action *bind.Action, key string) erro
 		return err
 	}
 	if err := links.linkRecord(r, action.Builtin, record); err != nil {
-		// Another request may have attached the record since this one's
-		// transaction read it.
-		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && db.IsUniqueViolation(err) {
+		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {
 			return invalidRecord()
 		}
 		return err
@@ -817,6 +815,13 @@ func (mp *managed[U]) link(r *web.Request, action *bind.Action, key string) erro
 	}
 
 	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Action: action.Schema.Name, Actor: auth.ID(r)})
+}
+
+func lostRace(err error) bool {
+	failed, ok := errors.AsType[*db.QueryError](err)
+
+	// MariaDB refuses a key newer than the transaction's snapshot with its error 1020, not as a duplicate.
+	return ok && (failed.Failure == db.UniqueViolation || failed.Code == "1020")
 }
 
 func invalidRecord() error {

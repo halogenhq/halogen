@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -59,6 +61,14 @@ func (a Amenity) Icon() schema.Icon {
 type Location struct {
 	Lat float64 `json:"lat"`
 	Lng float64 `json:"lng"`
+}
+
+// Rules refuse half a point, whose other coordinate would read as 0.
+func (l *Location) Rules() validation.Rules {
+	return validation.For(l,
+		rule.Field(&l.Lat, rule.Required),
+		rule.Field(&l.Lng, rule.Required),
+	)
 }
 
 // Venue is a place where the magazine holds its meetups, in Vietnam or

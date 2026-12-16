@@ -1,20 +1,18 @@
 /*
- * A responsive dialog or popover: centred in the window or anchored to its trigger from `sm` up, and below it UI SDK's
- * sheet, which rises from the bottom of the screen and is swiped away. The sheet places and moves itself, so the
- * popup's own placement, its width, its translation and its zoom give way to the sheet's (`revert-layer`) while it
- * presents as one, and the sheet takes the window's width, at most 88 % of its height, above the safe area.
- *
- * Both a dialog and a sheet are a column held within the visible window that scrolls as a whole, so a tall form keeps
- * every field and button within reach; a body that scrolls on its own keeps the header and the footer in view instead,
- * and reaches over the popup's padding, which leaves its controls' focus rings room. UI SDK resets a popup's height
- * limit and overflow, and the registry's dialog sets neither, so the pattern sets them, as UI SDK's scrollable dialog
- * does.
+ * A dialog centered in the window or a popover anchored to its trigger from `sm` up, and below it UI SDK's sheet, whose
+ * placement `revert-layer` gives back. Each is a column within the visible window that scrolls as a whole, or whose body
+ * scrolls on its own.
  */
 
 @utility responsive-dialog {
     &[data-presentation='dialog'] {
         @apply flex flex-col overflow-y-auto;
         max-height: calc(var(--visual-viewport-height, 100dvh) - --spacing(8));
+    }
+
+    &[data-presentation='popover'] {
+        @apply overflow-y-auto;
+        max-height: var(--available-height);
     }
 
     &[data-presentation='sheet'] {
