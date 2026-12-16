@@ -1,5 +1,5 @@
 use laravel::Application;
-use laravel::config::Environment;
+use laravel::config::app::Environment;
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, JsonObject, ListToolsResult,
@@ -99,7 +99,6 @@ impl ServerHandler for DevServer {
 
 #[cfg(test)]
 mod tests {
-    use laravel::testing::prelude::*;
     use rmcp::service::serve_server;
     use serde_json::json;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
