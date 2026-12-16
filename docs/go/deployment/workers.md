@@ -56,7 +56,7 @@ Each row commits with its receipt, so a chunk that runs again skips the rows it 
 
 ## Resume a stopped import
 
-An import whose run fails keeps its files and receipts, and its user gets an **Import stopped** notification. **Try again** there, or among the user's queued runs, resumes the run at the step that failed, after the rows it wrote. Only the user who started the import can resume it, in the panel and tenant it started in, until pruning deletes its files.
+An import whose run fails keeps its files and receipts, and its user gets an **Import stopped** notification. **Try again** there, or among the user's queued runs, resumes the run at the step that failed, after the rows it wrote. Only the user who started the import can resume it, in the panel and tenant it started in, until pruning deletes its files. While another import of theirs into the same list runs, the retry is refused as a second import is, and the stopped one stays among their runs.
 
 A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or was pruned. An import whose callback was lost finishes at most ten minutes late.
 
