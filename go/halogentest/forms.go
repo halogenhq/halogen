@@ -834,6 +834,19 @@ func (r Resource) FormState(state map[string]any) *FormState {
 	return &FormState{url: r.url + "/form-state", state: maps.Clone(state)}
 }
 
+// ActionFormState returns a change of a live field of an action's modal, whose state before the
+// change is state, as the browser sends it to the action whose URL is action: a record's at
+// /admin/posts/5/actions/publish, a list's at /admin/posts/actions/sync or
+// /admin/posts/bulk-actions/retag. It is authorized as the action's run and runs nothing:
+//
+//	halogentest.ActionFormState("/admin/orders/5/actions/ship", map[string]any{"tracking_number": ""}).
+//		Set("carrier", "ups").
+//		Send(t, staff).
+//		AssertSet("tracking_number", "1Z")
+func ActionFormState(action string, state map[string]any) *FormState {
+	return &FormState{url: action + "/form-state", inModal: true, state: maps.Clone(state)}
+}
+
 func (r Resource) send(t testing.TB, browser *webtest.Client, method, target string, input map[string]any) *webtest.Response {
 	t.Helper()
 	body, err := json.Marshal(input)
@@ -882,18 +895,25 @@ func checkResponse(t testing.TB, response *webtest.Response) {
 	}
 }
 
-// FormState is a change of a live field of a resource's form, which sends the form's state to the
-// field's AfterStateUpdated as the browser does. It starts from the create page's state, which
-// [FormState.Record] turns into the edit page's.
+// FormState is a change of a live field of a form, which sends the form's state to the field's
+// AfterStateUpdated as the browser does. A resource's or a relation manager's starts from the
+// create form's state, which [FormState.Record] turns into the edit form's.
 type FormState struct {
-	url   string
-	key   string
-	field string
-	state map[string]any
+	url     string
+	key     string
+	field   string
+	state   map[string]any
+	changes []fieldChange
+	inModal bool
 }
 
-// Record sends the state of the edit page of the record whose route key is key, which the policy
-// must let the user update.
+type fieldChange struct {
+	path  string
+	value any
+}
+
+// Record sends the state of the edit form of the record whose route key is key, which the policy
+// must let the user update. An action's modal has none.
 func (f *FormState) Record(key any) *FormState {
 	f.key = fmt.Sprint(key)
 
@@ -901,9 +921,10 @@ func (f *FormState) Record(key any) *FormState {
 }
 
 // Set changes the field name to value, as the user does, which is the field whose
-// AfterStateUpdated runs: the last one changed, when called again.
+// AfterStateUpdated runs: the last one changed, when called again. A field of an item that the
+// state holds goes by its path, as speakers.1.name, or sections.0.data.title for a block's.
 func (f *FormState) Set(name string, value any) *FormState {
-	f.state[name] = value
+	f.changes = append(f.changes, fieldChange{path: name, value: value})
 	f.field = name
 
 	return f
@@ -916,12 +937,57 @@ func (f *FormState) Send(t testing.TB, browser *webtest.Client) *FormStateRespon
 	if f.field == "" {
 		t.Fatal("a form state request changes a live field: call Set with its name")
 	}
-	body := map[string]any{"action": "create", "field": f.field, "state": f.state}
-	if f.key != "" {
+	if f.inModal && f.key != "" {
+		t.Fatal("an action's modal is no record's edit form: give ActionFormState the URL of the record's action, and leave Record out")
+	}
+	body := map[string]any{"field": f.field, "state": f.changed(t)}
+	switch {
+	case f.key != "":
 		body["action"], body["key"] = "update", f.key
+	case !f.inModal:
+		body["action"] = "create"
 	}
 
 	return &FormStateResponse{t: t, Response: browser.PostJSON(f.url, body)}
+}
+
+func (f *FormState) changed(t testing.TB) map[string]any {
+	t.Helper()
+	encoded, err := json.Marshal(f.state)
+	if err != nil {
+		t.Fatalf("the form's state isn't JSON: %v", err)
+	}
+	state := map[string]any{}
+	if err := json.Unmarshal(encoded, &state); err != nil {
+		t.Fatalf("the form's state isn't an object: %v", err)
+	}
+	for _, change := range f.changes {
+		if !setAt(state, strings.Split(change.path, "."), change.value) {
+			t.Fatalf("the form's state has no item at %s: give it the items of the list", change.path)
+		}
+	}
+
+	return state
+}
+
+func setAt(node any, path []string, value any) bool {
+	last := len(path) == 1
+	switch node := node.(type) {
+	case map[string]any:
+		if last {
+			node[path[0]] = value
+			return true
+		}
+		return setAt(node[path[0]], path[1:], value)
+	case []any:
+		at, err := strconv.Atoi(path[0])
+		if err != nil || at < 0 || at >= len(node) || last {
+			return false
+		}
+		return setAt(node[at], path[1:], value)
+	}
+
+	return false
 }
 
 // FormStateResponse is the answer to a [FormState]: what the field's AfterStateUpdated changed in

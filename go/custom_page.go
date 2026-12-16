@@ -415,7 +415,9 @@ func (c *customPage) navigationBadge(ctx context.Context, base string) (string, 
 func (c *customPage) routes(p *panel, route *routing.Router) {
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
-		precognitive(route).Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).Name("actions")
+		run := func(r *web.Request) *web.Response { return c.runAction(p, r) }
+		precognitive(route).Post("/actions/{action}", run).Name("actions")
+		reading(route).Post("/actions/{action}/form-state", modalState(run)).Name("actions.form-state")
 		if len(c.handlers) > 0 {
 			route.Post("/{handler}", func(r *web.Request) *web.Response { return c.handle(p, r) }).Name("handlers")
 		}
@@ -489,9 +491,8 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 	if err := pages.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
-	if _, ok := precognitionOf(r); ok {
-		_, err := action.Prepare(r)
-		return prepared(r, err)
+	if answer := pages.asked(r, action); answer != nil {
+		return answer
 	}
 	if err := pages.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)

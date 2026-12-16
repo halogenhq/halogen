@@ -251,7 +251,7 @@ A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record
 A record page answers its show, its save and its fields' options, with no route for form state or form actions. So its form can't have a field's `AfterStateUpdated` or a server form action, whether the page has a `SubmitFunc` or not:
 
 ```text
-halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource and of a schema page that submits send their state
+halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
 Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.

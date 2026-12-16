@@ -19,10 +19,6 @@ import (
 )
 
 // updateState takes a list item's field by its path, as speakers.1.name, or sections.2.data.title for a block's.
-func (r *resource) updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
-	return updateState(ctx, r.inputs, operation, field, state)
-}
-
 func updateState(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateIn(ctx, inputs, operation, field, state, false)
 }
@@ -166,39 +162,166 @@ type formStateUpdate struct {
 	State  map[string]any `json:"state"`
 }
 
-// It shares Precognition's throttle, so a form's live changes and live validation have one budget a user.
-func (pg *resourcePages) formState(r *web.Request) *web.Response {
+// The browser names the save that the state is authorized as where the route serves two.
+func saveStateOf(r *web.Request) (formStateUpdate, schema.Operation, error) {
 	var update formStateUpdate
 	if err := r.ValidateInto(&update,
 		rule.Field(&update.Action, rule.Required, rule.In("create", "update")),
 		rule.Field(&update.Field, rule.Required),
 	); err != nil {
-		return web.Fail(err)
+		return update, "", err
 	}
-	operation := schema.OperationCreate
-	if update.Action == "update" {
-		operation = schema.OperationEdit
-		if update.Key == "" {
-			return web.Abort(http.StatusNotFound)
-		}
-		record, err := pg.resource.find(r, update.Key)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
-			return web.Fail(err)
-		}
-	} else if _, err := pg.writes(r, nil, ""); err != nil {
-		return web.Fail(err)
+	if update.Action == "create" {
+		return update, schema.OperationCreate, nil
 	}
-	state, err := stateOf(update.State)
+	if update.Key == "" {
+		return update, "", web.Errorf(http.StatusNotFound, "Not Found")
+	}
+
+	return update, schema.OperationEdit, nil
+}
+
+// It shares Precognition's throttle, so a form's live changes and live validation have one budget a user.
+func (pg *resourcePages) formState(r *web.Request) *web.Response {
+	update, operation, err := saveStateOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	patch, err := pg.resource.updateState(r, operation, update.Field, state)
+	var record any
+	var ability schema.RecordAbility
+	if operation == schema.OperationEdit {
+		if record, err = pg.resource.find(r, update.Key); err != nil {
+			return web.Fail(err)
+		}
+		ability = schema.RecordAbilityUpdate
+	}
+	if _, err := pg.writes(r, record, ability); err != nil {
+		return web.Fail(err)
+	}
+
+	return update.answer(r, pg.resource.inputs, operation)
+}
+
+func (pg *resourcePages) relationFormState(r *web.Request) *web.Response {
+	update, operation, err := saveStateOf(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	mp, err := pg.bindManager(r, recordEdit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if operation == schema.OperationCreate {
+		if _, err := mp.offersHeader(r, string(bind.BuiltinCreate)); err != nil {
+			return web.Fail(err)
+		}
+		if _, err := mp.writes(r, nil, ""); err != nil {
+			return web.Fail(err)
+		}
+		return update.answer(r, mp.resource.inputs, operation)
+	}
+	if err := mp.offersRow(string(bind.BuiltinEdit)); err != nil {
+		return web.Fail(err)
+	}
+	record, err := mp.resource.find(r, update.Key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := mp.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+		return web.Fail(err)
+	}
+	locked, err := mp.resource.lockedForm(r, record)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if locked != nil {
+		return web.Abort(http.StatusForbidden)
+	}
+
+	return update.answer(r, mp.resource.inputs, operation)
+}
+
+func answerState(r *web.Request, inputs []bind.Input, operation schema.Operation) *web.Response {
+	var update formStateUpdate
+	if err := r.ValidateInto(&update, rule.Field(&update.Field, rule.Required)); err != nil {
+		return web.Fail(err)
+	}
+
+	return update.answer(r, inputs, operation)
+}
+
+func (u formStateUpdate) answer(r *web.Request, inputs []bind.Input, operation schema.Operation) *web.Response {
+	state, err := stateOf(u.State)
+	if err != nil {
+		return web.Fail(err)
+	}
+	patch, err := updateState(r, inputs, operation, u.Field, state)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return web.JSON(patch)
+}
+
+type modalStateKey struct{}
+
+// modalState is the route of a live field of an action's modal. The handler of the action's run authorizes it as the
+// run, and answers it in place of the run.
+func modalState(run web.Handler) web.Handler {
+	return func(r *web.Request) *web.Response {
+		return precognitionThrottle.Handle(r, func(r *web.Request) *web.Response {
+			return run(r.WithContext(context.WithValue(r.Context(), modalStateKey{}, true)))
+		})
+	}
+}
+
+func asksModalState(ctx context.Context) bool {
+	asks, _ := ctx.Value(modalStateKey{}).(bool)
+
+	return asks
+}
+
+// Whether the request asks about an action's input alone and runs nothing.
+func asksOnly(ctx context.Context) bool {
+	_, precognitive := precognitionOf(ctx)
+
+	return precognitive || asksModalState(ctx)
+}
+
+// The answer to a request that asks about the input of action alone, or nil for a run's.
+func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Response {
+	if asksModalState(r) {
+		return answerState(r, action.Inputs, schema.OperationCreate)
+	}
+	if _, ok := precognitionOf(r); !ok {
+		return nil
+	}
+	_, err := pg.prepare(r, action)
+
+	return prepared(r, err)
+}
+
+const formStateSegment = "form-state"
+
+// A modal's state has the shape of an option form's post, so they share its route.
+func (pg *resourcePages) optionFormOrModalState(r *web.Request) *web.Response {
+	var run web.Handler
+	switch r.PathValue("fields") + "/" + r.PathValue("form") {
+	case "fields/option-form":
+		return pg.optionFormStore(r)
+	case "actions/" + formStateSegment:
+		run = pg.resourceAction
+	case "bulk-actions/" + formStateSegment:
+		run = pg.bulkAction
+	default:
+		return web.Abort(http.StatusNotFound)
+	}
+	r.SetPathValue("action", r.PathValue("field"))
+
+	return modalState(run)(r)
+}
+
+// The routes of a modal's state that the router can't tell from one that writes the session.
+func isModalState(r *web.Request) bool {
+	return r.PathValue("form") == formStateSegment
 }
