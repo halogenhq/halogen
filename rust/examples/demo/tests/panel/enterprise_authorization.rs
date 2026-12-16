@@ -67,6 +67,7 @@ fn id_jag(idp: &FakeIdentityProvider, jti: &str, sub: &str, email: &str, scope: 
         "jti": jti,
         "sub": sub,
         "email": email,
+        "email_verified": true,
         "aud": AUTHORIZATION_SERVER,
         "resource": MCP,
         "client_id": CLAUDE,
@@ -135,6 +136,7 @@ async fn a_subject_that_matches_no_verified_user_is_refused_and_never_created(
     let idp = identity_provider();
     let _http = serve(&idp);
     let unverified = User::factory().role(Role::Contributor).unverified().create().await?;
+    let minh = staff(Role::Editor).await?;
     let users = User::query().count().await?;
 
     for (jti, email) in [("1", "stranger@forge.example"), ("2", unverified.email.as_str())] {
@@ -143,6 +145,24 @@ async fn a_subject_that_matches_no_verified_user_is_refused_and_never_created(
             .unwrap_err();
         assert_eq!(refusal.error, RefusalError::AccessDenied);
     }
+    // A verified staff member's address, which the provider doesn't say it verified, may be anyone's.
+    let now = laravel::now().timestamp().as_second();
+    let unattested = idp.id_jag(json!({
+        "jti": "3",
+        "sub": "00u-3",
+        "email": minh.email,
+        "email_verified": false,
+        "aud": AUTHORIZATION_SERVER,
+        "resource": MCP,
+        "client_id": CLAUDE,
+        "exp": now + 300,
+        "iat": now,
+        "scope": "read",
+    }));
+    assert_eq!(
+        present(&unattested).await?.unwrap_err().error,
+        RefusalError::AccessDenied
+    );
     assert_eq!(User::query().count().await?, users);
     assert_security_event::<AiGrantRefused>(&events, |event| {
         event.issuer.as_deref() == Some(ISSUER)

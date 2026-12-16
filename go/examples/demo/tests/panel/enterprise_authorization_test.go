@@ -84,7 +84,7 @@ func (e *enterprise) presentTo(panel, jti, sub, email, scope string, changes ...
 	e.t.Helper()
 	now := date.Now(e.app.Context())
 	claims := map[string]any{
-		"jti": jti, "sub": sub, "email": email, "aud": "http://example.com/" + panel, "resource": "http://example.com/" + panel + "/mcp",
+		"jti": jti, "sub": sub, "email": email, "email_verified": true, "aud": "http://example.com/" + panel, "resource": "http://example.com/" + panel + "/mcp",
 		"client_id": claudeURL, "exp": now.Add(5 * time.Minute).Unix(), "iat": now.Unix(), "scope": scope,
 	}
 	for _, change := range changes {
@@ -143,6 +143,10 @@ func TestASubjectThatMatchesNoVerifiedUserIsRefusedAndNeverCreated(t *testing.T)
 	for jti, email := range map[string]string{"1": "stranger@forge.example", "2": unverified.Email} {
 		newsroom.present(jti, "00u-"+jti, email, "read").AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "access_denied")
 	}
+	// A verified staff member's address, which the provider doesn't say it verified, may be anyone's.
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	newsroom.present("3", "00u-3", minh.Email, "read", map[string]any{"email_verified": false}).
+		AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "access_denied")
 	if now := newsroom.users(); now != users {
 		t.Errorf("the refused assertions left %d users, not %d", now, users)
 	}

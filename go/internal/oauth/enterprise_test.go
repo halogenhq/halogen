@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -78,7 +79,7 @@ func (k signingKey) sign(t *testing.T, claims map[string]any) string {
 // A nil value leaves the claim out.
 func claimsAt(at time.Time, changes ...map[string]any) map[string]any {
 	claims := map[string]any{
-		"jti": "9e43f81b64a33f20116179", "iss": idp, "sub": "U019488227", "email": "linh@forge.test", "aud": issuer,
+		"jti": "9e43f81b64a33f20116179", "iss": idp, "sub": "U019488227", "email": "linh@forge.test", "email_verified": true, "aud": issuer,
 		"resource": mcpURL, "client_id": claudeURL, "exp": at.Add(5 * time.Minute).Unix(), "iat": at.Unix(),
 		"scope": "read write:posts chat.history",
 	}
@@ -132,6 +133,17 @@ func TestAValidAssertionGrantsItsKnownScopesToItsSubject(t *testing.T) {
 	}
 	if assertion.Grant.String() != "read write:posts" || !assertion.ExpiresAt.Equal(test.client.Now().Add(5*time.Minute)) {
 		t.Errorf("the assertion grants %s until %s", assertion.Grant, assertion.ExpiresAt)
+	}
+}
+
+func TestAnAddressThatTheProviderDidntVerifyNamesNobody(t *testing.T) {
+	test := newIDP(t)
+	for i, verified := range []any{nil, false, "true"} {
+		claims := claimsAt(test.client.Now(), map[string]any{"jti": fmt.Sprint("unverified-", i), "email_verified": verified})
+		assertion, err := accept(test.client.Context(), trusted(), test.key.sign(t, claims))
+		if err != nil || assertion.Email != "" {
+			t.Errorf("an assertion whose email_verified is %v names %q, %v", verified, assertion.Email, err)
+		}
 	}
 }
 

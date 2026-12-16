@@ -279,6 +279,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: an OAuth client's metadata document lists one to ten redirect URIs, each HTTPS or HTTP on the loopback address, as a registration does. A document could name a `javascript:` URI, which the consent page then sent the user to in the panel's origin.
 - Rust: the consent page sends the user back only to an HTTPS or loopback redirect URI, and shows only a client's HTTPS links.
 - Rust: the token endpoint counts a client's budget once it knows the client, so a made-up `client_id` spends none and leaves no count in the cache.
+- Rust: an identity assertion links an account by its `email` only when its `email_verified` is `true`.
 
 ## [0.4.0] - 2026-12-16
 
