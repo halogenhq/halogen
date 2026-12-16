@@ -350,6 +350,8 @@ fn record_states(
     Ok(states)
 }
 
+type PageGroups = (Option<Vec<RecordGroup>>, Vec<(Value, bool)>);
+
 // The groups of a page's `records` when `query` groups them: each run of records with one value of the group's column,
 // or for a group by a related record, of its foreign key. With each comes the key of its first record, and whether it is
 // the group of the records without a value.
@@ -358,7 +360,7 @@ fn record_groups(
     table: &TableSpec,
     query: &TableQuery,
     records: &Records,
-) -> laravel::Result<(Option<Vec<RecordGroup>>, Vec<(Value, bool)>)> {
+) -> laravel::Result<PageGroups> {
     let (model, slug) = (engine.model(), engine.slug());
     let Some(group) = table.group_order(query) else {
         return Ok((None, Vec::new()));

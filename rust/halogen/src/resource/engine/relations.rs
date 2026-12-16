@@ -324,8 +324,8 @@ impl<M> fmt::Debug for TitleAlone<M> {
     }
 }
 
-/// A related record's column with the relation that a record's field of the type `F` holds, whose
-/// [`TitleAlone`] the macro reads with the traits below in scope, as it reads a [`ColumnType`].
+/// A related record's column with the relation that a record's field of the type `F` holds, whose title the macro
+/// reads with the traits below in scope.
 pub struct RelatedTitle<M, R, F, N, T> {
     relation: R,
     field: fn(&M) -> &F,

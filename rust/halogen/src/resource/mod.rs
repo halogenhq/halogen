@@ -127,8 +127,10 @@ pub fn nested_parent(slug: &str) -> laravel::Result<String> {
 struct ModifyQuery {
     query_type: &'static str,
     user_type: &'static str,
-    run: Arc<dyn Fn(AnyQuery, ErasedUser<'_>) -> Option<AnyQuery> + Send + Sync>,
+    run: Arc<ModifyFn>,
 }
+
+type ModifyFn = dyn Fn(AnyQuery, ErasedUser<'_>) -> Option<AnyQuery> + Send + Sync;
 
 // A narrowing's closure over the query of its resource's model.
 pub(crate) type Narrow = Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>;
@@ -564,7 +566,7 @@ pub type Abilities = Vec<&'static str>;
 impl RecordOptions {
     pub(crate) fn modified<U: std::any::Any + Send + Sync>(&self, user: &U) -> Option<Vec<String>> {
         let modify = self.modify_query.as_ref().expect("the relationship modifies its query");
-        let query = (modify.run)(Box::new(Vec::<String>::new()), ErasedUser::new(user))?;
+        let query = (modify.run)(Box::<Vec<String>>::default(), ErasedUser::new(user))?;
         Some(*query.downcast().expect("the closure's query"))
     }
 }

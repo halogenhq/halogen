@@ -72,7 +72,7 @@ enum By {
     // Whether the column of the level's name holds each of these values, in turn: a group's labels.
     Labels(Vec<Value>),
     // How relevant each record is to a full-text search.
-    Relevance(Relevance),
+    Relevance(Box<Relevance>),
 }
 
 // How a sort orders a column beyond its direction (D41).
@@ -132,7 +132,7 @@ impl<'m> Sort<'m> {
                     name: "relevance".to_owned(),
                     direction: relevance.direction,
                     ordering: None,
-                    by: By::Relevance(relevance),
+                    by: By::Relevance(Box::new(relevance)),
                 });
             }
         }

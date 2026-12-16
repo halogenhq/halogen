@@ -128,7 +128,7 @@ impl<T> UntypedColumn for ColumnType<T> {}
 
 /// Of a text column.
 pub trait TextColumnType {
-    /// [`Searched::Text`].
+    /// Searched by the text that it contains.
     fn search(&self) -> Searched {
         Searched::Text
     }
@@ -140,7 +140,7 @@ impl TextColumnType for &&ColumnType<Option<String>> {}
 
 /// Of a column of another type that decodes from JSON and binds.
 pub trait ValueColumnType {
-    /// [`Searched::Value`].
+    /// Searched by the value that the term decodes as.
     fn search(&self) -> Searched;
 }
 
@@ -152,7 +152,7 @@ impl<T: DeserializeOwned + Into<db::Value<'static>>> ValueColumnType for &Column
 
 /// Of a column of any other type.
 pub trait UnsearchedColumnType {
-    /// [`Searched::Nothing`].
+    /// Never searched.
     fn search(&self) -> Searched {
         Searched::Nothing
     }
