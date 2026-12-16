@@ -39,16 +39,13 @@ async fn upload_slides(app: &Application, user: &User, meetup: &Meetup, file: At
 /// Uploads `file` for the field `slides` of the action `action`'s modal on `meetup`, by its name, for
 /// the actions that have no such field.
 async fn upload_for(app: &Application, user: &User, meetup: &Meetup, action: &str, file: Attachment) -> TestResponse {
-    let record = meetup.id.to_string();
-    app.post("/admin/forge/uploads")
+    let url = format!(
+        "/admin/forge/uploads?resource=meetups&record={}&action={action}&field=slides",
+        meetup.id
+    );
+    app.post(url)
         .acting_as_past_challenge(user)
         .header("accept", "application/json")
-        .form([
-            ("resource", "meetups"),
-            ("record", record.as_str()),
-            ("action", action),
-            ("field", "slides"),
-        ])
         .attach("file", file)
         .await
 }

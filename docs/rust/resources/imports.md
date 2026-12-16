@@ -72,7 +72,7 @@ The `xlsx` feature reads the first sheet, with cached formula results and ISO da
 | Cell | 32 KiB |
 | Unpacked workbook | Ten times the file limit |
 
-An unreadable file, an exceeded limit, a missing required mapping or headers with no data return `422` before any write.
+The start's request may hold the panel's largest `max_bytes` and a mebibyte for its mapping, and a larger one is a `413`. An unreadable file, an exceeded limit, a missing required mapping or headers with no data return `422` before any write.
 
 ## Process rows durably
 
@@ -86,7 +86,7 @@ Laravel for Rust registers the import's workflow under the path of the `Customer
 
 ## Authorize and validate configuration
 
-The optional `import(user)` ability controls access. Without it, Halogen checks `create`, or `view_any` for an update-only import. Jobs and downloads check again.
+The optional `import(user)` ability controls access. Without it, Halogen checks `create`, or `view_any` for an update-only import. The start asks before it reads the file and counts each user's five starts a minute there, so a refused user uploads nothing. Jobs and downloads check again.
 
 Each row checks Create or Update and validates the field and resource rules. Updates respect the scope, the tenant and form locks, and creates receive the tenant's ownership. Mutations, the resource's replacements, hooks and events apply, while an action's own replacements don't. Extra input takes serde's defaults.
 

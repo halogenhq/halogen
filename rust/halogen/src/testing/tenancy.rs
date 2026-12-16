@@ -541,15 +541,15 @@ where
         else {
             return;
         };
+        let query = form_urlencoded::Serializer::new(String::new())
+            .append_pair("resource", self.slug())
+            .append_pair("field", field.name())
+            .append_pair("record", &other.key)
+            .finish();
         let request = self
             .app
-            .post(self.url("/uploads"))
+            .post(self.url(&format!("/uploads?{query}")))
             .header("accept", "application/json")
-            .form([
-                ("resource", self.slug().to_owned()),
-                ("field", field.name().to_owned()),
-                ("record", other.key.clone()),
-            ])
             .attach("file", Attachment::fake_image("isolation.png", 16, 16));
         self.expect(request, "upload", |status| status.is_client_error()).await;
     }

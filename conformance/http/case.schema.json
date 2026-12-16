@@ -49,7 +49,7 @@
                 },
                 "query": {
                     "type": "object",
-                    "description": "The query string's parameters, in Halogen's grammar: search, sort (-column for descending), filter[name], page and per_page.",
+                    "description": "The query string's parameters, in Halogen's grammar: search, sort (-column for descending), filter[name], page and per_page, or what an upload is for.",
                     "additionalProperties": { "type": ["string", "number", "boolean"] }
                 },
                 "headers": { "type": "object", "additionalProperties": { "type": "string" } },

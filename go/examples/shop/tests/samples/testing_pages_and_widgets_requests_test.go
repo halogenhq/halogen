@@ -64,7 +64,7 @@ func pdf(name string) webtest.File {
 
 func upload(browser *webtest.Client, page, field string, file webtest.File) *webtest.Response {
 	return browser.WithHeader("Accept", "application/json").
-		Upload("/admin/uploads", url.Values{"page": {page}, "field": {field}}, file)
+		Upload("/admin/uploads?"+url.Values{"page": {page}, "field": {field}}.Encode(), nil, file)
 }
 
 func offers(options []schema.SelectOption, label string) bool {
