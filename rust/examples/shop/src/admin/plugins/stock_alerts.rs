@@ -70,7 +70,8 @@ impl Plugin<User> for StockAlerts {
                 route.get("/stock-alerts/low-stock", download);
             })
             .asset_module(
-                AssetModule::embedded::<CustomElements>(
+                AssetModule::embedded(
+                    CustomElements,
                     "stock-alerts",
                     BUNDLE,
                     "stock-alerts.js",

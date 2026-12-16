@@ -19,7 +19,7 @@ pub mod register_hook_module {
                 },
             )
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["LoginHelp"]),
             )
     }
@@ -49,7 +49,7 @@ pub mod limit_pages_resource {
                 .pages([PageComponent::ResourcesCreate, PageComponent::ResourcesEdit])
             })
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["PriceNote"]),
             )
     }
@@ -79,7 +79,7 @@ pub mod load_props_user {
                 .visible_for(OrderPolicy::view_any)
             })
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["OrdersToShip"]),
             )
     }
@@ -123,7 +123,7 @@ pub mod read_pages_record {
                 },
             )
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["ProductSales"]),
             )
     }

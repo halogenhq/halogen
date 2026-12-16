@@ -12,12 +12,12 @@ pub mod new {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .asset_module(
-                AssetModule::new::<React>("/build/halogen-extensions/extensions.js")
+                AssetModule::new(React, "/build/halogen-extensions/extensions.js")
                     .components(["StockStepper", "StockLevel", "StockLevelEntry"])
                     .pages(["Restock"]),
             )
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["LoginHelp"]),
             )
     }
@@ -32,7 +32,7 @@ pub mod embedded {
     const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
 
     pub fn module() -> AssetModule {
-        AssetModule::embedded::<CustomElements>("stock-alerts", BUNDLE, "stock-alerts.js")
+        AssetModule::embedded(CustomElements, "stock-alerts", BUNDLE, "stock-alerts.js")
             .components(["StockAlertsNotice"])
             .stylesheets(["stock-alerts.css"])
             .schema(1)
@@ -42,24 +42,29 @@ pub mod embedded {
 
 pub mod targets {
     //#region extending/asset-modules/5
-    use halogen::{AssetModule, CustomElements, Panel, Plugin};
-    use halogen_react::React;
+    use halogen::{AssetModule, CustomElements, Panel, Plugin, RendererId};
     use laravel::embed::Embedded;
 
     use crate::models::User;
 
     const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
 
-    /// The notice as a React component, which a React panel loads.
+    /// The notice as a React component, which a React panel loads, named by the
+    /// renderer's ID, so that the plugin doesn't depend on its crate.
     fn react() -> AssetModule {
-        AssetModule::embedded::<React>("stock-alerts", BUNDLE, "react/stock-alerts.js")
-            .components(["StockAlertsNotice"])
-            .schema(1)
+        AssetModule::embedded(
+            RendererId("react"),
+            "stock-alerts",
+            BUNDLE,
+            "react/stock-alerts.js",
+        )
+        .components(["StockAlertsNotice"])
+        .schema(1)
     }
 
     /// The notice as a custom element, which a panel of any other renderer loads.
     fn elements() -> AssetModule {
-        AssetModule::embedded::<CustomElements>("stock-alerts", BUNDLE, "stock-alerts.js")
+        AssetModule::embedded(CustomElements, "stock-alerts", BUNDLE, "stock-alerts.js")
             .components(["StockAlertsNotice"])
             .stylesheets(["stock-alerts.css"])
             .schema(1)

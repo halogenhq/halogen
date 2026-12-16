@@ -25,6 +25,7 @@ The server serves a renderer under `/vendor/halogen-{id}/`. The build uses that 
 | `runtime/halogen-core.js` | Shared core runtime |
 | `runtime/halogen-core-registry.js` | Shared application registry |
 | `runtime/inertia-core.js` | Shared Inertia router and HTTP client |
+| `runtime/tiptap-core.js` | Shared TipTap core, on which a rich editor's extensions run |
 
 A renderer that also [renders on the server](#render-on-the-server) has `ssr.js` beside them.
 
@@ -127,9 +128,11 @@ The server sends the dashboard, the schema pages, the resources' pages and the a
 
 ## The import map
 
-Every renderer shares `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core` through the runtime entries above. An application module leaves these specifiers external.
+Every renderer shares `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core` through the runtime entries above. An application module leaves these specifiers external.
 
-The React renderer also shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`. Each has a manifest entry and preserves its public exports. The entries and feature chunks use the same implementation modules, so there is one registry, router and framework instance.
+The rich editor of every renderer runs on `@tiptap/core`, so an extension that imports it works under each of them. An extension that draws its node with a framework's components belongs in that renderer's module.
+
+The React renderer also shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react` and `@halogenhq/react`. Each has a manifest entry and preserves its public exports. The entries and feature chunks use the same implementation modules, so there is one registry, router and framework instance.
 
 Direct `@ui-sdk/*` imports aren't in that map. Application React controls compose the renderer's exported primitives.
 
@@ -178,7 +181,7 @@ Load `panel.assetModules` through `loadAssetModules` before resolving the first 
 | `registeredPage` | Custom page component |
 | `registeredElement`, `defineHalogenElement` | Element definition and its loaded tag |
 | `registeredIcon` | Custom icon node |
-| `registeredEditorExtensions` | Rich-editor plugin extensions |
+| `registeredEditorExtensions` | A rich editor's TipTap extensions, by the names in its `extensions` |
 | `describeMissing` | Translated missing-registration or load-failure feedback |
 
 An unknown component displays a notice in place. A failed custom page displays an error inside the panel layout. One failed module doesn't prevent unrelated regions from rendering.
@@ -190,7 +193,7 @@ An unknown component displays a notice in place. A failed custom page displays a
 | Built-ins | Every corpus component and state renders without an unknown-component fallback |
 | Layout | Responsive schema values follow their container, including inside a modal |
 | Visits | A visit to another page that runs past `SLOW_VISIT_DELAY`, which core's `watchSlowVisits` reports, swaps the page it leaves for a busy skeleton |
-| Extensions | Framework components and all six custom-element kinds receive the documented props |
+| Extensions | Framework components and every [custom-element kind](element-contract.md#properties) receive the documented props |
 | Hooks | Every render-hook place, scope and computed-props request is honored |
 | Styling | Core tokens, patterns, fonts and documented CSS hooks remain available |
 | Icons | An icon that a response names shows in the first render, from its drawing. A custom icon's nodes render, and so does any other name of the contract's Lucide release. |

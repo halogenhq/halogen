@@ -143,8 +143,10 @@ func (p *Panel[U]) SocialLogin[PU interface {
 }
 
 // GuestAccess opens the resources' lists and View pages to guests, under
-// each resource's guest policies.
+// each resource's guest policies. Only the host sets it: the panel fails to
+// boot when a plugin does.
 func (p *Panel[U]) GuestAccess() *Panel[U] {
+	p.engine.checks.hostOnly("GuestAccess")
 	p.engine.accounts.GuestAccess = true
 
 	return p

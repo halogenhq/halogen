@@ -150,10 +150,10 @@ func (p *Panel[U]) ContentSecurityPolicyReportToPanel() *Panel[U] {
 // ContentSecurityPolicyReportOnly sends the policy as
 // Content-Security-Policy-Report-Only: browsers report what it would
 // refuse, and refuse nothing. Roll a stricter policy out with it and a
-// report destination, then enforce it once the reports are quiet. The panel
-// fails to boot when a plugin sets it after the host or another plugin did.
+// report destination, then enforce it once the reports are quiet. Only the
+// host sets it: the panel fails to boot when a plugin does.
 func (p *Panel[U]) ContentSecurityPolicyReportOnly() *Panel[U] {
-	p.engine.checks.sets("ContentSecurityPolicyReportOnly")
+	p.engine.checks.hostOnly("ContentSecurityPolicyReportOnly")
 	p.engine.csp.reportOnly = true
 
 	return p

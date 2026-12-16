@@ -1,16 +1,17 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Panel, PanelId, PanelUser, Plugin, Renderer, any_user, schema};
+use crate::{Admin, Panel, PanelId, PanelUser, Plugin, Renderer, any_user, schema};
 
-/// Asserts that the plugin `P` conforms to the panel's contract in a panel [`Admin`](crate::Admin) of
-/// its own, without tenants, as [`assert_plugin_conforms_in`] checks it in the panel that a test
-/// builds.
+/// Asserts that `plugin`, as the host configures it, conforms to the panel's contract in a panel
+/// [`Admin`](crate::Admin) of its own, without tenants, as [`assert_plugin_conforms_in`] checks it in
+/// the panel that a test builds.
 ///
 /// ```ignore
 /// #[test]
 /// fn the_redirects_plugin_conforms() {
-///     halogen::testing::assert_plugin_conforms::<User, Redirects, R>();
+///     let redirects = Redirects::default().navigation_group(Desk::Administration);
+///     halogen::testing::assert_plugin_conforms::<User, MyRenderer>(redirects);
 /// }
 /// ```
 ///
@@ -18,45 +19,56 @@ use crate::{Panel, PanelId, PanelUser, Plugin, Renderer, any_user, schema};
 ///
 /// With what doesn't conform, as [`assert_plugin_conforms_in`] does.
 #[track_caller]
-pub fn assert_plugin_conforms<U, P, R>()
+pub fn assert_plugin_conforms<U, R>(plugin: impl Plugin<U>)
 where
     U: PanelUser,
-    P: Plugin<U> + Default,
     R: Renderer,
 {
-    assert_plugin_conforms_in::<P, R, U, crate::Admin>(Panel::new(any_user));
+    in_a_panel_of_its_own::<_, R, _>(plugin);
 }
 
-/// Asserts that the plugin `P` conforms to the panel's contract in `panel`, a panel of any ID, with
-/// the tenants, the resources and the pages that the test gives it: its bundle was built for this
-/// Halogen's [`schema::VERSION`], as its `SCHEMA` and each of its asset modules say, it boots in
-/// `panel` with the renderer `R` and its default config section, with every component that it
-/// renders listed by one of its asset modules, and the schema of each resource and render hook reads
-/// back as the schema types that the renderer is generated from. With the `contract-checks`
+#[track_caller]
+fn in_a_panel_of_its_own<P, R, U>(plugin: P)
+where
+    P: Plugin<U>,
+    R: Renderer,
+    U: PanelUser,
+{
+    assert_plugin_conforms_in::<P, R, U, Admin>(Panel::new(any_user).plugin_with(plugin));
+}
+
+/// Asserts that the plugin `P`, as `panel` adds it, conforms to the panel's contract: its bundle was
+/// built for this Halogen's [`schema::VERSION`], as its `SCHEMA` and each of its asset modules say, the
+/// panel boots with it on the renderer `R` and with its default config section, with every component
+/// that it renders listed by one of its asset modules, and the schema of each resource and render hook
+/// reads back as the schema types that the renderer is generated from. With the `contract-checks`
 /// feature, the props that the panel gives each component of the plugin's modules, set once, must
 /// be what its `resources/js/halogen/<name>.schema.json` in the plugin's crate describes (see
 /// [`Plugin::MANIFEST_DIR`]).
 ///
-/// A plugin of the contributors' portal is checked in a panel of its ID and its tenant, where its
-/// resources must say whose records they are, and a plugin generic over a host's resource is
-/// checked with a resource that the test's panel registers:
+/// The panel is the one a test builds, of any ID, with the tenants, the resources and the pages that the
+/// plugin needs, or the application's own, and it adds the plugin itself:
 ///
 /// ```ignore
 /// #[test]
 /// fn the_board_conforms_in_the_portal() {
-///     let portal = Panel::new(any_user::<User>).id::<Write>().tenant::<Publication>();
+///     let portal = Panel::new(any_user::<User>)
+///         .id::<Write>()
+///         .tenant::<Publication>()
+///         .plugin_with(Announcements::<PostResource>::default().limit(5));
 ///     halogen::testing::assert_plugin_conforms_in::<Announcements<PostResource>, MyRenderer, _, _>(portal);
 /// }
 /// ```
 ///
 /// # Panics
 ///
-/// With what doesn't conform: the boot's report of every problem, the schema that doesn't read
-/// back, or the props that their schemas don't describe, by component, JSON pointer and rule.
+/// When the panel doesn't add the plugin, and with what doesn't conform: the boot's report of every
+/// problem, the schema that doesn't read back, or the props that their schemas don't describe, by
+/// component, JSON pointer and rule.
 #[track_caller]
 pub fn assert_plugin_conforms_in<P, R, U, I>(panel: Panel<U, I>)
 where
-    P: Plugin<U, I> + Default,
+    P: Plugin<U, I>,
     R: Renderer,
     U: PanelUser,
     I: PanelId,
@@ -68,10 +80,16 @@ where
         P::SCHEMA,
         schema::VERSION,
     );
-    let panel = panel.renderer::<R>().plugin::<P>().with_plugins(None);
+    let panel = panel.renderer::<R>().with_plugins(None);
     if let Err(error) = panel.check() {
         panic!("{error}");
     }
+    assert!(
+        panel.has_plugin::<P>(),
+        "the panel `{}` doesn't add the `{}` plugin: add it as the host does, with `.plugin_with(..)`",
+        I::ID,
+        P::ID,
+    );
     for resource in &panel.resources {
         reads_back::<schema::Resource>(
             P::ID,
@@ -238,11 +256,12 @@ mod tests {
 
     #[test]
     fn a_plugin_conforms_in_a_panel_of_any_id_and_tenant() {
-        assert_plugin_conforms::<FixtureUser, Mastheads<Colophon>, Fixture>();
+        assert_plugin_conforms::<FixtureUser, Fixture>(Mastheads::<Colophon>::default());
         let portal = Panel::new(any_user::<FixtureUser>)
             .id::<Write>()
             .path("/write")
-            .tenant::<Publication>();
+            .tenant::<Publication>()
+            .plugin::<Mastheads<Colophon>>();
         assert_plugin_conforms_in::<Mastheads<Colophon>, Fixture, _, _>(portal);
     }
 
@@ -250,12 +269,56 @@ mod tests {
     fn a_plugin_that_doesnt_boot_in_the_tests_panel_doesnt_conform() {
         let slug_taken = Panel::new(any_user::<FixtureUser>)
             .id::<Write>()
-            .page::<Masthead<FixtureUser>>();
+            .page::<Masthead<FixtureUser>>()
+            .plugin::<Mastheads<Colophon>>();
         let failed = catch_unwind(AssertUnwindSafe(|| {
             assert_plugin_conforms_in::<Mastheads<Colophon>, Fixture, _, _>(slug_taken);
         }))
         .expect_err("a page registered twice doesn't boot");
         let report = failed.downcast_ref::<String>().cloned().unwrap_or_default();
         assert!(report.contains("masthead"), "{report}");
+    }
+
+    #[test]
+    fn a_plugin_that_the_panel_doesnt_add_doesnt_conform() {
+        let failed = catch_unwind(AssertUnwindSafe(|| {
+            assert_plugin_conforms_in::<Mastheads<Colophon>, Fixture, _, _>(Panel::new(any_user::<FixtureUser>));
+        }))
+        .expect_err("the panel has no such plugin");
+        let report = failed.downcast_ref::<String>().cloned().unwrap_or_default();
+        assert!(
+            report.contains("the panel `admin` doesn't add the `mastheads` plugin"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn a_plugin_is_checked_with_the_value_that_the_host_configures() {
+        struct Status {
+            url: Option<&'static str>,
+        }
+        impl<U: PanelUser, I: PanelId> Plugin<U, I> for Status {
+            const ID: &'static str = "status";
+            const SCHEMA: u32 = schema::VERSION;
+            type Config = ();
+
+            fn register(&self, panel: Panel<U, I>, _config: &()) -> Panel<U, I> {
+                let item = crate::NavigationItem::new("Status");
+                panel.navigation_item(match self.url {
+                    Some(url) => item.url(url),
+                    None => item,
+                })
+            }
+        }
+        assert_plugin_conforms::<FixtureUser, Fixture>(Status { url: Some("/status") });
+        let failed = catch_unwind(AssertUnwindSafe(|| {
+            assert_plugin_conforms::<FixtureUser, Fixture>(Status { url: None });
+        }))
+        .expect_err("an item without a URL doesn't boot");
+        let report = failed.downcast_ref::<String>().cloned().unwrap_or_default();
+        assert!(
+            report.contains("the `status` plugin: a navigation item has no URL"),
+            "{report}"
+        );
     }
 }

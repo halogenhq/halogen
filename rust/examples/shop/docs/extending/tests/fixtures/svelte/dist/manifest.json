@@ -5,6 +5,7 @@
   "src/core.js": { "file": "runtime/halogen-core.js", "name": "runtime/halogen-core", "src": "src/core.js", "isEntry": true },
   "src/registry.js": { "file": "runtime/halogen-core-registry.js", "name": "runtime/halogen-core-registry", "src": "src/registry.js", "isEntry": true },
   "src/inertia.js": { "file": "runtime/inertia-core.js", "name": "runtime/inertia-core", "src": "src/inertia.js", "isEntry": true },
+  "src/tiptap.js": { "file": "runtime/tiptap-core.js", "name": "runtime/tiptap-core", "src": "src/tiptap.js", "isEntry": true },
   "src/svelte.js": { "file": "runtime/svelte.js", "name": "runtime/svelte", "src": "src/svelte.js", "isEntry": true },
   "src/inertia-svelte.js": { "file": "runtime/inertia-svelte.js", "name": "runtime/inertia-svelte", "src": "src/inertia-svelte.js", "isEntry": true },
   "_shell.js": { "file": "assets/shell.js", "name": "shell" },

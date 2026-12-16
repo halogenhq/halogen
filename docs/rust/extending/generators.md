@@ -138,7 +138,7 @@ A custom component and a custom page also need the asset module that registers t
 
 ```text {title="src/admin/mod.rs"}
 .asset_module(
-    halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions/extensions.js")
+    halogen::AssetModule::new(halogen_react::React, "/build/halogen-extensions/extensions.js")
         .components([components::MapPicker::COMPONENT, components::Rating::COMPONENT])
         .pages([pages::CalendarPage::COMPONENT]),
 )

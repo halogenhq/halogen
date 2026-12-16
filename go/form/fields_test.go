@@ -409,24 +409,24 @@ func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.
 	}
 }
 
-func TestARichEditorLoadsItsPluginsOnce(t *testing.T) {
-	callouts := richcontent.Plugin{Name: "callouts", Elements: map[string][]string{"aside": {"data-tone"}}}
+func TestARichEditorLoadsItsExtensionsOnce(t *testing.T) {
+	callouts := richcontent.Extension{Name: "callouts", Elements: map[string][]string{"aside": {"data-tone"}}}
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewRichEditor(&s.Title).Plugin(callouts).Plugin(callouts))
+		return form.New(form.NewRichEditor(&s.Title).Extension(callouts).Extension(callouts))
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(bound.Schema.Components[0].Props["plugins"]); got != `["callouts"]` {
+	if got := string(bound.Schema.Components[0].Props["extensions"]); got != `["callouts"]` {
 		t.Errorf("the editor loads %s", got)
 	}
-	if rules := bound.Inputs[0].Content.Rules; len(rules.Plugins) != 1 {
-		t.Errorf("the content keeps the elements of %d plugins", len(rules.Plugins))
+	if rules := bound.Inputs[0].Content.Rules; len(rules.Extensions) != 1 {
+		t.Errorf("the content keeps the elements of %d extensions", len(rules.Extensions))
 	}
 	if _, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewRichEditor(&s.Title).Plugin(richcontent.Plugin{}))
-	}); err == nil || !strings.Contains(err.Error(), "its plugin has no name") {
-		t.Errorf("a plugin without a name fails with %v", err)
+		return form.New(form.NewRichEditor(&s.Title).Extension(richcontent.Extension{}))
+	}); err == nil || !strings.Contains(err.Error(), "its extension has no name") {
+		t.Errorf("an extension without a name fails with %v", err)
 	}
 }
 

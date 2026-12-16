@@ -62,9 +62,9 @@ Halogen caches each renderer's manifest. In debug mode it reads the manifest aga
 
 ## Supply shared entries
 
-Give the manifest an entry for each of `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. `SHARED_MODULES` adds the renderer's own two, `svelte` and `@inertiajs/svelte`.
+Give the manifest an entry for each of `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`. `SHARED_MODULES` adds the renderer's own two, `svelte` and `@inertiajs/svelte`.
 
-An application's extensions keep those imports external, and the import map points them at the same files, so every component shares one runtime and one registry. The [asset module contract](../../shared/asset-module-contract.md) has the details.
+An application's extensions keep those imports external, and the import map points them at the same files, so every component shares one runtime, one registry and one TipTap core. The [asset module contract](../../shared/asset-module-contract.md) has the details.
 
 ## Supply generator templates [#stubs]
 
@@ -74,7 +74,7 @@ Write the templates against the frontend package's public imports and build opti
 
 ## Register the renderer on a panel
 
-An application adds the crate as a dependency, imports `svelte_halogen::Svelte` and selects it with `Panel::renderer::<Svelte>()`. Its asset modules for this renderer name the same type. A panel has one renderer, and custom elements load beside it.
+An application adds the crate as a dependency, imports `svelte_halogen::Svelte` and selects it with `Panel::renderer::<Svelte>()`. Its asset modules for this renderer take the type's value, `Svelte`, as their target, and a plugin's take `RendererId("svelte")`. A panel has one renderer, and custom elements load beside it.
 
 ## Check both packages
 

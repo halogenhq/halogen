@@ -24,6 +24,7 @@ use halogen::{
     AssetModule, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
     ResourcePage, SubNavigationPosition, ThemeColor,
 };
+use halogen_forge_theme::Forge;
 use halogen_react::React;
 use halogen_redirects::Redirects;
 use laravel::http::StatusCode;
@@ -233,7 +234,7 @@ pub fn panel() -> Panel<User> {
         // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
         // boot fails on a component that it leaves out.
         .asset_module(
-            AssetModule::new::<React>("/build/halogen-extensions/extensions.js")
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js")
                 .components([
                     MapPicker::COMPONENT,
                     LocationColumn::COMPONENT,
@@ -243,6 +244,7 @@ pub fn panel() -> Panel<User> {
                 .pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
+        .theme_preset::<Forge>()
         // The plugin keeps the old links of the posts, which it lists with its Check a link page in the Website
         // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
         .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())

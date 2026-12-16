@@ -8,6 +8,7 @@ related:
   - concepts/writes
 prerequisites:
   - concepts/schema-and-renderers
+roadmap: [P65]
 ---
 
 Find a Filament call in the left column and use the Rust declaration beside it. For a whole workflow, read [how the two frameworks compare](../getting-started/coming-from-filament.md).
@@ -66,7 +67,8 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->registration()` | `.registration::<..>()` |
 | `->resources([...])`, `->pages([...])` | `.resource::<OrderResource>()`, `.page::<StoreSettingsPage>()`, one call each |
 | `$title`, `$navigationLabel`, `$navigationIcon`, `$shouldRegisterNavigation` on a page | `title = ..`, `navigation_label = ..`, `navigation_icon = ..` and `navigation = false` on `#[halogen::page]`; on a custom page's or a dashboard's `PanelPage`, `fn title() -> Label`, `fn navigation_label() -> Label`, `NAVIGATION_ICON` and `SHOULD_REGISTER_NAVIGATION` |
-| `->plugin(...)` | `.plugin::<Reviews>()` |
+| `->plugin(...)` | `.plugin::<Reviews>()`, or `.plugin_with(Reviews::default()..)` with the plugin's own setters |
+| Filament's plugin marketplace | The [plugin directory](../plugins/publish.md#list-it-in-the-plugin-directory), where a listing names the crate of each edition and the versions it was checked on. The application installs the crate with `cargo add`. |
 | A second `PanelProvider` with `->id('wholesale')` | A `PanelId` type and `.id::<Wholesale>()`, a `Panel<User, Wholesale>` |
 | `->domain('wholesale.example.com')` | `.domain("wholesale.example.com")` |
 | `Filament::getCurrentPanel()->getId() === 'wholesale'` | `halogen::is_panel::<Wholesale>()` |
@@ -76,7 +78,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->brandLogo()`, `->darkModeBrandLogo()`, `->brandLogoHeight()`, `->favicon()`, `->brandName()` | `.brand_logo(..)`, `.dark_mode_brand_logo(..)`, `.brand_logo_height(..)`, `.favicon(..)`, `.brand_name(..)` |
 | `->font('Inter')` | `.font(Font::new("Inter").url(".."))` |
 | `->viteTheme(..)` | `.theme("/build/halogen/theme.css")`, the stylesheet that `make:halogen-theme` writes and Tailwind compiles |
-| A theme package | `.theme_preset::<Soft>()`, a theme crate whose stylesheet the panel layers before its own `theme` |
+| A theme package | `.theme_preset::<Soft>()`, a theme crate whose stylesheet the page links after the panel's `theme`, so the crate's rules win. Several presets layer in the order you add them. |
 | `->navigationGroups([...])` | `.navigation_groups([NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart)])`, a group named by an enum's value |
 | `NavigationItem::make(..)->url(..)` | `.navigation_item(NavigationItem::new("Storefront").url(..))` |
 | `NavigationItem::make(..)->parentItem(..)`, `->activeIcon(..)` | `NavigationItem::new(..).parent_item::<ProductResource>()`, under the item of a resource or a page that the panel registers; `.active_icon(Icon::ShoppingBag)` |
@@ -91,7 +93,7 @@ A panel is a value that its builder configures, and [Panels](../panels/index.md)
 | `->globalSearch(false)`, `->globalSearchKeyBindings([..])` | `.without_global_search()`, `.global_search_key_bindings([KeyBinding::primary(Key::K)])` |
 | `->globalSearch(HandbookProvider::class)` | `.global_search_provider(Handbook)`, an `impl GlobalSearchProvider<User>` whose results show beside the resources' rather than in their place |
 | `->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.render_hook::<C>(RenderHook::SidebarNavEnd, props)` |
-| `FilamentAsset::register([Js::make(..)])` | `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))` |
+| `FilamentAsset::register([Js::make(..)])` | `.asset_module(AssetModule::new(React, "/build/halogen-extensions/extensions.js"))` |
 | `FilamentIcon::register([..])` | `.icons([(IconAlias::TablesSearchField, Icon::TextSearch)])` |
 | `->multiFactorAuthentication([..])` | `.multi_factor_authentication(MultiFactorAuthentication::new().app(..).email(..).passkeys(..))` |
 | A `MultiFactorAuthenticationProvider` with `getManagementSchemaComponents()` | `.provider(..)` with an `impl MultiFactorAuthenticationProvider<User>`, whose `fn actions` adds the user menu actions that set it up and turn it off |
@@ -304,7 +306,6 @@ These Filament capabilities have no matching Halogen declaration. Choose an appl
 | `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
 | `make:filament-rich-content-custom-block` | None. Write the `CustomBlock` type by hand. |
 | A Vue or Svelte renderer | None. React is the renderer; a component written as a custom element runs under any renderer. |
-| Filament's plugin marketplace | None. Plugins are crates; see [Publish a plugin](../plugins/publish.md). |
 | Spatie, Shield and other third-party plugin integrations | None. Use Laravel for Rust's policies, and your own models. |
 
 ## Halogen only

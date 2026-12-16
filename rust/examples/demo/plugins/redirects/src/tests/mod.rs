@@ -139,7 +139,9 @@ fn with_post_path() -> Application {
 #[test]
 fn the_plugin_conforms_beside_the_hosts_posts() {
     assert_plugin_conforms_in::<Redirects<Posts>, React, FixtureUser, Admin>(
-        Panel::new(any_user::<FixtureUser>).resource::<Posts>(),
+        Panel::new(any_user::<FixtureUser>)
+            .resource::<Posts>()
+            .plugin::<Redirects<Posts>>(),
     );
 }
 

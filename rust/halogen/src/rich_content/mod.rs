@@ -43,7 +43,7 @@ use crate::action::Input;
 use crate::form::fields::rich_editor::{
     Piece, Rules, escape, html_builder, is_tag, node_type, pieces, rewrite_images, settle_nodes, tag_attributes,
 };
-use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, FormSpec, RichEditorPlugin, TextColor};
+use crate::form::{FieldAccess, FileStorage, FileVisibility, Form, FormSpec, RichEditorExtension, TextColor};
 use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, RecordOptions};
@@ -395,10 +395,10 @@ impl<'a> RichContentRenderer<'a> {
         self
     }
 
-    /// Keeps the elements, nodes and marks of the plugin `P`, as the editor's
-    /// [`plugin`](crate::form::RichEditor::plugin).
-    pub fn plugin<P: RichEditorPlugin>(mut self) -> Self {
-        self.rules.add_plugin::<P>();
+    /// Keeps the elements, nodes and marks of the extension `E`, as the editor's
+    /// [`extension`](crate::form::RichEditor::extension).
+    pub fn extension<E: RichEditorExtension>(mut self) -> Self {
+        self.rules.add_extension::<E>();
         self
     }
 

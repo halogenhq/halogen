@@ -77,8 +77,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
     /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
     /// the records they may list and the rows their imports failed on. Only for a disk whose public
-    /// URLs nobody can guess or list.
+    /// URLs nobody can guess or list. Only the host sets it: the panel fails to boot when a plugin
+    /// does.
     pub fn allow_public_files_disk(mut self) -> Self {
+        self.checks.host_only("allow_public_files_disk");
         self.files.allows_public_disk = true;
         self
     }

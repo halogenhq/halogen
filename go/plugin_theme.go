@@ -28,24 +28,30 @@ const themeStylesheet = "theme.css"
 //
 //	func Soft() *halogen.Theme {
 //		files, _ := fs.Sub(dist, "dist")
-//		return halogen.NewTheme("soft-theme", files).Density(schema.DensityCompact).
+//		return halogen.NewTheme("soft-theme", 1, files).Density(schema.DensityCompact).
 //			Colors(halogen.NewColors().Primary("#7c3aed"))
 //	}
 //
 // A theme brings no components and no script.
 type Theme struct {
-	id      string
-	files   fs.FS
-	density schema.Density
-	colors  *Colors
+	id       string
+	contract int
+	files    fs.FS
+	density  schema.Density
+	colors   *Colors
 }
 
 // NewTheme returns the theme id, a plain name of its own such as
-// soft-theme, whose files hold theme.css, its stylesheet, and the fonts,
-// images and stylesheets that it loads by paths relative to it. The panel
-// serves them at /vendor/<id>/.
-func NewTheme(id string, files fs.FS) *Theme {
-	return &Theme{id: id, files: files}
+// soft-theme, which targets the version contract of the theme contract: the
+// design tokens that it may set and the frozen data-halogen-* hooks that
+// its rules may select. Write the version as a literal, such as 1, since the
+// panel's Register refuses a theme for another version than its own.
+//
+// The files hold theme.css, its stylesheet, and the fonts, images and
+// stylesheets that it loads by paths relative to it. The panel serves them
+// at /vendor/<id>/.
+func NewTheme(id string, contract int, files fs.FS) *Theme {
+	return &Theme{id: id, contract: contract, files: files}
 }
 
 // Density sets the panel's density, unless the panel sets one with its
@@ -91,6 +97,13 @@ func (p *panel) themeProblems() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s has no %s among its files: embed the directory that holds it", p.id, theme.id, themeStylesheet))
 		case slices.ContainsFunc(p.look.modules, func(module *AssetModule) bool { return module.isEmbedded() && module.namespace == theme.id }):
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s takes the namespace of an asset module: give one of them another", p.id, theme.id))
+		}
+		if theme.contract != bundle.ThemeContract {
+			fix := fmt.Sprintf("update the theme to its release for version %d", bundle.ThemeContract)
+			if theme.contract > bundle.ThemeContract {
+				fix = fmt.Sprintf("update Halogen to a release that draws version %d, or take the theme's release for version %d", theme.contract, bundle.ThemeContract)
+			}
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s targets version %d of the theme contract, but this Halogen draws version %d: %s", p.id, theme.id, theme.contract, bundle.ThemeContract, fix))
 		}
 	}
 

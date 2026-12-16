@@ -161,7 +161,7 @@ func sanitizeNode(node map[string]any, depth int, rules *Rules) map[string]any {
 		if slices.Contains(blocks, kind) {
 			break
 		}
-		allowed, ok := rules.pluginAttributes(kind, func(p Plugin) map[string][]string { return p.Nodes })
+		allowed, ok := rules.extensionAttributes(kind, func(e Extension) map[string][]string { return e.Nodes })
 		if !ok {
 			return nil
 		}
@@ -213,7 +213,7 @@ func sanitizeMark(mark map[string]any, rules *Rules) map[string]any {
 		}
 		return map[string]any{"type": "textColor", "attrs": map[string]any{"data-color": color}}
 	}
-	allowed, ok := rules.pluginAttributes(kind, func(p Plugin) map[string][]string { return p.Marks })
+	allowed, ok := rules.extensionAttributes(kind, func(e Extension) map[string][]string { return e.Marks })
 	if !ok {
 		return nil
 	}

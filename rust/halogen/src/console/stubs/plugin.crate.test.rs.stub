@@ -24,7 +24,7 @@ fn create() -> Application {
 
 #[test]
 fn the_plugin_conforms() {
-    assert_plugin_conforms::<FixtureUser, {{ plugin }}, {{ renderer_name }}>();
+    assert_plugin_conforms::<FixtureUser, {{ renderer_name }}>({{ plugin }});
 }
 
 #[laravel::test(app = create)]

@@ -287,8 +287,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// list offers no action, selection, saved view, widget or relationship filter's records, and
     /// their View page shows the resource's infolist, which a resource needs for guests to view a
     /// record. A store-backed resource reads its store for a user, so it shows a guest nothing.
-    /// Every other page, the dashboard included, sends a guest to the login page.
+    /// Every other page, the dashboard included, sends a guest to the login page. Only the host
+    /// sets it: the panel fails to boot when a plugin does.
     pub fn guest_access(mut self) -> Self {
+        self.checks.host_only("guest_access");
         self.auth.guest_access = true;
         self
     }
@@ -427,8 +429,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Keeps the panel's pages unencrypted in the browser's history. By default they are encrypted,
     /// so that the records a page showed can't be restored from the history after logging out. The
     /// browser encrypts only in a secure context, over HTTPS or on `localhost`, so turn encryption
-    /// off for a panel served over plain HTTP.
+    /// off for a panel served over plain HTTP. Only the host sets it: the panel fails to boot when a
+    /// plugin does.
     pub fn without_history_encryption(mut self) -> Self {
+        self.checks.host_only("without_history_encryption");
         self.auth.encrypt_history = false;
         self
     }

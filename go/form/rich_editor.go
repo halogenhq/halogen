@@ -134,7 +134,7 @@ type RichEditor struct {
 	collaborative   bool
 	linkProtocols   []string
 	blocks          []richcontent.Block
-	plugins         []richcontent.Plugin
+	extensions      []richcontent.Extension
 	mentions        *bind.Mentions
 	mergeTags       []schema.MergeTag
 	upload          files.Upload
@@ -315,17 +315,17 @@ func (e *RichEditor) CustomBlock(block richcontent.Block) *RichEditor {
 	return e
 }
 
-// Plugin adds the TipTap extensions of plugin, which the renderer's
+// Extension adds the TipTap extensions of extension, which the renderer's
 // registry holds under its Name, and whose elements, nodes and marks the
 // content keeps:
 //
-//	form.NewRichEditor(&p.Content).Plugin(callouts.Plugin)
-func (e *RichEditor) Plugin(plugin richcontent.Plugin) *RichEditor {
-	if plugin.Name == "" {
-		e.problems = append(e.problems, errors.New("its plugin has no name: give it the name its extensions are registered under"))
+//	form.NewRichEditor(&p.Content).Extension(callouts.Extension)
+func (e *RichEditor) Extension(extension richcontent.Extension) *RichEditor {
+	if extension.Name == "" {
+		e.problems = append(e.problems, errors.New("its extension has no name: give it the name its TipTap extensions are registered under"))
 	}
-	if !slices.ContainsFunc(e.plugins, func(p richcontent.Plugin) bool { return p.Name == plugin.Name }) {
-		e.plugins = append(e.plugins, plugin)
+	if !slices.ContainsFunc(e.extensions, func(added richcontent.Extension) bool { return added.Name == extension.Name }) {
+		e.extensions = append(e.extensions, extension)
 	}
 
 	return e
@@ -453,9 +453,9 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if e.upload.Rules.MaxSize > 0 {
 		editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 	}
-	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Plugins: e.plugins, Mentions: e.mentions != nil}
-	for _, plugin := range e.plugins {
-		editor.Plugins = append(editor.Plugins, plugin.Name)
+	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Extensions: e.extensions, Mentions: e.mentions != nil}
+	for _, extension := range e.extensions {
+		editor.Extensions = append(editor.Extensions, extension.Name)
 	}
 	for _, color := range e.colors() {
 		problems = append(problems, color.Problems()...)

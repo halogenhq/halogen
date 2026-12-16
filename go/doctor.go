@@ -80,7 +80,7 @@ func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	if err != nil {
 		return doctor.Report{}, err
 	}
-	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Resources: []doctor.Resource{}}
+	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Themes: p.themeReports(), Resources: []doctor.Resource{}}
 	for _, resource := range p.resources {
 		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []string{}}
 		findings, policy, err := resource.inspect(ctx)
@@ -175,6 +175,15 @@ func (p *panel) pluginReports() []doctor.Plugin {
 	}
 
 	return plugins
+}
+
+func (p *panel) themeReports() []doctor.Theme {
+	themes := []doctor.Theme{}
+	for _, theme := range p.presets {
+		themes = append(themes, doctor.Theme{ID: theme.id, Contract: theme.contract})
+	}
+
+	return themes
 }
 
 func builtModules() []*debug.Module {

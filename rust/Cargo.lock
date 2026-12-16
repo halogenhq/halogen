@@ -2017,6 +2017,7 @@ dependencies = [
  "rmcp",
  "rust_xlsxwriter",
  "schemars 1.2.3",
+ "semver",
  "serde",
  "serde_cbor_2",
  "serde_json",
@@ -2025,6 +2026,7 @@ dependencies = [
  "syn 3.0.10",
  "tempfile",
  "tokio",
+ "toml",
  "totp-rs",
  "tower-http 0.7.1",
  "tracing",
@@ -2046,6 +2048,7 @@ dependencies = [
  "csv",
  "flate2",
  "halogen",
+ "halogen-forge-theme",
  "halogen-react",
  "halogen-redirects",
  "laravel-rust",
@@ -2060,6 +2063,15 @@ dependencies = [
  "tracing-subscriber",
  "ulid",
  "yrs",
+]
+
+[[package]]
+name = "halogen-forge-theme"
+version = "0.3.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
 ]
 
 [[package]]
@@ -5355,6 +5367,10 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+dependencies = [
+ "serde",
+ "serde_core",
+]
 
 [[package]]
 name = "serde"

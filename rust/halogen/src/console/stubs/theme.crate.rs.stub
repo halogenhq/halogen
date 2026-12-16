@@ -9,5 +9,6 @@ pub struct {{ theme }};
 
 impl Theme for {{ theme }} {
     const ID: &'static str = "{{ id }}";
+    const CONTRACT: u32 = {{ contract }};
     const ASSETS: Embedded = laravel::embed!("dist");
 }

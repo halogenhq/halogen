@@ -49,6 +49,8 @@ For tenant-specific inventory, scope both queries to the tenant and serve the do
 
 ::include[../../../rust/examples/shop/docs/plugins/src/build.rs#plugins/build/4]{meta='title="src/admin/mod.rs"'}
 
+A choice that weakens the panel's security stays with the host. The boot check refuses a plugin whose `register` calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` or `content_security_policy_report_only`. Ask for the [setting](reference.md#settings-that-only-the-host-sets) in your README instead.
+
 `.plugin::<StockAlerts>()` uses the default location at the end of navigation. A page or handler can [read the serving panel's value](reference.md#reading-the-plugin) with `halogen::plugin::<StockAlerts>().await?`.
 
 ## Refuse what the plugin can't run with
@@ -109,7 +111,7 @@ Shop discovers the section in its own crate. An independently packaged plugin [d
 
 ## Test the plugin
 
-`stock_alerts_conforms` checks the default plugin on a React panel and round-trips its schemas. The download test creates products with three and forty units. A guest goes to the login page and staff get a 403. An admin gets the CSV of the active products under ten units: the three-unit product and the seed's studio headphones. The notice test reads the notice's props on the dashboard against their schema.
+`stock_alerts_conforms` passes the plugin's value to `assert_plugin_conforms`, which checks it on a React panel and round-trips its schemas. Pass a value with a setter to check another placement. The download test creates products with three and forty units. A guest goes to the login page and staff get a 403. An admin gets the CSV of the active products under ten units: the three-unit product and the seed's studio headphones. The notice test reads the notice's props on the dashboard against their schema.
 
 ::include[../../../rust/examples/shop/tests/stock_alerts_plugin.rs#plugins/build/7]{meta='title="tests/stock_alerts_plugin.rs"'}
 
@@ -119,7 +121,7 @@ Run the application boot test to cover the plugin's async `boot` method too.
 
 For [React components](../../shared/custom-components.md), use Vite's library mode to build into `dist/`. Import the renderer's public primitives. Keep core, its registry, Inertia and the shared runtime imports in the [asset module contract](../../shared/asset-module-contract.md) external.
 
-Declare each module's target and schema version. A React component and a custom element can both provide `StockAlertsNotice`. The panel loads the renderer's modules when the plugin supplies them and falls back to custom elements otherwise. Two loaded modules claiming the same name fail the boot check. See [Targets](../extending/asset-modules.md#targets).
+Declare each module's target and schema version. Name the renderer by its ID, as `RendererId("react")`, and keep `halogen-react` a development dependency for the tests. An application on another renderer then never compiles it. A React component and a custom element can both provide `StockAlertsNotice`. The panel loads the renderer's modules when the plugin supplies them and falls back to custom elements otherwise. Two loaded modules claiming the same name fail the boot check. See [Targets](../extending/asset-modules.md#targets).
 
 ## See also
 

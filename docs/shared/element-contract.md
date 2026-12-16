@@ -23,6 +23,18 @@ registerHalogenElement('StockNotice', 'shop-stock-notice',
 
 A tag is lowercase with a hyphen, and none of yours starts with `halogen-`. A name is never a built-in component's or filter's, and never starts with `Halogen/`. Components, pages and elements share one set of names, which refuses a name twice.
 
+## A plugin's custom elements
+
+An application's custom elements load on every panel that lists their module. A plugin's are its fallback: the panel loads them only when the plugin has no module for the panel's renderer.
+
+| The plugin has modules for | A React panel loads | A panel of another renderer loads |
+|---|---|---|
+| Custom elements | The custom elements | The custom elements |
+| React and custom elements | The React module | The custom elements |
+| React | The React module | Nothing, and the panel refuses to boot where the plugin renders a component |
+
+The choice covers the plugin as a whole. Once it has a module for the panel's renderer, a component that only its custom elements register fails the boot, so give both targets the same names. The panel reads no other plugin's modules, nor the application's, to fill a gap.
+
 ## Properties
 
 | Kind | Core type | Assigned properties |

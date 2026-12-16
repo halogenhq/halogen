@@ -60,7 +60,7 @@ The server sanitizes every save against what the editor writes, whatever the bro
 | [Custom content blocks](#custom_block) | `CustomBlock` | a `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |
 | [Record mentions](#mentions) | `Mentions[R]` | a title column and the searched columns | Mentions a record of `R`. |
 | [Merge placeholders](#merge_tags) | `MergeTags` | `schema.MergeTag` values | Inserts placeholders. |
-| [Editor extensions](#plugin) | `Plugin` | a `richcontent.Plugin` | Adds TipTap extensions. |
+| [Editor extensions](#extension) | `Extension` | a `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |
 | [Shared editing](#collaborative) | `Collaborative` | None | Shares a draft between editors. |
 
 The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). [Validate input](validation.md) covers the rules that a field adds with `Rules`.
@@ -231,17 +231,17 @@ Type `{{` or open the merge tags menu to insert a placeholder. A save keeps the 
 
 [`RichEditor.MergeTags` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.MergeTags)
 
-### Editor extensions [#plugin]
+### Editor extensions [#extension]
 
-`Callouts` is a `richcontent.Plugin` for boxed notes. It keeps the HTML element `aside` with `data-tone` and the JSON node `callout` with `tone`, and the product form adds it to the description. A plugin without a `Name` fails the boot:
+`Callouts` is a `richcontent.Extension` for boxed notes. It keeps the HTML element `aside` with `data-tone` and the JSON node `callout` with `tone`, and the product form adds it to the description. An extension without a `Name` fails the boot:
 
 ::include[../../../go/examples/shop/docs/forms/rich-editor/admin/callouts.go#forms/rich-editor/14]{meta='title="admin/callouts.go"'}
 
-Register the extensions' loader under the plugin's name in an [asset module](../extending/asset-modules.md), and give the same plugin to the renderer that shows the content. A URL attribute, such as `href`, keeps only the URLs that the editor's links take.
+The browser's half is a list of TipTap extensions. Register their lazy loader under the same name with `registerHalogenEditorExtensions` in an [asset module](../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Give the same extension to the renderer that shows the content. A URL attribute, such as `href`, keeps only the URLs that the editor's links take.
 
-[`richcontent.Plugin` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/richcontent#Plugin)
+[`richcontent.Extension` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/richcontent#Extension)
 
-[`RichEditor.Plugin` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.Plugin)
+[`RichEditor.Extension` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.Extension)
 
 ## Writing together
 
@@ -259,7 +259,7 @@ A collaborative editor in a panel without `CollaborationDrafts` fails the boot. 
 
 ## Rendering stored content [#rich_contentrender]
 
-`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, plugins, link schemes and palette with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.
+`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes and palette with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.
 
 `Message` fills in an order email for a customer. It takes the customer's first name, and `MergeTagsFunc` returns each tag's value by its name:
 

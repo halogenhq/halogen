@@ -15,21 +15,29 @@ Start with the contract your extension implements. A plain Rust test can check a
 
 ## Check a plugin
 
-Import Shop's `StockAlerts`, its `User` model and `halogen_react::React`. Give `assert_plugin_conforms` those types in user, plugin, renderer order.
+Import Shop's `StockAlerts`, its `User` model and `halogen_react::React`. `assert_plugin_conforms` takes the panel's user and the renderer as types, and the plugin as the value that a panel adds.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
 
-The helper builds the default plugin in an Admin panel without tenants. It checks schema versions, asset registrations and panel boot. It also reads resource and render hook schemas back into the types the renderer expects. Run it for each supported renderer.
+The helper adds the plugin to an Admin panel without tenants. It checks schema versions, asset registrations and panel boot. It also reads resource and render hook schemas back into the types the renderer expects. Run it for each supported renderer.
+
+A plugin's setters change what it registers. Check each value that your documentation offers, such as `StockAlerts::default().render_hook(RenderHook::SidebarNavStart)`, as well as the default.
 
 With `contract-checks`, the helper validates static component props against `resources/js/halogen/<name>.schema.json`. It looks in the plugin's `MANIFEST_DIR`, or in the crate running the tests. A failure identifies the component, owner, JSON path and rule.
 
-Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configured values and public files. Exercise async `boot` and the plugin's service provider in an application. Read `props_with` results from the page's `renderHookProps`.
+The plugin's config section has its defaults here. Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for the settings of a deployment and for public files. Exercise async `boot` and the plugin's service provider in an application. Read `props_with` results from the page's `renderHookProps`.
 
 ## Check a plugin in a panel of its own ID and tenant
 
-Build the panel yourself when the plugin relies on a particular ID, resource or page. Here `Suppliers` implements `PanelId`. The test passes a panel at `/suppliers` to `assert_plugin_conforms_in`.
+Build the panel yourself when the plugin relies on a particular ID, resource or page. Here `Suppliers` implements `PanelId`. The test adds the plugin to a panel at `/suppliers`, with `plugin` or `plugin_with`, and passes the panel to `assert_plugin_conforms_in`.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/2]{meta='title="tests/maintenance_banner.rs"'}
+
+The helper adds nothing to the panel, so it also takes one that your application builds, with the value that the application configures. A panel without the plugin fails:
+
+```text
+the panel `suppliers` doesn't add the `maintenance-banner` plugin: add it as the host does, with `.plugin_with(..)`
+```
 
 `MaintenanceBanner` accepts any `P: PanelId`. Shop's `StockAlerts` implements `Plugin<User>` for Admin alone. To check tenant ownership too, add `tenant::<T>()` and register the resources the plugin expects. The boot check reports resources without ownership.
 
@@ -78,7 +86,7 @@ Import the renderer type and call the assertion in a plain test.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 
-The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks stylesheet sources, tokens and contrast across modes and densities.
+The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

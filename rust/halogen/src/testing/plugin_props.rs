@@ -84,7 +84,7 @@ mod tests {
             panel
                 .render_hook::<Banner>(RenderHook::SidebarNavEnd, BannerProps { status_code: 301 })
                 .asset_module(
-                    AssetModule::new::<CustomElements>("/build/banners.js")
+                    AssetModule::new(CustomElements, "/build/banners.js")
                         .components([Banner::COMPONENT])
                         .schema(schema::VERSION),
                 )
@@ -162,7 +162,7 @@ mod tests {
         let root = plugin_crate("host", Some(&schema("string")));
         let host = Panel::new(any_user::<FixtureUser>)
             .render_hook::<Banner>(RenderHook::SidebarNavStart, BannerProps { status_code: 302 })
-            .asset_module(AssetModule::new::<CustomElements>("/build/host.js").components([Banner::COMPONENT]));
+            .asset_module(AssetModule::new(CustomElements, "/build/host.js").components([Banner::COMPONENT]));
         assert_eq!(report(&root, host), None);
     }
 }

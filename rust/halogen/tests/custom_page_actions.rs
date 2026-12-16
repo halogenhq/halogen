@@ -249,7 +249,8 @@ fn panel() -> Panel<User> {
         .custom_page::<BoardPage>()
         .custom_page::<ReportsPage>()
         .asset_module(
-            AssetModule::embedded::<CustomElements>(
+            AssetModule::embedded(
+                CustomElements,
                 "elements",
                 laravel::embed!("tests/support/elements"),
                 "elements.js",
@@ -257,7 +258,8 @@ fn panel() -> Panel<User> {
             .pages(["Board"]),
         )
         .asset_module(
-            AssetModule::embedded::<Fixture>(
+            AssetModule::embedded(
+                Fixture,
                 "extensions",
                 laravel::embed!("tests/support/renderer/extensions"),
                 "extensions.js",

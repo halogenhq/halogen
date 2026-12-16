@@ -7825,6 +7825,13 @@
                             },
                             "type": "array"
                         },
+                        "extensions": {
+                            "description": "The names that the editor's TipTap extensions are registered under, which it loads from the registry.",
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
                         "fileAttachmentsAcceptedFileTypes": {
                             "description": "The MIME types of the images the user may attach. The server checks each upload's content.",
                             "items": {
@@ -7880,13 +7887,6 @@
                         "nullable": {
                             "description": "Whether the column takes `null`, which the renderer sends for an empty editor.",
                             "type": "boolean"
-                        },
-                        "plugins": {
-                            "description": "The names of the plugins whose TipTap extensions the editor loads from the registry.",
-                            "items": {
-                                "type": "string"
-                            },
-                            "type": "array"
                         },
                         "resizableImages": {
                             "description": "Whether the user resizes an image by its handles, which stores its width and height.",

@@ -109,7 +109,7 @@ Keep `register` free of side effects, since the panel also runs it to collect th
 
 ## The panel's settings [#settings]
 
-Some setters combine contributions in order. Others let a single owner choose the value.
+Some setters combine contributions in order. Others let a single owner choose the value, and a few are the host's alone.
 
 ### Settings that add up
 
@@ -137,7 +137,7 @@ A panel can replace its own earlier setting. A plugin can supply a single value 
 - Branding, logos, touch icon, manifest, colors, theme, theme mode and switcher, theme color, fonts and density
 - Content widths, form defaults, navigation builder, toast and bell positions
 - Path, domain, renderer, locale, time zone and tenancy
-- Where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go and whether it only reports
+- Where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go
 - Login, registration and password reset pages and slugs, profile and the full multi-factor authentication configuration
 - Files disk, upload limits and login limits
 
@@ -149,6 +149,25 @@ the panel at `/admin` can't boot:
 ```
 
 Remove the panel's color declaration to accept the plugin's colors, or use the plugin's options to leave color selection to the panel.
+
+### Settings that only the host sets
+
+A plugin runs its `register` with the panel's own setters, and most of those that weaken security would go unnoticed by the host. The boot check refuses a plugin that calls one of these, whatever the host set:
+
+| Setter | What it weakens |
+|---|---|
+| `guest_access` | Guests read the resources whose policies admit them |
+| `allow_public_files_disk` | Uploads, exports and failed import rows may sit on a public disk |
+| `without_history_encryption` | Pages stay readable in the browser's history after a logout |
+| `without_session_lock` | Writes of one session can overwrite each other |
+| `content_security_policy_report_only` | The browser reports a violation without blocking it |
+
+```text
+the panel at `/admin` can't boot:
+- the `stock-alerts` plugin: it sets `guest_access`, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call `guest_access()` where the host wants it
+```
+
+If your plugin needs one, name it in the README, with what it gives up. The application then decides and makes the call on its own panel.
 
 ## Dashboard widgets [#widgets]
 
@@ -256,6 +275,7 @@ Read the request tenant with `halogen::tenancy::key`. Match the event's `resourc
 | Incompatible schema | Plugin and expected and declared versions |
 | Duplicate page or resource slug | Slug and owners |
 | Conflicting single setting | Setting and both owners |
+| Security setting that only the host sets | Plugin and setting |
 | Repeated second factor | Provider ID |
 | Duplicate, misplaced or conflicting widget | Widget name |
 | Exclusion of an unregistered widget | Dashboard and widget |
@@ -275,9 +295,9 @@ Correct the reported problems together. Plugin startup hooks run only after the 
 
 ## Testing
 
-`assert_plugin_conforms::<User, P, R>()` checks a default plugin on an admin panel without tenants. It round-trips resource and hook schemas. With `contract-checks` it validates fixed props against component schemas under `MANIFEST_DIR`. Use `assert_plugin_conforms_in` to supply your own panel ID, tenant or resources.
+`assert_plugin_conforms::<User, R>(plugin)` takes the plugin's value, as `plugin_with` does, and checks it on an admin panel without tenants. It round-trips resource and hook schemas. With `contract-checks` it validates fixed props against component schemas under `MANIFEST_DIR`. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks the plugin as your own panel adds it, with the panel's ID, tenant and resources.
 
-These checks skip the service providers, async `boot` and public files. Test the configured plugin on your panel with `assert_panel_boots`. Check the home dashboard with `assert_widget_visible::<W>()`. Use `plugin_app` for feature tests in a standalone crate. See [Test server extensions](../testing/extensions.md).
+These checks skip the service providers, async `boot` and public files, and read the config section's defaults. Test the plugin with its deployment settings on your panel with `assert_panel_boots`. Check the home dashboard with `assert_widget_visible::<W>()`. Use `plugin_app` for feature tests in a standalone crate. See [Test server extensions](../testing/extensions.md).
 
 ## See also
 

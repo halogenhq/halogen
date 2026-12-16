@@ -27,6 +27,11 @@ const Entry = "app.js"
 // VERSION.
 const VersionFile = "version.json"
 
+// ThemeContract is the version of the theme contract, the design tokens and
+// the data-halogen-* hooks that a theme restyles, that this Halogen's
+// panels draw.
+const ThemeContract = 1
+
 // Files are the files that every renderer's bundle builds, by these names:
 // the script that boots the panel, its stylesheet, the fonts' stylesheet,
 // Vite's manifest of every chunk and the schema version.

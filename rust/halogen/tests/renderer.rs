@@ -22,7 +22,8 @@ use support::{User, boot_report};
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
-        .asset_module(AssetModule::embedded::<Fixture>(
+        .asset_module(AssetModule::embedded(
+            Fixture,
             "extensions",
             laravel::embed!("tests/support/renderer/extensions"),
             "extensions.js",
@@ -144,13 +145,15 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
             "@halogenhq/core",
             "@halogenhq/core/registry",
             "@halogenhq/fixture",
-            "@inertiajs/core"
+            "@inertiajs/core",
+            "@tiptap/core"
         ]
     );
     for (specifier, entry) in [
         ("@halogenhq/core", "runtime/halogen-core.js"),
         ("@halogenhq/core/registry", "runtime/halogen-core-registry.js"),
         ("@inertiajs/core", "runtime/inertia-core.js"),
+        ("@tiptap/core", "runtime/tiptap-core.js"),
         ("@halogenhq/fixture", "runtime/fixture.js"),
     ] {
         let url = imports[specifier].as_str().unwrap();

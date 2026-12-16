@@ -78,6 +78,14 @@ halogen: the admin panel's asset module /build/halogen-extensions/extensions.js 
 
 Rebuild the module for the panel's renderer and give `halogen.NewAssetModule` that target, `react.New()` or `halogen.RendererID("react")`. Target `halogen.CustomElements{}` for components that work on any renderer. A plugin's module for another renderer isn't an error: the panel leaves it out.
 
+### A renderer ID that isn't a name
+
+```text
+halogen: the admin panel: the asset module /build/halogen-extensions/extensions.js is written for the renderer "@halogenhq/react", which isn't a renderer's ID: name it by the ID that the renderer's package gives it
+```
+
+Give `halogen.RendererID` the ID of the renderer's bundle, such as `react`, rather than its npm package or its Go import path.
+
 ### An asset module of another schema version
 
 ```text
@@ -501,6 +509,14 @@ halogen: the admin panel: the plugins *reviews.Plugin and *productreviews.Plugin
 ```
 
 Give each plugin type its own `ID`. Adding one plugin twice fails with `the reviews plugin (*reviews.Plugin) is added twice: add it once`, and an ID that isn't kebab case fails too.
+
+### A plugin that loosens the panel's security
+
+```text
+halogen: the admin panel: the reviews plugin: it sets GuestAccess, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call GuestAccess where the host wants it
+```
+
+Remove the call from the plugin's `Register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../plugins/reference.md#settings-that-only-the-host-sets) lists them.
 
 ### A plugin module without a schema declaration
 

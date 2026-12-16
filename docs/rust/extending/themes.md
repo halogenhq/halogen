@@ -13,13 +13,15 @@ prerequisites:
 filament: Custom themes
 ---
 
-Use a theme crate to restyle a panel without a frontend build in your application. Compile a custom stylesheet when your own components need extra utilities. You can combine both approaches.
+Use a theme crate to restyle a panel without a frontend build in your application. Compile a theme of your own when your components need utilities that the renderer's stylesheet doesn't have. You can combine both.
 
-The panel applies [design tokens](../../shared/design-tokens.md) in this order.
+The panel applies [design tokens](../../shared/design-tokens.md) in this order:
 
-1. The renderer's stylesheet or your compiled replacement supplies the base.
-2. `Panel::theme_preset` adds theme crates in registration order.
-3. The panel's [colors](../panels/colors.md) and [brand fonts](../panels/branding.md) take precedence.
+1. The renderer's stylesheet, or your compiled theme in its place.
+2. The theme crates in registration order, each as its stylesheet and then the colors it declares.
+3. The panel's own [colors](../panels/colors.md) and [brand fonts](../panels/branding.md).
+
+[Build and style a theme](../../shared/themes.md) covers the CSS. This page covers the crate, the panel and the test.
 
 ## Layer a theme crate
 
@@ -29,53 +31,67 @@ Add the crate that exports the `Soft` theme.
 cargo add acme-halogen-soft-theme
 ```
 
-In `panel`, select the React renderer and pass the theme type to `theme_preset`. Set the panel's primary color to `#1447e6`.
+Pass its type to `Panel::theme_preset`. This panel also keeps a blue of its own as the primary color, whatever the theme brings.
 
 ::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/2]{meta='title="src/admin/mod.rs"'}
 
-The panel serves the crate's files under `/vendor/acme-halogen-soft-theme/`. It links `theme.css` after the base stylesheet and applies the theme's colors, then the panel's blue. The stylesheet's content hash contributes to the Inertia version. A change triggers a reload on the next visit.
+The panel serves the crate's files under `/vendor/acme-halogen-soft-theme/` and links `theme.css` after the base stylesheet. The file's content hash is part of the Inertia version, so an upgrade of the crate reloads open pages on their next visit.
 
-You can layer a density preset over a color preset. Registering one type twice applies it once. `Panel::density` overrides a theme's default.
+Several presets can share a panel, such as one for density over one for color. Registering a type twice applies it once. `Panel::density` overrides a theme's density.
 
-The panel reports the theme at boot if any of these checks fail.
+### What the boot checks
 
-- Use a plain ID outside the reserved `halogen` and `halogen-` namespaces.
-- Give each theme its own ID and keep it distinct from asset module namespaces.
-- Include `theme.css` and every local file it references. Paths must stay inside the theme, including when the application has a matching public file.
-- Check external fonts, images, stylesheets and `data:` URLs against the panel's [Content Security Policy](../../shared/security-policy.md). Embed the file or configure the appropriate origin with `content_security_policy`.
+The panel refuses to start with a theme that it can't draw. Each problem names the theme's type.
+
+| Check | Rule |
+|---|---|
+| Contract | The theme targets the version of the [theme contract](../../shared/themes.md#the-theme-contract) that this Halogen draws. |
+| ID | A plain name such as `soft-theme`, outside `halogen` and `halogen-`, that no other theme or asset module of the panel uses. |
+| Files | `theme.css` is there, with every file it loads. Relative paths stay inside the theme, and a path into the application's public directory is refused. |
+| Origins | The panel's [Content Security Policy](../../shared/security-policy.md) allows each external or `data:` URL. Embed the file, or allow its origin with `content_security_policy`. |
+
+A theme for another version of the contract stops the boot with the fix:
+
+```text
+the theme `Soft`: it targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1
+```
+
+[`halogen:doctor`](../deployment/doctor.md#list-the-panels-plugins) lists each panel's themes with the version they target.
 
 ## Compile a custom theme
 
-Generate a stylesheet when Tailwind needs to scan your application's components for classes.
+Generate a stylesheet when Tailwind has to scan your application's components for classes.
 
 ```shell
 laravel make:halogen-theme
 ```
 
-The command writes `resources/css/halogen/theme.css` using the renderer's template. The first rule imports the renderer's stylesheet. The command updates the panel builder when it can find it. Otherwise it prints the line to add. See [Themes](../../shared/themes.md) for sources and token overrides.
+The command writes `resources/css/halogen/theme.css` from the renderer's template and adds the `theme` call to the panel. It prints the line instead when it can't find the panel's builder. [Compile an application theme](../../shared/themes.md#import-the-renderer-stylesheet) explains the entry's import, sources and overrides.
 
-Point `Panel::theme` at the compiled file under `public`.
+`Panel::theme` takes the URL of the compiled file under `public`.
 
 ::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/4]{meta='title="src/admin/mod.rs"'}
 
-Compile the entry after changes to Halogen or your components.
+Compile the entry, and again after each change to Halogen or your components.
 
 ```shell
 npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify
 ```
 
-Deploy `public/build/halogen/theme.css` with the application. A missing file or a path outside the public directory fails the boot check. The panel serves the file itself, compressed, at its own URL with its content hash as `?id=`, where the browser keeps it until the hash changes. Production reads and compresses the file once, and debug mode reads it on each request. The hash also joins the Inertia version. Preset crates still layer over the compiled file.
+Deploy `public/build/halogen/theme.css` with the application. The boot fails when the file is missing or outside the public directory.
+
+The panel serves the file compressed, with its content hash as `?id=`, and the browser keeps it until the hash changes. Production reads and compresses it once. Debug mode reads it on each request. Theme crates still layer over it.
 
 ## Write a theme crate
 
-Generate the `Soft` package under `packages/` with a vendor and repository.
+Generate the `Soft` theme under `packages/` with a vendor and its repository.
 
 ```shell
 laravel make:halogen-theme Soft --crate --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
 ```
 
-The vendor gives the crate and its asset namespace the name `acme-halogen-soft-theme`. Omitting `--vendor` produces `halogen-soft-theme`. The generator strips a leading `halogen-` when it derives the ID, giving `soft-theme` in that case.
+The vendor gives the crate and its asset namespace the name `acme-halogen-soft-theme`. Without `--vendor`, the crate is `halogen-soft-theme` and its ID `soft-theme`.
 
 | File | Contents |
 |---|---|
@@ -83,17 +99,32 @@ The vendor gives the crate and its asset namespace the name `acme-halogen-soft-t
 | `src/lib.rs` | The type and its `impl Theme` |
 | `dist/theme.css` | The stylesheet, a starting override of `--radius` |
 | `tests/theme.rs` | The conformance check, and a test that a panel serves and links the theme |
+| `stylelint.config.mjs` | The lint that keeps literal colors in tokens |
 | `package.json` | The npm package of the same stylesheet, at the crate's version |
 | `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE` | The install section, the compatibility table, the changelog and both licences |
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml` | The checks of each pull request, the release of both packages on a version's tag, and weekly updates |
 
-Use the printed `cargo add --dev` command to add the renderer for tests. Register the printed `theme_preset` call in the application where you try the theme.
+The command prints the `cargo add --dev` line that brings the renderer for the tests, and the `theme_preset` call for the application where you try the theme.
 
-In the crate, define `FILES` as an `Embedded` constant using `laravel::embed!("dist")`. `Soft` uses that directory for `ASSETS`, defaults to compact density and supplies a violet primary color.
+### Declare the theme
+
+`Theme` takes an ID, the version of the theme contract and the embedded files. `Soft` also defaults to the compact density and brings a violet primary.
 
 ::include[../../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="packages/acme-halogen-soft-theme/src/lib.rs"'}
 
-Set the base radius on `:root`, the dark focus ring on `.dark` and the compact row height on the density selector.
+| Item | Holds |
+|---|---|
+| `ID` | The name under which the panel serves the theme's files |
+| `CONTRACT` | The version of the theme contract that the stylesheet is written for, as a literal |
+| `ASSETS` | The files, embedded with `laravel::embed!("dist")` |
+| `DENSITY` | The panel's density, unless the panel sets one |
+| `colors()` | Brand colors, from which Halogen derives each family's shades for both appearances |
+
+`CONTRACT` has no default. Change it when you have moved the stylesheet to the next version's tokens and hooks, never to silence the boot check.
+
+### Write the stylesheet
+
+Set the corners on `:root`, the dark focus ring on `.dark`, and the compact row height on its density. The media query leaves touch screens their taller rows.
 
 ```css {title="packages/acme-halogen-soft-theme/dist/theme.css"}
 :root {
@@ -104,47 +135,59 @@ Set the base radius on `:root`, the dark focus ring on `.dark` and the compact r
     --ring: #ddd6fe;
 }
 
-[data-halogen-density='compact'] {
-    --row-h: 2.25rem;
+@media (pointer: fine) {
+    [data-halogen-density='compact'] {
+        --row-h: 2.25rem;
+    }
 }
 ```
 
-Put a font or an image in `dist/` beside the stylesheet and reference it by a relative path, such as `url(fonts/soft-sans.woff2)`.
-
-Use [CSS hooks](../../shared/css-hooks.md) to target individual parts. Check each mode and density. Theme crates carry styles and assets only. Choose fonts licensed for redistribution.
+Put a font or an image in `dist/` beside the stylesheet and load it by a relative path, such as `url(fonts/soft-sans.woff2)`. Target a part of the panel by its [CSS hook](../../shared/css-hooks.md), never by the renderer's elements, classes or `data-slot` values.
 
 :::note[Coming from Filament]
-Filament applications compile a theme with Vite and select it with `viteTheme`. A Halogen theme crate contains the compiled stylesheet and fonts for the panel to serve.
+Filament applications compile a theme with Vite and select it with `viteTheme`. A Halogen theme crate contains the finished stylesheet and fonts, which the panel serves.
 :::
 
 ## Check the theme
 
-Import the crate's `Soft` type and the renderer the theme supports. `the_theme_conforms` checks the theme over React's stylesheet.
+`assert_theme_conforms` checks the theme over a renderer's stylesheet, here React's.
 
 ::include[../../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="packages/acme-halogen-soft-theme/tests/theme.rs"'}
 
-`assert_theme_conforms` resolves the base tokens, theme CSS and theme colors in both modes and densities. It reports all failures together.
+It reports every broken rule together:
 
-- Text needs 4.5:1 contrast. Boundaries, focus rings and chart marks need 3:1 under core's `css/contrast.json` rules.
-- The renderer must define each token the theme overrides.
-- Files must load under the default content security policy. Package dependencies locally.
+| Rule | Example of a failure |
+|---|---|
+| The stylesheet sets only tokens of its contract's version. | `--glow`, or `--corner-radius` for `--radius` |
+| Its rules select only the root, `.dark` and the version's hooks. | `h2`, `.card`, `#main`, `[data-slot='card']` |
+| Text reaches 4.5:1 on its surface, and boundaries, focus rings and chart marks 3:1. | A pale `--primary-text` in light mode |
+| The files load under the default Content Security Policy, from the theme alone. | A font from another origin |
+
+The contrast check resolves the tokens, with the theme's `colors()`, in light and dark and in both densities. It reads the rules outside media queries, so look at the others in the browser.
+
+### Lint the colors
+
+The generated `styles` job runs [stylelint](https://stylelint.io) on `dist`. It refuses a literal color anywhere but in a custom property's value, since a literal ignores the dark appearance and the panel's brand colors. Run it before you push.
+
+```shell
+npx stylelint@18.2.0 'dist/**/*.css'
+```
+
+[Keep literal colors in tokens](../../shared/themes.md#keep-literal-colors-in-tokens) shows what to write instead.
 
 ## Publish the crate and its npm package
 
-Publish the npm package for applications that compile their own stylesheet. It exports the same CSS as the crate. Import it after the renderer.
+Keep the crate in a repository of its own. The generated CI runs the conformance test, the lint and Clippy, and checks that both packages carry `dist/theme.css` at one version.
 
-```css {title="resources/css/halogen/theme.css"}
-@import '@halogenhq/react/app.css';
-@import 'acme-halogen-soft-theme/theme.css';
-```
+Publish the first version of each package with a token, then configure trusted publishing on crates.io and npm. From then on, a tag such as `v0.1.0` publishes both.
 
-The Tailwind CLI leaves relative URLs in imported stylesheets unchanged. For a theme with its own fonts, use `theme_preset` so the panel serves the files beside the stylesheet.
+The npm package is for applications that [compile their own stylesheet](../../shared/themes.md#add-a-preset-to-the-build). It exports the crate's CSS as `acme-halogen-soft-theme/theme.css`.
 
-Keep the crate in its own repository. The generated CI checks that both packages ship `dist/theme.css` at the same version. Configure trusted publishing for each registry after its initial token-based release. A release tag such as `v0.1.0` then publishes both packages.
+A move to the next version of the theme contract is a breaking release of the theme. Name the Halogen minors that each release runs on in the README's compatibility table.
 
 ## See also
 
+- How-to: [Build and style a theme](../../shared/themes.md)
 - Reference: [Asset modules](asset-modules.md)
 - How-to: [Integrate custom fields](custom-components.md)
-- Explanation: [Declarations and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Frontend conformance](../../shared/frontend-conformance.md)

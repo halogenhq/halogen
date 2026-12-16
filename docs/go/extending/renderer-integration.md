@@ -64,7 +64,7 @@ The panel reads the manifest once, when it starts, from the embedded files, so a
 
 ## Supply shared entries
 
-The bundle contains Halogen's core, registry and Inertia core entries, `halogen.HalogenModules`, and each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
+The bundle contains the entries of `halogen.HalogenModules`, which are Halogen's core and registry, Inertia's core and TipTap's, and each of the renderer's own shared modules. Every shared file is an entry of the Vite manifest too. An application's asset modules import those specifiers as externals, so they share the renderer's runtime.
 
 The shared [asset-module contract](../../shared/asset-module-contract.md) defines how modules load and register. Never bundle a second registry into an application's extensions.
 

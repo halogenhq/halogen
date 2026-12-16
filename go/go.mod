@@ -3,6 +3,7 @@ module halogenhq.dev/halogen
 go 1.27
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/gertd/go-pluralize v0.2.1
 	github.com/klauspost/compress v1.20.5
 	github.com/mazznoer/csscolorparser v0.2.0
@@ -17,6 +18,7 @@ require (
 	github.com/yuin/goldmark v1.8.7
 	go.laravel.com v0.3.1-0.20261215233706-63fbdeebd61d
 	golang.org/x/image v0.49.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 )

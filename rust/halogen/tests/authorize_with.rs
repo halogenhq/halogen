@@ -82,7 +82,8 @@ fn panel() -> Panel<User> {
         .page::<ReportPage>()
         .custom_page::<DeskPage>()
         .asset_module(
-            AssetModule::embedded::<Fixture>(
+            AssetModule::embedded(
+                Fixture,
                 "extensions",
                 laravel::embed!("tests/support/renderer/extensions"),
                 "extensions.js",
