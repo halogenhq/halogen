@@ -303,7 +303,7 @@ impl<M: 'static> Table<M> {
     /// Adds tabs above the list after the ones the table already has, each of which keeps the
     /// records it matches. The first is open until the user opens another.
     pub fn tabs(mut self, tabs: impl IntoIterator<Item = Tab<M>>) -> Self {
-        self.spec.tabs.extend(tabs);
+        self.spec.tabs.extend(tabs.into_iter().map(|tab| tab.spec));
         self
     }
 

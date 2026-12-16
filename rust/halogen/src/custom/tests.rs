@@ -8,7 +8,7 @@ use crate::form::{FormComponent, HostLayout, Operation};
 use crate::model_column::fixtures::Post;
 use crate::resource::ErasedRecord;
 use crate::schema;
-use crate::table::TableColumn;
+use crate::table::{TableColumn, TableFilter};
 
 #[derive(Serialize)]
 struct PickerProps {
@@ -174,7 +174,7 @@ fn custom_filters_and_layouts_name_their_component() {
     }
 
     let filter = <Radius as CustomFilter>::new::<Post>("near", PickerProps { zoom: 11 });
-    let schema = serde_json::to_value(crate::table::TableFilter::<Post>::to_schema(&filter)).unwrap();
+    let schema = serde_json::to_value(TableFilter::into_spec(Box::new(filter)).to_schema()).unwrap();
     assert_eq!(
         (&schema["component"], &schema["custom"], &schema["props"]),
         (&json!("VenueRadius"), &json!("filter"), &json!({ "zoom": 11 }))

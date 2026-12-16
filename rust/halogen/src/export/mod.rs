@@ -108,6 +108,7 @@ pub struct ExportAction<M> {
     formats: Vec<Arc<dyn ExportFormat>>,
     file_disk: Option<String>,
     is_selected: bool,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for ExportAction<M> {

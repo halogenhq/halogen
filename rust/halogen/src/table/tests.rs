@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 use super::*;
 use crate::action::ActionName;
@@ -8,6 +9,7 @@ use crate::entries::tests::record;
 use crate::form::OPTIONS_LIMIT;
 use crate::model_column::fixtures::{Post, User};
 use crate::resource::{PageHeaders, TableQuery};
+use crate::schema::{Color, ColumnLayout, Icon};
 
 fn table() -> Table<Post> {
     Table::new()
@@ -122,14 +124,14 @@ fn a_closure_of_another_user_type_is_a_boot_problem() {
         .tabs([Tab::new("scheduled").query_with(|query: Vec<String>, _: &u32| query)])
         .search_with(|query, _: &String, _: &str| query);
     assert_eq!(
-        table.callback_problems::<u32>("Posts"),
+        table.spec.callback_problems::<u32>("Posts"),
         [
             "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
             "Posts's `search_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
         ]
     );
     assert_eq!(
-        table.callback_problems::<String>("Posts"),
+        table.spec.callback_problems::<String>("Posts"),
         ["Posts's `scheduled` tab's `query_with` takes a `u32`, but the panel's user is a `alloc::string::String`"]
     );
 }
@@ -221,6 +223,7 @@ fn sorting_and_searching_are_whitelisted() {
     assert_eq!(table.spec.searchable_columns(), ["title", "body"]);
     assert_eq!(
         table
+            .spec
             .filters
             .iter()
             .filter_map(|filter| filter.filter().column())
@@ -503,7 +506,7 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
         ))
         .searchable((Post::ID,))
         .search_mode(SearchMode::FullText);
-    crate::macro_support::index_full_text(&mut table, |name| name != "id");
+    crate::macro_support::index_full_text(&mut table.spec, |name| name != "id");
 
     let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.full_text_columns(), Some(&["title", "body"][..]));
@@ -1114,6 +1117,7 @@ fn the_filters_schema_describes_each_filter_a_client_may_send() {
     }
     assert_eq!(
         table
+            .spec
             .filters
             .iter()
             .find(|filter| filter.filter().name() == "views")

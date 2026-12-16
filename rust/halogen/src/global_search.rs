@@ -562,7 +562,7 @@ mod tests {
         };
         let full_text = || table(TextColumn::new(Post::BODY).searchable(), SearchMode::FullText);
         let index = |columns: &[GlobalSearchColumn], table: &TableSpec| {
-            GlobalSearch::new(columns.iter().copied()).full_text_columns(table, is_text)
+            GlobalSearch::<Post>::new(columns.iter().copied()).full_text_columns(table, is_text)
         };
 
         // The index's columns, in the table's order, beside the search's key and relationship.

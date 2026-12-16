@@ -44,4 +44,4 @@ jobs:
           save: 'false'
       - run: ${{ matrix.first }}
       - run: ${{ matrix.second }}
-        if: ${{ !cancelled() }}
+        if: ${{ success() || (failure() && matrix.name == 'demo') }}

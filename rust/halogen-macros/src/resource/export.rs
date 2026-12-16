@@ -70,9 +70,7 @@ pub(super) struct ExportCode {
 }
 
 pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> ExportCode {
-    let Declaration {
-        resource, model, user, ..
-    } = *declaration;
+    let Declaration { resource, user, .. } = *declaration;
     let export_plan = format_ident!("{resource}ExportPlan");
     let export_chunk = format_ident!("{resource}ExportChunk");
     let export_finished = format_ident!("{resource}ExportFinished");

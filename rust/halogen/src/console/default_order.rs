@@ -87,7 +87,7 @@ pub async fn default_order<M: Model>(
 
 /// The terms of `table`'s order for `query`, as a list emits them, each with its column, and the key
 /// last in the direction of the term before it.
-fn terms<M: 'static>(
+fn terms(
     table: &TableSpec,
     query: &TableQuery,
     driver: Driver,
