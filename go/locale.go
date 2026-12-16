@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -360,17 +358,11 @@ func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 func (p *Panel[U]) catalogURL(ctx context.Context) string {
 	locale := i18n.Locale(ctx)
 
-	return p.path + "/lang/" + locale + ".js?id=" + p.languages.modules[locale].Hash()
+	return p.catalogPath(locale) + "?id=" + p.languages.modules[locale].Hash()
 }
 
-func (p *Panel[U]) showCatalog(r *web.Request) *web.Response {
-	locale, ok := strings.CutSuffix(r.PathValue("file"), ".js")
-	module, known := p.languages.modules[locale]
-	if !ok || !known {
-		return web.Abort(http.StatusNotFound)
-	}
-
-	return module.Serve(r)
+func (p *Panel[U]) catalogPath(locale string) string {
+	return p.path + "/lang/" + locale + ".js"
 }
 
 func (p *Panel[U]) trans(ctx context.Context, key string, replace map[string]string) string {
