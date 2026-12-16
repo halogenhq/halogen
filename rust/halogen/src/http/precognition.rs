@@ -3,8 +3,9 @@
 use std::error::Error;
 use std::fmt;
 
+use laravel::http::header::VARY;
 use laravel::http::middleware::Throttle;
-use laravel::http::{Middleware, Next, NoContent};
+use laravel::http::{HeaderValue, Middleware, Next, NoContent};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
@@ -22,12 +23,14 @@ pub(crate) fn throttle() -> Throttle {
     Throttle::per_minute(PER_MINUTE).bucket(KEY)
 }
 
+// A panel validates in its handlers' write path, which Laravel's `.precognitive()` answers before. So no route of a panel
+// is marked with it, and the header stops here, since Laravel answers a `400` where it reaches an unmarked route.
 pub(crate) struct HandlePrecognitiveRequests;
 
 impl Middleware for HandlePrecognitiveRequests {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if request.header("precognition") != Some("true") {
-            return Ok(next.run(request).await);
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        if !request.is_attempting_precognition() {
+            return Ok(vary(next.run(request).await));
         }
         let only = request.header("precognition-validate-only").map(|fields| {
             fields
@@ -38,11 +41,23 @@ impl Middleware for HandlePrecognitiveRequests {
                 .collect()
         });
         laravel::context::add_hidden(KEY, Precognition { only });
+        request.headers_mut().remove("precognition");
         match throttle().handle(request, next).await {
-            Ok(response) => Ok(response.with_header("precognition", "true")),
-            Err(error) => Err(error.with_header("precognition", "true")),
+            Ok(response) => Ok(vary(response.with_header("precognition", "true"))),
+            Err(error) => Err(error
+                .with_header("precognition", "true")
+                .with_header(VARY, PRECOGNITION)),
         }
     }
+}
+
+const PRECOGNITION: &str = "Precognition";
+
+fn vary(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .append(VARY, HeaderValue::from_static(PRECOGNITION));
+    response
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -32,7 +32,7 @@ struct Writes;
 
 impl Middleware for WriteSession {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        if is_reload(&request) || request.header("precognition") == Some("true") {
+        if is_reload(&request) || request.is_attempting_precognition() {
             return Ok(next.run(request).await);
         }
         request.extensions_mut().insert(Writes);
