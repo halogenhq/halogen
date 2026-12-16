@@ -19,7 +19,7 @@ import (
 )
 
 type nesting[M any, U auth.Authenticatable] struct {
-	parent       resourceFor[U]
+	parent       anyResource
 	relationship func(probe *bind.Probe, p *M) (bind.Relation, error)
 	// title is a parent record's, and owner the value that the relationship's foreign key holds.
 	title func(record any) (string, error)
@@ -60,7 +60,7 @@ func (r *Resource[M, U]) ParentResource[P any](parent *Resource[P, U], relations
 	return r
 }
 
-func (r *Resource[M, U]) parent() resourceFor[U] {
+func (r *Resource[M, U]) parent() anyResource {
 	if r.nested == nil {
 		return nil
 	}
@@ -110,7 +110,7 @@ func (r *Resource[M, U]) nestedProblems(probe *bind.Probe, p *M) []error {
 	return nil
 }
 
-func (p *Panel[U]) nestedProblems(resource resourceFor[U], owner string) []error {
+func (p *panel) nestedProblems(resource anyResource, owner string) []error {
 	var problems []error
 	parent, slug := resource.parent(), resource.Labels().Slug
 	if !slices.Contains(p.resources, parent) {
@@ -131,7 +131,7 @@ func (p *Panel[U]) nestedProblems(resource resourceFor[U], owner string) []error
 	return problems
 }
 
-func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (resourceFor[U], error) {
+func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (anyResource, error) {
 	parent := r.nested.parent
 	record, err := parent.find(ctx, key)
 	if err != nil {
@@ -233,18 +233,18 @@ func columnValue(record any, column string) (any, error) {
 }
 
 // The create and the View pages answer through the parent's record's routes, whose shape they share.
-func (p *Panel[U]) nestedRoutes(route *routing.Router, parent resourceFor[U]) {
+func (p *panel) nestedRoutes(route *routing.Router, parent anyResource) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
-		pages := &resourcePages[U]{panel: p, resource: child}
+		pages := &resourcePages{panel: p, resource: child}
 		route.Prefix("/{parent}/" + slug).Name(slug + ".").Middleware(p.resourceGate(child)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 		})
 	}
 }
 
-func (p *Panel[U]) nestedUnder(parent resourceFor[U]) []resourceFor[U] {
-	var children []resourceFor[U]
+func (p *panel) nestedUnder(parent anyResource) []anyResource {
+	var children []anyResource
 	for _, resource := range p.resources {
 		if resource.parent() == parent {
 			children = append(children, resource)
@@ -254,18 +254,18 @@ func (p *Panel[U]) nestedUnder(parent resourceFor[U]) []resourceFor[U] {
 	return children
 }
 
-func (p *Panel[U]) nestedPages(child resourceFor[U]) func(r *web.Request) (*resourcePages[U], error) {
-	return func(r *web.Request) (*resourcePages[U], error) {
+func (p *panel) nestedPages(child anyResource) func(r *web.Request) (*resourcePages, error) {
+	return func(r *web.Request) (*resourcePages, error) {
 		bound, err := child.nestUnder(r, p.base(r), r.PathValue("parent"))
 		if err != nil {
 			return nil, err
 		}
 
-		return &resourcePages[U]{panel: p, resource: bound}, nil
+		return &resourcePages{panel: p, resource: bound}, nil
 	}
 }
 
-func (p *Panel[U]) nestedChild(parent resourceFor[U], slug string) resourceFor[U] {
+func (p *panel) nestedChild(parent anyResource, slug string) anyResource {
 	for _, child := range p.nestedUnder(parent) {
 		if child.Labels().Slug == slug {
 			return child
@@ -275,7 +275,7 @@ func (p *Panel[U]) nestedChild(parent resourceFor[U], slug string) resourceFor[U
 	return nil
 }
 
-func (r *Resource[M, U]) parentRecord() (resourceFor[U], any, string, string) {
+func (r *Resource[M, U]) parentRecord() (anyResource, any, string, string) {
 	if r.nested == nil || r.nested.key == "" {
 		return nil, nil, "", ""
 	}
@@ -283,7 +283,7 @@ func (r *Resource[M, U]) parentRecord() (resourceFor[U], any, string, string) {
 	return r.nested.parent, r.nested.record, r.nested.key, r.nested.slug
 }
 
-func (pg *resourcePages[U]) resolve(r *web.Request) (*resourcePages[U], error) {
+func (pg *resourcePages) resolve(r *web.Request) (*resourcePages, error) {
 	if pg.resource.parent() == nil {
 		return pg, nil
 	}

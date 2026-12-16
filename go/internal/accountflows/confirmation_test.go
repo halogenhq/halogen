@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/auth/social"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing.T) {
@@ -27,7 +28,7 @@ func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing
 
 func TestProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	type member struct{ auth.Authenticatable }
-	flows := New[member]()
+	flows := New(users.Of[member]())
 	flows.GuestAccess = true
 	flows.Impersonation = true
 	flows.EmailChangeVerification = true
@@ -36,7 +37,7 @@ func TestProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	if problems := flows.Problems(true, "email"); len(problems) != 7 {
 		t.Errorf("expected seven configuration errors, got %v", problems)
 	}
-	empty := New[member]()
+	empty := New(users.Of[member]())
 	empty.SocialProviders = []*accounts.Provider{}
 	if problems := empty.Problems(false, "email"); len(problems) != 1 {
 		t.Errorf("SocialLogin needs a provider, got %v", problems)

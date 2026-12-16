@@ -8,7 +8,7 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-func (p *Panel[U]) installedPlugins() []testhook.InstalledPlugin {
+func (p *panel) installedPlugins() []testhook.InstalledPlugin {
 	installed := make([]testhook.InstalledPlugin, 0, len(p.checks.plugins))
 	for _, plugin := range p.checks.plugins {
 		info := testhook.InstalledPlugin{ID: plugin.id, Type: reflect.TypeOf(plugin.value), Schema: plugin.schema}

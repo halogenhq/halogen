@@ -88,7 +88,7 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 	return keys, len(keys) <= most, nil
 }
 
-func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
+func (pg *resourcePages) placed(place actionPlace) []bind.ActionItem {
 	placed := defaultActions()[place]
 	if lists, ok := pg.resource.(actionLists); ok {
 		placed = lists.boundActions(place)
@@ -100,7 +100,7 @@ func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
 	return placed
 }
 
-func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
+func (pg *resourcePages) recordAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
 		if action, ok := findAction(pg.placed(place), name); ok && action.Kind != bind.ActionPage {
 			return action, true
@@ -113,7 +113,7 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
+func (pg *resourcePages) recordLessAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
 		// Export and Import open their dialogs, which post to their own routes.
 		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage && action.Builtin != bind.BuiltinExport && action.Builtin != bind.BuiltinImport {
@@ -124,7 +124,7 @@ func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPlace) (map[string]schema.RecordActionState, error) {
+func (pg *resourcePages) recordLessStates(r *web.Request, places ...actionPlace) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, place := range places {
 		for _, action := range bind.Actions(pg.placed(place)) {
@@ -145,7 +145,7 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 }
 
 // In a relation manager, Detach and Dissociate change the record, so they need the related policy's Update.
-func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
+func (pg *resourcePages) authorizeAction(r *web.Request, action *bind.Action, record any) error {
 	if action.Builtin == bind.BuiltinReplicate {
 		if _, ok := pg.resource.(replicates); !ok {
 			return auth.DenyAsNotFound()
@@ -187,7 +187,7 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 	return pg.authorize(r, ability, record)
 }
 
-func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+func (pg *resourcePages) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
 	state, err := pg.triggerState(r, action, record)
 	if state == nil || err != nil {
 		return state, err
@@ -241,7 +241,7 @@ func recordPageBadges(items []bind.ActionItem, states func() (map[string]schema.
 }
 
 // An action that the policy denies is hidden, unless it shows the denial's message as a tooltip or a toast.
-func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+func (pg *resourcePages) triggerState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
 	if pg.panel.accounts.IsGuestRead(r) {
 		return nil, nil
 	}
@@ -293,7 +293,7 @@ func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, re
 	return state, nil
 }
 
-func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem, record any) (map[string]schema.RecordActionState, error) {
+func (pg *resourcePages) actionStates(r *web.Request, items []bind.ActionItem, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, action := range bind.Actions(items) {
 		state, err := pg.actionState(r, action, record)
@@ -323,7 +323,7 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 	return states, nil
 }
 
-func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, error) {
+func (pg *resourcePages) bulkNames(r *web.Request, record any) ([]string, error) {
 	names := []string{}
 	for _, action := range bind.Actions(pg.placed(placeToolbar)) {
 		if action.Kind != bind.ActionBulk {
@@ -341,7 +341,7 @@ func (pg *resourcePages[U]) bulkNames(r *web.Request, record any) ([]string, err
 	return names, nil
 }
 
-func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record any) (bool, error) {
+func (pg *resourcePages) allows(r *web.Request, action *bind.Action, record any) (bool, error) {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return false, nil
 	}
@@ -349,7 +349,7 @@ func (pg *resourcePages[U]) allows(r *web.Request, action *bind.Action, record a
 	return isAllowed(pg.authorizeAction(r, action, record))
 }
 
-func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, record any) (string, error) {
+func (pg *resourcePages) recordURL(r *web.Request, builtin bind.Builtin, record any) (string, error) {
 	key, err := pg.resource.routeKeyOf(record)
 	if err != nil {
 		return "", err
@@ -372,7 +372,7 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 	return parsed.RequestURI(), nil
 }
 
-func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
+func (pg *resourcePages) action(r *web.Request) *web.Response {
 	action, ok := pg.recordAction(r.PathValue("action"))
 	if !ok || action.Kind == bind.ActionURL {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -432,7 +432,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 }
 
 // A download's run holds no transaction, since its file streams once the run has returned.
-func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
+func (pg *resourcePages) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
 	slug := pg.resource.Labels().Slug
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return nil, web.Fail(err)
@@ -509,7 +509,7 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 	return cache.Forget(ctx, key)
 }
 
-func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
+func (pg *resourcePages) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return web.Fail(err)
@@ -533,7 +533,7 @@ func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, ke
 }
 
 // The link works once, for the user who ran the action, and what it runs is authorized and throttled again.
-func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
+func (pg *resourcePages) actionDownload(r *web.Request) *web.Response {
 	if !r.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -585,7 +585,7 @@ func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
 }
 
 // No transaction holds the run: the action opens its own when its writes need one.
-func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
+func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	action, ok := pg.recordLessAction(r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -622,7 +622,7 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	return pg.panel.respond(r, result)
 }
 
-func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web.Response {
+func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Response {
 	var writes anyResource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
@@ -644,7 +644,7 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 	return pg.redirect(r, "index", "")
 }
 
-func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
+func (pg *resourcePages) withEditWrite(r *web.Request) *web.Request {
 	for _, action := range bind.Actions(pg.placed(placeRecord)) {
 		if action.Builtin == bind.BuiltinEdit && action.Save != nil {
 			return replacingWrite(r, action.Save)
@@ -654,7 +654,7 @@ func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
 	return r
 }
 
-func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record any) error {
+func (pg *resourcePages) offers(r *web.Request, action *bind.Action, record any) error {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
@@ -663,7 +663,7 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 	return pg.panel.accounts.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
 }
 
-func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
+func (pg *resourcePages) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
 	// A store's record has no row to lock.
 	if !locks || pg.resource != nil && pg.resource.isStored() {
 		return pg.transaction(r, run)
@@ -673,7 +673,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 }
 
 // An action that requires the version runs on the record read again and locked, which the version is compared with.
-func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
+func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
 	locks, ok := pg.resource.(recordLocks)
 	if !ok || !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
 		return record, nil
@@ -697,7 +697,7 @@ func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, recor
 	return current, pg.offers(ctx, action, current)
 }
 
-func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Response {
+func (pg *resourcePages) actionFailed(r *web.Request, err error) *web.Response {
 	status := web.StatusOf(err)
 	kept := []int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests, http.StatusLocked}
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
@@ -708,11 +708,11 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	return web.Back()
 }
 
-func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
+func (p *panel) respond(r *web.Request, result *bind.Result) *web.Response {
 	return p.respondSending(r, result, nil)
 }
 
-func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func(ctx context.Context) error) *web.Response {
+func (p *panel) respondSending(r *web.Request, result *bind.Result, send func(ctx context.Context) error) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
@@ -752,7 +752,7 @@ func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func
 }
 
 // toastOf returns nil unless the run did part of its work, so that its own toast shows.
-func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notification {
+func (p *panel) toastOf(ctx context.Context, result *bind.Result) *Notification {
 	if result.Partial == nil {
 		return nil
 	}
@@ -784,7 +784,7 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 	return toast.Body(strings.Join(lines, " ")).Status(schema.StatusWarning)
 }
 
-func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
+func (pg *resourcePages) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
 	}
@@ -824,7 +824,7 @@ func (run bulkRun) check() error {
 }
 
 // Each record runs in its own transaction, and one that the user may not run on is rejected alone.
-func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
+func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -888,7 +888,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+func (pg *resourcePages) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	deadline := time.Now().Add(inRequestBudget)
 	for at, key := range keys {
@@ -913,7 +913,7 @@ func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Ac
 }
 
 // Each record has a savepoint: a rejected one keeps its values alone, and any other error rolls back the whole run.
-func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+func (pg *resourcePages) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	failed := ""
 	err := trace.write(r, func(r *web.Request) error {
@@ -964,7 +964,7 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 	return rolled
 }
 
-func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
+func (pg *resourcePages) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
 	most := int(pg.resource.declaration().schema.Table.MaxSelectableRecords)
 	if queued {
 		most = maxQueuedRecords
@@ -1009,7 +1009,7 @@ func (e *rejected) Error() string {
 }
 
 // The record comes back beside the error, for its title.
-func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) (any, error) {
+func (pg *resourcePages) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) (any, error) {
 	record, err := pg.resource.find(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
 		return nil, &rejected{}
@@ -1021,7 +1021,7 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	return record, pg.runOnRecord(r, action, key, record, versions, input)
 }
 
-func (pg *resourcePages[U]) runOnRecord(r *web.Request, action *bind.Action, key string, record any, versions map[string]any, input any) error {
+func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key string, record any, versions map[string]any, input any) error {
 	var err error
 	sent, check := versions[key]
 	check = check && requiresVersion(action)
@@ -1083,7 +1083,7 @@ func (pg *resourcePages[U]) runOnRecord(r *web.Request, action *bind.Action, key
 	return before.dispatch(r, record, slug, key, action.Schema.Name, batch)
 }
 
-func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, record any, err error) schema.RecordOutcome {
+func (pg *resourcePages) outcomeOf(r *web.Request, key string, record any, err error) schema.RecordOutcome {
 	outcome := schema.RecordOutcome{Key: key, Title: pg.titleOf(r, record), Outcome: schema.OutcomeSucceeded}
 	reason := func(text string) *string {
 		if text == "" {
@@ -1105,7 +1105,7 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, record any, er
 	return outcome
 }
 
-func (pg *resourcePages[U]) titleOf(r *web.Request, record any) *string {
+func (pg *resourcePages) titleOf(r *web.Request, record any) *string {
 	if record == nil {
 		return nil
 	}
@@ -1168,7 +1168,7 @@ func outcomeGroups(outcomes []schema.RecordOutcome) []*outcomeGroup {
 	return groups
 }
 
-func (p *Panel[U]) recordsOf(ctx context.Context, group *outcomeGroup) string {
+func (p *panel) recordsOf(ctx context.Context, group *outcomeGroup) string {
 	if len(group.titles) != group.count {
 		return strconv.Itoa(group.count)
 	}
@@ -1182,7 +1182,7 @@ func (p *Panel[U]) recordsOf(ctx context.Context, group *outcomeGroup) string {
 	})
 }
 
-func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcomes []schema.RecordOutcome, success, failure string) *Notification {
+func (p *panel) bulkSummary(ctx context.Context, label string, deletes bool, outcomes []schema.RecordOutcome, success, failure string) *Notification {
 	succeeded := 0
 	for _, record := range outcomes {
 		if record.Outcome == schema.OutcomeSucceeded {
@@ -1239,7 +1239,7 @@ type formActionRun struct {
 	State  map[string]any `json:"state"`
 }
 
-func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
+func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 	lists, ok := pg.resource.(actionLists)
 	if !ok {
 		return web.Abort(http.StatusNotFound)
@@ -1305,7 +1305,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	return web.JSON(result)
 }
 
-func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+func (p *panel) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
 	if err := p.accounts.CheckAction(r, action.Schema.Action, nil, false); err != nil {
 		return schema.FormActionResult{}, err
 	}
@@ -1343,7 +1343,7 @@ func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach r
 	return answer, nil
 }
 
-func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
+func (pg *resourcePages) reach(ctx context.Context, operation schema.Operation) (reach, error) {
 	if pg.resource == nil {
 		return reach{operation: operation}, nil
 	}
@@ -1356,7 +1356,7 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 	return reach{inputs: inputs, access: access, operation: operation}, nil
 }
 
-func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
+func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	lists, ok := pg.resource.(actionLists)
 	if !ok {
@@ -1442,7 +1442,7 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	return denial.Message, true
 }
 
-func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, error) {
+func (pg *resourcePages) prepare(r *web.Request, action *bind.Action) (any, error) {
 	input, err := action.Prepare(r)
 	if err != nil {
 		return nil, err
@@ -1485,7 +1485,7 @@ func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, inpu
 	if resource != nil {
 		form = resource.formInputs()
 	}
-	panel, _ := r.Context().Value(panelKey{}).(requestPanel)
+	panel, _ := r.Context().Value(panelKey{}).(*panel)
 	scratch := reflect.New(reflect.StructOf(fields))
 	rules := make([]validation.FieldRules, len(selects))
 	for i, field := range selects {
@@ -1562,8 +1562,8 @@ func (choiceRule) Implicit() bool {
 }
 
 // A record that the user may not choose has no label.
-func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
-	panel, inPanel := r.Context().Value(panelKey{}).(requestPanel)
+func (pg *resourcePages) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
+	panel, inPanel := r.Context().Value(panelKey{}).(*panel)
 	if pg.resource == nil || !inPanel {
 		return nil, nil
 	}
@@ -1681,7 +1681,7 @@ func relationshipTitles(components []schema.Component) map[string]string {
 }
 
 // A modal's select takes its policy and its scope from the form's select that stands for it, so one without is refused.
-func (p *Panel[U]) modalSelectProblems(booted map[anyResource]bool) []error {
+func (p *panel) modalSelectProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
 		if !booted[resource] {

@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -98,28 +99,33 @@ type PageHandler[U, I, O any] interface {
 //	admin.CustomPages(halogen.NewCustomPage(CalendarPage{}).NavigationGroup("Events"))
 //	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title(portal.Label(PortalCalendar)))
 type CustomPage[U auth.Authenticatable] struct {
+	engine *customPage
+}
+
+type customPage struct {
+	user            reflect.Type
 	component       string
 	slug            string
 	title           func(ctx context.Context) string
 	navigationLabel func(ctx context.Context) string
-	authorize       func(ctx context.Context, user *U) error
-	ownAuthorize    func(ctx context.Context, user *U) error
-	props           func(r *web.Request, user *U) (any, error)
+	authorize       users.Check
+	ownAuthorize    users.Ability
+	props           func(r *web.Request) (any, error)
 	navigation      resourceNavigation
-	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
+	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
 	width           schema.Width
 	in              *Cluster
 	actions         []action.Item
 	bound           []bind.ActionItem
-	handlers        []pageHandler[U]
+	handlers        []pageHandler
 	problems        []error
 	// Nil follows the panel.
 	subscription *bool
 }
 
-type pageHandler[U any] struct {
+type pageHandler struct {
 	name string
-	run  func(r *web.Request, user *U) (any, error)
+	run  func(r *web.Request) (any, error)
 }
 
 // NewCustomPage returns the custom page that page declares, which the
@@ -128,36 +134,37 @@ type pageHandler[U any] struct {
 //
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon(schema.IconCalendar).NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U, P, Q]) *CustomPage[U] {
-	c := &CustomPage[U]{
+	engine := &customPage{
+		user:         reflect.TypeFor[U](),
 		component:    page.Component(),
 		slug:         page.Slug(),
 		title:        page.Title,
-		ownAuthorize: page.Authorize,
+		ownAuthorize: users.AbilityOf(page.Authorize),
 	}
-	c.authorize = func(ctx context.Context, user *U) error {
-		return granted(ctx, c.ability(), page.Authorize)(ctx, user)
+	engine.authorize = func(ctx context.Context) error {
+		return granted(ctx, engine.ability(), page.Authorize)(ctx, auth.User[U](ctx))
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
-		c.problems = append(c.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))
-		return c
+		engine.problems = append(engine.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))
+		return &CustomPage[U]{engine}
 	}
-	c.props = func(r *web.Request, user *U) (any, error) {
+	engine.props = func(r *web.Request) (any, error) {
 		query, err := r.Query[Q]()
 		if err != nil {
 			return nil, err
 		}
 
-		return page.Props(r, user, query)
+		return page.Props(r, auth.User[U](r), query)
 	}
 
-	return c
+	return &CustomPage[U]{engine}
 }
 
 // Title sets the page's heading and the title of its browser tab in this
 // panel, in place of the page's Title: words, or a catalog's label, which
 // reads in the request's locale.
 func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
-	c.title = i18n.LabelOf(title).Message
+	c.engine.title = i18n.LabelOf(title).Message
 
 	return c
 }
@@ -165,7 +172,7 @@ func (c *CustomPage[U]) Title[T i18n.Words](title T) *CustomPage[U] {
 // NavigationLabel sets the label of the page's item in the sidebar, its
 // title unless set: words, or a catalog's label.
 func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
-	c.navigationLabel = i18n.LabelOf(label).Message
+	c.engine.navigationLabel = i18n.LabelOf(label).Message
 
 	return c
 }
@@ -174,18 +181,20 @@ func (c *CustomPage[U]) NavigationLabel[T i18n.Words](label T) *CustomPage[U] {
 // with cl's sub-navigation and breadcrumbs, in place of its own item in the
 // sidebar.
 func (c *CustomPage[U]) Cluster(cl *Cluster) *CustomPage[U] {
-	if c.in == nil {
-		c.in, c.slug = cl, cl.path(c.slug)
+	if c.engine.in == nil {
+		c.engine.in, c.engine.slug = cl, cl.path(c.engine.slug)
 	}
 
 	return c
 }
 
-func (c *CustomPage[U]) cluster() *Cluster { return c.in }
+func (c *CustomPage[U]) declared() any { return c.engine }
+
+func (c *customPage) cluster() *Cluster { return c.in }
 
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
-	c.navigation.icon = icon
+	c.engine.navigation.icon = icon
 
 	return c
 }
@@ -194,7 +203,7 @@ func (c *CustomPage[U]) NavigationIcon(icon schema.Icon) *CustomPage[U] {
 // label, words or a catalog's label, which the panel's NavigationGroups
 // declares.
 func (c *CustomPage[U]) NavigationGroup[T i18n.Words](label T) *CustomPage[U] {
-	c.navigation.group = i18n.LabelOf(label)
+	c.engine.navigation.group = i18n.LabelOf(label)
 
 	return c
 }
@@ -202,7 +211,7 @@ func (c *CustomPage[U]) NavigationGroup[T i18n.Words](label T) *CustomPage[U] {
 // NavigationSort places the page's item among its group's: the items with a
 // sort come first, lowest first.
 func (c *CustomPage[U]) NavigationSort(sort int) *CustomPage[U] {
-	c.navigation.sort = new(int64(sort))
+	c.engine.navigation.sort = new(int64(sort))
 
 	return c
 }
@@ -211,7 +220,7 @@ func (c *CustomPage[U]) NavigationSort(sort int) *CustomPage[U] {
 // the page's item, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
 func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *CustomPage[U] {
-	c.badge = badge
+	c.engine.badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
 
 	return c
 }
@@ -219,7 +228,7 @@ func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user
 // WithoutNavigation leaves the page's item out of the sidebar, while the
 // page stays open to the users whom its Authorize allows.
 func (c *CustomPage[U]) WithoutNavigation() *CustomPage[U] {
-	c.navigation.hidden = true
+	c.engine.navigation.hidden = true
 
 	return c
 }
@@ -227,7 +236,7 @@ func (c *CustomPage[U]) WithoutNavigation() *CustomPage[U] {
 // MaxContentWidth sets how wide the page's content grows, the panel's width
 // unless set.
 func (c *CustomPage[U]) MaxContentWidth(width schema.Width) *CustomPage[U] {
-	c.width = width
+	c.engine.width = width
 
 	return c
 }
@@ -238,7 +247,7 @@ func (c *CustomPage[U]) MaxContentWidth(width schema.Width) *CustomPage[U] {
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
 func (c *CustomPage[U]) HeaderActions(items ...action.Item) *CustomPage[U] {
-	c.actions = items
+	c.engine.actions = items
 
 	return c
 }
@@ -258,21 +267,22 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 	name := handler.Name()
 	switch {
 	case !names.IsKebab(name):
-		c.problems = append(c.problems, fmt.Errorf("its handler name %q isn't one kebab-case path segment", name))
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler name %q isn't one kebab-case path segment", name))
 		return c
 	case name == "actions":
-		c.problems = append(c.problems, fmt.Errorf("its handler name actions is the header actions' path: give the handler another"))
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler name actions is the header actions' path: give the handler another"))
 		return c
-	case slices.ContainsFunc(c.handlers, func(added pageHandler[U]) bool { return added.name == name }):
-		c.problems = append(c.problems, fmt.Errorf("its handler %s is added twice: add it once", name))
+	case slices.ContainsFunc(c.engine.handlers, func(added pageHandler) bool { return added.name == name }):
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler %s is added twice: add it once", name))
 		return c
 	}
 	if input := reflect.TypeFor[I](); input.Kind() != reflect.Struct {
-		c.problems = append(c.problems, fmt.Errorf("its handler %s's input, of type %s, isn't a struct that validation reads the body into: take struct{} for none", name, input))
+		c.engine.problems = append(c.engine.problems, fmt.Errorf("its handler %s's input, of type %s, isn't a struct that validation reads the body into: take struct{} for none", name, input))
 		return c
 	}
 	authorize, _ := any(handler).(handlerAuthorizer[U])
-	c.handlers = append(c.handlers, pageHandler[U]{name: name, run: func(r *web.Request, user *U) (any, error) {
+	c.engine.handlers = append(c.engine.handlers, pageHandler{name: name, run: func(r *web.Request) (any, error) {
+		user := auth.User[U](r)
 		if authorize != nil {
 			if err := authorize.Authorize(r, user); err != nil {
 				return nil, err
@@ -307,12 +317,14 @@ func HandlerURL[U auth.Authenticatable, P, Q, I, O any](ctx context.Context, pag
 // CustomPages registers custom pages in the panel, whose items join the
 // sidebar beside the resources'.
 func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
-	p.customPages = append(p.customPages, pages...)
+	for _, page := range pages {
+		p.engine.customPages = append(p.engine.customPages, page.engine)
+	}
 
 	return p
 }
 
-func (c *CustomPage[U]) boot() []error {
+func (c *customPage) boot() []error {
 	problems := slices.Clone(c.problems)
 	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
@@ -323,7 +335,7 @@ func (c *CustomPage[U]) boot() []error {
 	case strings.HasPrefix(c.component, "Halogen/"):
 		problems = append(problems, fmt.Errorf("its component %s is in Halogen's own Halogen/ namespace: give it a name of its own", c.component))
 	}
-	bound, actionProblems := bindHeaderActions(c.actions, reflect.TypeFor[U]())
+	bound, actionProblems := bindHeaderActions(c.actions, c.user)
 	c.bound = bound
 
 	return append(problems, actionProblems...)
@@ -360,11 +372,11 @@ func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionIte
 	return bound, append(problems, keyBindingClashes("header", header, nil)...)
 }
 
-func (c *CustomPage[U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
+func (c *customPage) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if c.navigation.hidden {
 		return navigationEntry{}, false, nil
 	}
-	allowed, err := isAllowed(c.authorize(ctx, auth.User[U](ctx)))
+	allowed, err := isAllowed(c.authorize(ctx))
 	if err != nil || !allowed {
 		return navigationEntry{}, false, err
 	}
@@ -383,25 +395,24 @@ func (c *CustomPage[U]) navigationEntry(ctx context.Context, base string) (navig
 	}}, true, nil
 }
 
-func (c *CustomPage[U]) sidebarPlace() (name string, group i18n.Label) {
+func (c *customPage) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + c.slug + " page", c.navigation.group
 }
 
-func (c *CustomPage[U]) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
+func (c *customPage) navigationBadge(ctx context.Context, base string) (string, *schema.NavigationBadge, error) {
 	if c.badge == nil || c.navigation.hidden {
 		return "", nil, nil
 	}
-	user := auth.User[U](ctx)
-	allowed, err := isAllowed(c.authorize(ctx, user))
+	allowed, err := isAllowed(c.authorize(ctx))
 	if err != nil || !allowed {
 		return "", nil, err
 	}
-	badge, err := c.badge(ctx, user)
+	badge, err := c.badge(ctx)
 
 	return base + "/" + c.slug, badge, err
 }
 
-func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
+func (c *customPage) routes(p *panel, route *routing.Router) {
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
 		precognitive(route).Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).Name("actions")
@@ -411,9 +422,8 @@ func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
 	})
 }
 
-func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
-	user := auth.User[U](r)
-	if err := c.authorize(r, user); err != nil {
+func (c *customPage) show(p *panel, r *web.Request) *web.Response {
+	if err := c.authorize(r); err != nil {
 		return web.Fail(err)
 	}
 	header, err := actionSchema(r, c.bound)
@@ -433,7 +443,7 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
 	page.ActionBadges = actionBadges(c.bound, states)
 	page.Props = inertia.Lazy(func(ctx context.Context) (any, error) {
-		return c.props(r.WithContext(ctx), user)
+		return c.props(r.WithContext(ctx))
 	})
 	if c.in != nil {
 		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, c.in, c.slug); err != nil {
@@ -446,8 +456,8 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, page)
 }
 
-func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem) (map[string]schema.RecordActionState, error) {
-	pages := &resourcePages[U]{panel: p}
+func headerActionStates(p *panel, r *web.Request, bound []bind.ActionItem) (map[string]schema.RecordActionState, error) {
+	pages := &resourcePages{panel: p}
 	states := map[string]schema.RecordActionState{}
 	for _, action := range bind.Actions(bound) {
 		state, err := pages.actionState(r, action, nil)
@@ -462,20 +472,20 @@ func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bou
 	return states, nil
 }
 
-func (c *CustomPage[U]) runAction(p *Panel[U], r *web.Request) *web.Response {
-	if err := c.authorize(r, auth.User[U](r)); err != nil {
+func (c *customPage) runAction(p *panel, r *web.Request) *web.Response {
+	if err := c.authorize(r); err != nil {
 		return web.Fail(err)
 	}
 
 	return runHeaderAction(p, r, c.bound, c.slug)
 }
 
-func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
+func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug string) *web.Response {
 	action, ok := findAction(bound, r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	pages := &resourcePages[U]{panel: p}
+	pages := &resourcePages{panel: p}
 	if err := pages.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
@@ -509,19 +519,18 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 	return p.respond(r, result)
 }
 
-func (c *CustomPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
-	index := slices.IndexFunc(c.handlers, func(handler pageHandler[U]) bool { return handler.name == r.PathValue("handler") })
+func (c *customPage) handle(p *panel, r *web.Request) *web.Response {
+	index := slices.IndexFunc(c.handlers, func(handler pageHandler) bool { return handler.name == r.PathValue("handler") })
 	if index < 0 {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	user := auth.User[U](r)
-	if err := c.authorize(r, user); err != nil {
+	if err := c.authorize(r); err != nil {
 		return web.Fail(err)
 	}
 	var output any
 	err := inPanelTransaction(p, r, func(r *web.Request) error {
 		var err error
-		output, err = c.handlers[index].run(r, user)
+		output, err = c.handlers[index].run(r)
 		return err
 	})
 	if err != nil {
@@ -531,7 +540,7 @@ func (c *CustomPage[U]) handle(p *Panel[U], r *web.Request) *web.Response {
 	return web.JSON(output)
 }
 
-func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run func(r *web.Request) error) error {
+func inPanelTransaction(p *panel, r *web.Request, run func(r *web.Request) error) error {
 	if !p.databaseTransactions {
 		return run(r)
 	}

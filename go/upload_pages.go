@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"slices"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -14,15 +13,15 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type headerActionUploads[U auth.Authenticatable] interface {
+type headerActionUploads interface {
 	// "" for the home dashboard.
 	uploadPath() string
-	actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error)
+	actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error)
 }
 
 func (pg *Page[D, U]) uploadPath() string { return pg.slug }
 
-func (pg *Page[D, U]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
+func (pg *Page[D, U]) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
 	if err := pg.allows(r); err != nil {
 		return bind.Input{}, err
 	}
@@ -30,21 +29,21 @@ func (pg *Page[D, U]) actionUploadField(r *web.Request, p *Panel[U], name, path 
 	return headerActionUploadField(r, p, pg.boundHeader, name, path)
 }
 
-func (c *CustomPage[U]) uploadPath() string { return c.slug }
+func (c *customPage) uploadPath() string { return c.slug }
 
-func (c *CustomPage[U]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
-	if err := c.authorize(r, auth.User[U](r)); err != nil {
+func (c *customPage) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
+	if err := c.authorize(r); err != nil {
 		return bind.Input{}, err
 	}
 
 	return headerActionUploadField(r, p, c.bound, name, path)
 }
 
-func (c *CustomPage[U]) uploadInputs() []bind.Input { return modalInputs(c.bound) }
+func (c *customPage) uploadInputs() []bind.Input { return modalInputs(c.bound) }
 
 func (d *Dashboard[U, F]) uploadPath() string { return d.slug }
 
-func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
+func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *panel, name, path string) (bind.Input, error) {
 	if err := d.authorize(r); err != nil {
 		return bind.Input{}, err
 	}
@@ -54,12 +53,12 @@ func (d *Dashboard[U, F]) actionUploadField(r *web.Request, p *Panel[U], name, p
 
 func (d *Dashboard[U, F]) uploadInputs() []bind.Input { return modalInputs(d.boundActions) }
 
-func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U], items []bind.ActionItem, name, path string) (bind.Input, error) {
+func headerActionUploadField(r *web.Request, p *panel, items []bind.ActionItem, name, path string) (bind.Input, error) {
 	action, ok := findAction(items, name)
 	if !ok {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	if err := (&resourcePages[U]{panel: p}).offers(r, action, nil); err != nil {
+	if err := (&resourcePages{panel: p}).offers(r, action, nil); err != nil {
 		return bind.Input{}, err
 	}
 
@@ -75,9 +74,9 @@ func modalInputs(items []bind.ActionItem) []bind.Input {
 	return inputs
 }
 
-func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
+func (p *panel) headerActionPage(path string) headerActionUploads {
 	for _, page := range p.pages {
-		if page, ok := page.(headerActionUploads[U]); ok && page.uploadPath() == path {
+		if page, ok := page.(headerActionUploads); ok && page.uploadPath() == path {
 			return page
 		}
 	}
@@ -87,7 +86,7 @@ func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
 		}
 	}
 	for _, dashboard := range p.dashboards {
-		if page, ok := dashboard.(headerActionUploads[U]); ok && page.uploadPath() == path {
+		if page, ok := dashboard.(headerActionUploads); ok && page.uploadPath() == path {
 			return page
 		}
 	}
@@ -114,7 +113,7 @@ func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, 
 }
 
 // Only the page that registers a tenant posts outside one.
-func (p *Panel[U]) ownUploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
+func (p *panel) ownUploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	registration := p.tenantOptions.registration
 	path, ok := sent.Page.Get()

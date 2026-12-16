@@ -1,0 +1,219 @@
+// Package users is the seam between a panel's engine, which is compiled
+// once, and the type U of its users. A user crosses it as an
+// auth.Authenticatable that holds a *U, nil for a guest, and only this
+// package turns one into the other.
+package users
+
+import (
+	"context"
+	"errors"
+	"reflect"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/broadcast"
+	"go.laravel.com/model"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/rows"
+)
+
+// As returns the *U that user holds, nil for a guest.
+func As[U any](user auth.Authenticatable) *U {
+	typed, _ := any(user).(*U)
+
+	return typed
+}
+
+// Held returns user as the engine holds it: a nil *U is no user.
+func Held[U any](user *U) auth.Authenticatable {
+	if user == nil {
+		return nil
+	}
+
+	return any(user).(auth.Authenticatable)
+}
+
+// HeldAll returns each user as the engine holds it.
+func HeldAll[U any](found []U) []auth.Authenticatable {
+	held := make([]auth.Authenticatable, len(found))
+	for i := range found {
+		held[i] = Held(&found[i])
+	}
+
+	return held
+}
+
+// Ability is an ability over a user that the engine holds.
+type Ability func(ctx context.Context, user auth.Authenticatable) error
+
+// AbilityOf returns ability over the users that the engine holds, nil
+// without one.
+func AbilityOf[U any](ability auth.Ability[U]) Ability {
+	if ability == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, user auth.Authenticatable) error { return ability(ctx, As[U](user)) }
+}
+
+// Check asks an ability of the user that ctx carries.
+type Check func(ctx context.Context) error
+
+// Allows reports whether the user on ctx may, as auth.Can does, which
+// everyone may without a check.
+func (c Check) Allows(ctx context.Context) (bool, error) {
+	if c == nil {
+		return true, nil
+	}
+	err := c(ctx)
+	if _, denied := errors.AsType[*auth.Denial](err); denied {
+		return false, nil
+	}
+
+	return err == nil, err
+}
+
+// CheckOf returns what asks ability of the request's user, nil without an
+// ability.
+func CheckOf[U any, A ~func(ctx context.Context, user *U) error](ability func() A) Check {
+	if ability == nil {
+		return nil
+	}
+
+	return func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
+}
+
+// Users is the source of a panel's users: what the engine asks of their type,
+// whose logins go through the auth.Users that the application registers.
+type Users interface {
+	Type() reflect.Type
+	// New returns a user without values, whose type says what it can do.
+	New() auth.Authenticatable
+	// Value returns user as the U that Laravel's notifications name as their
+	// recipient.
+	Value(user auth.Authenticatable) auth.Authenticatable
+	// Current returns the user of ctx, nil for a guest.
+	Current(ctx context.Context) auth.Authenticatable
+	// With returns ctx with user as its user.
+	With(ctx context.Context, user auth.Authenticatable) context.Context
+	// Find returns the user with the key id, or nil.
+	Find(ctx context.Context, id string) (auth.Authenticatable, error)
+	// Rows returns a query over the users.
+	Rows() rows.Rows
+
+	// Session returns the guard of the panel's routes, whose remember cookie
+	// lasts as long as that of the application's own guard in stack.
+	Session(username string, stack web.Stack) web.Middleware
+	Validate(r *web.Request, login, password string) (auth.Authenticatable, error)
+	Login(r *web.Request, user auth.Authenticatable, remember bool) error
+	// LoginFailed and Registered return Laravel's events, which hold a *U
+	// and a U.
+	LoginFailed(user auth.Authenticatable, login string) any
+	Registered(user auth.Authenticatable) any
+
+	SendResetLink(r *web.Request, email string, send func(ctx context.Context, user auth.Authenticatable, link string) error) error
+	ValidateResetToken(r *web.Request, email, token string) (auth.Authenticatable, error)
+	ResetPassword(r *web.Request, email, token, password string) (auth.Authenticatable, error)
+
+	// Private and Presence authorize a channel of the users.
+	Private(channels *routing.Channels, name string, allows func(r *web.Request, user auth.Authenticatable) (bool, error))
+	Presence(channels *routing.Channels, name string, member func(r *web.Request, user auth.Authenticatable) (*broadcast.Member, error))
+}
+
+// Of returns the seam over U.
+func Of[U auth.Authenticatable]() Users {
+	return of[U]{}
+}
+
+type of[U auth.Authenticatable] struct{}
+
+func (of[U]) Type() reflect.Type {
+	return reflect.TypeFor[U]()
+}
+
+func (of[U]) New() auth.Authenticatable {
+	return Held(new(U))
+}
+
+func (of[U]) Value(user auth.Authenticatable) auth.Authenticatable {
+	return *As[U](user)
+}
+
+func (of[U]) Current(ctx context.Context) auth.Authenticatable {
+	return Held(auth.User[U](ctx))
+}
+
+func (of[U]) With(ctx context.Context, user auth.Authenticatable) context.Context {
+	return auth.WithUser(ctx, As[U](user))
+}
+
+func (of[U]) Find(ctx context.Context, id string) (auth.Authenticatable, error) {
+	user, err := (auth.ModelUsers[U]{}).Find(ctx, id)
+
+	return Held(user), err
+}
+
+func (of[U]) Rows() rows.Rows {
+	return rows.Of(model.Query[U]())
+}
+
+func (of[U]) Session(username string, stack web.Stack) web.Middleware {
+	session := auth.Session[U]{Username: username}
+	for _, part := range stack {
+		switch part := part.(type) {
+		case auth.Session[U]:
+			session.RememberFor = part.RememberFor
+
+			return session
+		case *auth.Session[U]:
+			session.RememberFor = part.RememberFor
+
+			return session
+		}
+	}
+
+	return session
+}
+
+func (of[U]) Validate(r *web.Request, login, password string) (auth.Authenticatable, error) {
+	user, err := auth.Validate[U](r, login, password)
+
+	return Held(user), err
+}
+
+func (of[U]) Login(r *web.Request, user auth.Authenticatable, remember bool) error {
+	return auth.Login(r, As[U](user), remember)
+}
+
+func (of[U]) LoginFailed(user auth.Authenticatable, login string) any {
+	return auth.LoginFailed[U]{User: As[U](user), Login: login}
+}
+
+func (of[U]) Registered(user auth.Authenticatable) any {
+	return auth.Registered[U]{User: *As[U](user)}
+}
+
+func (of[U]) SendResetLink(r *web.Request, email string, send func(ctx context.Context, user auth.Authenticatable, link string) error) error {
+	return auth.SendResetLinkWith(r, email, func(ctx context.Context, user *U, link string) error { return send(ctx, Held(user), link) })
+}
+
+func (of[U]) ValidateResetToken(r *web.Request, email, token string) (auth.Authenticatable, error) {
+	user, err := auth.ValidateResetToken[U](r, email, token)
+
+	return Held(user), err
+}
+
+func (of[U]) ResetPassword(r *web.Request, email, token, password string) (auth.Authenticatable, error) {
+	user, err := auth.ResetPassword[U](r, email, token, password)
+
+	return Held(user), err
+}
+
+func (of[U]) Private(channels *routing.Channels, name string, allows func(r *web.Request, user auth.Authenticatable) (bool, error)) {
+	channels.Private(name, func(r *web.Request, user *U) (bool, error) { return allows(r, Held(user)) })
+}
+
+func (of[U]) Presence(channels *routing.Channels, name string, member func(r *web.Request, user auth.Authenticatable) (*broadcast.Member, error)) {
+	channels.Presence(name, func(r *web.Request, user *U) (*broadcast.Member, error) { return member(r, Held(user)) })
+}

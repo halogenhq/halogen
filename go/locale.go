@@ -17,19 +17,20 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
 )
 
-type languages[U any] struct {
+type languages struct {
 	locale               string
-	localeFunc           func(r *web.Request, user *U) (string, error)
+	localeFunc           func(r *web.Request, user auth.Authenticatable) (string, error)
 	translations         []translation
 	applicationCatalogs  []i18n.AnyCatalog
 	timezone             string
-	timezoneFunc         func(user *U) string
+	timezoneFunc         func(user auth.Authenticatable) string
 	formattingLocale     string
-	formattingLocaleFunc func(r *web.Request, user *U) (string, error)
+	formattingLocaleFunc func(r *web.Request, user auth.Authenticatable) (string, error)
 	locales              []string
-	onLocaleChanged      func(ctx context.Context, user *U, locale string) error
+	onLocaleChanged      func(ctx context.Context, user auth.Authenticatable, locale string) error
 
 	// What Register sets up.
 	translator  *i18n.Translator
@@ -50,8 +51,8 @@ type translation struct {
 // <html lang dir> follows the locale, and the catalog's layout.direction
 // message sets the direction, ltr or rtl.
 func (p *Panel[U]) Locale(locale string) *Panel[U] {
-	p.checks.sets("Locale")
-	p.languages.locale = locale
+	p.engine.checks.sets("Locale")
+	p.engine.languages.locale = locale
 
 	return p
 }
@@ -68,8 +69,11 @@ func (p *Panel[U]) Locale(locale string) *Panel[U] {
 //		return r.Header.Get("Accept-Language"), nil
 //	})
 func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, error)) *Panel[U] {
-	p.checks.sets("LocaleFunc")
-	p.languages.localeFunc = locale
+	p.engine.checks.sets("LocaleFunc")
+	p.engine.languages.localeFunc = nil
+	if locale != nil {
+		p.engine.languages.localeFunc = func(r *web.Request, user auth.Authenticatable) (string, error) { return locale(r, users.As[U](user)) }
+	}
 
 	return p
 }
@@ -90,7 +94,7 @@ func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, erro
 // The panel fails to boot when a locale isn't a language tag or has no
 // messages, or when the locales leave out the panel's own.
 func (p *Panel[U]) Locales(locales ...string) *Panel[U] {
-	p.languages.locales = locales
+	p.engine.languages.locales = locales
 
 	return p
 }
@@ -104,8 +108,13 @@ func (p *Panel[U]) Locales(locales ...string) *Panel[U] {
 //		return model.Update(ctx, user, db.Values{"locale": locale})
 //	})
 func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, locale string) error) *Panel[U] {
-	p.checks.sets("OnLocaleChanged")
-	p.languages.onLocaleChanged = save
+	p.engine.checks.sets("OnLocaleChanged")
+	p.engine.languages.onLocaleChanged = nil
+	if save != nil {
+		p.engine.languages.onLocaleChanged = func(ctx context.Context, user auth.Authenticatable, locale string) error {
+			return save(ctx, users.As[U](user), locale)
+		}
+	}
 
 	return p
 }
@@ -124,7 +133,7 @@ func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, local
 // tag, or catalog isn't an object of strings, or names a key that Halogen
 // has no message for, as a misspelt key does.
 func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
-	p.languages.translations = append(p.languages.translations, translation{locale: locale, catalog: catalog})
+	p.engine.languages.translations = append(p.engine.languages.translations, translation{locale: locale, catalog: catalog})
 
 	return p
 }
@@ -135,7 +144,7 @@ func (p *Panel[U]) Translations(locale string, catalog []byte) *Panel[U] {
 // adds, has no messages in the catalog or lacks the message of one of its
 // keys, and when the catalog's messages name a key that it doesn't declare.
 func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
-	p.languages.applicationCatalogs = append(p.languages.applicationCatalogs, catalog)
+	p.engine.languages.applicationCatalogs = append(p.engine.languages.applicationCatalogs, catalog)
 
 	return p
 }
@@ -146,8 +155,8 @@ func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
 // set. A host's code reads the request's zone with [i18n.Timezone]. The
 // panel fails to boot when zone isn't a zone of the IANA database.
 func (p *Panel[U]) Timezone(zone string) *Panel[U] {
-	p.checks.sets("Timezone")
-	p.languages.timezone = zone
+	p.engine.checks.sets("Timezone")
+	p.engine.languages.timezone = zone
 
 	return p
 }
@@ -158,8 +167,11 @@ func (p *Panel[U]) Timezone(zone string) *Panel[U] {
 //
 //	panel.Timezone("Asia/Ho_Chi_Minh").TimezoneFunc(func(user *models.User) string { return user.Timezone })
 func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
-	p.checks.sets("TimezoneFunc")
-	p.languages.timezoneFunc = zone
+	p.engine.checks.sets("TimezoneFunc")
+	p.engine.languages.timezoneFunc = nil
+	if zone != nil {
+		p.engine.languages.timezoneFunc = func(user auth.Authenticatable) string { return zone(users.As[U](user)) }
+	}
 
 	return p
 }
@@ -172,8 +184,8 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 // reads the request's with [i18n.FormattingLocale]. The panel fails to boot
 // when locale isn't a BCP 47 language tag, such as vi_VN.
 func (p *Panel[U]) FormattingLocale(locale string) *Panel[U] {
-	p.checks.sets("FormattingLocale")
-	p.languages.formattingLocale = locale
+	p.engine.checks.sets("FormattingLocale")
+	p.engine.languages.formattingLocale = locale
 
 	return p
 }
@@ -183,13 +195,16 @@ func (p *Panel[U]) FormattingLocale(locale string) *Panel[U] {
 // language tag, gets the panel's FormattingLocale, or else the request's
 // locale.
 func (p *Panel[U]) FormattingLocaleFunc(locale func(r *web.Request, user *U) (string, error)) *Panel[U] {
-	p.checks.sets("FormattingLocaleFunc")
-	p.languages.formattingLocaleFunc = locale
+	p.engine.checks.sets("FormattingLocaleFunc")
+	p.engine.languages.formattingLocaleFunc = nil
+	if locale != nil {
+		p.engine.languages.formattingLocaleFunc = func(r *web.Request, user auth.Authenticatable) (string, error) { return locale(r, users.As[U](user)) }
+	}
 
 	return p
 }
 
-func (l *languages[U]) boot() []error {
+func (l *languages) boot() []error {
 	var problems []error
 	translator, err := i18n.NewTranslator()
 	if err != nil {
@@ -265,7 +280,7 @@ func offeredLocales(translator *i18n.Translator, locales []string, locale, own s
 	return offered, problems
 }
 
-func (l *languages[U]) offeredLocale(requested string) (string, bool) {
+func (l *languages) offeredLocale(requested string) (string, bool) {
 	tag, ok := l.translator.Negotiate(requested)
 	if !ok || !slices.Contains(l.offered, tag) {
 		return "", false
@@ -275,8 +290,8 @@ func (l *languages[U]) offeredLocale(requested string) (string, bool) {
 }
 
 // localize runs after the user's guard and before Inertia, which computes the shared props before the handler runs.
-func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
-	ctx, err := p.languages.resolve(r, auth.User[U](r))
+func (p *panel) localize(r *web.Request, next web.Next) *web.Response {
+	ctx, err := p.languages.resolve(r, p.users.Current(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -284,7 +299,7 @@ func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(bind.WithFormDefaults(ctx, p.formDefaults)))
 }
 
-func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error) {
+func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.Context, error) {
 	locale := l.panelLocale
 	if l.localeFunc != nil {
 		requested, err := l.localeFunc(r, user)
@@ -324,7 +339,7 @@ func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error)
 }
 
 // A guest switches the locale too, and an OnLocaleChanged hook keeps a user's choice beside the cookie.
-func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
+func (p *panel) updateLocale(r *web.Request) *web.Response {
 	var input struct {
 		Locale string `json:"locale"`
 	}
@@ -335,7 +350,7 @@ func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
 	if !ok {
 		return web.Invalid("locale", p.trans(r, "layout.user_menu.unknown_locale", nil))
 	}
-	if user := auth.User[U](r); user != nil && p.languages.onLocaleChanged != nil {
+	if user := p.users.Current(r); user != nil && p.languages.onLocaleChanged != nil {
 		if err := p.languages.onLocaleChanged(r, user, locale); err != nil {
 			return web.Fail(err)
 		}
@@ -346,7 +361,7 @@ func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
 	return web.Back().WithCookie(chosen)
 }
 
-func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
+func (p *panel) localeRoute(route *routing.Router) *routing.Route {
 	if len(p.languages.offered) == 0 {
 		return nil
 	}
@@ -355,22 +370,22 @@ func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 }
 
 // The panel's path holds no tenant, so every tenant's pages, and those on a tenant's own domain, load the same module.
-func (p *Panel[U]) catalogURL(ctx context.Context) string {
+func (p *panel) catalogURL(ctx context.Context) string {
 	return p.catalogURLOf(i18n.Locale(ctx))
 }
 
-func (p *Panel[U]) catalogURLOf(locale string) string {
+func (p *panel) catalogURLOf(locale string) string {
 	return p.catalogPath(locale) + "?id=" + p.languages.modules[locale].Hash()
 }
 
-func (p *Panel[U]) catalogPath(locale string) string {
+func (p *panel) catalogPath(locale string) string {
 	return p.path + "/lang/" + locale + ".js"
 }
 
-func (p *Panel[U]) trans(ctx context.Context, key string, replace map[string]string) string {
+func (p *panel) trans(ctx context.Context, key string, replace map[string]string) string {
 	return i18n.Replace(p.languages.translator.Message(i18n.Locale(ctx), key), replace)
 }
 
-func (p *Panel[U]) transChoice(ctx context.Context, key string, count int) string {
+func (p *panel) transChoice(ctx context.Context, key string, count int) string {
 	return i18n.Replace(p.languages.translator.Choice(i18n.Locale(ctx), key, count), map[string]string{"count": strconv.Itoa(count)})
 }

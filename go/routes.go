@@ -19,7 +19,7 @@ import (
 // routes registers the panel's routes, each named halogen.<panel>.<name>, a resource's halogen.<panel>.<slug>.<verb>.
 // In a panel with tenants they sit under {tenant}, or on the tenant's host, but the panel's own path, the account's
 // pages and the page that registers a tenant.
-func (p *Panel[U]) routes(route *routing.Router) {
+func (p *panel) routes(route *routing.Router) {
 	route = p.mounted(route)
 	p.passwordResetLinkRoute(route)
 	if p.csp.reports == reportsPanel {
@@ -63,7 +63,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		// Who logs out leaves the page, whether or not the session has ended.
 		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
-		p.accounts.Mount(open, guest, signedIn, member, accountflows.Services[U]{
+		p.accounts.Mount(open, guest, signedIn, member, accountflows.Services{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
@@ -105,7 +105,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	})
 }
 
-func (p *Panel[U]) resourceRoutes(route *routing.Router) {
+func (p *panel) resourceRoutes(route *routing.Router) {
 	gated := route.Middleware(p.panelGate())
 	p.searchRoute(gated)
 	p.activityRoute(gated)
@@ -115,7 +115,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		if resource.isNested() {
 			continue
 		}
-		pages := &resourcePages[U]{panel: p, resource: resource}
+		pages := &resourcePages{panel: p, resource: resource}
 		slug := resource.Labels().Slug
 		p.accounts.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
 		route.Prefix("/" + slug).Name(dotted(slug) + ".").Middleware(p.resourceGate(resource)).Group(func(route *routing.Router) {
@@ -126,8 +126,8 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 }
 
 // A nested resource shares store and show with its parent's routes.
-func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) {
-	handle := func(handler func(*resourcePages[U], *web.Request) *web.Response) web.Handler {
+func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
+	handle := func(handler func(*resourcePages, *web.Request) *web.Response) web.Handler {
 		return func(r *web.Request) *web.Response {
 			pages, err := pages.resolve(r)
 			if err != nil {
@@ -139,51 +139,51 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	live := precognitive(route)
 	// What the page's parts ask for, and what they write beside the session.
 	part := reading(route)
-	route.Get("/", handle((*resourcePages[U]).index)).Name("index")
-	route.Get("/create", handle((*resourcePages[U]).create)).Name("create")
+	route.Get("/", handle((*resourcePages).index)).Name("index")
+	route.Get("/create", handle((*resourcePages).create)).Name("create")
 	// A record's reads are under its key: beside /{record}, each would take
 	// the place of the record whose key is its name.
-	part.Get("/{record}/action-modal", handle((*resourcePages[U]).modal)).Name("action-modal")
-	part.Get("/{record}/expansion", handle((*resourcePages[U]).expansion)).Name("expansion")
-	part.Get("/{record}/record-view", handle((*resourcePages[U]).recordView)).Name("record-view")
-	part.Post("/form-state", handle((*resourcePages[U]).formState)).Name("form-state").Middleware(precognitionThrottle)
-	route.Post("/form-actions/{action}", handle((*resourcePages[U]).formAction)).Name("form-actions")
-	route.Post("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo")
-	part.Delete("/undo/{token}", handle((*resourcePages[U]).undo)).Name("undo.destroy")
-	live.Post("/bulk-actions/{action}", handle((*resourcePages[U]).bulkAction)).Name("bulk-actions")
-	live.Post("/actions/{action}", handle((*resourcePages[U]).resourceAction)).Name("resource-actions")
+	part.Get("/{record}/action-modal", handle((*resourcePages).modal)).Name("action-modal")
+	part.Get("/{record}/expansion", handle((*resourcePages).expansion)).Name("expansion")
+	part.Get("/{record}/record-view", handle((*resourcePages).recordView)).Name("record-view")
+	part.Post("/form-state", handle((*resourcePages).formState)).Name("form-state").Middleware(precognitionThrottle)
+	route.Post("/form-actions/{action}", handle((*resourcePages).formAction)).Name("form-actions")
+	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")
+	part.Delete("/undo/{token}", handle((*resourcePages).undo)).Name("undo.destroy")
+	live.Post("/bulk-actions/{action}", handle((*resourcePages).bulkAction)).Name("bulk-actions")
+	live.Post("/actions/{action}", handle((*resourcePages).resourceAction)).Name("resource-actions")
 	if p.savedViews != nil {
-		route.Post("/saved-views", handle((*resourcePages[U]).storeView)).Name("saved-views.store")
-		route.Patch("/saved-views/{view}", handle((*resourcePages[U]).updateView)).Name("saved-views.update")
-		route.Delete("/saved-views/{view}", handle((*resourcePages[U]).destroyView)).Name("saved-views.destroy")
+		route.Post("/saved-views", handle((*resourcePages).storeView)).Name("saved-views.store")
+		route.Patch("/saved-views/{view}", handle((*resourcePages).updateView)).Name("saved-views.update")
+		route.Delete("/saved-views/{view}", handle((*resourcePages).destroyView)).Name("saved-views.destroy")
 	}
-	route.Post("/reorderings", handle((*resourcePages[U]).reorderings)).Name("reorderings")
-	route.Patch("/{record}/columns/{column}", handle((*resourcePages[U]).updateColumn)).Name("columns.update")
-	part.Get("/fields/{field}/options", handle((*resourcePages[U]).fieldOptions)).Name("fields.options")
-	part.Get("/fields/{field}/option-form", handle((*resourcePages[U]).optionFormCreate)).Name("fields.option-form.create")
+	route.Post("/reorderings", handle((*resourcePages).reorderings)).Name("reorderings")
+	route.Patch("/{record}/columns/{column}", handle((*resourcePages).updateColumn)).Name("columns.update")
+	part.Get("/fields/{field}/options", handle((*resourcePages).fieldOptions)).Name("fields.options")
+	part.Get("/fields/{field}/option-form", handle((*resourcePages).optionFormCreate)).Name("fields.option-form.create")
 	// The router finds /fields/{field}/option-form as specific as
 	// /{record}/actions/{action}, and a block's routes as specific as a
 	// relation manager's, so these name their fixed segments as parameters
 	// that In keeps to them. An option form's edit and a custom block's form
 	// take one shape, so they share a route.
 	optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
-	optionForm.Post("/{fields}/{field}/{form}", handle((*resourcePages[U]).optionFormStore)).Name("fields.option-form.store")
-	reading(optionForm).Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
-	optionForm.Patch("/{fields}/{field}/{form}/{key}", handle((*resourcePages[U]).optionFormUpdate)).Name("fields.option-form.update")
+	optionForm.Post("/{fields}/{field}/{form}", handle((*resourcePages).optionFormStore)).Name("fields.option-form.store")
+	reading(optionForm).Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
+	optionForm.Patch("/{fields}/{field}/{form}/{key}", handle((*resourcePages).optionFormUpdate)).Name("fields.option-form.update")
 	blocks := part.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
-	blocks.Post("/{fields}/{field}/{blocks}/{block}", handle((*resourcePages[U]).blockPreview)).Name("fields.blocks.preview")
+	blocks.Post("/{fields}/{field}/{blocks}/{block}", handle((*resourcePages).blockPreview)).Name("fields.blocks.preview")
 	blocks.Where("preview", routing.In("preview")).
-		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages[U]).storedBlockPreview)).Name("fields.blocks.stored-preview")
-	part.Get("/fields/{field}/mentions", handle((*resourcePages[U]).editorMentions)).Name("fields.mentions")
-	part.Get("/columns/{column}/options", handle((*resourcePages[U]).columnOptions)).Name("columns.options")
-	part.Get("/filters/{filter}/options", handle((*resourcePages[U]).filterOptions)).Name("filters.options")
-	route.Get("/{record}/edit", handle((*resourcePages[U]).edit)).Name("edit")
-	live.Patch("/{record}", handle((*resourcePages[U]).update)).Name("update")
-	live.Post("/{record}/actions/{action}", handle((*resourcePages[U]).action)).Name("actions")
+		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages).storedBlockPreview)).Name("fields.blocks.stored-preview")
+	part.Get("/fields/{field}/mentions", handle((*resourcePages).editorMentions)).Name("fields.mentions")
+	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
+	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
+	route.Get("/{record}/edit", handle((*resourcePages).edit)).Name("edit")
+	live.Patch("/{record}", handle((*resourcePages).update)).Name("update")
+	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")
 	if pages.resource.isNested() {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
-		route.Get("/{record}/{downloads}/{token}", handle((*resourcePages[U]).actionDownload)).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
+		route.Get("/{record}/{downloads}/{token}", handle((*resourcePages).actionDownload)).Name("action-downloads").Where("downloads", routing.In("action-downloads"))
 	} else {
 		live.Post("/", pages.store).Name("store")
 		route.Get("/{record}", pages.show).Name("show")
@@ -194,21 +194,21 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	p.collaborationRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
 		part, live := reading(route), precognitive(route)
-		live.Post("/", handle((*resourcePages[U]).relationStore)).Name("store")
-		part.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
-		part.Get("/{related}/action-modal", handle((*resourcePages[U]).relationModal)).Name("action-modal")
-		live.Patch("/{related}", handle((*resourcePages[U]).relationUpdate)).Name("update")
-		live.Post("/{related}/actions/{action}", handle((*resourcePages[U]).relationAction)).Name("actions")
-		live.Post("/bulk-actions/{action}", handle((*resourcePages[U]).relationBulkAction)).Name("bulk-actions")
-		route.Post("/actions/{action}", handle((*resourcePages[U]).relationLink)).Name("links")
-		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages[U]).relationLinkOptions)).Name("links.options")
-		part.Get("/fields/{field}/options", handle((*resourcePages[U]).relationFieldOptions)).Name("fields.options")
+		live.Post("/", handle((*resourcePages).relationStore)).Name("store")
+		part.Get("/{related}", handle((*resourcePages).relationEdit)).Name("edit")
+		part.Get("/{related}/action-modal", handle((*resourcePages).relationModal)).Name("action-modal")
+		live.Patch("/{related}", handle((*resourcePages).relationUpdate)).Name("update")
+		live.Post("/{related}/actions/{action}", handle((*resourcePages).relationAction)).Name("actions")
+		live.Post("/bulk-actions/{action}", handle((*resourcePages).relationBulkAction)).Name("bulk-actions")
+		route.Post("/actions/{action}", handle((*resourcePages).relationLink)).Name("links")
+		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
+		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
 		p.relationTransferRoutes(route, pages)
 	})
 }
 
 // These share the shape of {record}/{page} routes of nested resources, and In keeps each to its fixed segment.
-func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
+func (p *panel) childRoutes(route *routing.Router, pages *resourcePages) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
 	for i, child := range children {
@@ -225,19 +225,19 @@ func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 		case discussionSegment:
 			return p.discussionChild(r, pages, r.PathValue("token"))
 		}
-		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages[U]).show)
+		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages).show)
 	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, segments...)...))
 	if len(segments) > 0 {
 		precognitive(route).Post("/{record}/{child}", func(r *web.Request) *web.Response {
 			if r.PathValue("child") == discussionSegment {
 				return p.discussionChild(r, pages, "")
 			}
-			return p.asChild(r, pages, r.PathValue("child"), "", (*resourcePages[U]).store)
+			return p.asChild(r, pages, r.PathValue("child"), "", (*resourcePages).store)
 		}).Where("child", routing.In(segments...))
 	}
 }
 
-func (p *Panel[U]) asChild(r *web.Request, pages *resourcePages[U], slug, key string, handler func(*resourcePages[U], *web.Request) *web.Response) *web.Response {
+func (p *panel) asChild(r *web.Request, pages *resourcePages, slug, key string, handler func(*resourcePages, *web.Request) *web.Response) *web.Response {
 	child := p.nestedChild(pages.resource, slug)
 	if child == nil {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -252,13 +252,13 @@ func (p *Panel[U]) asChild(r *web.Request, pages *resourcePages[U], slug, key st
 	return handler(nested, r)
 }
 
-func (p *Panel[U]) customPageRoutes(route *routing.Router) {
+func (p *panel) customPageRoutes(route *routing.Router) {
 	for _, page := range p.customPages {
 		page.routes(p, route)
 	}
 }
 
-func (p *Panel[U]) routeName(slug, verb string) string {
+func (p *panel) routeName(slug, verb string) string {
 	return "halogen." + p.id + "." + dotted(slug) + "." + verb
 }
 

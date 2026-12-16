@@ -272,7 +272,7 @@ type ownedResource interface {
 	ownershipFieldProblems(tenants reflect.Type) []error
 }
 
-func (p *Panel[U]) ownershipProblems(resource anyResource, owner string) []error {
+func (p *panel) ownershipProblems(resource anyResource, owner string) []error {
 	if p.tenancy == nil {
 		if owned, ok := resource.(ownedResource); ok {
 			if _, isOwned := owned.ownership(); isOwned {
@@ -311,7 +311,7 @@ func (p *Panel[U]) ownershipProblems(resource anyResource, owner string) []error
 	return problems
 }
 
-func (p *Panel[U]) wireParentOwners(booted map[anyResource]bool) []error {
+func (p *panel) wireParentOwners(booted map[anyResource]bool) []error {
 	if p.tenancy == nil {
 		return nil
 	}
@@ -365,7 +365,7 @@ func (p *Panel[U]) wireParentOwners(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *Panel[U]) tenantUnique(ctx context.Context, model reflect.Type) any {
+func (p *panel) tenantUnique(ctx context.Context, model reflect.Type) any {
 	if _, ok := tenantOf(ctx); !ok {
 		return nil
 	}

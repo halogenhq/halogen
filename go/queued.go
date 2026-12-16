@@ -128,7 +128,7 @@ func queuedProblem(action *bind.Action) string {
 	return ""
 }
 
-func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
+func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
 	// A record run's body is its modal's input, and a bulk run's is under
 	// input, beside the selection that the keys freeze.
 	body, err := r.JSON[map[string]jsontext.Value]()
@@ -162,15 +162,15 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	if parent, _, key, slug := pg.resource.parentRecord(); parent != nil {
 		run.Parent, run.ParentKey, run.Nested = parent.Labels().Slug, key, slug
 	}
-	user := auth.User[U](r)
-	jobs := make([]any, run.chunks())
-	for chunk := range jobs {
-		jobs[chunk] = queuedRunChunk[U]{Run: run.part(chunk), Chunk: chunk, User: user}
+	user := pg.panel.users.Current(r)
+	chunks := make([]any, run.chunks())
+	for chunk := range chunks {
+		chunks[chunk] = pg.panel.jobs.runChunk(run.part(chunk), chunk, user)
 	}
-	batch, err := queue.NewBatch(jobs...).
+	batch, err := queue.NewBatch(chunks...).
 		Name(run.batchName()).
 		AllowFailures().
-		Finally(queuedRunFinished[U]{Run: run, User: user}).
+		Finally(pg.panel.jobs.runFinished(run, user)).
 		Dispatch(r)
 	if err != nil {
 		return web.Fail(err)
@@ -195,11 +195,11 @@ func chunkOf(action *bind.Action, records int) int {
 	return queuedChunk
 }
 
-func (pg *resourcePages[U]) placeManaged(r *web.Request, mp *managed[U]) {
+func (pg *resourcePages) placeManaged(r *web.Request, mp *managed) {
 	mp.resource.placeTransfers(origin{Resource: pg.resource.Labels().Slug, Record: r.PathValue("record"), Relation: r.PathValue("relation")})
 }
 
-func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string {
+func (p *panel) actionLabel(ctx context.Context, action *bind.Action) string {
 	if action.LabelFunc != nil {
 		return action.LabelFunc(ctx)
 	}
@@ -210,49 +210,26 @@ func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string 
 	return action.Schema.Label
 }
 
-type queuedRunChunk[U auth.Authenticatable] struct {
-	Run   queuedRun `json:"run"`
-	Chunk int       `json:"chunk"`
-	User  *U        `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the run started on.
-func (j queuedRunChunk[U]) Resource() string { return j.Run.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (queuedRunChunk[U]) JobName() string { return "halogen.actions.queued:" + userTypeName[U]() }
-
-// Outcomes reads this job's results before the finishing job clears them.
-func (j queuedRunChunk[U]) Outcomes(ctx context.Context) ([]schema.RecordOutcome, error) {
-	outcomes, _, err := cache.Get[queuedOutcomes](ctx, j.Run.outcomeKey(j.Chunk))
-	return outcomes.Records, err
-}
-
-// Handle runs the action on the chunk's records, as the user, under the
-// panel and the tenant of the request that queued it, once the panel still
-// admits the user and they still belong to the tenant, and keeps what it
-// did with each record for the run's notification. A record that the
-// action no longer offers the user is rejected, not an error of the job.
-func (j queuedRunChunk[U]) Handle(ctx context.Context) error {
-	pg, req, err := reachRun(ctx, &j.Run, j.User)
+func (run *queuedRun) runChunk(ctx context.Context, chunk int, user auth.Authenticatable) error {
+	pg, req, err := reachRun(ctx, run, user)
 	if err != nil {
 		return jobError(err)
 	}
-	run, tell := gather(req)
+	gathered, tell := gather(req)
 	defer tell()
-	outcomes, err := pg.runQueued(req.WithContext(run), &j.Run)
+	outcomes, err := pg.runQueued(req.WithContext(gathered), run)
 	if err != nil {
 		return jobError(err)
 	}
-	if err := cache.Put(req, j.Run.outcomeKey(j.Chunk), outcomes, queuedRunLifetime); err != nil {
+	if err := cache.Put(req, run.outcomeKey(chunk), outcomes, queuedRunLifetime); err != nil {
 		return err
 	}
-	pg.panel.progressed(req, j.User, string(queue.AttemptOf(ctx).Batch()))
+	pg.panel.progressed(req, user, string(queue.AttemptOf(ctx).Batch()))
 
 	return nil
 }
 
-func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user *U) (*resourcePages[U], *web.Request, error) {
+func reachRun(ctx context.Context, run *queuedRun, user auth.Authenticatable) (*resourcePages, *web.Request, error) {
 	p, req, err := restoreRequest(ctx, run.Origin, user)
 	if err != nil {
 		return nil, nil, err
@@ -262,7 +239,7 @@ func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user 
 		return nil, nil, err
 	}
 	req = req.WithContext(context.WithValue(log.WithHidden(admitted, queuedMarker, true), batchKey{}, run.ID))
-	pages := &resourcePages[U]{panel: p, resource: p.resourceBySlug(run.Origin.Resource)}
+	pages := &resourcePages{panel: p, resource: p.resourceBySlug(run.Origin.Resource)}
 	if run.Parent != "" {
 		parent := p.resourceBySlug(run.Parent)
 		if parent == nil {
@@ -291,7 +268,7 @@ func reachRun[U auth.Authenticatable](ctx context.Context, run *queuedRun, user 
 }
 
 // The input is validated again, but the request already counted the run against the throttle.
-func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
+func (pg *resourcePages) runQueued(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
 	body := run.Input
 	if run.Kind == queuedBulk && len(body) > 0 {
 		encoded, err := json.Marshal(map[string]jsontext.Value{"input": body})
@@ -352,7 +329,7 @@ func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOut
 	return outcomes, nil
 }
 
-func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
+func (pg *resourcePages) runQueuedRecord(r *web.Request, run *queuedRun) (queuedOutcomes, error) {
 	action, ok := pg.recordAction(run.Action)
 	if !ok {
 		return queuedOutcomes{}, web.Errorf(http.StatusNotFound, "Not Found")
@@ -409,7 +386,7 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 	return queuedOutcomes{Records: []schema.RecordOutcome{outcome}, Toast: toast}, nil
 }
 
-func (pg *resourcePages[U]) queuedToast(ctx context.Context, result *bind.Result) *schema.Notification {
+func (pg *resourcePages) queuedToast(ctx context.Context, result *bind.Result) *schema.Notification {
 	if result == nil {
 		return nil
 	}
@@ -425,74 +402,30 @@ func isDenial(err error) bool {
 	return denial != nil
 }
 
-// A callback runs once and its error is only logged, so it queues queuedRunFinish, which the queue retries.
-type queuedRunFinished[U auth.Authenticatable] struct {
-	Run  queuedRun `json:"run"`
-	User *U        `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the run started on.
-func (j queuedRunFinished[U]) Resource() string { return j.Run.Origin.Resource }
-
-// JobName names the callback for the panel's user type.
-func (queuedRunFinished[U]) JobName() string {
-	return "halogen.actions.queued.finished:" + userTypeName[U]()
-}
-
-// Finally queues the job that tells the user how the run went.
-func (j queuedRunFinished[U]) Finally(ctx context.Context, batch *queue.Batch) error {
-	_, err := queue.Dispatch(ctx, queuedRunFinish[U]{Run: j.Run, Batch: string(batch.ID), Cancelled: batch.Cancelled(), User: j.User})
-
-	return err
-}
-
-type queuedRunFinish[U auth.Authenticatable] struct {
-	Run       queuedRun `json:"run"`
-	Batch     string    `json:"batch"`
-	Cancelled bool      `json:"cancelled,omitzero"`
-	User      *U        `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the run started on.
-func (j queuedRunFinish[U]) Resource() string { return j.Run.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (queuedRunFinish[U]) JobName() string {
-	return "halogen.actions.queued.finish:" + userTypeName[U]()
-}
-
-// JobOptions retries the job.
-func (queuedRunFinish[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}}
-}
-
-// Handle sends the run's notification, in the words of the request that
-// queued it, whether the panel still admits the user or not, then forgets
-// what its jobs did.
-func (j queuedRunFinish[U]) Handle(ctx context.Context) error {
-	p, req, err := restoreRequest(ctx, j.Run.Origin, j.User)
+func (run *queuedRun) finish(ctx context.Context, batch string, cancelled bool, user auth.Authenticatable) error {
+	p, req, err := restoreRequest(ctx, run.Origin, user)
 	if err != nil {
 		return jobError(err)
 	}
-	notification, err := p.finishRun(req, &j.Run, j.Cancelled)
+	notification, err := p.finishRun(req, run, cancelled)
 	if err != nil {
 		return err
 	}
 	if err := p.notifyQueued(req, notification); err != nil {
 		return err
 	}
-	for chunk := range j.Run.chunks() {
-		if err := cache.Forget(req, j.Run.outcomeKey(chunk)); err != nil {
+	for chunk := range run.chunks() {
+		if err := cache.Forget(req, run.outcomeKey(chunk)); err != nil {
 			return err
 		}
 	}
-	p.progressed(req, j.User, j.Batch)
+	p.progressed(req, user, batch)
 
 	return nil
 }
 
 // The records of a job that didn't run, cancelled or failed, count as not attempted.
-func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (*Notification, error) {
+func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (*Notification, error) {
 	notRun := p.trans(ctx, "actions.queued.not_run", nil)
 	if cancelled {
 		notRun = p.trans(ctx, "actions.queued.cancelled", nil)
@@ -529,14 +462,14 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 	return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), nil
 }
 
-func (p *Panel[U]) progressed(ctx context.Context, user *U, id string) {
+func (p *panel) progressed(ctx context.Context, user auth.Authenticatable, id string) {
 	if user != nil {
-		p.announceRun(ctx, (*user).AuthIdentifier(), id)
+		p.announceRun(ctx, user.AuthIdentifier(), id)
 	}
 }
 
 // Progress is a hint, as the run's notification tells how it went, so a broadcast that fails is only reported.
-func (p *Panel[U]) announceRun(ctx context.Context, key, id string) {
+func (p *panel) announceRun(ctx context.Context, key, id string) {
 	if !p.broadcasting.isConnected() || key == "" || id == "" {
 		return
 	}
@@ -639,7 +572,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 }
 
 // A run that ended shows once, after which it is no longer followed.
-func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
+func (p *panel) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
 	key := queuedRunsKey(files.Owner(user))
 	followed, _, err := cache.Get[[]followedRun](ctx, key)
 	if err != nil {
@@ -692,7 +625,7 @@ func retryURL(run followedRun, state runState) *string {
 }
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.
-func (p *Panel[U]) shareQueuedRuns(props inertia.Props, user, base string) {
+func (p *panel) shareQueuedRuns(props inertia.Props, user, base string) {
 	if base == "" {
 		return
 	}
@@ -706,11 +639,11 @@ func (p *Panel[U]) shareQueuedRuns(props inertia.Props, user, base string) {
 }
 
 // The router takes /queued-runs/{run} and /{tenant}/database-notifications as equally specific.
-func (p *Panel[U]) queuedRunRoutes(route *routing.Router) {
+func (p *panel) queuedRunRoutes(route *routing.Router) {
 	route.Delete("/queued-runs/{run}", p.cancelQueuedRun).Name("queued-runs.destroy")
 }
 
-func (p *Panel[U]) cancelQueuedRun(r *web.Request) *web.Response {
+func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	id := r.PathValue("run")
 	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(files.Owner(auth.ID(r))))
 	if err != nil {

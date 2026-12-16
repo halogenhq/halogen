@@ -502,7 +502,7 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 }
 
 func translate(ctx context.Context, key string, replace map[string]string) string {
-	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		return panel.trans(ctx, key, replace)
 	}
 	translator, err := english()

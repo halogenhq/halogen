@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // WithMultiFactorChallengePassed acts as user after a successful challenge.
@@ -20,14 +21,15 @@ func WithMultiFactorChallengePassed[U auth.Authenticatable](ctx context.Context,
 // AppAuthenticationCode reads the user's current code on the test clock.
 func AppAuthenticationCode[U auth.Authenticatable](t testing.TB, ctx context.Context, user *U) string {
 	t.Helper()
-	factors := accountflows.NewMultiFactor(accounts.NewMultiFactorAuthentication[U]().App(accounts.NewAppAuthentication()))
+	settings := accounts.NewMultiFactorAuthentication[U]().App(accounts.NewAppAuthentication())
+	factors := accountflows.NewMultiFactor(users.Of[U](), settings.BindMultiFactorAuthentication())
 	if err := factors.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if !factors.State(user).App.IsEnabled {
+	if !factors.State(users.Held(user)).App.IsEnabled {
 		t.Fatal("the user has no authenticator app")
 	}
-	code, err := factors.AppCode(ctx, user)
+	code, err := factors.AppCode(ctx, users.Held(user))
 	if err != nil {
 		t.Fatal(err)
 	}

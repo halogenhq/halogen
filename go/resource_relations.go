@@ -15,7 +15,7 @@ import (
 
 // Relation registers the manager on a page beside the owner's View page.
 func (s *SubNavigation[M, U]) Relation[R any](manager *RelationManager[M, R, U]) *SubNavigation[M, U] {
-	s.items = append(s.items, subPage[U]{relation: manager})
+	s.items = append(s.items, subPage{relation: manager})
 	return s
 }
 
@@ -29,7 +29,7 @@ func (r *Resource[M, U]) withRelationPages(tabs []registeredManager) []registere
 	return managers
 }
 
-func (pg *resourcePages[U]) relationPage(name string) relationManaging {
+func (pg *resourcePages) relationPage(name string) relationManaging {
 	for _, sub := range pg.resource.subPages() {
 		if sub.relation != nil && (name == "" || sub.relation.name() == name) {
 			return sub.relation
@@ -38,7 +38,7 @@ func (pg *resourcePages[U]) relationPage(name string) relationManaging {
 	return nil
 }
 
-func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging, key string) *web.Response {
+func (pg *resourcePages) relatedPage(r *web.Request, manager relationManaging, key string) *web.Response {
 	r.SetPathValue("record", key)
 	mp, err := pg.bindManagerNamed(r, manager.name(), recordView)
 	if err != nil {

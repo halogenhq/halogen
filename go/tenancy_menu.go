@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"reflect"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
@@ -28,7 +28,9 @@ import (
 // The panel fails to boot when a link has no URL, or two actions share a
 // name.
 func (p *Panel[U]) TenantMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
-	p.tenantOptions.menuItems = append(p.tenantOptions.menuItems, items...)
+	for _, item := range items {
+		p.engine.tenantOptions.menuItems = append(p.engine.tenantOptions.menuItems, item.BindMenuItem())
+	}
 
 	return p
 }
@@ -36,7 +38,7 @@ func (p *Panel[U]) TenantMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 // WithoutTenantSwitcher leaves the user's other tenants out of the tenant
 // menu, which keeps its items, as Filament's tenantSwitcher(false).
 func (p *Panel[U]) WithoutTenantSwitcher() *Panel[U] {
-	p.tenantOptions.withoutSwitcher = true
+	p.engine.tenantOptions.withoutSwitcher = true
 
 	return p
 }
@@ -44,25 +46,25 @@ func (p *Panel[U]) WithoutTenantSwitcher() *Panel[U] {
 // WithoutTenantMenu leaves out the tenant menu, its switcher and its items
 // with it, as Filament's tenantMenu(false).
 func (p *Panel[U]) WithoutTenantMenu() *Panel[U] {
-	p.tenantOptions.withoutMenu = true
+	p.engine.tenantOptions.withoutMenu = true
 
 	return p
 }
 
 // One endpoint takes the runs, so no two actions may share a name.
-func (p *Panel[U]) bindTenantMenu() []error {
+func (p *panel) bindTenantMenu() []error {
 	var problems []error
-	p.tenantOptions.menuActions = map[*navigation.MenuItem[U]]*bind.Action{}
+	p.tenantOptions.menuActions = map[*bind.MenuItem]*bind.Action{}
 	names := map[string]bool{}
 	for _, item := range p.tenantOptions.menuItems {
 		if err := item.Problem(); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's tenant menu: %w", p.id, err))
 			continue
 		}
-		if item.Action() == nil {
+		if item.Action == nil {
 			continue
 		}
-		action, err := item.Action().BindMenuAction(bind.ActionTarget{User: reflect.TypeFor[U]()})
+		action, err := item.Action.BindMenuAction(bind.ActionTarget{User: p.users.Type()})
 		if err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's tenant menu: %w", p.id, err))
 			continue
@@ -79,7 +81,7 @@ func (p *Panel[U]) bindTenantMenu() []error {
 }
 
 // Inertia shares the props before the tenant's route identifies the tenant, so each reads it when the page renders.
-func (p *Panel[U]) shareTenant(r *web.Request, panel, props inertia.Props, member *U) {
+func (p *panel) shareTenant(r *web.Request, panel, props inertia.Props, member auth.Authenticatable) {
 	if p.tenancy == nil {
 		return
 	}
@@ -99,7 +101,7 @@ func (p *Panel[U]) shareTenant(r *web.Request, panel, props inertia.Props, membe
 	})
 }
 
-func (p *Panel[U]) panelTenant(ctx context.Context, current tenant.Current) (*schema.PanelTenant, error) {
+func (p *panel) panelTenant(ctx context.Context, current tenant.Current) (*schema.PanelTenant, error) {
 	home, err := p.tenantURL(ctx, current.Segment, "")
 	if err != nil {
 		return nil, err
@@ -117,7 +119,7 @@ func (p *Panel[U]) panelTenant(ctx context.Context, current tenant.Current) (*sc
 	return shown, nil
 }
 
-func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (schema.TenantMenu, error) {
+func (p *panel) tenantMenu(ctx context.Context, current tenant.Current) (schema.TenantMenu, error) {
 	var menu schema.TenantMenu
 	if p.tenantOptions.withoutSwitcher {
 		menu.WithoutSwitcher = new(true)
@@ -131,7 +133,7 @@ func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (sche
 			menu.Items = append(menu.Items, shown)
 		}
 	}
-	link := func(page PanelPage[U], url func() (string, error)) (*schema.MenuItem, error) {
+	link := func(page anyPage, url func() (string, error)) (*schema.MenuItem, error) {
 		if page == nil {
 			return nil, nil
 		}
@@ -169,7 +171,7 @@ func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (sche
 }
 
 // A segment that isn't one label of a host has no URL with a tenant domain.
-func (p *Panel[U]) tenantURL(ctx context.Context, segment, path string) (string, error) {
+func (p *panel) tenantURL(ctx context.Context, segment, path string) (string, error) {
 	home, err := urls.Route(ctx, "halogen."+p.id+".dashboard", "tenant", segment)
 	if err != nil {
 		return "", err
@@ -179,7 +181,7 @@ func (p *Panel[U]) tenantURL(ctx context.Context, segment, path string) (string,
 }
 
 // The switch keeps the page that the user is on, without its record.
-func (p *Panel[U]) otherTenants(ctx context.Context, user *U, switchPath string) ([]schema.TenantItem, error) {
+func (p *panel) otherTenants(ctx context.Context, user auth.Authenticatable, switchPath string) ([]schema.TenantItem, error) {
 	memberships, err := p.tenancy.memberships(ctx, user)
 	if err != nil {
 		return nil, err
@@ -203,11 +205,11 @@ func (p *Panel[U]) otherTenants(ctx context.Context, user *U, switchPath string)
 	return items, nil
 }
 
-func (p *Panel[U]) tenantMenuRoute(route *routing.Router) {
+func (p *panel) tenantMenuRoute(route *routing.Router) {
 	precognitive(route).Post("/tenant-menu/actions/{action}", p.runTenantMenuAction).Name("tenant-menu.actions")
 }
 
-func (p *Panel[U]) runTenantMenuAction(r *web.Request) *web.Response {
+func (p *panel) runTenantMenuAction(r *web.Request) *web.Response {
 	name := r.PathValue("action")
 	for _, action := range p.tenantOptions.menuActions {
 		if action.Schema.Name == name && !p.tenantOptions.withoutMenu {

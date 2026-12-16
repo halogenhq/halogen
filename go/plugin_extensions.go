@@ -40,11 +40,11 @@ type panelExtensions struct {
 
 // OnBoot runs after the installed plugins boot. An error stops registration.
 func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
-	p.extensions.boot = append(p.extensions.boot, boot)
+	p.engine.extensions.boot = append(p.engine.extensions.boot, boot)
 	return p
 }
 
-func (p *Panel[U]) bootExtensions() error {
+func (p *panel) bootExtensions() error {
 	info := p.Info()
 	for _, plugin := range p.checks.plugins {
 		if b, ok := plugin.value.(PluginBooter); ok {
@@ -63,17 +63,17 @@ func (p *Panel[U]) bootExtensions() error {
 
 // Routes adds routes for guests and members under the panel's path and middleware.
 func (p *Panel[U]) Routes(register func(*routing.Router)) *Panel[U] {
-	p.extensions.routes = append(p.extensions.routes, register)
+	p.engine.extensions.routes = append(p.engine.extensions.routes, register)
 	return p
 }
 
 // AuthenticatedRoutes adds routes behind the same gates as the panel's pages.
 func (p *Panel[U]) AuthenticatedRoutes(register func(*routing.Router)) *Panel[U] {
-	p.extensions.members = append(p.extensions.members, register)
+	p.engine.extensions.members = append(p.engine.extensions.members, register)
 	return p
 }
 
-func (p *Panel[U]) extensionRoutes(route, member *routing.Router) {
+func (p *panel) extensionRoutes(route, member *routing.Router) {
 	for _, register := range p.extensions.routes {
 		route.Group(register)
 	}
@@ -88,11 +88,11 @@ func (p *Panel[U]) extensionRoutes(route, member *routing.Router) {
 // as its Theme, or a URL of an origin that the panel's policy allows in
 // style-src.
 func (p *Panel[U]) Stylesheet(path string) *Panel[U] {
-	p.extensions.stylesheets = append(p.extensions.stylesheets, path)
+	p.engine.extensions.stylesheets = append(p.engine.extensions.stylesheets, path)
 	return p
 }
 
-func (p *Panel[U]) extensionProblems() []error {
+func (p *panel) extensionProblems() []error {
 	problems := p.themeProblems()
 	for _, plugin := range p.checks.plugins {
 		if settings, ok := plugin.value.(PluginSettings); ok {
@@ -116,7 +116,7 @@ func (p *Panel[U]) extensionProblems() []error {
 	return problems
 }
 
-func (p *Panel[U]) loadStylesheets(public string) error {
+func (p *panel) loadStylesheets(public string) error {
 	p.extensions.links = nil
 	for _, path := range p.extensions.stylesheets {
 		link := path
@@ -132,7 +132,7 @@ func (p *Panel[U]) loadStylesheets(public string) error {
 	return nil
 }
 
-func (p *Panel[U]) stylesheetLinks(ctx context.Context, modules []string) []string {
+func (p *panel) stylesheetLinks(ctx context.Context, modules []string) []string {
 	var links []string
 	for _, link := range modules {
 		if !slices.Contains(links, link) {

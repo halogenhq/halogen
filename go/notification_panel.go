@@ -73,8 +73,8 @@ type panelNotifications struct {
 // then stores one. The bell reloads the count every 30 seconds unless
 // DatabaseNotificationsPollingInterval sets another interval.
 func (p *Panel[U]) DatabaseNotifications(store DatabaseNotificationStore) *Panel[U] {
-	p.checks.sets("DatabaseNotifications")
-	p.notifications.store = storeOrNone(store)
+	p.engine.checks.sets("DatabaseNotifications")
+	p.engine.notifications.store = storeOrNone(store)
 
 	return p
 }
@@ -83,8 +83,8 @@ func (p *Panel[U]) DatabaseNotifications(store DatabaseNotificationStore) *Panel
 // unread count of the users' notifications, 30 seconds unless set. The panel
 // fails to register when interval is shorter than a millisecond.
 func (p *Panel[U]) DatabaseNotificationsPollingInterval(interval time.Duration) *Panel[U] {
-	p.checks.sets("DatabaseNotificationsPollingInterval")
-	p.notifications.pollingInterval, p.notifications.withoutPolling = interval, false
+	p.engine.checks.sets("DatabaseNotificationsPollingInterval")
+	p.engine.notifications.pollingInterval, p.engine.notifications.withoutPolling = interval, false
 
 	return p
 }
@@ -92,7 +92,7 @@ func (p *Panel[U]) DatabaseNotificationsPollingInterval(interval time.Duration) 
 // WithoutDatabaseNotificationsPolling reloads the unread count of the users'
 // notifications only with each page, never on a timer.
 func (p *Panel[U]) WithoutDatabaseNotificationsPolling() *Panel[U] {
-	p.notifications.withoutPolling = true
+	p.engine.notifications.withoutPolling = true
 
 	return p
 }
@@ -101,8 +101,8 @@ func (p *Panel[U]) WithoutDatabaseNotificationsPolling() *Panel[U] {
 // notifications sits: in the header above the page, its place unless set,
 // or in the sidebar, above the user menu.
 func (p *Panel[U]) DatabaseNotificationsPosition(position schema.DatabaseNotificationsPosition) *Panel[U] {
-	p.checks.sets("DatabaseNotificationsPosition")
-	p.notifications.position = position
+	p.engine.checks.sets("DatabaseNotificationsPosition")
+	p.engine.notifications.position = position
 
 	return p
 }
@@ -111,8 +111,8 @@ func (p *Panel[U]) DatabaseNotificationsPosition(position schema.DatabaseNotific
 // of the page, at its start, center or end, which follow the writing
 // direction. They show at the bottom end unless set.
 func (p *Panel[U]) NotificationsPosition(position schema.NotificationsPosition) *Panel[U] {
-	p.checks.sets("NotificationsPosition")
-	p.notifications.toasts = position
+	p.engine.checks.sets("NotificationsPosition")
+	p.engine.notifications.toasts = position
 
 	return p
 }
@@ -208,7 +208,7 @@ func (notificationBroadcast) BroadcastAs() string {
 	return notificationEvent
 }
 
-func (p *Panel[U]) notificationRoutes(route *routing.Router) {
+func (p *panel) notificationRoutes(route *routing.Router) {
 	if p.notifications.store != nil {
 		route.Patch("/database-notifications", p.markAllNotificationsRead)
 		route.Delete("/database-notifications", p.clearNotifications)
@@ -221,7 +221,7 @@ type notificationUpdate struct {
 	Read *bool `json:"read"`
 }
 
-func (p *Panel[U]) markNotification(r *web.Request) *web.Response {
+func (p *panel) markNotification(r *web.Request) *web.Response {
 	var input notificationUpdate
 	if err := r.ValidateInto(&input, rule.Field(&input.Read, rule.Required)); err != nil {
 		return web.Fail(err)
@@ -234,19 +234,19 @@ func (p *Panel[U]) markNotification(r *web.Request) *web.Response {
 	return p.notificationDone(mark(r, auth.ID(r), r.PathValue("id")))
 }
 
-func (p *Panel[U]) removeNotification(r *web.Request) *web.Response {
+func (p *panel) removeNotification(r *web.Request) *web.Response {
 	return p.notificationDone(p.notifications.store.Delete(r, auth.ID(r), r.PathValue("id")))
 }
 
-func (p *Panel[U]) markAllNotificationsRead(r *web.Request) *web.Response {
+func (p *panel) markAllNotificationsRead(r *web.Request) *web.Response {
 	return p.notificationDone(true, p.notifications.store.MarkAllRead(r, auth.ID(r)))
 }
 
-func (p *Panel[U]) clearNotifications(r *web.Request) *web.Response {
+func (p *panel) clearNotifications(r *web.Request) *web.Response {
 	return p.notificationDone(true, p.notifications.store.Clear(r, auth.ID(r)))
 }
 
-func (p *Panel[U]) notificationDone(found bool, err error) *web.Response {
+func (p *panel) notificationDone(found bool, err error) *web.Response {
 	switch {
 	case err != nil:
 		return web.Fail(err)

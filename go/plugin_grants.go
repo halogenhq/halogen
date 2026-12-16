@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // PolicyAbility is one ability of a policy, as the panel checks it and its
@@ -43,43 +45,42 @@ type PolicyAbility struct {
 // The hooks run in the order they were added, the host's and its plugins',
 // and the first that answers decides.
 func (p *Panel[U]) AuthorizeFunc(hook func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)) *Panel[U] {
-	p.grants = append(p.grants, hook)
+	p.engine.grants = append(p.engine.grants, func(ctx context.Context, user auth.Authenticatable, ability PolicyAbility) (*bool, error) {
+		return hook(ctx, users.As[U](user), ability)
+	})
 
 	return p
 }
 
-// The first hook that answers decides, and a guest skips them all.
-func (p *Panel[U]) grant(ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
-	if len(p.grants) == 0 {
+// The hooks answer for a user, never for a guest, whom the ability itself answers.
+func (p *panel) granted(ctx context.Context, user auth.Authenticatable, ability PolicyAbility, check func() error) error {
+	if user != nil {
+		for _, hook := range p.grants {
+			allowed, err := hook(ctx, user, ability)
+			if err != nil {
+				return err
+			}
+			if allowed != nil {
+				return auth.Allow(*allowed)
+			}
+		}
+	}
+
+	return check()
+}
+
+func granted[U any](ctx context.Context, ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok || len(panel.grants) == 0 {
 		return check
 	}
 
 	return func(ctx context.Context, user *U) error {
-		if user != nil {
-			for _, hook := range p.grants {
-				allowed, err := hook(ctx, user, ability)
-				if err != nil {
-					return err
-				}
-				if allowed != nil {
-					return auth.Allow(*allowed)
-				}
-			}
-		}
-
-		return check(ctx, user)
+		return panel.granted(ctx, users.Held(user), ability, func() error { return check(ctx, user) })
 	}
 }
 
-func granted[U auth.Authenticatable](ctx context.Context, ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
-	if panel, ok := ctx.Value(panelKey{}).(*Panel[U]); ok {
-		return panel.grant(ability, check)
-	}
-
-	return check
-}
-
-func grantedWith[U auth.Authenticatable](ctx context.Context, name PolicyAbility, ability func() auth.Ability[U]) func() auth.Ability[U] {
+func grantedWith[U any](ctx context.Context, name PolicyAbility, ability func() auth.Ability[U]) func() auth.Ability[U] {
 	if ability == nil {
 		return nil
 	}

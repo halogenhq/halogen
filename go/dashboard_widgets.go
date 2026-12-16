@@ -124,7 +124,7 @@ type placedWidgets interface {
 	placedWidgets() (header, footer []bind.Widget)
 }
 
-func (pg *resourcePages[U]) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
+func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
 	props := inertia.Props{}
 	resource, ok := pg.resource.(placedWidgets)
 	if !ok {
@@ -148,7 +148,7 @@ func (pg *resourcePages[U]) widgets(r *web.Request, page widgets.Page, query *sc
 }
 
 // A widget whose data fails is left out of the page, which says so, rather than failing it.
-func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
+func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
 	run.Scope = p.scopeWidgetQuery
 	for _, widget := range widgets {
@@ -197,7 +197,7 @@ func widgetProp(name string) string {
 	return "widget:" + name
 }
 
-func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool, error) {
+func (p *panel) canViewWidget(ctx context.Context, widget bind.Widget) (bool, error) {
 	if widget.Visible != nil {
 		if visible, err := widget.Visible(ctx); !visible || err != nil {
 			return false, err
@@ -215,7 +215,7 @@ func (p *Panel[U]) canViewWidget(ctx context.Context, widget bind.Widget) (bool,
 	return false, nil
 }
 
-func (p *Panel[U]) scopeWidgetQuery(ctx context.Context, model reflect.Type, query any) any {
+func (p *panel) scopeWidgetQuery(ctx context.Context, model reflect.Type, query any) any {
 	for _, resource := range p.resources {
 		if resource.modelType() == model {
 			return resource.narrowQuery(ctx, query)
@@ -253,7 +253,7 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 }
 
 // The cache keeps data per user, filters, page, record, the widget's query, the list's query and tenant.
-func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
+func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(ctx, run)
 		if err != nil {
@@ -318,7 +318,7 @@ func (d *Dashboard[U, F]) leftOut() []string {
 	return d.without
 }
 
-func (p *Panel[U]) leftOutProblems() []error {
+func (p *panel) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {
 		for _, name := range dashboard.leftOut() {

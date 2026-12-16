@@ -190,21 +190,26 @@ func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 
 // DashboardPage is a dashboard of a panel of users U, a *Dashboard[U, F].
 type DashboardPage[U auth.Authenticatable] interface {
+	panelDashboard(*Panel[U]) anyDashboard
+}
+
+type anyDashboard interface {
 	boot() error
 	isHome() bool
 	leftOut() []string
 	path() string
-	routes(route *routing.Router, panel *Panel[U])
-	show(r *web.Request, panel *Panel[U]) *web.Response
+	routes(route *routing.Router, panel *panel)
+	show(r *web.Request, panel *panel) *web.Response
 	navigationPage
 }
 
 // Dashboards adds dashboards to the panel: the one at the empty slug is its
 // home, and each other has a page and a sidebar item of its own.
 func (p *Panel[U]) Dashboards(dashboards ...DashboardPage[U]) *Panel[U] {
-	p.dashboards = append(p.dashboards, dashboards...)
 	for _, dashboard := range dashboards {
-		p.shell.pages = append(p.shell.pages, dashboard)
+		engine := dashboard.panelDashboard(p)
+		p.engine.dashboards = append(p.engine.dashboards, engine)
+		p.engine.shell.pages = append(p.engine.shell.pages, engine)
 	}
 
 	return p
@@ -213,7 +218,7 @@ func (p *Panel[U]) Dashboards(dashboards ...DashboardPage[U]) *Panel[U] {
 // Widgets adds widgets to the panel's home dashboard, after its own, which
 // read no filters.
 func (p *Panel[U]) Widgets(widgets ...WidgetItem) *Panel[U] {
-	p.widgets = append(p.widgets, widgets...)
+	p.engine.widgets = append(p.engine.widgets, widgets...)
 
 	return p
 }
@@ -306,6 +311,8 @@ func (d *Dashboard[U, F]) boot() error {
 	return d.bootErr
 }
 
+func (d *Dashboard[U, F]) panelDashboard(*Panel[U]) anyDashboard { return d }
+
 func (d *Dashboard[U, F]) isHome() bool {
 	return d.slug == ""
 }
@@ -321,7 +328,7 @@ func (d *Dashboard[U, F]) path() string {
 	return "/" + d.slug
 }
 
-func (d *Dashboard[U, F]) routes(route *routing.Router, panel *Panel[U]) {
+func (d *Dashboard[U, F]) routes(route *routing.Router, panel *panel) {
 	name := "dashboard."
 	if !d.isHome() {
 		name = "dashboards." + d.slug + "."
@@ -346,8 +353,8 @@ func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 // builds, which HomeURLFunc takes. The panel fails to boot when a dashboard
 // is its home.
 func (p *Panel[U]) HomeURL(url string) *Panel[U] {
-	p.checks.sets("HomeURL")
-	p.home = &homeURL[U]{url: url, setter: "HomeURL"}
+	p.engine.checks.sets("HomeURL")
+	p.engine.home = &homeURL{url: url, setter: "HomeURL"}
 
 	return p
 }
@@ -362,20 +369,20 @@ func (p *Panel[U]) HomeURL(url string) *Panel[U] {
 //		return admin.Orders().IndexURL(ctx)
 //	})
 func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
-	p.checks.sets("HomeURLFunc")
-	p.home = &homeURL[U]{build: url, setter: "HomeURLFunc"}
+	p.engine.checks.sets("HomeURLFunc")
+	p.engine.home = &homeURL{build: func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }, setter: "HomeURLFunc"}
 
 	return p
 }
 
-type homeURL[U any] struct {
+type homeURL struct {
 	url    string
-	build  func(ctx context.Context, user *U) (string, error)
+	build  func(ctx context.Context) (string, error)
 	setter string
 }
 
 // Absent without a home URL, and null where the user has no home: outside a tenant, or a guest of HomeURLFunc.
-func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string], error) {
+func (p *panel) homeURLFor(r *web.Request, user auth.Authenticatable) (schema.Nullable[string], error) {
 	switch {
 	case p.home == nil:
 		return schema.Nullable[string]{}, nil
@@ -386,7 +393,7 @@ func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string],
 	case user == nil:
 		return schema.Null[string](), nil
 	}
-	url, err := p.home.build(r, user)
+	url, err := p.home.build(r)
 	if err != nil {
 		return schema.Nullable[string]{}, err
 	}
@@ -394,13 +401,13 @@ func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string],
 	return schema.NewNullable(url), nil
 }
 
-func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
+func (p *panel) dashboard(r *web.Request) *web.Response {
 	for _, dashboard := range p.dashboards {
 		if dashboard.isHome() {
 			return dashboard.show(r, p)
 		}
 	}
-	home, err := p.homeURLFor(r, auth.User[U](r))
+	home, err := p.homeURLFor(r, p.users.Current(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -411,7 +418,7 @@ func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 	return inertia.RenderPage(pages.Dashboard{})
 }
 
-func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
+func (d *Dashboard[U, F]) show(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
@@ -441,7 +448,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 		declared.Title = panel.trans(r, "pages.dashboard.title", nil)
 	}
 	declared.Widgets = shown
-	pg := &resourcePages[U]{panel: panel}
+	pg := &resourcePages{panel: panel}
 	states := map[string]schema.RecordActionState{}
 	for _, action := range bind.Actions(d.boundActions) {
 		state, err := pg.actionState(r, action, nil)
@@ -472,7 +479,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 	return d.renderDashboard(r, panel, page, data)
 }
 
-func (p *Panel[U]) homeWidgets(own []bind.Widget, without []string) []bind.Widget {
+func (p *panel) homeWidgets(own []bind.Widget, without []string) []bind.Widget {
 	var added []bind.Widget
 	for _, widget := range p.boundWidgets {
 		if !slices.ContainsFunc(own, func(mine bind.Widget) bool { return mine.Name == widget.Name }) && !slices.Contains(without, widget.Name) {
@@ -582,7 +589,7 @@ func (d *Dashboard[U, F]) filtersFor(ctx context.Context, values map[string]json
 	return form, labels, nil
 }
 
-func (d *Dashboard[U, F]) options(r *web.Request, panel *Panel[U]) *web.Response {
+func (d *Dashboard[U, F]) options(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
@@ -624,7 +631,7 @@ func (d *Dashboard[U, F]) options(r *web.Request, panel *Panel[U]) *web.Response
 	return web.JSON(nonNil(found))
 }
 
-func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Response {
+func (d *Dashboard[U, F]) runAction(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
@@ -632,7 +639,7 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	if !ok || action.Kind != bind.ActionPage {
 		return web.Abort(http.StatusNotFound)
 	}
-	pg := &resourcePages[U]{panel: panel}
+	pg := &resourcePages{panel: panel}
 	if err := pg.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
@@ -682,7 +689,7 @@ func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (nav
 	}}, true, nil
 }
 
-func (p *Panel[U]) dashboardProblems() []error {
+func (p *panel) dashboardProblems() []error {
 	var problems []error
 	slugs := map[string]bool{}
 	for _, resource := range p.resources {
@@ -711,7 +718,7 @@ func (p *Panel[U]) dashboardProblems() []error {
 	if len(p.widgets) > 0 && homes == 0 {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's widgets show on its home dashboard, which it has none of: add one with Dashboards", p.id))
 	}
-	bound, more := bindWidgets(p.widgets, bind.WidgetTarget{User: reflect.TypeFor[U](), Filters: reflect.TypeFor[struct{}]()}, "widget")
+	bound, more := bindWidgets(p.widgets, bind.WidgetTarget{User: p.users.Type(), Filters: reflect.TypeFor[struct{}]()}, "widget")
 	for _, err := range more {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
 	}
@@ -720,7 +727,7 @@ func (p *Panel[U]) dashboardProblems() []error {
 	return append(problems, p.leftOutProblems()...)
 }
 
-func (p *Panel[U]) base(r *web.Request) string {
+func (p *panel) base(r *web.Request) string {
 	return p.path + p.tenantPath(r)
 }
 
@@ -737,7 +744,7 @@ type navigationPage interface {
 	sidebarPlace() (name string, group i18n.Label)
 }
 
-func (p *Panel[U]) dashboardRoutes(route *routing.Router) {
+func (p *panel) dashboardRoutes(route *routing.Router) {
 	for _, dashboard := range p.dashboards {
 		dashboard.routes(route, p)
 	}

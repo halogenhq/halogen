@@ -21,7 +21,7 @@ import (
 // routes' names start with prefix to guests, when the panel has
 // GuestAccess, with what they read apart from the page: a row's expansion
 // and a record's View in a modal.
-func (a *Accounts[U]) RegisterGuestReads(prefix string) {
+func (a *Accounts) RegisterGuestReads(prefix string) {
 	if !a.GuestAccess {
 		return
 	}
@@ -35,14 +35,14 @@ func (a *Accounts[U]) RegisterGuestReads(prefix string) {
 
 // IsGuestRead reports whether r is a guest's read of a resource's list or
 // View page, or of what they read apart from the page.
-func (a *Accounts[U]) IsGuestRead(r *web.Request) bool {
+func (a *Accounts) IsGuestRead(r *web.Request) bool {
 	return a.GuestAccess && (r.Method == http.MethodGet || r.Method == http.MethodHead) && a.reads[r.Route().Name] && !auth.Check(r)
 }
 
 // MembersOnly runs guard on every request but a guest's read, which the
 // resource's guest policies decide, and which goes to the login page when
 // they refuse it.
-func (a *Accounts[U]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
+func (a *Accounts) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
 	if !a.GuestAccess {
 		return guard
 	}
@@ -104,7 +104,7 @@ func GuestSchema(resource schema.Resource) schema.Resource {
 
 // GuestQuery removes from a guest's query the filters that the guest's
 // table leaves out.
-func (a *Accounts[U]) GuestQuery(r *web.Request, query schema.TableQuery, table schema.Table) schema.TableQuery {
+func (a *Accounts) GuestQuery(r *web.Request, query schema.TableQuery, table schema.Table) schema.TableQuery {
 	if a.IsGuestRead(r) {
 		return guestQuery(query, table)
 	}
@@ -124,7 +124,7 @@ func guestQuery(query schema.TableQuery, table schema.Table) schema.TableQuery {
 
 // GuestList renders a guest's list, which keeps the table's deferred reads
 // and leaves out the member's actions, versions and saved views.
-func (a *Accounts[U]) GuestList(page pages.ResourcesIndex, simple bool) *web.Response {
+func (a *Accounts) GuestList(page pages.ResourcesIndex, simple bool) *web.Response {
 	page.RecordActions, page.BulkActions, page.RecordVersions, page.SavedViews = pages.Null(), pages.Null(), pages.Null(), pages.Null()
 	page.CanCreate = pages.Value(false)
 	page.ActionStates = map[string]schema.RecordActionState{}
@@ -139,7 +139,7 @@ func (a *Accounts[U]) GuestList(page pages.ResourcesIndex, simple bool) *web.Res
 // GuestView renders a guest's View page of record with its infolist and
 // lazy sections alone, which entries fills, or, for a resource without an
 // infolist, with the form that form fills, read-only, with no action.
-func (a *Accounts[U]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries, form func(*web.Request, any, *pages.ResourcesView) error) *web.Response {
+func (a *Accounts) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries, form func(*web.Request, any, *pages.ResourcesView) error) *web.Response {
 	page := pages.ResourcesView{
 		Record:        attributes,
 		CanView:       true,

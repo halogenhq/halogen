@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -21,14 +20,18 @@ import (
 // resources: actions of package action's panel-wide kinds, such as
 // action.NewPanelRecordAction, and columns of its own.
 type ResourceAdditions[U auth.Authenticatable] struct {
+	engine *resourceAdditions
+}
+
+type resourceAdditions struct {
 	actions [places][]action.Item
-	columns []*PanelColumn[U]
+	columns []*panelColumn
 }
 
 // AddHeaderAction adds an action to the list's header, an
 // action.NewPanelResourceAction.
 func (a *ResourceAdditions[U]) AddHeaderAction(item action.Item) *ResourceAdditions[U] {
-	a.actions[placeIndexHeader] = append(a.actions[placeIndexHeader], item)
+	a.engine.actions[placeIndexHeader] = append(a.engine.actions[placeIndexHeader], item)
 
 	return a
 }
@@ -36,7 +39,7 @@ func (a *ResourceAdditions[U]) AddHeaderAction(item action.Item) *ResourceAdditi
 // AddRecordAction adds an action to each row of the list, an
 // action.NewPanelRecordAction.
 func (a *ResourceAdditions[U]) AddRecordAction(item action.Item) *ResourceAdditions[U] {
-	a.actions[placeRecord] = append(a.actions[placeRecord], item)
+	a.engine.actions[placeRecord] = append(a.engine.actions[placeRecord], item)
 
 	return a
 }
@@ -44,8 +47,8 @@ func (a *ResourceAdditions[U]) AddRecordAction(item action.Item) *ResourceAdditi
 // AddRecordHeaderAction adds an action to the headers of the record's View
 // and edit pages, an action.NewPanelRecordAction.
 func (a *ResourceAdditions[U]) AddRecordHeaderAction(item action.Item) *ResourceAdditions[U] {
-	a.actions[placeViewHeader] = append(a.actions[placeViewHeader], item)
-	a.actions[placeEditHeader] = append(a.actions[placeEditHeader], item)
+	a.engine.actions[placeViewHeader] = append(a.engine.actions[placeViewHeader], item)
+	a.engine.actions[placeEditHeader] = append(a.engine.actions[placeEditHeader], item)
 
 	return a
 }
@@ -53,7 +56,7 @@ func (a *ResourceAdditions[U]) AddRecordHeaderAction(item action.Item) *Resource
 // AddBulkAction adds an action to the list's toolbar, an
 // action.NewPanelBulkAction.
 func (a *ResourceAdditions[U]) AddBulkAction(item action.Item) *ResourceAdditions[U] {
-	a.actions[placeToolbar] = append(a.actions[placeToolbar], item)
+	a.engine.actions[placeToolbar] = append(a.engine.actions[placeToolbar], item)
 
 	return a
 }
@@ -61,7 +64,7 @@ func (a *ResourceAdditions[U]) AddBulkAction(item action.Item) *ResourceAddition
 // AddColumn adds column to the list's table, after the resource's own
 // columns.
 func (a *ResourceAdditions[U]) AddColumn(column *PanelColumn[U]) *ResourceAdditions[U] {
-	a.columns = append(a.columns, column)
+	a.engine.columns = append(a.engine.columns, column.engine)
 
 	return a
 }
@@ -71,12 +74,16 @@ func (a *ResourceAdditions[U]) AddColumn(column *PanelColumn[U]) *ResourceAdditi
 // a plugin's pins. It sorts and searches nothing, and a resource's exports
 // leave it out.
 type PanelColumn[U auth.Authenticatable] struct {
+	engine *panelColumn
+}
+
+type panelColumn struct {
 	name            string
 	label           string
 	labelKey        *i18n.Label
 	toggleable      bool
 	hiddenByDefault bool
-	values          func(ctx context.Context, slug string, keys []string, user *U) (map[string]any, error)
+	values          func(ctx context.Context, slug string, keys []string) (map[string]any, error)
 }
 
 // NewPanelColumn returns the column name, whose values values returns for
@@ -87,20 +94,22 @@ type PanelColumn[U auth.Authenticatable] struct {
 //		return pins.For(ctx, user, slug, keys)
 //	})
 func NewPanelColumn[U auth.Authenticatable](name string, values func(ctx context.Context, slug string, keys []string, user *U) (map[string]any, error)) *PanelColumn[U] {
-	return &PanelColumn[U]{name: name, values: values}
+	return &PanelColumn[U]{&panelColumn{name: name, values: func(ctx context.Context, slug string, keys []string) (map[string]any, error) {
+		return values(ctx, slug, keys, auth.User[U](ctx))
+	}}}
 }
 
 // Label sets the column's header in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (c *PanelColumn[U]) Label[T i18n.Words](label T) *PanelColumn[U] {
-	c.label, c.labelKey = i18n.WordsOf(label)
+	c.engine.label, c.engine.labelKey = i18n.WordsOf(label)
 
 	return c
 }
 
 // Toggleable lets the user hide the column.
 func (c *PanelColumn[U]) Toggleable() *PanelColumn[U] {
-	c.toggleable = true
+	c.engine.toggleable = true
 
 	return c
 }
@@ -108,12 +117,12 @@ func (c *PanelColumn[U]) Toggleable() *PanelColumn[U] {
 // ToggleableHiddenByDefault lets the user show the column, which the list
 // hides until they do.
 func (c *PanelColumn[U]) ToggleableHiddenByDefault() *PanelColumn[U] {
-	c.toggleable, c.hiddenByDefault = true, true
+	c.engine.toggleable, c.engine.hiddenByDefault = true, true
 
 	return c
 }
 
-func (c *PanelColumn[U]) schema(ctx context.Context) (schema.Column, error) {
+func (c *panelColumn) schema(ctx context.Context) (schema.Column, error) {
 	label := c.label
 	if c.labelKey != nil {
 		label = c.labelKey.Message(ctx)
@@ -142,18 +151,20 @@ func (c *PanelColumn[U]) schema(ctx context.Context) (schema.Column, error) {
 // The panel fails to boot when an added action or column takes a name that
 // the resource's own actions or columns use.
 func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *ResourceAdditions[U]) *ResourceAdditions[U]) *Panel[U] {
-	p.resourcesFuncs = append(p.resourcesFuncs, add)
+	p.engine.resourcesFuncs = append(p.engine.resourcesFuncs, func(resource any, additions *resourceAdditions) *resourceAdditions {
+		return add(resource.(PanelResource[U]), &ResourceAdditions[U]{additions}).engine
+	})
 
 	return p
 }
 
-type boundAdditions[U auth.Authenticatable] struct {
+type boundAdditions struct {
 	actions [places][]bind.ActionItem
-	columns []*PanelColumn[U]
+	columns []*panelColumn
 }
 
-func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
-	p.additions = map[anyResource]*boundAdditions[U]{}
+func (p *panel) bindAdditions(booted map[anyResource]bool) []error {
+	p.additions = map[anyResource]*boundAdditions{}
 	if len(p.resourcesFuncs) == 0 {
 		return nil
 	}
@@ -162,9 +173,9 @@ func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
 		if !booted[resource] || resource.isNested() {
 			continue
 		}
-		additions := &ResourceAdditions[U]{}
+		additions := &resourceAdditions{}
 		for _, add := range p.resourcesFuncs {
-			additions = add(p.registered[i], additions)
+			additions = add(p.declared[i], additions)
 		}
 		bound, err := p.bindAddition(resource, additions)
 		if err != nil {
@@ -177,10 +188,10 @@ func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *Panel[U]) bindAddition(resource anyResource, additions *ResourceAdditions[U]) (*boundAdditions[U], error) {
-	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
+func (p *panel) bindAddition(resource anyResource, additions *resourceAdditions) (*boundAdditions, error) {
+	target := bind.ActionTarget{User: p.users.Type(), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
 	ownActions, ownColumns := ownNames(resource)
-	bound := &boundAdditions[U]{columns: additions.columns}
+	bound := &boundAdditions{columns: additions.columns}
 	var problems []error
 	for place := range places {
 		seen := map[string]bool{}
@@ -272,12 +283,12 @@ func authorizeResource(ctx context.Context, resource anyResource, ability action
 	return auth.DenyAsNotFound()
 }
 
-func (p *Panel[U]) addedTo(resource anyResource) *boundAdditions[U] {
+func (p *panel) addedTo(resource anyResource) *boundAdditions {
 	return p.additions[resource]
 }
 
-func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResource) *boundAdditions[U] {
-	if panel, ok := ctx.Value(panelKey{}).(*Panel[U]); ok {
+func additionsOf(ctx context.Context, resource anyResource) *boundAdditions {
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		return panel.addedTo(resource)
 	}
 
@@ -285,7 +296,7 @@ func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResour
 }
 
 func (r *Resource[M, U]) additions(ctx context.Context) (shownAdditions, error) {
-	added := additionsOf[U](ctx, r)
+	added := additionsOf(ctx, r)
 	if added == nil {
 		return shownAdditions{}, nil
 	}
@@ -302,7 +313,7 @@ func (r *Resource[M, U]) additions(ctx context.Context) (shownAdditions, error) 
 	return shown, err
 }
 
-func (a *boundAdditions[U]) shownColumns(ctx context.Context) ([]schema.Column, error) {
+func (a *boundAdditions) shownColumns(ctx context.Context) ([]schema.Column, error) {
 	if a == nil {
 		return nil, nil
 	}
@@ -318,14 +329,14 @@ func (a *boundAdditions[U]) shownColumns(ctx context.Context) ([]schema.Column, 
 	return columns, nil
 }
 
-func (pg *resourcePages[U]) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {
+func (pg *resourcePages) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {
 	added := pg.panel.addedTo(pg.resource)
 	if added == nil || pg.manager != nil || len(added.columns) == 0 {
 		return nil
 	}
-	slug, user := pg.resource.Labels().Slug, auth.User[U](r)
+	slug := pg.resource.Labels().Slug
 	for _, column := range added.columns {
-		values, err := column.values(r, slug, keys, user)
+		values, err := column.values(r, slug, keys)
 		if err != nil {
 			return fmt.Errorf("halogen: the %s column of the %s resource: %w", column.name, slug, err)
 		}

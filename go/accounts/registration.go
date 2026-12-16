@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -19,7 +20,7 @@ import (
 // offers on the login page: the host's form and the function that creates
 // the user once the form and the password validate.
 type Registration[U auth.Authenticatable] struct {
-	bound accountsession.Registration[U]
+	bound accountsession.Registration
 }
 
 // NewRegistration collects the login and the host's other fields in D,
@@ -30,7 +31,7 @@ func NewRegistration[D any, U auth.Authenticatable, F interface {
 }](build func(*D) F, register func(context.Context, D, string) (*U, error)) *Registration[U] {
 	probe, d := bind.NewProbe[D]()
 	form, err := build(d).BindForm(probe)
-	create := func(r *web.Request, password string, passwordErr error) (*U, error) {
+	create := func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error) {
 		var input D
 		fieldsErr := validate.Fill(r, "", form.Inputs, schema.OperationCreate, &input)
 		if fieldsErr != nil || passwordErr != nil {
@@ -47,16 +48,22 @@ func NewRegistration[D any, U auth.Authenticatable, F interface {
 			}
 			return nil, &invalid
 		}
-		return register(r, input, password)
+		user, err := register(r, input, password)
+
+		return users.Held(user), err
 	}
 
-	return &Registration[U]{bound: accountsession.Registration[U]{Form: form, Err: err, Register: create}}
+	return &Registration[U]{bound: accountsession.Registration{Form: form, Err: err, Register: create}}
 }
 
 // BindRegistration hands the panel the bound form and the function that
-// creates the user.
-func (page *Registration[U]) BindRegistration() accountsession.Registration[U] {
-	return page.bound
+// creates the user, or nil without a page.
+func (page *Registration[U]) BindRegistration() *accountsession.Registration {
+	if page == nil {
+		return nil
+	}
+
+	return &page.bound
 }
 
 // Registered records a successful sign-up.

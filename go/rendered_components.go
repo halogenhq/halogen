@@ -8,7 +8,7 @@ import (
 
 var builtinWidgets = []string{"StatsOverviewWidget", "ChartWidget", "TableWidget"}
 
-func (p *Panel[U]) renderedByManagersAndWidgets(booted map[anyResource]bool) []renderedComponent {
+func (p *panel) renderedByManagersAndWidgets(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
 		if !booted[resource] {

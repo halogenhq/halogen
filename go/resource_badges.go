@@ -26,7 +26,7 @@ func (r *Resource[M, U]) parentBadgeFunc() func(context.Context, any) (*schema.N
 	return r.parentBadge
 }
 
-func (pg *resourcePages[U]) recordNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
+func (pg *resourcePages) recordNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	items, err := pg.recordSubNavigation(r, record, key, active)
 	if err != nil {
 		return nil, nil, err
@@ -36,7 +36,7 @@ func (pg *resourcePages[U]) recordNavigation(r *web.Request, record any, key, ac
 	return items, badges, err
 }
 
-func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key string, items []schema.SubNavigationItem) (*inertia.Prop, error) {
+func (pg *resourcePages) deferParentBadges(r *web.Request, record any, key string, items []schema.SubNavigationItem) (*inertia.Prop, error) {
 	path := pg.resource.Labels().Slug + "/" + url.PathEscape(key) + "/"
 	base := pg.panel.base(r) + "/" + path
 	var badges []subNavigationItem
