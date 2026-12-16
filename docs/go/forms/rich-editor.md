@@ -53,7 +53,7 @@ The server sanitizes every save against what the editor writes, whatever the bro
 | [Maximum editor height](#max_height) | `MaxHeight` | a CSS length | Caps the editor's height. |
 | [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Stores images on the disk. |
 | [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Stores images under a directory. |
-| [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `form.FileVisibility` | Chooses public or signed URLs. |
+| [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `schema.FileVisibility` | Chooses public or signed URLs. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restricts image formats. |
 | [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limits each image in kilobytes. |
 | [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |
@@ -167,7 +167,7 @@ For a public product page, store the description's images on the public disk. Th
 
 ### Attachment URLs [#file_attachments_visibility]
 
-`FileAttachmentsVisibility` takes `form.FileVisibilityPublic` or `form.FileVisibilityPrivate`. The disk named `public` gives public URLs, which the content keeps, and any other disk signed URLs, unless the setter says otherwise. A signed URL expires after 30 minutes.
+`FileAttachmentsVisibility` takes `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate`. The disk named `public` gives public URLs, which the content keeps, and any other disk signed URLs, unless the setter says otherwise. A signed URL expires after 30 minutes.
 
 [`RichEditor.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.FileAttachmentsVisibility)
 
@@ -261,7 +261,7 @@ A collaborative editor in a panel without `CollaborationDrafts` fails the boot. 
 
 `richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes, palette and attachment settings with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.
 
-An image that the content stores without a URL, as a private disk's, takes one of `FileAttachmentsDisk`, or of the default disk: a signed URL that lasts 30 minutes, or a public one on the disk named `public` or with `FileAttachmentsVisibility(form.FileVisibilityPublic)`. An image that has a URL keeps it.
+An image that the content stores without a URL, as a private disk's, takes one of `FileAttachmentsDisk`, or of the default disk: a signed URL that lasts 30 minutes, or a public one on the disk named `public` or with `FileAttachmentsVisibility(schema.FileVisibilityPublic)`. An image that has a URL keeps it.
 
 `Message` fills in an order email for a customer. It takes the customer's first name, and `MergeTagsFunc` returns each tag's value by its name:
 

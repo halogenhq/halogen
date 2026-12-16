@@ -15,6 +15,9 @@
 // open [Component], [Column] and [Filter], whose props pass through as JSON, as a plugin's
 // component does. A value that stays opaque, such as a record's attribute, is a jsontext.Value.
 //
+// It also holds the enums that a builder takes and the server alone reads, such as [FileVisibility],
+// so that no builder imports another for them.
+//
 // The module embeds its own copy of the contract, contract/v1, which [Contract] serves under
 // [ContractBase] and CI holds identical to the repository's. The contract's suite in this package's
 // tests validates every case of the schema corpus and every presence case against it, and reads and

@@ -28,11 +28,6 @@ const (
 	FormatMarkdown
 )
 
-// FileVisibility is who may download an attachment, as the editor's
-// FileAttachmentsVisibility takes it: form.FileVisibilityPublic or
-// form.FileVisibilityPrivate.
-type FileVisibility string
-
 // Resolve gives the file that an attachment's id, an upload's token or a
 // stored file's path, stands for once a save settles it: its path, and its
 // URL, or "" for a private file, whose URL expires. It reports false for an

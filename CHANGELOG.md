@@ -183,6 +183,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
 - **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
 - **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
+- **Breaking:** Go's `FileVisibility` is in `schema`, as `schema.FileVisibilityPublic` and `schema.FileVisibilityPrivate`, in place of `form.FileVisibility` and its constants.
 - Go: a panel's confirm-password page asks for the factor of a plugin or of the host's own, as Rust's does, where it asked for the password.
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.

@@ -74,7 +74,7 @@ func Meetups() *Resource[models.Meetup] {
 					LinkProtocols("webcal").
 					FileAttachmentsDisk("public").
 					FileAttachmentsDirectory("meetups").
-					FileAttachmentsVisibility(form.FileVisibilityPublic).
+					FileAttachmentsVisibility(schema.FileVisibilityPublic).
 					ColumnSpanFull(),
 				// The event page offers each deck under the name its speaker
 				// gave it.
@@ -178,7 +178,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 					Avatar().
 					Disk("public").
 					Directory("speakers").
-					Visibility(form.FileVisibilityPublic).
+					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).

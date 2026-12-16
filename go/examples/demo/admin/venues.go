@@ -87,7 +87,7 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 					table.NewImageColumn(&v.Photos).
 						Decorative().
 						Disk("public").
-						Visibility(form.FileVisibilityPublic).
+						Visibility(schema.FileVisibilityPublic).
 						Stacked().
 						Limit(3),
 					table.NewSplit(
