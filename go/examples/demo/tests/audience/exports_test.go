@@ -93,6 +93,23 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	admin.Get("/admin/anvil/subscribers/exports/" + name).AssertNotFound()
 }
 
+func TestASecondClickOnExportStartsNoSecondWorkbook(t *testing.T) {
+	client := tests.New(t)
+	fake := queuetest.New(client)
+	admin := tests.As(t, client, models.RoleAdmin)
+	const list = "/admin/forge/subscribers"
+	choice := halogentest.ExportChoice{Columns: []string{"email"}}
+	for range 2 {
+		halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertFlash("toasts.0.title", "Export started")
+	}
+	fake.AssertPushedTimes[any](1)
+
+	// A while later, the same list exports again.
+	client.Travel(time.Minute)
+	halogentest.Export(admin.From(list), list, choice).AssertRedirect(list).AssertFlash("toasts.0.title", "Export started")
+	fake.AssertPushedTimes[any](2)
+}
+
 func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

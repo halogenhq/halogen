@@ -1,16 +1,18 @@
 //! The mailing list as a workbook, for the newsletter's mailing service: a workbook can't stream, so
 //! the export runs over a queue batch, and the file reaches only the member of the team who asked for
 //! it, on the panel's private disk, for the panel's two days of retention, after which its link says
-//! that it expired and the schedule's prune deletes it.
+//! that it expired and the schedule's prune deletes it. A second click on Export starts no second
+//! workbook.
 
 use std::sync::Mutex;
 
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber};
-use halogen::Notification;
 use halogen::events::ExportDownloaded;
+use halogen::export::ExportJobs;
 use halogen::testing::prelude::*;
 use halogen::testing::{ExportChoice, assert_security_event};
+use halogen::{Notification, Status};
 use laravel::model::create;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
@@ -366,5 +368,38 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
     });
     let files: Vec<String> = local.all_files("halogen-files").try_collect().await?;
     assert!(files.is_empty(), "the plan's ranges are deleted: {files:?}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_second_click_on_export_starts_no_second_workbook(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let queue = queue::fake();
+    let export = || {
+        app.halogen()
+            .tenant(&forge)
+            .export::<SubscriberResource>()
+            .acting_as_past_challenge(&admin)
+            .from("/admin/forge/subscribers")
+            .follow_redirects()
+    };
+    let plans = || queue.pushed::<<SubscriberResource as ExportJobs>::Plan>().len();
+
+    for _ in 0..2 {
+        export()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Info, "Export started");
+    }
+    assert_eq!(plans(), 1);
+
+    // A while later, the same list exports again.
+    app.travel(1.minute());
+    export()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Export started");
+    assert_eq!(plans(), 2);
     Ok(())
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/queuetest"
 
 	"halogenhq.dev/halogen"
@@ -67,6 +68,26 @@ func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
 	c.Command("halogen:prune").AssertSuccessful()
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "tags", 1)
 	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 2, func(e activitylog.Entry) bool { return e.Event == "updated" })
+}
+
+func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
+	c := tests.New(t)
+	ctx := c.Context()
+	chief := tests.As(t, c, models.RoleAdmin)
+	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
+	c.Travel(366 * 24 * time.Hour)
+	// Another server's run, which holds the command's lock.
+	running := cache.Lock("framework/command:13:halogen:prune", time.Hour)
+	if held, err := running.Acquire(ctx); err != nil || !held {
+		t.Fatalf("the prune's lock: held %v, %v", held, err)
+	}
+	c.Command("halogen:prune").AssertSuccessful().AssertOutputContains("The [halogen:prune] command is already running.")
+	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "tags", 1, func(e activitylog.Entry) bool { return e.Event == "updated" })
+	if _, err := running.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c.Command("halogen:prune").AssertSuccessful()
+	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "tags", 1)
 }
 
 func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
