@@ -487,12 +487,10 @@ async fn a_list_that_loads_as_a_sheet_is_tried_again_goes_on_following_it(app: A
             !loaded.load(Ordering::Relaxed),
             "the list waits for the change of the runs"
         );
-        let retried = workflow::retry(run.id()).await?;
-        lock.release().await?;
-        laravel::Result::Ok(retried)
+        assert!(workflow::retry(run.id()).await.expect("the run is tried again"));
+        lock.release().await.expect("the runs are released");
     };
-    let ((), retried) = tokio::join!(load, try_again);
-    assert!(retried?);
+    tokio::join!(load, try_again);
 
     list().await.equals("queuedRuns.0.isCancelled", false);
     Ok(())
