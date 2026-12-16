@@ -1,0 +1,148 @@
+//! A venue's season of meetups, which comes as a sheet into the venue's own. The Forge books its nights
+//! one at a time, so the resource and its manager are this test's.
+
+use app::models::{Meetup, Role, User, Venue, VenuePolicy};
+use halogen::form::{DateTimePicker, Form, TextInput};
+use halogen::import::{DurableImport, ImportAction, ImportColumn};
+use halogen::relation_manager::RelationManagers;
+use halogen::table::{Table, TextColumn};
+use halogen::testing::ImportMapping;
+use halogen::testing::prelude::*;
+use halogen::{Notification, Status};
+use laravel::testing::TestRun;
+use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use laravel::{notification, queue, workflow};
+
+use crate::STARTS_AT;
+use crate::support::{forge, staff};
+
+/// The queue batch of the run's chunk, whose dispatch the test replaces and which the queue doesn't keep.
+const BATCH: &str = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10";
+
+#[halogen::resource(model = Venue, policy = VenuePolicy, without_tenant_scope, user = User, slug = "season-venues")]
+impl halogen::ResourceHooks for SeasonVenueResource {
+    fn form(form: Form<Venue>) -> Form<Venue> {
+        form.components((TextInput::new(Venue::name).required(),))
+    }
+
+    fn table(table: Table<Venue>) -> Table<Venue> {
+        table.columns((TextColumn::new(Venue::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<SeasonRelationManager>()
+    }
+}
+
+#[halogen::relation_manager(relationship = Venue::meetups, user = User)]
+impl halogen::RelationManagerHooks for SeasonRelationManager {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((
+            TextInput::new(Meetup::title).required(),
+            DateTimePicker::new(Meetup::starts_at).required(),
+        ))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),))
+    }
+
+    fn import(action: ImportAction<Meetup>) -> ImportAction<Meetup> {
+        action.columns([
+            ImportColumn::new(Meetup::title).required_mapping(),
+            ImportColumn::new(Meetup::starts_at).required_mapping(),
+        ])
+    }
+}
+
+/// Moves `organiser` to the newsroom until `run` has stopped, which books no meetup for an author.
+async fn stop(app: &Application, run: &TestRun, organiser: &mut User) -> laravel::Result<()> {
+    organiser.update().role(Role::Author).await?;
+    for wait in [10.seconds(), 60.seconds()] {
+        run.advance().await.assert_retrying("complete batch 0");
+        app.travel(wait);
+    }
+    run.advance().await.assert_failed();
+    organiser.update().role(Role::Moderator).await?;
+    Ok(())
+}
+
+/// An organiser moves to the newsroom while a venue's season imports, so the run stops. Back on the
+/// community team, they try it again from its notification, and from their runs once it has stopped
+/// again, at the venue that it fills and no other.
+#[laravel::test]
+async fn a_venues_season_that_stopped_goes_on_into_its_venue(app: Application) -> laravel::Result<()> {
+    app.swap(app::admin::panel().resource::<SeasonVenueResource>());
+    let forge = forge().await?;
+    let mut organiser = staff(Role::Moderator).await?;
+    let loft = Venue::factory().create().await?;
+    let hall = Venue::factory().create().await?;
+    let notifications = notification::fake();
+    let starts = workflow::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .relation_manager::<SeasonVenueResource, SeasonRelationManager>(loft.id)
+        .import(
+            format!("Title,Starts at\r\nRust night,{STARTS_AT}\r\n"),
+            ImportMapping::new(),
+        )
+        .acting_as_past_challenge(&organiser)
+        .await
+        .assert_redirect();
+    let season = starts
+        .started::<<SeasonRelationManager as DurableImport>::Workflow>()
+        .pop()
+        .expect("the season's import starts");
+    drop(starts);
+    // The run reads the batch itself once its callback is late.
+    let run = app.workflow(season).with_step("dispatch batch 0", BATCH).await;
+    app.travel(11.minutes());
+    stop(&app, &run, &mut organiser).await?;
+
+    let retry = notifications
+        .sent::<Notification>()
+        .iter()
+        .filter_map(|sent| sent.message::<halogen::Database>())
+        .find(|notification| notification.title == "Import stopped")
+        .and_then(|notification| notification.actions.first()?.run_url.clone())
+        .expect("the notification tries the import again");
+    let meetups_of = |venue: &Venue| format!("/admin/forge/season-venues/{}/relations/meetups/", venue.id);
+    let (_, import) = retry
+        .split_once(&format!("{}imports/retry/", meetups_of(&loft)))
+        .unwrap_or_else(|| panic!("the notification tries again at {retry}"));
+    app.post(format!("{}imports/retry/{import}", meetups_of(&hall)))
+        .acting_as_past_challenge(&organiser)
+        .await
+        .assert_not_found();
+
+    let _queue = queue::fake();
+    let edit = format!("/admin/forge/season-venues/{}/edit", loft.id);
+    let try_again = async |user: &User| {
+        app.post(retry.as_str())
+            .acting_as_past_challenge(user)
+            .from(edit.as_str())
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Info, "Import resumed");
+    };
+    try_again(&organiser).await;
+
+    stop(&app, &run, &mut organiser).await?;
+    app.halogen()
+        .tenant(&forge)
+        .edit::<SeasonVenueResource>(loft.id)
+        .acting_as_past_challenge(&organiser)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns.0.retryUrl", retry.as_str());
+    try_again(&organiser).await;
+    run.advance().await.assert_completed();
+
+    let booked = Meetup::query().filter(Meetup::title.eq("Rust night")).get().await?;
+    let venues: Vec<_> = booked.iter().map(|meetup| meetup.venue_id).collect();
+    assert_eq!(venues, [Some(loft.id)], "the season fills its venue once");
+    Ok(())
+}
