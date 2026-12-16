@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -46,7 +47,12 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		Policy(halogen.Policy[models.Comment, models.User]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).
+		// A comment reads with its post, which its title names.
+		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+			return query.With("post")
+		}).
 		RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
+		RecordTitleFunc(commentTitle).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(
 				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().Required(),
@@ -100,6 +106,16 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
 		ToolbarActions(action.NewActionGroup(action.NewBulkAction(ApproveSelected{}), action.NewBulkAction(MarkSelectedAsSpam{}), action.NewDeleteBulkAction(), action.NewRestoreBulkAction(), action.NewForceDeleteBulkAction()))
+}
+
+// A reader's name alone doesn't tell one comment from another. A comment read without its post, as a save leaves it, goes
+// by its reader's name.
+func commentTitle(comment *models.Comment) string {
+	if comment.Post == nil {
+		return comment.AuthorName
+	}
+
+	return fmt.Sprintf("Comment by %s on %s", comment.AuthorName, comment.Post.Title)
 }
 
 // PostComments moderates a single thread under its post.
