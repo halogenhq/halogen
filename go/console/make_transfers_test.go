@@ -9,8 +9,8 @@ import (
 
 const postResource = `package admin
 
-func Posts() *halogen.Resource[models.Post, models.User] {
-	return halogen.NewResource[models.Post, models.User]().
+func Posts() *Resource[models.Post] {
+	return panels.NewResource[models.Post]().
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).Required(),
@@ -42,12 +42,16 @@ func TestTheImporterStubWritesAColumnForEachFieldOfTheForm(t *testing.T) {
 		{name: "Author", column: "author", goType: "Author", relation: "belongs_to"},
 	}}}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "posts.go"), []byte(postResource), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	data, err := importerData(models, "Post", dir)
-	if err != nil {
-		t.Fatal(err)
+	file := filepath.Join(dir, "posts.go")
+	var data map[string]any
+	for _, resource := range []string{"*halogen.Resource[models.Post, models.User]", "*Resource[models.Post]"} {
+		if err := os.WriteFile(file, []byte(strings.Replace(postResource, "*Resource[models.Post]", resource, 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		if data, err = importerData(models, "Post", dir); err != nil {
+			t.Fatalf("a resource of the type %s: %v", resource, err)
+		}
 	}
 	data["Package"], data["Module"] = "admin", "app"
 	source, err := render(t.TempDir(), "importer.go.stub", data)
