@@ -72,7 +72,7 @@ trait Link: Send + Sync {
     fn finds_every_key<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, bool>;
 }
 
-struct LinkOf<M, N, J> {
+struct LinkOf<M: Model, N: Model, J> {
     relation: fn(&M) -> ManyToMany<M, N, J>,
     query: fn() -> Builder<N>,
 }
