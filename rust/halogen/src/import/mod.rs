@@ -622,10 +622,7 @@ impl QueuedImport {
     /// `halogen.import.{resource}.{relation}` for a relation manager's, which `halogen::testing`
     /// asserts on.
     pub fn batch_name(&self) -> String {
-        match &self.manager {
-            Some(manager) => format!("halogen.import.{}.{}", self.resource, manager.relation),
-            None => format!("halogen.import.{}", self.resource),
-        }
+        export::batch_name("import", &self.resource, self.manager.as_ref(), None)
     }
 
     fn place(&self) -> String {

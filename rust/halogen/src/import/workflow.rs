@@ -11,7 +11,9 @@ use laravel::workflow::{self, Resumed, Run, RunId, Status, Workflow};
 use serde_json::Value;
 
 use super::QueuedImport;
-use crate::hash::sha256_hex;
+use crate::export::owner_key;
+use crate::hash::{cache_key, stored_name};
+use crate::resource::key_segment;
 use crate::workplace::Workplace;
 use crate::{ModelResource, PanelUser};
 
@@ -26,10 +28,9 @@ pub const BATCH_CHECK_MINUTES: i64 = 10;
 // The labels of an import's run, by which a retry from the panel finds it, checks whose it is and follows it.
 const IMPORT_ATTRIBUTE: &str = "import";
 const ROWS_ATTRIBUTE: &str = "rows";
-const FILES_ATTRIBUTE: &str = "files";
 
 /// The label of an import's run that holds its [`unique_key`](QueuedImport::unique_key), by which an import or a retry
-/// finds the user's run into the same list that goes on.
+/// finds the user's run into the same list that goes on, and a retry checks that the run is the user's.
 pub const LIST_ATTRIBUTE: &str = "list";
 
 // How long a start or a retry holds its list, and waits for another one's.
@@ -80,11 +81,11 @@ pub const RECORD_LOCK_SECONDS: i64 = 60;
 /// Fails when the cache's default store isn't defined.
 pub fn record_lock(slug: &str, column: &str, value: &Value) -> laravel::Result<Lock> {
     let workplace = Workplace::current().key();
-    let identity = sha256_hex(format!("{workplace}\0{slug}\0{column}\0{value}"));
-    cache::lock(
-        &format!("halogen.imports.record:{identity}"),
-        RECORD_LOCK_SECONDS.seconds(),
-    )
+    let key = cache_key(
+        "halogen.imports.record",
+        &[&workplace, slug, column, &value.to_string()],
+    );
+    cache::lock(&key, RECORD_LOCK_SECONDS.seconds())
 }
 
 /// A resource whose imports run on a durable workflow, which `#[halogen::resource]` implements for
@@ -121,13 +122,12 @@ impl QueuedImport {
         (0..self.batches().len()).map(|batch| self.batch_token(batch)).collect()
     }
 
-    /// Labels `run` with the import's ID, its number of rows, its list and the directory of its files, under
-    /// its user, panel, tenant and resource, by which "Try again" in the panel finds a run that failed,
-    /// checks that it is the user's, and follows it again.
+    /// Labels `run` with the import's ID, its number of rows and its list, under its user, panel and tenant,
+    /// by which "Try again" in the panel finds a run that failed, checks that it is the user's, and follows
+    /// it again.
     pub fn set_run_attributes(&self, run: &Run) {
         run.set_attribute(IMPORT_ATTRIBUTE, self.id.as_str());
         run.set_attribute(ROWS_ATTRIBUTE, self.rows.to_string());
-        run.set_attribute(FILES_ATTRIBUTE, self.work_directory());
         run.set_attribute(LIST_ATTRIBUTE, self.unique_key());
     }
 
@@ -169,7 +169,8 @@ impl QueuedImport {
     }
 
     /// The key that keeps one import of a user's into a resource, or into a manager's owner record,
-    /// running at a time under one panel and tenant, `halogen.import.{user}.{panel} {tenant}/{resource}`.
+    /// running at a time under one panel and tenant, `halogen.import.{user}/{panel}/{tenant}/{resource}`.
+    /// One over 255 characters, which its column holds, is its first 190, a dot and its SHA-256.
     pub fn unique_key(&self) -> String {
         list_key(&self.owner, &self.workplace, &self.place())
     }
@@ -228,7 +229,8 @@ async fn is_gone(run: RunId) -> laravel::Result<bool> {
 }
 
 pub(crate) fn list_key(owner: &str, workplace: &Workplace, place: &str) -> String {
-    format!("halogen.import.{owner}.{}/{place}", workplace.name())
+    let user = key_segment(&owner_key(owner));
+    stored_name(format!("halogen.import.{user}/{}/{place}", workplace.name()))
 }
 
 /// Runs `start` once no other import or retry is starting into `list`, with the user's run into it that goes on, if there
@@ -238,7 +240,7 @@ where
     F: FnOnce(Option<RunId>) -> Fut,
     Fut: Future<Output = laravel::Result<T>>,
 {
-    cache::lock(&format!("{list}:lock"), TURN_SECONDS.seconds())?
+    cache::lock(&cache_key("halogen.imports.turn", &[list]), TURN_SECONDS.seconds())?
         .block(TURN_SECONDS.seconds())
         .get(|| async move {
             let runs = workflow::runs()
@@ -256,7 +258,7 @@ pub(crate) struct ImportRun {
     pub(crate) id: RunId,
     pub(crate) status: Status,
     pub(crate) rows: u64,
-    pub(crate) files: String,
+    pub(crate) list: String,
 }
 
 pub(crate) async fn import_run(id: &str) -> laravel::Result<Option<ImportRun>> {
@@ -269,7 +271,7 @@ pub(crate) async fn import_run(id: &str) -> laravel::Result<Option<ImportRun>> {
             .get(ROWS_ATTRIBUTE)
             .and_then(|rows| rows.parse().ok())
             .unwrap_or_default(),
-        files: run.attributes.remove(FILES_ATTRIBUTE).unwrap_or_default(),
+        list: run.attributes.remove(LIST_ATTRIBUTE).unwrap_or_default(),
     }))
 }
 
@@ -282,7 +284,7 @@ mod tests {
         QueuedImport {
             id: "01JQ".into(),
             resource: "subscribers".into(),
-            owner: "31".into(),
+            owner: "3331".into(),
             headers: Vec::new(),
             mapping: Vec::new(),
             rows,
@@ -304,13 +306,13 @@ mod tests {
             "ten chunks are one batch"
         );
         // Queued outside a request, the import has no panel and no tenant.
-        assert_eq!(import(250).unique_key(), "halogen.import.31. /subscribers");
+        assert_eq!(import(250).unique_key(), "halogen.import.31///subscribers");
         let managed = QueuedImport {
             resource: "staff".into(),
             manager: Some(Managed::new("7", "posts")),
             ..import(250)
         };
-        assert_eq!(managed.unique_key(), "halogen.import.31. /staff/7/relations/posts");
+        assert_eq!(managed.unique_key(), "halogen.import.31///staff/7/relations/posts");
         assert_eq!(managed.batch_name(), "halogen.import.staff.posts");
     }
 }

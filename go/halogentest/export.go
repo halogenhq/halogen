@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // ExportChoice is what the export's dialog sends: the list's query string,
@@ -93,14 +95,15 @@ func queuedTransfer(t testing.TB, fake *queuetest.Fake, prefix, slug, missing st
 }
 
 // AssertExportQueued fails the test unless fake recorded the batch of a
-// queued export of the resource whose slug is slug, with a job for each of
-// ranges ranges of its keys, and returns it: client.Attempt runs each of
-// its Jobs, RunBatchThen then queues the job that QueuedExportFinish
-// returns, which writes the file.
+// queued export of the resource whose slug is slug, or of its relation
+// manager in venues.meetups, with a job for each of ranges ranges of its
+// keys, and returns it: client.Attempt runs each of its Jobs, RunBatchThen
+// then queues the job that QueuedExportFinish returns, which writes the
+// file.
 func AssertExportQueued(t testing.TB, fake *queuetest.Fake, slug string, ranges int) queue.Batched {
 	t.Helper()
 	for _, batch := range fake.Batches() {
-		if batch.Name != "halogen.export."+slug {
+		if batch.Name != names.Stored("halogen.export."+slug) {
 			continue
 		}
 		if len(batch.Jobs) != ranges {

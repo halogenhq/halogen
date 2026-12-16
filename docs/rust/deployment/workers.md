@@ -62,7 +62,7 @@ An import whose run fails keeps its files and receipts, and its user gets an **I
 
 A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or is gone. An import whose callback was lost finishes at most ten minutes late.
 
-An operator works on any run by its ID. List an import's runs by its workflow's name, the path of the type that the macro generates beside the resource or the manager, as [Imports](../resources/imports.md) describes. A cancelled run stops dispatching, though an active chunk can finish.
+An operator works on any run by its ID. List an import's runs by its workflow's name, the path of the type that the macro generates beside the resource or the manager, as [Imports](../resources/imports.md) describes. A run's `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, and one over 255 characters is its first 190, a dot and its SHA-256. A cancelled run stops dispatching, though an active chunk can finish.
 
 ```shell
 ./halogen-shop workflow:list --name=app::admin::resources::products::ProductResourceImport

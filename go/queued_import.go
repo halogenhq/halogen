@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -39,10 +40,9 @@ const importMarker = "halogen.import"
 // The run's attributes, by which "Try again" in the panel finds a failed run, checks that it is the user's, and
 // follows it again, and by which an import finds another one of the user's into the list.
 const (
-	importAttribute      = "import"
-	importRowsAttribute  = "rows"
-	importFilesAttribute = "files"
-	importListAttribute  = "list"
+	importAttribute     = "import"
+	importRowsAttribute = "rows"
+	importListAttribute = "list"
 )
 
 // How long a start or a retry holds its list, and waits for another one's.
@@ -85,18 +85,11 @@ func (i *queuedImport) tokens() []string {
 	return tokens
 }
 
-func (i *queuedImport) batchName() string {
-	name := "halogen.import." + i.Origin.Resource
-	if i.Origin.Relation != "" {
-		name += "." + i.Origin.Relation
-	}
-
-	return name
-}
-
 // One import of a user's into a list runs at a time, under one panel and tenant.
 func (i *queuedImport) uniqueKey() string {
-	return "halogen.import." + files.Owner(i.Origin.Owner) + "." + i.Origin.path()
+	at := i.Origin
+
+	return names.Stored("halogen.import." + pathSegment(at.Owner) + "/" + at.Panel + "/" + pathSegment(at.TenantKey) + "/" + at.list())
 }
 
 // The store gives a run's unique key up once it fails, and a retry doesn't take it again. So a start and a retry take
@@ -104,7 +97,7 @@ func (i *queuedImport) uniqueKey() string {
 func (i *queuedImport) inTurn(ctx context.Context, start func(ctx context.Context, going workflow.RunID) error) error {
 	list := i.uniqueKey()
 
-	return cache.Lock(list+":lock", importTurn).BlockRun(ctx, importTurn, func(ctx context.Context) error {
+	return cache.Lock(names.CacheKey("halogen.imports.turn", list), importTurn).BlockRun(ctx, importTurn, func(ctx context.Context) error {
 		runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importListAttribute: list}, Limit: importListRuns})
 		if err != nil {
 			return err
@@ -181,9 +174,9 @@ func (p *panel) pruneImportedRows(ctx context.Context, imports []string) error {
 
 func startImport(req *web.Request, p *panel, run queuedImport, label string) error {
 	// A retry reads the list of a run that no worker has taken yet.
-	start := workflow.Attribute("resource", run.Origin.Resource).Attribute(importListAttribute, run.uniqueKey())
+	start := workflow.Attribute("resource", names.Stored(run.Origin.Resource)).Attribute(importListAttribute, run.uniqueKey())
 	if run.Origin.Relation != "" {
-		start = start.Attribute("relation", run.Origin.Relation)
+		start = start.Attribute("relation", names.Stored(run.Origin.Relation))
 	}
 	for _, token := range run.tokens() {
 		start = start.ClaimToken(token)
@@ -232,7 +225,6 @@ func importWorkflowName(user reflect.Type) string {
 func (im *queuedImport) run(run *workflow.Run, jobs panelJobs) error {
 	run.SetAttribute(importAttribute, im.ID)
 	run.SetAttribute(importRowsAttribute, strconv.Itoa(im.Rows))
-	run.SetAttribute(importFilesAttribute, im.work())
 	run.SetAttribute(importListAttribute, im.uniqueKey())
 	batches, err := run.Step("plan", func(context.Context) ([][2]int, error) { return im.batches(), nil })
 	if err != nil {
@@ -323,7 +315,7 @@ func (im *queuedImport) dispatchBatch(ctx context.Context, jobs panelJobs, id wo
 	}
 
 	return queue.NewBatch(parts...).
-		Name(im.batchName()).
+		Name(im.Origin.batchName("import")).
 		AllowFailures().
 		Finally(importBatchFinished{Import: *im, Run: id, Batch: n}).
 		Dispatch(ctx)
@@ -444,7 +436,7 @@ type importRun struct {
 	id     workflow.RunID
 	status workflow.Status
 	rows   int64
-	files  string
+	list   string
 }
 
 func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
@@ -454,5 +446,5 @@ func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
 	}
 	rows, _ := strconv.ParseInt(runs[0].Attributes[importRowsAttribute], 10, 64)
 
-	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, files: runs[0].Attributes[importFilesAttribute]}, true, nil
+	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, list: runs[0].Attributes[importListAttribute]}, true, nil
 }
