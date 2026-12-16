@@ -49,7 +49,7 @@ The panel registers its routes with `app.Bare`, under its own stack. Don't wrap 
 
 ## Add application endpoints
 
-`Panel.Routes` registers endpoints under the panel path and base stack, accessible to guests. `AuthenticatedRoutes` adds authentication and panel admission. Both remain at the panel root in a tenant-aware panel. A route's handler must perform any record-level authorization it needs.
+`Panel.Routes` registers endpoints under the panel path and base stack, accessible to guests. `AuthenticatedRoutes` adds authentication and panel admission. Both remain at the panel root in a tenant-aware panel. A route's handler must perform any record-level authorization it needs. An endpoint whose form validates as the user types calls Laravel's [`Precognitive`](https://laravel.com/go/docs/0.x/validation#precognition) on its route, and answers `400` to those requests without it.
 
 Fixed application routes take precedence over resource slugs, since Laravel for Go's router chooses the most specific route. Give them distinct paths, and name each route after what it does, as `route.Get("/stock-alerts/low-stock", lowStock).Name("stock-alerts.low-stock")` does, which the panel prefixes with `halogen.admin.`.
 
