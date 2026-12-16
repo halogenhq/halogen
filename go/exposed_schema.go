@@ -222,12 +222,17 @@ func itemSchema(items *bind.Items, props map[string]map[string]jsontext.Value) m
 	return map[string]any{"oneOf": blocks}
 }
 
-// An option's value is text on the wire, and its JSON is the value of the field's own type.
 func optionChoices(props map[string]jsontext.Value, kind string) []any {
 	var options []schema.SelectOption
 	if raw, ok := props["options"]; !ok || json.Unmarshal(raw, &options) != nil {
 		return nil
 	}
+
+	return choicesOf(options, kind)
+}
+
+// An option's value is text on the wire, and its JSON is the value of the field's own type.
+func choicesOf(options []schema.SelectOption, kind string) []any {
 	choices := make([]any, 0, len(options))
 	for _, option := range options {
 		var value any = option.Value

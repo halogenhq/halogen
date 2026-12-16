@@ -60,12 +60,20 @@ type keptOutOf struct {
 // within narrows the resource's table on the request by what the exposure keeps out, so that no search, filter, sort,
 // group or summary reaches it.
 func (e exposed) within(r *web.Request) *web.Request {
-	kept := e.exposure().KeptOut
-	if kept == nil {
+	if e.exposure().KeptOut == nil {
 		return r
 	}
 
-	return r.WithContext(context.WithValue(r.Context(), keptOutKey{}, keptOutOf{e.resource.labels.Slug, kept}))
+	return r.WithContext(e.narrowed(r.Context()))
+}
+
+func (e exposed) narrowed(ctx context.Context) context.Context {
+	kept := e.exposure().KeptOut
+	if kept == nil {
+		return ctx
+	}
+
+	return context.WithValue(ctx, keptOutKey{}, keptOutOf{e.resource.labels.Slug, kept})
 }
 
 func (r *resource) keptOut(ctx context.Context) *bind.KeptOut {
@@ -460,6 +468,11 @@ func programRequest(ctx context.Context, r *web.Request, method string, body any
 	return builtRequest(request), nil
 }
 
+// uncreatable says why a program can't create a record.
+func uncreatable(requires []string) string {
+	return fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))
+}
+
 // create writes a record through the create page's path, and answers it.
 func (e exposed) create(r *web.Request) (any, error) {
 	r = e.within(r)
@@ -468,7 +481,7 @@ func (e exposed) create(r *web.Request) (any, error) {
 		return nil, err
 	}
 	if len(requires) > 0 {
-		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))}}}}
+		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{uncreatable(requires)}}}}
 	}
 	values, err := e.writeBody(r, write.properties)
 	if err != nil {

@@ -142,6 +142,11 @@ const (
 	runsOnRecords
 )
 
+// String is the target's name on the wire.
+func (t runTarget) String() string {
+	return [...]string{runsOnResource: "resource", runsOnRecord: "record", runsOnRecords: "records"}[t]
+}
+
 // programRun is what a program's run runs on: the resource, one record, or a selection of records, with the versions
 // that the program sent of them.
 type programRun struct {
