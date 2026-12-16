@@ -26,6 +26,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `loadCatalog`, which a renderer waits for before it draws a page, `registerCatalog`, which gives a test its messages, and `directionOf`.
 - `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
 - The renderer's bundle holds `licenses.md`, the licenses of the packages that its scripts hold.
+- `Panel::ssr` in Rust and `Panel.SSR` in Go render the panel's pages on the server where the application sets `INERTIA_SSR`, so that a page's first document holds its rows and fields. It takes a Node process beside the application, and it's off by default.
+- `halogen:ssr` writes what that process runs to `bootstrap/ssr`, and `halogen:doctor` reports files of another build.
+- A renderer's bundle can hold `ssr.js`, which renders its pages on Node. The React renderer ships one.
+- `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 
 ### Changed
 
@@ -79,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
+- Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
 
 ## [0.4.0] - 2026-12-16
 
