@@ -16,10 +16,12 @@
 // module of its own, make:halogen-theme, which writes the panel's theme or
 // a theme module, make:halogen-user, which creates a user who logs in to
 // the panels, halogen:doctor, which checks the panels against the database
-// and lists their plugins, and halogen:prune, which deletes the panels'
-// stale files. The application lists them in laravel.Options.Commands, once
-// for its user type, with its panels, whose renderers the generators write
-// for, which halogen:doctor checks and halogen:prune cleans:
+// and lists their plugins, halogen:ssr, which writes what Inertia's SSR
+// server renders the panels with, and halogen:prune, which deletes the
+// panels' stale files. The application lists them in
+// laravel.Options.Commands, once for its user type, with its panels, whose
+// renderers the generators write for, which halogen:doctor checks,
+// halogen:ssr writes and halogen:prune cleans:
 //
 //	Commands: console.Commands[models.User](admin.Panel()),
 //
@@ -56,7 +58,8 @@ const panelDir = "admin"
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands, with panels,
 // the panels that it lists in laravel.Options.Packages, which
-// halogen:doctor checks and whose renderers the generators read.
+// halogen:doctor checks, halogen:ssr writes and whose renderers the
+// generators read.
 func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
 	infos := func() []halogen.PanelInfo {
 		infos := make([]halogen.PanelInfo, 0, len(panels))
@@ -83,6 +86,7 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 		&MakeTheme{panels: infos},
 		&MakeUser[U]{},
 		&Doctor[U]{panels: panels},
+		&SSR[U]{panels: panels},
 		&Prune[U]{panels: panels},
 	}
 }

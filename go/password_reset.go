@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
@@ -108,7 +107,7 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	login.Autofocus = new(true)
 	form := accountForm(p.account.requestPasswordReset, authForm(login))
 
-	return inertia.RenderPage(pages.AuthRequestPasswordReset{
+	return pages.RenderInBrowser(r, pages.AuthRequestPasswordReset{
 		Form:      form,
 		IconNodes: icons.Prop(form),
 		URL:       urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
@@ -194,7 +193,7 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	password.Autofocus = new(true)
 	form := accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation")))
 
-	return inertia.RenderPage(pages.AuthResetPassword{
+	return pages.RenderInBrowser(r, pages.AuthResetPassword{
 		Form:                    form,
 		IconNodes:               icons.Prop(form),
 		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),

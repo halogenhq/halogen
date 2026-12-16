@@ -64,8 +64,8 @@ var fixtureStubs = map[string]string{
 
 // FixtureRenderer is a renderer over a static bundle, which proves that a panel assumes nothing of
 // a framework: an empty module for each file of the bundle and each shared entry, a chunk of each
-// of Halogen's pages, a stylesheet, a manifest, the schema version and a stub of each of the
-// contract's names. A test of the module that draws no page lists it where an application lists its
+// of Halogen's pages, a module of the SSR server's that draws no page, a stylesheet, a manifest, the
+// schema version and a stub of each of the contract's names. A test of the module that draws no page lists it where an application lists its
 // renderer. It is never offered to hosts.
 type FixtureRenderer struct {
 	assets fstest.MapFS
@@ -80,6 +80,7 @@ func NewFixtureRenderer() *FixtureRenderer {
 		"fonts.css":                        file("/* The fixture's fonts, of which it has none. */\n"),
 		"manifest.json":                    file(fixtureManifest),
 		"version.json":                     file(fmt.Sprintf("{\"schema\": %d}\n", schema.VersionNumber)),
+		"ssr.js":                           file("export async function render() {\n    return null;\n}\n\nexport async function serve() {}\n"),
 		"runtime/halogen-core.js":          file("export {};\n"),
 		"runtime/halogen-core-registry.js": file("export {};\n"),
 		"runtime/inertia-core.js":          file("export {};\n"),

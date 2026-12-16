@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation/rule"
@@ -71,7 +70,7 @@ func (a *Accounts[U]) showRegistration(r *web.Request) *web.Response {
 		form.Components = append(form.Components, component)
 	}
 
-	return inertia.RenderPage(pages.AuthRegister{Form: form, IconNodes: icons.Prop(form), URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.services.Login)})
+	return pages.RenderInBrowser(r, pages.AuthRegister{Form: form, IconNodes: icons.Prop(form), URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.services.Login)})
 }
 
 func (a *Accounts[U]) register(r *web.Request) *web.Response {
