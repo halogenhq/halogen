@@ -74,7 +74,7 @@
 **T55.10 notes**
 - **None of the four is started.** They wait until 0.4.0 is out.
 - **Confirmation through the panel's page:** a client without form elicitation confirms in the panel only where P8 T8.11's deep link exists, a list row's action with a modal. Bulk, resource, page and relation-manager actions, and a soft-deleting resource's delete, refuse it with `confirmation_unavailable` until the renderer's action runner opens them from a link.
-- **HTTP cases for MCP:** `conformance/http/case.schema.json` has session personas alone and no step that captures a response's value, so neither a bearer credential nor an MRTR exchange's `requestState` is an HTTP case yet; each language tests them in its own feature tests until the format takes them.
+- **HTTP cases for MCP:** `$capture` in `conformance/http/case.schema.json` gives a case a bearer credential, but sends a captured text in a header alone. An MRTR exchange repeats its `requestState` in the JSON body, so a confirmation can't be a case until a body takes one too. Each language tests the server in its own feature tests.
 - **An SDK client end to end:** the acceptance's rmcp client, which connects to the served Forge with a personal access token, lists the posts in review and publishes one after confirming, isn't written; `conformance/browser/mcp.spec.ts` sends JSON-RPC requests of its own. Place: the review desk, beside `mcp.spec.ts`.
 - **The review desk's age:** T55.7's "in review for over a week" needs the time a post entered review and a date filter on it in Posts' table; the `needs_review` tab gives "in review with no reviewer" alone. Place: Posts' table (`rust/examples/demo/src/admin/resources/posts.rs`).
 

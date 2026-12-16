@@ -62,7 +62,7 @@
 - **A panel action of no page (done):** `PanelAction` runs for the user on no record. The user menu shows one, and `Panel::action::<A>()` in Rust or `Panel.Actions` in Go adds one that nothing shows, so a panel without UI has an action for `Api::action::<A>()` and `Mcp::action::<A>()` to open. The boot refuses one that neither interface opens.
 - **The OpenAPI document's records (done):** `{resource}.row` and `{resource}.record` describe what the list and the View page show, by the types of the model's columns. No property is required, since the document is built once per panel and a policy may hide any of them. An action's input is an open object for the same reason.
 - **The success bodies in the contract (done):** `contract/v1/api.schema.json` holds the page of records, an action's result, a panel action's, an accepted run and a run's status. Both backends build their answers from its types, the OpenAPI document copies its definitions, and both test kits validate against it.
-- **HTTP cases with a credential (left, after 0.4.0):** `conformance/http/case.schema.json` has session personas alone, so no authenticated API behaviour is an HTTP case. It needs a personal access token on a step, with its scopes and its resources, in both runners (see P55 T55.10).
+- **HTTP cases with a credential (left, after 0.4.0):** a case creates a token as a persona and sends it with `$capture`, as `api/record-without-a-view-page.json` does. The rest of the API has no such case: lists, writes with `If-Match`, actions, queued runs, relationships, scopes and their problems. Each edition's feature tests cover them apart.
 
 **Acceptance**
 - A resource without `api()` has no route, and one with `.read()` refuses `POST` (feature test).
