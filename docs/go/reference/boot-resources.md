@@ -62,7 +62,7 @@ The panel's own routes answer before a resource's or a custom page's, so the boo
 | Tenants | `new`, where a member registers a tenant |
 | The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients` |
 
-The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource.
+The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 
 ### An empty label
 
@@ -138,7 +138,7 @@ Register the related model's resource on this panel. Its policy and its `QueryFu
 halogen: the admin panel's store/settings page: its category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-The same check covers a schema page's form and a dashboard's filters, the home one named `the admin panel's home dashboard`. Register the related model's resource on the panel. A schema page's table comes from a `SourceTable`, which reads its own rows and needs no resource.
+The same check covers a schema page's form and a dashboard's filters, the home one named `the admin panel's home dashboard`. Register the related model's resource on the panel. A schema page's table comes from a `SourceTable`, which reads its own rows and needs no resource; [Tables backed by a source](boot-tables.md#tables-backed-by-a-source) lists its checks.
 
 A record page's selects aren't part of this check. Their options answer `403` until the panel registers the related model's resource, so register it with the record page.
 
@@ -214,7 +214,7 @@ halogen: the admin panel's orders resource: its form: the form's component 1: a 
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form binds the page's data type, a struct rather than a model's row, so it has no table of its own. Its relationship selects read through the related models' resources.
+A schema page's and a record page's form binds the page's data type, a struct rather than a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -270,7 +270,7 @@ A record page answers its show, its save and its fields' options, with no route 
 halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
-Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.
+Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Live fields outside a form that sends its state](boot-forms.md#live-fields-outside-a-form-that-sends-its-state) and [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) cover the other forms.
 
 ### A widget in a page's header and footer
 
@@ -340,7 +340,7 @@ halogen: the admin panel's orders resource: its sub-navigation lists the tags re
 
 ## Navigation
 
-The panel checks a resource's `NavigationParentItem` with the items of `NavigationItems`, at boot:
+The panel's navigation items and clusters report in [Navigation and clusters](boot-configuration.md#navigation-and-clusters). It checks a resource's `NavigationParentItem` with them, at boot:
 
 ```text
 halogen: the tags resource's item is under the orders resource's, which is in another group: give both one NavigationGroup

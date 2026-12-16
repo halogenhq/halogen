@@ -270,7 +270,7 @@ Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.
 
 ## Tables backed by a source
 
-`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), and a resource over a record store after `its store <type>:`. A source table also refuses cursor pages, tabs, groups, `Reorderable` and summaries, which only a model's query can serve.
+`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), and a resource over a [record store](../resources/record-stores.md) after `its store <type>:`. A source table also refuses cursor pages, tabs, groups and `Reorderable`, which only a model's query can serve, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query`.
 
 ### A source cannot sort a column
 
@@ -313,6 +313,22 @@ the shipping-rates page table: the source cannot apply filter service
 ```
 
 List the filter's name in `Filterable` and apply it from `query.Filters`, or remove the filter from the table.
+
+### A source cannot summarize a column
+
+```text
+the shipping-rates page table: the source cannot summarize price
+```
+
+A summary aggregates a model's query, which a source has none of. Remove the column's summaries.
+
+### A source table that expands its rows
+
+```text
+the shipping-rates page table: a page's source table has no endpoint that reads a row's expansion, so remove Expand
+```
+
+A row's expansion loads through a resource's record endpoint, and a page's source table has none. Remove `Expand` from the table, or show the details in a column.
 
 ## Imports
 
