@@ -101,11 +101,6 @@
       "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, and picking from the related table, which waits on P9 and T70.41 ports"
     },
     {
-      "page": "resources/replacing-writes",
-      "phase": "P70",
-      "reason": "a resource replaces its creation with CreateRecordFunc but not its save or its deletion, as Rust's save_record and delete_record do (T70.45)"
-    },
-    {
       "page": "tables/column-basics",
       "phase": "P70",
       "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"

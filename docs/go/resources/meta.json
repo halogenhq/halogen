@@ -17,6 +17,7 @@
     "global-search",
     "widgets",
     "lifecycle-hooks",
+    "replacing-writes",
     "stale-saves",
     "soft-deletes",
     "record-stores",
