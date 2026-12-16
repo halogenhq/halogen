@@ -321,7 +321,7 @@ mod tests {
         );
         assert!(
             problems.contains(
-                &"`--muted-foreground` on `--background` is 2.31:1 in light mode, under 4.5:1 (comfortable and compact)"
+                &"`--muted-foreground` on `--background` is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)"
                     .to_owned()
             ),
             "{problems:#?}"
