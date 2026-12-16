@@ -593,7 +593,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
-    /// resource creates through the create form, rather than [`run`](Self::run).
+    /// resource creates through the create form, rather than `run`.
     pub(crate) fn replica(&self) -> Option<&Replica> {
         self.replica.as_ref()
     }
@@ -610,7 +610,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     /// The delete that [`DeleteAction::delete_with`] puts in place of the model's, which the resource's
-    /// write path calls rather than [`run`](Self::run).
+    /// write path calls rather than `run`.
     ///
     /// [`DeleteAction::delete_with`]: super::DeleteAction::delete_with
     pub fn replaced_delete(&self) -> Option<&ReplacedDelete<U>> {
