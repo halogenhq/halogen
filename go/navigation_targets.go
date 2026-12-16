@@ -33,13 +33,16 @@ import (
 // functions take another user type, fails the request that builds it.
 func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Panel[U] {
 	p.engine.checks.sets("NavigationFunc")
-	p.engine.shell.build = func(user auth.Authenticatable) *builtNavigation {
-		builder := build(users.As[U](user))
-		if builder == nil {
-			return nil
-		}
+	p.engine.shell.build = nil
+	if build != nil {
+		p.engine.shell.build = func(user auth.Authenticatable) *builtNavigation {
+			builder := build(users.As[U](user))
+			if builder == nil {
+				return nil
+			}
 
-		return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+			return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+		}
 	}
 
 	return p

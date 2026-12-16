@@ -382,7 +382,7 @@ func (p *Panel[U]) HomeURL(url string) *Panel[U] {
 //	})
 func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
 	p.engine.checks.sets("HomeURLFunc")
-	p.engine.home = &homeURL{build: func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }, setter: "HomeURLFunc"}
+	p.engine.home = &homeURL{build: users.ReadOf(url), setter: "HomeURLFunc"}
 
 	return p
 }

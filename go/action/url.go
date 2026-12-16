@@ -157,7 +157,7 @@ func NewResourceURLAction(label string) *ResourceURLAction {
 // page.
 func (a *ResourceURLAction) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *ResourceURLAction {
 	a.users.Add[U]()
-	a.url = func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }
+	a.url = users.ReadOf(url)
 
 	return a
 }
@@ -176,7 +176,7 @@ func (a *ResourceURLAction) VisibleFor[U any](ability func() auth.Ability[U]) *R
 // such as how many records wait for them. The page reads it after it shows.
 func (a *ResourceURLAction) CountBadgeFunc[U any](badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *ResourceURLAction {
 	a.users.Add[U]()
-	a.countBadge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
+	a.countBadge = users.ReadOf(badge)
 
 	return a
 }

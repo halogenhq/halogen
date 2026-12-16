@@ -72,8 +72,10 @@ func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
 // the page it renders on, once a page that shows it asks for them, such as a
 // count of the user's records. Guests never see it.
 func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page HookPage) (any, error)) *RenderHook[U] {
-	h.engine.item.Props, h.engine.has = jsontext.Value("null"), true
-	h.engine.props = func(ctx context.Context, page HookPage) (any, error) { return props(ctx, auth.User[U](ctx), page) }
+	h.engine.item.Props, h.engine.props, h.engine.has = jsontext.Value("null"), nil, true
+	if props != nil {
+		h.engine.props = func(ctx context.Context, page HookPage) (any, error) { return props(ctx, auth.User[U](ctx), page) }
+	}
 
 	return h
 }

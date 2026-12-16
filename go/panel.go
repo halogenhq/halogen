@@ -169,7 +169,10 @@ func (p *Panel[U]) LoginField(field string) *Panel[U] {
 // login.
 func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
 	p.engine.checks.sets("UserNameFunc")
-	p.engine.userName = func(user auth.Authenticatable) string { return name(users.As[U](user)) }
+	p.engine.userName = nil
+	if name != nil {
+		p.engine.userName = func(user auth.Authenticatable) string { return name(users.As[U](user)) }
+	}
 
 	return p
 }

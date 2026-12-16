@@ -3,9 +3,8 @@ package halogen
 import (
 	"context"
 
-	"go.laravel.com/auth"
-
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -69,10 +68,7 @@ func (r *Resource[M, U]) NavigationParentItem(parent PanelResource[U]) *Resource
 // the resource's item, such as a count, or none when it returns nil. The
 // page loads the badges after it shows.
 func (r *Resource[M, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Resource[M, U] {
-	r.engine.badge = nil
-	if badge != nil {
-		r.engine.badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
-	}
+	r.engine.badge = users.ReadOf(badge)
 
 	return r
 }

@@ -141,7 +141,7 @@ func (i *Item) URL(url string) *Item {
 //	})
 func (i *Item) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *Item {
 	i.bound.Users.Add[U]()
-	i.bound.URLFunc = func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }
+	i.bound.URLFunc = users.ReadOf(url)
 
 	return i
 }
@@ -208,7 +208,7 @@ func (i *Item) VisibleFor[U any](ability func() auth.Ability[U]) *Item {
 // loads the badges after it shows.
 func (i *Item) BadgeFunc[U any](badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Item {
 	i.bound.Users.Add[U]()
-	i.bound.Badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
+	i.bound.Badge = users.ReadOf(badge)
 
 	return i
 }
@@ -328,7 +328,7 @@ func (m *MenuItem) URL(url string) *MenuItem {
 // does.
 func (m *MenuItem) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *MenuItem {
 	m.bound.Users.Add[U]()
-	m.bound.URLFunc = func(ctx context.Context) (string, error) { return url(ctx, auth.User[U](ctx)) }
+	m.bound.URLFunc = users.ReadOf(url)
 
 	return m
 }

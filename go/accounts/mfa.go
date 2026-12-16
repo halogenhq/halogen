@@ -59,7 +59,10 @@ func (m *MultiFactorAuthentication) Required() *MultiFactorAuthentication {
 // RequiredFor requires a second factor of the users whom required names.
 func (m *MultiFactorAuthentication) RequiredFor[U any](required func(user *U) bool) *MultiFactorAuthentication {
 	m.users.Add[U]()
-	m.required = func(user auth.Authenticatable) bool { return required(users.As[U](user)) }
+	m.required = nil
+	if required != nil {
+		m.required = func(user auth.Authenticatable) bool { return required(users.As[U](user)) }
+	}
 
 	return m
 }
