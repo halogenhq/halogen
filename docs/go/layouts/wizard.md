@@ -134,7 +134,7 @@ The browser applies permitted state changes before opening the next step. As wit
 
 The hook runs when Precognition validates exactly the step's visible fields. For a step of a single field, validation on blur can also trigger it. Keep writes for the final submit.
 
-Use the hook on the create and edit form of a resource or a [relation manager](../resources/relation-managers.md). The boot check rejects it in an action's modal, a page's form and the items of a repeater or a builder.
+Use the hook on the create and edit form of a resource or a relation manager. The boot check rejects it in an action's modal, a page's form and the items of a repeater or a builder.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Step.AfterValidation).
 
