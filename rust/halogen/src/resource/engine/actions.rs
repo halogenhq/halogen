@@ -344,6 +344,7 @@ fn run_record<'a>(
         let before = edit.model.copy(record)?;
         let (result, files) = match run.delete_write() {
             Some(write) => {
+                Precognition::stop()?;
                 let deleting = Deleting::of(engine);
                 let mut hooks = engine.delete(edit.model.copy(record)?, Some(write))?;
                 delete(deleting, run.writer().written_by(), &mut *hooks).await?;

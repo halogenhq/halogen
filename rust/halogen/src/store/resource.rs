@@ -1531,6 +1531,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 input.insert(field.to_owned(), Value::Array(keys));
             }
             if let Some(using) = action.replaced_delete() {
+                crate::macro_support::stop_precognition()?;
                 delete_record::<R>(user, record, Some(using)).await?;
                 return DeleteAction::deleted::<R::User>(R::page_url(ResourcePage::Index)?, false).await;
             }

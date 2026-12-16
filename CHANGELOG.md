@@ -172,6 +172,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
