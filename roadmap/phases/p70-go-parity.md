@@ -219,7 +219,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **Cases written for the area** in `conformance/http/relation-managers/`: an attach under the owner's policy, and a related record outside the related resource's scope refused.
 - **Parity:** `actions/relation-manager-actions`.
 - **Left at G3's review.**
-  - A manager's own hooks are in (`RelationManager`'s `BeforeCreate` to `AfterDelete`), since the related resource's hooks don't run on its writes: the Forge's Posts manager keeps the posts' `uniqueSlug`. Its rules, mutations, locks, version checks, notifications and replaced writes, and a manager over a has-one relation, aren't built; `resources/relation-managers` names them, with Go Shop's suppliers for its attach samples.
+  - A manager's own hooks are in (`RelationManager`'s `BeforeCreate` to `AfterDelete`), since the related resource's hooks don't run on its writes: the Forge's Posts manager keeps the posts' `uniqueSlug`. Its rules, mutations, lock, toasts, replaced writes, has-one managers, join-row columns and `JoinRowForm`, and its table's `ModelLabel` and `PluralModelLabel` are in, and `resources/relation-managers` is written over Go Shop's suppliers. Picking from the related table waits for `pick_from_table`, which Rust holds as a frozen sample.
   - `AssertResourceSmoke` walks Delete alone among a resource's record actions; it walks each action once, as Rust's does.
   - Go Shop's order items manager under an order, which Rust Shop has.
   - `halogentest` has no call of a form action with its assertions on the state it returns, which `forms/form-actions`' test needs; the Forge's tests post to the route by hand.
