@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ::inertia::ssr::HttpGateway;
 use laravel::http::Request;
 use laravel::inertia::{self, Config, IntoProps, LiveListener, Props, RootPage, props};
 use laravel::view::Html;
@@ -53,7 +54,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 "asset_modules",
                 crate::plugin::head(&self.versioned_modules(), &renderer),
             )
-            .with_html("shell", Html::raw(shell(&page.page().component)))
+            // The markup that the server rendered stands where the shell would.
+            .with_html(
+                "shell",
+                Html::raw(if page.ssr() { "" } else { shell(&page.page().component) }),
+            )
             .with_html("preloads", links(r#"rel="modulepreload""#, &preloads))
             .with_html("prefetches", links(r#"rel="prefetch" as="script""#, &chunks.prefetches))
             .with_html("script", url("app.js"))
@@ -283,7 +288,12 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
     }
 
     fn configure(&self, config: Config) -> Config {
-        config.encrypt_history(self.0.auth.encrypt_history)
+        let config = config.encrypt_history(self.0.auth.encrypt_history);
+        // `INERTIA_SSR` is the application's, whose server may render its own pages alone.
+        if self.0.http.ssr || !laravel::config().inertia.ssr {
+            return config;
+        }
+        config.ssr(HttpGateway::new().enabled(false))
     }
 
     fn error_page(&self) -> Option<&str> {

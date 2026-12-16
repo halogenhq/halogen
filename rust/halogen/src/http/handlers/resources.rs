@@ -196,9 +196,7 @@ pub(super) async fn list<U: PanelUser>(
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
-    Ok(inertia::render(PageComponent::ResourcesIndex, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
 async fn guest_list<U: PanelUser>(
@@ -274,9 +272,7 @@ async fn guest_list<U: PanelUser>(
         footerWidgets => Vec::<schema::Widget>::new(),
         simple => resource.identity().is_simple(),
     };
-    Ok(inertia::render(PageComponent::ResourcesIndex, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
 // No form, action or relationship filter, whose options would be records.
@@ -632,7 +628,7 @@ async fn create_page<U: PanelUser>(
         heading => heading,
     };
     props.extend(cluster_navigation.into_iter().flatten());
-    Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
+    Ok(inertia::render(PageComponent::ResourcesCreate, props))
 }
 
 #[laravel::query]
@@ -760,9 +756,7 @@ async fn guest_record_page<U: PanelUser>(
         .with("relationManagers", Vec::<schema::props::RelationManagerTab>::new())
         .with("headerWidgets", Vec::<schema::Widget>::new())
         .with("footerWidgets", Vec::<schema::Widget>::new());
-    Ok(inertia::render(PageComponent::ResourcesView, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesView, props).into_response())
 }
 
 pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
@@ -1020,8 +1014,7 @@ async fn record_page<U: PanelUser>(
     Ok(inertia::render(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
-    )
-    .without_ssr())
+    ))
 }
 
 // Read once a request, however many of the page's props ask for it.

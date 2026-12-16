@@ -45,9 +45,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                     sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key).await?,
                 };
                 let props = record_page.show(&panel, &user, owner, version, frame).await?;
-                return Ok(inertia::render(PageComponent::PagesShow, props)
-                    .without_ssr()
-                    .into_response());
+                return Ok(inertia::render(PageComponent::PagesShow, props).into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
                 return relation_page(&panel, &user, &resource, &key, manager, &request).await;
@@ -199,9 +197,7 @@ async fn relation_page<U: PanelUser>(
     if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
         props = props.with("subNavigationBadges", badges);
     }
-    Ok(inertia::render(PageComponent::ResourcesRelated, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesRelated, props).into_response())
 }
 
 fn enter_record_page<U>(resource: &dyn Resource<U>, record: &crate::ErasedRecord<'_>) {

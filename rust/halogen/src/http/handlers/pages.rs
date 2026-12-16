@@ -136,7 +136,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
             }),
         );
     }
-    Ok(inertia::render(PageComponent::PagesShow, props).without_ssr())
+    Ok(inertia::render(PageComponent::PagesShow, props))
 }
 
 // A profile's save may have changed the email address, so the verification prompt sends a link if it shows next.

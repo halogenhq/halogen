@@ -81,6 +81,7 @@ match_bool = "warn"
 inherits = "dev"
 debug = false
 
-# laravel-rust's library is `laravel`, the name its code imports.
+# The names that the code imports these packages' libraries by.
 [workspace.metadata.cargo-machete.renamed]
+inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
