@@ -91,7 +91,7 @@ func (RestockAndActivate) Handle(ctx context.Context, p *models.Product, _ *mode
 
 // Fill starts from the units in Restock's modal.
 func (RestockAndActivate) Fill(_ *models.Product, _ *models.User, restock RestockInput) RestockAndActivateInput {
-	return RestockAndActivateInput{Quantity: restock.Quantity}
+	return RestockAndActivateInput(restock)
 }
 
 // RestockOrActivate is Restock, with Restock and activate beside its submit
