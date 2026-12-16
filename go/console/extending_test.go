@@ -212,11 +212,13 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 
 	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
 	root := "packages/halogen-soft-theme/"
-	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", `func (Theme) ID() string { return "soft-theme" }`, "func (Theme) Assets() fs.FS {")
-	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`)
+	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", "func New() *halogen.Theme {", `return halogen.NewTheme("soft-theme", 1, files)`)
+	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())")
 	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
 	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
 	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")
+	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
+	compiles(t, filepath.Join(base, root, "go"))
 
 	client.Command("make:halogen-theme Soft").AssertFailed().AssertErrorOutputContains("with --module")
 	client.Command("make:halogen-theme --module").AssertFailed().AssertErrorOutputContains("name it")
@@ -272,10 +274,6 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 // A renamed call of the model package may keep its text valid and stop compiling in the host.
 func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 	client, base := application(t)
-	module, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
 	write := func(path, source string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
@@ -285,10 +283,7 @@ func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The module's own requirements, which the build finds where the test's did.
-	write("go.mod", strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module app\n", 1)+
-		"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => "+module+"\n")
-	write("go.sum", read(t, module, "go.sum"))
+	requireHalogen(t, base, "app")
 	write("models/user.go", `package models
 
 import "strconv"
@@ -332,11 +327,35 @@ func UpdateTeam(*models.Team) auth.Ability[models.User] {
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful()
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 
+	compiles(t, base)
+}
+
+// requireHalogen writes the go.mod of the module name at dir, which requires what this module does, where the test's
+// build found it, and this module's source.
+func requireHalogen(t *testing.T, dir, name string) {
+	t.Helper()
+	module, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, source := range map[string]string{
+		"go.mod": strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module "+name+"\n", 1) +
+			"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => " + module + "\n",
+		"go.sum": read(t, module, "go.sum"),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func compiles(t *testing.T, dir string) {
+	t.Helper()
 	build := exec.Command("go", "build", "./...")
-	build.Dir = base
+	build.Dir = dir
 	build.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("the generated pages don't compile: %v\n%s", err, output)
+		t.Fatalf("the generated files don't compile: %v\n%s", err, output)
 	}
 }
 
