@@ -63,11 +63,6 @@
         {
             "field": "queuedRuns",
             "state": "value",
-            "value": []
-        },
-        {
-            "field": "queuedRuns",
-            "state": "value",
             "value": [
                 {
                     "id": "01JQ0000000000000000000000",
