@@ -41,9 +41,7 @@ func TestAWriteOutsideATransactionSettlesItsFilesByItsOutcome(t *testing.T) {
 			stored.Hold(ctx)
 		}
 
-		if err := stored.Settle(ctx, test.err); !errors.Is(err, test.err) {
-			t.Fatalf("%s: the write's outcome is %v", name, err)
-		}
+		stored.Settle(ctx, test.err)
 
 		for path, want := range map[string]bool{
 			"covers/" + name + ".png":     test.copied,

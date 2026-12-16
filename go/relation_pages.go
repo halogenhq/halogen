@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -656,7 +655,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 		return err
 	}
 
-	return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
@@ -828,7 +827,7 @@ func (mp *managed[U]) link(r *web.Request, action *bind.Action, key string) erro
 		return err
 	}
 
-	return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Action: action.Schema.Name, Actor: auth.ID(r)})
+	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: routeKey, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
 func (pg *resourcePages[U]) relationFieldOptions(r *web.Request) *web.Response {

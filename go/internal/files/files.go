@@ -364,18 +364,13 @@ func PendingBytes(ctx context.Context, files Storage, owner string) (int64, erro
 		if err != nil {
 			return 0, err
 		}
-		modified, err := disk.LastModified(ctx, path)
+		file, err := disk.Stat(ctx, path)
 		if err != nil {
 			return 0, err
 		}
-		if modified.Before(cutoff) {
-			continue
+		if !file.LastModified.Before(cutoff) {
+			total += file.Size
 		}
-		size, err := disk.Size(ctx, path)
-		if err != nil {
-			return 0, err
-		}
-		total += size
 	}
 
 	return total, nil

@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/event"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
@@ -210,7 +209,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = uploads.Settle(req, err) }()
+	defer func() { uploads.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -235,7 +234,9 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if record == nil {
 		return nil, fmt.Errorf("halogen: the %s resource's store created no record", r.labels.Slug)
 	}
+	// The store holds the files, whatever a hook says from here on.
 	uploads.Hold(req)
+	uploads.Settle(req, nil)
 	if r.afterCreate != nil {
 		if err := r.afterCreate(req, record); err != nil {
 			return nil, err
@@ -250,7 +251,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 		return nil, err
 	}
 
-	return record, event.Dispatch(req, RecordCreated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return record, dispatchWrite(req, RecordCreated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
 // A store without versions is compared by a hash of the record as the edit page shows it.
@@ -281,7 +282,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = uploads.Settle(req, err) }()
+	defer func() { uploads.Settle(req, err) }()
 	data, values := r.formData(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
@@ -314,7 +315,9 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if saved.Stale {
 		return r.storedConflict(req, saved.Record)
 	}
+	// The store holds the files, whatever a hook says from here on.
 	uploads.Hold(req)
+	uploads.Settle(req, nil)
 	*stored = *saved.Record
 	if r.afterSave != nil {
 		if err := r.afterSave(req, stored); err != nil {
@@ -326,7 +329,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 		return err
 	}
 
-	return event.Dispatch(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return dispatchWrite(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
 func (r *Resource[M, U]) checkStoredVersion(ctx context.Context, stored *M, sent string) error {

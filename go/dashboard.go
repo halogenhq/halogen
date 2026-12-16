@@ -653,7 +653,8 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	// The action may write the stored files before it fails.
 	stored.Hold(r)
 	result, err := action.Handle(r, nil, input)
-	if err = stored.Settle(r, err); err != nil {
+	stored.Settle(r, err)
+	if err != nil {
 		return pg.actionFailed(r, err)
 	}
 

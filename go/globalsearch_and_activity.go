@@ -11,7 +11,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
-	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -419,9 +418,9 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 		key = fmt.Sprint(s.id)
 	}
 	if batch != "" {
-		return event.Dispatch(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, Batch: batch})
+		return dispatchWrite(ctx, BulkActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes, Batch: batch})
 	}
-	return event.Dispatch(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
 }
 
 func (pg *resourcePages[U]) deleteWithEvent(ctx context.Context, writes anyResource, record any, name, batch string) error {
@@ -437,5 +436,5 @@ func (r *Resource[M, U]) dispatchDeleted(ctx context.Context, record *M, key any
 	if err != nil {
 		return err
 	}
-	return event.Dispatch(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
+	return dispatchWrite(ctx, RecordDeleted{Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx), Changes: changes})
 }

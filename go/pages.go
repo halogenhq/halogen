@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
@@ -814,7 +815,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 		return write(r)
 	}
 
-	return upload.InWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+	return db.Transaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
 // The list, the create and the record pages share the schema, which the browser keeps until its key changes.
