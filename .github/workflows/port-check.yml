@@ -45,7 +45,7 @@ jobs:
           cache: lint
           save: 'false'
       - run: cargo fmt --all --check
-      - run: cargo clippy -p halogen-schema -p halogen -p halogen-demo --all-targets --locked --jobs 2 --keep-going -- -D warnings
+      - run: cargo clippy --workspace --all-targets --locked --jobs 2 --keep-going -- -D warnings
 
   rust-test:
     needs: frontend
@@ -130,12 +130,50 @@ jobs:
         env:
           DATABASE_URL: 'sqlite::memory:'
 
-  # T75.10 alone, on main.
-  packages-rust:
+  # The tests of the prune's lock, the double click and the retry, on the commits that come before what they test. They fail.
+  before-go:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: go/examples/demo
+    env:
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ce47c0590bd344aa2761a5036fed0bfa30273967
+      - uses: ./.github/actions/setup-go
+      - run: go test ./tests/audience ./tests/staff -run 'SecondClickOnExport|PruneLeavesTheEntries'
+      - if: ${{ !cancelled() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: fd1647bbb29ee73a71115f85ef1ee4bb5bc12ce2
+      - if: ${{ !cancelled() }}
+        run: go test ./tests/audience -run 'AnImportThatStopped'
+
+  before-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+      RUST_MIN_STACK: '16777216'
     defaults:
       run:
         working-directory: rust
@@ -143,39 +181,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: e1789c6db4ca2da480c26f6f566aac093977936c
+          ref: ce47c0590bd344aa2761a5036fed0bfa30273967
       - uses: ./.github/actions/setup-rust
         with:
-          cache: lint
+          cache: tests
           save: 'false'
-      - run: cargo clippy --workspace --all-targets --locked --jobs 2 --keep-going -- -D warnings
-
-  packages-go:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: go
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: e1789c6db4ca2da480c26f6f566aac093977936c
-      - uses: ./.github/actions/setup-go
-      - run: go tool -modfile=tools/go.mod golangci-lint run ./...
+      - run: cargo test -p halogen-demo --test audience --profile ci --locked -- a_second_click_on_export
       - if: ${{ !cancelled() }}
-        run: go test ./...
-      - if: ${{ !cancelled() }}
-        run: go test -tags halogen_dev_mcp ./console
-      - if: ${{ !cancelled() }}
-        run: go test ./...
-        working-directory: go/examples/demo
-        env:
-          DATABASE_URL: 'sqlite::memory:'
-      - if: ${{ !cancelled() }}
-        run: go test ./...
-        working-directory: go/examples/shop
-        env:
-          DATABASE_URL: 'sqlite::memory:'
+        run: cargo test -p halogen-demo --test activity --profile ci --locked -- halogen_prune_leaves
