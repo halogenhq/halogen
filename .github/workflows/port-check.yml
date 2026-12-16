@@ -1,0 +1,58 @@
+name: port-check
+
+# The lane's tests before a hand-over. The hand-over's commit deletes this file.
+on:
+  push:
+    branches: [phase/p74-rust-engine]
+
+permissions: {}
+
+concurrency:
+  group: port-check
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+      # U31: one test thread, since a parallel test can reclaim a SQLite file before the previous one rolls back.
+      - if: ${{ !cancelled() }}
+        run: >-
+          cargo nextest run -p halogen-demo --no-default-features --features sqlite --test posts --cargo-profile ci
+          --locked --no-fail-fast --test-threads 1
+        env:
+          DATABASE_URL: sqlite:///tmp/halogen.sqlite?mode=rwc
