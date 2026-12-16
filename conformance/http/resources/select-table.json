@@ -24,7 +24,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/comments/fields/post_id/table",
-                "query": { "search": "\"Rust 1.92 in practice\"" },
+                "query": { "search": "React practice" },
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -45,9 +45,9 @@
                         },
                         "$etc": true
                     },
-                    "records": { "data": [{ "id": 1, "title": "Rust 1.92 in practice", "$etc": true }], "total": 1, "$etc": true },
-                    "options": [{ "value": "1", "label": "Rust 1.92 in practice" }],
-                    "query": { "search": "\"Rust 1.92 in practice\"", "$etc": true },
+                    "records": { "data": [{ "id": 3, "title": "React 19 in practice", "$etc": true }], "total": 1, "$etc": true },
+                    "options": [{ "value": "3", "label": "React 19 in practice" }],
+                    "query": { "search": "React practice", "$etc": true },
                     "$etc": true
                 }
             }
@@ -56,7 +56,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/comments/fields/post_id/table",
-                "query": { "search": "\"RISC-V boards worth buying this year\"" },
+                "query": { "search": "mechanical" },
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 200, "json": { "records": { "data": [], "total": 0, "$etc": true }, "options": [], "$etc": true } }

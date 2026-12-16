@@ -99,12 +99,12 @@ test("a comment's post chosen from the posts' table fills the field", async ({ p
     await page.getByLabel('Author name', { exact: true }).fill('Ada');
     await page.getByRole('button', { name: 'Choose Post from a table', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Choose Post from a table' });
-    await dialog.getByRole('textbox', { name: 'Search', exact: true }).fill('"React 19 in practice"');
+    await dialog.getByRole('textbox', { name: 'Search', exact: true }).fill('React practice');
     const rows = records(dialog.getByRole('table'));
     await expect(rows, 'the search runs in the dialog').toHaveCount(1);
     await expect(rows.first()).toContainText('React 19 in practice');
     expect(await nestedForms(page), 'the dialog sits outside the page form').toBe(0);
-    await rows.first().getByRole('checkbox').check();
+    await rows.first().getByRole('checkbox', { name: 'Select row' }).check();
     await dialog.getByRole('button', { name: 'Choose', exact: true }).click();
 
     await expect(dialog, 'the choice closes the dialog').toHaveCount(0);
