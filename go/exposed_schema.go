@@ -58,7 +58,7 @@ func (r *resource) writesOf(access bind.Access, exposure bind.Exposure, operatio
 			continue
 		}
 		required := creates && slices.Contains(input.RequiredOn, operation)
-		if exposure.Excludes(column) || input.Upload != nil || !creates && access.IsLocked(column) {
+		if exposure.KeptOut.Holds(column) || input.Upload != nil || !creates && access.IsLocked(column) {
 			if required {
 				requires = append(requires, column)
 			}

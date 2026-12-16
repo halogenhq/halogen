@@ -84,6 +84,12 @@ impl TableSpec {
             .any(|&(name, foreign_key)| name == relation && self.is_withheld(foreign_key))
     }
 
+    // Whether the table withholds `column`, a column of the model's, or of the record that `relation` relates, which
+    // leaves with a foreign key that `withholding` keeps out.
+    pub(crate) fn withholds_searched(&self, column: &str, relation: Option<&str>) -> bool {
+        self.is_withheld(column) || relation.is_some_and(|relation| self.withheld_relations.contains(&relation))
+    }
+
     pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn FilterSpec>> {
         self.filters.iter().filter(|filter| {
             let Some(column) = filter.filter().column() else {

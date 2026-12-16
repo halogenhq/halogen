@@ -70,6 +70,9 @@ type queuedRun struct {
 	Version      string         `json:"version,omitzero"`
 	Input        jsontext.Value `json:"input,omitzero"`
 	Chunk        int            `json:"chunk"`
+	// WithoutTitles keeps the records' titles from the program that started
+	// the run, whose access keeps fields out.
+	WithoutTitles bool `json:"withoutTitles,omitzero"`
 }
 
 func (run *queuedRun) chunks() int {
@@ -160,6 +163,8 @@ func (pg *resourcePages) enqueue(r *web.Request, action *bind.Action, kind queue
 		Versions:     versions,
 		Input:        input,
 		Chunk:        chunkOf(action, len(keys)),
+
+		WithoutTitles: pg.resource.keptOut(r) != nil,
 	}
 	if kind == queuedRecord {
 		run.Version = r.URL.Query().Get("version")
@@ -482,6 +487,9 @@ func (run *queuedRun) finish(ctx context.Context, batch string, cancelled bool, 
 	notification, records, err := p.finishRun(req, run, cancelled)
 	if err != nil {
 		return err
+	}
+	if run.WithoutTitles {
+		untitle(records)
 	}
 	if err := cache.Put(req, endedRunKey(run.ID), records, queuedRunLifetime); err != nil {
 		return err

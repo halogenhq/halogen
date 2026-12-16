@@ -133,6 +133,8 @@ pub struct TableSpec {
     pub(super) relation_keys: Vec<RelationKey>,
     // Of the model's `#[belongs_to]` relations, each with its foreign key.
     pub(crate) foreign_keys: Vec<(&'static str, &'static str)>,
+    // The relations whose foreign key `withholding` keeps out.
+    pub(super) withheld_relations: Vec<&'static str>,
     pub(super) searched_columns: Vec<&'static str>,
     pub(super) full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
@@ -199,6 +201,7 @@ impl Default for TableSpec {
             visibility_checked: false,
             relation_keys: Vec::new(),
             foreign_keys: Vec::new(),
+            withheld_relations: Vec::new(),
             searched_columns: Vec::new(),
             full_text_index: Vec::new(),
             split_search_terms: true,
@@ -268,6 +271,7 @@ impl Clone for TableSpec {
             visibility_checked: self.visibility_checked,
             relation_keys: self.relation_keys.clone(),
             foreign_keys: self.foreign_keys.clone(),
+            withheld_relations: self.withheld_relations.clone(),
             searched_columns: self.searched_columns.clone(),
             full_text_index: self.full_text_index.clone(),
             split_search_terms: self.split_search_terms,

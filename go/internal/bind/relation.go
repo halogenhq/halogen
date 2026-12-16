@@ -3,6 +3,7 @@ package bind
 import (
 	"cmp"
 	"fmt"
+	"iter"
 	"reflect"
 	"slices"
 	"strings"
@@ -205,22 +206,34 @@ func fieldName(column string) string {
 // belongs-to relationship, in the order of its fields.
 func BelongsToKeys(t reflect.Type) []string {
 	var keys []string
-	for _, field := range reflect.VisibleFields(t) {
-		tag, ok := field.Tag.Lookup("model")
-		kind, options, _ := strings.Cut(tag, ",")
-		if !ok || !field.IsExported() || kind != "belongs_to" {
-			continue
-		}
-		key := db.ColumnName(field.Name) + "_id"
-		for option := range strings.SplitSeq(options, ",") {
-			if name, value, _ := strings.Cut(option, "="); name == "foreign_key" {
-				key = value
-			}
-		}
+	for _, key := range belongsTo(t) {
 		keys = append(keys, key)
 	}
 
 	return keys
+}
+
+// The belongs-to relationships of the model t by name, each with its foreign key, in the order of its fields.
+func belongsTo(t reflect.Type) iter.Seq2[string, string] {
+	return func(yield func(relation, foreignKey string) bool) {
+		for _, field := range reflect.VisibleFields(t) {
+			tag, ok := field.Tag.Lookup("model")
+			kind, options, _ := strings.Cut(tag, ",")
+			if !ok || !field.IsExported() || kind != "belongs_to" {
+				continue
+			}
+			relation := db.ColumnName(field.Name)
+			key := relation + "_id"
+			for option := range strings.SplitSeq(options, ",") {
+				if name, value, _ := strings.Cut(option, "="); name == "foreign_key" {
+					key = value
+				}
+			}
+			if !yield(relation, key) {
+				return
+			}
+		}
+	}
 }
 
 // KeyColumn returns the column of the key of the model t.

@@ -174,6 +174,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The model's `#[belongs_to]` relations, by name, each with its foreign key's column, which says
+    /// whom the relation relates.
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
     /// The table's columns that link their related record, by name, with their related models'
     /// `TypeId`s, through whose resources the list links them.
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {

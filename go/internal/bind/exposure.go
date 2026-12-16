@@ -80,9 +80,8 @@ type Exposure struct {
 	// RelationManagers are the relation managers that the interface serves, by
 	// their relation's name.
 	RelationManagers []string
-	// ExcludedFields are the columns that the interface neither shows nor
-	// writes.
-	ExcludedFields []string
+	// KeptOut is what the interface neither shows nor writes, or nil.
+	KeptOut *KeptOut
 	// Represent answers for a record with the host's own value in place of
 	// the pages' projection, and Representation is that value's type.
 	Represent      func(record any) any
@@ -104,12 +103,44 @@ func (e Exposure) HasActions() bool {
 	return len(e.Actions)+len(e.BulkActions) > 0
 }
 
-// Excludes reports whether the interface leaves column out, or the column
-// that a dotted name such as author.name starts with.
-func (e Exposure) Excludes(column string) bool {
-	first, _, _ := strings.Cut(column, ".")
+// KeptOut is what an interface keeps from its clients: the columns and the
+// relationships that an access's WithoutFields names, and the belongs-to
+// relationships whose foreign key is one of them, since the related record
+// tells whom the key names. A nil KeptOut keeps nothing out.
+type KeptOut struct {
+	// Fields are the names that WithoutFields gave.
+	Fields []string
+	// The relationships whose records, columns and aggregates stay out.
+	relations []string
+}
 
-	return slices.Contains(e.ExcludedFields, column) || slices.Contains(e.ExcludedFields, first)
+// Holds reports whether k keeps name out: a column, the column that a dotted
+// name such as author.name starts with, or what shows a relationship, such as
+// author__name or comments_count.
+func (k *KeptOut) Holds(name string) bool {
+	if k == nil {
+		return false
+	}
+	first, _, _ := strings.Cut(name, ".")
+
+	return slices.Contains(k.Fields, name) || slices.Contains(k.Fields, first) ||
+		slices.ContainsFunc(k.relations, func(relation string) bool { return ShowsRelation(name, relation) })
+}
+
+// ShowsRelation reports whether name is the one under which a record holds
+// relation's records, as author does, one of their columns, as author__name
+// does, or an aggregate of them, as comments_count and comments_sum_votes do.
+func ShowsRelation(name, relation string) bool {
+	value, ok := strings.CutPrefix(name, relation)
+	if !ok {
+		return false
+	}
+	switch value {
+	case "", "_count", "_exists":
+		return true
+	}
+
+	return slices.ContainsFunc([]string{".", "__", "_sum_", "_avg_", "_min_", "_max_"}, func(start string) bool { return strings.HasPrefix(value, start) })
 }
 
 // OperationKind is what a program asks to do with a resource.
@@ -221,25 +252,34 @@ func AddActionRef(refs []ActionRef, ref ActionRef) []ActionRef {
 	return append(refs, ref)
 }
 
-// Columns returns the names of the probe's columns and relationships that
-// fields point to, as a form and a record name them.
-func (p *Probe) Columns(fields []any) ([]string, error) {
-	var columns []string
+// KeptOut returns what keeping the columns and the relationships that fields
+// point to out of an interface leaves out, or nil for no field.
+func (p *Probe) KeptOut(fields []any) (*KeptOut, error) {
+	if len(fields) == 0 {
+		return nil, nil
+	}
+	kept := &KeptOut{}
 	for _, field := range fields {
-		column := ""
+		name := ""
 		if relation, err := p.Relation(field); err == nil {
-			column = relation.Name
+			name = relation.Name
+			kept.relations = append(kept.relations, name)
 		} else {
 			resolved, err := p.Resolve(field)
 			if err != nil {
 				return nil, err
 			}
-			column = resolved.Column
+			name = resolved.Column
 		}
-		if !slices.Contains(columns, column) {
-			columns = append(columns, column)
+		if !slices.Contains(kept.Fields, name) {
+			kept.Fields = append(kept.Fields, name)
+		}
+	}
+	for relation, foreignKey := range belongsTo(p.Type()) {
+		if slices.Contains(kept.Fields, foreignKey) && !slices.Contains(kept.relations, relation) {
+			kept.relations = append(kept.relations, relation)
 		}
 	}
 
-	return columns, nil
+	return kept, nil
 }
