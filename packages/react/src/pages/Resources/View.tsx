@@ -37,6 +37,7 @@ export default function View({
     record,
     optionLabels,
     fileUrls,
+    downloadUrls,
     entryUrls,
     lazyEntries,
     relationManagers,
@@ -55,6 +56,7 @@ export default function View({
             record={record}
             optionLabels={optionLabels ?? undefined}
             fileUrls={fileUrls ?? undefined}
+            downloadUrls={downloadUrls ?? undefined}
             entryUrls={entryUrls}
             lazyEntries={lazyEntries ?? undefined}
         />

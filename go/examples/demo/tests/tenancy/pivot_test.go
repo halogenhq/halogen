@@ -10,7 +10,9 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -33,12 +35,23 @@ func anyoneOf(*models.User) auth.Ability[models.User] {
 	return anyone()
 }
 
-// Its roster is owned through the staff's titles.
+// Its roster is owned through the staff's titles, and a host's own service
+// hires a writer and puts them on the title's staff itself.
 func rosterDesk() *halogen.Panel[models.User] {
 	roster := halogen.NewResource[models.User, models.User]().
 		Slug("roster").
 		TenantOwnershipRelationship(func(u *models.User) *[]models.Publication { return &u.Publications }).
-		WithoutCreatePage().
+		CreateRecordFunc(func(ctx context.Context, u *models.User) (*models.User, error) {
+			u.Email, u.Password, u.Role = "hired@forge.example.test", "unused", models.RoleAuthor
+			if err := model.Create(ctx, u); err != nil {
+				return nil, err
+			}
+			forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return u, model.Attach(ctx, &forge, u)
+		}).
 		Policy(halogen.Policy[models.User, models.User]{ViewAny: anyone, Create: anyone, Update: anyoneOf, Delete: anyoneOf}).
 		Form(func(u *models.User) *form.Form {
 			return form.New(form.NewTextInput(&u.Name).Required().MaxLength(255).Unique())
@@ -71,4 +84,21 @@ func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 	admin.PatchJSON(rename(second), map[string]any{"name": "Mai Tran"}).
 		AssertUnprocessable().
 		AssertInvalid("name")
+}
+
+func TestAWriterWhomAServicePutsOnTheTitleIsOnItOnce(t *testing.T) {
+	client := tests.New(t, withPanel(rosterDesk()))
+	ctx := client.Context()
+	admin := tests.As(t, client, models.RoleAdmin)
+
+	admin.WithoutRedirects().PostJSON("/press/forge/roster", map[string]any{"name": "Mai Tran"}).AssertFound()
+
+	halogentest.AssertNotified(t, admin.Get("/press/forge/roster").AssertOK(), schema.StatusSuccess, "User created")
+	writer, err := model.Query[models.User]().WhereEq("name", "Mai Tran").With("publications").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(writer.Publications) != 1 || writer.Publications[0].Slug != "forge" {
+		t.Errorf("the writer is on the titles %v", writer.Publications)
+	}
 }

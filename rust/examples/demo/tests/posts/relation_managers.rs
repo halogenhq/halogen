@@ -9,11 +9,15 @@ use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
 use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, assert_write_event};
-use laravel::event;
+use laravel::config::database::{ConnectionConfig, Source};
+use laravel::db::{self, Connection, DatabaseManager, Driver};
 use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use laravel::{event, task};
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use crate::support::{draft, forge, staff};
 
@@ -131,6 +135,89 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .await
         .assert_redirect();
     assert_eq!(linked(&post).await?, ["Laravel", "React"]);
+    Ok(())
+}
+
+fn seeded() -> Application {
+    app::testing::seeded().create()
+}
+
+/// A connection to the test's database whose transactions commit, as another request's do, where the test's own
+/// ends in a rollback. SQLite's is in memory, on one connection.
+async fn another_connection(app: &Application) -> laravel::Result<Option<Connection>> {
+    let connection = db::default_connection()?;
+    let name = match connection.driver() {
+        Driver::Sqlite => return Ok(None),
+        Driver::Postgres => "SELECT current_database()::text",
+        _ => "SELECT DATABASE()",
+    };
+    let name: String = connection.query(name).scalar().await?.expect("the test's database");
+    let Source::Url(url) = &connection.configuration().source else {
+        panic!("DATABASE_URL names the test's server");
+    };
+    let (server, _) = url.rsplit_once('/').expect("DATABASE_URL names a database");
+    let manager = app.resolve::<DatabaseManager>().await;
+    Ok(Some(
+        manager.connect(ConnectionConfig::new(format!("{server}/{name}")))?,
+    ))
+}
+
+#[laravel::test(app = seeded)]
+async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) -> laravel::Result<()> {
+    let Some(other) = another_connection(&app).await? else {
+        return Ok(());
+    };
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = Post::find_or_fail(5).await?;
+    let rust = Tag::query()
+        .filter(Tag::publication_id.eq(forge.id))
+        .filter(Tag::name.eq("Rust"))
+        .first_or_fail()
+        .await?;
+    assert!(
+        !linked(&post).await?.contains(&rust.name),
+        "the seed links the tag already"
+    );
+
+    // The other editor's attach has linked the tag and not committed yet when this one finds it unlinked.
+    let (post_id, tag_id, links) = (post.id, rust.id, Notify::new());
+    let theirs = other.transaction(async |tx| {
+        db::query!(
+            tx,
+            "INSERT INTO post_tag (post_id, tag_id) VALUES ({post_id}, {tag_id})"
+        )
+        .insert()
+        .await?;
+        links.notify_one();
+        task::sleep(2.seconds()).await;
+        Ok(())
+    });
+    let tags = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let mine = async {
+        links.notified().await;
+        tags.link::<AttachAction>([rust.id])
+            .acting_as_past_challenge(&editor)
+            .await
+    };
+    let (theirs, mine) = task::join!(theirs, mine);
+
+    // The link is committed, so it goes once the test's connection lets go of it.
+    app.resolve::<DatabaseManager>()
+        .await
+        .disconnect(db::default_connection()?.name());
+    db::query!(
+        other,
+        "DELETE FROM post_tag WHERE post_id = {post_id} AND tag_id = {tag_id}"
+    )
+    .delete()
+    .await?;
+    theirs?;
+    mine.assert_unprocessable()
+        .assert_invalid_messages(&[("records", "The selected record is invalid.")]);
     Ok(())
 }
 

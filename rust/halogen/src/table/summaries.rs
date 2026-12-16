@@ -160,7 +160,7 @@ summarizer!(
 );
 summarizer!(
     /// The average of a numeric column's values that aren't empty: a float, but a `Decimal`
-    /// column's is divided exactly and rounded half-even to the column's scale.
+    /// column's is divided exactly and rounded to the column's scale, a tie away from zero.
     Average
 );
 summarizer!(

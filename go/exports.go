@@ -383,14 +383,17 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 		return expired
 	}
 	at := r.originAt(req, p)
-	disk := r.exportFiles(p).Use(req)
-	file, err := disk.ReadStream(req, at.directory()+"/"+name)
+	disk, path := r.exportFiles(p).Use(req), at.directory()+"/"+name
+	exists, err := disk.Exists(req, path)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if !exists {
 		return web.Abort(http.StatusNotFound)
 	}
 	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req), File: name})
 
-	return web.Attachment(at.fileName(r.labels.Slug)+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+	return web.DiskDownload(disk, path, at.fileName(r.labels.Slug)+"."+extension).WithHeader("Content-Type", r.export.Formats[format].ContentType())
 }
 
 // ExportsRetention keeps the files of queued exports and imports, the

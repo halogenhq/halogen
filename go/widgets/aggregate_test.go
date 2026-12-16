@@ -2,6 +2,8 @@ package widgets
 
 import (
 	"context"
+	"encoding/json/v2"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,26 +14,31 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func TestADecimalAverageRoundsHalfToEven(t *testing.T) {
-	for _, test := range []struct {
-		sum   string
-		count int64
-		want  string
-	}{
-		{"5", 2, "2"},
-		{"7", 2, "4"},
-		{"-5", 2, "-2"},
-		{"-7", 2, "-4"},
-		{"0.05", 2, "0.02"},
-		{"0.15", 2, "0.08"},
-		{"10.00", 3, "3.33"},
-		{"-0.01", 3, "0.00"},
-		{"123456789012345678901234.56", 2, "61728394506172839450617.28"},
-	} {
-		sum := numeric.MustParse(test.sum)
-		got := decimalAverage(&sum, test.count)
-		if got == nil || got.String() != test.want {
-			t.Errorf("%s over %d averages %v, not %s", test.sum, test.count, got, test.want)
+// TestADecimalAverageRoundsATieAwayFromZero runs every case of
+// conformance/vectors/averages.json, which every language passes.
+func TestADecimalAverageRoundsATieAwayFromZero(t *testing.T) {
+	file, err := os.ReadFile("../../conformance/vectors/averages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Sum     string `json:"sum"`
+			Count   int64  `json:"count"`
+			Average string `json:"average"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("averages.json has no cases")
+	}
+	for _, c := range vectors.Cases {
+		sum := numeric.MustParse(c.Sum)
+		got := decimalAverage(&sum, c.Count)
+		if got == nil || got.String() != c.Average {
+			t.Errorf("%s over %d averages %v, not %s", c.Sum, c.Count, got, c.Average)
 		}
 	}
 	if got := decimalAverage(nil, 0); got != nil {

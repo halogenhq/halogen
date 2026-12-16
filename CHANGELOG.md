@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:install --agents` prints the command that starts that server, and Go's installer has the flag, which writes the agent skill.
 - `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
 - `{ "$contains": [..] }` in an HTTP case's expected values matches a list that holds an item for each of its own.
+- `downloadUrls`, beside `fileUrls` on the pages, the record view and the option forms, holds signed links that download the files of a `downloadable` field under their original names. The React renderer's download links follow them.
 
 ### Changed
 
@@ -130,6 +131,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: starting or stopping an impersonation dispatches no `auth.LoggedIn`, since nobody logged in.
 - A request for a reset link that the panel refuses dispatches no `PasswordResetLinkSent`.
 - **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
+- **Breaking:** a decimal average rounds a tie away from zero, as Laravel and the databases do: orders of `10.00` and `10.25` average `10.13`, where they averaged `10.12`.
+- A create or save with file fields runs in a transaction whatever the panel sets. Its files end as the transaction does: a rollback deletes the copies, and a commit whose answer is lost keeps every file.
+- **Breaking:** a write's listener that fails once the record is saved is reported, and the write answers as saved, with its files.
+- **Breaking:** Rust's `StoredFiles::settle` takes what the write answered, in place of `commit` and `discard`.
+- A streamed export sorts its records in one query and reads each page by its keys.
+- A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
+- Rust: a user's connected applications are read in one query.
+- Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
 
 ### Fixed
 
@@ -161,6 +170,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: the HTTP API and the MCP server tell a server's failure as Laravel does, with its message under `APP_DEBUG` or when it was raised for the user. In production the API gives no `detail` and the MCP server `Server Error`, where it said `The tool failed.`
 - Go: a queued run keeps `Not Found` for a record that a query didn't find, also under `APP_DEBUG`, since others read the outcome later.
 - `halogen:doctor` writes an error of the database or a disk to the application's log, where its report printed the error's text.
+- An attach that loses a race to another of the same record answers `422`, as for a record that is attached already, where it failed with the database's error.
+- A replaced create of a record owned through a join table, whose `create_record` or `CreateRecordFunc` attaches the tenant itself, saves with one link.
+- A queued export's file and an import's failures download through their disk, which answers a `Range` request.
 
 ## [0.4.0] - 2026-12-16
 

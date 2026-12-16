@@ -217,9 +217,9 @@ pub(crate) mod files {
     use crate::panel::AnyPanel;
     use crate::tenancy::Segments;
     use crate::{PanelId, PanelUser};
-    use laravel::http::Download;
     use laravel::inertia::{self, Props};
     use laravel::prelude::*;
+    use laravel::storage::FileResponse;
     use laravel::str::Ulid;
 
     use crate::events::{ExportDownloaded, dispatch_security};
@@ -290,7 +290,7 @@ pub(crate) mod files {
             file: Some(file),
         })
         .await;
-        // A file of a format that the export no longer offers takes the media type of its name.
+        // A file of a format that the export no longer offers takes the media type that its disk gives it.
         let content_type = resource
             .exports()
             .and_then(|exports| exports.export_content_type(&extension));
@@ -329,12 +329,12 @@ pub(crate) mod files {
         )
     }
 
-    pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
+    pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<FileResponse> {
         let disk = disk(files)?;
         if !disk.exists(path).await? {
             return Err(laravel::abort(404));
         }
-        Ok(Download::try_stream(name, disk.read_stream(path).await?.stream))
+        Ok(disk.download(path)?.name(name))
     }
 
     fn is_expired(path: &str, retention: i64) -> bool {

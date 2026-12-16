@@ -90,6 +90,32 @@ func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "tags", 1)
 }
 
+func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
+	c := tests.New(t)
+	for range 130 {
+		if err := admin.Activity.Record(c.Context(), activitylog.Entry{Panel: "/admin", Event: "indexed"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chief := tests.As(t, c, models.RoleAdmin)
+
+	var ids []string
+	for number, size := range map[string]int{"1": 100, "2": 30} {
+		page := chief.Get("/admin/forge/activity?per_page=100&page=" + number).AssertOK()
+		rows := page.Prop[[]map[string]any]("records.data")
+		if len(rows) != size {
+			t.Fatalf("page %s has %d entries, not %d", number, len(rows), size)
+		}
+		for _, row := range rows {
+			ids = append(ids, row["id"].(string))
+		}
+	}
+	slices.Sort(ids)
+	if distinct := len(slices.Compact(ids)); distinct != 130 {
+		t.Errorf("the pages list %d of the 130 entries", distinct)
+	}
+}
+
 func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()

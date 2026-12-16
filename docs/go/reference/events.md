@@ -31,7 +31,7 @@ Pass the following `listeners.All` to `laravel.Options.Listeners`. When a save t
 
 ::include[../../../go/examples/shop/docs/reference/events/listeners/products.go#reference/events/1]{meta='title="listeners/products.go"'}
 
-`laravel.ListenAtDispatch` runs the function during dispatch. Use `laravel.Listen` for work that should wait for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). In a tenant request, read the store key from the context with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
+`laravel.ListenAtDispatch` runs the function during dispatch. Use `laravel.Listen` for work that should wait for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). A listener's error once the record is saved is reported, and the write answers as saved. In a tenant request, read the store key from the context with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
 
 ## Security events
 

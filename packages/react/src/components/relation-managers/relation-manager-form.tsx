@@ -54,6 +54,7 @@ type Props = {
     optionLabels?: OptionLabels;
     // A simple resource's form uploads files.
     fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
     // The table's, which a save reloads alone.
     only: string[];
     // Create or a row's Edit or View, whose slide-over and width the modal takes.
@@ -145,6 +146,7 @@ export function RecordModal({ resource, modal, action, only }: RecordModalProps)
             record={modal.record ?? undefined}
             optionLabels={modal.optionLabels}
             fileUrls={modal.fileUrls}
+            downloadUrls={modal.downloadUrls}
             lockedForm={modal.lockedForm ?? undefined}
             only={only}
             action={action}
@@ -177,6 +179,7 @@ function ManagerForm({
     record,
     optionLabels,
     fileUrls,
+    downloadUrls,
     only,
     readOnly,
     lockedForm,
@@ -268,6 +271,7 @@ function ManagerForm({
                         fileUrls && {
                             target: { resource: resource.slug, record: record && recordKey(resource, record) },
                             urls: fileUrls,
+                            downloadUrls,
                         }
                     }
                 />

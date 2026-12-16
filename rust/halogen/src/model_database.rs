@@ -1,9 +1,7 @@
-use laravel::db::{self, AssertSqlSafe, Condition, Connection, Driver, Expr, Value, Values, col, raw};
+use laravel::db::{self, AfterCommitError, AssertSqlSafe, Condition, Connection, Driver, Expr, Value, col, raw};
 use laravel::model::Model;
 
-use crate::form::StoredFiles;
-use crate::macro_support::{boxed, pinned};
-use crate::model_column::table_rows;
+use crate::macro_support::pinned;
 use crate::table::SearchMode;
 use crate::table::search::{contains_pattern, quote_identifier};
 
@@ -84,12 +82,6 @@ pub fn text_matches<M: Model>(column: &str, term: &str, folded: bool, mode: Sear
 
 /// Runs `write` in a transaction on `M`'s connection when `enabled`, so that the queries of the
 /// model's hooks and of the resource's hooks join it, and an error rolls all of them back.
-///
-/// SQLite drops `FOR UPDATE`, which the version check and the actions' checks lock their record
-/// with, and a transaction that has read can't write once another has written since: SQLite
-/// refuses it as busy. On SQLite, the transaction first takes the write lock with a write that
-/// changes no row, waiting for the other writers, as `BEGIN IMMEDIATE` would (U24), so that a
-/// check and its write see the same row.
 pub async fn transaction<M: Model, T>(
     enabled: bool,
     write: impl AsyncFnOnce() -> laravel::Result<T>,
@@ -98,28 +90,31 @@ pub async fn transaction<M: Model, T>(
     if !enabled {
         return write.await;
     }
-    let connection = connection::<M>()?;
-    let sqlite = connection.driver() == Driver::Sqlite;
-    connection
-        .transaction(async move |_| {
-            if sqlite {
-                let key = M::META.key.name();
-                let none = table_rows::<M>().filter(raw!("1 = 0"));
-                boxed(|| none.update(Values::new().set(key, col(key)))).await?;
-            }
-            write.await
-        })
-        .await
+    transaction_on(&connection::<M>()?, write).await
 }
 
-/// Settles the files that a save stored: once its transaction commits, when it `saved`, deletes
-/// the uploads and the files the record no longer holds, or else deletes the files it stored.
-pub async fn settle(files: StoredFiles, saved: bool) -> laravel::Result<()> {
-    if saved {
-        db::after_commit(move || files.commit()).await
-    } else {
-        files.discard().await;
-        Ok(())
+/// What `write` answers once its transaction on `connection` commits. A listener or other work that waited for the
+/// commit and failed is reported, since the write is saved.
+pub(crate) async fn transaction_on<T>(
+    connection: &Connection,
+    write: impl Future<Output = laravel::Result<T>>,
+) -> laravel::Result<T> {
+    let mut written = None;
+    let answer = &mut written;
+    let ended = connection
+        .transaction(async move |_| {
+            *answer = Some(write.await?);
+            Ok(())
+        })
+        .await;
+    match (written, ended) {
+        (Some(written), Ok(())) => Ok(written),
+        (Some(written), Err(error)) if error.is::<AfterCommitError>() => {
+            laravel::report(error);
+            Ok(written)
+        }
+        (_, Err(error)) => Err(error),
+        (None, Ok(())) => unreachable!("a transaction commits what its write answered"),
     }
 }
 

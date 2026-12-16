@@ -95,7 +95,7 @@ A trend reads in the same shape as a stat: the query, then the buckets, then the
 
 A trend runs one aggregate query and fills the buckets without rows with zero. Timestamp buckets are in UTC. The labels follow the formatting locale, and an hour's or a minute's label is in the user's time zone. The bucket still in progress shows as a lighter bar or a hollow point, and the table labels it “so far”. An interval that `schema.Interval` doesn't name fails the terminal call with an error.
 
-An average of a `numeric.Decimal` column, such as an order's `Total`, reads each bucket's sum and count of values, and divides them as decimals, rounded half-even to the sum's scale. A week adds up its days' sums and counts before it divides once, so no day's rounding carries into the week. An average of an integer or a float column is the database's, and a week weighs each day's average by its count of values. Each bucket's `Aggregate` is then the `float64` that the chart plots.
+An average of a `numeric.Decimal` column, such as an order's `Total`, reads each bucket's sum and count of values, and divides them as decimals, rounded to the sum's scale with a tie away from zero. A week adds up its days' sums and counts before it divides once, so no day's rounding carries into the week. An average of an integer or a float column is the database's, and a week weighs each day's average by its count of values. Each bucket's `Aggregate` is then the `float64` that the chart plots.
 
 Each trend runs its own query, so trends drawn together need the same range:
 

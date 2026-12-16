@@ -69,7 +69,7 @@ function RecordInfolist({
     );
 }
 
-function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fillsPage }: View & Place) {
+function ReadOnlyForm({ resource, record, optionLabels, fileUrls, downloadUrls, entryUrls, fillsPage }: View & Place) {
     const panel = usePanel();
     const store = useFormStore({ components: resource.form.components, operation: 'view', record });
     return (
@@ -79,7 +79,11 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fil
             optionLabels={optionLabels}
             entryUrls={entryUrls}
             columns={resource.form.columns}
-            files={{ target: { resource: resource.slug, record: recordKey(resource, record) }, urls: fileUrls }}
+            files={{
+                target: { resource: resource.slug, record: recordKey(resource, record) },
+                urls: fileUrls,
+                downloadUrls,
+            }}
             tableOfContents={resource.form.tableOfContents}
             fillsPage={fillsPage}
         />

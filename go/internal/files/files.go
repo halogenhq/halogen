@@ -41,7 +41,7 @@ const TemporaryDirectory = "halogen-tmp"
 // this is stale, and the prune deletes its file.
 const UploadLifetime = 24 * time.Hour
 
-const previewLifetime = 30 * time.Minute
+const linkLifetime = 30 * time.Minute
 
 // The visibilities of a Storage.
 const (
@@ -85,7 +85,13 @@ func (s Storage) URL(ctx context.Context, path string) (string, error) {
 		return disk.URL(ctx, path)
 	}
 
-	return disk.TemporaryURL(ctx, path, previewLifetime)
+	return disk.TemporaryURL(ctx, path, linkLifetime)
+}
+
+// DownloadURL returns a signed URL that lasts 30 minutes and downloads the
+// file at path under name, or under its own name when name is empty.
+func (s Storage) DownloadURL(ctx context.Context, path, name string) (string, error) {
+	return s.Use(ctx).TemporaryURL(ctx, path, linkLifetime, storage.DownloadAs(name))
 }
 
 // Upload is what a file field uploads, and where its saves store the files.
@@ -100,6 +106,8 @@ type Upload struct {
 	// Names is the column of the form's field that holds the names the files
 	// had on the user's computer, or "".
 	Names string
+	// Downloadable is whether the field offers its files as downloads.
+	Downloadable bool
 	// FileName, when set, names a stored file after the name it had on the
 	// user's computer, in a random directory of its own.
 	FileName func(name string) string
@@ -366,18 +374,13 @@ func PendingBytes(ctx context.Context, files Storage, owner string) (int64, erro
 		if err != nil {
 			return 0, err
 		}
-		modified, err := disk.LastModified(ctx, path)
+		file, err := disk.Stat(ctx, path)
 		if err != nil {
 			return 0, err
 		}
-		if modified.Before(cutoff) {
-			continue
+		if !file.LastModified.Before(cutoff) {
+			total += file.Size
 		}
-		size, err := disk.Size(ctx, path)
-		if err != nil {
-			return 0, err
-		}
-		total += size
 	}
 
 	return total, nil

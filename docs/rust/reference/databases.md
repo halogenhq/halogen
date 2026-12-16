@@ -88,7 +88,7 @@ End the index with the key in the direction of the last level. MySQL, MariaDB an
 
 ## Concurrent saves
 
-A versioned save checks the stored record inside the write transaction. PostgreSQL, MySQL and MariaDB lock the row with `SELECT … FOR UPDATE`. SQLite takes the write lock before reading by issuing a write that changes no rows.
+A versioned save checks the stored record inside the write transaction. PostgreSQL, MySQL and MariaDB lock the row with `SELECT … FOR UPDATE`. SQLite takes the write lock as the transaction begins, so one save waits for the other before it reads.
 
 A competing save can then see the committed version and report a conflict. [Test the stale submission](../testing/resources.md#catch-a-stale-save) and use database constraints for rules involving multiple records.
 

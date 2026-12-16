@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -20,7 +21,6 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
-	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -501,7 +501,8 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 		result, err = action.Handle(r, nil, input)
 		return err
 	})
-	if err = stored.Settle(r, err); err != nil {
+	stored.Settle(r, err)
+	if err != nil {
 		return pages.actionFailed(r, err)
 	}
 
@@ -535,5 +536,5 @@ func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run
 		return run(r)
 	}
 
-	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return db.Transaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }

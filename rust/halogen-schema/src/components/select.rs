@@ -206,6 +206,10 @@ pub struct OptionForm {
     /// The URLs of the files that the edited record's file fields hold.
     #[serde(default)]
     pub file_urls: crate::props::FileUrls,
+    /// The signed URLs that download the files of the edited record's `downloadable` fields, under their
+    /// original names where the field keeps them.
+    #[serde(default)]
+    pub download_urls: crate::props::FileUrls,
 }
 
 #[cfg(test)]

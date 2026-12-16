@@ -86,7 +86,7 @@ Use uploads on resource Create and Edit forms, schema pages and record pages. Re
 
 A [repeater](repeater.md) or [builder](builder.md) uses the item's field path. For example, all items in a list can share `variants.photo`. The target's policy or action authorization still applies.
 
-A save accepts matching tokens and paths the record already holds in that field. Other values return `422`. Halogen copies uploads to their destination in the save transaction. After commit, it removes temporary uploads and files the record dropped. A failed save preserves the record's existing files.
+A save accepts matching tokens and paths the record already holds in that field. Other values return `422`. A save with file fields runs in a transaction, whatever the panel's [`database_transactions`](../panels/configuration.md) sets, and copies the uploads to their destination inside it. Once it commits, Halogen removes the uploads and the files the record dropped. Once it rolls back, Halogen removes the copies, and the uploads wait for the user to save again. When the commit's answer is lost, every file stays. A listener that fails after the commit leaves the save and its files in place, and the user reads that it saved.
 
 ## Storage
 
@@ -242,7 +242,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 ### Download links [#downloadable]
 
-`downloadable` offers a download under the original name when available. A private download requires a signed link and access to view the record.
+`downloadable` offers a link that downloads each stored file under its original name, which [`store_file_names_in`](#store_file_names_in) keeps, or else under its stored name. The link is signed with the name and lasts 30 minutes. A private file's link shows only to a user whom the policy lets view the record.
 
 [`downloadable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.downloadable)
 

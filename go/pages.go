@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
@@ -394,7 +395,7 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 	values := r.URL.Query()
 	key, edits := values.Get("edit"), values.Has("edit")
 	modal := func(context.Context) (schema.RecordModal, error) {
-		blank := schema.RecordModal{OptionLabels: schema.OptionLabels{}, FileURLs: schema.FileURLs{}}
+		blank := schema.RecordModal{OptionLabels: schema.OptionLabels{}, FileURLs: schema.FileURLs{}, DownloadURLs: schema.FileURLs{}}
 		if !edits {
 			return blank, pg.resource.authorizeCreate(r)
 		}
@@ -421,7 +422,10 @@ func (pg *resourcePages[U]) recordModal(r *web.Request) *inertia.Prop {
 		if err != nil {
 			return blank, err
 		}
-		blank.FileURLs, err = pg.fileURLs(r, attributes, canView)
+		if blank.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, canView); err != nil {
+			return blank, err
+		}
+		blank.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, canView)
 
 		return blank, err
 	}
@@ -574,7 +578,10 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
 		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
-			return pg.fileURLs(ctx, attributes, true)
+			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
+		}),
+		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
 		}),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeViewHeader), actionStates); err != nil {
@@ -669,7 +676,14 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 			if err != nil {
 				return nil, err
 			}
-			return pg.fileURLs(ctx, attributes, viewer)
+			return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, viewer)
+		}),
+		DownloadURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+			viewer, err := canView()
+			if err != nil {
+				return nil, err
+			}
+			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
 	}
 	if page.ActionBadges, err = recordPageBadges(pg.placed(placeEditHeader), actionStates); err != nil {
@@ -808,7 +822,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 		return write(r)
 	}
 
-	return upload.InWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+	return db.Transaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
 func (pg *resourcePages[U]) schemaProp(r *web.Request) *inertia.Prop {

@@ -40,7 +40,7 @@ This listener takes an `Event<RecordUpdated>`. It checks for a stock change to z
 
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
 
-`#[listener(at_dispatch)]` puts the listener in the write's transaction when one is active. Other listeners wait for commit.
+`#[listener(at_dispatch)]` puts the listener in the write's transaction when one is active, where its error rolls the write back. Other listeners wait for commit. A listener's error once the record is saved is reported, and the write answers as saved.
 
 ## Security events
 

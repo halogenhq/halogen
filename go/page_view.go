@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -287,7 +288,7 @@ func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relat
 		for i, relation := range loaded {
 			names[i] = relation.Name
 		}
-		if err := model.Load(ctx, stored, names...); err != nil {
+		if err := model.LoadMissing(ctx, stored, names...); err != nil {
 			return err
 		}
 	}
@@ -435,7 +436,7 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 	maps.Copy(kept, shown.values)
 	page.Record = kept
 	// Only the form reads its selects' labels and its file fields' URLs.
-	page.OptionLabels, page.FileURLs = nil, nil
+	page.OptionLabels, page.FileURLs, page.DownloadURLs = nil, nil, nil
 	for _, section := range shown.lazy {
 		if page.LazyEntries == nil {
 			page.LazyEntries = inertia.Props{}
@@ -517,7 +518,10 @@ func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.Rec
 	if err != nil {
 		return view, err
 	}
-	view.FileURLs, err = pg.fileURLs(r, attributes, true)
+	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+		return view, err
+	}
+	view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, true)
 
 	return view, err
 }

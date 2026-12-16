@@ -121,6 +121,49 @@ func TakesUploads(input bind.Input) bool {
 // says that the user may view the record: the edit page requires only that
 // they may update it.
 func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, canView)
+	if err != nil {
+		return nil, err
+	}
+	urls := schema.FileURLs{}
+	for path, files := range held {
+		urls[path] = map[string]string{}
+		for _, stored := range files.paths {
+			if urls[path][stored], err = files.upload.Storage.URL(ctx, stored); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return urls, nil
+}
+
+// DownloadURLs returns the signed URLs that download the files that
+// attributes holds in the file fields of inputs that are Downloadable, by the
+// field's path and the file's, under the names that StoreFileNamesIn keeps.
+// A private file has one only when canView, as in [FileURLs].
+func DownloadURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, canView)
+	if err != nil {
+		return nil, err
+	}
+	urls := schema.FileURLs{}
+	for path, files := range held {
+		if !files.upload.Downloadable {
+			continue
+		}
+		urls[path] = map[string]string{}
+		for _, stored := range files.paths {
+			if urls[path][stored], err = files.upload.Storage.DownloadURL(ctx, stored, files.names[stored]); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return urls, nil
+}
+
+func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (map[string]*heldFiles, error) {
 	values := map[string]any{}
 	var lists []bind.Input
 	held := map[string]*heldFiles{}
@@ -135,31 +178,18 @@ func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.Resour
 			lists = append(lists, input)
 			continue
 		}
-		if err := hold(ctx, held, input, input.Field.Column, value, nil); err != nil {
+		if err := hold(ctx, held, input, input.Field.Column, value, decoded(attributes[input.Upload.Names])); err != nil {
 			return nil, err
 		}
 	}
 	if err := holdItems(ctx, held, lists, values, ""); err != nil {
 		return nil, err
 	}
-	urls := schema.FileURLs{}
-	for path, files := range held {
-		if !canView && !files.upload.Storage.IsPublic() {
-			continue
-		}
-		for _, stored := range files.paths {
-			url, err := files.upload.Storage.URL(ctx, stored)
-			if err != nil {
-				return nil, err
-			}
-			if urls[path] == nil {
-				urls[path] = map[string]string{}
-			}
-			urls[path][stored] = url
-		}
-	}
+	maps.DeleteFunc(held, func(_ string, files *heldFiles) bool {
+		return len(files.paths) == 0 || !canView && !files.upload.Storage.IsPublic()
+	})
 
-	return urls, nil
+	return held, nil
 }
 
 func decoded(value jsontext.Value) any {
@@ -233,67 +263,64 @@ type File struct {
 	Path    string
 }
 
-// Stored is the files that a save, or an action's run, stored: once it
-// commits, it deletes the uploads it took, but those of a collaborative
-// document, whose draft holds their tokens until settleAttachments settles
-// it, and the files that the record no longer holds; when it fails before
-// anything could hold the copies it made, it deletes them, and the uploads
-// stay for the user to save again.
+// Stored is the files that a save, or an action's run, stored, which end as
+// the write that names them does. Once it commits, the uploads it took go, but
+// those of a collaborative document, whose draft holds their tokens until
+// settleAttachments settles it, and so do the files that the record no longer
+// holds. Once it rolls back, the copies it made go, and the uploads stay for
+// the user to save again.
 type Stored struct {
 	uploads  []File
 	stored   []File
 	replaced []File
-	// The database may hold the files whatever comes after: a write reached it outside a transaction that rolls back.
-	held bool
+	// A write may have named the copies in the database, in transaction, or outside one when that is nil.
+	held        bool
+	transaction *db.TransactionObserver
+	settled     bool
 }
 
-// Hold marks the stored files as ones that the database may hold from now
-// on, unless the write on ctx runs in a transaction that Halogen opened for
-// it, which its failure rolls back.
+// Hold says that the write on ctx may name the stored files in the database
+// from now on. The transaction that it runs in, if any, then tells what
+// becomes of them.
 func (s *Stored) Hold(ctx context.Context) {
-	if s != nil && !rollsBack(ctx) {
+	if s != nil {
 		s.held = true
+		s.transaction, _ = db.ObserveTransaction(ctx)
 	}
 }
 
-// Settle commits the files once the outermost transaction of ctx commits,
-// when err, the save's outcome, is nil or comes after the database took
-// them, or else deletes the copies, and returns err. A commit that never
-// comes leaves the copies where they are, since nothing tells of a rollback.
-func (s *Stored) Settle(ctx context.Context, err error) error {
-	if s == nil {
-		return err
+// Settle ends the files as the write ended, whose outcome is err, once: when
+// ctx's unit of work finishes, if the write ran in a transaction, since one
+// around it may still roll it back. Outside a transaction, a write that fails
+// may have named the files before it did, so all of them stay.
+func (s *Stored) Settle(ctx context.Context, err error) {
+	if s == nil || s.settled {
+		return
 	}
-	if err != nil && !s.held {
-		DeleteAll(ctx, s.stored)
-		return err
+	s.settled = true
+	switch {
+	case s.transaction != nil:
+		laravel.OnFinish(ctx, func(ctx context.Context) error {
+			if outcome, ended := s.transaction.Outcome(); ended {
+				s.end(ctx, outcome)
+			}
+			return nil
+		})
+	case err == nil:
+		s.end(ctx, db.TransactionCommitted)
+	case !s.held:
+		s.end(ctx, db.TransactionRolledBack)
 	}
-	committed := db.AfterCommit(ctx, func(ctx context.Context) error {
+}
+
+// A commit whose reply was lost may have saved the record, so every file stays.
+func (s *Stored) end(ctx context.Context, outcome db.TransactionOutcome) {
+	switch outcome {
+	case db.TransactionCommitted:
 		DeleteAll(ctx, slices.Concat(s.uploads, s.replaced))
-		return nil
-	})
-	if err != nil {
-		return err
+	case db.TransactionRolledBack:
+		DeleteAll(ctx, s.stored)
 	}
-
-	return committed
-}
-
-// The write's failure rolls back the transaction, and the files that it names with it.
-type writeTransaction struct{}
-
-// InWriteTransaction runs write in a transaction whose failure rolls back
-// what write did, with the context that says so.
-func InWriteTransaction(ctx context.Context, write func(ctx context.Context) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		return write(context.WithValue(ctx, writeTransaction{}, true))
-	})
-}
-
-func rollsBack(ctx context.Context) bool {
-	inside, _ := ctx.Value(writeTransaction{}).(bool)
-
-	return inside
 }
 
 // DeleteAll deletes each file, and reports a file that it can't delete, as

@@ -61,6 +61,14 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     assert!(file.text().starts_with("PK"), "a workbook is a zip archive");
+    // A download that stops halfway goes on from where it stopped.
+    let rest = app
+        .get(link.as_str())
+        .acting_as_past_challenge(&moderator)
+        .header("range", "bytes=0-1")
+        .await;
+    rest.assert_status(206).assert_download("subscribers.xlsx");
+    assert_eq!(rest.text(), "PK");
     app.get(link.as_str())
         .acting_as_past_challenge(&colleague)
         .await
@@ -70,7 +78,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
             && event.actor == json!(moderator.id)
             && event.file.as_ref().is_some_and(|file| link.ends_with(file.as_str()))
     });
-    events.assert_dispatched_times::<ExportDownloaded>(1);
+    events.assert_dispatched_times::<ExportDownloaded>(2);
     Ok(())
 }
 

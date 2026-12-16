@@ -30,7 +30,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
-	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -411,14 +410,14 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	}
 	switch {
 	case row != nil:
-		err = upload.InWriteTransaction(ctx, func(ctx context.Context) error {
+		err = db.Transaction(ctx, func(ctx context.Context) error {
 			if err := write(ctx); err != nil {
 				return err
 			}
 			return db.Table(importedRowsTable).Insert(ctx, db.Values{"import_id": row.importID, "line": row.line})
 		})
 	case r.databaseTransactions(p.databaseTransactions):
-		err = upload.InWriteTransaction(ctx, write)
+		err = db.Transaction(ctx, write)
 	default:
 		err = write(ctx)
 	}
@@ -704,10 +703,7 @@ func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Resp
 		return expired
 	}
 	at := r.originAt(req, p)
-	file, err := r.importFiles(p).Use(req).ReadStream(req, importFailuresFile(at, id))
-	if err != nil {
-		return web.Abort(http.StatusNotFound)
-	}
 
-	return web.Attachment(at.fileName(r.labels.Slug)+"-failures.csv", file).WithHeader("Content-Type", "text/csv; charset=utf-8")
+	return web.DiskDownload(r.importFiles(p).Use(req), importFailuresFile(at, id), at.fileName(r.labels.Slug)+"-failures.csv").
+		WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
