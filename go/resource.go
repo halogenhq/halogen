@@ -1566,11 +1566,16 @@ func (r *Resource[M, U]) authorizeCreate(ctx context.Context) error {
 	return authorizeWith(ctx, grantedWith(ctx, r.ability("create", false), r.policy.Create))
 }
 
-// A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
+
+	return r.decide(ctx, ability, record)
+}
+
+// A policy without View lets the users view the records they may update.
+func (r *Resource[M, U]) decide(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if accountflows.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}
