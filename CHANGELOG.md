@@ -183,7 +183,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a logout from a page under a tenant logs the user out, where it answered `405`.
 - Go: the sidebar stays collapsed after a reload in a panel that doesn't set its `Sidebar`.
 - Go: an error page under a tenant loads the sidebar's badges and the render hooks' props, where the reload failed and the panel showed the server's error in a frame.
-- Go: an address under the panel's path that has no page answers the panel's own 404 page, where it answered the application's.
+- Go: an address under the panel's path that has no page answers the panel's own 404 page, under its tenant, where it answered the application's.
 - Go: an action that leads to the list that it ran on, as a delete does, keeps the list's search, filters, tab and page, where the list opened without them.
 - Go: the global search finds a record once where a resource and its `Clone` both show it, under the first of the two.
 - Go: the modal of an action that requires a password confirmation opens, and its run asks for the confirmation, where the modal failed to load.
