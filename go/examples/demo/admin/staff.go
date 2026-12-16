@@ -128,10 +128,13 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					HeaderTooltip("What the magazine paid for their posts").
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
-			).Filters(
-				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
-			)
+					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
+			).
+				// Lines part the figures, which are read across.
+				ColumnBorders().
+				Filters(
+					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+				)
 		}).
 		// An admin sends a freelancer a statement of what the magazine
 		// owes them from their row.
