@@ -4,7 +4,7 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::field_options::{FieldOptions, parent, search};
+use super::field_options::{FieldOptions, parent, query_value};
 use super::relation_managers::manager_page;
 use super::resources::{self, list_answer, schema_prop};
 use crate::form::Operation;
@@ -109,7 +109,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
         return super::field_options::options(&panel, &user, &nested, &field, &request).await;
     };
     let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
-    let search = search(&request);
+    let search = query_value(&request, "search");
     let options = record_page
         .options(&panel, &user, &owner, &field, search.as_deref(), parent(&request))
         .await?;

@@ -202,9 +202,12 @@ type Input struct {
 	// paths of stored files and the tokens of uploads, which a write stores,
 	// or with Content, the content whose attached images they are.
 	Upload *files.Upload
-	// OptionForms are the option forms that a relationship select offers,
-	// which the panel grants each user as the related resource allows.
-	OptionForms OptionForms
+	// Modals are the modals that a relationship select offers, which the
+	// panel grants each user as the related resource allows.
+	Modals SelectModals
+	// Records, for a relationship select that offers its table, find the
+	// records that the table lists.
+	Records *Records
 	// CreateForm, when set, is the form of the related model that the create
 	// option form shows and saves, in place of the related resource's.
 	CreateForm *Form
@@ -716,10 +719,16 @@ func keptConstraints(shown, kept jsontext.Value) jsontext.Value {
 	return encoded
 }
 
-// OptionForms are the option forms of a relationship select: one that
-// creates a record to choose, and one that edits the chosen one.
-type OptionForms struct {
-	Create, Edit bool
+// SelectModals are the modals of a relationship select: an option form that
+// creates a record to choose, one that edits the chosen one, and the related
+// resource's table to choose from.
+type SelectModals struct {
+	CreateOptionForm, EditOptionForm, TableSelect bool
+}
+
+// Any reports whether the select opens a modal.
+func (m SelectModals) Any() bool {
+	return m != SelectModals{}
 }
 
 // Narrowing is a function of the host's over the list's query, of Callback's

@@ -69,7 +69,9 @@ func Comments() *Resource[models.Comment] {
 		RecordTitleFunc(commentTitle).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(
-				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().Required(),
+				// The magazine has thousands of posts, so a moderator searches
+				// them, or narrows their own table by author, section and date.
+				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().TableSelect().Required(),
 				form.NewTextInput(&c.AuthorName).Required().MaxLength(255),
 				form.NewTextInput(&c.AuthorEmail).Email().Required(),
 				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).FileAttachmentsDirectory("comments").MaxHeight("32rem"),

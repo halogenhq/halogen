@@ -25,6 +25,7 @@ const (
 	DefinitionHostPageProps    = "pages.schema.json#/$defs/HostPageProps"
 	DefinitionFormActionResult = "schema.schema.json#/$defs/FormActionResult"
 	DefinitionActionModal      = "schema.schema.json#/$defs/ActionModal"
+	DefinitionSelectTable      = "schema.schema.json#/$defs/SelectTable"
 )
 
 // Each definition compiles once, offline, against the files that go/schema embeds.

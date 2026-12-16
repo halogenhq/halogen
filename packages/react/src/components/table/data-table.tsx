@@ -15,9 +15,17 @@ import type {
     SavedViews,
     TableQuery,
 } from '@halogenhq/core';
-import { GROUP, groupParam, listsTableOrder, opensDefaultView, RECORD_PROPS } from '@halogenhq/core/table';
+import {
+    GROUP,
+    groupParam,
+    listsTableOrder,
+    opensDefaultView,
+    RECORD_PROPS,
+    type ListParams,
+} from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
+import type { RowSelectionState } from '@tanstack/react-table';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -72,6 +80,18 @@ export type EmbeddedTable = {
     // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
     // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
     actions?: ReactNode;
+    choosing?: ChoosingTable;
+};
+
+// A table that a select opens to choose from: its modal loads what `visit` asks for and holds the choices, so nothing of
+// the table reaches the page, and no cell links away from its form.
+export type ChoosingTable = {
+    visit: (params: ListParams) => void;
+    loading: boolean;
+    multiple: boolean;
+    // Those of the page's rows.
+    selected: RowSelectionState;
+    onSelect: (changed: Record<string, boolean>) => void;
 };
 
 type Props = {
@@ -278,7 +298,7 @@ export function ListTable({
         showsActions,
         sortBy,
     });
-    const selection = useBulkSelection(table, query);
+    const selection = useBulkSelection(table, query, embedded?.choosing);
     const list = useRef<HTMLDivElement>(null);
     const { rows: rowsContext, stateOf } = useRowsContext({
         list,
@@ -353,7 +373,7 @@ export function ListTable({
             stateOf={stateOf}
             runs={runs}
             isEmpty={rows.length === 0}
-            selectable={selectable}
+            selectable={selectable && embedded?.choosing?.multiple !== false}
             loading={loading}
             columns={shownColumns}
             linkColumn={linkColumns[0]}

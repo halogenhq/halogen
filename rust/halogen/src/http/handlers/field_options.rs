@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::form::{Field, FieldAccess, FormSpec, OptionFormGrant, download_urls, file_urls, located, search_results};
+use crate::form::{Field, FieldAccess, FormSpec, SelectModals, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
@@ -42,12 +42,7 @@ pub(crate) async fn options<U: PanelUser>(
     field: &str,
     request: &Request,
 ) -> laravel::Result<Json<FieldOptions>> {
-    let query = |name: &str| {
-        form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-    };
+    let query = |name: &str| query_value(request, name);
     // A page that isn't a number is the first.
     let page = query("page").map(|page| page.parse().unwrap_or(1));
     let offered = async |related: &dyn Resource<U>, options: &RecordOptions| {
@@ -141,7 +136,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
-    let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
+    let related = option_form(&panel, &user, &slug, &field, |modals| modals.create_option_form).await?;
     let form = match create_form(&panel, &user, &slug, &field).await? {
         Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
         None => {
@@ -169,7 +164,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
+    let related = option_form(&panel, &user, &slug, &field, |modals| modals.create_option_form).await?;
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
     let saved = match create_form(&panel, &user, &slug, &field).await? {
@@ -197,7 +192,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
-    let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
+    let related = option_form(&panel, &user, &slug, &field, |modals| modals.edit_option_form).await?;
     let key = route_key(related, &user, &key).await?;
     let FormRecord {
         mut record,
@@ -240,7 +235,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
+    let related = option_form(&panel, &user, &slug, &field, |modals| modals.edit_option_form).await?;
     let key = route_key(related, &user, &key).await?;
     let updated = related
         .writes()
@@ -269,11 +264,11 @@ async fn option_form<'p, U: PanelUser>(
     user: &U,
     slug: &str,
     field: &str,
-    granted: impl Fn(OptionFormGrant) -> bool,
+    granted: impl Fn(SelectModals) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.resource_at(user, slug).await?;
     let access = resource.schema().form_access(user).await?;
-    if !granted(access.option_form(field)) {
+    if !granted(access.select_modals(field)) {
         return Err(laravel::abort(403));
     }
     panel
@@ -335,9 +330,9 @@ fn flash_option(option: SelectOption) {
     let _ = inertia::flash("option", option);
 }
 
-pub(crate) fn search(request: &Request) -> Option<String> {
+pub(crate) fn query_value(request: &Request, name: &str) -> Option<String> {
     form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .find(|(key, _)| key == "search")
+        .find(|(key, _)| key == name)
         .map(|(_, value)| value.trim().to_owned())
         .filter(|value| !value.is_empty())
 }

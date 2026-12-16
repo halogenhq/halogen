@@ -151,6 +151,11 @@ export function SelectField(props: Props) {
             label: component.label,
             titleAttribute: relationship?.titleAttribute,
         },
+        table: {
+            url: `${props.optionsUrl}/fields/${field}/table`,
+            show: !!component.tableSelect && !disabled && !component.readOnly,
+            label: component.label,
+        },
     };
 
     return (

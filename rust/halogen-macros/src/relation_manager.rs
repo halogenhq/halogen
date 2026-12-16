@@ -764,6 +764,27 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
         }
     };
+    let linkable_table = if has_links {
+        quote! {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.typed.current_scope();
+                let entry = #find_link
+                    .filter(|entry| entry.picks_from_table())
+                    .ok_or_else(|| ::laravel::abort(404))?;
+                if !scope.related.authorization().can_view_any(::core::option::Option::Some(user)).await? {
+                    return ::core::result::Result::Err(::laravel::abort(403));
+                }
+                let options = entry.record_options(#title, ::core::option::Option::None);
+                let records = self.linkable_records(user, entry, &options)?;
+                ::core::result::Result::Ok(::halogen::macro_support::Narrowing::of_linkable(options, records))
+            })
+        }
+    } else {
+        quote! {
+            let _ = (user, action);
+            ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
+        }
+    };
 
     let has_badge = manager.badge.is_some();
     let badge_call = match &manager.badge {
@@ -1214,6 +1235,14 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 search: ::core::option::Option<&'a str>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
                 #linkable
+            }
+
+            fn linkable_table<'a>(
+                &'a self,
+                user: &'a #user,
+                action: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Narrowing> {
+                #linkable_table
             }
 
             fn add_join_rows<'a>(

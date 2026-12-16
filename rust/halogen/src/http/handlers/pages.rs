@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use serde_json::{Map, Value};
 
-use super::field_options::{parent, search};
+use super::field_options::{parent, query_value};
 use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
@@ -205,7 +205,7 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
-    let search = search(&request);
+    let search = query_value(&request, "search");
     let options = form_options(
         &panel,
         &user,

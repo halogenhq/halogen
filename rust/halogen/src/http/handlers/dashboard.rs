@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
-use super::field_options::{parent, search};
+use super::field_options::{parent, query_value};
 use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
 use crate::schema::{PageComponent, SelectOption};
@@ -88,7 +88,7 @@ pub(crate) async fn options<D: Dashboard, I: PanelId>(
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let dashboard = dashboard::find::<D>(&panel)?;
     D::authorize(&user).await?.authorize()?;
-    let search = search(&request);
+    let search = query_value(&request, "search");
     let options = dashboard
         .options(&panel, &user, &field, search.as_deref(), parent(&request))
         .await?;

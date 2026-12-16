@@ -1,0 +1,78 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator chooses a comment's post from the posts' own table: the select says that it opens, and the field's table endpoint answers the posts' schema without its actions, the page of The Forge's posts that the table's search finds, and the option that each one writes. A story of The Anvil is in no page, and a select that opens no table refuses one.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/create" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": { "$contains": [{ "component": "Select", "name": "post_id", "tableSelect": true, "$etc": true }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/fields/post_id/table",
+                "query": { "search": "\"Rust 1.92 in practice\"" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": {
+                    "resource": {
+                        "slug": "posts",
+                        "recordRouteKeyName": "id",
+                        "form": { "components": [], "$etc": true },
+                        "table": {
+                            "columns": { "$contains": [{ "component": "TextColumn", "name": "title", "$etc": true }] },
+                            "recordActions": [],
+                            "toolbarActions": [],
+                            "headerActions": [],
+                            "groups": "$absent",
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "records": { "data": [{ "id": 1, "title": "Rust 1.92 in practice", "$etc": true }], "total": 1, "$etc": true },
+                    "options": [{ "value": "1", "label": "Rust 1.92 in practice" }],
+                    "query": { "search": "\"Rust 1.92 in practice\"", "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/fields/post_id/table",
+                "query": { "search": "\"RISC-V boards worth buying this year\"" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "records": { "data": [], "total": 0, "$etc": true }, "options": [], "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/fields/status/table", "headers": { "Accept": "application/json" } },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/fields/category_id/table",
+                "persona": "editor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

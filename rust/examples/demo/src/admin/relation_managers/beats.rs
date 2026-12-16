@@ -39,8 +39,9 @@ impl halogen::RelationManagerHooks for BeatsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        // A title runs a few dozen sections, which the picker lists as it opens.
-        actions.add_with::<AttachAction>(|attach| attach.preload())
+        // A title runs a few dozen sections, which the picker lists as it opens. Two under different
+        // parents may share a name, so the sections' own table tells them apart by their slug.
+        actions.add_with::<AttachAction>(|attach| attach.preload().pick_from_table())
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

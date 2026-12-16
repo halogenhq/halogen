@@ -153,6 +153,8 @@ export function useRowsContext({
     const { expands, expandToggle, expansion: expansionOf, toggleExpanded } = expansion;
     const tableProp = embedded?.prop;
     const selectedRows = table.atoms.rowSelection;
+    const withoutLinks = !!embedded?.choosing;
+    const choosesOne = embedded?.choosing?.multiple === false;
 
     const runOf = useCallback(
         ({ actions, record, url, running }: RowState, selected?: SelectedRecords) => {
@@ -192,9 +194,10 @@ export function useRowsContext({
                     latest.current.shownRows.filter((row) => row.getCanSelect()).map((row) => row.id),
                 ),
             toggleRow,
-            selectPage: (isSelected) => latest.current.selection.togglePage(isSelected),
+            selectPage: choosesOne ? null : (isSelected) => latest.current.selection.togglePage(isSelected),
             linkColumns,
             title,
+            withoutLinks,
             panelPath,
             focusableLinks: cards,
             newTab: resource.table.openRecordUrlInNewTab === true,
@@ -265,6 +268,8 @@ export function useRowsContext({
         base,
         linkColumns,
         title,
+        withoutLinks,
+        choosesOne,
         panelPath,
         cards,
         t,

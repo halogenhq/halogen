@@ -1,0 +1,89 @@
+use laravel::prelude::*;
+
+use super::field_options::query_value;
+use crate::form::Field;
+use crate::panel::AnyPanel;
+use crate::relation_manager::bind;
+use crate::resource::Narrowing;
+use crate::resource::select_table::select_table;
+use crate::schema::SelectTable;
+use crate::tenancy::{FiveSegments, Segments};
+use crate::{Panel, PanelId, PanelUser, Resource};
+
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, field))): Params<Segments<(String, String)>>,
+    request: Request,
+) -> laravel::Result<Json<SelectTable>> {
+    let resource = panel.resource_at(&user, &slug).await?;
+    of_field(&panel, &user, &*resource, &field, &request).await
+}
+
+// The user must see the select, be allowed to change it, and `view_any` the related records, or it is a `403`.
+async fn of_field<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    field: &str,
+    request: &Request,
+) -> laravel::Result<Json<SelectTable>> {
+    let access = resource.schema().form_access(user).await?;
+    if !access.select_modals(field).table_select {
+        return Err(laravel::abort(403));
+    }
+    let related = panel
+        .related(user, resource, field)
+        .await?
+        .ok_or_else(|| laravel::abort(403))?;
+    let mut options = resource
+        .schema()
+        .form_fields()
+        .into_iter()
+        .filter(|candidate| candidate.name() == field)
+        .find_map(Field::relationship)
+        .cloned()
+        .ok_or_else(|| laravel::abort(404))?;
+    options.set_except(query_value(request, "record").as_deref());
+    let query = request.uri().query().unwrap_or_default();
+    Ok(Json(
+        select_table(panel, user, related, Narrowing::of_choices(options), query).await?,
+    ))
+}
+
+pub(crate) mod relation_managers {
+    use super::*;
+
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
+        request: Request,
+    ) -> laravel::Result<Json<SelectTable>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        of_field(&panel, &user, &*manager, &field, &request).await
+    }
+}
+
+pub(crate) mod relation_manager_actions {
+    use super::*;
+    use crate::relation_manager::LINKED;
+
+    pub(crate) async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, action, field))): Params<Segments<FiveSegments>>,
+        request: Request,
+    ) -> laravel::Result<Json<SelectTable>> {
+        if field != LINKED {
+            return Err(laravel::abort(404));
+        }
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let narrowing = manager.linkable_table(&user, &action).await?;
+        let related = panel
+            .resource_of(manager.identity().model())
+            .ok_or_else(|| laravel::abort(404))?;
+        let query = request.uri().query().unwrap_or_default();
+        Ok(Json(select_table(&panel, &user, &**related, narrowing, query).await?))
+    }
+}

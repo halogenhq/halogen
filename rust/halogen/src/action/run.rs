@@ -14,9 +14,9 @@ use super::result::ActionResult;
 use crate::PanelUser;
 use crate::entries::InfolistAccess;
 use crate::form::input::stop_precognition_after_step;
-use crate::form::{FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files};
+use crate::form::{Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files};
 use crate::http::precognition::Precognition;
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
 use crate::schema;
 
 // What a record action's type does, which the engine runs on the record and the valid input it found.
@@ -83,6 +83,14 @@ pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
         panic!(
             "the action `{name}` can't check that `{}` is unique: an action's input has no table, so name the column \
              to check with `unique_in`",
+            field.name(),
+        );
+    }
+    let opens_modals = |field: &&Field| field.relationship().is_some_and(RecordOptions::opens_modals);
+    if let Some(field) = form.fields().find(opens_modals) {
+        panic!(
+            "the action `{name}`'s modal opens no other: drop `create_option_form`, `edit_option_form` and \
+             `table_select` from its `{}` select, which the resource's form can have",
             field.name(),
         );
     }

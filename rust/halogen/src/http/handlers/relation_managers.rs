@@ -13,6 +13,7 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
+use super::field_options::query_value;
 use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
@@ -632,13 +633,6 @@ pub(crate) mod form_states {
         .await?;
         Ok(Json(patch))
     }
-}
-
-fn query_value(request: &Request, name: &str) -> Option<String> {
-    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .find(|(key, _)| key == name)
-        .map(|(_, value)| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
 }
 
 pub(crate) mod field_options {

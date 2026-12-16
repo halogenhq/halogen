@@ -247,19 +247,21 @@ pub struct FieldAccess {
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
     denied: Vec<(usize, FieldAbility)>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    option_forms: BTreeMap<&'static str, OptionFormGrant>,
+    select_modals: BTreeMap<&'static str, SelectModals>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     items: BTreeMap<String, FieldAccess>,
 }
 
-/// What a relationship select's option forms let one user do, which the related model's resource
+/// The modals that a relationship select opens for one user, which the related model's resource
 /// decides.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub struct OptionFormGrant {
+pub struct SelectModals {
     /// Whether the user may create a related record from the select.
-    pub create: bool,
+    pub create_option_form: bool,
     /// Whether the user may edit the chosen related record from the select.
-    pub edit: bool,
+    pub edit_option_form: bool,
+    /// Whether the user may choose from the related resource's table.
+    pub table_select: bool,
 }
 
 pub(crate) fn positions<C, S: Serializer>(checks: &[(usize, C)], serializer: S) -> Result<S::Ok, S::Error> {
@@ -300,18 +302,22 @@ impl FieldAccess {
         self.defaults.get(field)
     }
 
-    /// What the option forms of the relationship select `field` let the user do.
-    pub fn option_form(&self, field: &str) -> OptionFormGrant {
-        self.option_forms.get(field).copied().unwrap_or_default()
+    /// The modals that the relationship select `field` opens for the user.
+    pub fn select_modals(&self, field: &str) -> SelectModals {
+        self.select_modals.get(field).copied().unwrap_or_default()
     }
 
-    pub(crate) fn grant_option_form(&mut self, field: &'static str, grant: OptionFormGrant) {
-        self.option_forms.insert(field, grant);
+    pub(crate) fn grant_select_modals(&mut self, field: &'static str, modals: SelectModals) {
+        self.select_modals.insert(field, modals);
     }
 
-    pub(crate) fn show_option_forms(&self, field: &str, props: &mut Map<String, Value>) {
-        let grant = self.option_form(field);
-        for (key, granted) in [("createOptionForm", grant.create), ("editOptionForm", grant.edit)] {
+    pub(crate) fn show_select_modals(&self, field: &str, props: &mut Map<String, Value>) {
+        let modals = self.select_modals(field);
+        for (key, granted) in [
+            ("createOptionForm", modals.create_option_form),
+            ("editOptionForm", modals.edit_option_form),
+            ("tableSelect", modals.table_select),
+        ] {
             if granted {
                 props.insert(key.into(), Value::Bool(true));
             }

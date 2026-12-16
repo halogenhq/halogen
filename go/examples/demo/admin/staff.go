@@ -306,8 +306,10 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated(),
 			).CursorPaginate()
 		}).
-		// A published post awaits no review.
-		HeaderActions(action.NewAssociateAction().QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		// A published post awaits no review. An editor narrows the drafts by
+		// author, section and stage in the posts' own table as they hand them
+		// out.
+		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())
@@ -342,8 +344,10 @@ func Beats() *halogen.RelationManager[models.User, models.Category, models.User]
 				form.NewDatePicker(&b.Since).Label("Covering since"),
 			)
 		}).
-		// A title runs a few dozen sections, which the picker lists as it opens.
-		HeaderActions(action.NewAttachAction().Preload()).
+		// A title runs a few dozen sections, which the picker lists as it
+		// opens. Two under different parents may share a name, so the
+		// sections' own table tells them apart by their slug.
+		HeaderActions(action.NewAttachAction().Preload().PickFromTable()).
 		RecordActions(action.NewDetachAction()).
 		ToolbarActions(action.NewDetachBulkAction())
 }

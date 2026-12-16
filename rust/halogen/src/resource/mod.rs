@@ -10,6 +10,7 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod pages;
 mod record;
+pub(crate) mod select_table;
 pub(crate) mod writes;
 
 use std::any::{TypeId, type_name};
@@ -160,6 +161,7 @@ pub struct RecordOptions {
     create_option_form: bool,
     create_form: Option<Arc<FormSpec>>,
     edit_option_form: bool,
+    table_select: bool,
     ignore_record: bool,
     search: Option<String>,
     except: Option<String>,
@@ -183,6 +185,7 @@ impl RecordOptions {
             create_option_form: false,
             create_form: None,
             edit_option_form: false,
+            table_select: false,
             ignore_record: false,
             search: None,
             except: None,
@@ -339,6 +342,20 @@ impl RecordOptions {
         self.edit_option_form = true;
     }
 
+    /// Whether the relationship's select lets the user choose from the table of the related model's
+    /// resource in a modal.
+    pub fn has_table_select(&self) -> bool {
+        self.table_select
+    }
+
+    pub(crate) fn set_table_select(&mut self) {
+        self.table_select = true;
+    }
+
+    pub(crate) fn opens_modals(&self) -> bool {
+        self.create_option_form || self.edit_option_form || self.table_select
+    }
+
     pub(crate) fn set_limit(&mut self, limit: u64) {
         self.limit = limit;
     }
@@ -386,6 +403,7 @@ impl fmt::Debug for RecordOptions {
             .field("create_option_form", &self.create_option_form)
             .field("create_form", &self.create_form.is_some())
             .field("edit_option_form", &self.edit_option_form)
+            .field("table_select", &self.table_select)
             .field("ignore_record", &self.ignore_record)
             .field("search", &self.search)
             .field("except", &self.except)
@@ -580,8 +598,9 @@ impl RecordOptions {
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
-/// The list itself narrows nothing, but to reload the rows of some of its records. A client outside
-/// the panel's pages reads the list without the columns that its interface keeps out.
+/// The list itself narrows nothing, but to reload the rows of some of its records. A relationship
+/// select's table keeps the records that the select offers. A client outside the panel's pages reads
+/// the list without the columns that its interface keeps out.
 #[derive(Default)]
 pub struct Narrowing {
     query: Option<Narrow>,
@@ -593,6 +612,13 @@ pub struct Narrowing {
     max_per_page: Option<u64>,
     interface: Option<exposed::Interface>,
     client_summaries: bool,
+    choices: Option<Choices>,
+}
+
+pub(crate) struct Choices {
+    pub(crate) options: RecordOptions,
+    // The records that a relation manager may link, as `options` narrow them.
+    pub(crate) linkable: Option<ModelQuery>,
 }
 
 impl Narrowing {
@@ -607,7 +633,38 @@ impl Narrowing {
             max_per_page: None,
             interface: None,
             client_summaries: false,
+            choices: None,
         }
+    }
+
+    /// Keeps the records that a relationship select offers, as `options` narrow them, whose options the
+    /// list then gives beside them.
+    pub fn of_choices(options: RecordOptions) -> Self {
+        Self {
+            lazy_states: LazyStates::Inline,
+            choices: Some(Choices {
+                options,
+                linkable: None,
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// Keeps the records of `linkable`, those that a relation manager's Attach or Associate may link,
+    /// whose options, as `options` label them, the list then gives beside them.
+    pub fn of_linkable(options: RecordOptions, linkable: ModelQuery) -> Self {
+        Self {
+            lazy_states: LazyStates::Inline,
+            choices: Some(Choices {
+                options,
+                linkable: Some(linkable),
+            }),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn choices(&self) -> Option<&Choices> {
+        self.choices.as_ref()
     }
 
     pub(crate) fn of_list(lazy_states: LazyStates) -> Self {
@@ -676,11 +733,12 @@ impl Narrowing {
         self
     }
 
-    /// Whether the list reads the summaries of its page and groups: a table widget shows none, a client only
-    /// when it asks for them, a page that asks for the lazy columns' values alone reads nothing else, and
-    /// neither does a reload of some rows.
+    /// Whether the list reads the summaries of its page and groups: a table widget and a select's table show
+    /// none, a client only when it asks for them, a page that asks for the lazy columns' values alone reads
+    /// nothing else, and neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
         !self.of_widget
+            && self.choices.is_none()
             && (self.interface.is_none() || self.client_summaries)
             && self.lazy_states != LazyStates::Loaded
             && self.keys.is_none()
@@ -705,6 +763,7 @@ impl fmt::Debug for Narrowing {
             .field("max_per_page", &self.max_per_page)
             .field("interface", &self.interface)
             .field("client_summaries", &self.client_summaries)
+            .field("choices", &self.choices.as_ref().map(|choices| &choices.options))
             .finish()
     }
 }
@@ -747,6 +806,9 @@ pub struct IndexRecords {
     pub scroll: Option<laravel::inertia::ScrollMetadata>,
     /// Whether the search engine found more records than the list reads of it.
     pub search_capped: bool,
+    /// The option of each record of the page, in the page's order, when a relationship select's table
+    /// reads the list.
+    pub options: Vec<schema::SelectOption>,
 }
 
 /// The record of the edit or View page, which [`ResourceReads::edit_record`] and

@@ -18,7 +18,7 @@ use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, RecordOptions};
 use crate::schema::{self, Columns, SelectOption, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
@@ -215,6 +215,9 @@ impl<D: Dashboard> RegisteredDashboard<D> {
                 "a `unique` rule needs a table"
             } else if field.relationship().is_some_and(|options| options.model().is_none()) {
                 "its related model is unknown, so no resource can serve its options"
+            } else if field.relationship().is_some_and(RecordOptions::opens_modals) {
+                "a dashboard serves no option form and no table to choose from: drop `create_option_form`, \
+                 `edit_option_form` and `table_select`"
             } else {
                 continue;
             };

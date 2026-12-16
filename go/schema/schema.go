@@ -1410,6 +1410,24 @@ type SelectOption struct {
 	Value string `json:"value"`
 }
 
+// SelectTable is the table that a [Select] with `tableSelect` opens in a modal: the related
+// resource's schema, as the user may see it, and a page of the records that the select offers, which
+// the field's table endpoint serves for the table's query.
+type SelectTable struct {
+	// Options is the option of each record of the page, in the page's order: the value that choosing the
+	// record writes, and how the select shows it.
+	Options []SelectOption `json:"options"`
+	// Query is the table's search, sort, filters, tab and page.
+	Query TableQuery `json:"query"`
+	// RecordIconNodes is the drawings of the icons that the records' cells name, from the closures of the
+	// columns.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
+	// Records is the page of records that the table's query asks for.
+	Records Records `json:"records"`
+	// Resource is the related resource, without its form, its infolist and its actions.
+	Resource Resource `json:"resource"`
+}
+
 // SlideOverPosition is the side of the page that a slide-over enters from: its start, the left in a
 // left-to-right language, or its end.
 type SlideOverPosition string

@@ -300,6 +300,7 @@ func (d *dashboard) boot() error {
 			}
 		}
 		problems = append(problems, narrowingProblems(form.Inputs, d.user)...)
+		problems = append(problems, bind.ModalProblems(form.Inputs, "its filters")...)
 		if problem := bind.FormActionsProblem(form.Actions, "its filters"); problem != nil {
 			problems = append(problems, problem)
 		}
