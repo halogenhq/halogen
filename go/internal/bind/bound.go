@@ -188,6 +188,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// IgnoresRecord is whether a select of the form's own model leaves the
+	// record being edited out, so that a save refuses it.
+	IgnoresRecord bool
 	// Password is whether the field masks a password, which a schema page
 	// never shows from the data that its mount gives.
 	Password bool

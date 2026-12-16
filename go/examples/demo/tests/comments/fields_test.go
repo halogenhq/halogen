@@ -332,6 +332,35 @@ func TestAnExportOfTheTrashHoldsTheDeletedComments(t *testing.T) {
 	}
 }
 
+func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
+	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, "name").IgnoreRecord())
+		}).
+		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	news, opinion := category(t, client, "news"), category(t, client, "opinion")
+
+	offered := func(query string) []string {
+		var labels []string
+		for _, option := range editor.GetJSON("/fixture/categories/fields/parent_id/options" + query).AssertOK().JSON[[]map[string]any]() {
+			labels = append(labels, option["label"].(string))
+		}
+		return labels
+	}
+	if create := offered(""); !slices.Contains(create, "News") {
+		t.Errorf("the create page offers %v, without News", create)
+	}
+	if edit := offered("?record=news"); slices.Contains(edit, "News") || !slices.Contains(edit, "Opinion") {
+		t.Errorf("the edit page of News offers %v", edit)
+	}
+	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
+	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
+	if saved := category(t, client, "news"); saved.ParentID == nil || *saved.ParentID != opinion.ID {
+		t.Errorf("News sits under %v, not Opinion", saved.ParentID)
+	}
+}
+
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
