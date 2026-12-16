@@ -2009,6 +2009,7 @@ dependencies = [
  "laravel-rust",
  "mimalloc",
  "rust_xlsxwriter",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",

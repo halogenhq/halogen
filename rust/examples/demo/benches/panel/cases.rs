@@ -19,11 +19,12 @@ use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 use laravel::{queue, storage};
+use rustix::time::{ClockId, clock_gettime};
 
 use crate::plans::{self, Planner};
 use crate::report::{Case, Failed, Scale, thousands};
 use crate::seed::forge;
-use crate::{HEAP, QUERIES, Settings};
+use crate::{HEAP, POLICY_CALLS, QUERIES, Settings};
 
 /// The keys that one bulk delete selects: a page of the subscribers list, which selects the current page only.
 const BULK_KEYS: u64 = 50;
@@ -196,8 +197,35 @@ pub async fn run(
     }
 
     // The posts: the editors' list, numbered and counted, searched, sorted and filtered, and the bell's reload.
-    run.visit("posts: list", async |_| {
-        Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin)))
+    let short = run
+        .visit("posts: list", async |_| {
+            Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin)))
+        })
+        .await
+        .map(|case| case.allocations);
+    // A page of 40 rows more, whose allocations above the first page's are those rows'.
+    let long = run
+        .visit("posts: list of 50", async |_| {
+            Ok(visit(
+                panel()
+                    .query([("per_page", 50)])
+                    .index::<PostResource>()
+                    .acting_as_past_challenge(&admin),
+            ))
+        })
+        .await;
+    if let (Some(short), Some(long)) = (short, long) {
+        long.allocations_per_row = Some(long.allocations.saturating_sub(short) / 40);
+    }
+    // A visit back to the list, whose schema and sidebar the browser keeps from the one before.
+    let before = visit(panel().index::<PostResource>().acting_as_past_challenge(&admin))
+        .await
+        .assert_inertia();
+    let kept: Vec<String> = before.page().metadata.once_props.keys().cloned().collect();
+    let kept = kept.join(",");
+    run.visit("posts: list again", async |_| {
+        Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin))
+            .header("x-inertia-except-once-props", &kept))
     })
     .await;
     // The fees of every post, which the list asks for after its page.
@@ -277,6 +305,15 @@ pub async fn run(
         Ok(visit(
             panel()
                 .sort(Post::title, SortDirection::Asc)
+                .index::<PostResource>()
+                .acting_as_past_challenge(&admin),
+        ))
+    })
+    .await;
+    run.visit("posts: sort by author", async |_| {
+        Ok(visit(
+            panel()
+                .sort_relationship(Post::user, User::name, SortDirection::Asc)
                 .index::<PostResource>()
                 .acting_as_past_challenge(&admin),
         ))
@@ -497,7 +534,8 @@ impl Run<'_> {
             sent += 1;
         }
 
-        let (mut times, mut queries) = (Vec::new(), Vec::new());
+        let (mut times, mut cpu_times) = (Vec::new(), Vec::new());
+        let (mut queries, mut policy_calls) = (Vec::new(), Vec::new());
         let (mut heap, mut allocations, mut allocated) = (Vec::new(), Vec::new(), Vec::new());
         let mut payload = None;
         while times.len() < max_samples
@@ -505,17 +543,21 @@ impl Run<'_> {
         {
             let request = request(times.len() + sent).await?;
             QUERIES.store(0, Ordering::Relaxed);
+            POLICY_CALLS.store(0, Ordering::Relaxed);
             let start = HEAP.start();
+            let cpu = cpu_time();
             let began = Instant::now();
             let response = request.await;
             check(&response, answer)?;
             then().await?;
             times.push(began.elapsed());
+            cpu_times.push(cpu_time().saturating_sub(cpu));
             let taken = HEAP.since(&start);
             heap.push(taken.peak);
             allocations.push(taken.calls);
             allocated.push(taken.bytes);
             queries.push(QUERIES.load(Ordering::Relaxed));
+            policy_calls.push(POLICY_CALLS.load(Ordering::Relaxed));
             payload.get_or_insert_with(|| response.text().into_bytes());
         }
 
@@ -526,13 +568,16 @@ impl Run<'_> {
             samples: times.len(),
             p50_ms: millis(percentile(&times, 50)),
             p99_ms: millis(percentile(&times, 99)),
+            cpu_ms: millis(percentile(&sorted(cpu_times), 50)),
             queries: *percentile(&sorted(queries), 50),
+            policy_calls: Some(*percentile(&sorted(policy_calls), 50)),
             rows_read: plans::rows_read(&statements),
             bytes: payload.len(),
             gzip_bytes: gzip_len(&payload),
             peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
             allocations: *percentile(&sorted(allocations), 50),
             allocated_kb: percentile(&sorted(allocated), 50) / 1024,
+            allocations_per_row: None,
             rows: None,
             plans: self.planner.explain(statements).await,
         })
@@ -563,6 +608,11 @@ fn check(response: &TestResponse, answer: Answer) -> laravel::Result<()> {
             None => Err(laravel::Error::msg(format!("answered {status}"))),
         },
     }
+}
+
+/// The CPU time of the process, in every thread.
+fn cpu_time() -> Duration {
+    Duration::try_from(clock_gettime(ClockId::ProcessCPUTime)).unwrap_or_default()
 }
 
 fn sorted<T: Ord>(mut values: Vec<T>) -> Vec<T> {
