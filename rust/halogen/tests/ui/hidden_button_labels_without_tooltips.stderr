@@ -7,7 +7,7 @@ error[E0599]: no method named `hidden_button_labels` found for struct `halogen::
    |              --------------------------- method `hidden_button_labels` is available on `halogen::form::ToggleButtons<Venue, String>`
 17 |             .icons([("open", Icon::Check)])
 18 |             .hidden_button_labels(),
-   |              ^^^^^^^^^^^^^^^^^^^^ private field, not a method
+   |              ^^^^^^^^^^^^^^^^^^^^
    |
 help: there is a method `hidden_label` with a similar name
    |

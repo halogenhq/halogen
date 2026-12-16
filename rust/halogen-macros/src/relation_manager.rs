@@ -1526,7 +1526,7 @@ mod tests {
             "the boot check refuses a field of a column that the body doesn't name: {expanded}"
         );
         assert!(
-            expanded.contains("join_row_form : :: halogen :: form :: Form < Beat >"),
+            expanded.contains("join_row_form : :: halogen :: macro_support :: FormSpec"),
             "{expanded}"
         );
         assert!(expanded.contains("type Owner = User ;"), "{expanded}");

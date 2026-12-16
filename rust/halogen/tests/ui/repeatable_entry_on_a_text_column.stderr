@@ -19,7 +19,7 @@ help: the following other types implement trait `EntryItems`
 note: required by a bound in `halogen::entries::RepeatableEntry::<M, N>::new`
   --> src/entries/repeatable_entry.rs
    |
-   | impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
+   | impl<M, N: Serialize + Send + Sync + 'static> RepeatableEntry<M, N> {
 ...
    |     pub fn new<C>(column: C) -> Self
 ...
