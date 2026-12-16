@@ -26,26 +26,26 @@ These are the default theme's values. A panel that [sets its own colors](themes.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--background` | `#fafaf9` | `#0c0d0b` |
-| `--inset` | `#f5f5f3` | `#11120f` |
-| `--card` | `#ffffff` | `#181916` |
-| `--popover` | `#ffffff` | `#1e1f1b` |
-| `--row-hover` | `#eeeeea` | `#242520` |
+| `--background` | `#fafaf9` | `#10110f` |
+| `--inset` | `#f5f5f3` | `#141512` |
+| `--card` | `#ffffff` | `#1b1c19` |
+| `--popover` | `#ffffff` | `#212220` |
+| `--row-hover` | `#eeeeea` | `#292a25` |
 | `--inverse` | `#151713` | `#f1f2ec` |
-| `--inverse-foreground` | `#ffffff` | `#0c0d0b` |
-| `--border` | `#e5e5e2` | `#2a2c27` |
+| `--inverse-foreground` | `#ffffff` | `#10110f` |
+| `--border` | `#e5e5e2` | `#2e302b` |
 | `--border-strong` | `#85877f` | `#676a61` |
 | `--input` | `#8a8c84` | `#7c7f76` |
 | `--ring` | `#151713` | `#c9f31d` |
 | `--overlay` | `rgb(19 21 18 / 0.44)` | `rgb(0 0 0 / 0.6)` |
 | `--foreground` | `#151713` | `#f1f2ec` |
 | `--muted-foreground` | `#62655d` | `#a1a49a` |
-| `--sidebar` | `var(--inset)` | `var(--inset)` |
+| `--sidebar` | `#f0f0ed` | `#080907` |
 | `--sidebar-foreground` | `#363932` | `#c3c5bc` |
 | `--sidebar-muted` | `#61645c` | `#91948a` |
-| `--sidebar-accent` | `#e5e5e1` | `#23241f` |
+| `--sidebar-accent` | `#e0e0db` | `#1b1c19` |
 | `--sidebar-accent-foreground` | `#151713` | `#f5f6f0` |
-| `--sidebar-border` | `#e4e4df` | `#20211d` |
+| `--sidebar-border` | `#dcdcd6` | `#20211d` |
 | `--primary` | `#181a15` | `#c9f31d` |
 | `--primary-foreground` | `#ffffff` | `#151902` |
 | `--primary-hover` | `#34372f` | `#d8fa55` |
@@ -74,7 +74,7 @@ These are the default theme's values. A panel that [sets its own colors](themes.
 | `--gray` | `#656970` | `#7d8088` |
 | `--gray-foreground` | `#ffffff` | `#0c0d0f` |
 | `--gray-hover` | `#4f5359` | `#8f929a` |
-| `--gray-subtle` | `#f0f0ec` | `#282924` |
+| `--gray-subtle` | `#f0f0ec` | `#2b2c27` |
 | `--gray-text` | `#4f5359` | `#c1c4c9` |
 | `--chart-1` | `#23261e` | `#c9f31d` |
 | `--chart-2` | `#1d9999` | `#36baba` |
@@ -82,7 +82,9 @@ These are the default theme's values. A panel that [sets its own colors](themes.
 | `--chart-4` | `#c34189` | `#e670ac` |
 | `--chart-5` | `#85877f` | `#85887e` |
 
-Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.26:1 in light mode and 1.25:1 in dark mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes.
+Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.26:1 in light mode and 1.28:1 in dark mode.
+
+The sidebar is a step darker than the page, which lies on it as a sheet from the width at which the sidebar docks. The item under the pointer stands at least 1.15:1 off the sidebar. The current item is raised as a card, with a bar in `--sidebar-primary` at its start, through the `current-item` utility.
 
 The primary is ink in light mode and chlorine in dark mode, since chlorine can't carry text or a boundary on a light surface. The `link-underline` utility underlines a link that stands alone, so ink links differ from the text around them by more than color.
 
@@ -119,7 +121,7 @@ Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`
 | `--content-width`, `--aside-width` | `80rem`, `20rem` | Main content and aside |
 | `--topbar-height`, `--section-links-height` | `3.5rem`, `2.5rem` | Sticky offsets |
 | `--sidebar-width-open`, `--sidebar-width-rail` | `16rem`, `3rem` | Sidebar states |
-| `--radius` | `0.375rem` | Base corner radius |
+| `--radius` | `0.5rem` | Base corner radius |
 
 The field widths are upper bounds, so a narrow column can shrink an input. A separate date input takes its width from the schema's `inputWidth`, exposed as `--input-width`, and can reserve room for its icon. A segmented time input sizes to its segments.
 
@@ -150,7 +152,7 @@ On a coarse pointer each control height, `--hit` and the navigation item height 
 | `text-small` | 12 / 16px | Inherited |
 | `text-label` | 14 / 20px | 500 |
 | `text-section-title` | 16 / 24px | 600 |
-| `text-page-title` | 24 / 32px | 600 |
+| `text-page-title` | 28 / 34px | 600 |
 | `text-stat` | 30 / 36px | 600 |
 
 `text-count` is a trigger's count, after its label or on an icon button's corner, as unread notifications and action badges show. On phones the page header sets the title to 20 / 28px. `--font-sans`, `--font-mono` and `--font-serif` choose the families. Numbers that readers compare take tabular figures.

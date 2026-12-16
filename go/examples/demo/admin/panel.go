@@ -69,10 +69,7 @@ func Panel() *halogen.Panel[models.User] {
 		// as an app in the page's colors.
 		TouchIcon("/apple-touch-icon.png").
 		Manifest().
-		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b")).
-		// The blue of the anvil in the magazine's logo, from which the panel
-		// derives its accent's shades.
-		Colors(halogen.NewColors().Primary("#1447e6")).
+		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#10110f")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
 		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: schema.IconAnvil}).

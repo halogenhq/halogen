@@ -16,7 +16,7 @@
 
 :root {
     /* Shape: shadcn's `--radius`, from which the preset derives the scale of `rounded-sm` to `rounded-4xl`. */
-    --radius: 0.375rem;
+    --radius: 0.5rem;
 
     /* Motion: hover and colour changes, menus and popovers, then dialogs, sheets and toasts. */
     --duration-fast: 100ms;
@@ -73,8 +73,6 @@
     --accent-foreground: var(--foreground);
     --destructive: var(--danger-text);
 
-    /* The sidebar sits a step off the page on the inset tone in both themes, so it frames the content. */
-    --sidebar: var(--inset);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-ring: var(--ring);
@@ -103,11 +101,13 @@
 
     --foreground: #151713;
     --muted-foreground: #62655d;
+    /* The chrome that the page's sheet lies on, a step darker than the page in both themes. */
+    --sidebar: #f0f0ed;
     --sidebar-foreground: #363932;
     --sidebar-muted: #61645c;
-    --sidebar-accent: #e5e5e1;
+    --sidebar-accent: #e0e0db;
     --sidebar-accent-foreground: #151713;
-    --sidebar-border: #e4e4df;
+    --sidebar-border: #dcdcd6;
 
     /* Each colour's solid, the text on it, its hover, its subtle background and its text on a surface or the subtle. */
     --primary: #181a15;
@@ -159,15 +159,15 @@
     color-scheme: dark;
 
     /* Each surface up is lighter: a card 1.1:1 off the page; a hairline 1.28:1 off a card, near light mode's. */
-    --background: #0c0d0b;
-    --inset: #11120f;
-    --card: #181916;
-    --popover: #1e1f1b;
-    --row-hover: #242520;
+    --background: #10110f;
+    --inset: #141512;
+    --card: #1b1c19;
+    --popover: #212220;
+    --row-hover: #292a25;
     --inverse: #f1f2ec;
-    --inverse-foreground: #0c0d0b;
+    --inverse-foreground: #10110f;
 
-    --border: #2a2c27;
+    --border: #2e302b;
     --border-strong: #676a61;
     --input: #7c7f76;
     --ring: #c9f31d;
@@ -175,9 +175,10 @@
 
     --foreground: #f1f2ec;
     --muted-foreground: #a1a49a;
+    --sidebar: #080907;
     --sidebar-foreground: #c3c5bc;
     --sidebar-muted: #91948a;
-    --sidebar-accent: #23241f;
+    --sidebar-accent: #1b1c19;
     --sidebar-accent-foreground: #f5f6f0;
     --sidebar-border: #20211d;
 
@@ -210,7 +211,7 @@
     --gray: #7d8088;
     --gray-foreground: #0c0d0f;
     --gray-hover: #8f929a;
-    --gray-subtle: #282924;
+    --gray-subtle: #2b2c27;
     --gray-text: #c1c4c9;
 
     --chart-1: #c9f31d;

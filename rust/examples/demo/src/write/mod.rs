@@ -8,7 +8,7 @@ mod sign_up;
 
 use halogen::custom::CustomPage;
 use halogen::i18n::chosen_locale;
-use halogen::{AssetModule, Panel, PanelId, ResourcePage};
+use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage};
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
@@ -42,6 +42,8 @@ pub fn panel() -> Panel<User, Write> {
         .path(PATH)
         .renderer::<React>()
         .favicon("/favicon.ico")
+        // A staff writer works in both panels, and tells the portal by its blue.
+        .colors(Colors::new().primary("#1447e6"))
         .without_login()
         .registration::<SignUpPage>()
         .email_verification()

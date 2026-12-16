@@ -18,15 +18,18 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 		`<link rel="icon" href="/favicon.ico">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
-		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#0c0d0b">`,
+		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#10110f">`,
 	} {
 		if !strings.Contains(login.Body, tag) {
 			t.Errorf("the login page's head has no %s", tag)
 		}
 	}
-	// The accent is the blue of the logo's anvil.
-	if !strings.Contains(login.Body, "--primary:") {
-		t.Error("the login page's head sets no primary color")
+	// The portal has an accent of its own, and the staff's panel Halogen's.
+	if strings.Contains(login.Body, ":root{--primary:") {
+		t.Error("the staff's login page sets a primary color")
+	}
+	if signUp := client.Get("/write/register").AssertOK(); !strings.Contains(signUp.Body, ":root{--primary:") {
+		t.Error("the portal's sign-up sets no primary color")
 	}
 	client.Get("/admin/manifest.webmanifest").AssertOK().
 		AssertHeader("Content-Type", "application/manifest+json").

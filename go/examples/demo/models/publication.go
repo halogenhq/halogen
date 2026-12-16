@@ -20,7 +20,7 @@ type Publication struct {
 	// Logo is the path of the title's logo on the public disk, which the
 	// tenant menu shows.
 	Logo *string `json:"logo"`
-	// Color is the title's accent, as #1447e6.
+	// Color is the title's accent, as #c9f31d.
 	Color     *string   `json:"color"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
