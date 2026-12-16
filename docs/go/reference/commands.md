@@ -50,7 +50,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 | `--renderer <STRING>` | The import path of the renderer's package, whose `New` the panel draws with |
 | `--notifications` | The store and migration of the users' [database notifications](../notifications/database.md) |
 | `--saved-views` | The store and migration of the lists' [saved views](../tables/saved-views.md) |
-| `--activity-log` | The store and migration of the activity log |
+| `--activity-log` | The store and migration of the [activity log](../resources/activity-log.md) |
 | `--discussions` | The store and migration of [discussions](../realtime/discussions.md) on records and pages |
 | `--collaboration` | The store and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
 | `--imports` | The migration of the `imported_rows` table that the imports record their rows in, and the line that adds the workflow tables with `workflow.CreateTables` |
@@ -265,7 +265,7 @@ laravel make:halogen-plugin StockAlerts --element
 | `--vendor <STRING>` | With `--module`, the vendor of a community plugin, which names it `<vendor>-halogen-<name>` |
 | `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
 
-[Build a plugin](../plugins/build.md) walks through the generated plugin.
+[Build a plugin](../plugins/build.md) walks through the generated plugin, and [Package and publish a plugin](../plugins/publish.md) releases a module.
 
 ## Generator templates [#halogenstubs]
 

@@ -77,7 +77,7 @@ Go accepts any string in `Resource.Slug`. Halogen checks its spelling when the r
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's shop_products resource: its slug "shop_products" isn't in kebab case: set one with Slug, such as "shop-products"
 ```
 
-Keep the default `products` or choose `Slug("shop-products")`. Use lowercase ASCII letters and digits, with single dashes between words.
+Keep the default `products` or choose `Slug("shop-products")`. Use lowercase ASCII letters and digits, with single dashes between words. The same check covers the slugs of pages, dashboards and clusters, as [the boot diagnostic](boot-resources.md#slug-spelling) shows.
 
 ## See also
 

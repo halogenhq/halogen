@@ -98,5 +98,6 @@ Install `eventtest.New(client)` before sending the request. Use `halogentest.Ass
 ## See also
 
 - How-to: [Set up broadcasting](../realtime/set-up.md)
+- How-to: [Keep an activity log](../resources/activity-log.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)

@@ -46,7 +46,7 @@ Check the value with `Distinct()` across a repeater's items, with `UniqueIn` [on
 
 ### Live fields outside a form that sends its state
 
-A field's `AfterStateUpdated` runs on the server when the form sends its values. The forms of a resource and of a relation manager do, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
+A field's `AfterStateUpdated` runs on the server when the form sends its values, as [React to input on the server](../forms/live-fields.md) shows. The forms of a resource and of a relation manager do, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
 
 ```text
 halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state

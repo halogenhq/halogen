@@ -49,7 +49,7 @@ The Forge uses `unicode61 remove_diacritics 2` for its FTS5 tokenizer. Ordinary 
 
 ## Search
 
-`Table.SearchMode` takes a constant from `halogenhq.dev/halogen/schema`. The table uses `schema.SearchModeContains` by default, regardless of row count. A substring search treats `%` and `_` in the term as literal characters.
+`Table.SearchMode` takes a constant from `halogenhq.dev/halogen/schema`, as [Search a table](../tables/search.md#choose-a-search-mode) shows. The table uses `schema.SearchModeContains` by default, regardless of row count. A substring search treats `%` and `_` in the term as literal characters.
 
 | Engine | Default substring match | `TextColumn.WithoutSearchFolding()` |
 |---|---|---|
