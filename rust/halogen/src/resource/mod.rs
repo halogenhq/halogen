@@ -31,6 +31,7 @@ pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
 #[cfg(feature = "dev-mcp")]
 pub use self::capabilities::ResourceDevelopment;
+pub(crate) use self::capabilities::Sealed;
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,

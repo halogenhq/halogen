@@ -12,7 +12,7 @@ mod capabilities;
 mod changes;
 mod column_types;
 mod columns;
-mod construct;
+pub(crate) mod construct;
 mod database;
 pub(crate) mod development;
 mod doctor;
@@ -25,10 +25,10 @@ pub(crate) mod generics;
 mod global_search;
 mod has_many;
 mod infolist;
+pub(crate) mod kind;
 pub(crate) mod labels;
 mod lifecycle;
 mod links;
-pub(crate) mod mode;
 pub(crate) mod navigation;
 mod nesting;
 mod page_methods;
@@ -61,10 +61,10 @@ use self::form_records::{FormRecords, current_version, form_records};
 use self::generics::{UserParameter, declared_user};
 use self::has_many::{has_many_code, has_many_repeaters};
 use self::infolist::Infolist;
+use self::kind::resource_kind;
 use self::labels::resource_labels;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
-use self::mode::resource_mode;
 use self::navigation::Navigation;
 use self::page_methods::{page_heading, record_titles};
 use self::projection::Projection;
@@ -333,9 +333,9 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         replaced_delete: lifecycle.replaced_delete.as_ref(),
         reorders: reordering::reorder_column(declaration).is_some(),
     };
-    let mode = match &manager {
-        None => resource_mode(&args, &context, &narrow),
-        Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
+    let kind = match &manager {
+        None => resource_kind(&args, &context, &narrow),
+        Some(manager) => crate::relation_manager::kind(&args, &context, manager)?,
     };
     let tenancy = tenancy(&args, resource, user, manager.is_none() && args.parent.is_none());
     let title_column = title_name(args.record_title_attribute.as_ref());
@@ -359,9 +359,9 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         has_record_headings: words_records,
         labels: &labels,
     });
-    let (mode_parts, policy) = (&mode.parts, &mode.policy);
+    let (kind_parts, policy) = (&kind.construction.parts, &kind.construction.policy);
     let fields = quote! {
-        #mode_parts
+        #kind_parts
         infolist,
         export,
         import: import.map(::core::convert::From::from),
@@ -373,7 +373,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         facts: #facts,
     };
     let projection = if args.without_projection {
-        Projection::whole(&fields, &mode.construct)
+        Projection::whole(&fields, &kind.construction.construct)
     } else {
         let saved_relations = many.iter().map(|many| &many.relation);
         let saved_relations = saved_relations.chain(has_many.iter().map(|repeater| &repeater.relation));
@@ -385,13 +385,13 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
             &relation_columns,
             &columns,
             &saved_relations,
-            (&fields, &mode.construct),
+            (&fields, &kind.construction.construct),
         )?
     };
     let capabilities = capabilities(declaration, &exchange)?;
     let typed = typed_impl(&ResourceImpl {
         user,
-        mode: &mode,
+        typed: &kind.typed,
         navigation_badge: &navigation.badge,
         page_heading: &page_heading,
         capabilities: &capabilities.methods,
@@ -404,7 +404,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     } = projection;
     let constructor = constructor(Constructor {
         declaration,
-        mode: &mode,
+        construction: &kind.construction,
         tenancy: &tenancy,
         version: &version,
         links: &links,
@@ -427,13 +427,11 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         lifecycle: &lifecycle,
         saving: &saving,
         version: &version,
-        can_view: &mode.can_view,
         delete_record_write: &delete_record_write,
     });
     let form_records = form_records(FormRecords {
         user,
         lifecycle: &lifecycle,
-        form_record_actions: &mode.form_record_actions,
         record_title_attribute: &record_title_attribute,
     });
     let validation = validation::validation(validation::Validation {
@@ -455,7 +453,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let engine = engine(
         declaration,
         EngineParts {
-            mode: &mode,
+            related_methods: &kind.related_methods,
             after_save: &after_save,
             title_column: &title_column,
             index_attributes: &index_attributes,
@@ -478,7 +476,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         record_titles(declaration)?,
         constructor,
         save_items(declaration, &lifecycle, &saving),
-        mode.items,
+        kind.items,
         projected_keys,
         capabilities.items,
         write_helpers(&columns),

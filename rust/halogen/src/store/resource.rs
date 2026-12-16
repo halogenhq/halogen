@@ -26,6 +26,7 @@ use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::RelationManager;
+use crate::resource::Sealed;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
@@ -687,6 +688,8 @@ impl<R: StoreResource> StoreParts<R> {
         Ok((data, files))
     }
 }
+
+impl<R: StoreResource> Sealed for R {}
 
 impl<R: StoreResource> Resource<R::User> for R {
     fn identity(&self) -> &dyn ResourceIdentity<R::User> {

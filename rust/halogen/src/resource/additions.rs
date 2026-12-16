@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
+use super::capabilities::Sealed;
 use super::writes::database_transactions;
 use super::{
     BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
@@ -455,6 +456,8 @@ fn is_record_header(placement: Placement) -> bool {
 fn is_bulk(placement: Placement) -> bool {
     matches!(placement, Placement::Bulk(_))
 }
+
+impl<U> Sealed for Added<U> {}
 
 impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
     fn identity(&self) -> &dyn ResourceIdentity<U> {

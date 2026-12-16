@@ -5,7 +5,6 @@ use syn::{Ident, Path};
 
 use super::Declaration;
 use super::lifecycle::AfterSave;
-use super::mode::Mode;
 use super::projection::column_name;
 use super::relations::relation_name;
 use crate::args::{Args, GlobalColumn};
@@ -120,7 +119,8 @@ pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStrea
 }
 
 pub(super) struct EngineParts<'a> {
-    pub(super) mode: &'a Mode,
+    /// What the engine of a relation manager answers in place of a resource's.
+    pub(super) related_methods: &'a TokenStream,
     pub(super) after_save: &'a AfterSave,
     pub(super) title_column: &'a TokenStream,
     pub(super) index_attributes: &'a TokenStream,
@@ -129,18 +129,11 @@ pub(super) struct EngineParts<'a> {
 pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStream {
     let Declaration { user, .. } = *declaration;
     let EngineParts {
-        mode,
+        related_methods,
         after_save,
         title_column,
         index_attributes,
     } = parts;
-    let Mode {
-        authorize_view_any,
-        authorize_create,
-        row_states,
-        engine_methods,
-        ..
-    } = mode;
     let AfterSave {
         create_page_redirect,
         edit_page_redirect,
@@ -210,12 +203,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 &'a self,
                 trace: ::halogen::macro_support::Trace<'a>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let (user, scope) = (self.user, self.scope);
-                    let _ = scope;
-                    #authorize_view_any
-                    ::core::result::Result::Ok(())
-                })
+                ::std::boxed::Box::pin(self.resource.authorize_view_any(trace, self.user))
             }
 
             fn answers<'a>(
@@ -224,7 +212,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 shows_versions: bool,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::RowAnswers>> {
                 ::std::boxed::Box::pin(async move {
-                    let (resource, user, scope) = (self.resource, self.user, self.scope);
+                    let (resource, user) = (self.resource, self.user);
                     let records = records.of::<ResourceModel>()?;
                     let mut answers = ::std::vec::Vec::with_capacity(records.len());
                     for model in records {
@@ -234,16 +222,8 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                             ::core::option::Option::None
                         };
                         let record = &::halogen::ErasedRecord::new(self.slug, model);
-                        let row = ::halogen::macro_support::reading(user, model, async {
-                            let mut row = ::halogen::macro_support::RowAnswers::default();
-                            // A guest runs no action.
-                            if let ::core::option::Option::Some(user) = user {
-                                #row_states
-                            }
-                            row.can = abilities(user, model, scope).await?;
-                            ::core::result::Result::<_, ::laravel::Error>::Ok(row)
-                        })
-                        .await?;
+                        let row = ::halogen::macro_support::reading(user, model, resource.row_answers(user, record, version.as_ref()))
+                            .await?;
                         answers.push(::halogen::macro_support::RowAnswers { version, ..row });
                     }
                     ::core::result::Result::Ok(answers)
@@ -259,14 +239,14 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 record: &'a ::halogen::ErasedRecord<'a>,
                 ability: ::halogen::RecordAbility,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(async move { allows(self.scope, self.user, record.downcast_ref()?, ability).await })
+                ::std::boxed::Box::pin(self.resource.allows(self.user, record, ability))
             }
 
             fn abilities<'a>(
                 &'a self,
                 record: &'a ::halogen::ErasedRecord<'a>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Abilities> {
-                ::std::boxed::Box::pin(async move { abilities(self.user, record.downcast_ref()?, self.scope).await })
+                ::std::boxed::Box::pin(self.resource.abilities(self.user, record))
             }
 
             fn authorize_create<'a>(
@@ -274,11 +254,8 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 trace: ::halogen::macro_support::Trace<'a>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    let (resource, scope) = (self.resource, self.scope);
                     let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
-                    let _ = (resource, scope);
-                    #authorize_create
-                    ::core::result::Result::Ok(())
+                    self.resource.authorize_create(trace, user).await
                 })
             }
 
@@ -340,7 +317,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                 }))
             }
 
-            #engine_methods
+            #related_methods
 
             fn saved_page(
                 &self,

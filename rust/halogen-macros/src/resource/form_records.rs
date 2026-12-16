@@ -7,7 +7,6 @@ use super::lifecycle::Lifecycle;
 pub(super) struct FormRecords<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
-    pub(super) form_record_actions: &'a TokenStream,
     pub(super) record_title_attribute: &'a TokenStream,
 }
 
@@ -15,7 +14,6 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     let FormRecords {
         user,
         lifecycle,
-        form_record_actions,
         record_title_attribute,
     } = parts;
     let Lifecycle {
@@ -81,7 +79,21 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
                 .cloned()
                 .unwrap_or_default();
-            #form_record_actions
+            let mut page = ::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
+                key,
+                record,
+                entry_urls,
+                header_actions: ::std::vec::Vec::new(),
+                action_states: ::std::collections::BTreeMap::new(),
+                action_badges: ::core::default::Default::default(),
+                can_view,
+                locked_form,
+                infolist,
+                lazy_sections,
+            };
+            resource.add_page_actions(user, operation, &mut page).await?;
+            ::core::result::Result::Ok(page)
         }
 
         /// The record of a guest's View page: its route key, its title and the states of the

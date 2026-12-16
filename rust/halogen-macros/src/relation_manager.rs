@@ -8,7 +8,9 @@ use syn::visit::{self, Visit};
 use syn::{GenericArgument, Ident, ImplItem, ItemImpl, LitStr, Path, PathArguments, Type};
 
 use crate::args::Args;
-use crate::resource::mode::Mode;
+use crate::resource::construct::Construction;
+use crate::resource::kind::Kind;
+use crate::resource::resource_impl::TypedCode;
 use crate::resource::{self, Context};
 
 pub(crate) struct Manager {
@@ -338,7 +340,7 @@ pub(crate) fn declared(resource: &Ident, user: &Path, manager: &Manager) -> Toke
     }
 }
 
-pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
+pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Kind> {
     let Context {
         resource,
         model,
@@ -1234,133 +1236,93 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     };
 
-    Ok(Mode {
+    Ok(Kind {
         items,
-        resource_items: TokenStream::new(),
-        parts: quote! {
-            record_actions,
-            toolbar_actions,
-            index_actions: ::core::default::Default::default(),
-            create_actions: ::core::default::Default::default(),
-            edit_actions: ::core::default::Default::default(),
-            view_actions: ::core::default::Default::default(),
-            hidden_actions: ::core::default::Default::default(),
-            relation_managers: ::std::vec::Vec::new(),
-            header_widgets: ::std::vec::Vec::new(),
-            footer_widgets: ::std::vec::Vec::new(),
-            sub_navigation: ::std::vec::Vec::new(),
-            mcp: ::core::default::Default::default(),
-            api: ::core::default::Default::default(),
-        },
-        policy: quote!(::core::option::Option::None),
-        construct: quote!(Self {
-            parts: ::std::sync::Arc::new(parts),
-            header_actions,
-            #join_row_field
-        }),
-        typed: quote!(Typed<'_>),
-        typed_methods: quote! {
-            // A manager's records open in its modals, under the related resource's pages.
-            fn find<'a>(
-                &'a self,
-                slug: &'a str,
-                user: &'a #user,
-                key: &'a str,
-                locked: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
-                let _ = (slug, user, key, locked);
-                ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
-            }
-        },
-        row_states: quote! {
-            let mut actions = resource.record_actions.states(user, record).await?;
-            let mut allowed = resource.toolbar_actions.allowed(user, record).await?;
-            if !allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed() {
-                actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
-                allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
-            }
-            if let ::core::option::Option::Some(version) = &version {
-                resource.record_actions.set_version(&mut actions, version);
-            }
-            row.record_actions = ::core::option::Option::Some(actions);
-            row.bulk_actions = allowed;
-        },
-        form_record_actions: quote! {
-            let _ = user;
-            ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
-                model: ::core::clone::Clone::clone(read),
-                key,
-                record,
-                entry_urls,
-                header_actions: ::std::vec::Vec::new(),
-                action_states: ::std::collections::BTreeMap::new(),
-                action_badges: ::core::default::Default::default(),
-                can_view,
-                locked_form,
-                infolist,
-                lazy_sections,
-            })
-        },
-        can_view: quote!(
-            allows(scope, user, record, ::halogen::RecordAbility::View)
-                .await?
-                .allowed()
-        ),
-        authorize_view_any: quote! {
-            if !trace.authorize(scope.related.authorization().can_view_any(::core::convert::Into::into(user))).await? {
-                return ::core::result::Result::Err(::laravel::abort(403));
-            }
-        },
-        authorize_create: quote! {
-            if !trace.authorize(scope.related.authorization().can_create(user)).await? {
-                return ::core::result::Result::Err(::laravel::abort(403));
-            }
-        },
-        scope: quote! {
-            let key = model_facts().key_column();
-            let reached = scoped(user, scope).select_column(::core::clone::Clone::clone(&key));
-            ::halogen::ModelQuery::new(query.downcast::<ResourceModel>().filter(key.is_in(reached)))
-        },
-        boot_checks: quote! {
-            #join_row_construct
-            #dissociate_check
-            let join_row = join_row();
-            for column in table.iter_columns() {
-                let ::core::option::Option::Some(shown) = column.join_row_type() else {
-                    continue;
-                };
-                if join_row != ::core::option::Option::Some(shown) {
-                    problems.push(::std::format!(
-                        "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
-                         the join row in the relation, as in `BelongsToMany<Category, Beat>`",
-                        ::core::stringify!(#resource),
-                        column.name(),
-                        #relation_name,
-                    ));
+        construction: Construction {
+            items: TokenStream::new(),
+            parts: quote! {
+                record_actions,
+                toolbar_actions,
+                index_actions: ::core::default::Default::default(),
+                create_actions: ::core::default::Default::default(),
+                edit_actions: ::core::default::Default::default(),
+                view_actions: ::core::default::Default::default(),
+                hidden_actions: ::core::default::Default::default(),
+                relation_managers: ::std::vec::Vec::new(),
+                header_widgets: ::std::vec::Vec::new(),
+                footer_widgets: ::std::vec::Vec::new(),
+                sub_navigation: ::std::vec::Vec::new(),
+                mcp: ::core::default::Default::default(),
+                api: ::core::default::Default::default(),
+            },
+            policy: quote!(::core::option::Option::None),
+            construct: quote!(Self {
+                parts: ::std::sync::Arc::new(parts),
+                header_actions,
+                #join_row_field
+            }),
+            boot_checks: quote! {
+                #join_row_construct
+                #dissociate_check
+                let join_row = join_row();
+                for column in table.iter_columns() {
+                    let ::core::option::Option::Some(shown) = column.join_row_type() else {
+                        continue;
+                    };
+                    if join_row != ::core::option::Option::Some(shown) {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
+                             the join row in the relation, as in `BelongsToMany<Category, Beat>`",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                            #relation_name,
+                        ));
+                    }
+                    let shares_name = <ResourceModel as ::laravel::model::Model>::META
+                        .columns
+                        .iter()
+                        .any(|field| field.name == column.name());
+                    if shares_name {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: its related model has a column of that name, which the \
+                             record already carries",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                        ));
+                    }
                 }
-                let shares_name = <ResourceModel as ::laravel::model::Model>::META
-                    .columns
-                    .iter()
-                    .any(|field| field.name == column.name());
-                if shares_name {
-                    problems.push(::std::format!(
-                        "{} can't show `{}` of a join row: its related model has a column of that name, which the \
-                         record already carries",
-                        ::core::stringify!(#resource),
-                        column.name(),
-                    ));
-                }
-            }
-            problems.extend(::halogen::macro_support::form_actions_problem(
-                &form,
-                &::std::format!("{}'s form", ::core::stringify!(#resource)),
-            ));
+                problems.extend(::halogen::macro_support::form_actions_problem(
+                    &form,
+                    &::std::format!("{}'s form", ::core::stringify!(#resource)),
+                ));
+            },
         },
-        doctor: quote!({
-            let _ = resource;
-            ::core::option::Option::None
-        }),
-        engine_methods,
+        typed: TypedCode {
+            name: quote!(Typed<'_>),
+            methods: quote! {
+                // A manager's records open in its modals, under the related resource's pages.
+                fn find<'a>(
+                    &'a self,
+                    slug: &'a str,
+                    user: &'a #user,
+                    key: &'a str,
+                    locked: bool,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
+                    let _ = (slug, user, key, locked);
+                    ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
+                }
+            },
+            scope: quote! {
+                let key = model_facts().key_column();
+                let reached = scoped(user, scope).select_column(::core::clone::Clone::clone(&key));
+                ::halogen::ModelQuery::new(query.downcast::<ResourceModel>().filter(key.is_in(reached)))
+            },
+            doctor: quote!({
+                let _ = resource;
+                ::core::option::Option::None
+            }),
+        },
+        related_methods: engine_methods,
     })
 }
 
