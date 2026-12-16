@@ -16,7 +16,7 @@ Keep order lists and dashboard counts current while staff work. [Broadcasting](s
 
 ## Refresh a list at once
 
-The default **3 updated · Refresh** control lets users finish reading or selecting rows before the list moves. For a shared shipping queue, call `Table::auto_refresh` to reload as soon as a change arrives.
+The default **3 updated · Refresh** control lets users finish reading or selecting rows before the list moves. For a shared shipping queue, call `Table::auto_refresh` to reload as soon as a change arrives, and at most once every two seconds.
 
 This `OrderResource` edits the order number and lists it beside a status badge. Staff can search the number while the list follows other people's saves.
 

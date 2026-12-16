@@ -40,6 +40,7 @@ export function ActionProgress() {
 function Run({ run }: { run: QueuedRun }) {
     const t = useTranslator();
     const going = !run.isFinished && !run.isCancelled;
+    const retryUrl = run.retryUrl;
     const state = run.isCancelled
         ? t('actions.queued.stopped')
         : run.isFinished
@@ -71,6 +72,16 @@ function Run({ run }: { run: QueuedRun }) {
                     }
                 >
                     {t('actions.cancel')}
+                </Button>
+            )}
+            {retryUrl && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('actions.queued.retry', { label: run.label })}
+                    onClick={() => router.post(retryUrl, {}, { preserveScroll: true })}
+                >
+                    {t('imports.failed.retry')}
                 </Button>
             )}
         </li>

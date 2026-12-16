@@ -27,12 +27,12 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         impl #workflow {
             async fn handle(self, run: &::laravel::workflow::Run) -> ::laravel::Result<()> {
                 let import = &self.import;
+                import.set_run_attributes(run);
                 let batches = run
                     .step("plan", async { ::core::result::Result::Ok(import.batches()) })
                     .await?;
                 for (batch, chunks) in batches.into_iter().enumerate() {
-                    let token = import.batch_token(batch);
-                    run.step(::std::format!("dispatch batch {batch}"), async {
+                    let queued = run.step(::std::format!("dispatch batch {batch}"), async {
                         let jobs: ::std::vec::Vec<#chunk> = chunks
                             .clone()
                             .map(|chunk| #chunk {
@@ -42,20 +42,18 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                                 chunk,
                             })
                             .collect();
-                        let batch = ::laravel::queue::batch(jobs)
+                        let pending = ::laravel::queue::batch(jobs)
                             .name(import.batch_name())
                             .allow_failures()
                             .finally(#batch_finished {
                                 import: ::core::clone::Clone::clone(import),
-                                token: ::core::clone::Clone::clone(&token),
+                                run: run.id(),
+                                batch,
                             });
-                        // On the `sync` queue the batch's jobs run inside this step, so the step
-                        // holds its dispatch by pointer.
-                        ::halogen::macro_support::boxed(|| ::core::future::IntoFuture::into_future(batch)).await?;
-                        ::core::result::Result::Ok(())
+                        ::halogen::macro_support::enqueue(pending).await
                     })
                     .await?;
-                    run.wait_for::<()>(&token).await?;
+                    import.wait_for_batch(run, batch, queued).await?;
                     run.step(
                         ::std::format!("complete batch {batch}"),
                         import.complete(run.id(), &self.user, chunks),
@@ -72,8 +70,9 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 run.step("forget", import.discard()).await
             }
 
-            // A failed run keeps its files and the record of its rows, which `workflow:retry`
-            // resumes it from, until `halogen:prune` deletes them past the retention.
+            // A failed run keeps its files and the record of its rows, which "Try again" in the
+            // panel and `workflow:retry` resume it from, until `halogen:prune` deletes them past the
+            // retention.
             async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                 let _ = error;
                 let notification = self.import.fail::<#user>().await?;
@@ -112,17 +111,14 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         #[derive(::laravel::queue::Queueable)]
         struct #batch_finished {
             import: ::halogen::import::QueuedImport,
-            token: ::std::string::String,
+            run: ::laravel::workflow::RunId,
+            batch: usize,
         }
 
         #[::laravel::queue::callback]
         impl #batch_finished {
             async fn finally(self) -> ::laravel::Result<()> {
-                let resumed = ::laravel::workflow::resume(self.token, ()).await?;
-                if resumed == ::laravel::workflow::Resumed::NotFound {
-                    self.import.discard().await?;
-                }
-                ::core::result::Result::Ok(())
+                self.import.finish_batch(self.run, self.batch).await
             }
         }
     };

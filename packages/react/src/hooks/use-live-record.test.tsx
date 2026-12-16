@@ -20,7 +20,7 @@ function reloads(url: string, only: string[]) {
 
 // As the channel of post 7's record tells it.
 function written(deleted: boolean) {
-    const payload = { panel: '/admin', resource: 'posts', key: 7, actor: 2, deleted };
+    const payload = { panel: '/admin', resource: 'posts', keys: [7], actor: 2, deleted };
     const detail = { props: ['record'], event: RECORDS_CHANGED, payload };
     return document.dispatchEvent(new CustomEvent('inertia:live', { cancelable: true, detail }));
 }

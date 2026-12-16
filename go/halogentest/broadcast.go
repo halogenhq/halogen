@@ -11,11 +11,12 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 )
 
 // AssertRecordBroadcast fails t unless a panel that broadcasts sent a
-// halogen.RecordsChanged for the record of the resource slug whose primary
-// key is key, on the record's channel,
+// halogen.RecordsChanged that names the record of the resource slug whose
+// primary key is key, on the record's channel,
 // private-halogen.{panel}.{resource}.{key}, under the write's tenant in a
 // panel with tenants, which its open edit forms follow, through Laravel's
 // broadcast fake:
@@ -33,9 +34,11 @@ func AssertRecordBroadcast(t testing.TB, fake *broadcasttest.Fake, slug string, 
 	for _, sent := range fake.Broadcasted[halogen.RecordsChanged]() {
 		heard = append(heard, string(sent.Data))
 		changed := sent.Event.(halogen.RecordsChanged)
-		if changed.Resource != slug || changed.Key.String() != want {
+		at := slices.IndexFunc(changed.Keys, func(key schema.RecordKey) bool { return key.String() == want })
+		if changed.Resource != slug || at < 0 {
 			continue
 		}
+		changed.Keys = changed.Keys[at : at+1]
 		channels := changed.BroadcastOn()
 		channel := channels[len(channels)-1].String()
 		if slices.ContainsFunc(sent.Channels, func(c broadcast.Channel) bool { return c.String() == channel }) {

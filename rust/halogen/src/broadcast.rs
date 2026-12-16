@@ -6,7 +6,8 @@
 //! The panel's own listeners hear its write events, [`RecordCreated`], [`RecordUpdated`],
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], once the write commits, and broadcast a
 //! [`RecordsChanged`], which carries the IDs of the record and of its writer alone, to the browsers
-//! of everyone but the tab that wrote it. The channels are private, and the panel authorizes them at
+//! of everyone but the tab that wrote it. A run on many records, a chunk of an import and a reorder
+//! broadcast one for each hundred records. The channels are private, and the panel authorizes them at
 //! `POST {panel}/broadcasting/auth`, under its own middleware, and in a panel with tenants at
 //! `POST {panel}/{tenant}/broadcasting/auth`, under the tenant that the endpoint identifies:
 //!
@@ -23,18 +24,21 @@
 //! ([`FieldFocus`](crate::schema::props::FieldFocus)). `{panel}` is the panel's path without its
 //! slashes, as `admin`, after its domain when it has one, as `write.example.com;admin`, so that two
 //! panels on two hosts that share a path broadcast apart, followed in a panel with tenants by the
-//! segment of the tenant that the write was under, its slug in the panel's URLs, as `admin.forge`, so that a tenant's browsers hear their
-//! own tenant's writes alone, and a user subscribes under a tenant that they belong to alone.
+//! segment of the tenant that the write was under, its slug in the panel's URLs, as `admin.forge`,
+//! so that a tenant's browsers hear their own tenant's writes alone, and a user subscribes under a
+//! tenant that they belong to alone.
 //! `{resource}` is the resource's slug, a cluster's `/` written `;`, and a record's `{key}` its
 //! primary key, which stays the same when a save changes its route key. A record whose key holds a
 //! dot, which would split it across the name's segments, or a character that a channel's name can't
 //! hold, has no channel of its own.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use laravel::broadcast::{self, Broadcast, Channel, Channels, Member};
 use laravel::config::Config;
 use laravel::container::Registrar;
+use laravel::context::Context;
 use laravel::event::Event;
 use laravel::inertia::{self, LiveChannel, LiveListener, Prop};
 use laravel::prelude::*;
@@ -42,6 +46,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
+use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
 use crate::schema::props::PresenceMember;
 use crate::tenancy::Segments;
@@ -52,41 +57,165 @@ pub(crate) const NOTIFICATION_EVENT: &str = "halogen.notification";
 // A bulk action's burst refreshes the list once.
 const RECORDS_THROTTLE: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// A panel wrote a record of one of its resources: it created, updated, deleted or ran an action on
-/// it. It carries IDs alone, the record's and its writer's, never its values, since everyone on the
-/// channel receives it, and each browser that shows the record reloads it under its user's policy.
+const EVENT_RECORDS: usize = 100;
+
+// Reverb refuses a request over 10,000 bytes, which holds each record's channel and its key.
+const EVENT_BYTES: usize = 9_000;
+
+/// A panel wrote records of one of its resources: it created, updated, deleted or ran an action on
+/// them. It carries IDs alone, the records' and their writer's, never their values, since everyone on
+/// the channel receives it, and each browser that shows one reloads it under its user's policy.
 ///
-/// It broadcasts on the resource's channel, `halogen.{panel}.{resource}`, and on the record's,
+/// A single write broadcasts its record at once. A bulk action's run, a chunk of an import and a
+/// reorder broadcast their records together, up to a hundred in each event, each record once.
+///
+/// It broadcasts on the resource's channel, `halogen.{panel}.{resource}`, and on that of each record,
 /// `halogen.{panel}.{resource}.{key}`, unless the record has no channel of its own, each under the
-/// write's tenant in a panel with tenants.
+/// writes' tenant in a panel with tenants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, laravel::event::Event)]
 #[event(broadcast)]
 pub struct RecordsChanged {
     /// The path of the panel, such as `/admin`, after its domain when it has one, as
     /// `write.example.com/admin`, which names its channels.
     pub panel: String,
-    /// The segment of the tenant that the write was under, its slug in the panel's URLs, such as
+    /// The segment of the tenant that the writes were under, its slug in the panel's URLs, such as
     /// `forge`, in a panel with tenants.
     pub tenant: Option<String>,
     /// The resource's slug, such as `posts`.
     pub resource: String,
-    /// The record's key, such as `42`.
-    pub key: Value,
-    /// The key of the user who wrote it, by whom a form that has the record open names them among
+    /// The records' primary keys, such as `42`.
+    pub keys: Vec<Value>,
+    /// The key of the user who wrote them, by whom a form that has a record open names them among
     /// those on the record's presence channel.
     pub actor: Value,
-    /// Whether the write deleted the record, which a form that edits it can no longer save.
+    /// Whether the writes deleted the records, which a form that edits one can no longer save.
     pub deleted: bool,
 }
 
 impl Broadcast for RecordsChanged {
     fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
-        let tenant = self.tenant.as_deref();
-        let mut channels = vec![Channel::private(resource_channel(&self.panel, tenant, &self.resource))?];
-        if let Some(record) = record_channel(&self.panel, tenant, &self.resource, &self.key) {
+        let mut channels = vec![Channel::private(resource_channel(
+            &self.panel,
+            self.tenant.as_deref(),
+            &self.resource,
+        ))?];
+        for record in self.keys.iter().filter_map(|key| self.record_channel(key)) {
             channels.push(Channel::private(record)?);
         }
         Ok(channels)
+    }
+}
+
+impl RecordsChanged {
+    fn record_channel(&self, key: &Value) -> Option<String> {
+        record_channel(&self.panel, self.tenant.as_deref(), &self.resource, key)
+    }
+
+    // The record's part of Reverb's request, which holds the payload as text and so quotes its key twice.
+    fn size_of(&self, key: &Value) -> usize {
+        let channel = self
+            .record_channel(key)
+            .map_or(0, |channel| channel.len() + r#""private-","#.len());
+        key_text(key).len() + r#"\"\","#.len() + channel
+    }
+}
+
+// The listeners of a write run in a task of their own once it commits, under the context of the request or the job.
+type Gathering = Arc<Mutex<Option<Vec<RecordsChanged>>>>;
+
+#[laravel::once]
+async fn gathering() -> Gathering {
+    Gathering::default()
+}
+
+fn changes_of(gathering: &Gathering) -> MutexGuard<'_, Option<Vec<RecordsChanged>>> {
+    gathering.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct OpenGathering(Gathering);
+
+impl OpenGathering {
+    fn end(&self) -> Vec<RecordsChanged> {
+        events_of(changes_of(&self.0).take().unwrap_or_default())
+    }
+}
+
+// A browser that leaves drops the run halfway, whose writes until then are told too.
+impl Drop for OpenGathering {
+    fn drop(&mut self) {
+        let events = self.end();
+        if events.is_empty() || Context::current().is_none() {
+            return;
+        }
+        if let Err(error) = laravel::task::background(async move {
+            send(events).await;
+            Ok(())
+        }) {
+            laravel::report(error);
+        }
+    }
+}
+
+/// Runs `run`, whose writes the other browsers hear of together once it ends, even when it fails halfway.
+pub(crate) async fn gathered<T>(run: impl Future<Output = T>) -> T {
+    let gathering = gathering().await;
+    if changes_of(&gathering).is_some() {
+        return run.await;
+    }
+    *changes_of(&gathering) = Some(Vec::new());
+    let gathering = OpenGathering(gathering);
+    let ran = run.await;
+    // In a task, which goes on when the browser leaves meanwhile.
+    if let Err(error) = laravel::task::spawn(send(gathering.end())).await {
+        laravel::report(error);
+    }
+    ran
+}
+
+// A run is one user's, under one panel and tenant.
+fn gather(changes: &mut Vec<RecordsChanged>, changed: RecordsChanged) {
+    let beside = changes
+        .iter_mut()
+        .find(|change| change.resource == changed.resource && change.deleted == changed.deleted);
+    match beside {
+        Some(change) => change.keys.extend(changed.keys),
+        None => changes.push(changed),
+    }
+}
+
+// Each record is in one event: in a delete's, rather than that of the action that deleted it.
+fn events_of(changes: Vec<RecordsChanged>) -> Vec<RecordsChanged> {
+    let (deleted, changed): (Vec<_>, Vec<_>) = changes.into_iter().partition(|change| change.deleted);
+    let mut told = HashSet::new();
+    let mut events = Vec::new();
+    for mut event in deleted.into_iter().chain(changed) {
+        let mut size = 0;
+        for key in std::mem::take(&mut event.keys) {
+            if !told.insert((event.resource.clone(), key_text(&key))) {
+                continue;
+            }
+            let key_size = event.size_of(&key);
+            if event.keys.len() == EVENT_RECORDS || size + key_size > EVENT_BYTES {
+                events.push(event.clone());
+                event.keys.clear();
+                size = 0;
+            }
+            size += key_size;
+            event.keys.push(key);
+        }
+        if !event.keys.is_empty() {
+            events.push(event);
+        }
+    }
+    events
+}
+
+// A broadcast that fails is reported, and the writes, which committed, stand.
+async fn send(events: Vec<RecordsChanged>) {
+    for event in events {
+        if let Err(error) = enqueue(broadcast::event(event).to_others()).await {
+            laravel::report(error);
+        }
     }
 }
 
@@ -256,7 +385,7 @@ pub(crate) fn listen<U>(app: &mut Registrar, panel: &AnyPanel<U>) {
                         panel: channel_path.clone(),
                         tenant: crate::tenancy::current_segment(),
                         resource: event.resource.clone(),
-                        key: event.key.clone(),
+                        keys: vec![event.key.clone()],
                         actor: event.actor.clone(),
                         deleted: $deleted,
                     });
@@ -278,9 +407,12 @@ async fn announce(changed: Option<RecordsChanged>) {
     let Some(changed) = changed else {
         return;
     };
-    if let Err(error) = broadcast::event(changed).to_others().await {
-        laravel::report(error);
+    let gathering = gathering().await;
+    if let Some(changes) = &mut *changes_of(&gathering) {
+        gather(changes, changed);
+        return;
     }
+    send(vec![changed]).await;
 }
 
 pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channels {
@@ -475,6 +607,9 @@ pub(crate) fn websocket_origin(connection: &schema::props::Broadcasting) -> Stri
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use laravel::broadcast::BroadcastFake;
     use serde_json::json;
 
     use super::*;
@@ -517,12 +652,12 @@ mod tests {
     }
 
     #[test]
-    fn a_change_broadcasts_on_the_resource_and_on_the_record() {
+    fn a_change_broadcasts_on_the_resource_and_on_each_record() {
         let changed = RecordsChanged {
             panel: "/admin".into(),
             tenant: None,
             resource: "posts".into(),
-            key: json!(42),
+            keys: vec![json!(42), json!(43)],
             actor: json!(7),
             deleted: false,
         };
@@ -532,9 +667,16 @@ mod tests {
             .iter()
             .map(|channel| channel.name().to_owned())
             .collect();
-        assert_eq!(names, ["halogen.admin.posts", "halogen.admin.posts.42"]);
+        assert_eq!(
+            names,
+            [
+                "halogen.admin.posts",
+                "halogen.admin.posts.42",
+                "halogen.admin.posts.43"
+            ]
+        );
         let spaced = RecordsChanged {
-            key: json!("not a channel"),
+            keys: vec![json!("not a channel")],
             ..changed.clone()
         };
         assert_eq!(spaced.broadcast_on().unwrap().len(), 1, "a key a channel can't hold");
@@ -544,10 +686,133 @@ mod tests {
         };
         assert_eq!(under.broadcast_on().unwrap()[0].name(), "halogen.admin.forge.posts");
         let dotted = RecordsChanged {
-            key: json!("crowd.jpg"),
+            keys: vec![json!("crowd.jpg")],
             ..changed
         };
         assert_eq!(dotted.broadcast_on().unwrap().len(), 1, "a key that a dot splits");
+    }
+
+    fn writes(resource: &str, deleted: bool, keys: impl IntoIterator<Item = Value>) -> RecordsChanged {
+        RecordsChanged {
+            panel: "/admin".into(),
+            tenant: None,
+            resource: resource.into(),
+            keys: keys.into_iter().collect(),
+            actor: json!(3),
+            deleted,
+        }
+    }
+
+    fn events(writes: impl IntoIterator<Item = RecordsChanged>) -> Vec<RecordsChanged> {
+        let mut changes = Vec::new();
+        for changed in writes {
+            gather(&mut changes, changed);
+        }
+        events_of(changes)
+    }
+
+    #[test]
+    fn a_run_tells_of_a_hundred_records_in_each_event() {
+        let told = events((1..=250).map(|key| writes("posts", false, [json!(key)])));
+        assert_eq!(
+            told,
+            [
+                writes("posts", false, (1..=100).map(|key| json!(key))),
+                writes("posts", false, (101..=200).map(|key| json!(key))),
+                writes("posts", false, (201..=250).map(|key| json!(key))),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_run_tells_of_each_record_once_and_of_a_deleted_one_as_deleted() {
+        // A bulk delete tells of each record as deleted, then as one that the action ran on.
+        let told = events([
+            writes("posts", true, [json!(1)]),
+            writes("posts", false, [json!(1)]),
+            writes("posts", true, [json!(2)]),
+            writes("posts", false, [json!(2)]),
+            writes("posts", false, [json!(3)]),
+            writes("posts", false, [json!(3)]),
+            writes("tags", false, [json!(1)]),
+        ]);
+        assert_eq!(
+            told,
+            [
+                writes("posts", true, [json!(1), json!(2)]),
+                writes("posts", false, [json!(3)]),
+                writes("tags", false, [json!(1)]),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_event_of_long_keys_stays_within_what_reverb_takes() {
+        let key = |index| json!(format!("0199f3a2-7c5e-7d10-8f00-{index:012}"));
+        let told = events((0..100).map(|index| writes("newsletter-subscribers", false, [key(index)])));
+        assert_eq!(told.len(), 2);
+        assert_eq!(told.iter().map(|event| event.keys.len()).sum::<usize>(), 100);
+        for event in told {
+            let channels: Vec<String> = event
+                .broadcast_on()
+                .unwrap()
+                .iter()
+                .map(|channel| format!("private-{}", channel.name()))
+                .collect();
+            let request = json!({
+                "name": "RecordsChanged",
+                "data": serde_json::to_string(&event).unwrap(),
+                "channels": channels,
+                "socket_id": "1234567890.1234567890",
+            });
+            assert!(request.to_string().len() <= 10_000, "{} records", event.keys.len());
+        }
+    }
+
+    fn told(sent: &BroadcastFake) -> Vec<Value> {
+        let events = sent.broadcast_named("RecordsChanged");
+        events.iter().map(|event| event.payload["keys"].clone()).collect()
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_run_tells_of_its_writes_once_it_ends_and_a_single_write_at_once(_app: laravel::Application) {
+        let sent = broadcast::fake();
+        let write = |key: i64| announce(Some(writes("posts", false, [json!(key)])));
+        gathered(async {
+            write(1).await;
+            gathered(write(2)).await;
+            assert!(told(&sent).is_empty(), "the run goes on");
+        })
+        .await;
+        assert_eq!(told(&sent), [json!([1, 2])]);
+        write(3).await;
+        assert_eq!(told(&sent), [json!([1, 2]), json!([3])]);
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_run_that_its_browser_left_tells_of_what_it_wrote(_app: laravel::Application) {
+        let sent = broadcast::fake();
+        let run = gathered(async {
+            announce(Some(writes("posts", false, [json!(1)]))).await;
+            std::future::pending::<()>().await;
+        });
+        tokio::time::timeout(Duration::from_millis(10), run)
+            .await
+            .expect_err("the run never ends");
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while told(&sent).is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the run's write is told");
+        assert_eq!(told(&sent), [json!([1])]);
     }
 
     #[test]

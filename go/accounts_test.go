@@ -155,7 +155,7 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 		SocialLogin(accounts.NewProvider(social.GitHub))
 
 	return laraveltest.New(t, laravel.Options{
-		Packages: []laravel.Package{renderer, admin, site},
+		Packages: []laravel.Package{admin, site},
 		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada"), eve()}})},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web = append(m.Web, auth.Session[colleague]{Username: "username", RememberFor: 30 * 24 * time.Hour})

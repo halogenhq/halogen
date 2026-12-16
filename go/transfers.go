@@ -167,6 +167,7 @@ type transfers[U auth.Authenticatable] interface {
 	importExample(p *Panel[U], req *web.Request) *web.Response
 	storeImport(p *Panel[U], req *web.Request) *web.Response
 	importFailures(p *Panel[U], req *web.Request) *web.Response
+	retryImport(p *Panel[U], req *web.Request) *web.Response
 	importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error
 	importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
 	finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error
@@ -190,6 +191,7 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]
 		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
 		p.importRoute(route.Post("/imports", handle(transfers[U].storeImport)).Name("store"), resource)
 		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
 	})
 }
 
@@ -331,6 +333,7 @@ func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resource
 			store.Limits(web.Limits{Uploads: largest + 1<<20})
 		}
 		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
 	})
 }
 

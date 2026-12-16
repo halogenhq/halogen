@@ -56,7 +56,7 @@ A focus event carries a field's path, never its value. Reverb's `members` policy
 
 A record's broadcast holds IDs and a deletion flag. Each browser reloads through its user's own scope and policy, and the tab that made the write doesn't receive it. The panel's channel names drop the path's outer slashes and write its inner ones as `;`, and a tenant's segment comes before the resource's.
 
-Lists gather changes for two seconds before they refresh or count them. A notification carries its message on its recipient's channel, and presence shares each member's name and avatar with the others.
+A list that refreshes itself reloads at most once every two seconds. A notification carries its message on its recipient's channel, and presence shares each member's name and avatar with the others.
 
 | Channel | Subscription rule |
 |---|---|

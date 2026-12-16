@@ -175,7 +175,7 @@ export interface QueuedRunProgress {
     id: string;
 }
 /**
- * The event `RecordsChanged` of a write of a resource's record, on the resource's channel and the record's: the IDs of the record and of the user who wrote it alone, which each browser reloads under its user's policy.
+ * The event `RecordsChanged` of a write of a resource's records, on the resource's channel and each record's: the IDs of the records and of the user who wrote them alone, which each browser reloads under its user's policy. A single write tells of its record at once; a run on many records, a chunk of an import or a reorder tells of up to a hundred records in each event, each record once, and a record that it deleted as deleted alone.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "RecordsChanged".
@@ -193,10 +193,13 @@ export interface RecordsChanged {
      * The resource's slug.
      */
     resource: string;
-    key: RecordKey;
+    /**
+     * The primary keys of the records, from one to a hundred.
+     */
+    keys: RecordKey[];
     actor: RecordKey;
     /**
-     * Whether the write deleted the record.
+     * Whether the write deleted the records.
      */
     deleted: boolean;
 }
@@ -13551,6 +13554,10 @@ export interface QueuedRun {
      * How many records or rows it runs on.
      */
     records: number;
+    /**
+     * The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.
+     */
+    retryUrl?: string;
 }
 /**
  * The props that every page of the panel shares.

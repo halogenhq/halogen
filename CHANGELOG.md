@@ -32,6 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
+- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/retry/{import}` takes the place of `workflow:retry` for them.
+- `QueuedRun` in the contract takes `retryUrl`, which resumes an import that failed.
 - A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
 - The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.
 - `halogen:mcp`, a local MCP server that lets a coding agent read the docs of the installed version, each resource's declaration, the schema that a page sends to a user and the doctor's findings. It answers where `APP_ENV` is `local` or `testing`, and changes nothing. Start it with `cargo run --features halogen/dev-mcp -- halogen:mcp` in Rust, and with `go run -tags halogen_dev_mcp . halogen:mcp` in Go. No other build holds it.
@@ -55,6 +57,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
 - Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
 - Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
+- **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
+- Rust: an import's run reads its batch every ten minutes, as Go's does, and goes on once the batch has finished, where a lost callback left it waiting.
+- `halogen:prune` runs one at a time on servers that share a cache store, and passes over a file that another prune deleted. Go's scheduled pruning runs on one server each hour.
+- A second click on **Export** within ten seconds queues no second export of the same records, columns and format.
 - Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
@@ -117,6 +123,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
 - **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
 - Go: two panels with different stores of one type refuse to boot, and the message names both.
+- **Breaking:** `RecordsChanged` names its records in `keys`, where it named one in `key`. A bulk action, an import, a reorder and an undo send one event for up to 100 records, where each record sent its own.
+- A list that refreshes itself reloads at most once every two seconds while changes arrive.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
 - **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
 - **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
@@ -137,6 +145,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
+- An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
+- Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
 - Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.

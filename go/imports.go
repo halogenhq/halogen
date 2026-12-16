@@ -26,6 +26,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -574,7 +575,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
 			return err
 		}
-		link, err := urls.Route(ctx, p.transferRoute(run.Origin, importsRoute+".failures"), run.Origin.routeParams(ctx, "import", run.ID)...)
+		link, err := urls.Route(ctx, p.transferRoute(run.Origin, importsRoute+".failures"), run.Origin.routeParams("import", run.ID)...)
 		if err != nil {
 			return err
 		}
@@ -615,6 +616,79 @@ func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queu
 	}
 
 	return []byte(file.String())
+}
+
+// Another user's import, or one under another panel, tenant or list, is a 404, and of two clicks at once the store
+// retries the run once.
+func (r *Resource[M, U]) retryImport(p *Panel[U], req *web.Request) *web.Response {
+	if r.imports == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := r.authorizeImport(req); err != nil {
+		return web.Fail(err)
+	}
+	id := req.PathValue("import")
+	if len(id) != 26 || !isAlphanumeric(id) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if _, err := rate.Attempt(req, "halogen.imports:"+files.Owner(auth.ID(req)), importLimit); err != nil {
+		return web.Fail(err)
+	}
+	im := queuedImport{ID: id, Origin: r.originAt(req, p), Disk: r.importFiles(p).Disk}
+	run, found, err := findImportRun(req, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !found || run.files != im.work() {
+		return web.Abort(http.StatusNotFound)
+	}
+	kept, err := im.storage().Use(req).Exists(req, im.chunkFile(0))
+	if err != nil {
+		return web.Fail(err)
+	}
+	resumed := kept && !run.status.Ended()
+	if kept && run.status == workflow.Failed {
+		if resumed, err = p.retryImportRun(req, im, run, r.labels.In(req).NavigationLabel); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if !resumed {
+		NewNotification(p.trans(req, "imports.not_resumed.title", nil)).
+			Body(p.trans(req, "imports.not_resumed.body", nil)).
+			Status(schema.StatusWarning).
+			send(req)
+		return web.Back()
+	}
+	NewNotification(p.trans(req, "imports.retried.title", nil)).
+		Body(p.trans(req, "imports.retried.body", nil)).
+		Status(schema.StatusInfo).
+		send(req)
+
+	return web.Back()
+}
+
+// Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be.
+func (p *Panel[U]) retryImportRun(req *web.Request, im queuedImport, run importRun, label string) (bool, error) {
+	retried, err := workflow.Retry(req, run.id)
+	if err != nil {
+		return false, err
+	}
+	if !retried {
+		again, found, err := findImportRun(req, im.ID)
+		return found && !again.status.Ended(), err
+	}
+	retry, err := p.importRetryURL(req, im.Origin, im.ID)
+	if err != nil {
+		return false, err
+	}
+
+	return true, followRun(req, followedRun{
+		Import:  im.ID,
+		Run:     string(run.id),
+		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),
+		Records: run.rows,
+		Retry:   retry,
+	})
 }
 
 func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Response {

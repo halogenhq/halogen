@@ -1,5 +1,6 @@
 use laravel::prelude::*;
 
+use crate::broadcast::gathered;
 use crate::resource::Reordering;
 use crate::schema::Status;
 use crate::tenancy::Segments;
@@ -20,7 +21,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let resource = &panel.resource_at(&user, &slug).await?;
     let writes = resource.writes().ok_or_else(|| laravel::abort(404))?;
-    match writes.reorder(&user, input.keys).await? {
+    match gathered(writes.reorder(&user, input.keys)).await? {
         Reordering::Reordered => {}
         // Inertia reads a 409 as a version or location change, so the list's change goes back with
         // a toast, and the list's fresh rows show the records in their order.

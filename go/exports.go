@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"iter"
@@ -50,6 +52,10 @@ const (
 )
 
 const exportStreamLifetime = 5 * time.Minute
+
+// Of two clicks on Export at once, or this long apart, the first alone
+// queues the list.
+const exportStartLock = 10 * time.Second
 
 // ExportRangeRows is how many records each job of a queued export writes:
 // the plan freezes the list's keys in ranges of at most this many.
@@ -129,15 +135,23 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
 			return web.Fail(err)
 		}
-		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams(req, "token", token)...)
+		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams("token", token)...)
 		if err != nil {
 			return web.Fail(err)
 		}
 		return inertia.Location(location)
 	}
-	run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
-	if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
+	lock := cache.Lock(exportStartKey(at, body), exportStartLock)
+	first, err := lock.Acquire(req)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if first {
+		run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
+		if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
+			_, released := lock.Release(req)
+			return web.Fail(errors.Join(err, released))
+		}
 	}
 	NewNotification(p.trans(req, "exports.queued.title", nil)).
 		Body(p.trans(req, "exports.queued.body", nil)).
@@ -163,6 +177,12 @@ func (r *Resource[M, U]) backToList(ctx context.Context, query string) *web.Resp
 }
 
 func exportStreamKey(token string) string { return "halogen.exports.stream:" + token }
+
+func exportStartKey(at origin, body exportRequest) string {
+	asked := sha256.Sum256(fmt.Appendf(nil, "%q\x00%q", []string{at.Panel, at.TenantKey, at.Resource, at.Parent, at.Record, at.Relation, at.Owner}, body))
+
+	return fmt.Sprintf("halogen.exports.start:%x", asked)
+}
 
 func (r *Resource[M, U]) chooseExport(ctx context.Context, p *Panel[U], body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.export.Format(body.Format)
@@ -519,7 +539,7 @@ func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
 		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
 			_, err := p.Prune(ctx)
 			return err
-		}).Hourly().WithoutOverlapping()
+		}).Hourly().OnOneRunner().WithoutOverlappingFor(6 * time.Hour)
 	})
 }
 
@@ -676,7 +696,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	if err := disk.Put(ctx, export.file(), file.Bytes()); err != nil {
 		return err
 	}
-	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
+	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams("exports", "exports", "file", export.ID+"."+export.Extension)...)
 	if err != nil {
 		return err
 	}

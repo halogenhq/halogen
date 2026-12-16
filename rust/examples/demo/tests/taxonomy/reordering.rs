@@ -6,12 +6,49 @@ use app::admin::resources::CategoryResource;
 use app::models::{Category, Role};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use laravel::broadcast;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::support::{forge, staff};
 
 const LIST: &str = "/admin/forge/categories";
+
+#[laravel::test]
+async fn a_new_order_tells_the_open_lists_of_every_section_in_one_event(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut sections = Vec::new();
+    for (position, slug) in (1..).zip(["news", "events", "opinion"]) {
+        sections.push(
+            create!(Category::factory() { name: slug, slug, position })
+                .recycle(&forge)
+                .await?
+                .id,
+        );
+    }
+    let broadcasts = broadcast::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .reorder::<CategoryResource>(["opinion", "news", "events"])
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let told = broadcasts.broadcast_named("RecordsChanged");
+    assert_eq!(
+        told.len(),
+        1,
+        "{:#?}",
+        told.iter().map(|sent| &sent.payload).collect::<Vec<_>>()
+    );
+    let mut keys: Vec<i64> = serde_json::from_value(told[0].payload["keys"].clone())?;
+    keys.sort_unstable();
+    sections.sort_unstable();
+    assert_eq!(keys, sections);
+    Ok(())
+}
 
 #[laravel::test]
 async fn a_list_that_changed_since_it_loaded_keeps_its_order(app: Application) -> laravel::Result<()> {
