@@ -9,7 +9,7 @@
     {
       "page": "concepts/three-doors",
       "phase": "P70",
-      "reason": "the Go edition has no MCP server or HTTP API yet; T70.41 ports P55 and P59"
+      "reason": "the Go edition has no MCP server (T70.50) or HTTP API (T70.51) yet"
     },
     {
       "page": "deployment/performance",
@@ -42,21 +42,13 @@
       "reason": "TextEntry has no FileAttachmentsDisk or FileAttachmentsVisibility, which resolve the images that a rich text's data-id names on the View page (T70.14)"
     },
     {
-      "page": "integrations/access",
-      "phase": "P54"
-    },
-    {
       "page": "integrations/assistant",
       "phase": "P56"
     },
     {
-      "page": "integrations/enterprise",
-      "phase": "P54"
-    },
-    {
       "page": "integrations/http-api",
       "phase": "P70",
-      "reason": "the Go edition has no HTTP API yet; T70.41 ports P59"
+      "reason": "the Go edition has no HTTP API yet (T70.51)"
     },
     {
       "page": "integrations/index",
@@ -65,11 +57,7 @@
     {
       "page": "integrations/mcp-server",
       "phase": "P70",
-      "reason": "the Go edition has no MCP server yet; T70.41 ports P55"
-    },
-    {
-      "page": "integrations/oauth",
-      "phase": "P54"
+      "reason": "the Go edition has no MCP server yet (T70.50)"
     },
     {
       "page": "layouts/section-and-fieldset",
@@ -79,7 +67,7 @@
     {
       "page": "reference/configuration",
       "phase": "P70",
-      "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
+      "reason": "its assistant provider settings need T70.53"
     },
     {
       "page": "reference/filament-map",
@@ -132,12 +120,12 @@
     {
       "page": "testing/http-api",
       "phase": "P70",
-      "reason": "halogentest has no client of the HTTP API yet; T70.41 ports P59"
+      "reason": "halogentest has no client of the HTTP API yet (T70.51)"
     },
     {
       "page": "testing/mcp",
       "phase": "P70",
-      "reason": "halogentest has no client of the MCP server yet; T70.41 ports P55"
+      "reason": "halogentest has no client of the MCP server yet (T70.50)"
     },
     {
       "page": "testing/reference",
