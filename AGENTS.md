@@ -6,7 +6,7 @@ Halogen is an admin panel framework for two Laravel editions, [Laravel for Rust]
 - The builders write one versioned JSON schema, which reaches the client as Inertia props. A renderer draws it.
 - `contract/v1` describes everything on the wire, as JSON Schema. Each language's types are tested against it, and the frontend's are generated from it.
 - `conformance/` is the neutral data that every backend and renderer must satisfy.
-- A renderer is an npm package whose prebuilt bundle each backend embeds, so a host needs no Node. React is the only one (`@halogenhq/react`, the crate `halogen-react`, the Go package `halogenhq.dev/halogen/react`). A Rust panel names it with `.renderer::<React>()`, a Go panel with `.Renderer(react.New())`. What isn't tied to a framework lives in `@halogenhq/core` (D57).
+- A renderer is an npm package whose prebuilt bundle each backend embeds, so a host needs no Node. React is the only one (`@halogenhq/react`, the crate `halogen-react`, the Go package `halogenhq.dev/halogen/react`). A Rust panel names it with `.renderer::<React>()` and a Go panel with `.Renderer(react.New())`, and the panel registers it. What isn't tied to a framework lives in `@halogenhq/core` (D57).
 
 1.0 ships the Rust edition. The Go edition reaches its level in P70, beside the 1.0 gate, and stays untagged until then (D8). `roadmap/decisions.md` is the source of truth for every decision (D-number), and `roadmap/README.md` for the phases (P-number).
 
@@ -19,7 +19,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `contract` | `v1/`, one JSON Schema 2020-12 file per area, joined by file-relative `$ref`s with no `$id`, and `README.md`, its rules: versions, the query string, wire names |
 | `conformance/corpus` | What the builders emit for every built-in in its states, frozen by `v1.sha256`. Every renderer draws it |
 | `conformance/contract` | The presence cases: each field that may be absent or `null`, in each state |
-| `conformance/vectors` | The expression, field state and wire name cases |
+| `conformance/vectors` | The cases that every backend's logic answers the same: expressions (`expr-cases.json`) and field states (`field-state-cases.json`), which core runs too, wire names (`names.json`), the names and keys that a backend stores in the framework's string columns (`stored-names.json`) and a decimal column's average (`averages.json`) |
 | `conformance/parity` | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason |
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource, and `smoke/` is for both Shops |
 | `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
@@ -103,10 +103,10 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **The contract is the wire.** A change to what a backend emits or a renderer reads changes `contract/v1` in the same commit (D31).
 - **Expected values come from the contract and its rules,** never from one language's output. A difference kept on purpose is data, with its reason.
 - **No framework internals.** In Rust, no `#[doc(hidden)]` or `__`-prefixed item of laravel-rust. In Go, no `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.
-- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. A pull request tests that minimum, the full matrix the latest patch and the `0.x` branch. What a Laravel release covers goes from Halogen in the same minor.
+- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Until Laravel tags 0.4.0, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold. A pull request tests that minimum, the full matrix the latest patch and the `0.x` branch. What a Laravel release covers goes from Halogen in the same minor.
 - **The newest release of everything else (D76),** once it is a week old, with no fallback to an older one.
 - **A panel runs Halogen's own middleware stack, never the host's web group:** `routing().routes()` in Rust and `app.Bare` in Go. Two nested Inertia middlewares disagree on the asset version and answer every visit with a 409 (LG1).
-- **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. The renderers' own packages, the examples, the browser suite and the vendored skills are outside the gate, `npm run neutrality:check`. Code with no framework in it moves to core, with no alias left behind.
+- **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the edition pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
 - **Halogen names no database driver.** The host's feature (`database-postgres`, `database-mysql` or `database-sqlite`) or its `laravel.Options.Drivers` supplies one. In Rust, database code lives in what the macros generate in the host's crate; in Go, Halogen branches on the connection's dialect.
 
 ## Conventions
@@ -216,9 +216,9 @@ For each framework, the skills of its application skeleton, copied without a cha
 | | Laravel for Rust | Laravel for Go |
 |---|---|---|
 | Directory | `rust/.agents/skills` | `go/.agents/skills` |
-| Source | `laravel/rust` at `fd9be63798c1b4c3a2a196a59aef0d89ef9cdd3f` | `laravel/go` at `3aaabb14fc9eca1d24c852e2f22d46ba3922ecae` |
+| Source | `laravel/rust`'s `0.x` at `3006f1d71b1116d383187095f46d68d8bf0b5686` | `laravel/go`'s `0.x` at `31fc80cac8c36de836a4996d72a758c019939243` |
 | Skills | `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go` |
 | In both | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows` | The same five, for Go |
 
-- A framework's skills match the version that `rust/Cargo.lock` or `go/go.mod` resolves, not the skeleton's latest commit. Copy the directory again, from a commit on that version, in the change that raises it.
+- A framework's skills match the version that `rust/Cargo.lock` or `go/go.mod` resolves, not the skeleton's latest commit. Copy the directory again, from the skeleton's commit on that version, in the change that raises it. While `main` builds on Laravel's `0.x`, that is the skeleton's `0.x`.
 - A skill that an npm dependency ships is linked by the root's `prepare` script, `skills sync`, which records it in `skills-lock.json`. Bump the package, run `npm install` and commit the lock. Never edit a linked or copied skill, and add only one that its project's own maintainers publish.
