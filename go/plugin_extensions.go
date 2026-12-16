@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 
 	"go.laravel.com/routing"
 
+	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bundle"
 )
 
@@ -80,7 +82,11 @@ func (p *Panel[U]) extensionRoutes(route, member *routing.Router) {
 	}
 }
 
-// Stylesheet loads a local stylesheet or one from an allowed origin after the asset modules' styles.
+// Stylesheet links the stylesheet at path from every page, after the asset
+// modules' own: a path of the public directory, such as /build/print.css,
+// which the page loads at its content hash and the panel serves compressed,
+// as its Theme, or a URL of an origin that the panel's policy allows in
+// style-src.
 func (p *Panel[U]) Stylesheet(path string) *Panel[U] {
 	p.extensions.stylesheets = append(p.extensions.stylesheets, path)
 	return p
@@ -126,10 +132,15 @@ func (p *Panel[U]) loadStylesheets(public string) error {
 	return nil
 }
 
-func (p *Panel[U]) stylesheetLinks(modules []string) []string {
+func (p *Panel[U]) stylesheetLinks(ctx context.Context, modules []string) []string {
 	var links []string
-	for _, link := range append(modules, p.extensions.links...) {
+	for _, link := range modules {
 		if !slices.Contains(links, link) {
+			links = append(links, link)
+		}
+	}
+	for _, path := range p.extensions.links {
+		if link := assets.CurrentURL(ctx, path); !slices.Contains(links, link) {
 			links = append(links, link)
 		}
 	}

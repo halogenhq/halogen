@@ -10,11 +10,11 @@ import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import translations from '@halogenhq/core/lang/en.json';
 import { RichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
 import { ResourceForm } from '@/components/form/resource-form';
 import { connectRealtime } from '@/lib/realtime';
+import { english } from '@/test/catalog';
 
 vi.mock('@/lib/realtime', async (original) => ({
     ...(await original<typeof import('@/lib/realtime')>()),
@@ -66,9 +66,13 @@ function collaborative(
 ) {
     vi.mocked(usePage).mockReturnValue({
         props: {
-            panel: { locale: 'en', path: 'admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
+            panel: {
+                locale: 'en',
+                catalogUrl: english,
+                path: 'admin',
+                broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 },
+            },
             auth: { user: { id: 1, name: 'Ann', email: 'ann@forge.test', avatarUrl: null } },
-            translations,
         },
     } as unknown as ReturnType<typeof usePage>);
     const channel = { subscribed: true, bind: vi.fn(), unbind: vi.fn(), trigger: vi.fn(() => true) };
@@ -255,9 +259,13 @@ describe('two editors of one record', () => {
         const open = (id: number, name: string) => {
             vi.mocked(usePage).mockReturnValue({
                 props: {
-                    panel: { locale: 'en', path: 'admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
+                    panel: {
+                        locale: 'en',
+                        catalogUrl: english,
+                        path: 'admin',
+                        broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 },
+                    },
                     auth: { user: { id, name, email: `${name.toLowerCase()}@forge.test`, avatarUrl: null } },
-                    translations,
                 },
             } as unknown as ReturnType<typeof usePage>);
             const onChange = vi.fn<(value: FormDataConvertible) => void>();
@@ -316,9 +324,13 @@ describe('a collaborative field in a form that autosaves', () => {
             vi.mocked(usePage).mockReturnValue({
                 url: '/admin/posts/7/edit',
                 props: {
-                    panel: { locale: 'en', path: '/admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
+                    panel: {
+                        locale: 'en',
+                        catalogUrl: english,
+                        path: '/admin',
+                        broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 },
+                    },
                     auth: { user: { id, name, email: `${name.toLowerCase()}@forge.test`, avatarUrl: null } },
-                    translations,
                     presence: 'halogen.admin.posts.7',
                 },
             } as unknown as ReturnType<typeof usePage>);

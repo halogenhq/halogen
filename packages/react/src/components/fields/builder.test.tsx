@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { Component, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
-import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { catalogOf } from '@/test/catalog';
+import { opened } from '@/test/form';
 
 afterEach(() => {
     cleanup();
@@ -56,7 +57,6 @@ const builder = {
     ],
 };
 
-// Keeps the latest store in `store.current`.
 async function renderForm(
     record?: ResourceRecord,
     errors: Record<string, string> = {},
@@ -65,23 +65,17 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore({
+        store.current = useFormStore({
             components: [field] as Component[],
             operation: record ? 'edit' : 'create',
             record,
+            errors,
         });
-        store.current = form;
-        return (
-            <FormRenderer
-                store={{ ...form, errors: { ...form.errors, ...errors } }}
-                resourceUrl="/admin/pages"
-                optionLabels={optionLabels}
-            />
-        );
+        return <FormRenderer store={store.current} resourceUrl="/admin/pages" optionLabels={optionLabels} />;
     }
     render(<Form />);
     await screen.findAllByRole('group', { name: 'Content' });
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 const intro = { type: 'heading', data: { content: 'Intro', level: 'h2', anchor: 'intro' } };
@@ -196,14 +190,16 @@ describe('BuilderField', () => {
     it("says how many types of block the picker's search leaves in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'vi', formattingLocale: 'vi' },
-                auth: { user: null },
-                translations: {
-                    ...translations,
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'forms.fields.builder.empty': 'Không có kết quả',
+                panel: {
+                    locale: 'vi',
+                    catalogUrl: catalogOf({
+                        'controls.results.one': ':count kết quả',
+                        'controls.results.other': ':count kết quả',
+                        'forms.fields.builder.empty': 'Không có kết quả',
+                    }),
+                    formattingLocale: 'vi',
                 },
+                auth: { user: null },
             },
         } as unknown as ReturnType<typeof usePage>);
         await renderForm(undefined, {}, { ...builder, searchable: true });

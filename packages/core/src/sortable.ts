@@ -5,6 +5,7 @@ import {
     createChange,
     createReorder,
     definePrimitive,
+    elements,
     reorderMessage,
     type ReorderDraft,
     type ReorderMessage,
@@ -19,11 +20,12 @@ export type SortableOptions = {
     onValueChange?: (value: string[]) => void;
     // `vertical` by default.
     orientation?: ReorderOrientation;
-    // What screen readers call the item, such as its heading.
-    label?: (key: string) => string | undefined;
     // What screen readers hear at each step (see `sortableMessage`).
     message?: (message: ReorderMessage) => string;
 };
+
+// `label` is what screen readers call the item at each step, or its text by default.
+type HandleProps = { value: string; label?: string };
 
 type SortableState = { value: string[]; moving: ReorderDraft | null };
 
@@ -32,7 +34,7 @@ type SortableState = { value: string[]; moving: ReorderDraft | null };
 // an agent's until the agent bridge, which comes after v1.
 export const sortable = definePrimitive({
     name: 'sortable',
-    options: { value: 'list', onValueChange: 'callback', orientation: 'string', label: 'value', message: 'value' },
+    options: { value: 'list', onValueChange: 'callback', orientation: 'string', message: 'value' },
     controlled: ['value'],
     state: (options: SortableOptions): SortableState => ({ value: options.value ?? [], moving: null }),
     sync: (options) => (options.value === undefined ? {} : { value: options.value }),
@@ -45,7 +47,8 @@ export const sortable = definePrimitive({
                 draft: 'moving',
                 set: (value, details) => change('value', value, details),
                 orientation: () => context.options().orientation ?? 'vertical',
-                label: (key) => context.options().label?.(key),
+                label: (key) =>
+                    elements<HandleProps>(context, 'handle').find(({ props }) => props.value === key)?.props.label,
                 message: (message) => context.options().message?.(message) ?? reorderMessage(message),
             }),
         };
@@ -64,11 +67,11 @@ export const sortable = definePrimitive({
             }),
             bind: (el, part) => part.api.reorder.bind(el, part),
         }),
-        handle: slot<{ value: string }>({
+        handle: slot<HandleProps>({
             role: 'button',
             focus: 'native',
             press: { none: "createReorder's keydown picks the item up and drops it on Space and Enter." },
-            props: { value: 'string' },
+            props: { value: 'string', label: 'string' },
             attrs: (state, { api, key }) => ({
                 type: 'button',
                 'aria-pressed': String(api.reorder.moving(state, key)),

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -351,5 +352,6 @@ func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page page
 		}
 		page.Breadcrumbs = []schema.Breadcrumb{d.in.crumb(r, p.base(r)), {Title: message(r, d.title, d.titleKey)}}
 	}
+	page.IconNodes = icons.Prop(page.Dashboard, page.ActionStates, page.SubNavigation)
 	return pages.Render(page, widgets)
 }

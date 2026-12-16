@@ -4,6 +4,7 @@
     "document": {
         "path": "",
         "brandName": "",
+        "catalogUrl": "",
         "loginField": "",
         "locale": "",
         "timezone": "",

@@ -1,7 +1,7 @@
-// How the renderer visits the Posts list: the sidebar's icons load as their own chunks, a search keystroke reloads
-// only the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each
-// user's last search of a list, which their logout forgets, and none of the Subscribers list, searched by readers'
-// email addresses. It creates a draft named for the run.
+// How the renderer visits the Posts list: the sidebar draws its icons with no request, a search keystroke reloads only
+// the table's props, and a save invalidates the list that a sidebar link prefetched. The browser keeps each user's last
+// search of a list, which their logout forgets, and none of the Subscribers list, searched by readers' email addresses.
+// It creates a draft named for the run.
 import type { Page, Request } from '@playwright/test';
 
 import { expect, logInThroughForm, navigation, openDashboard, signIn, test, toast } from './support';
@@ -18,11 +18,7 @@ async function total(page: Page) {
     return Number(summary.match(/of (\d+)/)![1]);
 }
 
-test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({
-    page,
-    run,
-    renderer,
-}) => {
+test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({ page, run }) => {
     const scripts: string[] = [];
     page.on(
         'request',
@@ -31,17 +27,17 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await signIn(page, 'admin');
     await openDashboard(page);
 
-    // The sidebar's icons come from their own chunks, not from the layout's: the Newsroom's shows instead of its
-    // items' own.
-    await expect
-        .poll(() => scripts, 'the Newsroom icon loads as its own hashed chunk')
-        .toContainEqual(
-            expect.stringMatching(new RegExp(`^/vendor/halogen-${renderer}/assets/icons/newspaper-[\\w-]+\\.js$`)),
-        );
+    // The navigation carries its icons' drawings: the Newsroom's shows instead of its items' own.
+    await expect(navigation(page).locator('svg.lucide-newspaper').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(
+        scripts.filter((path) => /\/(newspaper|dynamic)-[\w-]{8}\.js$/.test(path)),
+        "neither the Newsroom icon's chunk nor the map of every icon loads",
+    ).toEqual([]);
 
-    // A search keystroke reloads only the records, their groups, abilities, URLs, actions and versions, the filters'
-    // indicators, whether the search stopped at its cap, the sum of the page's fees, the query, and the header widget,
-    // which all follow the list's search. The sum of every match's fees follows in a request of its own.
+    // A search keystroke reloads only the records, their groups, abilities, URLs, actions, versions and icons, the
+    // filters' indicators, whether the search stopped at its cap, the sum of the page's fees, the query, and the header
+    // widget, which all follow the list's search. The sum of every match's fees follows in a request of its own.
     await page.goto('/admin/forge/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
@@ -54,7 +50,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,filterIndicators,searchCapped,pageSummaries,query,widget:posts-per-week',
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,recordIconNodes,filterIndicators,searchCapped,pageSummaries,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(
@@ -100,9 +96,19 @@ test("a list returns to the user's last search, which a logout forgets for the n
     await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');
+    const asked = new Set<string>();
+    page.on('request', (request) => {
+        const { pathname, search } = new URL(request.url());
+        const isVisit = isInertia(request) && !request.headers()['x-inertia-partial-component'];
+        if (isVisit && pathname === '/admin/forge/posts') asked.add(search);
+    });
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL(/search=rust/);
     await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
+    // The link's prefetch may go out beside the click's visit.
+    expect([...asked], "the sidebar's link asks for the last search alone, never for the bare list").toEqual([
+        '?search=rust',
+    ]);
 
     // Subscribers are searched by their email addresses, which the browser never keeps.
     await page.goto('/admin/forge/subscribers?search=example.net');

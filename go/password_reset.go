@@ -18,7 +18,9 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -89,7 +91,7 @@ func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
-	route.Prefix(p.path).Middleware(p.stack()...).Middleware(web.MiddlewareFunc(p.guest)).
+	route.Prefix(p.path).Middleware(p.stack()...).Without(panelsession.Ended{}).Middleware(web.MiddlewareFunc(p.guest)).
 		Get(p.resetLinkPath(), p.showResetPassword).Name("password.reset")
 }
 
@@ -104,11 +106,13 @@ func (p *Panel[U]) resetLinkPath() string {
 func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	login := p.loginInputSchema(r)
 	login.Autofocus = new(true)
+	form := accountForm(p.account.requestPasswordReset, authForm(login))
 
 	return inertia.RenderPage(pages.AuthRequestPasswordReset{
-		Form:     accountForm(p.account.requestPasswordReset, authForm(login)),
-		URL:      urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
-		LoginURL: p.loginURL(r),
+		Form:      form,
+		IconNodes: icons.Prop(form),
+		URL:       urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
+		LoginURL:  p.loginURL(r),
 	})
 }
 
@@ -188,9 +192,11 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	field.ReadOnly = new(true)
 	password := p.newPasswordSchema(r, "password", "auth.password_reset.reset.fields.password")
 	password.Autofocus = new(true)
+	form := accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation")))
 
 	return inertia.RenderPage(pages.AuthResetPassword{
-		Form:                    accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation"))),
+		Form:                    form,
+		IconNodes:               icons.Prop(form),
 		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),
 		Token:                   token,
 		Login:                   login,

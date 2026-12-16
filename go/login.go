@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -55,13 +56,16 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 }
 
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
-	return inertia.RenderPage(pages.AuthLogin{
+	page := pages.AuthLogin{
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     p.loginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.accounts.RegistrationURL(r),
 		SocialProviders:         p.accounts.SocialButtons(r),
-	})
+	}
+	page.IconNodes = icons.Prop(page.Form, page.SocialProviders)
+
+	return inertia.RenderPage(page)
 }
 
 func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {

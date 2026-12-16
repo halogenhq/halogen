@@ -67,7 +67,7 @@ pub use filter::*;
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use global_search::*;
-pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
+pub use icon::{Icon, IconAlias, IconElement, IconNodes, LUCIDE_VERSION};
 pub use navigation::*;
 pub use notification::*;
 pub use page::PageComponent;

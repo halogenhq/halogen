@@ -18,11 +18,12 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
+import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
@@ -32,7 +33,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -128,20 +129,33 @@ function DraftedForm({
         draftKey: key,
         autosave: delay === undefined ? undefined : { delay, except: shared },
     });
-    useUnsavedChanges(store.isDirty);
-    const presence = useFieldFocus(panel.broadcasting, channel, store.fields);
+    const isDirty = useFormSelector(store, (form) => form.isDirty);
+    const fields = useFormSelector(store, (form) => form.fields);
+    const processing = useFormSelector(store, (form) => form.processing);
+    const busy = useFormSelector(store, (form) => form.processing || form.uploading);
+    const autosave = useFormSelector(store, (form) => form.autosave);
+    const conflicts = useFormSelector(store, (form) => form.conflicts);
+    const recordConflicts = useFormSelector(store, (form) => form.recordConflicts);
+    useUnsavedChanges(isDirty);
+    const presence = useFieldFocus(panel.broadcasting, channel, fields);
     const change = useLiveRecord(store, resource.slug, presence);
     const [reviewing, setReviewing] = useState(false);
-    const names = useMemo(() => new Set(store.fields.map(({ name }) => name)), [store.fields]);
-    const liveFields: LiveFields | null = channel
-        ? {
-              focusedOn: presence.focusedOn,
-              conflictOf: (id) =>
-                  store.recordConflicts.some(({ field }) => field.name === id) ? { by: change?.by } : undefined,
-              review: () => setReviewing(true),
-              record: { url: endpoint.url, presence: channel },
-          }
-        : null;
+    const names = useMemo(() => new Set(fields.map(({ name }) => name)), [fields]);
+    const { url } = endpoint;
+    const { focusedOn } = presence;
+    const liveFields = useMemo<LiveFields | null>(
+        () =>
+            channel
+                ? {
+                      focusedOn,
+                      conflictOf: (id) =>
+                          recordConflicts.some(({ field }) => field.name === id) ? { by: change?.by } : undefined,
+                      review: () => setReviewing(true),
+                      record: { url, presence: channel },
+                  }
+                : null,
+        [channel, url, focusedOn, recordConflicts, change],
+    );
     const [offline, setOffline] = useState(false);
     const form = useRef<HTMLFormElement>(null);
     // The button that sent the last save, which a retry presses again.
@@ -157,7 +171,7 @@ function DraftedForm({
                       id: 'halogen:save',
                       label: t(record ? 'resources.form.save' : 'resources.form.create'),
                       keys: 'mod+s',
-                      isEnabled: () => !store.processing && !store.uploading,
+                      isEnabled: () => !busy,
                       run: () => form.current?.requestSubmit(save.current),
                   },
               ],
@@ -173,29 +187,24 @@ function DraftedForm({
     }, [offline]);
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
-    const sending = store.processing && store.autosave !== 'saving';
+    const sending = processing && autosave !== 'saving';
     const another = sending && submitter?.getAttribute('name') === ANOTHER;
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
             <>
-                <SubmitButton ref={save} pending={sending && !another} disabled={store.processing || store.uploading}>
+                <SubmitButton ref={save} pending={sending && !another} disabled={busy}>
                     {label ?? t(record ? 'resources.form.save' : 'resources.form.create')}
                 </SubmitButton>
                 {!record && resource.table.createAnother && (
-                    <SubmitButton
-                        name={ANOTHER}
-                        variant="outline"
-                        pending={another}
-                        disabled={store.processing || store.uploading}
-                    >
+                    <SubmitButton name={ANOTHER} variant="outline" pending={another} disabled={busy}>
                         {t('resources.form.create_another')}
                     </SubmitButton>
                 )}
             </>
         );
     const cancel = (
-        <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={base} />}>
+        <Button variant="outline" className={cn('h-control', controlSurface)} render={<PanelLink href={base} />}>
             {t('actions.cancel')}
         </Button>
     );
@@ -248,7 +257,7 @@ function DraftedForm({
                 <RecordPresence presence={presence} />
                 <RecordChangedBanner
                     change={change}
-                    conflicts={store.recordConflicts.length}
+                    conflicts={recordConflicts.length}
                     onReview={() => setReviewing(true)}
                 />
                 {offline && (
@@ -269,7 +278,7 @@ function DraftedForm({
                         {t('resources.form.offline')}
                     </Banner>
                 )}
-                {draft && store.isDirty && (
+                {draft && isDirty && (
                     <Banner
                         actions={
                             <Button
@@ -278,7 +287,7 @@ function DraftedForm({
                                 size="sm"
                                 className={cn('h-control-sm', controlSurface)}
                                 onClick={() => {
-                                    rememberDraft(key, store.fields, null, record?.version);
+                                    rememberDraft(key, fields, null, record?.version);
                                     onDiscard();
                                 }}
                             >
@@ -313,27 +322,23 @@ function DraftedForm({
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {!wizard && (
-                    <FormActionsBar
-                        sticky={!!resource.formActionsAreSticky}
-                        isDirty={store.isDirty}
-                        autosave={store.autosave}
-                    >
+                    <FormActionsBar sticky={!!resource.formActionsAreSticky} isDirty={isDirty} autosave={autosave}>
                         {submit()}
                         {cancel}
                     </FormActionsBar>
                 )}
             </div>
             <Suspense>
-                {store.conflicts.length > 0 && (
+                {conflicts.length > 0 && (
                     <ConflictDialog
-                        conflicts={store.conflicts}
+                        conflicts={conflicts}
                         onResolve={store.resolveConflicts}
                         onDismiss={store.dismissConflicts}
                     />
                 )}
-                {reviewing && store.recordConflicts.length > 0 && (
+                {reviewing && recordConflicts.length > 0 && (
                     <ConflictDialog
-                        conflicts={store.recordConflicts}
+                        conflicts={recordConflicts}
                         saves={false}
                         onResolve={(theirs) => {
                             store.resolveRecordConflicts(theirs);

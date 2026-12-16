@@ -55,6 +55,15 @@ impl<U> AnyPanel<U> {
         i18n::replace(message, &[("count", &count)])
     }
 
+    // Where the browser loads the messages of the request's locale, at their hash. The panel's path holds no tenant, so
+    // every tenant's pages, and those on a tenant's own domain, load the same module.
+    pub(crate) fn catalog_url(&self) -> String {
+        let locale = i18n::locale();
+        let module = self.localization.translator.module(&locale);
+        let hash = module.map_or("", |module| &module.hash);
+        format!("{}/lang/{locale}.js?id={hash}", self.path)
+    }
+
     pub(crate) fn base_path(&self) -> String {
         format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
     }
@@ -221,7 +230,7 @@ impl<U: PanelUser> AnyPanel<U> {
     // The panel's come last, so that the host's rules win over its plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
-            .flat_map(AssetModule::stylesheet_files)
+            .flat_map(|module| module.stylesheets.iter().cloned())
             .chain(self.assets.stylesheets.iter().cloned())
             .collect()
     }
@@ -230,7 +239,7 @@ impl<U: PanelUser> AnyPanel<U> {
     pub(crate) fn asset_version(&self) -> Option<String> {
         let renderer = self.renderer?;
         let stylesheet = match &self.branding.host_theme {
-            Some(theme) => theme.version(),
+            Some(theme) => theme.hash(),
             None => renderer.hash("app.css"),
         };
         let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];

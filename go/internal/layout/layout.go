@@ -5,11 +5,17 @@
 package layout
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"html"
+	"html/template"
+	"maps"
+	"slices"
 	"strings"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -54,17 +60,23 @@ type Login struct {
 // Group is a group of the navigation as the shell paints it.
 type Group struct {
 	Label string
-	Items []string
+	Items []Item
+}
+
+// Item is an item of a group as the shell paints it: its label, after its
+// icon's drawing, which is empty for an icon that the renderer or the host's
+// asset module draws. A child of another item has no icon.
+type Item struct {
+	Label string
+	Icon  template.HTML
+	Child bool
 }
 
 // Of returns the shell of the page component with props, as the root
-// view's halogenShell function reads them.
-func Of(component string, props map[string]any) Shell {
-	painted := Shell{Locale: i18n.English, Direction: "ltr", Breakpoint: string(schema.ScreenSizeLG)}
-	translations, _ := props["translations"].(map[string]string)
-	if direction := translations["layout.direction"]; direction != "" {
-		painted.Direction = direction
-	}
+// view's halogenShell function reads them, with words for the messages of the
+// request's locale by their keys.
+func Of(component string, props map[string]any, words func(key string) string) Shell {
+	painted := Shell{Locale: i18n.English, Direction: words("layout.direction"), Breakpoint: string(schema.ScreenSizeLG)}
 	panel, ok := sharedPanel(props["panel"])
 	if ok {
 		painted.Locale = panel.Locale
@@ -75,7 +87,7 @@ func Of(component string, props map[string]any) Shell {
 	case strings.HasPrefix(component, "Halogen/Auth/"), strings.HasPrefix(component, "Halogen/OAuth/"):
 		painted.Kind = "auth"
 		if component == string(schema.PageComponentAuthLogin) && ok {
-			painted.Login = loginOf(props, panel.LoginField, translations)
+			painted.Login = loginOf(props, panel.LoginField, words)
 		}
 		return painted
 	}
@@ -100,17 +112,20 @@ func Of(component string, props map[string]any) Shell {
 
 	first := Group{}
 	if _, ok := panel.HomeURL.Value(); !ok {
-		first.Items = append(first.Items, translations["pages.dashboard.title"])
+		first.Items = append(first.Items, Item{
+			Label: words("pages.dashboard.title"),
+			Icon:  drawing(panel.IconNodes[panel.Icons[schema.IconAliasDashboardNavigationItem]]),
+		})
 	}
 	var labelled []Group
 	for _, group := range panel.Navigation {
 		if group.Label == nil {
-			first.Items = append(first.Items, itemLabels(group.Items)...)
+			first.Items = append(first.Items, itemsOf(group)...)
 			continue
 		}
 		painted := Group{Label: *group.Label}
 		if !optional.Value(group.Collapsible) || !optional.Value(group.Collapsed) {
-			painted.Items = itemLabels(group.Items)
+			painted.Items = itemsOf(group)
 		}
 		labelled = append(labelled, painted)
 	}
@@ -120,7 +135,7 @@ func Of(component string, props map[string]any) Shell {
 }
 
 // Inertia took the login's error from the session as it built the page, so it comes from the page's errors.
-func loginOf(props map[string]any, field string, translations map[string]string) *Login {
+func loginOf(props map[string]any, field string, words func(key string) string) *Login {
 	var page struct {
 		URL    string         `json:"url"`
 		Errors map[string]any `json:"errors"`
@@ -137,13 +152,13 @@ func loginOf(props map[string]any, field string, translations map[string]string)
 	}
 	login := &Login{
 		URL:           page.URL,
-		Title:         translations["auth.login.title"],
+		Title:         words("auth.login.title"),
 		Field:         field,
-		FieldLabel:    translations["auth.login.fields.email"],
+		FieldLabel:    words("auth.login.fields.email"),
 		FieldType:     "email",
-		PasswordLabel: translations["auth.login.fields.password"],
-		RememberLabel: translations["auth.login.fields.remember"],
-		SubmitLabel:   translations["auth.login.actions.login"],
+		PasswordLabel: words("auth.login.fields.password"),
+		RememberLabel: words("auth.login.fields.remember"),
+		SubmitLabel:   words("auth.login.actions.login"),
 	}
 	if field != "email" {
 		login.FieldLabel, login.FieldType = strings.ReplaceAll(field, "_", " "), "text"
@@ -183,16 +198,36 @@ func loginOf(props map[string]any, field string, translations map[string]string)
 	return login
 }
 
-func itemLabels(items []schema.NavigationItem) []string {
-	var labels []string
-	for _, item := range items {
-		labels = append(labels, item.Label)
+func itemsOf(group schema.NavigationGroup) []Item {
+	var items []Item
+	for _, item := range group.Items {
+		items = append(items, Item{Label: item.Label, Icon: drawing(group.IconNodes[item.Icon])})
 		for _, child := range item.Children {
-			labels = append(labels, child.Label)
+			items = append(items, Item{Label: child.Label, Child: true})
 		}
 	}
 
-	return labels
+	return items
+}
+
+// A template can't write a tag's name, so the drawing is written here, each attribute escaped.
+func drawing(nodes jsontext.Value) template.HTML {
+	elements := icons.Elements(nodes)
+	if elements == nil {
+		return ""
+	}
+	var svg strings.Builder
+	svg.WriteString(`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`)
+	for _, element := range elements {
+		svg.WriteString("<" + html.EscapeString(element.Tag))
+		for _, name := range slices.Sorted(maps.Keys(element.Attributes)) {
+			fmt.Fprintf(&svg, ` %s="%s"`, html.EscapeString(name), html.EscapeString(element.Attributes[name]))
+		}
+		svg.WriteString("/>")
+	}
+	svg.WriteString("</svg>")
+
+	return template.HTML(svg.String())
 }
 
 func sharedPanel(prop any) (schema.Panel, bool) {

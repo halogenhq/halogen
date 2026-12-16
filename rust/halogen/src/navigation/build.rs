@@ -1,13 +1,10 @@
 use std::any::TypeId;
-use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
-use std::sync::LazyLock;
-
-use serde_json::Value;
 
 use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
 use crate::cluster::ClusterInfo;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
@@ -15,24 +12,6 @@ use crate::schema::{self, Icon};
 use crate::{PanelUser, Resource};
 
 pub(super) const ACTIVITY_PATH: &str = "/activity";
-
-// A deploy may change which items a user sees, so each run sends each user's sidebar and user menu again.
-static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("halogen.navigation"));
-
-// Changes with anything that decides the items, such as the user's role, so that the browser asks for both again.
-pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&str>, locale: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    (
-        panel.channel_path(),
-        attributes.to_string(),
-        tenant,
-        locale,
-        panel.localization.translator.version(),
-        *RUN,
-    )
-        .hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
-}
 
 pub(super) async fn is_visible<U: PanelUser>(
     ability: Option<&BoxAbility<U>>,
@@ -210,7 +189,7 @@ async fn item_entry<U: PanelUser>(
     }))
 }
 
-pub(crate) async fn navigation<U: PanelUser>(
+pub(super) async fn navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
@@ -261,7 +240,7 @@ pub(crate) async fn navigation<U: PanelUser>(
     Ok(group(&panel.navigation.groups, entries))
 }
 
-pub(crate) async fn creatable_resources<U: PanelUser>(
+pub(super) async fn creatable_resources<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<Vec<schema::CreatableResource>> {
@@ -330,7 +309,7 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
             icon: group.icon,
             collapsible: group.collapsible,
             collapsed: group.collapsed,
-            items: Vec::new(),
+            ..schema::NavigationGroup::default()
         });
     }
     for Entry { group, item, .. } in nest(entries) {
@@ -348,6 +327,9 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
         groups[index].items.push(item);
     }
     groups.retain(|group| !group.items.is_empty());
+    for group in &mut groups {
+        group.icon_nodes = icon_nodes::of(&*group);
+    }
     groups
 }
 

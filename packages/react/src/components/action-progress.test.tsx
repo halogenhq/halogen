@@ -3,8 +3,8 @@ import type { QueuedRun } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { ActionProgress } from '@/components/action-progress';
+import { english } from '@/test/catalog';
 
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 const announce = vi.hoisted(() => vi.fn());
@@ -22,7 +22,7 @@ vi.mock('@ui-sdk/core', async (original) => ({
 }));
 
 function show(runs: QueuedRun[], broadcasting: unknown = null) {
-    page.props = { panel: { locale: 'en', broadcasting }, translations, queuedRuns: runs };
+    page.props = { panel: { locale: 'en', catalogUrl: english, broadcasting }, queuedRuns: runs };
     return render(<ActionProgress />);
 }
 

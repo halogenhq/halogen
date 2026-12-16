@@ -692,6 +692,9 @@ pub struct IndexRecords {
     /// What each record action is on each record of the page, by route key and then by action
     /// name. A record that hides an action has no state for it.
     pub record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
+    /// The drawings of the icons that the records' cells and record actions name, as
+    /// [`Table::record_icon_nodes`](crate::table::Table::record_icon_nodes) reads them.
+    pub record_icon_nodes: schema::IconNodes,
     /// The names of the bulk actions that each record of the page allows, by route key. Only a
     /// record that allows one can be selected.
     pub bulk_actions: BTreeMap<String, Vec<String>>,
@@ -1431,6 +1434,7 @@ mod tests {
             form_actions_are_sticky: true,
             autosave: None,
             breadcrumbs: Vec::new(),
+            icon_nodes: schema::IconNodes::new(),
         }
     }
 

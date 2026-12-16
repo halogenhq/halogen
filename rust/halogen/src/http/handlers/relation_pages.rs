@@ -9,6 +9,7 @@ use super::relation_managers::manager_page;
 use super::resources::{self, page_schema};
 use crate::form::Operation;
 use crate::http::precognition::{self, Precognition};
+use crate::icon_nodes;
 use crate::page::{
     ActivePage, AnyRecordPage, RecordFrame, SubPage, Submitted, record_breadcrumbs, record_page_path, relation_slug,
     sub_navigation, sub_navigation_badges,
@@ -59,12 +60,13 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .ok_or_else(|| laravel::abort(404))?;
     let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
     let items = sub_navigation(&panel, &user, &*resource, &owner, &key, ActivePage::Slug(&page)).await?;
+    let nodes = icon_nodes::of(&items);
     let mut props = Props::new().with("subNavigation", items);
     if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key).await? {
         props.insert("subNavigationBadges", badges);
     }
     let nested = panel.nest(&*resource, &key, nested, owner)?;
-    resources::list(&panel, user, nested, &request, props).await
+    resources::list(&panel, user, nested, &request, props, nodes).await
 }
 
 // A save that another came before goes back with the `conflict`, never as a `409`.
@@ -179,18 +181,17 @@ async fn relation_page<U: PanelUser>(
         )
         .await
     });
+    let relation = RelationManagerTab {
+        name: name.to_owned(),
+        label: title.clone(),
+        icon: manager.icon(),
+        managers: Vec::new(),
+    };
     let mut props = Props::new()
         .with("resource", schema_prop)
         .with("record", record)
-        .with(
-            "relation",
-            RelationManagerTab {
-                name: name.to_owned(),
-                label: title.clone(),
-                icon: manager.icon(),
-                managers: Vec::new(),
-            },
-        )
+        .with("iconNodes", icon_nodes::of(&(&relation, &items)))
+        .with("relation", relation)
         .with("title", title)
         .with("breadcrumbs", breadcrumbs)
         .with("subNavigation", items)

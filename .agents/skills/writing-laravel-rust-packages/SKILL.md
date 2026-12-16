@@ -123,8 +123,11 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `SendContentSecurityPolicy` (`csp.rs`) | The request's nonce, and the policy on every response, a `419`, a `423` and the maintenance page included |
 | `EncryptCookies::except([..])` | The theme's and the sidebar's cookies, which the browser writes in plain text |
 | `PreventRequestsDuringMaintenance` | Reads `halogen:down`'s marker before the session and the user |
-| `BlockSession` | One request of a session at a time, unless `without_session_lock` |
+| `WriteSession` | Marks a request that writes the session, and runs one of a session at a time through `BlockSession`, unless `without_session_lock` |
+| `ReadSession` | Takes a request without that mark out of `StartSession` once the session has loaded, so that nothing is written back |
 | `StartSession` | Before Inertia, which reads the session |
+| `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
+| `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
 | `SetLocale` | The panel, the locale, the formatting locale and the time zone, in the hidden context |
 | `HandleAppearance` | The first page's light or dark class, from the cookies |
 | `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
@@ -133,9 +136,15 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `panel.http.middleware` | The host's `Panel::middleware` |
 
 - **Order is a decision.** A middleware that answers on its own goes inside `SendContentSecurityPolicy`. The framework's `Next::run` returns a later error already rendered, so whatever wraps it sees the response.
-- **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for every request with a session cookie, since `StartSession` writes the whole session back after each one (U19).
+- **Who writes the session** (`http/middleware/read_session.rs`) is decided by the route and the request before the handler runs, since `StartSession` writes the whole session back after every request (U19, U61).
+  - A route that only reads leaves `WriteSession` out, with `.without_middleware::<WriteSession>()`: a read that answers JSON, an upload, a channel's authorization. Do so for each such route that you add.
+  - On any other route, a partial reload without `X-Halogen-Save-Session` and a Precognition request read. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash.
+  - A request that only reads never sees the flash or the errors, sends no session or `XSRF-TOKEN` cookie and doesn't extend the session. A handler that writes the session there fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen::is_session_read_only`.
+  - A gate that would remember the intended URL or flash a toast answers a partial reload with a `409` to the page's own URL instead (`intended.rs`).
+- **A guest's route leaves `SessionEnded` out**, in the group with `.without_middleware::<SessionEnded<U>>()`: the login, the password reset, the sign-up, the second factor's challenge, the language, the host's `Panel::routes`, the lists that `guest_access` opens. Anywhere else a guest's write gets the `401`, which the renderer answers with a link to the login.
+- **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for the requests that write.
   - It is a `cache::lock` named by the session ID's SHA-256, for `Panel::session_lock` and waited for `Panel::session_lock_wait`, 10 seconds each. The `cookie` driver takes none.
-  - Past the wait it answers `423` with `Retry-After: 1`, a response rather than an error. The renderer sends the request once more (`retryingLockedSession` in core).
+  - Past the wait it answers `423` with `Retry-After: 1`, a response rather than an error, which the renderer words in a toast.
 - **Maintenance** (`http/middleware/maintenance.rs`) takes two middleware, because Inertia's runs `share` first, and `share` loads the user whose table a migration may be changing.
   - `PreventRequestsDuringMaintenance` marks the request as held. `GET {panel}/{secret}` sets a 12-hour bypass cookie instead, which a later secret stops.
   - A held request reads no user. Code that runs before `RenderMaintenance` reads the user through `request_user`, never `request.user`.
@@ -153,10 +162,11 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `GET /.well-known/oauth-protected-resource{panel}/mcp`, `POST {panel}/mcp` and a tenant's `/mcp` | `Panel::mcp` |
 | `GET /.well-known/oauth-authorization-server{panel}`, `POST {panel}/oauth/{token,revoke,register}` | `Panel::oauth` |
 | The HTTP API with its OpenAPI document (`api/routes.rs`), under each tenant in a panel with tenants | `Panel::api` |
+| `GET {panel}/lang/{locale}.js`, on a tenant domain too | Always: a locale's messages ([references/assets.md](references/assets.md)) |
 | `GET {panel}/ready` | `Panel::readiness_route` |
 | `POST {panel}/csp-reports` | `content_security_policy_report_to_panel` |
 
-The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`, since no bypass cookie reaches them. A panel with `without_ui()` registers these alone, but the CSP reports.
+The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`, since no bypass cookie reaches them. A panel with `without_ui()` registers these alone, but the messages and the CSP reports.
 
 **Inside the stack**, in this order:
 
@@ -200,10 +210,10 @@ State that the code after a middleware reads goes in the hidden context (`larave
 
 `HandleInertiaRequests` (`http/middleware/handle_inertia_requests.rs`) is the panel's own `inertia::Middleware`:
 
-- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the first page's preloads, `app.js` and the other pages' prefetches.
+- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the preload of the page's messages, the first page's preloads, `app.js` and the other pages' prefetches. The shell draws the navigation's icons from the `iconNodes` of its groups, and leaves a place where only the renderer or the host's module has the drawing.
 - **`version`** is `AnyPanel::asset_version`, which folds the content hashes of `app.js`, `fonts.css`, the stylesheet or the host's theme, the asset modules, the theme presets and the extra stylesheets. Never leave it `None`, whose default is the host's Vite hash.
 - **`share`** runs on every request, partial reloads included, ahead of the route's own middleware. What depends on the route's tenant or handler is a closure that resolves as the page renders.
-  - `panel` is the typed `schema::Panel` and `auth.user` the typed `schema::PanelUser`, never the model as it serializes.
+  - `panel` is the typed `schema::Panel` and `auth.user` the typed `schema::PanelUser`, never the model as it serializes. `panel.catalog_url` names the messages of the request's locale.
   - Only a user whom the panel admits gets the user's data. `panel_access` runs the access rule once per request, for `share` and `Authenticate` alike.
 - **`configure`** encrypts the history unless `without_history_encryption()`, and the logout clears it.
 - **`error_page`** is `Halogen/Error`.
@@ -213,6 +223,7 @@ State that the code after a middleware reads goes in the hidden context (`larave
 Every handler renders a `halogen_schema::PageComponent` with a type of `halogen_schema::props`, which `contract/v1/pages.schema.json` describes. A new page brings its variant, its props type, its definition in the contract and the renderer's file under `PAGES`. Call `.without_ssr()` on every `inertia::render`, since SSR belongs to the host.
 
 - **Headings.** A resource's page sends `heading`, the parts that the resource's hooks word for the user. A record's title travels with it under `schema::RECORD_TITLE`, `$title`.
+- **Icons.** A prop that names icons carries their drawings, as `contract/README.md` says. `icon_nodes::of(&value)` (`icon_nodes.rs`) finds a value's by the contract's names of properties, and `icon_nodes::prop(..)` makes the page's `iconNodes`, which a partial reload that leaves it out never collects. A prop that loads by itself fills a map of its own. `recordIconNodes` reads only the columns whose closures may name an icon and the states of the record actions.
 - **Breadcrumbs.** A record page and a relation page send theirs. A crumb that the user may not open has no URL.
 - **Sub-navigation.** An entry shows only when the user can open it, and the handler checks again. `subNavigationBadges` loads after the page.
 
@@ -223,7 +234,7 @@ A visit computes the props it asks for and no others (D33):
 - **Closures.** A prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`. What authorizes the page still runs in the handler, so a partial reload of a page that the user may not see fails too.
 - **A prop that the URL asks for** is lazy when the URL opens it and optional otherwise, as a simple resource's `recordModal` under `?create=1` or `?edit={key}` (`record_modal_prop` in `http/handlers/resources.rs`).
 - **One value for several props** goes through `http::memo::once`, on the framework's `laravel::once_for`.
-- **`once` props** hold what the browser keeps between visits: the catalog, the navigation, the user menu and a resource's schema, each under a content hash of what it depends on (`hash.rs`). Records never go in one.
+- **`once` props** hold what the browser keeps between visits: the navigation, the user menu and a resource's schema, each under a hash of its contents (`hash.rs`), never a value of the process, so that every instance of a deploy agrees on the key. The navigation's are built to be hashed, in `ShareNavigation`, which runs inside the tenant's and the access checks and leaves a partial reload alone (`navigation/props.rs`). Records never go in one.
 
 ### Toasts
 

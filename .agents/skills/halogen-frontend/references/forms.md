@@ -4,18 +4,30 @@ Core decides what a form holds, shows and sends. The renderer draws it.
 
 ## The session
 
-`createFormSession(options)` in `packages/core/src/form-session.ts` returns `subscribe`, `getSnapshot` and `setOptions`. The snapshot is the `FormStore` that every field reads. `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })` binds it: it adds the translator and the toast, passes the options of each render to `setOptions`, and reads the store with `useSyncExternalStore`.
+`createFormSession(options)` in `packages/core/src/form-session.ts` returns the form's `FormStore` with `setOptions`. The store is one object for the form's life, and everything that a renderer does with a form goes through it:
 
-Three rules keep that binding cheap:
+| Member | Use |
+|---|---|
+| `subscribe`, `getSnapshot` | The whole form: a `FormSnapshot`, the same object until something changes |
+| `getField(name)` | One field: its value, its state, its error and its patch, the same object until one of them changes |
+| `item(list, index)` | One item of a repeater, or one block's data, as a `FormStore` of its own. It reads its part of the list's snapshot and writes through the list, and it gives the server its fields' paths. Its fields have no validation on blur: they validate with the save |
+| `changeField`, `leaveField` | What a control runs as the user changes it and leaves it: the write, the live update and the validation |
 
-- Between two changes `getSnapshot` returns the same object. Its cache depends on the identity of the components, the operation, the record, the actions' states and the translator, and on whether an endpoint is there.
-- `setOptions` tells no listener. The methods read the options when they run, so an endpoint written inline rebuilds nothing.
+Four rules keep a keystroke to the fields that it reaches:
+
+- The session publishes and never draws. A renderer follows `subscribe` and compares what it reads by identity, so a value that stays keeps its object: the states, the fields, the lists of conflicts, the items that a write leaves alone.
+- `setOptions` publishes only when an option that the snapshot shows changed: the components, the operation, the record, the page's errors, the actions' states, the translator, or whether an endpoint is there. An endpoint written inline publishes nothing.
 - The first listener starts following the page's requests and events, and the last one stops them and every timer. A session that nobody follows sends and writes nothing.
+- What a snapshot computes goes through `keepLast`, which answers the last result while its arguments stay the same.
+
+In React, `useFormStore({ components, operation, record, errors, endpoint, live, actions, draft, draftKey, autosave })` opens the session with the translator and the toast, passes each render's options to `setOptions` in a layout effect, and follows it for the component's life. `useFormSelector(store, select)` and `useFormField(store, name)` read it with `useSyncExternalStore`. A component selects what it shows and nothing more: a value of the snapshot, a primitive or a list. A handler reads `store.getSnapshot()` as it runs.
 
 | Module | What it decides |
 |---|---|
 | `components.ts` | `shownComponents` and `shownFields`, for the operation |
-| `form-values.ts` | The starting values, the derived ones with their `followers`, what is disabled or locked, the copy of a value |
+| `form-store.ts` | The store's types, the snapshot of one field, what a change and a blur do |
+| `form-item.ts` | The store of a list's item |
+| `form-values.ts` | The starting values, the derived ones with their `followers`, what is disabled or locked, the actions that the browser runs alone |
 | `form-patches.ts` | What the conditions and the server's patches make of each field, nested items included |
 | `form-merge.ts` | The three-way merges: a save that another overtook, a record that changed while open, a partial save, what is typed during a save |
 | `field-text.ts` | The required mark, the count of characters, and the ids that join a control with its help and its error |
@@ -27,7 +39,7 @@ The session owns both timers, and a renderer passes `draftKey` and `autosave` an
 - **A draft** is the history entry's remembered state. Each write clones and encrypts the whole page, so one goes out `DRAFT_PAUSE` after the last change, before a visit (Inertia's `before`) and when the page becomes hidden (`visibilitychange`), never per keystroke.
 - **A page that lands** (`success`, `error`, `clientVisit`) carries the state that Inertia read before it, so the draft is kept or forgotten again.
 - **Back and forward** (`popstate`) drop the waiting write, since the browser already stands on the other page's entry.
-- **A running save** forgets the draft, and a failed one, or one that an expired session refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
+- **A running save** forgets the draft, and a failed one, or one that the CSRF check refused, remembers it again. Passwords, uploads and the lists that hold them are never kept.
 - **The autosave** waits `delay` after the last change that isn't to a field of `except`, where a live form puts its shared documents. Neither the form as it opens nor a restored draft starts it, and a failed one waits for the next change.
 
 ## Saving
@@ -36,7 +48,8 @@ The session owns both timers, and a renderer passes `draftKey` and `autosave` an
 - **A conflict** is the server's answer to a stale version (D24). The session merges, saves again when no field conflicts, and leaves the rest to the user's choice.
 - **Precognition** validates over the save's own endpoint with its `wrap`, for a wizard's step and as the user leaves a field.
 - **The focus** goes to the first invalid control after a failed save (`useFocusFirstError`), and stays where it is while the user types.
-- **What a save waits for:** the uploads, the live changes and every other request of the page.
+- **An ended session** refuses the save, the autosave, the validation, the live change and the action with a `401`. The form keeps its values and stays unsaved, and [core's toast](../SKILL.md#an-ended-session) leads to the login.
+- **What a save waits for:** the uploads, the live changes, a validation, a form action and a visit in flight.
 
 ## Live fields and form actions
 
@@ -44,13 +57,15 @@ A live field sends the form's state on change, on blur or after its debounce, an
 
 ## Drawing
 
-- **`form-field.tsx`** gives a control its context, its label, its help and its placeholder. **`form-renderer.tsx`** draws the layouts, the content and the cards.
+- **`form-renderer.tsx`** draws the layouts, the content and the cards. Each part is a component that selects what it shows: a layout whether it hides, a section whether a field of it has an error, a tab its counts.
+- **`form-field.tsx`** gives a control its context, its label, its help and its placeholder. The `FormContext` that it reads is the same object until what the form draws changes, and its `operation` is the one to draw for, as a block's preview draws a View page's values.
+- **`form-renders.test.tsx`** counts what a letter, an error and a write draw. A part that draws with every keystroke fails it.
 - **`form-chunks.ts`** maps each control that isn't in the form's own chunk. `preload` starts every chunk that the schema draws, those in a lazy layout included: as the page resolves, as the user reaches for an action, and as a form mounts that neither knew of.
 - **A placeholder** has the size of what it stands for.
 - **`pageCards`** puts each section on its own and the components between them in one card, on forms and infolists.
 - **`grid.ts`** turns a schema's columns into container-sized tracks.
 - **Labels** beside their controls, fused groups and tables of fields are CSS of `fields.css` and `fused-group.css` over the same markup.
-- **A repeater and a builder** share `fields/item-list.tsx`. Each item has a store of its own over the form's, its fields' paths go through the item, and its fields' ids start with the item's path.
+- **A repeater and a builder** share `fields/item-list.tsx`. The list follows how many items it holds, and each row its item's store, for its heading, its errors and its fields, whose ids start with the item's path.
 - **A list is keyed** by an item's stable key, never its index.
 
 ## Fields with rules of their own

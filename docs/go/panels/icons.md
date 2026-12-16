@@ -24,7 +24,7 @@ Icons inherit their control's size and text color. Give a control whose icon rep
 
 ## Built-in names
 
-Package `schema` has a constant for each icon of Lucide's catalog, named `Icon` and the icon's words: `shopping-cart` is `schema.IconShoppingCart`, so a misspelt icon fails to compile. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Built-in shapes load as they're needed, and the browser caches their chunks.
+Package `schema` has a constant for each icon of Lucide's catalog, named `Icon` and the icon's words: `shopping-cart` is `schema.IconShoppingCart`, so a misspelt icon fails to compile. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Each response carries the shapes of the icons that it names, the ones that your functions pick for a record included, so they show with the page. A name that only your browser component knows [loads its shape](../../shared/icons.md#icons-in-your-components) on first use.
 
 An `Icon` is a string, the icon's name in the schema, so a name that your application stores converts with `schema.Icon(name)`.
 

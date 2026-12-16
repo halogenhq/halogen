@@ -29,7 +29,7 @@ export function PageHeaderActions({
         runner.run(action, endpoint(action), trigger);
     };
     const running = actions.find((action) => runner.running === endpoint(action))?.name;
-    useActionKeyBindings(actions, states, run, running);
+    useActionKeyBindings(actions, { states, run, running });
     return (
         <>
             <HeaderActionBar

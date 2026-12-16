@@ -10,7 +10,7 @@ import {
     threads,
     writeLastSeen,
 } from '@halogenhq/core/discussions';
-import { useRemember, usePoll } from '@inertiajs/react';
+import { useRemember } from '@inertiajs/react';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { announce } from '@ui-sdk/core';
 import { XIcon } from 'lucide-react';
@@ -20,6 +20,7 @@ import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -85,12 +86,7 @@ export function DiscussionSheet({
     }, [url, discussion]);
 
     const interval = (discussion.pollingInterval ?? 0) * 1000;
-    const { start, stop } = usePoll(interval, { only: ['discussion'] }, { autoStart: false });
-    useEffect(() => {
-        if (!interval) return;
-        start();
-        return stop;
-    }, [interval, start, stop]);
+    usePolling(interval, () => ({ only: ['discussion'] }), interval > 0);
 
     async function older() {
         if (!before) return;

@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
 use crate::form::{Field, OptionFormGrant, file_urls, located, search_results};
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
 use crate::schema::{self, Operation, OptionForm, SelectOption};
@@ -153,6 +154,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
             .upper_first(),
         resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
+        icon_nodes: icon_nodes::of(&form),
         form,
         ..OptionForm::default()
     }))
@@ -218,6 +220,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
             .upper_first(),
         resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
+        icon_nodes: icon_nodes::of(&schema.form),
         form: schema.form,
         record: Some(Some(record)),
         record_key: Some(key),

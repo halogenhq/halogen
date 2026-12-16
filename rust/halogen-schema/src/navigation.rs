@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::components::is_false;
-use crate::{Action, Color, Icon, Live};
+use crate::{Action, Color, Icon, IconNodes, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[serde_with::skip_serializing_none]
@@ -20,6 +20,9 @@ pub struct NavigationGroup {
     pub collapsed: bool,
     /// The links in the group, in order.
     pub items: Vec<NavigationItem>,
+    /// The drawings of the group's icon and of its items'.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// A link of the panel's sidebar, such as a resource's list.
@@ -35,8 +38,9 @@ pub struct NavigationItem {
     pub icon: Option<Icon>,
     /// The icon in place of `icon` while the item is active.
     pub active_icon: Option<Icon>,
-    /// The item is active on the pages whose URL, path and query string, matches this pattern, in
-    /// which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
+    /// The item is active on the pages whose path matches this pattern, in which `*` matches any run of
+    /// characters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,
+    /// such as `/admin/posts?tab=draft`, matches the page's path and query string.
     pub active_pattern: String,
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
     pub sort: Option<i32>,
@@ -163,6 +167,9 @@ pub struct UserMenu {
     /// The items that the user may see, in groups that dividers part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Vec<MenuItem>>,
+    /// The drawings of the items' icons.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// Where the user menu shows.
@@ -284,6 +291,7 @@ mod tests {
                 active_pattern: "/admin/posts*".into(),
                 ..NavigationItem::default()
             }],
+            icon_nodes: IconNodes::new(),
         });
         assert_eq!(
             group,
@@ -309,6 +317,7 @@ mod tests {
                 open_url_in_new_tab: true,
                 ..NavigationItem::default()
             }],
+            ..NavigationGroup::default()
         });
         assert_eq!(group["collapsed"], json!(true));
         assert_eq!(group["items"][0]["openUrlInNewTab"], json!(true));

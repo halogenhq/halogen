@@ -4,6 +4,7 @@ use serde::de::DeserializeOwned;
 use super::aggregate::{PartitionValue, TrendValue};
 use super::stats::EmptyState;
 use super::widget::{Data, WidgetContent, sealed};
+use crate::icon_nodes;
 use crate::options::HasOptions;
 use crate::schema::{self, ChartType, Color, Curve, NumberFormat};
 
@@ -210,7 +211,8 @@ impl WidgetContent for ChartWidget {
 
     const WHEN_VISIBLE: bool = true;
 
-    fn into_data(self) -> laravel::Result<Data> {
+    fn into_data(mut self) -> laravel::Result<Data> {
+        self.0.icon_nodes = icon_nodes::of(&self.0.empty_state);
         Data::json(self.0)
     }
 }

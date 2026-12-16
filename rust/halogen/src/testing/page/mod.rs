@@ -35,7 +35,7 @@ use crate::schema::props::{
 use crate::schema::{self, Operation, PageComponent};
 use crate::{ModelResource, Page, RecordAbility, Resource};
 
-const REDACTED_PROPS: [&str; 3] = ["translations", "panel", "head"];
+const REDACTED_PROPS: [&str; 2] = ["panel", "head"];
 
 const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 

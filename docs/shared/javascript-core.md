@@ -64,44 +64,91 @@ declare module '@inertiajs/core' {
 
 The intersection with `PageProps` supplies the index signature that the generated `SharedProps` interface lacks.
 
-## Follow requests and the page
+## Follow visits and the page
 
-Importing core registers no listeners. In a renderer, call both functions before `createInertiaApp` so the first `navigate` event reaches core. Call them in your test setup too.
+Importing core registers no listeners. In a renderer, call these functions before `createInertiaApp` so the first `navigate` event reaches core. Call the first two in your test setup too.
 
 ```ts {title="vitest.setup.ts"}
-import { followPage, trackRequests } from '@halogenhq/core';
+import { followPage, trackVisits } from '@halogenhq/core';
 
-trackRequests();
+trackVisits();
 followPage();
 ```
 
 | Function | Events and consumers |
 |---|---|
-| `trackRequests()` | Tracks router visits from `start` to `finish` and requests through Inertia's `http` client. Supplies `isWriting`, `isRequesting`, `subscribeToRequests`, `afterWrites` and `afterRequests`. |
-| `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement`. |
+| `trackVisits()` | Counts the router's visits from `start` to `finish`, for the functions below |
+| `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement` |
+| `followSession(toasts)` | Answers the `401` of an [ended session](#an-ended-session) |
 
-Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending requests to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
+Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending visits to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
+
+### The visits that save the session
+
+Pass core's `visitOptions` to `createInertiaApp`, as Inertia's [global visit options](https://laravel.com/inertia/docs/v3/the-basics/manual-visits).
+
+```tsx {title="app.tsx"}
+import { visitOptions } from '@halogenhq/core';
+
+void createInertiaApp({
+    defaults: { visitOptions },
+});
+```
+
+It sends `X-Halogen-Save-Session: true` with each write and with each visit that asks for part of the page, unless the visit is async. The server [saves the session](renderer-contract.md#requests) for those requests, which extends it and gives the page its toasts.
+
+A reload that your component sends by itself, such as on a timer, has to be async, or a page that nobody looks at stays logged in. `router.reload` is. With `router.visit` and `router.get`, set `async: true`.
+
+### The order of visits
+
+The server runs the panel's reads side by side. A write visit goes after the one in flight, and a reload of the page's props never lands after a write that it didn't see.
+
+| Function | Use |
+|---|---|
+| `afterVisits()` | Before a write. Resolves once no write and no visit to another page is in flight, for one caller at a time. |
+| `afterWrites()` | Before a reload of the page's props. Resolves once no write is in flight. |
+| `yieldToWrites(options)` | For a reload that your code asks for again, such as a poll. Takes the reload's options and cancels it when a write starts. |
+| `isWriting()`, `isVisiting()` | Whether a write is in flight, or any visit other than an async read |
+| `subscribeToVisits(listener)` | Calls the listener when either changes, and returns a function that stops it |
+
+### An ended session
+
+Once the session has ended, the server answers a write, and what the page sends by itself, with a [`401`](renderer-contract.md#requests). Give `followSession` your toaster, and tell core which forms aren't saved.
+
+```ts {title="app.tsx"}
+import { followSession } from '@halogenhq/core';
+
+followSession({ show: toast, dismiss: dismissToast });
+```
+
+`show` takes a notification with an `id`, and puts it in place of the toast that shows under that `id`. `dismiss` takes the `id`.
+
+| Function | Use |
+|---|---|
+| `holdUnsavedForm()` | Call it when a form's values stop being saved, and the function it returns once they are or the form goes |
+| `endSession()` | Call it for a `401` of your own `requestJson`. The form session and `uploadFile` do. |
+
+While a form is held, the page stays under one toast, whose link opens the login in another tab. A poll doesn't show the toast again after the user dismissed it, and a write does. It goes once a visit succeeds. Without a held form, core visits the page's own URL, which the server sends to the login page.
 
 ## Request JSON
 
-`requestJson<T>(config, { background })` sends a request through Inertia's client, with its XSRF token and the application's request handlers, and returns the parsed answer. `config` takes the client's `method`, `url`, `params`, `data`, `headers`, `signal` and `onUploadProgress`. An object in `data` goes as JSON and a `FormData` as multipart. An empty answer returns `undefined`.
+`requestJson<T>(config)` sends a request through Inertia's client, with its XSRF token and the application's request handlers, and returns the parsed answer. `config` takes the client's `method`, `url`, `params`, `data`, `headers`, `signal` and `onUploadProgress`. An object in `data` goes as JSON and a `FormData` as multipart. An empty answer returns `undefined`. The request goes out at once, beside any visit.
 
 ```ts {title="resources/js/halogen/low-stock.ts"}
 import { requestJson } from '@halogenhq/core';
 
 export function lowStock(url: string, signal: AbortSignal): Promise<{ count: number }> {
-    return requestJson<{ count: number }>({ method: 'get', url, signal }, { background: true });
+    return requestJson<{ count: number }>({ method: 'get', url, signal });
 }
 ```
 
-Set `background` for a request that the user doesn't wait on, such as a lazy read or an upload. It starts once no write is in flight, since both would change the same session. Leave it unset for a write that the user started.
-
-A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers, which return `undefined` when the answer holds neither.
+A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers. The first two return `undefined` when the answer holds neither.
 
 | Function | Returns |
 |---|---|
-| `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal |
+| `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal. A `401`'s isn't worded for the user, so it returns `undefined`. |
 | `fieldErrors(failure)` | The first message of each field of a `422`, by the field's path |
+| `isUnauthenticated(failure)` | Whether the answer is a `401`, for [`endSession`](#an-ended-session) |
 
 ## Registry entry
 
@@ -123,7 +170,8 @@ Components, pages and elements share one namespace. Registration throws an error
 
 | Root exports | Purpose |
 |---|---|
-| `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [catalog](catalog.md), substitute values, select plurals and display a locale's own name |
+| `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [page's messages](#the-pages-messages), substitute values, select plurals and display a locale's own name |
+| `iconNode(name)` | Read the [drawing](icons.md#drawings) that a response brought for a Lucide name, or `undefined` |
 | [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary or split it into trimmed items |
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
@@ -135,6 +183,26 @@ Components, pages and elements share one namespace. Registration throws an error
 | `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
 | `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Identify realtime events |
 | `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Identify custom element events and name a child slot |
+
+### The page's messages
+
+`translator(props)` returns the `t` of a page. It reads `props.panel`, whose `locale` picks the plurals and whose `catalogUrl` names the [module of messages](catalog.md#the-catalogs-module). In React, `useTranslator()` gives you the same function.
+
+```ts {title="resources/js/halogen/confirm-sale.ts"}
+import { translator, type SharedProps } from '@halogenhq/core';
+
+export function confirmSale(props: SharedProps): boolean {
+    return window.confirm(translator(props)('actions.modal.confirmation'));
+}
+```
+
+The renderer has loaded the module before your component renders, so `t` answers at once. These functions are for a renderer, and for a test of your component:
+
+| Function | Use |
+|---|---|
+| `loadCatalog(url)` | Loads the messages at a `catalogUrl` once. Resolves when `translator` can read them, and rejects when the module fails to load. |
+| `registerCatalog(url, messages)` | Gives the messages at a URL without a server |
+| `directionOf(t)` | The direction that the messages are written in, `ltr` or `rtl` |
 
 ### Numbers and dates
 
@@ -196,7 +264,7 @@ Use `isObject` to narrow a JSON value to an object, excluding lists and `null`. 
 
 `formatPattern` applies a text mask. `parseMoney` reads a mask's fixed separators and `formatMoney` groups the digits at its precision. Keep exact digit strings intact when passing values between them. Converting `9007199254740993` to a JavaScript number loses the last digit.
 
-The root also exports component guards, `placement`, `unreachable`, `fieldState`, form and record helpers, navigation, cache tags and table layouts. Use `readLayout` to check a saved layout against its columns and `writeJson` to store it. `retryingLockedSession` handles session lock retries.
+The root also exports component guards, `placement`, `unreachable`, `fieldState`, form and record helpers, navigation, cache tags and table layouts. Use `readLayout` to check a saved layout against its columns and `writeJson` to store it.
 
 `watchSlowVisits(onSlow, delay?)` calls `onSlow(true)` after a visit to another path takes 300 milliseconds or the delay you supply. It calls `onSlow(false)` when the visit finishes and follows a superseding visit. It skips prefetches, partial reloads, async visits, instant visits and writes. Call the returned function to stop listening.
 

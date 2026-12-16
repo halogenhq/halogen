@@ -11,6 +11,7 @@ pub use self::action::NotificationAction;
 use crate::database_notifications::Database;
 use crate::form::sanitize_html;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::schema::{self, NotificationDuration, Status};
 use crate::url::is_safe_url;
 use crate::{Color, Icon};
@@ -48,6 +49,7 @@ impl Notification {
             icon_color: None,
             duration: None,
             actions: Vec::new(),
+            icon_nodes: schema::IconNodes::new(),
         })
     }
 
@@ -138,6 +140,10 @@ impl Notification {
         toasts.push(self.0);
         // Flashing fails only without Inertia's middleware, where no page follows.
         if inertia::flash("toasts", &toasts).is_ok() {
+            let icon_nodes = icon_nodes::of(&toasts);
+            if !icon_nodes.is_empty() {
+                inertia::flash("iconNodes", icon_nodes)?;
+            }
             context::add_hidden(TOASTS, toasts);
         }
         Ok(())
@@ -172,8 +178,9 @@ impl Notification {
     ///
     /// Fails, and broadcasts nothing, when an action's URL has a scheme other than `http`, `https`,
     /// `mailto` or `tel`, or when the broadcast connection isn't configured or the queue fails.
-    pub async fn broadcast<N: Authenticatable>(self, user: &N) -> laravel::Result<()> {
+    pub async fn broadcast<N: Authenticatable>(mut self, user: &N) -> laravel::Result<()> {
         check(&self.0)?;
+        self.0.icon_nodes = icon_nodes::of(&self.0);
         let channel = crate::broadcast::user_channel(&serde_json::to_value(user.auth_id())?);
         broadcast::private(channel)
             .send(crate::broadcast::NOTIFICATION_EVENT, self.0)

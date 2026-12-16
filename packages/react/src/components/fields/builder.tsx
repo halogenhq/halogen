@@ -6,13 +6,11 @@ import {
     shownFields,
     type Builder,
     type BuilderBlock,
-    type FieldProps,
-    type FormStore,
+    type FormValues,
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import type { FormDataConvertible } from '@inertiajs/core';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { cloneElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
@@ -21,14 +19,20 @@ import {
     ItemActions,
     ItemButton,
     ItemList,
-    itemStore,
+    itemsOf,
+    type ListAbilities,
     listAbilities,
     listEdits,
+    type ListEdits,
+    type ListFieldProps,
     ListItem,
+    useItem,
+    useItemContext,
     useItemKeys,
 } from '@/components/fields/item-list';
-import { RepeaterItem, type Item } from '@/components/fields/repeater';
-import { SortableInstructions } from '@/components/fields/sortable';
+import { RepeaterItem } from '@/components/fields/repeater';
+import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
+import type { FormContext } from '@/components/form/form-field';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -42,55 +46,47 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // `type` is the block type's name, and `data` the values of its fields.
-type Block = { type?: FormDataConvertible; data?: FormDataConvertible };
-
-type Props = FieldProps<Builder> & {
-    // Each block's store narrows it to the block's `data`.
-    store: FormStore;
-    // `siblings` holds the `data` of the list's other blocks of the type.
-    renderBlock: (block: BuilderBlock, store: FormStore, idPrefix: string, siblings: Item[]) => ReactNode;
-};
+type Block = { type?: string; data?: FormValues };
 
 // A block's fields evaluate their conditions over its `data`, and show the server's errors under their path, such as
 // `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
-export function BuilderField(props: Props) {
-    const { component, value, onChange, id, error, disabled, store, renderBlock } = props;
-    const { label, maxItems, addActionLabel, blocks } = component;
+export function BuilderField({ component, context, id, error, disabled }: ListFieldProps<'Builder'>) {
+    const { store, operation } = context;
+    const { name, label, maxItems, addActionLabel, blocks } = component;
     const t = useTranslator();
     const instructions = useId();
-    const items = Array.isArray(value) ? (value as Block[]) : [];
-    const [keys, setKeys, initial] = useItemKeys(items.length);
+    const types = useFormSelector(store, (form) => itemsOf(form, name).map(typeOf));
+    const count = types.length;
+    const [keys, setKeys, initial] = useItemKeys(count);
     const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
-    const full = maxItems != null && items.length >= maxItems;
-    const count = (block: BuilderBlock) => items.filter((item) => item.type === block.name).length;
-    const offered = (block: BuilderBlock) => block.maxItems == null || count(block) < block.maxItems;
-    const can = listAbilities(component, disabled, full);
+    const offered = (block: BuilderBlock) =>
+        block.maxItems == null || types.filter((type) => type === block.name).length < block.maxItems;
+    const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
     can.add &&= blocks.some(offered);
-    const edit = listEdits(items, keys, (next, nextKeys) => {
-        store.moveItems(
-            component.name,
-            nextKeys.map((key) => keys.indexOf(key)),
-        );
-        setKeys(nextKeys);
-        onChange(next as FormDataConvertible);
-    });
+    const edit = listEdits<Block>(store, component, keys, setKeys);
+    const showForm = (key: string) => setEditing((all) => new Set([...all, key]));
     // The block's form shows at once.
-    const add = (index: number) => (block: BuilderBlock) => {
-        const data = initialValues(shownFields(block.children, store.operation));
-        const key = edit.insert(index, { type: block.name, data });
-        setEditing((all) => new Set([...all, key]));
-    };
+    const add = (index: number) => (block: BuilderBlock) =>
+        showForm(
+            edit.insert(index, {
+                type: block.name,
+                data: initialValues(shownFields(block.children, operation)),
+            }),
+        );
     const addLabel = addActionLabel ?? t('forms.fields.repeater.add', { label });
-    const nameOf = (item: Block) => blocks.find(({ name }) => name === item.type)?.label ?? String(item.type ?? '');
-    const headingOf = (index: number) =>
-        component.withoutBlockNumbers
-            ? nameOf(items[index])
-            : t('forms.fields.builder.item', { label: nameOf(items[index]), position: index + 1 });
+    const headingOf = (index: number) => {
+        const type = types[index];
+        const name = blocks.find((block) => block.name === type)?.label ?? type;
+        return component.withoutBlockNumbers
+            ? name
+            : t('forms.fields.builder.item', { label: name, position: index + 1 });
+    };
     // Adds the builder's only type, or opens the picker.
     const adder = (index: number, trigger: ReactElement<{ onClick?: () => void }>, face: ReactNode) =>
         blocks.length === 1 ? (
@@ -100,94 +96,40 @@ export function BuilderField(props: Props) {
         );
 
     const body = (
-        <ItemList
-            keys={keys}
-            instructions={instructions}
-            reorderable={can.reorder}
-            onReorder={edit.reorder}
-            labelOf={headingOf}
-            className="grid grid-cols-1 gap-3"
-        >
-            {(index, key, handle, sortable) => {
-                const item = items[index];
-                const path = `${component.name}.${index}`;
-                const block = blocks.find(({ name }) => name === item.type);
-                const heading = headingOf(index);
-                const data = isObject(item.data) ? item.data : {};
-                const invalid = Object.keys(store.errors).some((name) => name === path || name.startsWith(`${path}.`));
-                // A block that fails validation shows its form, where its errors are.
-                const previewing = !!component.blockPreviews && !editing.has(key) && !invalid;
-                const siblings = items.flatMap((other, at) =>
-                    at !== index && other.type === item.type && isObject(other.data) ? [other.data] : [],
-                );
-                const blockStore =
-                    block &&
-                    itemStore(store, block.children, `${path}.data`, data, disabled, t, (next) =>
-                        onChange(
-                            items.map((other, at) =>
-                                at === index ? { ...item, data: next } : other,
-                            ) as FormDataConvertible,
-                        ),
-                    );
-                const betweenLabel = t('forms.fields.repeater.add_between', { label: heading });
+        <ItemList keys={keys} reorderable={can.reorder} onReorder={edit.reorder} className="grid grid-cols-1 gap-3">
+            {(index, key, sortable) => {
+                const block = blocks.find(({ name }) => name === types[index]);
+                const betweenLabel = t('forms.fields.repeater.add_between', { label: headingOf(index) });
                 return (
                     <ListItem key={key} value={key} sortable={sortable}>
-                        <RepeaterItem
-                            heading={heading}
-                            handle={handle}
-                            icon={
-                                component.blockIcons && block?.icon ? (
-                                    <Icon
-                                        name={block.icon}
-                                        aria-hidden="true"
-                                        className="size-4 text-muted-foreground"
-                                    />
-                                ) : undefined
+                        <BlockItem
+                            component={component}
+                            context={context}
+                            block={block}
+                            id={`${id}.${index}`}
+                            index={index}
+                            count={count}
+                            heading={headingOf(index)}
+                            handle={
+                                sortable && (
+                                    <SortableHandle value={key} label={headingOf(index)} instructions={instructions} />
+                                )
                             }
-                            collapsible={!!component.collapsible}
                             collapsed={!!component.collapsed && initial.has(key)}
-                            truncate={!component.withoutBlockLabelTruncation}
-                            invalid={invalid}
-                            error={store.errors[path]}
-                            errorId={errorId(`${id}.${index}`)}
-                            actions={
-                                <ItemActions
-                                    index={index}
-                                    count={items.length}
-                                    heading={heading}
-                                    can={can}
-                                    edit={edit}
-                                    clone={
-                                        block && offered(block)
-                                            ? () => edit.insert(index + 1, structuredClone(item))
-                                            : undefined
-                                    }
-                                    confirm={!!component.requiresDeleteConfirmation}
-                                    before={
-                                        previewing &&
-                                        block &&
-                                        !disabled && (
-                                            <ItemButton
-                                                label={t('forms.fields.builder.edit', { label: heading })}
-                                                onClick={() => setEditing((all) => new Set([...all, key]))}
-                                            >
-                                                <PencilIcon />
-                                            </ItemButton>
-                                        )
-                                    }
-                                />
+                            editing={editing.has(key)}
+                            onEdit={disabled ? undefined : () => showForm(key)}
+                            can={can}
+                            edit={edit}
+                            clone={
+                                block && offered(block)
+                                    ? () => {
+                                          const item = itemsOf(store.getSnapshot(), name)[index] as Block;
+                                          edit.insert(index + 1, structuredClone(item));
+                                      }
+                                    : undefined
                             }
-                        >
-                            {block &&
-                                blockStore &&
-                                renderBlock(
-                                    block,
-                                    previewing ? { ...blockStore, operation: 'view' } : blockStore,
-                                    `${id}.${index}.data.`,
-                                    siblings,
-                                )}
-                        </RepeaterItem>
-                        {can.add && component.addBetween && index < items.length - 1 && (
+                        />
+                        {can.add && component.addBetween && index < count - 1 && (
                             <div className="flex justify-center pt-3">
                                 {adder(
                                     index + 1,
@@ -212,19 +154,19 @@ export function BuilderField(props: Props) {
         <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
-                {items.length > 0 && body}
+                {count > 0 && body}
                 {can.add &&
                     (blocks.length === 1 ? (
                         <AddButton
-                            id={items.length === 0 ? id : undefined}
+                            id={count === 0 ? id : undefined}
                             alignment={component.addActionAlignment}
-                            onClick={() => add(items.length)(blocks[0])}
+                            onClick={() => add(count)(blocks[0])}
                         >
                             {addLabel}
                         </AddButton>
                     ) : (
                         adder(
-                            items.length,
+                            count,
                             <Button
                                 type="button"
                                 variant="outline"
@@ -234,7 +176,7 @@ export function BuilderField(props: Props) {
                                     addAlignment(component.addActionAlignment),
                                     controlSurface,
                                 )}
-                                id={items.length === 0 ? id : undefined}
+                                id={count === 0 ? id : undefined}
                             />,
                             <>
                                 <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -244,10 +186,102 @@ export function BuilderField(props: Props) {
                     ))}
             </div>
             {can.reorder && <SortableInstructions id={instructions} />}
-            <FieldHelperText component={component} id={id} value={value} />
+            <FieldHelperText component={component} id={id} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );
+}
+
+type BlockItemProps = {
+    component: Builder;
+    context: FormContext;
+    // Nothing for a type that the builder doesn't declare.
+    block?: BuilderBlock;
+    id: string;
+    index: number;
+    count: number;
+    heading: string;
+    handle: ReactNode;
+    collapsed: boolean;
+    // Shows the block's form rather than its preview.
+    editing: boolean;
+    onEdit?: () => void;
+    can: ListAbilities;
+    edit: ListEdits<Block>;
+    clone?: () => void;
+};
+
+function BlockItem({
+    component,
+    context,
+    block,
+    id,
+    index,
+    count,
+    heading,
+    handle,
+    collapsed,
+    editing,
+    onEdit,
+    can,
+    edit,
+    clone,
+}: BlockItemProps) {
+    const t = useTranslator();
+    const { item, error, invalid } = useItem(context.store, component.name, index);
+    // A block that fails validation shows its form, where its errors are.
+    const previewing = !!component.blockPreviews && !editing && !invalid;
+    const inner = useItemContext(
+        context,
+        item,
+        `${id}.data.`,
+        `${context.fieldPath ?? ''}${component.name}.${block?.name}.`,
+        previewing ? 'view' : context.operation,
+    );
+    const columns = useMemo(() => gridColumns(block?.columns ?? {}), [block]);
+    return (
+        <RepeaterItem
+            heading={heading}
+            handle={handle}
+            icon={
+                component.blockIcons && block?.icon ? (
+                    <Icon name={block.icon} aria-hidden="true" className="size-4 text-muted-foreground" />
+                ) : undefined
+            }
+            collapsible={!!component.collapsible}
+            collapsed={collapsed}
+            truncate={!component.withoutBlockLabelTruncation}
+            invalid={invalid}
+            error={error}
+            errorId={errorId(id)}
+            actions={
+                <ItemActions
+                    index={index}
+                    count={count}
+                    heading={heading}
+                    can={can}
+                    edit={edit}
+                    clone={clone}
+                    confirm={!!component.requiresDeleteConfirmation}
+                    before={
+                        previewing &&
+                        block &&
+                        onEdit && (
+                            <ItemButton label={t('forms.fields.builder.edit', { label: heading })} onClick={onEdit}>
+                                <PencilIcon />
+                            </ItemButton>
+                        )
+                    }
+                />
+            }
+        >
+            {block && context.renderItems(block.children, columns, inner)}
+        </RepeaterItem>
+    );
+}
+
+function typeOf(item: unknown): string {
+    return isObject(item) ? String(item.type ?? '') : '';
 }
 
 type PickerProps = {

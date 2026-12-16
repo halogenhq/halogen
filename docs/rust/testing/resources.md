@@ -39,7 +39,7 @@ Read the status and message first. In this failure a policy refused Edit, so the
 
 expected the Halogen page `Halogen/Resources/Edit`, but it's `Halogen/Error`
 
-props, without translations, panel, head:
+props, without panel, head:
 {
   "auth": { … },
   "error": { "message": "Only an admin changes the catalog.", "status": 403 },

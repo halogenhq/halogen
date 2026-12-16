@@ -40,13 +40,13 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 
 `panel` and `auth` are required on a full shared-props object. `auth.user` is required and nullable. A guest receives `{"user": null}`; a member's user has required `id`, `name`, `email` and `avatarUrl`. Email and avatar URL are nullable. The object contains no other model attributes.
 
-The panel includes required `path`, `brandName`, `loginField`, `locale`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape.
+The panel includes required `path`, `brandName`, `loginField`, `locale`, `catalogUrl`, `timezone`, `formattingLocale`, `sidebar` and `density`. Optional values configure logos, navigation, content widths, menus, broadcasting, asset modules, render hooks and shell opt-outs. Use the contract's `Panel` definition for the complete configuration shape. `catalogUrl` names the module that holds the [messages](catalog.md#the-catalogs-module) of the page's `locale`.
 
-A member's `navigation`, `creatableResources` and `userMenu` are once props: the browser keeps them across visits, and a visit from a page that has them leaves them out until the user's attributes, the tenant or the locale change. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
+A member's `navigation`, `creatableResources` and `userMenu` are once props, each under a key that hashes its contents. The browser keeps them across visits, and a visit from a page that has one leaves it out until what it holds changes, as with another role, tenant or locale. Every instance of a deploy gives the same contents the same key. `creatableResources` lists, in the panel's order, each resource whose policy lets the user create a record, as its `modelLabel` and the `url` that creates one: the create page, or a simple resource's list with `?create=1`. The command palette offers Create for each from any page.
 
 | Shared prop | Delivery and meaning |
 |---|---|
-| `translations` | Catalog messages for the request locale; retained across applicable visits |
+| `iconNodes` | [Drawings](icons.md#drawings) of the icons that the page's own props name. A prop that loads or stays apart from the page carries its own. |
 | `navigationBadges` | Nullable map keyed by navigation URL; loaded after the page |
 | `tenants` | Nullable list requested when the tenant menu opens |
 | `renderHookProps` | Nullable map requested when a computed hook needs its `propsKey` |
@@ -62,9 +62,9 @@ A resource schema is a once prop. Visits sharing that schema can leave `resource
 
 A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column the user sees sums its values.
 
-When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `pageSummaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
+When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `recordIconNodes`, `bulkActions`, `recordVersions`, `groups`, `pageSummaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
 
-Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups and version tokens.
+Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups, version tokens and the `recordIconNodes` of its rows.
 
 These are partial-prop fragments, not complete page objects:
 
@@ -215,6 +215,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `pageSummaries` | Optional, nullable | The summaries of the page's records, for the columns that summarize their values: none for a table without any, and for a list with one page or one that scrolls on without pages. |
 | `query` | Optional | The table's search, sort, group, filters, tab and page, absent where `records` is. |
 | `recordActions` | Optional, nullable | What each record action is on each record of the page. |
+| `recordIconNodes` | Optional | The [drawings](icons.md#drawings) of the icons that the records' cells and record actions name. |
 | `recordModal` | Optional, nullable | What the modal that creates a record of a simple resource, or edits the record that the query string's `edit` names, starts from, which the page asks for as the modal opens. |
 | `recordUrls` | Optional, nullable | Where the rows that the table's `record_url` gives a URL lead. |
 | `recordVersions` | Optional, nullable | The version of each record that a bulk action requiring versions may select. |

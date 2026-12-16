@@ -299,7 +299,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     }
 }
 
-// A write in flight holds the request for the entries' states back (see `isWriting`).
+// The page that a write in flight lands on would replace the entries' states that load before it, so they load after.
 function LazySection({
     section,
     heading,

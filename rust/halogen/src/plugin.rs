@@ -15,6 +15,7 @@ use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::hash::content_hash;
 use crate::panel::attribute;
 use crate::panel::{AnyPanel, Panels, current_name};
+use crate::public_file::PublicFile;
 use crate::renderer::{Imports, Manifest, PanelRenderer, imported, unresolved};
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId};
@@ -178,15 +179,16 @@ impl InstalledPlugin {
 ///
 /// A module that Vite builds has the manifest of its build beside it, `manifest.json` in the
 /// directory that holds it (`build.manifest: 'manifest.json'`, as the renderer's
-/// `extensions.vite.config` stub sets), whose chunks are named by their content hashes. The page
-/// loads the module at a URL that carries its version as `?id=`, a hash of its file and of its
-/// manifest, so that a change to any chunk, which renames the chunk and every chunk that imports it,
-/// changes the version too. The version is part of the panel's Inertia version, so that a deploy that
-/// changes the module or a chunk reloads the pages that the browsers have open, as one that changes
-/// Halogen's own bundle does. The page preloads the chunks that the module imports statically, and
-/// the import map loads each chunk of an embedded module at its content hash, which the vendor route
-/// caches for good. A module without a manifest is one file, versioned by its content: a file that
-/// it imports loads at its own URL.
+/// `extensions.vite.config` stub sets), whose chunks are named by their content hashes, as Vite names
+/// them unless its output says otherwise. The page loads the module at its content hash, as `?id=`,
+/// and preloads the chunks that it imports statically. The panel serves a module of the public
+/// directory and its chunks itself, compressed once for every request, and the browser keeps them
+/// for good, the chunks by their names; the import map loads each chunk of an embedded module at its
+/// content hash, which the vendor route caches for good too. The module's version, a hash of its file
+/// and of its manifest, is part of the panel's Inertia version, so that a deploy that changes the
+/// module or a chunk reloads the pages that the browsers have open, as one that changes Halogen's own
+/// bundle does. A module without a manifest is one file, versioned by its content: a file that it
+/// imports loads at its own URL.
 #[derive(Debug, Clone)]
 pub struct AssetModule {
     pub(crate) source: Source,
@@ -195,7 +197,7 @@ pub struct AssetModule {
     pub(crate) components: Vec<&'static str>,
     pub(crate) pages: Vec<&'static str>,
     pub(crate) schema: Option<u32>,
-    pub(crate) stylesheets: Vec<&'static str>,
+    pub(crate) stylesheets: Vec<Stylesheet>,
     files: Arc<OnceLock<ModuleFiles>>,
 }
 
@@ -326,9 +328,7 @@ mod sealed {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Source {
-    Public {
-        url: Cow<'static, str>,
-    },
+    Public(PublicFile),
     Embedded {
         namespace: &'static str,
         files: Embedded,
@@ -348,7 +348,7 @@ impl AssetModule {
     /// AssetModule::new::<MyRenderer>("/build/halogen-extensions/extensions.js")
     /// ```
     pub fn new<T: ModuleTarget>(url: impl Into<Cow<'static, str>>) -> Self {
-        Self::of(T::target(), Source::Public { url: url.into() })
+        Self::of(T::target(), Source::Public(PublicFile::new(url)))
     }
 
     /// The module at `path` of `files` whose components are written for `T`, a renderer or
@@ -414,37 +414,39 @@ impl AssetModule {
     /// joins the panel's Inertia version, as the module's does. The panel fails to boot when one of
     /// them isn't there.
     pub fn stylesheets(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
-        self.stylesheets.extend(paths);
+        let source = &self.source;
+        self.stylesheets.extend(paths.into_iter().map(|path| match source {
+            Source::Public(_) => Stylesheet::new(path.into()),
+            Source::Embedded { namespace, files, .. } => Stylesheet::embedded(namespace, *files, path),
+        }));
         self
     }
 
-    pub(crate) fn stylesheet_files(&self) -> Vec<Stylesheet> {
-        self.stylesheets
-            .iter()
-            .map(|path| match &self.source {
-                Source::Public { .. } => Stylesheet::new(Cow::Borrowed(*path)),
-                Source::Embedded { namespace, files, .. } => Stylesheet::embedded(namespace, *files, path),
-            })
+    // Vite names the chunks by their content, so the page loads each at its plain URL.
+    pub(crate) fn public_files(&self, app: &App) -> Vec<PublicFile> {
+        let Source::Public(module) = &self.source else {
+            return Vec::new();
+        };
+        let chunks = read_public(module, app).unwrap_or_default().chunks;
+        std::iter::once(module.clone())
+            .chain(chunks.iter().map(|chunk| PublicFile::chunk(chunk)))
             .collect()
     }
 
     pub(crate) fn name(&self) -> String {
         match &self.source {
-            Source::Public { url } => url.to_string(),
+            Source::Public(module) => module.url().to_owned(),
             Source::Embedded { namespace, path, .. } => format!("{namespace}/{path}"),
         }
     }
 
     pub(crate) fn problems(&self) -> Vec<String> {
         match &self.source {
-            Source::Public { url, .. }
-                if !url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#']) =>
-            {
-                vec![format!(
-                    "the asset module `{url}` isn't a path of the public directory, such as `/build/extensions.js`, \
-                     whose file the panel hashes: serve it from there, or embed it with `AssetModule::embedded`"
-                )]
-            }
+            Source::Public(module) if !module.is_public_path() => vec![format!(
+                "the asset module `{}` isn't a path of the public directory, such as `/build/extensions.js`, whose \
+                 file the panel hashes: serve it from there, or embed it with `AssetModule::embedded`",
+                module.url(),
+            )],
             Source::Embedded { namespace, .. }
                 if !is_plain_name(namespace) || *namespace == "halogen" || namespace.starts_with("halogen-") =>
             {
@@ -465,24 +467,22 @@ impl AssetModule {
                     .collect(),
                 Err(problem) => vec![problem],
             },
-            Source::Public { .. } => Vec::new(),
+            Source::Public(_) => Vec::new(),
         }
     }
 
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
-        let Source::Public { url, .. } = &self.source else {
+        let Source::Public(module) = &self.source else {
             return None;
         };
-        let path = app.public_path(url.trim_start_matches('/'));
-        if !path.is_file() {
+        if let Some(path) = module.missing_from(app) {
             return Some(format!(
-                "the asset module `{url}` isn't in the public directory, at `{}`: build it before the server starts",
+                "the asset module `{}` isn't in the public directory, at `{}`: build it before the server starts",
+                module.url(),
                 path.display(),
             ));
         }
-        let problem = match ModuleFiles::read(url.trim_start_matches('/'), |path| {
-            std::fs::read(app.public_path(path)).ok()
-        }) {
+        let problem = match read_public(module, app) {
             Ok(read) => read.missing_chunk(|chunk| app.public_path(chunk).is_file())?,
             Err(problem) => problem,
         };
@@ -499,7 +499,7 @@ impl AssetModule {
 
     pub(crate) fn versioned(&self) -> Versioned {
         let files = match self.source {
-            Source::Public { .. } if laravel::config().app.debug => self.read_files().unwrap_or_default(),
+            Source::Public(_) if laravel::config().app.debug => self.read_files().unwrap_or_default(),
             _ => self.files.get_or_init(|| self.read_files().unwrap_or_default()).clone(),
         };
         match &self.source {
@@ -524,12 +524,8 @@ impl AssetModule {
                     .map(|chunk| laravel::url::vendor_asset(namespace, chunk))
                     .collect(),
             },
-            // The chunks' names hold their content hashes, so each loads at its plain URL.
-            Source::Public { url } => Versioned {
-                url: match &files.version {
-                    Some(version) => format!("{url}?id={version}"),
-                    None => url.to_string(),
-                },
+            Source::Public(module) => Versioned {
+                url: module.versioned_url(),
                 version: files.version,
                 imports: Vec::new(),
                 preloads: files.preloads.iter().map(|chunk| format!("/{chunk}")).collect(),
@@ -539,16 +535,17 @@ impl AssetModule {
 
     fn read_files(&self) -> Result<ModuleFiles, String> {
         let read = match &self.source {
-            Source::Public { url } => {
-                let config = laravel::config();
-                ModuleFiles::read(url.trim_start_matches('/'), |path| {
-                    std::fs::read(config.app.public_path(path)).ok()
-                })
-            }
+            Source::Public(module) => read_public(module, &laravel::config().app),
             Source::Embedded { files, path, .. } => ModuleFiles::read(path, |path| files.get(path).map(<[u8]>::to_vec)),
         };
         read.map_err(|problem| self.manifest_problem(&problem))
     }
+}
+
+fn read_public(module: &PublicFile, app: &App) -> Result<ModuleFiles, String> {
+    ModuleFiles::read(module.url().trim_start_matches('/'), |path| {
+        std::fs::read(app.public_path(path)).ok()
+    })
 }
 
 pub(crate) fn is_plain_name(name: &str) -> bool {
@@ -561,10 +558,7 @@ pub(crate) fn is_plain_name(name: &str) -> bool {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Stylesheet {
-    Public {
-        url: Cow<'static, str>,
-        hash: Arc<OnceLock<Option<String>>>,
-    },
+    Public(PublicFile),
     External(Cow<'static, str>),
     Embedded {
         namespace: &'static str,
@@ -578,10 +572,7 @@ impl Stylesheet {
         if url.starts_with("https://") || url.starts_with("http://") {
             Self::External(url)
         } else {
-            Self::Public {
-                url,
-                hash: Arc::default(),
-            }
+            Self::Public(PublicFile::new(url))
         }
     }
 
@@ -591,12 +582,11 @@ impl Stylesheet {
 
     pub(crate) fn problem(&self, csp: &ContentSecurityPolicy) -> Option<String> {
         match self {
-            Self::Public { url, .. } if !url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#']) => {
-                Some(format!(
-                    "the stylesheet `{url}` isn't a path of the public directory, such as `/build/extensions.css`, \
-                     nor a URL on another origin"
-                ))
-            }
+            Self::Public(file) if !file.is_public_path() => Some(format!(
+                "the stylesheet `{}` isn't a path of the public directory, such as `/build/extensions.css`, nor a URL \
+                 on another origin",
+                file.url(),
+            )),
             Self::External(url) if !csp.allows(Directive::StyleSrc, url) => Some(format!(
                 "the stylesheet `{url}` is on an origin that the panel's Content Security Policy doesn't allow: add \
                  it with `content_security_policy(Directive::StyleSrc, [..])`"
@@ -609,33 +599,26 @@ impl Stylesheet {
     }
 
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
-        let Self::Public { url, .. } = self else {
-            return None;
-        };
-        let path = app.public_path(url.trim_start_matches('/'));
-        (!path.is_file()).then(|| {
+        let file = self.public()?;
+        file.missing_from(app).map(|path| {
             format!(
-                "the stylesheet `{url}` isn't in the public directory, at `{}`: build it before the server starts",
+                "the stylesheet `{}` isn't in the public directory, at `{}`: build it before the server starts",
+                file.url(),
                 path.display(),
             )
         })
     }
 
+    pub(crate) fn public(&self) -> Option<&PublicFile> {
+        match self {
+            Self::Public(file) => Some(file),
+            Self::External(_) | Self::Embedded { .. } => None,
+        }
+    }
+
     pub(crate) fn version(&self) -> Option<String> {
         match self {
-            Self::Public { url, hash } => {
-                let read = || {
-                    let config = laravel::config();
-                    std::fs::read(config.app.public_path(url.trim_start_matches('/')))
-                        .ok()
-                        .map(content_hash)
-                };
-                if laravel::config().app.debug {
-                    read()
-                } else {
-                    hash.get_or_init(read).clone()
-                }
-            }
+            Self::Public(file) => file.hash(),
             Self::External(_) => None,
             Self::Embedded { files, path, .. } => files.get(path).map(content_hash),
         }
@@ -643,10 +626,7 @@ impl Stylesheet {
 
     pub(crate) fn href(&self) -> String {
         match self {
-            Self::Public { url, .. } => match self.version() {
-                Some(version) => format!("{url}?id={version}"),
-                None => url.to_string(),
-            },
+            Self::Public(file) => file.versioned_url(),
             Self::External(url) => url.to_string(),
             Self::Embedded { namespace, path, .. } => laravel::url::vendor_asset(namespace, path),
         }
@@ -1096,9 +1076,9 @@ mod tests {
         assert!(matches!(
             &panel.assets.modules[..],
             [AssetModule {
-                source: Source::Public { url },
+                source: Source::Public(module),
                 ..
-            }] if url == "/build/reports.js"
+            }] if module.url() == "/build/reports.js"
         ));
         assert_eq!(panel.assets.render_hooks[0].item.component, "Notice");
         assert!(panel.check().is_ok());
@@ -1408,7 +1388,8 @@ mod tests {
             .stylesheets()
             .into_iter()
             .map(|stylesheet| match stylesheet {
-                Stylesheet::Public { url, .. } | Stylesheet::External(url) => url.into_owned(),
+                Stylesheet::Public(file) => file.url().to_owned(),
+                Stylesheet::External(url) => url.into_owned(),
                 Stylesheet::Embedded { path, .. } => path.to_owned(),
             })
             .collect();

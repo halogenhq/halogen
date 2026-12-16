@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isObject, keepSame, sameJson } from './json';
+import { isObject, keepSame, sameItems, sameJson, sameValues } from './json';
 
 it('recognizes JSON objects, excluding arrays and null', () => {
     expect(isObject({})).toBe(true);
@@ -13,6 +13,15 @@ it('compares the serialized values and keeps types and list order distinct', () 
     expect(sameJson({ items: [1, null] }, { items: [null, 1] })).toBe(false);
     expect(sameJson('1', 1)).toBe(false);
     expect(sameJson(undefined, null)).toBe(false);
+});
+
+it('compares lists by their items, and records by their values whatever the order of their names', () => {
+    const tag = { id: 1 };
+    expect(sameItems([tag, NaN], [tag, NaN])).toBe(true);
+    expect(sameItems([tag], [{ id: 1 }])).toBe(false);
+    expect(sameItems([tag], [tag, tag])).toBe(false);
+    expect(sameValues({ title: 'a', tags: [tag] }, { tags: [{ id: 1 }], title: 'a' })).toBe(true);
+    expect(sameValues({ title: 'a' }, { title: 'a', slug: null })).toBe(false);
 });
 
 it('keeps an object that reads the same, and the values that stay in one that changed', () => {

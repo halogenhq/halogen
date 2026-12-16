@@ -1,8 +1,7 @@
 import {
-    afterRequests,
+    afterVisits,
     colorClass,
     recordTitle,
-    refusedWriteToasts,
     resourceCacheTag,
     withRecordOrder,
     type Resource,
@@ -20,7 +19,7 @@ import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
-import { toast } from '@/lib/toast';
+import { keepPageOnRefusal } from '@/lib/writes';
 
 type Records = { data: ResourceRecord[] };
 
@@ -83,13 +82,9 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
     const t = useTranslator();
     const byKey = new Map(rows.map((row) => [row.id, row]));
     const keyName = resource.recordRouteKeyName;
-    const title = (key: string) => {
-        const row = byKey.get(key);
-        return row ? recordTitle(resource, row.original) : key;
-    };
-    // One write at a time, after the visits in flight, so two quick drops can't land out of order.
+    // One write at a time, so two quick drops can't land out of order.
     const reorder = (keys: string[]) =>
-        void afterRequests().then(() =>
+        void afterVisits().then(() =>
             router.post(
                 `${base}/reorderings`,
                 { keys },
@@ -101,20 +96,12 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                         props.records
                             ? { records: withRecordOrder(props.records as Records, keyName, keys) }
                             : undefined,
-                    onHttpException: (response) => {
-                        refusedWriteToasts(response, t).forEach((notification) => void toast(notification));
-                        return false;
-                    },
+                    onHttpException: keepPageOnRefusal(t),
                 },
             ),
         );
     return (
-        <SortableList
-            keys={rows.map((row) => row.id)}
-            onReorder={reorder}
-            labelOf={title}
-            render={<TableBody className={className} />}
-        >
+        <SortableList keys={rows.map((row) => row.id)} onReorder={reorder} render={<TableBody className={className} />}>
             {(order) =>
                 order.map((key) => {
                     const row = byKey.get(key);
@@ -133,7 +120,11 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                             }
                         >
                             <TableCell data-halogen-table-cell="" className="w-10 pe-0">
-                                <SortableHandle value={key} label={title(key)} instructions={instructions} />
+                                <SortableHandle
+                                    value={key}
+                                    label={recordTitle(resource, row.original)}
+                                    instructions={instructions}
+                                />
                             </TableCell>
                             {cells(row)}
                         </SortableItem>

@@ -1,6 +1,7 @@
 import {
     cellState,
     isColor,
+    type ActionGroup,
     type Alignment,
     type Color,
     type Column,
@@ -15,6 +16,7 @@ import { Subscribe } from '@tanstack/react-table';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import type { MenuTarget } from '@/components/actions/action-group-menu';
 import type { SelectedRecords } from '@/components/actions/record-actions';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
@@ -77,6 +79,9 @@ export type RowsContextValue = {
     title: string | undefined;
     // `inline` on a card's first line, which its triggers keep to.
     actions: (row: RowState, inline?: boolean) => ReactNode;
+    // The menus that the rows' actions open, and what each shows on a row.
+    menus: ActionGroup[];
+    menuItems: (row: RowState, group: ActionGroup, trigger: MenuTarget['trigger']) => ReactNode;
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;

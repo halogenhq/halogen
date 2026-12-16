@@ -43,7 +43,7 @@ pub use resources::{
     TableSummaries,
 };
 
-use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};
+use crate::{DatabaseNotification, IconNodes, NavigationBadge, Panel, PanelUser};
 
 /// The props that every page of the panel shares.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -52,10 +52,11 @@ pub struct SharedProps {
     /// The panel, with the sidebar and the user menu of a member.
     #[serde(default)]
     pub panel: Panel,
-    /// The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
-    /// translations.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub translations: BTreeMap<String, String>,
+    /// The drawings of the icons that the page's own props name, such as a header action's. What loads or is
+    /// kept apart from the page carries its own: `resource`, the sidebar, the user menu, the records, the
+    /// widgets and the notifications.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The logged-in user.
     #[serde(default)]
     pub auth: Auth,
@@ -209,10 +210,13 @@ pub struct Impersonation {
 
 /// A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DatabaseNotificationPage {
     /// The page's notifications, newest first.
     pub data: Vec<DatabaseNotification>,
+    /// The drawings of the icons that the page's notifications name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// A record's attributes, by column name, as the record's pages and tables receive them (D11).
@@ -313,6 +317,7 @@ mod tests {
     fn a_page_reads_its_shared_props_and_denies_any_other() {
         let props = json!({
             "panel": { "path": "/admin", "brandName": "The Forge", "loginField": "email", "locale": "en",
+                "catalogUrl": "/admin/lang/en.js",
                 "timezone": "UTC", "formattingLocale": "en", "navigation": [] },
             "auth": { "user": null },
             "requestPasswordResetUrl": "/admin/forgot-password",

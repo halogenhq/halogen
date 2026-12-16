@@ -186,8 +186,9 @@ mod tests {
     fn what_the_contract_describes_passes() {
         assert_contract(Wire::Flash, "the flash", &json!({ "openUrl": "/admin/exports/1" }));
         let props = json!({ "auth": { "user": null }, "panel": { "path": "/admin", "brandName": "The Forge",
-            "loginField": "email", "locale": "en", "timezone": "UTC", "formattingLocale": "en", "navigation": [],
-            "sidebar": {}, "density": "comfortable" }, "title": "Reports", "props": {}, "headerActions": [] });
+            "loginField": "email", "locale": "en", "catalogUrl": "/admin/lang/en.js", "timezone": "UTC",
+            "formattingLocale": "en", "navigation": [], "sidebar": {}, "density": "comfortable" },
+            "title": "Reports", "props": {}, "headerActions": [] });
         assert_contract(Wire::PageProps("Reports/Show".to_owned()), "a host's page", &props);
     }
 

@@ -3,8 +3,8 @@ import type { NavigationGroup } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import ErrorPage from '@/pages/Error';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -20,9 +20,15 @@ const drafts: NavigationGroup[] = [
 
 function renderError(panel: Record<string, unknown>, user: object | null, error = { status: 404, message: '' }) {
     const props = {
-        panel: { path: '/admin', locale: 'en', brandName: 'The Forge', loginUrl: '/admin/login', ...panel },
+        panel: {
+            path: '/admin',
+            locale: 'en',
+            catalogUrl: english,
+            brandName: 'The Forge',
+            loginUrl: '/admin/login',
+            ...panel,
+        },
         auth: { user },
-        translations,
     };
     vi.mocked(usePage).mockReturnValue({ props } as unknown as ReturnType<typeof usePage>);
     return { ...render(<ErrorPage error={error} />), layout: ErrorPage.layout({ ...props, error } as never) };

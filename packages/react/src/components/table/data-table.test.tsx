@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+    type Action,
     type Records,
     type RecordActionsPosition,
     type Resource,
@@ -9,10 +10,12 @@ import {
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { shortcuts } from '@ui-sdk/react/shortcuts';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
+import { english } from '@/test/catalog';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
 vi.mock('@/components/table/data-table-scroll', () => ({
@@ -102,7 +105,7 @@ function renderTable(
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
-        props: { panel: { path: '/admin', locale: 'en', timezone: 'UTC' }, auth: { user: null }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'get').mockImplementation(() => {});
 });
@@ -238,11 +241,10 @@ describe('the table’s chrome', () => {
         const link = within(table).getByRole('link', { name: 'Rust in production' });
         const line = link.querySelector('.truncate')!;
         expect(line.className).toMatch(/(^|\s)block truncate/);
-        expect(
-            within(table)
-                .getAllByRole('tooltip', { hidden: true })
-                .map((tip) => tip.textContent),
-        ).toEqual(['Rust in production']);
+        const triggers = table.querySelectorAll('[data-slot="tooltip-trigger"]');
+        expect(Array.from(triggers, (trigger) => trigger.textContent)).toEqual(['Rust in production']);
+        fireEvent.pointerEnter(triggers[0]);
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('Rust in production');
     });
 
     it('keeps a striped row apart from the row under the pointer (UX-044)', () => {
@@ -285,6 +287,33 @@ describe('the table’s chrome', () => {
 function onPhone() {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
 }
+
+describe('the shortcuts of the row actions', () => {
+    const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false, keyBindings: 'a' };
+
+    it.each(['table', 'cards'])('register once in the %s, and run on the record that has the focus', async (layout) => {
+        if (layout === 'cards') onPhone();
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderTable(
+            undefined,
+            { recordActions: [archive] },
+            { recordActions: { 1: { archive: {} }, 2: { archive: {} } } },
+        );
+        await act(() => vi.dynamicImportSettled());
+        for (const button of screen.getAllByRole('button', { name: 'Archive' })) {
+            act(() => button.focus());
+            expect(shortcuts.list().filter(({ description }) => description === 'Archive')).toHaveLength(1);
+            fireEvent.keyDown(button, { key: 'a', code: 'KeyA' });
+        }
+        expect(post.mock.calls.map(([url]) => url)).toEqual([
+            '/admin/posts/1/actions/archive',
+            '/admin/posts/2/actions/archive',
+        ]);
+        act(() => (document.activeElement as HTMLElement).blur());
+        fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+});
 
 describe('cards', () => {
     // U2: a card holds its record's places alone, compact, with its selection, its link and its actions on one line.
@@ -943,7 +972,8 @@ describe('pages and selection', () => {
         renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
         const pause = await screen.findByRole('button', { name: t('table.polling.pause') });
         // U10: the icon is named, and tooltipped, by what it does.
-        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe(t('table.polling.pause'));
+        const tooltips = screen.getAllByRole('tooltip', { hidden: true }).map((tooltip) => tooltip.textContent);
+        expect(tooltips).toContain(t('table.polling.pause'));
         fireEvent.click(pause);
         expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
         cleanup();
@@ -1097,6 +1127,93 @@ describe('saved views', () => {
         const columns = [column('title', 'Title'), { ...column('status', 'Status'), toggleable: true }];
         const table = renderTable(undefined, { columns }, { savedViews, url: '/admin/posts' });
         await waitFor(() => expect(within(table).queryByRole('columnheader', { name: 'Status' })).toBeNull());
+    });
+});
+
+describe('the query that the browser remembers', () => {
+    const KEY = 'halogen:list:guest:/admin/posts';
+    const arriveAt = (url: string) => window.history.replaceState(null, '', url);
+    let visits: () => unknown[];
+    beforeEach(() => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        visits = () => visit.mock.calls.map(([url]) => url);
+    });
+    afterEach(() => {
+        localStorage.clear();
+        arriveAt('/');
+    });
+
+    const defaultView = (search: string) => ({
+        views: [
+            {
+                id: '1',
+                name: 'Drafts',
+                state: { query: search, layout: null },
+                shared: false,
+                isDefault: true,
+                isOwn: true,
+            },
+        ],
+        canShare: false,
+    });
+
+    it('is the last one the list showed, without a visit for a link that carried it', () => {
+        localStorage.setItem(KEY, 'search=rust');
+        arriveAt('/admin/posts?search=rust');
+        renderTable();
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        cleanup();
+
+        arriveAt('/admin/posts?tab=drafts');
+        renderTable();
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBe('tab=drafts');
+    });
+
+    it('comes back after a redirect to the bare list, once', () => {
+        localStorage.setItem(KEY, 'search=rust');
+        arriveAt('/admin/posts');
+        renderTable();
+        expect(visits()).toEqual(['/admin/posts?search=rust']);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+    });
+
+    it('is forgotten as the user clears it, and by a list that keeps none', () => {
+        const at = (query: TableQuery, table: Partial<Resource['table']> = {}) => (
+            <DataTable resource={resource(undefined, table)} records={records} can={{}} query={query} />
+        );
+        arriveAt('/admin/posts?search=rust');
+        const { rerender } = render(at(query));
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        arriveAt('/admin/posts');
+        rerender(at({ ...query }));
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBeNull();
+        cleanup();
+
+        localStorage.setItem(KEY, 'search=ada%40example.com');
+        render(at(query, { withoutQueryPersistence: true }));
+        expect(visits()).toEqual([]);
+        expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("gives way to the user's default view, which the server opens the bare list with", () => {
+        const { rerender } = render(<DataTable resource={resource()} records={records} can={{}} query={query} />);
+        arriveAt('/admin/posts?search=rust');
+        rerender(<DataTable resource={resource()} records={records} can={{}} query={{ ...query }} />);
+        expect(localStorage.getItem(KEY)).toBe('search=rust');
+        const savedViews = defaultView('tab=drafts');
+        rerender(<DataTable resource={resource()} records={records} can={{}} query={query} savedViews={savedViews} />);
+        expect(localStorage.getItem(KEY)).toBeNull();
+        expect(visits()).toEqual([]);
+        cleanup();
+
+        // Saved in another browser, so this one's link still carried its last query.
+        localStorage.setItem(KEY, 'search=rust');
+        renderTable(undefined, {}, { savedViews });
+        expect(visits()).toEqual(['/admin/posts']);
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 });
 

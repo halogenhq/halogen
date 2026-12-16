@@ -133,6 +133,7 @@ pub(crate) fn resource() -> Resource {
             title: "Teams".into(),
             url: Some("/admin/teams".into()),
         }],
+        icon_nodes: IconNodes::new(),
     }
 }
 
@@ -250,6 +251,7 @@ fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
                 icon: Some(Icon::User),
                 ..MenuItem::default()
             }]],
+            ..UserMenu::default()
         }),
         default_theme_mode: ThemeMode::Dark,
         density: Density::Compact,

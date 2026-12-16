@@ -24,14 +24,16 @@ use crate::http::handlers::{
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
-    HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, RedirectIfAuthenticated,
-    RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge, RequirePasswordConfirmation,
-    RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
+    HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
+    RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
+    RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
+    SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::{AnyPage, Page};
+use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
@@ -40,7 +42,7 @@ use crate::{PanelId, PanelUser};
 
 // A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them would answer the
 // panel's route, or a `405`.
-pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
+pub(crate) const PANEL_SEGMENTS: [&str; 24] = [
     "api",
     "logout",
     "auth",
@@ -59,6 +61,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
     "access-tokens",
     "ai-clients",
     "locale",
+    "lang",
     "broadcasting",
     "user-menu",
     "tenant-menu",
@@ -110,7 +113,9 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
     if !is_home {
         route.get(path, dashboard::page::<D, I>);
     }
-    route.get(&format!("{path}/fields/{{field}}/options"), dashboard::options::<D, I>);
+    route
+        .get(&format!("{path}/fields/{{field}}/options"), dashboard::options::<D, I>)
+        .without_middleware::<WriteSession>();
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -133,11 +138,16 @@ pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: 
         );
         route
             .post(&format!("{path}/form-state"), form_states::pages::store::<P, I>)
-            .middleware(precognition::throttle());
-        route.get(&format!("{path}/fields/{{field}}/options"), pages::options::<P, I>);
+            .middleware(precognition::throttle())
+            .without_middleware::<WriteSession>();
+        route
+            .get(&format!("{path}/fields/{{field}}/options"), pages::options::<P, I>)
+            .without_middleware::<WriteSession>();
     }
     if P::HAS_DISCUSSIONS {
-        discussions::page_routes::<P, I>(route, path);
+        route
+            .without_middleware::<WriteSession>()
+            .group(|route| discussions::page_routes::<P, I>(route, path));
     }
 }
 
@@ -158,6 +168,15 @@ pub(crate) fn assets<R: Renderer>(route: &mut Router) {
         .middleware(compression());
 }
 
+// At the file's own URL, where a route answers before the framework's static files, which go out uncompressed and with
+// no `Cache-Control`.
+pub(crate) fn public_file(route: &mut Router, file: PublicFile) {
+    let url = file.url().to_owned();
+    route
+        .get(&url, move |request: Request| assets::public(file, request))
+        .middleware(compression());
+}
+
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     match &panel.domain {
         Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
@@ -168,21 +187,22 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
     let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.http.content_security_policy), panel.path.clone());
-    let mut web = MiddlewareGroup::new()
+    let web = MiddlewareGroup::new()
         .with(compression())
         .with(csp)
         // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
         .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
-        .with(PreventRequestsDuringMaintenance(panel.clone()));
-    // Around the session, which is read before the request and written back after it.
-    if let Some(lock) = panel.http.session_lock {
-        web = web.with(lock);
-    }
-    let web = web
+        .with(PreventRequestsDuringMaintenance(panel.clone()))
+        // Around the session, which is read before the request and written back after it.
+        .with(WriteSession(panel.http.session_lock))
+        .with(ReadSession)
         .with(StartSession)
+        .with(SessionLoaded::<U>::new())
+        .with(SessionEnded::<U>::new())
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(ShareNavigation(panel.clone()))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
         .with(panel.http.middleware.clone());
@@ -325,6 +345,18 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         return;
     }
 
+    // The messages are the same for everyone, so the route has no session and none of its cookies. A tenant's page asks
+    // for them on the host that it answers on.
+    let catalog = |route: &mut Router| {
+        route
+            .get(&format!("{}/lang/{{file}}", panel.path), assets::catalog::<U, I>)
+            .middleware(compression());
+    };
+    catalog(route);
+    if let Some(domain) = &panel.tenancy.domain {
+        route.domain(domain).group(catalog);
+    }
+
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
     if panel.http.content_security_policy.reports_to_panel() {
         route
@@ -341,31 +373,40 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .middleware(web)
         .with_head(head)
         .group(move |route| {
-            // The browser fetches the manifest without the user's cookies.
-            route.get("/manifest.webmanifest", manifest::show::<U, I>);
-            // A guest switches the language of the login page too.
-            if has_locales {
-                route.put("/locale", locales::update::<U, I>);
-            }
-            // The host's fixed paths beat the resources' `/{resource}`.
-            for register in &host_routes {
-                register(route);
-            }
-            route.middleware(guest).group(|route| {
-                for routes in [login, password_reset, registration].into_iter().flatten() {
-                    routes(route, &slugs);
+            // What a guest uses, the login page's form among them.
+            route.without_middleware::<SessionEnded<U>>().group(|route| {
+                // The browser fetches the manifest without the user's cookies.
+                route.get("/manifest.webmanifest", manifest::show::<U, I>);
+                // A guest switches the language of the login page too.
+                if has_locales {
+                    route.put("/locale", locales::update::<U, I>);
                 }
-                if let Some(routes) = social_login {
-                    routes(route);
+                // The host's fixed paths beat the resources' `/{resource}`.
+                for register in &host_routes {
+                    register(route);
+                }
+                route.middleware(guest).group(|route| {
+                    for routes in [login, password_reset, registration].into_iter().flatten() {
+                        routes(route, &slugs);
+                    }
+                    if let Some(routes) = social_login {
+                        routes(route);
+                    }
+                });
+                // The old address's link, which works for whoever opens it, logged in or not.
+                if let Some(email_change) = email_change {
+                    (email_change.revert)(route);
+                }
+                if multi_factor_authentication.is_some() {
+                    multi_factor_challenge_routes::<U, I>(route);
                 }
             });
-            // The old address's link, which works for whoever opens it, logged in or not.
-            if let Some(email_change) = email_change {
-                (email_change.revert)(route);
-            }
 
             route.middleware(authenticate.clone()).group(|route| {
-                route.post("/logout", auth::logout::<U, I>);
+                // Who logs out leaves the page, whether or not the session has ended.
+                route
+                    .post("/logout", auth::logout::<U, I>)
+                    .without_middleware::<SessionEnded<U>>();
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
@@ -377,14 +418,14 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             });
 
             if let Some(multi_factor_authentication) = multi_factor_authentication {
-                multi_factor_challenge_routes::<U, I>(route);
                 route
                     .middleware(challenged)
                     .group(|route| multi_factor_authentication.routes::<U, I>(route));
             }
 
             if let Some(guest_routes) = guest_routes.clone() {
-                route.middleware(guest_routes).group(|route| {
+                let readable = route.without_middleware::<SessionEnded<U>>().middleware(guest_routes);
+                readable.group(|route| {
                     readable_resource_routes::<U, I>(route);
                     for &slug in &clusters {
                         route
@@ -409,7 +450,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     (impersonation.start)(route);
                 }
                 if let Some(channels) = &channels {
-                    route.post("/broadcasting/auth", channels.clone());
+                    route
+                        .post("/broadcasting/auth", channels.clone())
+                        .without_middleware::<WriteSession>();
                 }
                 for register in &authenticated_routes {
                     register(route);
@@ -427,7 +470,8 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         if has_global_search {
                             route
                                 .get("/global-search", global_search::index::<U, I>)
-                                .middleware(global_search::throttle());
+                                .middleware(global_search::throttle())
+                                .without_middleware::<WriteSession>();
                         }
                     });
                     // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
@@ -484,13 +528,17 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                     route.get("/", dashboard::home::<U, I>);
                                 });
                                 // The renderer posts these under the page's path, which is the tenant's.
-                                route.post("/logout", auth::logout::<U, I>);
+                                route
+                                    .post("/logout", auth::logout::<U, I>)
+                                    .without_middleware::<SessionEnded<U>>();
                                 if has_locales {
                                     route.put("/locale", locales::update::<U, I>);
                                 }
                                 // The tenant's channels, which a user hears under a tenant that they belong to alone.
                                 if let Some(channels) = &channels {
-                                    route.post("/broadcasting/auth", channels.clone());
+                                    route
+                                        .post("/broadcasting/auth", channels.clone())
+                                        .without_middleware::<WriteSession>();
                                 }
                                 if let Some(multi_factor_authentication) = multi_factor_authentication {
                                     multi_factor_authentication.routes::<U, I>(route);
@@ -516,7 +564,9 @@ fn account_routes<U: PanelUser, I: PanelId>(
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
-    route.post("/uploads", uploads::store::<U, I>);
+    route
+        .post("/uploads", uploads::store::<U, I>)
+        .without_middleware::<WriteSession>();
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
     route
         .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
@@ -730,9 +780,15 @@ fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 // Under their record, since a fixed segment beside `/{key}` would take the place of the record whose key it is.
 fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}", resources::index::<U, I>);
+    view_routes::<U, I>(route);
+}
+
+fn view_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}/{key}", resources::show::<U, I>);
-    route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
-    route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
+    route.without_middleware::<WriteSession>().group(|route| {
+        route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
+        route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
+    });
 }
 
 // The router takes one set of parameter names for each shape of path, so a nested resource's paths that have a record
@@ -742,7 +798,9 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route
         .post("/{resource}", resources::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route.get("/{resource}/fields/{field}/options", field_options::index::<U, I>);
+    route
+        .get("/{resource}/fields/{field}/options", field_options::index::<U, I>)
+        .without_middleware::<WriteSession>();
     record_routes::<U, I>(route, import_uploads);
     record_page_routes::<U, I>(route);
     route
@@ -750,9 +808,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         .middleware(HandlePrecognitiveRequests);
     route.prefix(&format!("/{{{PARENT}}}/{{{PARENT_KEY}}}")).group(|route| {
         collection_routes::<U, I>(route, has_saved_views, import_uploads);
-        route.get("/{resource}/{key}", resources::show::<U, I>);
-        route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
-        route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
+        view_routes::<U, I>(route);
         record_routes::<U, I>(route, import_uploads);
         record_page_routes::<U, I>(route);
     });
@@ -781,56 +837,50 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         .middleware(HandlePrecognitiveRequests);
     route.post("/{resource}/reorderings", reorderings::store::<U, I>);
     route.post("/{resource}/undo/{id}", undo::store::<U, I>);
-    route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
     route
         .post("/{resource}/actions/{action}", resource_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route
-        .post("/{resource}/form-state", form_states::store::<U, I>)
-        .middleware(precognition::throttle());
     route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U, I>);
-    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
     route.post("/{resource}/fields/{field}/option-form", field_options::store::<U, I>);
-    route.get(
-        "/{resource}/fields/{field}/option-form/{key}",
-        field_options::edit::<U, I>,
-    );
     route.patch(
         "/{resource}/fields/{field}/option-form/{key}",
         field_options::update::<U, I>,
     );
-    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
-    route.get(
-        "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_form::<U, I>,
-    );
-    route.post(
-        "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_preview::<U, I>,
-    );
-    route.post(
-        "/{resource}/fields/{field}/blocks/{block}/preview",
-        rich_content::stored_block_preview::<U, I>,
-    );
-    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
-    route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
+    // What the page's parts ask for, and what they write beside the session.
+    route.without_middleware::<WriteSession>().group(|route| {
+        route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
+        route
+            .post("/{resource}/form-state", form_states::store::<U, I>)
+            .middleware(precognition::throttle());
+        route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
+        route.get(
+            "/{resource}/fields/{field}/option-form/{key}",
+            field_options::edit::<U, I>,
+        );
+        route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
+        route.get(
+            "/{resource}/fields/{field}/blocks/{block}",
+            rich_content::block_form::<U, I>,
+        );
+        route.post(
+            "/{resource}/fields/{field}/blocks/{block}",
+            rich_content::block_preview::<U, I>,
+        );
+        route.post(
+            "/{resource}/fields/{field}/blocks/{block}/preview",
+            rich_content::stored_block_preview::<U, I>,
+        );
+        route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
+        route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
+    });
 }
 
 fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: LimitUploads) {
     route.get("/{resource}/{key}/edit", resources::edit::<U, I>);
-    route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
     route
         .patch("/{resource}/{key}", resources::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U, I>);
-    route.get(
-        "/{resource}/{key}/fields/{field}/collaboration",
-        collaboration::sync::show::<U, I>,
-    );
-    route.post(
-        "/{resource}/{key}/fields/{field}/collaboration",
-        collaboration::sync::update::<U, I>,
-    );
     route
         .post("/{resource}/{key}/actions/{action}", action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -840,14 +890,6 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             relation_managers::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
-    route.get(
-        "/{resource}/{key}/relations/{relation}/{related}",
-        relation_managers::edit::<U, I>,
-    );
-    route.get(
-        "/{resource}/{key}/relations/{relation}/{related}/action-modal",
-        relation_managers::modal::<U, I>,
-    );
     route
         .patch(
             "/{resource}/{key}/relations/{relation}/{related}",
@@ -872,20 +914,6 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             relation_managers::links::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
-    route
-        .post(
-            "/{resource}/{key}/relations/{relation}/form-state",
-            relation_managers::form_states::store::<U, I>,
-        )
-        .middleware(precognition::throttle());
-    route.get(
-        "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
-        relation_managers::links::index::<U, I>,
-    );
-    route.get(
-        "/{resource}/{key}/relations/{relation}/fields/{field}/options",
-        relation_managers::field_options::index::<U, I>,
-    );
     route.post(
         "/{resource}/{key}/relations/{relation}/exports",
         exports::store_related::<U, I>,
@@ -910,11 +938,45 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
     );
     access_tokens::record_routes::<U, I>(route);
     ai_clients::record_routes::<U, I>(route);
-    route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
-    route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
-    route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
-    route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U, I>);
-    route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
+    // What the page's parts ask for, and what they write beside the session.
+    route.without_middleware::<WriteSession>().group(|route| {
+        route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
+        route.get(
+            "/{resource}/{key}/fields/{field}/collaboration",
+            collaboration::sync::show::<U, I>,
+        );
+        route.post(
+            "/{resource}/{key}/fields/{field}/collaboration",
+            collaboration::sync::update::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/{related}",
+            relation_managers::edit::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/{related}/action-modal",
+            relation_managers::modal::<U, I>,
+        );
+        route
+            .post(
+                "/{resource}/{key}/relations/{relation}/form-state",
+                relation_managers::form_states::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
+            relation_managers::links::index::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/fields/{field}/options",
+            relation_managers::field_options::index::<U, I>,
+        );
+        route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
+        route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
+        route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
+        route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U, I>);
+        route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
+    });
 }
 
 fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
@@ -923,10 +985,12 @@ fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         .patch("/{resource}/{key}/{page}", relation_pages::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     // A fixed `fields` beats a nested record's key, so a record page's options sit beside its routes.
-    route.get(
-        "/{resource}/{key}/{page}/fields/{field}/options",
-        relation_pages::options::<U, I>,
-    );
+    route
+        .get(
+            "/{resource}/{key}/{page}/fields/{field}/options",
+            relation_pages::options::<U, I>,
+        )
+        .without_middleware::<WriteSession>();
 }
 
 #[cfg(test)]

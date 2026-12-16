@@ -13,6 +13,7 @@ type ResourcesCreate struct {
 	FormActions         map[string]schema.RecordActionState `json:"formActions"`
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
 	Heading             *schema.PageHeading                 `json:"heading,omitzero"`
+	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
 	OptionLabels        schema.OptionLabels                 `json:"optionLabels"`
 	Resource            *inertia.Prop                       `json:"resource,omitzero"`
 	SubNavigation       []schema.SubNavigationItem          `json:"subNavigation,omitzero"`
@@ -36,6 +37,7 @@ type ResourcesEdit struct {
 	HeaderActions            *inertia.Prop               `json:"headerActions,omitzero"`
 	HeaderWidgets            []schema.Widget             `json:"headerWidgets"`
 	Heading                  *schema.PageHeading         `json:"heading,omitzero"`
+	IconNodes                *inertia.Prop               `json:"iconNodes,omitzero"`
 	OptionLabels             *inertia.Prop               `json:"optionLabels,omitzero"`
 	Presence                 schema.Nullable[string]     `json:"presence,omitzero"`
 	Record                   *inertia.Prop               `json:"record,omitzero"`
@@ -65,10 +67,12 @@ type ResourcesIndex struct {
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
 	HeaderWidgets       []schema.Widget                     `json:"headerWidgets"`
 	Heading             *schema.PageHeading                 `json:"heading,omitzero"`
+	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
 	LazyStates          *inertia.Prop                       `json:"lazyStates,omitzero"`
 	PageSummaries       *inertia.Prop                       `json:"pageSummaries,omitzero"`
 	Query               *inertia.Prop                       `json:"query,omitzero"`
 	RecordActions       *inertia.Prop                       `json:"recordActions,omitzero"`
+	RecordIconNodes     *inertia.Prop                       `json:"recordIconNodes,omitzero"`
 	RecordModal         *inertia.Prop                       `json:"recordModal,omitzero"`
 	RecordURLs          *inertia.Prop                       `json:"recordUrls,omitzero"`
 	RecordVersions      *inertia.Prop                       `json:"recordVersions,omitzero"`
@@ -90,6 +94,7 @@ func (ResourcesIndex) Component() string { return string(schema.PageComponentRes
 // prop.
 type ResourcesRelated struct {
 	Breadcrumbs         []schema.Breadcrumb        `json:"breadcrumbs"`
+	IconNodes           *inertia.Prop              `json:"iconNodes,omitzero"`
 	Record              schema.ResourceRecord      `json:"record"`
 	Relation            schema.RelationManagerTab  `json:"relation"`
 	Resource            *inertia.Prop              `json:"resource,omitzero"`
@@ -119,6 +124,7 @@ type ResourcesView struct {
 	HeaderActions            *inertia.Prop                         `json:"headerActions,omitzero"`
 	HeaderWidgets            []schema.Widget                       `json:"headerWidgets"`
 	Heading                  *schema.PageHeading                   `json:"heading,omitzero"`
+	IconNodes                *inertia.Prop                         `json:"iconNodes,omitzero"`
 	LazyEntries              inertia.Props                         `json:"lazyEntries,omitzero"`
 	OptionLabels             *inertia.Prop                         `json:"optionLabels,omitzero"`
 	Record                   schema.ResourceRecord                 `json:"record"`

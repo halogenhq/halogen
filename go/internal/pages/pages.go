@@ -77,6 +77,7 @@ type Dashboard struct {
 	Dashboard           schema.Nullable[schema.Dashboard]          `json:"dashboard,omitzero"`
 	FilterErrors        schema.Nullable[map[string]string]         `json:"filterErrors,omitzero"`
 	Filters             schema.Nullable[map[string]jsontext.Value] `json:"filters,omitzero"`
+	IconNodes           *inertia.Prop                              `json:"iconNodes,omitzero"`
 	OptionLabels        schema.Nullable[schema.OptionLabels]       `json:"optionLabels,omitzero"`
 	SubNavigation       []schema.SubNavigationItem                 `json:"subNavigation,omitzero"`
 	SubNavigationBadges *inertia.Prop                              `json:"subNavigationBadges,omitzero"`
@@ -101,6 +102,7 @@ type HostPage struct {
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates,omitzero"`
 	Breadcrumbs         []schema.Breadcrumb                 `json:"breadcrumbs,omitzero"`
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
+	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
 	MaxContentWidth     schema.Nullable[schema.Width]       `json:"maxContentWidth,omitzero"`
 	Props               *inertia.Prop                       `json:"props,omitzero"`
 	SubNavigation       []schema.SubNavigationItem          `json:"subNavigation,omitzero"`
@@ -129,6 +131,7 @@ type PagesShow struct {
 	FooterWidgets             []schema.Widget                                        `json:"footerWidgets"`
 	FormActions               map[string]schema.RecordActionState                    `json:"formActions"`
 	HeaderWidgets             []schema.Widget                                        `json:"headerWidgets"`
+	IconNodes                 *inertia.Prop                                          `json:"iconNodes,omitzero"`
 	IsProfile                 bool                                                   `json:"isProfile"`
 	MultiFactorAuthentication schema.Nullable[schema.MultiFactorAuthenticationState] `json:"multiFactorAuthentication,omitzero"`
 	OptionLabels              schema.Nullable[schema.OptionLabels]                   `json:"optionLabels,omitzero"`

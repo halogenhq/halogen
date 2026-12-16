@@ -1,8 +1,7 @@
 import {
-    afterRequests,
+    afterVisits,
     failed,
-    isRequesting,
-    refusedWriteToasts,
+    isVisiting,
     resourceCacheTag,
     type Action,
     type ActionItem,
@@ -17,7 +16,7 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { ActionModal } from '@/components/actions/action-modal';
 import { ViewModal } from '@/components/actions/view-modal';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
+import { keepPageOnRefusal } from '@/lib/writes';
 
 // Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
 export type UploadOwner = { resource: string } | { page: string };
@@ -167,7 +166,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     return { run, running, modal };
 }
 
-// A direct or confirmed action waits for outstanding requests so they cannot take the redirect's toast.
+// A direct or confirmed action waits for a write or a visit in flight, which it would interrupt.
 export async function runAction(
     url: string,
     slug: string,
@@ -175,7 +174,7 @@ export async function runAction(
     setProcessing: (busy: boolean) => void,
 ) {
     setProcessing(true);
-    if (isRequesting()) await afterRequests();
+    if (isVisiting()) await afterVisits();
     router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
         ...(options.only && { only: options.only }),
         preserveScroll: true,
@@ -186,21 +185,18 @@ export async function runAction(
 }
 
 // Runs an optimistic action at `url`, whose outcome the page shows at once (`options.optimistic`), so that nothing
-// waits for it: no spinner, and a modal that closed as the run started. The run waits for the requests in flight, as
-// every write does (see `isRequesting`). A run that the server refuses, such as one that the policy denies since the
+// waits for it: no spinner, and a modal that closed as the run started. The run waits for a write or a visit in
+// flight, as every write does (see `afterVisits`). A run that the server refuses, such as one that the policy denies since the
 // page loaded, leaves the page where it is rather than showing the error page: Inertia puts the row back as it restores
 // an optimistic visit, and the refusal shows as a toast. One that goes through lands with the record as saved.
 export function runOptimistic(url: string, slug: string, options: RunOptions, t: Translator) {
-    void afterRequests().then(() =>
+    void afterVisits().then(() =>
         router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
             ...(options.only && { only: options.only }),
             preserveScroll: true,
             invalidateCacheTags: resourceCacheTag(slug),
             optimistic: options.optimistic,
-            onHttpException: (response) => {
-                refusedWriteToasts(response, t).forEach((notification) => void toast(notification));
-                return false;
-            },
+            onHttpException: keepPageOnRefusal(t),
             onSuccess: (page) => !failed(page) && options.onSuccess?.(),
         }),
     );

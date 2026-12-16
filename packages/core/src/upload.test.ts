@@ -1,37 +1,28 @@
 // @vitest-environment jsdom
 import { http, HttpResponseError } from '@inertiajs/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endSession } from './session-ended';
 import { createUploadQueue, storedFileName, uploadError, uploadFile } from './upload';
-import { trackRequests } from './writes';
 
-beforeAll(() => {
-    trackRequests();
-});
-
-function fire(name: 'start' | 'finish', method: string) {
-    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
-}
+vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(endSession).mockClear();
 });
 
 describe('uploadFile', () => {
-    it('names what the upload is for, and waits for a save in flight', async () => {
+    it('names what the upload is for', async () => {
         const request = vi.fn(async () => ({ status: 200, data: '{"token":"t-1"}', headers: {} }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        fire('start', 'patch');
         const file = new File(['deck'], 'talk.pdf', { type: 'application/pdf' });
-        const token = uploadFile({
+        const token = await uploadFile({
             panelPath: '/admin',
             target: { resource: 'meetups', record: '7', action: 'upload-slides' },
             field: 'slides',
             file,
         });
-        await Promise.resolve();
-        expect(request, 'the save goes first').not.toHaveBeenCalled();
-        fire('finish', 'patch');
-        await expect(token).resolves.toBe('t-1');
+        expect(token).toBe('t-1');
         const [{ url, data }] = request.mock.calls[0] as unknown as [{ url: string; data: FormData }];
         expect(url).toBe('/admin/uploads');
         expect(Object.fromEntries(data.entries())).toEqual({
@@ -54,6 +45,25 @@ describe('uploadFile', () => {
         });
         const [{ data }] = request.mock.calls[0] as unknown as [{ data: FormData }];
         expect([...data.keys()]).toEqual(['page', 'field', 'file']);
+    });
+
+    it('tells that the session has ended, and still fails', async () => {
+        const answers = [401, 403].map(
+            (status) => new HttpResponseError('Failed', { status, data: '{"message":"No."}', headers: {} }),
+        );
+        const request = vi.fn(async () => Promise.reject(answers.shift()));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const upload = () =>
+            uploadFile({
+                panelPath: '/admin',
+                target: { page: 'profile' },
+                field: 'avatar',
+                file: new File([], 'me.png'),
+            });
+        await expect(upload()).rejects.toBeInstanceOf(HttpResponseError);
+        expect(endSession).toHaveBeenCalledTimes(1);
+        await expect(upload()).rejects.toBeInstanceOf(HttpResponseError);
+        expect(endSession).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -316,6 +316,32 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 	return row
 }
 
+// CellIcons returns the icons that the columns' functions give the cells of
+// rows, as Row writes them.
+func (t *Table) CellIcons(rows []schema.ResourceRecord) []schema.Icon {
+	var names []string
+	for _, cell := range t.Cells {
+		if cell.HasIcon {
+			names = append(names, cell.Name)
+		}
+	}
+	if names == nil {
+		return nil
+	}
+	var icons []schema.Icon
+	for _, row := range rows {
+		var cells map[string]schema.CellState
+		if json.Unmarshal(row[schema.CellStates], &cells) != nil {
+			continue
+		}
+		for _, name := range names {
+			icons = append(icons, cells[name].Icon)
+		}
+	}
+
+	return icons
+}
+
 // RenderRow renders the text of the row's columns that render theirs, such
 // as Markdown as sanitized HTML, in place.
 func (t *Table) RenderRow(row schema.ResourceRecord) {

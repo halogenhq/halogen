@@ -21,13 +21,14 @@ import (
 )
 
 func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing.T) {
+	isPublic := true
 	venues := halogen.NewResource[models.Venue, models.User]().WithoutCreatePage().
 		Policy(halogen.Policy[models.Venue, models.User]{
 			GuestViewAny: func() auth.GuestAbility[models.User] {
 				return func(_ context.Context, u *models.User) error { return auth.Allow(u == nil) }
 			},
 			GuestView: func(v *models.Venue) auth.GuestAbility[models.User] {
-				return func(_ context.Context, u *models.User) error { return auth.Allow(u == nil && v.ID == 1) }
+				return func(_ context.Context, u *models.User) error { return auth.Allow(u == nil && isPublic && v.ID == 1) }
 			},
 			Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
 		}).Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
@@ -49,12 +50,15 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 		options.Packages = append(options.Packages, renderer, panel)
 	}))
 	guest := client.Client.NewBrowser().WithoutRedirects()
-	guest.Get("/public/venues").AssertOK().AssertProp("auth.user", nil).AssertProp("panel.loginUrl", "http://example.com/public/login").AssertProp("canCreate", false).AssertProp("resource.form.components", []any{}).AssertProp("recordActions", nil)
-	guest.Get("/public/venues/1").AssertOK().AssertProp("auth.user", nil)
+	list := guest.Get("/public/venues").AssertOK().AssertProp("auth.user", nil).AssertProp("panel.loginUrl", "http://example.com/public/login").AssertProp("canCreate", false).AssertProp("resource.form.components", []any{}).AssertProp("recordActions", nil)
+	list.ReloadOnly("records").AssertOK()
+	venue := guest.Get("/public/venues/1").AssertOK().AssertProp("auth.user", nil)
 	guest.Get("/public/venues/2").AssertRedirect("/public/login")
 	guest.WithHeader("Accept", "application/json").Get("/public/venues/2").AssertForbidden()
 	guest.Get("/public/venues/1/edit").AssertRedirect("/public/login")
 	guest.PatchJSON("/public/venues/1", map[string]string{"name": "changed"}).AssertStatus(401)
+	isPublic = false
+	venue.ReloadOnly("record").AssertUnauthorized().AssertExactJSON(map[string]string{"message": "Unauthenticated."})
 	guest.Get("/public").AssertRedirect("/public/login")
 	guest.Get("/public/contact").AssertRedirect("/public/login")
 	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()

@@ -12,9 +12,9 @@
         "rust/examples/demo/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
-        // The root holds no code of its own: `lucide-static` is the icon list that the conformance package's contract
-        // test reads from the root's `node_modules`, and `json-schema-to-typescript` generates the props types of The
-        // Forge, its plugin and Shop (`props:types`).
+        // The root holds no code of its own: `copies` copies `lucide-static`'s drawings into both backends, and the
+        // conformance package's contract test checks the icons' names against them. `json-schema-to-typescript`
+        // generates the props types of The Forge, its plugin and Shop (`props:types`).
         ".": { "entry": [], "project": [], "ignoreDependencies": ["lucide-static"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host
         // reads.

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{ActionItem, Breadcrumb, Responsive, Table, Version, Width, components};
+use crate::{ActionItem, Breadcrumb, IconNodes, Responsive, Table, Version, Width, components};
 
 /// A model managed by a panel.
 #[serde_with::skip_serializing_none]
@@ -43,6 +43,9 @@ pub struct Resource {
     /// parent record's, such as `meetups/12/agenda-items`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<Breadcrumb>,
+    /// The drawings of the icons that the schema names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// The key under which a record carries its title, as its resource's `record_title` writes it,

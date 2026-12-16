@@ -17,7 +17,7 @@ Before you start, read the [schema](schema.md) and the [renderer requirements](r
 
 ## Establish the package boundary
 
-Put framework-free behavior in `@halogenhq/core`. The renderer binds that behavior to its framework's lifecycle and components. Schema types, expressions, form decoding, queries, translations and the registry never take a framework dependency.
+Put framework-free behavior in `@halogenhq/core`. The renderer binds that behavior to its framework's lifecycle and components. Schema types, expressions, form decoding, queries, messages, drawings and the registry never take a framework dependency.
 
 Keep framework-specific controls, page resolution and rendering in the renderer's package. Use public package entries rather than another renderer's internal paths.
 
@@ -25,15 +25,46 @@ Keep framework-specific controls, page resolution and rendering in the renderer'
 
 Create a typed map for every generated `PageComponent`. Each page takes its generated core props type. Honor Inertia's retained, deferred, optional and partial props as [Page components](pages.md) describes.
 
-Load `panel.assetModules` before the first page resolves. For an application's page, read `registeredPage` or the custom-element registration and keep the panel's persistent layout. Provide the title, breadcrumbs, width and authorized header actions.
+Call core's `trackVisits`, `followPage` and [`followSession`](javascript-core.md#an-ended-session) before the first visit, pass its [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) to `createInertiaApp`, and keep the order that [the server expects of requests](renderer-contract.md#requests).
+
+Load `panel.assetModules` before the first page resolves, and the messages at `panel.catalogUrl` before every page does:
+
+```ts {title="app.ts"}
+import { keepPageIconNodes, loadCatalog, type SharedProps } from '@halogenhq/core';
+import { loadAssetModules } from '@halogenhq/core/registry';
+import type { Page, PageProps } from '@inertiajs/core';
+
+async function resolve(name: string, page: Page<SharedProps & PageProps>) {
+    keepPageIconNodes(page.props);
+    const { catalogUrl, assetModules = [] } = page.props.panel;
+    const [component] = await Promise.all([pages[name](), loadCatalog(catalogUrl), loadAssetModules(assetModules)]);
+    return component;
+}
+```
+
+`loadCatalog` loads each URL once, so a visit in the same locale waits for nothing, and one that switches it has its words before the page changes. A module that fails to load rejects, as a page's own chunk does, and the next page asks for it again. Set the document's `lang` and `dir` from `panel.locale` and `directionOf(translator(props))` as each page shows, since the server writes them on the first one alone.
+
+For an application's page, read `registeredPage` or the custom-element registration and keep the panel's persistent layout. Provide the title, breadcrumbs, width and authorized header actions.
 
 ## Draw the schema
 
 Render every built-in component and its states from the frozen corpus. Use container dimensions for responsive schema values, not the viewport's. Keep field labels, helper text and errors connected to their controls.
 
-Use core's form state and expression semantics. Hidden or disabled exclusions settle the same way in the browser and on the server. Keep request serialization, version tokens, optimistic rollback and validation feedback aligned with the contract.
+Use core's form state and expression semantics. Hidden or disabled exclusions settle the same way in the browser and on the server. Keep request serialization, version tokens, optimistic rollback and validation feedback aligned with the contract. Hold a form with `holdUnsavedForm` while its values aren't saved, so that the page outlives its session.
 
 A missing custom component shows an explanation in its region. A missing custom page shows the layout's error page. Never omit an unsupported built-in without a word.
+
+## Draw the icons
+
+A response carries the [drawing of each icon](icons.md#drawings) that it names. `keepPageIconNodes(props)` keeps those of a page, its deferred and partial props included. Call `keepIconNodes(value)` with what arrives otherwise: the flash data of a visit and a broadcast notification. `requestJson` calls it with each answer.
+
+Draw an icon's name in this order:
+
+1. `custom:` and a name is an icon of the host, whose nodes `registeredIcon` returns. One that isn't registered leaves its place empty.
+2. `iconNode(name)` returns the drawing of any other name that a response brought. Pass it to the component of your Lucide package that draws a list of nodes, as `lucide-react`'s `Icon` does.
+3. A name without a drawing comes from the browser alone, such as from a host's component. Load your Lucide package's dynamic icon on the first one, behind a placeholder of the icon's size.
+
+Load that dynamic icon for no built-in page. Its map names the file of every icon, and each icon is then a request of its own.
 
 ## Host extensions
 

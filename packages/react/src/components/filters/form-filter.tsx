@@ -3,7 +3,7 @@ import { formFilterRecord, formFilterValue, type FilterOf } from '@halogenhq/cor
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/hooks/use-form-store';
+import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 
 export type FormQueryFilter = FilterOf<'QueryFilter'> & { form: Form };
 
@@ -32,9 +32,9 @@ export function FormFilter(props: FilterProps<FormQueryFilter>) {
 function FilterForm({ filter, value, onChange, labelId, optionsUrl }: FilterProps<FormQueryFilter>) {
     const form = filter.form;
     const store = useFormStore({ components: form.components, operation: 'create', record: formFilterRecord(value) });
-    const next = formFilterValue(store.submitted);
+    const submitted = useFormSelector(store, (form) => form.submitted);
     const send = useEffectEvent(onChange);
-    useEffect(() => send(next), [next]);
+    useEffect(() => send(formFilterValue(submitted)), [submitted]);
 
     return (
         <div role="group" aria-labelledby={labelId}>

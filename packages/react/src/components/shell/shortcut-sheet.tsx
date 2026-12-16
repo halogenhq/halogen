@@ -12,7 +12,7 @@ import {
     pageKeyBindings,
     useRegisteredKeyBindings,
     useSingleKeyShortcuts,
-    type RegisteredKeyBinding,
+    type KeyBinding,
 } from '@/hooks/use-key-bindings';
 import { useHasRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
@@ -39,8 +39,7 @@ function Shortcuts({ keys }: { keys: string }) {
     );
 }
 
-// `row` is the one that the shortcut runs on.
-type Listed = Pick<RegisteredKeyBinding, 'id' | 'label' | 'keys'> & { row?: Element | null };
+type Listed = Pick<KeyBinding, 'id' | 'label' | 'keys' | 'onRow'>;
 
 function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed[] }) {
     const t = useTranslator();
@@ -58,7 +57,7 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
                     >
                         <dt className="flex flex-col">
                             {binding.label}
-                            {binding.row && (
+                            {binding.onRow && (
                                 <span className="text-xs text-muted-foreground">{t('shortcuts.on_row')}</span>
                             )}
                         </dt>
@@ -82,14 +81,13 @@ function rowKeys(t: Translator): Listed[] {
 }
 
 // The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
-function runnable(bindings: RegisteredKeyBinding[]): RegisteredKeyBinding[] {
+function runnable(bindings: KeyBinding[]): KeyBinding[] {
     const running = shortcuts.list();
     return bindings.flatMap((binding) => {
         const keys = availableKeys(binding.keys);
-        const runs = running.some(
-            (shortcut) =>
-                shortcut.description === binding.label && shortcut.keys === keys && !!shortcut.scope === !!binding.row,
-        );
+        const runs =
+            binding.isEnabled?.() !== false &&
+            running.some((shortcut) => shortcut.description === binding.label && shortcut.keys === keys);
         return runs ? [{ ...binding, keys }] : [];
     });
 }
@@ -104,7 +102,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const hasRows = useHasRowNavigation();
     // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
     // leaves listed.
-    const [listed, setListed] = useState<RegisteredKeyBinding[]>([]);
+    const [listed, setListed] = useState<KeyBinding[]>([]);
     const [wasOpen, setWasOpen] = useState(false);
     if (open !== wasOpen) {
         setWasOpen(open);

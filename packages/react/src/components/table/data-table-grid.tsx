@@ -40,7 +40,6 @@ import {
     sameRow,
     SELECT,
     SortIcon,
-    type RowsContextValue,
     type RowState,
 } from '@/components/table/data-table-cells';
 import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
@@ -116,7 +115,6 @@ type Props = {
     frame: RefObject<HTMLDivElement | null>;
     head: RefObject<HTMLTableSectionElement | null>;
     tableRef: (table: HTMLTableElement | null) => void;
-    rows: RowsContextValue;
     stateOf: RowStateOf;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
@@ -144,7 +142,6 @@ export function DataTableGrid({
     frame,
     head,
     tableRef,
-    rows,
     stateOf,
     rowIndexes,
     groupProps,
@@ -154,6 +151,7 @@ export function DataTableGrid({
     reordering,
 }: Props) {
     const t = useTranslator();
+    const rows = use(RowsContext)!;
     const instructions = useId();
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
@@ -269,133 +267,124 @@ export function DataTableGrid({
         >
             {!startEdge && <ScrollShadow side="start" />}
             {!endEdge && <ScrollShadow side="end" />}
-            <RowsContext value={rows}>
-                <Table
-                    ref={tableRef}
-                    aria-busy={loading}
-                    className={cn(resource.table.columnBorders && COLUMN_BORDERS)}
-                >
-                    {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                    <caption tabIndex={-1} className="sr-only">
-                        {heading ?? resource.navigationLabel}
-                    </caption>
-                    <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
-                        {grouped && (
-                            <TableRow className="hover:bg-transparent">
-                                {reordering && <ReorderHead rowSpan={2} />}
-                                {groupSpans.map((span) =>
-                                    span.group ? (
-                                        <TableHead
-                                            key={span.header.id}
-                                            colSpan={span.columns}
-                                            scope="colgroup"
-                                            className={cn(
-                                                'border-b text-muted-foreground',
-                                                ALIGNMENTS[span.group.alignment ?? 'center'],
-                                                span.group.wrapHeader && 'whitespace-normal',
-                                            )}
-                                        >
-                                            {span.group.label}
-                                        </TableHead>
-                                    ) : (
-                                        headCell(span.header, 2)
-                                    ),
+            <Table ref={tableRef} aria-busy={loading} className={cn(resource.table.columnBorders && COLUMN_BORDERS)}>
+                {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
+                <caption tabIndex={-1} className="sr-only">
+                    {heading ?? resource.navigationLabel}
+                </caption>
+                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
+                    {grouped && (
+                        <TableRow className="hover:bg-transparent">
+                            {reordering && <ReorderHead rowSpan={2} />}
+                            {groupSpans.map((span) =>
+                                span.group ? (
+                                    <TableHead
+                                        key={span.header.id}
+                                        colSpan={span.columns}
+                                        scope="colgroup"
+                                        className={cn(
+                                            'border-b text-muted-foreground',
+                                            ALIGNMENTS[span.group.alignment ?? 'center'],
+                                            span.group.wrapHeader && 'whitespace-normal',
+                                        )}
+                                    >
+                                        {span.group.label}
+                                    </TableHead>
+                                ) : (
+                                    headCell(span.header, 2)
+                                ),
+                            )}
+                        </TableRow>
+                    )}
+                    {table.getHeaderGroups().map((group) => (
+                        <TableRow key={group.id} className="hover:bg-transparent">
+                            {reordering && !grouped && <ReorderHead />}
+                            {group.headers
+                                .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                .map((header) => headCell(header))}
+                        </TableRow>
+                    ))}
+                </TableHeader>
+                {reordering ? (
+                    <DataTableReorder
+                        resource={resource}
+                        base={reordering.base}
+                        rows={table.getRowModel().rows}
+                        cells={(row) => (
+                            <RowContext value={stateOf(row)}>
+                                {rowCells(
+                                    row.getVisibleCells(),
+                                    rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                    cellLayout,
                                 )}
+                            </RowContext>
+                        )}
+                        instructions={instructions}
+                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                    />
+                ) : (
+                    // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
+                    <RecordRows
+                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                        onRowToggle={rows.toggleRow}
+                    >
+                        {table.getRowModel().rows.length ? (
+                            runs.map((run, runIndex) => (
+                                <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
+                                    {run.group && (
+                                        <Suspense
+                                            fallback={
+                                                <TableRow className="hover:bg-transparent">
+                                                    <TableCell colSpan={columns.length} className="h-10 bg-inset">
+                                                        {groupProps(run.group).title}
+                                                    </TableCell>
+                                                </TableRow>
+                                            }
+                                        >
+                                            <DataTableGroupRow columns={columns.length} {...groupProps(run.group)} />
+                                        </Suspense>
+                                    )}
+                                    {!isCollapsed(run.group) &&
+                                        run.rows.map((row) => (
+                                            <RecordTableRow
+                                                key={row.id}
+                                                row={row}
+                                                state={stateOf(row)}
+                                                index={rowIndexes.get(row.id) ?? 0}
+                                                cellLayout={cellLayout}
+                                            />
+                                        ))}
+                                    {groupSummaries(run.group)}
+                                </Fragment>
+                            ))
+                        ) : loading ? (
+                            <SkeletonRows
+                                rows={SKELETON_ROWS}
+                                columns={columns.length}
+                                label={t('table.loading', {
+                                    label: resource.pluralModelLabel,
+                                })}
+                            />
+                        ) : (
+                            <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={columns.length} className="whitespace-normal">
+                                    {empty}
+                                </TableCell>
                             </TableRow>
                         )}
-                        {table.getHeaderGroups().map((group) => (
-                            <TableRow key={group.id} className="hover:bg-transparent">
-                                {reordering && !grouped && <ReorderHead />}
-                                {group.headers
-                                    .filter((header) => !grouped || columnGroups.has(header.column.id))
-                                    .map((header) => headCell(header))}
-                            </TableRow>
-                        ))}
-                    </TableHeader>
-                    {reordering ? (
-                        <DataTableReorder
-                            resource={resource}
-                            base={reordering.base}
-                            rows={table.getRowModel().rows}
-                            cells={(row) => (
-                                <RowContext value={stateOf(row)}>
-                                    {rowCells(
-                                        row.getVisibleCells(),
-                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
-                                        cellLayout,
-                                    )}
-                                </RowContext>
-                            )}
-                            instructions={instructions}
-                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                    </RecordRows>
+                )}
+                {summaries && table.getRowModel().rows.length > 0 && (
+                    <Suspense>
+                        <DataTableSummary
+                            cells={summaryCells}
+                            schemaColumns={schemaColumns}
+                            summaries={summaries}
+                            label={resource.pluralModelLabel}
                         />
-                    ) : (
-                        // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
-                        <RecordRows
-                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                            onRowToggle={rows.toggleRow}
-                        >
-                            {table.getRowModel().rows.length ? (
-                                runs.map((run, runIndex) => (
-                                    <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
-                                        {run.group && (
-                                            <Suspense
-                                                fallback={
-                                                    <TableRow className="hover:bg-transparent">
-                                                        <TableCell colSpan={columns.length} className="h-10 bg-inset">
-                                                            {groupProps(run.group).title}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                }
-                                            >
-                                                <DataTableGroupRow
-                                                    columns={columns.length}
-                                                    {...groupProps(run.group)}
-                                                />
-                                            </Suspense>
-                                        )}
-                                        {!isCollapsed(run.group) &&
-                                            run.rows.map((row) => (
-                                                <RecordTableRow
-                                                    key={row.id}
-                                                    row={row}
-                                                    state={stateOf(row)}
-                                                    index={rowIndexes.get(row.id) ?? 0}
-                                                    cellLayout={cellLayout}
-                                                />
-                                            ))}
-                                        {groupSummaries(run.group)}
-                                    </Fragment>
-                                ))
-                            ) : loading ? (
-                                <SkeletonRows
-                                    rows={SKELETON_ROWS}
-                                    columns={columns.length}
-                                    label={t('table.loading', {
-                                        label: resource.pluralModelLabel,
-                                    })}
-                                />
-                            ) : (
-                                <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={columns.length} className="whitespace-normal">
-                                        {empty}
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </RecordRows>
-                    )}
-                    {summaries && table.getRowModel().rows.length > 0 && (
-                        <Suspense>
-                            <DataTableSummary
-                                cells={summaryCells}
-                                schemaColumns={schemaColumns}
-                                summaries={summaries}
-                                label={resource.pluralModelLabel}
-                            />
-                        </Suspense>
-                    )}
-                </Table>
-            </RowsContext>
+                    </Suspense>
+                )}
+            </Table>
             {reordering && <SortableInstructions id={instructions} />}
         </div>
     );
@@ -521,7 +510,7 @@ const RecordTableRow = memo(
                         <RecordRow
                             value={state.key}
                             index={index}
-                            data-record-row=""
+                            data-record-row={state.key}
                             data-state={selected ? 'selected' : undefined}
                             data-halogen-table-row=""
                             data-halogen-state={selected ? 'selected' : 'unselected'}

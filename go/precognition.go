@@ -28,8 +28,20 @@ func precognitionOf(ctx context.Context) (precognition, bool) {
 	return p, ok
 }
 
+// covers reports whether the request asks about path, as a name covers itself
+// and what is under it: members covers members.0.name.
+func (p precognition) covers(path string) bool {
+	return !p.named || slices.ContainsFunc(p.only, func(name string) bool {
+		return path == name || strings.HasPrefix(path, name+".")
+	})
+}
+
+// validates reports whether the rules of the field column run, which also
+// hold those of the fields of its items.
 func (p precognition) validates(column string) bool {
-	return !p.named || slices.Contains(p.only, column)
+	return p.covers(column) || slices.ContainsFunc(p.only, func(name string) bool {
+		return strings.HasPrefix(name, column+".")
+	})
 }
 
 func (p precognition) failuresOf(err error) error {
@@ -38,8 +50,7 @@ func (p precognition) failuresOf(err error) error {
 		return err
 	}
 	fields := slices.DeleteFunc(slices.Clone(invalid.Fields), func(field validation.FieldError) bool {
-		column, _, _ := strings.Cut(field.Field, ".")
-		return !p.validates(column)
+		return !p.covers(field.Field)
 	})
 	if len(fields) == 0 {
 		return nil

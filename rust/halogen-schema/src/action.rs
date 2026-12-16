@@ -5,7 +5,8 @@ use serde_json::{Map, Value};
 
 use crate::components::is_false;
 use crate::{
-    Alignment, Color, Component, ContainerSize, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width,
+    Alignment, Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge,
+    Width,
 };
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
@@ -197,6 +198,9 @@ pub struct ActionModal {
     /// modal hides a footer action without a state, shows a disabled one with its tooltip, and toasts a
     /// denied one's `authorizationNotification` when it is chosen.
     pub footer_actions: Option<BTreeMap<String, RecordActionState>>,
+    /// The drawings of the icons that `footer_actions` names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// The name of one of Halogen's built-in actions, which the renderer shows in the panel's own words.
@@ -604,6 +608,7 @@ mod tests {
                 "schedule-post".to_owned(),
                 RecordActionState::default(),
             )])),
+            icon_nodes: IconNodes::new(),
         });
         assert_eq!(
             modal,

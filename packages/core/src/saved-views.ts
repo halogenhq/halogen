@@ -36,3 +36,8 @@ export function activeView(views: SavedView[], url: string): SavedView | undefin
 export function viewGroups(views: SavedView[]): { mine: SavedView[]; shared: SavedView[] } {
     return { mine: views.filter((view) => view.isOwn), shared: views.filter((view) => !view.isOwn) };
 }
+
+// Whether the server opens the bare list with one of the user's views.
+export function opensDefaultView(views: SavedView[]): boolean {
+    return views.some((view) => view.isOwn && view.isDefault && view.state.query !== '');
+}

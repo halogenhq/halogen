@@ -309,7 +309,6 @@ export function FileUploadField(props: Props) {
             <SortableList
                 keys={values}
                 onReorder={write}
-                labelOf={(key) => items[values.indexOf(key)]?.label ?? key}
                 orientation={layout === 'grid' ? 'grid' : 'vertical'}
                 render={<ul className={className} />}
             >

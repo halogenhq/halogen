@@ -1,4 +1,5 @@
 use std::borrow::Borrow;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use schemars::Schema;
@@ -12,6 +13,7 @@ use super::sort::{DefaultLevel, SortTarget};
 use super::tab::Tab;
 use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, Table, TableColumn, TableFilter};
 use crate::form::{OPTIONS_LIMIT, json_schema};
+use crate::icon_nodes;
 use crate::resource::{RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
@@ -429,6 +431,32 @@ impl<M: 'static> Table<M> {
                 }
             }
         }
+    }
+
+    /// The drawings of the icons that the closures of the columns and of the record actions give the
+    /// page's records: `records` is the list's paginator, of which only the cells of those columns are
+    /// read, and `record_actions` what each action is on each record.
+    pub fn record_icon_nodes(
+        &self,
+        records: &Value,
+        record_actions: &BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
+    ) -> schema::IconNodes {
+        let mut nodes = icon_nodes::of_action_states(record_actions);
+        let columns: Vec<&str> = self
+            .shown_columns()
+            .filter(|column| column.has_cell_icons())
+            .map(|column| column.column().name())
+            .collect();
+        if !columns.is_empty() {
+            let rows = records.get("data").and_then(Value::as_array).into_iter().flatten();
+            let cells = rows.filter_map(|row| row.get(schema::CELL_STATES));
+            nodes.extend(icon_nodes::of_names(cells.flat_map(|cells| {
+                columns
+                    .iter()
+                    .filter_map(move |column| cells.get(column)?.get("icon")?.as_str())
+            })));
+        }
+        nodes
     }
 
     /// The constraints that the `filter[..]` values of a query string ask for, and those of `tab`,

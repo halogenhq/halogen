@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/vite"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/palette"
 	"halogenhq.dev/halogen/schema"
@@ -161,9 +162,10 @@ func (p *Panel[U]) Colors(colors *Colors) *Panel[U] {
 // Theme loads the host's theme at url, a path of the public directory such
 // as /build/halogen/theme.css, in place of the renderer's stylesheet: the
 // stylesheet that compiles the renderer's with the host's own utilities.
-// The page loads it at its content hash,
-// which joins the panel's Inertia version. The panel fails to boot when the
-// public directory has no file there.
+// The page loads it at its content hash, which joins the panel's Inertia
+// version. The panel serves it at its own URL, compressed once for every
+// request, and the browser keeps it for good. The panel fails to boot when
+// the public directory has no file there.
 func (p *Panel[U]) Theme(url string) *Panel[U] {
 	p.checks.sets("Theme")
 	if !strings.HasPrefix(url, "/") || strings.HasPrefix(url, "//") || strings.ContainsAny(url, "?#") {
@@ -530,14 +532,15 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	modules, stylesheets := p.assets.head(r, p.rendererBundle)
 	stylesheet := view.VendorAsset(r, namespace, "app.css")
 	if p.assets.theme != "" {
-		stylesheet = p.assets.theme
+		stylesheet = assets.CurrentURL(r, p.assets.theme)
 	}
 	inertia.ViewData(r, "assets", namespace)
 	inertia.ViewData(r, "class", class)
+	inertia.ViewData(r, "words", func(key string) string { return p.trans(r, key, nil) })
 	inertia.ViewData(r, "appearance", string(choice))
 	inertia.ViewData(r, "modules", modules)
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(append(p.themeLinks(r), stylesheets...)))
+	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(r, append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
 	links := func(files []string) []string {
 		links := make([]string, len(files))
@@ -548,7 +551,10 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 		}
 		return links
 	}
-	inertia.ViewData(r, "preloads", func(component string) []string { return links(p.assets.bundle.Preloads(component)) })
+	// The messages come beside the bundle, since the app renders no page before it has them.
+	inertia.ViewData(r, "preloads", func(component string) []string {
+		return append([]string{p.catalogURL(r)}, links(p.assets.bundle.Preloads(component))...)
+	})
 	inertia.ViewData(r, "prefetches", func(component string) []string { return links(p.assets.bundle.Prefetches(component)) })
 }
 

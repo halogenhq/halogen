@@ -2,11 +2,11 @@
 import type { AutosaveStatus } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { FormActionsBar } from '@/components/form/form-actions-bar';
+import { english } from '@/test/catalog';
 
 beforeAll(() => {
-    const page = { props: { panel: { locale: 'en' }, translations } };
+    const page = { props: { panel: { locale: 'en', catalogUrl: english } } };
     document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
 });
 

@@ -1360,7 +1360,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
 
-	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped}, err
+	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
 func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page, counted *int64) (*pagination.Paginator[M], error) {

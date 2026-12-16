@@ -15,6 +15,7 @@ use crate::action::PageActions;
 use crate::cluster::ClusterInfo;
 use crate::form::FileRules;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
 use crate::resource::BoxFuture;
@@ -312,11 +313,16 @@ pub async fn show<P: CustomPage, I: PanelId>(
     };
     let header = actions.header_for(&user).await?;
     let query = P::Query::read(&request).await?;
+    let icon_nodes = icon_nodes::prop(
+        icon_nodes::of(&(&header.actions, &header.states)),
+        crate::cluster::icon_nodes(&panel, &user, page.cluster(), page.slug()),
+    );
     let mut props = props! {
         title => title,
         maxContentWidth => P::MAX_CONTENT_WIDTH,
         headerActions => header.actions,
         actionStates => header.states,
+        iconNodes => icon_nodes,
         props => inertia::lazy(async move || P::props(&user, query).await),
     };
     props.extend(cluster.into_iter().flatten());

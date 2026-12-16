@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
@@ -440,6 +441,7 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 		}
 		page.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: page.Title}}
 	}
+	page.IconNodes = icons.Prop(header, states, page.SubNavigation)
 
 	return inertia.RenderPage(page)
 }

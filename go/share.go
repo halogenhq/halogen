@@ -3,12 +3,11 @@ package halogen
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strconv"
-	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -17,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
@@ -40,7 +40,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	// The verification prompt and a denied user's error page share these
 	// props too, so the user's data goes only to a user the panel lets in.
 	if logged != nil && p.mayUsePanel(logged) && p.factorGate(r, logged) == "" {
-		allowed, err := isAllowed(auth.Authorize(r, p.access()))
+		allowed, err := isAllowed(p.authorizeAccess(r))
 		if err != nil {
 			return nil, err
 		}
@@ -67,8 +67,6 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.HomeURL, err = p.homeURLFor(r, admitted); err != nil {
 		return nil, err
 	}
-	catalog := p.languages.catalog(r)
-
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
@@ -79,14 +77,11 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if base != "" {
-		if err := p.shareNavigation(r, shared, logged, base, catalog.key); err != nil {
-			return nil, err
-		}
+		p.shareNavigation(r, shared, logged, base)
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
-		"panel":        shared,
-		"translations": inertia.Once(catalog.messages).As(catalog.key),
+		"auth":  schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
+		"panel": shared,
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
@@ -234,7 +229,12 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		groups[index].Items = append(groups[index].Items, entry.item)
 	}
 
-	return slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	groups = slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	for i := range groups {
+		groups[i].IconNodes = icons.Of(groups[i])
+	}
+
+	return groups
 }
 
 // A child whose parent the user doesn't see stays in its place.
@@ -287,7 +287,7 @@ func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem) (sche
 		groups[0] = append([]schema.MenuItem{*profile}, groups[0]...)
 	}
 
-	return schema.UserMenu{Groups: groups, Position: s.menuPosition}, nil
+	return schema.UserMenu{Groups: groups, IconNodes: icons.Of(groups), Position: s.menuPosition}, nil
 }
 
 func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) (map[string]schema.NavigationBadge, error) {
@@ -316,11 +316,13 @@ func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) 
 func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, string, error) {
 	panel := p.shell.brand
 	panel.BrandName = p.brandName
+	panel.CatalogURL = p.catalogURL(r)
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.FormattingLocale = i18n.FormattingLocale(r)
 	panel.Locale = i18n.Locale(r)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
+	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
 	p.shareErrorNotifications(r, &panel)
@@ -348,49 +350,54 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	return panel, base, nil
 }
 
-// Once props: the browser keeps them under their key, and a visit that has them computes none.
-func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U, base, catalog string) error {
-	key, err := p.navigationKey(r, user, catalog)
-	if err != nil {
-		return err
-	}
+func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U, base string) {
 	if !optional.Value(p.shell.brand.WithoutNavigation) {
-		panel["navigation"] = inertia.Lazy(func(context.Context) ([]schema.NavigationGroup, error) {
+		panel["navigation"] = keptProp("navigation", func() ([]schema.NavigationGroup, error) {
 			return p.shell.navigation(r, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
-		}).Once().As("halogen.navigation." + key)
+		})
 	}
-	panel["creatableResources"] = inertia.Lazy(func(context.Context) ([]schema.CreatableResource, error) {
+	panel["creatableResources"] = keptProp("creatableResources", func() ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
-	}).Once().As("halogen.creatableResources." + key)
+	})
 	if user == nil || p.look.withoutUserMenu {
-		return nil
+		return
 	}
-	panel["userMenu"] = inertia.Lazy(func(context.Context) (schema.UserMenu, error) {
+	panel["userMenu"] = keptProp("userMenu", func() (schema.UserMenu, error) {
 		profile, ok, err := p.profileItem(r, base)
 		if err != nil || !ok {
 			return p.shell.userMenu(r, nil)
 		}
 		return p.shell.userMenu(r, &profile)
-	}).Once().As("halogen.userMenu." + key)
-
-	return nil
+	})
 }
 
-// A deploy may change which items a user sees, so each run of the application has a key of its own.
-var navigationRun = sync.OnceValue(rand.Text)
+// A once prop under a key of its contents. The policies answer for every
+// visit, so that a role or a permission that changed shows at once wherever
+// the application keeps it, and every process of a deploy gives what they
+// answer one key. A partial reload that doesn't ask for the prop computes
+// nothing.
+func keptProp[T any](name string, compute func() (T, error)) *inertia.Prop {
+	return inertia.Lazy(func(context.Context) (*inertia.Prop, error) {
+		value, err := compute()
+		if err != nil {
+			return nil, err
+		}
+		key, err := onceKey(name, value)
+		if err != nil {
+			return nil, err
+		}
 
-// The key changes with everything that the navigation depends on, the user's attributes among them.
-func (p *Panel[U]) navigationKey(r *web.Request, user *U, catalog string) (string, error) {
-	attributes, err := json.Marshal(user)
+		return inertia.Once(value).As(key), nil
+	})
+}
+
+func onceKey(name string, value any) (string, error) {
+	encoded, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}
-	parts, err := json.Marshal([]string{p.path, string(attributes), r.PathValue("tenant"), i18n.Locale(r), catalog, navigationRun()})
-	if err != nil {
-		return "", err
-	}
 
-	return bundle.ContentHash(parts), nil
+	return "halogen." + name + "." + bundle.ContentHash(encoded), nil
 }
 
 func propsOf(panel schema.Panel) (inertia.Props, error) {

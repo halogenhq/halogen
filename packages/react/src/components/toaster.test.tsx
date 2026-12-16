@@ -4,14 +4,16 @@ import { http } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { toast } from '@/lib/toast';
-import translations from '@halogenhq/core/lang/en.json';
+import { dismissToast, toast } from '@/lib/toast';
 import { Toaster, toaster } from '@/components/toaster';
+import { english } from '@/test/catalog';
 
 beforeAll(() => {
     // The `Toaster` renders beside the page and reads the panel's messages from the visit that showed it.
     document.dispatchEvent(
-        new CustomEvent('inertia:navigate', { detail: { page: { props: { panel: { locale: 'en' }, translations } } } }),
+        new CustomEvent('inertia:navigate', {
+            detail: { page: { props: { panel: { locale: 'en', catalogUrl: english } } } },
+        }),
     );
 });
 
@@ -82,6 +84,20 @@ describe('Toaster', () => {
         const close = screen.getByRole('button', { name: 'Close' });
         expect(row.contains(close)).toBe(false);
         expect(close.classList).toContain('-my-1');
+    });
+
+    it('shows a toast with the id of one that still shows in its place, and dismisses it by that id', async () => {
+        render(<Toaster />);
+        await show({ id: 'sync', status: 'danger', title: 'Not synced', duration: 'persistent' });
+        await show({ id: 'sync', status: 'danger', title: 'Still not synced', duration: 'persistent' });
+        expect(screen.queryByText('Not synced')).toBeNull();
+        expect(screen.getByText('Still not synced')).toBeTruthy();
+
+        await act(async () => {
+            await dismissToast('sync');
+            await settle();
+        });
+        await waitFor(() => expect(screen.queryByText('Still not synced')).toBeNull());
     });
 
     it('names each toast by its title and describes it by its body, with its status as its type', async () => {

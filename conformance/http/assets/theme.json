@@ -1,0 +1,76 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The app's compiled theme, a file of its public directory, goes out compressed to a browser that accepts it and as it is to one that doesn't, under one content type and with a Vary that keeps a cache from mixing them. At a URL without the file's own content hash the browser asks again, and a tag that still holds gets a 304 with no body.",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/build/halogen/theme.css",
+                "headers": {
+                    "accept-encoding": "gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": "gzip",
+                    "vary": "Accept-Encoding",
+                    "cache-control": "no-cache",
+                    "etag": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/build/halogen/theme.css"
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/css; charset=utf-8",
+                    "content-encoding": null,
+                    "vary": "Accept-Encoding",
+                    "cache-control": "no-cache",
+                    "etag": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/build/halogen/theme.css",
+                "query": {
+                    "id": "0000000000000000"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "cache-control": "no-cache"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/build/halogen/theme.css",
+                "headers": {
+                    "accept-encoding": "gzip",
+                    "if-none-match": "*"
+                }
+            },
+            "response": {
+                "status": 304,
+                "headers": {
+                    "cache-control": "no-cache",
+                    "etag": "$any",
+                    "vary": "Accept-Encoding",
+                    "content-encoding": null,
+                    "content-type": null
+                }
+            }
+        }
+    ]
+}

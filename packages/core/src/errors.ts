@@ -1,5 +1,6 @@
 import type { Page, PageProps } from '@inertiajs/core';
-import { translator, type MessageKey, type Translator } from './i18n';
+import type { MessageKey, Translator } from './i18n';
+import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
 import type { ErrorProps, Flash, Notification, PageError, Panel } from './contract.gen';
 
@@ -40,13 +41,12 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
     return { status: 'danger', title, body: description };
 }
 
-// Inertia omits the once catalog when the page already holds it.
 export function refusedWriteToasts({ status, data }: { status: number; data: unknown }, t: Translator): Notification[] {
     const page = isObject(data) ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     const flash = page.flash as Flash | undefined;
+    keepIconNodes(flash);
     if (flash?.toasts?.length) return flash.toasts;
-    const words = page.props?.translations ? translator(page.props) : t;
-    const { title } = describeError(words, status);
-    const body = errorDescription(words, { status, message: page.props?.error?.message ?? '' });
+    const { title } = describeError(t, status);
+    const body = errorDescription(t, { status, message: page.props?.error?.message ?? '' });
     return [{ status: 'danger', title, body }];
 }

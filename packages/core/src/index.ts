@@ -29,7 +29,8 @@ export type { FieldProps, BreadcrumbItem, LayoutProps, WithOnceProps } from './t
 export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, NOTIFICATION, COLLABORATION_UPDATED, FIELD_FOCUS } from './realtime';
 export { formatNumber, formatDate, limitWords, splitList } from './format';
-export { type MessageKey, type Translator, translator, localeName } from './i18n';
+export { loadCatalog, registerCatalog } from './catalog';
+export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
 export {
     userStorageKey,
@@ -40,12 +41,13 @@ export {
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
+export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
-export { isObject, keepSame, sameJson } from './json';
+export { isObject, keepSame, sameItems, sameJson } from './json';
 export {
     isBuiltin,
     isBuiltinColumn,
@@ -72,41 +74,29 @@ export { isBlankText, trim, trimEnd } from './whitespace';
 export { initials, slug } from './derive';
 export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
-export {
-    showsRequiredMark,
-    characterCount,
-    validatesOnBlur,
-    hasError,
-    descriptionId,
-    hintId,
-    errorId,
-} from './field-text';
+export { showsRequiredMark, characterCount, hasError, descriptionId, hintId, errorId } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { resolveForm, itemPatches } from './form-patches';
+export {
+    type AutosaveStatus,
+    type FieldSnapshot,
+    type FormSnapshot,
+    type FormStore,
+    changeField,
+    leaveField,
+} from './form-store';
 // The session itself is `./form-session`'s, so that the shell doesn't load it.
-export type {
-    AutosaveStatus,
-    FormSession,
-    FormSessionOptions,
-    FormStore,
-    FormEndpoint,
-    LiveEndpoint,
-    ActionsEndpoint,
-} from './form-session';
+export type { FormSession, FormSessionOptions, FormEndpoint, LiveEndpoint, ActionsEndpoint } from './form-session';
 export {
     type FormValues,
     fieldFocus,
     isDisabled,
     isLocked,
-    followers,
-    derivedValues,
     initialValues,
-    runTransform,
-    copyNotification,
     textValue,
     chosenOptionLabel,
     siblingChoices,
 } from './form-values';
+export { iconNode, keepIconNodes, keepPageIconNodes } from './icon-nodes';
 export { loginLabel, frameDraft } from './login';
 export { formatMoney, parseMoney, formatPattern } from './mask';
 export { isMember } from './member';
@@ -147,20 +137,23 @@ export {
 } from './toast';
 export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
+export { endSession, followSession, holdUnsavedForm } from './session-ended';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {
-    trackRequests,
-    retryingLockedSession,
+    visitOptions,
+    trackVisits,
     isWriting,
-    isRequesting,
-    subscribeToRequests,
+    isVisiting,
+    subscribeToVisits,
     afterWrites,
-    afterRequests,
+    afterVisits,
+    yieldToWrites,
     withRecordPatch,
     withRecordsPatch,
     withRecordOrder,
     failed,
     requestJson,
+    isUnauthenticated,
     errorMessage,
     fieldErrors,
 } from './writes';

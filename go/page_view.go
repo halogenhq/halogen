@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -470,6 +471,8 @@ func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	view.Resource.IconNodes = icons.Of(view.Resource)
 
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }

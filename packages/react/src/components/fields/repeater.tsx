@@ -5,219 +5,103 @@ import {
     shownFields,
     type Alignment,
     type Component,
-    type FieldProps,
-    type FormStore,
+    type FormValues,
     type Repeater,
     type RepeaterColumn,
+    type Translator,
 } from '@halogenhq/core';
 import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
-import type { FormDataConvertible } from '@inertiajs/core';
 import { ChevronDownIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
 import {
     AddBetween,
     AddButton,
+    ExtraActions,
     ItemActions,
     ItemList,
-    itemStore,
+    itemsOf,
     type ListAbilities,
     listAbilities,
     listEdits,
+    type ListEdits,
+    type ListFieldProps,
     ListItem,
-    remove,
+    useItem,
+    useItemContext,
     useItemKeys,
 } from '@/components/fields/item-list';
-import { SortableInstructions } from '@/components/fields/sortable';
+import { SortableHandle, SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-
-export type Item = Record<string, FormDataConvertible>;
-
-type Props = FieldProps<Repeater> & {
-    // Each item's store narrows it to the item.
-    store: FormStore;
-    // `components` are all of the repeater's children unless a table's cell names one, and `siblings` the other items.
-    renderItem: (store: FormStore, idPrefix: string, siblings: Item[], components?: Component[]) => ReactNode;
-};
 
 // An item's fields evaluate their conditions over the item, and show the server's errors under their path, such as
 // `members.1.name`. A collapsed item keeps its fields mounted, and expands when one of them has an error or fails the
 // browser's validation.
-export function RepeaterField(props: Props) {
-    const { component, value, onChange, id, error, disabled, store, renderItem } = props;
-    const { label, maxItems, itemLabel, addActionLabel } = component;
+export function RepeaterField({ component, context, id, error, disabled }: ListFieldProps<'Repeater'>) {
+    const { store, operation } = context;
+    const { name, label, maxItems, addActionLabel } = component;
     const t = useTranslator();
     const instructions = useId();
-    const items = Array.isArray(value) ? (value as Item[]) : [];
-    const [keys, setKeys, initial] = useItemKeys(items.length);
-    const full = maxItems != null && items.length >= maxItems;
-    const can = listAbilities(component, disabled, full);
-    const edit = listEdits(items, keys, (next, nextKeys) => {
-        store.moveItems(
-            component.name,
-            nextKeys.map((key) => keys.indexOf(key)),
-        );
-        setKeys(nextKeys);
-        onChange(next);
+    const count = useFormSelector(store, (form) => itemsOf(form, name).length);
+    const [keys, setKeys, initial] = useItemKeys(count);
+    const can = listAbilities(component, disabled, maxItems != null && count >= maxItems);
+    const edit = listEdits<FormValues>(store, component, keys, setKeys);
+    const itemAt = (index: number) => store.item(name, index).getSnapshot().values;
+    const add = (index: number) => edit.insert(index, initialValues(shownFields(component.children, operation)));
+    const list = {
+        keys,
+        reorderable: can.reorder,
+        onReorder: edit.reorder,
+    };
+    const row = (index: number, key: string, sortable: boolean): RowProps => ({
+        component,
+        context,
+        id: `${id}.${index}`,
+        index,
+        count,
+        can,
+        edit,
+        add,
+        clone: () => edit.insert(index + 1, structuredClone(itemAt(index))),
+        itemKey: key,
+        instructions: sortable ? instructions : undefined,
     });
-    const blank = () => initialValues(shownFields(component.children, store.operation)) as Item;
-    // An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
-    const headingOf = (index: number) => {
-        const label = itemLabelOf(items[index], itemLabel);
-        if (label === undefined) return t('forms.fields.repeater.item', { position: index + 1 });
-        return component.itemNumbers ? t('forms.fields.repeater.numbered', { position: index + 1, label }) : label;
-    };
 
-    const item = (index: number) => {
-        const path = `${component.name}.${index}`;
-        const itemStoreOf = (components: Component[]) =>
-            itemStore(store, components, path, items[index], disabled, t, (next) =>
-                onChange(items.map((other, at) => (at === index ? next : other))),
-            );
-        return {
-            path,
-            heading: headingOf(index),
-            store: itemStoreOf(component.children),
-            invalid: Object.keys(store.errors).some((key) => key === path || key.startsWith(`${path}.`)),
-            siblings: remove(items, index),
-        };
-    };
-
-    const actions = (index: number, heading: string, itemStore: FormStore) => (
-        <ItemActions
-            index={index}
-            count={items.length}
-            heading={heading}
-            can={can}
-            edit={edit}
-            clone={() => edit.insert(index + 1, structuredClone(items[index]))}
-            confirm={!!component.requiresDeleteConfirmation}
-            extra={component.extraItemActions}
-            store={itemStore}
-        />
-    );
-
-    const addButton = can.add && (
-        <AddButton
-            id={items.length === 0 ? id : undefined}
-            alignment={component.addActionAlignment}
-            onClick={() => edit.insert(items.length, blank())}
-        >
-            {addActionLabel ?? t('forms.fields.repeater.add', { label })}
-        </AddButton>
-    );
-
-    let body: ReactNode;
-    if (component.table?.length) {
-        body = (
-            <RepeaterTable
-                component={component}
-                keys={keys}
-                instructions={instructions}
-                can={can}
-                onReorder={edit.reorder}
-                labelOf={headingOf}
-                row={(index, handle) => {
-                    const { heading, store: itemStore, siblings } = item(index);
-                    // The handle and the actions sit in a box of the inputs' height, at their top, on their middle.
-                    const y = component.compact ? 'py-1' : 'py-2';
-                    return (
-                        <>
-                            {handle && (
-                                <TableCell className={cn('w-0 pe-0 align-top', y)}>
-                                    <div className={CONTROL_ROW}>{handle}</div>
-                                </TableCell>
-                            )}
-                            {component.children.map((child, column) => (
-                                <TableCell
-                                    key={column}
-                                    className={cn('align-top', component.compact ? 'p-1' : 'px-2 py-2')}
-                                >
-                                    {renderItem(itemStore, `${id}.${index}.`, siblings, [inCell(child)])}
-                                </TableCell>
-                            ))}
-                            <TableCell className={cn('w-0 ps-0 align-top', y)}>
-                                <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>
-                                    {actions(index, heading, itemStore)}
-                                </div>
-                                {store.errors[`${component.name}.${index}`] && (
-                                    <FieldError id={errorId(`${id}.${index}`)}>
-                                        {store.errors[`${component.name}.${index}`]}
-                                    </FieldError>
-                                )}
-                            </TableCell>
-                        </>
-                    );
-                }}
-            />
-        );
-    } else {
-        const grid = component.grid && !component.simple ? gridColumns(component.grid) : undefined;
-        const layout = grid
-            ? choiceLayout(grid)
-            : { className: cn('grid grid-cols-1', component.compact ? 'gap-2' : 'gap-3') };
-        body = (
-            <ItemList
-                keys={keys}
-                instructions={instructions}
-                reorderable={can.reorder}
-                onReorder={edit.reorder}
-                labelOf={headingOf}
-                orientation={grid ? 'grid' : 'vertical'}
-                className={layout.className}
-                style={'style' in layout ? (layout.style as CSSProperties) : undefined}
-            >
-                {(index, key, handle, sortable) => {
-                    const { heading, store: itemStore, invalid, siblings, path } = item(index);
-                    const between = can.add && component.addBetween && !grid && index < items.length - 1 && (
-                        <AddBetween
-                            label={t('forms.fields.repeater.add_between', { label: heading })}
-                            onClick={() => edit.insert(index + 1, blank())}
-                        />
-                    );
-                    const content = renderItem(itemStore, `${id}.${index}.`, siblings);
-                    return (
-                        <ListItem key={key} value={key} sortable={sortable}>
-                            {component.simple ? (
-                                <SimpleItem
-                                    heading={heading}
-                                    handle={handle}
-                                    actions={actions(index, heading, itemStore)}
-                                    error={store.errors[path]}
-                                    errorId={errorId(`${id}.${index}`)}
-                                >
-                                    {content}
-                                </SimpleItem>
-                            ) : (
-                                <RepeaterItem
-                                    heading={heading}
-                                    handle={handle}
-                                    collapsible={!!component.collapsible}
-                                    collapsed={!!component.collapsed && initial.has(key)}
-                                    compact={!!component.compact}
-                                    truncate={!component.withoutItemLabelTruncation}
-                                    invalid={invalid}
-                                    error={store.errors[path]}
-                                    errorId={errorId(`${id}.${index}`)}
-                                    actions={actions(index, heading, itemStore)}
-                                >
-                                    {content}
-                                </RepeaterItem>
-                            )}
-                            {between}
-                        </ListItem>
-                    );
-                }}
+    const grid = component.grid && !component.simple ? gridColumns(component.grid) : undefined;
+    const layout = grid
+        ? choiceLayout(grid)
+        : { className: cn('grid grid-cols-1', component.compact ? 'gap-2' : 'gap-3') };
+    const body = component.table?.length ? (
+        <RepeaterTable component={component} sortable={can.reorder}>
+            <ItemList {...list} render={<TableBody />}>
+                {(index, key, sortable) => <TableItem key={key} {...row(index, key, sortable)} />}
             </ItemList>
-        );
-    }
+        </RepeaterTable>
+    ) : (
+        <ItemList
+            {...list}
+            orientation={grid ? 'grid' : 'vertical'}
+            className={layout.className}
+            style={'style' in layout ? (layout.style as CSSProperties) : undefined}
+        >
+            {(index, key, sortable) => (
+                <CardItem
+                    key={key}
+                    {...row(index, key, sortable)}
+                    collapsed={!!component.collapsed && initial.has(key)}
+                    addsBetween={can.add && !!component.addBetween && !grid && index < count - 1}
+                />
+            )}
+        </ItemList>
+    );
 
     return (
         // A fieldset is at least as wide as its content, and an item's header doesn't wrap: on a phone the items would
@@ -225,32 +109,135 @@ export function RepeaterField(props: Props) {
         <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
-                {items.length > 0 && body}
-                {addButton}
+                {count > 0 && body}
+                {can.add && (
+                    <AddButton
+                        id={count === 0 ? id : undefined}
+                        alignment={component.addActionAlignment}
+                        onClick={() => add(count)}
+                    >
+                        {addActionLabel ?? t('forms.fields.repeater.add', { label })}
+                    </AddButton>
+                )}
             </div>
             {can.reorder && <SortableInstructions id={instructions} />}
-            <FieldHelperText component={component} id={id} value={value} />
+            <FieldHelperText component={component} id={id} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );
 }
 
+type RowProps = Pick<ListFieldProps<'Repeater'>, 'component' | 'context' | 'id'> & {
+    index: number;
+    count: number;
+    can: ListAbilities;
+    edit: ListEdits<FormValues>;
+    add: (index: number) => void;
+    clone: () => void;
+    itemKey: string;
+    // Those of the list's handles, in a list that reorders.
+    instructions?: string;
+};
+
+function useRow({ component, context, id, index, count, can, edit, clone, itemKey, instructions }: RowProps) {
+    const t = useTranslator();
+    const { item, error, invalid } = useItem(context.store, component.name, index);
+    const label = useFormSelector(item, (form) => itemLabelOf(form.values, component));
+    const heading = headingOf(component, index, label, t);
+    return {
+        context: useItemContext(context, item, `${id}.`, `${context.fieldPath ?? ''}${component.name}.`),
+        heading,
+        invalid,
+        error,
+        errorId: errorId(id),
+        handle: instructions !== undefined && (
+            <SortableHandle value={itemKey} label={heading} instructions={instructions} />
+        ),
+        actions: (
+            <>
+                {component.extraItemActions && <ExtraActions actions={component.extraItemActions} item={item} />}
+                <ItemActions
+                    index={index}
+                    count={count}
+                    heading={heading}
+                    can={can}
+                    edit={edit}
+                    clone={clone}
+                    confirm={!!component.requiresDeleteConfirmation}
+                />
+            </>
+        ),
+    };
+}
+
+function CardItem({ collapsed, addsBetween, ...props }: RowProps & { collapsed: boolean; addsBetween: boolean }) {
+    const { component, index, add, itemKey, instructions } = props;
+    const t = useTranslator();
+    const { context, invalid, ...row } = useRow(props);
+    const columns = useMemo(() => gridColumns(component.columns), [component]);
+    const content = context.renderItems(component.children, columns, context);
+    return (
+        <ListItem value={itemKey} sortable={instructions !== undefined}>
+            {component.simple ? (
+                <SimpleItem {...row}>{content}</SimpleItem>
+            ) : (
+                <RepeaterItem
+                    {...row}
+                    collapsible={!!component.collapsible}
+                    collapsed={collapsed}
+                    compact={!!component.compact}
+                    truncate={!component.withoutItemLabelTruncation}
+                    invalid={invalid}
+                >
+                    {content}
+                </RepeaterItem>
+            )}
+            {addsBetween && (
+                <AddBetween
+                    label={t('forms.fields.repeater.add_between', { label: row.heading })}
+                    onClick={() => add(index + 1)}
+                />
+            )}
+        </ListItem>
+    );
+}
+
+// A cell holds one of the item's components, across the whole cell. The handle and the actions sit in a box of the
+// inputs' height, at their top, on their middle.
+function TableItem(props: RowProps) {
+    const { component, itemKey, instructions } = props;
+    const { context, handle, actions, error, errorId } = useRow(props);
+    const columns = useMemo(() => gridColumns({}), []);
+    const cells = useMemo(() => component.children.map((child) => [inCell(child)]), [component]);
+    const y = component.compact ? 'py-1' : 'py-2';
+    return (
+        <ListItem value={itemKey} sortable={instructions !== undefined} render={<TableRow />}>
+            {handle && (
+                <TableCell className={cn('w-0 pe-0 align-top', y)}>
+                    <div className={CONTROL_ROW}>{handle}</div>
+                </TableCell>
+            )}
+            {cells.map((cell, column) => (
+                <TableCell key={column} className={cn('align-top', component.compact ? 'p-1' : 'px-2 py-2')}>
+                    {context.renderItems(cell, columns, context)}
+                </TableCell>
+            ))}
+            <TableCell className={cn('w-0 ps-0 align-top', y)}>
+                <div className={cn(CONTROL_ROW, 'justify-end gap-1')}>{actions}</div>
+                {error && <FieldError id={errorId}>{error}</FieldError>}
+            </TableCell>
+        </ListItem>
+    );
+}
+
 function RepeaterTable({
     component,
-    keys,
-    instructions,
-    can,
-    onReorder,
-    labelOf,
-    row,
+    sortable,
+    children,
 }: {
     component: Repeater;
-    keys: string[];
-    instructions: string;
-    can: ListAbilities;
-    onReorder: (order: string[]) => void;
-    labelOf: (index: number) => string;
-    row: (index: number, handle: ReactNode) => ReactNode;
+    sortable: boolean;
+    children: ReactNode;
 }) {
     const t = useTranslator();
     return (
@@ -258,7 +245,7 @@ function RepeaterTable({
             <Table className={cn('fields-fill', component.compact && 'text-sm')}>
                 <TableHeader>
                     <TableRow>
-                        {can.reorder && (
+                        {sortable && (
                             <TableHead className="w-0 pe-0">
                                 <span className="sr-only">{t('forms.fields.sortable.column')}</span>
                             </TableHead>
@@ -271,20 +258,7 @@ function RepeaterTable({
                         </TableHead>
                     </TableRow>
                 </TableHeader>
-                <ItemList
-                    keys={keys}
-                    instructions={instructions}
-                    reorderable={can.reorder}
-                    onReorder={onReorder}
-                    labelOf={labelOf}
-                    render={<TableBody />}
-                >
-                    {(index, key, handle, sortable) => (
-                        <ListItem key={key} value={key} sortable={sortable} render={<TableRow />}>
-                            {row(index, handle)}
-                        </ListItem>
-                    )}
-                </ItemList>
+                {children}
             </Table>
         </div>
     );
@@ -449,7 +423,13 @@ function SimpleItem({
     );
 }
 
-function itemLabelOf(item: Item, itemLabel: string | null | undefined) {
+function itemLabelOf(item: FormValues, { itemLabel }: Repeater) {
     const value = itemLabel ? item[itemLabel] : undefined;
     return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
+}
+
+// An item without its label yet is "Item 3", which already holds its number, so only a label takes one.
+function headingOf({ itemNumbers }: Repeater, index: number, label: string | undefined, t: Translator) {
+    if (label === undefined) return t('forms.fields.repeater.item', { position: index + 1 });
+    return itemNumbers ? t('forms.fields.repeater.numbered', { position: index + 1, label }) : label;
 }

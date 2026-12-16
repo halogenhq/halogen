@@ -215,6 +215,8 @@ type RichEditorBlockForm struct {
 	Form Form `json:"form"`
 	// Heading is the modal's heading: the block's label.
 	Heading string `json:"heading"`
+	// IconNodes is the drawings of the icons that the form names.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 }
 
 // RichEditorBlockPreview is a custom block's config as the server validated it, and the HTML that the

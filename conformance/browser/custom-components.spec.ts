@@ -36,7 +36,6 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
         ),
         "the notice is the custom element that the plugin's module defines",
     ).toBe(true);
-    // The icon draws once its chunk loads.
     await expect
         .poll(
             () =>

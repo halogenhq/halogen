@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, shared",
-    "description": "The props that every page of the panel shares: the panel, its navigation, the user, the messages of its locale and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `translations` loads once per locale, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
+    "description": "The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.",
     "$defs": {
         "Auth": {
             "additionalProperties": false,
@@ -121,6 +121,10 @@
                         "$ref": "#/$defs/DatabaseNotification"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the page's notifications name."
                 }
             },
             "required": [
@@ -273,6 +277,10 @@
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the group's icon and of its items'."
+                },
                 "items": {
                     "description": "The links in the group, in order.",
                     "items": {
@@ -299,7 +307,7 @@
                     "description": "The icon in place of `icon` while the item is active."
                 },
                 "activePattern": {
-                    "description": "The item is active on the pages whose URL, path and query string, matches this pattern, in\nwhich `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.",
+                    "description": "The item is active on the pages whose path matches this pattern, in which `*` matches any run of\ncharacters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,\nsuch as `/admin/posts?tab=draft`, matches the page's path and query string.",
                     "type": "string"
                 },
                 "children": {
@@ -401,6 +409,10 @@
                     "$ref": "#/$defs/Broadcasting",
                     "description": "How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over\nReverb: the lists then refresh as their records change, and the user's notifications reach\neach panel they have open."
                 },
+                "catalogUrl": {
+                    "description": "The URL of the ES module whose default export is the `Catalog` of the page's `locale`, such as\n`/admin/lang/vi.js?id=3f2a9c41d07be586`: Halogen's `en` messages under the host's translations.\nThe renderer loads it before it renders the page. The URL changes with the messages, and the\nmodule never does.",
+                    "type": "string"
+                },
                 "creatableResources": {
                     "description": "The resources whose records the user may create, in the panel's order, which the command\npalette offers Create for. The browser keeps them from page to page as it keeps the sidebar.",
                     "items": {
@@ -449,6 +461,10 @@
                         "string",
                         "null"
                     ]
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons in `icons`."
                 },
                 "icons": {
                     "additionalProperties": {
@@ -571,6 +587,7 @@
                 "brandName",
                 "loginField",
                 "locale",
+                "catalogUrl",
                 "timezone",
                 "formattingLocale",
                 "sidebar",
@@ -983,6 +1000,10 @@
                     ],
                     "description": "The user's notifications, newest first, once the drawer asks for them: the pages it has\nscrolled through."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the page's own props name, such as a header action's. What loads or is\nkept apart from the page carries its own: `resource`, the sidebar, the user menu, the records, the\nwidgets and the notifications."
+                },
                 "navigationBadges": {
                     "additionalProperties": {
                         "$ref": "./schema.schema.json#/$defs/NavigationBadge"
@@ -1024,13 +1045,6 @@
                         "array",
                         "null"
                     ]
-                },
-                "translations": {
-                    "additionalProperties": {
-                        "type": "string"
-                    },
-                    "description": "The messages of the panel's locale, by key: Halogen's `en` catalog under the host's\ntranslations.",
-                    "type": "object"
                 },
                 "unreadDatabaseNotificationsCount": {
                     "description": "How many of the user's notifications are unread, which every page of a panel that keeps them\ncarries: `null` when the store failed to count them, which the server reported, and which\nhides the bell.",
@@ -1166,6 +1180,10 @@
                     "$ref": "#/$defs/MenuItem",
                     "description": "The link to the tenant's billing, in a panel with a billing provider."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the items' icons."
+                },
                 "items": {
                     "description": "The host's items that the user may see: links, and actions that post to\n`{tenant}/tenant-menu/actions/{name}`.",
                     "items": {
@@ -1218,6 +1236,10 @@
                         "type": "array"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the items' icons."
                 },
                 "position": {
                     "$ref": "#/$defs/UserMenuPosition",

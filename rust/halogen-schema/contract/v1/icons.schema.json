@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, icons",
-    "description": "The icons: lucide's release that the panel draws, a custom icon's name, and the places where the panel shows icons of its own.",
+    "description": "The icons: lucide's release that the panel draws, a custom icon's name, the drawings that a response carries beside the names, and the places where the panel shows icons of its own.",
     "$defs": {
         "Icon": {
             "description": "A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>` with a kebab-case name.",
@@ -104,6 +104,33 @@
                     "description": "The action that deletes a record in the trash for good, of a record and of the selected records."
                 }
             ]
+        },
+        "IconNodes": {
+            "description": "The drawings of lucide icons, by name: each icon's SVG elements in a view box of 24 by 24, as the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package holds them. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon has no drawing here, since the host's asset module draws it.",
+            "type": "object",
+            "propertyNames": {
+                "$ref": "#/$defs/LucideIcon"
+            },
+            "additionalProperties": {
+                "type": "array",
+                "items": {
+                    "type": "array",
+                    "prefixItems": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    ],
+                    "items": false,
+                    "minItems": 2
+                },
+                "tsType": "[tag: string, attributes: Record<string, string>][]"
+            }
         },
         "LucideIcon": {
             "description": "A lucide icon of the release `LucideVersion`, by its kebab-case name: a key of that release's `lucide-static` package's `icon-nodes.json`.",

@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
-import type { Action, Column, ResourceRecord, Resource, TableQuery, TableWidgetData } from '@halogenhq/core';
+import type {
+    Action,
+    Column,
+    RecordActionState,
+    ResourceRecord,
+    Resource,
+    TableQuery,
+    TableWidgetData,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { settle } from '@ui-sdk/core/testing';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TableWidget } from '@/components/widgets/table';
 import { PanelProvider } from '@/lib/panel-context';
 import Index from '@/pages/Resources/Index';
+import { english } from '@/test/catalog';
 import { takeCommits } from '@/test/commits';
 import { PageContext, reload, type SharedPage } from '@/test/page';
 
@@ -129,9 +139,8 @@ const pageWith = (table?: Partial<Resource['table']>) =>
         url: '/admin/posts',
         version: null,
         props: {
-            panel: { path: '/admin', locale: 'en', formattingLocale: 'en', timezone: 'UTC' },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, formattingLocale: 'en', timezone: 'UTC' },
             auth: { user: null },
-            translations,
             resource: resourceWith(table),
             ...recordProps(),
             query,
@@ -312,5 +321,104 @@ describe('an action that reads the selection', () => {
         expect(takeCommits()).toEqual(['bar', 'list', 'row 2']);
         fireEvent.click(button());
         expect(post).toHaveBeenCalledWith('/admin/posts/3/actions/archive', { posts: ['1', '2'] }, expect.anything());
+    });
+});
+
+describe("the rows' popups", () => {
+    const texts = ['One', 'Two', 'Three'];
+    const rows = () => screen.getAllByRole('row').slice(1);
+    const buttons = (row: HTMLElement) => within(row).getAllByRole('button');
+    const descriptionOf = (trigger: HTMLElement) =>
+        document.getElementById(trigger.getAttribute('aria-describedby') ?? '')?.textContent;
+
+    async function renderRows(table: Partial<Resource['table']>, states: Record<string, RecordActionState>[]) {
+        const pageOf = (states: Record<string, RecordActionState>[]) =>
+            reload(pageWith(table), {
+                recordActions: Object.fromEntries(states.map((state, at) => [posts[at].id, state])),
+            });
+        const { rerender } = render(on(pageOf(states)));
+        await act(() => vi.dynamicImportSettled());
+        return (states: Record<string, RecordActionState>[]) => rerender(on(pageOf(states)));
+    }
+
+    // Each row's Status cell has the column's tooltip, and its action the text that its state gives.
+    const withTips = {
+        columns: [column('title', 'Title'), { ...column('status', 'Status'), tooltip: 'Where it stands' }],
+        recordActions: [{ ...archive, icon: 'archive' }],
+    } as unknown as Partial<Resource['table']>;
+
+    it('are one tooltip, which a pointer that crosses the rows moves, mounting nothing in them', async () => {
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { tooltip } })),
+        );
+        const tooltip = screen.getByRole('tooltip', { hidden: true });
+        const mounts = new MutationObserver(() => {});
+        mounts.observe(screen.getByRole('table'), { childList: true, subtree: true });
+        for (const [index, row] of rows().entries()) {
+            for (const [place, text] of ['Where it stands', texts[index]].entries()) {
+                const trigger = buttons(row)[place];
+                fireEvent.pointerEnter(trigger);
+                expect(tooltip.textContent).toBe(text);
+                fireEvent.pointerLeave(trigger);
+            }
+        }
+        expect(mounts.takeRecords()).toEqual([]);
+        expect(screen.getByRole('tooltip', { hidden: true })).toBe(tooltip);
+        // Each trigger keeps its description, whichever the tooltip is on.
+        expect(rows().map((row) => buttons(row).map(descriptionOf))).toEqual(
+            texts.map((text) => ['Where it stands', text]),
+        );
+    });
+
+    it('are one popover for the reasons of the disabled actions, which a tap opens', async () => {
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { disabled: true, tooltip } })),
+        );
+        for (const [index, row] of rows().entries()) {
+            fireEvent.click(buttons(row)[1]);
+            expect(await screen.findByText(texts[index], { selector: '[role=dialog]' })).toBeTruthy();
+            expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        }
+    });
+
+    const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
+    const withMenu = { recordActions: [archive, feature] };
+    const menuOf = (row: HTMLElement) => within(row).getByRole('button', { name: translations['table.actions.open'] });
+    const press = (element: HTMLElement) => act(async () => void fireEvent.click(element));
+
+    it('are one menu, which shows and runs the actions of the row that opens it, and hands it the focus back', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        await renderRows(withMenu, [
+            { feature: {} },
+            { feature: { label: 'Unfeature' } },
+            { archive: {}, feature: {} },
+        ]);
+        for (const [index, label] of ['Feature', 'Unfeature', 'Feature'].entries()) {
+            const trigger = menuOf(rows()[index]);
+            // As a click does, which `fireEvent` leaves out.
+            act(() => trigger.focus());
+            await press(trigger);
+            expect(rows().map((row) => menuOf(row).getAttribute('aria-expanded'))).toEqual(
+                rows().map((_, at) => String(at === index)),
+            );
+            expect(within(screen.getByRole('menu')).getByRole('menuitem').textContent).toBe(label);
+            await press(screen.getByRole('menuitem'));
+            await act(settle);
+            expect(post).toHaveBeenLastCalledWith(
+                `/admin/posts/${posts[index].id}/actions/feature`,
+                {},
+                expect.anything(),
+            );
+            expect(document.activeElement).toBe(trigger);
+        }
+    });
+
+    it('follow a row that a poll changes while its menu is open', async () => {
+        const answer = await renderRows(withMenu, [{ feature: {} }, { feature: {} }]);
+        await press(menuOf(rows()[0]));
+        answer([{ archive: {}, feature: { label: 'Unfeature' } }, { feature: {} }]);
+        expect(screen.getByRole('menuitem').textContent).toBe('Unfeature');
     });
 });

@@ -331,6 +331,10 @@ describe('RecordActions', () => {
             title: 'Forbidden',
             body: 'Only moderators approve.',
         });
+
+        vi.mocked(toast).mockClear();
+        expect(onHttpException!({ status: 401, data: '{}' } as never), 'an ended session').toBeUndefined();
+        expect(toast).not.toHaveBeenCalled();
     });
 
     it('closes the confirmation of an optimistic action as its run starts', async () => {

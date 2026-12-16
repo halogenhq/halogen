@@ -29,11 +29,13 @@ A denied operation can return `403`; a missing or out-of-scope record returns `4
 | Method | Path | Response |
 |---|---|---|
 | GET | `/vendor/halogen-{renderer}/{path}` | Compressed renderer assets |
+| GET | `{panel}/lang/{locale}.js` | The [module of a locale's messages](catalog.md#the-catalogs-module), compressed, or `404` for a locale without any |
+| GET | `/{path}` | A file of the application's public directory that the panel loads: its theme, a stylesheet or an asset module's file, compressed |
 | POST | `{panel}/csp-reports` | CSP report ingestion, when enabled |
 | GET | `{panel}/ready` | `204` when ready, `503` when checks fail |
 | GET | `{panel}/manifest.webmanifest` | Manifest when enabled, otherwise `404` |
 
-Assets, reports and readiness probes don't start a session. The manifest uses the browser stack.
+Assets, messages, reports and readiness probes don't start a session. The manifest uses the browser stack.
 
 ## Login and accounts
 

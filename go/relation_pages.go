@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
@@ -324,11 +325,14 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 	if err := mp.imageURLs(r, &table.Records, table.Can); err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	table.RecordIconNodes = recordIconNodes(listing.CellIcons, table.RecordActions)
 	if readOnly {
 		table.Resource.Table.RecordActions = viewOnly(table.Resource.Table.RecordActions)
 		table.Resource.Table.ToolbarActions = []schema.ActionItem{}
+		table.Resource.IconNodes = icons.Of(table.Resource)
 		return table, nil
 	}
+	table.Resource.IconNodes = icons.Of(table.Resource)
 	versions, err := mp.recordVersions(r, listing.Rows, hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err

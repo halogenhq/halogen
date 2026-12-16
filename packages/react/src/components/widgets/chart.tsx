@@ -120,7 +120,7 @@ function Body({ data, heading }: { data: Chart; heading?: string | null }) {
     );
 }
 
-// Waits for a save in flight, so that the reload never races it for its toast.
+// The reload waits for a save in flight, whose page would replace what loads before it.
 function Filter({ data, name, prop, heading }: Props) {
     const t = useTranslator();
     const filter = data.filter!;

@@ -75,16 +75,19 @@ The server reads the file from the embedded bundle when the panel boots. A bundl
 
 ## Root document
 
-The initial HTML contains Inertia's `#app` and its page data, the import map, stylesheet links, brand variables, the links to the pages' code and the script's CSP nonce. A first-paint shell uses those props until the renderer mounts.
+The initial HTML contains Inertia's `#app` and its page data, the import map, stylesheet links, brand variables, the links to the pages' code and the script's CSP nonce. A first-paint shell uses those props until the renderer mounts, and draws the navigation's icons from [their drawings](icons.md#drawings).
 
-The server reads the links to the pages' code from `manifest.json` and writes each with the request's nonce:
+The server reads the links to the pages' code from `manifest.json` and writes each with the request's nonce, after the link to the page's messages:
 
-| Link | Chunks |
+| Link | What it loads |
 |---|---|
+| `<link rel="modulepreload">`, first | The [module of messages](catalog.md#the-catalogs-module) at `panel.catalogUrl` |
 | `<link rel="modulepreload">`, before the bundle's script | Every chunk that the `app.js` entry imports, then the visited page's own chunk and every chunk it imports |
 | `<link rel="prefetch" as="script">`, after it | What the panel's other pages import beyond those, for the browser to fetch when it is idle |
 
-The panel's other pages are the built-in ones that a visit opens, so a login page prefetches the dashboard, the list and the record pages. The guest pages, the OAuth consent page and the error page are never prefetched. Only static imports count: what a page loads with `import()` waits until the page asks for it. Entries load at their own URLs and are in neither list. The error page preloads the bundle's chunks alone.
+The renderer waits for that module before it draws the page, so it loads beside the code.
+
+The panel's other pages are the built-in ones that a visit opens, so a login page prefetches the dashboard, the list and the record pages. The guest pages, the OAuth consent page and the error page are never prefetched. Only static imports count: what a page loads with `import()` waits until the page asks for it. Entries load at their own URLs and are in neither of the two lists. The error page preloads the bundle's chunks alone.
 
 Both lists grow with the bundle's chunks, so cut the code by the pages that use it rather than by what any two modules share. Import a page's layout in the page's own module and set it as Inertia's persistent `layout`, so that the manifest lists it among the page's imports.
 
@@ -106,9 +109,32 @@ Resolve the complete [page-component inventory](pages.md#page-components). A typ
 
 Load each built-in page as a lazy import of its own source module, which the bundler splits into a chunk and the manifest lists as a dynamic entry. Its key is the pages' source directory, the page component's name without `Halogen/`, and the framework's file extension: the React renderer's `Halogen/Resources/Index` is `src/pages/Resources/Index.tsx`. Each edition's server package names the directory and the extension, and its packaging check fails on a page whose entry or chunk is missing.
 
-Resolving a page receives the page's props, so start the code that they name there without waiting for it: the chunks of the form's controls, the charts and the tables.
+Resolving a page receives the page's props, so start the code that they name there without waiting for it: the chunks of the form's controls, the charts and the tables. Wait for the [page's messages](javascript-core.md#the-pages-messages) beside the page's module, and keep the [icons' drawings](write-a-renderer.md#draw-the-icons) before it renders.
 
 Preserve omission on partial visits. Support once schemas, optional modal props, deferred records, badges and widget data, and live updates. If `table.lazyLoaded` is true, show placeholders inside the table frame until `records`, `can` and `query` arrive. Keep a registered custom page inside the panel layout and honor its title, width and authorized header actions.
+
+## Requests
+
+The server saves the session for a write and for a visit to a whole page, which extends it and takes its toasts and errors. Any other request only reads it: a partial reload, a Precognition request, an upload and a read that answers JSON. Those run side by side, leave the toasts for the next page and let an idle session end on time.
+
+Send `X-Halogen-Save-Session: true` with a partial reload that saves the session too. Core's [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) decides it for every visit.
+
+| Visit | Sends the header |
+|---|---|
+| A write | Yes. The browser repeats the header on the request that follows the redirect, which carries the write's toasts and errors even when the renderer asks for part of that page. |
+| A synchronous visit with `only`, `except` or `reset`, such as a search, a filter or a tab | Yes, as the user starts it |
+| An async reload, such as a poll's, a deferred prop's or a live update's | No |
+| A whole page | No. The server saves the session without it, and a click whose headers differ from its prefetch's fetches the page again. |
+
+| Request | When it goes |
+|---|---|
+| A write visit | Once no other write and no visit to another page is in flight. Inertia interrupts a visit when the next one starts, and a session that the browser's cookie holds has no lock on the server. |
+| A reload of the page's props | Once no write is in flight. A write that starts cancels a poll, a badge's reload or a lazy prop's, which is asked for again afterwards. |
+| JSON, uploads and channel authorizations | At once |
+
+Once the session has ended, a write, a request for JSON and a request that only reads the session get a `401` with an [error body](flash-and-errors.md#request-errors). It holds no Inertia page, so Inertia hands it to the `httpException` event. Every other visit goes to the login page.
+
+Core's [`followSession`](javascript-core.md#an-ended-session) answers the `401`: a page whose form isn't saved stays and leads to the login in another tab, and any other page goes to the login. A visit with an `onHttpException` of its own returns nothing for a `401`, so that core gets it.
 
 ## The registry
 
@@ -135,7 +161,8 @@ An unknown component displays a notice in place. A failed custom page displays a
 | Extensions | Framework components and all six custom-element kinds receive the documented props |
 | Hooks | Every render-hook place, scope and computed-props request is honored |
 | Styling | Core tokens, patterns, fonts and documented CSS hooks remain available |
-| Icons | The contract's Lucide release and custom icon nodes render |
+| Icons | An icon that a response names shows in the first render, from its drawing. A custom icon's nodes render, and so does any other name of the contract's Lucide release. |
+| Words | No render shows a key, the first included, and a visit that switches the locale shows no other language's words |
 | Security | Request nonce and authorized record projections are preserved |
 | Accessibility | Named controls, keyboard operation, focus restoration and WCAG checks hold |
 

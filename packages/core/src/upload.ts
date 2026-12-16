@@ -2,7 +2,8 @@
 // a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
 import type { UploadRequest, UploadTarget, UploadToken } from './contract.gen';
 import { isObject } from './json';
-import { errorMessage, fieldErrors, requestJson } from './writes';
+import { endSession } from './session-ended';
+import { errorMessage, fieldErrors, isUnauthenticated, requestJson } from './writes';
 
 type Upload = {
     // The panel's path, whose `uploads` route takes the file.
@@ -19,8 +20,7 @@ type Upload = {
 };
 
 // Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
-// that the form or the modal submits in the file's place. The upload is a background request, so it starts once no save
-// is in flight, which it would race for the session.
+// that the form or the modal submits in the file's place.
 export async function uploadFile({ panelPath, target, field, file, signal, onProgress }: Upload): Promise<string> {
     const request: UploadRequest = { ...target, field };
     const data = new FormData();
@@ -28,16 +28,16 @@ export async function uploadFile({ panelPath, target, field, file, signal, onPro
         if (typeof value === 'string') data.append(key, value);
     }
     data.append('file', file);
-    const { token } = await requestJson<UploadToken>(
-        {
-            method: 'post',
-            url: `${panelPath}/uploads`,
-            data,
-            signal,
-            onUploadProgress: (event) => onProgress?.(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
-        },
-        { background: true },
-    );
+    const { token } = await requestJson<UploadToken>({
+        method: 'post',
+        url: `${panelPath}/uploads`,
+        data,
+        signal,
+        onUploadProgress: (event) => onProgress?.(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
+    }).catch((failure: unknown) => {
+        if (isUnauthenticated(failure)) endSession();
+        throw failure;
+    });
     return token;
 }
 

@@ -2,13 +2,13 @@
 import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { DataTableLive } from '@/components/table/data-table-live';
+import { english } from '@/test/catalog';
 import { RECORDS_CHANGED } from '@halogenhq/core';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en' }, translations } }),
+    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english } } }),
 }));
 
 beforeEach(() => {

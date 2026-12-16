@@ -1,26 +1,21 @@
 import {
-    copyNotification,
-    derivedValues,
-    followers,
-    itemPatches,
-    resolveForm,
-    runTransform,
-    shownFields,
+    changeField,
+    hasError,
     type Alignment,
-    type Component,
     type FormAction,
+    type FormSnapshot,
     type FormStore,
-    type Translator,
 } from '@halogenhq/core';
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
-import type { Item } from '@/components/fields/repeater';
-import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
+import { useShownActions } from '@/components/fields/form-actions';
+import { SortableItem, SortableList } from '@/components/fields/sortable';
+import type { FormContext, ListComponent } from '@/components/form/form-field';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -32,9 +27,17 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { useFormSelector } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
+
+export type ListFieldProps<Name extends ListComponent['component']> = {
+    component: Extract<ListComponent, { component: Name }>;
+    context: FormContext;
+    id: string;
+    error?: string;
+    disabled: boolean;
+};
 
 // By the list's options, its lock and whether it is full.
 export type ListAbilities = {
@@ -66,7 +69,6 @@ export function listAbilities(
     };
 }
 
-// Each change is written with the items' keys, which follow them.
 export type ListEdits<T> = {
     move: (index: number, to: number) => void;
     // Answers the item's key.
@@ -76,55 +78,86 @@ export type ListEdits<T> = {
     reorder: (order: string[]) => void;
 };
 
-export function listEdits<T>(items: T[], keys: string[], write: (items: T[], keys: string[]) => void): ListEdits<T> {
+// A change reads the items as it is made, since the list draws again only as they come, go or move, and writes them with
+// their keys, which follow them.
+export function listEdits<T extends FormDataConvertible>(
+    store: FormStore,
+    field: ListComponent,
+    keys: string[],
+    setKeys: (keys: string[]) => void,
+): ListEdits<T> {
+    const items = () => itemsOf(store.getSnapshot(), field.name) as T[];
+    const write = (next: T[], nextKeys: string[]) => {
+        store.moveItems(
+            field.name,
+            nextKeys.map((key) => keys.indexOf(key)),
+        );
+        setKeys(nextKeys);
+        changeField(store, field, next);
+    };
     return {
-        move: (index, to) => write(swap(items, index, to), swap(keys, index, to)),
+        move: (index, to) => write(swap(items(), index, to), swap(keys, index, to)),
         insert: (index, item) => {
             const key = newKey();
-            write(insert(items, index, item), insert(keys, index, key));
+            write(insert(items(), index, item), insert(keys, index, key));
             return key;
         },
-        remove: (index) => write(remove(items, index), remove(keys, index)),
-        reorder: (order) => write(inOrder(items, keys, order), order),
+        remove: (index) => write(remove(items(), index), remove(keys, index)),
+        reorder: (order) => write(inOrder(items(), keys, order), order),
     };
+}
+
+export function itemsOf({ values }: FormSnapshot, name: string): unknown[] {
+    const value = values[name];
+    return Array.isArray(value) ? value : [];
+}
+
+// The item at `index` as a form of its own, and what the list shows of it around its fields.
+export function useItem(store: FormStore, list: string, index: number) {
+    const path = `${list}.${index}`;
+    return {
+        item: store.item(list, index),
+        error: useFormSelector(store, (form) => form.errors[path]),
+        invalid: useFormSelector(store, (form) => hasError(form.errors, path)),
+    };
+}
+
+// `idPrefix` starts the ids of the item's controls, such as `members.0.`, and `fieldPath` the paths of its fields.
+export function useItemContext(
+    context: FormContext,
+    item: FormStore,
+    idPrefix: string,
+    fieldPath: string,
+    operation = context.operation,
+): FormContext {
+    return useMemo(
+        () => ({ ...context, store: item, operation, idPrefix, fieldPath, nested: true, fused: false }),
+        [context, item, operation, idPrefix, fieldPath],
+    );
 }
 
 type ItemListProps = {
     keys: string[];
-    // The `SortableInstructions` that the list's handles point to.
-    instructions: string;
     reorderable: boolean;
     onReorder: (order: string[]) => void;
-    // What screen readers call the item.
-    labelOf: (index: number) => string;
     orientation?: 'vertical' | 'grid';
     className?: string;
     style?: CSSProperties;
     // Renders the list as another element, such as a table's body.
     render?: ReactElement;
-    children: (index: number, key: string, handle: ReactNode, sortable: boolean) => ReactNode;
+    children: (index: number, key: string, sortable: boolean) => ReactNode;
 };
 
 // In the order that a move shows.
-export function ItemList({
-    keys,
-    instructions,
-    reorderable,
-    onReorder,
-    labelOf,
-    orientation,
-    children,
-    ...props
-}: ItemListProps) {
+export function ItemList({ keys, reorderable, onReorder, orientation, children, ...props }: ItemListProps) {
     if (!reorderable) {
-        const items = keys.map((key, index) => children(index, key, null, false));
+        const items = keys.map((key, index) => children(index, key, false));
         return renderElement('div', { className: props.className, style: props.style, children: items }, props.render);
     }
     return (
         <SortableList
             keys={keys}
             onReorder={onReorder}
-            labelOf={(key) => labelOf(keys.indexOf(key))}
             orientation={orientation}
             className={props.className}
             style={props.style}
@@ -133,9 +166,7 @@ export function ItemList({
             {(order) =>
                 order.map((key) => {
                     const index = keys.indexOf(key);
-                    if (index < 0) return null;
-                    const handle = <SortableHandle value={key} label={labelOf(index)} instructions={instructions} />;
-                    return children(index, key, handle, true);
+                    return index < 0 ? null : children(index, key, true);
                 })
             }
         </SortableList>
@@ -157,7 +188,6 @@ export function ListItem({ value, sortable, ...props }: { value: string; sortabl
     );
 }
 
-// The `extra` actions run on the item's `store`.
 export function ItemActions({
     index,
     count,
@@ -166,8 +196,6 @@ export function ItemActions({
     edit,
     clone,
     confirm,
-    extra,
-    store,
     before,
 }: {
     index: number;
@@ -178,8 +206,6 @@ export function ItemActions({
     // Nothing when the list takes no copy.
     clone?: () => void;
     confirm: boolean;
-    extra?: FormAction[] | null;
-    store?: FormStore;
     // Such as a block's Edit.
     before?: ReactNode;
 }) {
@@ -187,21 +213,6 @@ export function ItemActions({
     return (
         <>
             {before}
-            {store &&
-                extra?.map((action) => {
-                    const state = store.actionState(action);
-                    return (
-                        state && (
-                            <FormActionTrigger
-                                key={action.name}
-                                action={action}
-                                state={state}
-                                store={store}
-                                place="affix"
-                            />
-                        )
-                    );
-                })}
             {can.buttons && (
                 <>
                     <ItemButton
@@ -228,6 +239,13 @@ export function ItemActions({
             {can.delete && <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index)} />}
         </>
     );
+}
+
+// They run on the item.
+export function ExtraActions({ actions, item }: { actions: FormAction[]; item: FormStore }) {
+    return useShownActions(item, actions).map(({ action, state }) => (
+        <FormActionTrigger key={action.name} action={action} state={state} store={item} place="affix" />
+    ));
 }
 
 function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm: boolean; onDelete: () => void }) {
@@ -350,77 +368,6 @@ export function ItemButton({
     );
 }
 
-// Narrows the list's store to the item at `path`, such as `members.0`. Its fields `write` the item back with the values
-// of the fields that derive theirs from the one written and still follow it, as those whose value is the one they would
-// derive. A wizard, a live field and a list among the children work under the item's path.
-export function itemStore(
-    store: FormStore,
-    children: Component[],
-    path: string,
-    item: Item,
-    disabled: boolean,
-    t: Translator,
-    write: (item: Item) => void,
-): FormStore {
-    const fields = shownFields(children, store.operation);
-    const patches = itemPatches(store.patches, path);
-    const { states, unsettled, values } = resolveForm(fields, item, store.operation, patches);
-    const prefix = `${path}.`;
-    const { updateState, flushState } = store;
-    const errors = Object.fromEntries(
-        Object.entries(store.errors).flatMap(([key, message]) =>
-            key.startsWith(prefix) ? [[key.slice(prefix.length), message]] : [],
-        ),
-    );
-    const validate = store.validate;
-    const setValue = (name: string, value: FormDataConvertible) =>
-        write({
-            ...item,
-            ...derivedValues(fields, followers(fields, item), name, { ...item, [name]: value }),
-            [name]: value,
-        });
-    const isLocked = (name: string) => disabled || !!states.get(name)?.disabled || !!states.get(name)?.hidden;
-    return {
-        ...store,
-        components: children,
-        record: item,
-        fields,
-        values: item,
-        states: disabled ? new Map([...states].map(([name, state]) => [name, { ...state, disabled: true }])) : states,
-        patches,
-        updateState: updateState && ((name, wait) => updateState(prefix + name, wait)),
-        flushState: flushState && ((name) => flushState(prefix + name)),
-        moveItems: (list, from) => store.moveItems(prefix + list, from),
-        submitted: values,
-        errors: { ...Object.fromEntries(unsettled.map((name) => [name, t('forms.unsettled')])), ...errors },
-        setValue,
-        validate:
-            validate &&
-            ((only, onValid) =>
-                validate(
-                    only.map((name) => prefix + name),
-                    onValid,
-                )),
-        actionState: (action) => {
-            const transform = action.transform;
-            if (!transform) return undefined;
-            if (transform.type === 'copy') return {};
-            return store.operation === 'view' ? undefined : { disabled: isLocked(transform.field) };
-        },
-        runAction: (action) => {
-            if (!action.transform) return;
-            runTransform(action.transform, {
-                fields,
-                values: item,
-                isLocked,
-                setValue,
-                copied: (done) => void toast(copyNotification(t, done)),
-            });
-        },
-        runningAction: null,
-    };
-}
-
 let lastKey = 0;
 
 function newKey() {
@@ -451,6 +398,6 @@ function insert<T>(list: T[], index: number, value: T) {
     return [...list.slice(0, index), value, ...list.slice(index)];
 }
 
-export function remove<T>(list: T[], index: number) {
+function remove<T>(list: T[], index: number) {
     return list.filter((_, at) => at !== index);
 }

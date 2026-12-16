@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { http, HttpResponseError } from '@inertiajs/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     BlockInvalid,
     editorUrl,
@@ -10,15 +10,6 @@ import {
     storedBlockPreview,
     withImageSources,
 } from './rich-content';
-import { trackRequests } from './writes';
-
-beforeAll(() => {
-    trackRequests();
-});
-
-function fire(name: 'start' | 'finish', method: string) {
-    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
-}
 
 function client(request: (...args: unknown[]) => Promise<unknown>) {
     vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -29,15 +20,11 @@ afterEach(() => {
 });
 
 describe('searchMentions', () => {
-    it('searches once no save is in flight', async () => {
+    it('searches by what the user typed', async () => {
         const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
         client(request);
-        fire('start', 'patch');
-        const options = searchMentions(editorUrl('/admin/posts', 'content'), 'an');
-        await Promise.resolve();
-        expect(request, 'the save goes first').not.toHaveBeenCalled();
-        fire('finish', 'patch');
-        await expect(options).resolves.toEqual([{ value: '7', label: 'Ann' }]);
+        const options = await searchMentions(editorUrl('/admin/posts', 'content'), 'an');
+        expect(options).toEqual([{ value: '7', label: 'Ann' }]);
         expect(request).toHaveBeenCalledWith(
             expect.objectContaining({
                 method: 'get',

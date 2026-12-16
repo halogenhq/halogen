@@ -7,8 +7,9 @@ use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
 use serde::Serialize;
 
 use super::NotifiableKey;
+use crate::icon_nodes;
 use crate::resource::BoxFuture;
-use crate::schema;
+use crate::schema::{self, IconNodes};
 
 /// The table of the users' notifications, which the host's model implements with
 /// `#[derive(halogen::DatabaseNotificationStore)]`: typed queries, each filtered by the user's key.
@@ -66,8 +67,11 @@ pub trait DatabaseNotificationStore<U>: Send + Sync + 'static {
 /// A page of a user's notifications, which serializes as `{ data }` for an infinite scroll prop
 /// (`inertia::scroll`), whose cursors it carries.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DatabaseNotificationPage {
     data: Vec<schema::DatabaseNotification>,
+    #[serde(skip_serializing_if = "IconNodes::is_empty")]
+    icon_nodes: IconNodes,
     #[serde(skip)]
     scroll: ScrollMetadata,
 }
@@ -77,6 +81,7 @@ impl DatabaseNotificationPage {
     /// them.
     pub fn new(notifications: Vec<schema::DatabaseNotification>, scroll: ScrollMetadata) -> Self {
         Self {
+            icon_nodes: icon_nodes::of(&notifications),
             data: notifications,
             scroll,
         }

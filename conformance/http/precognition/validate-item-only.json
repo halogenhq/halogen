@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Precognition validates one field of one item of a list, as the browser asks about a speaker's name when the moderator leaves it: an empty name answers 422 with its error alone, without those of the other fields and the other speakers, and a filled one 204.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "headers": { "precognition": "true", "precognition-validate-only": "speakers.1.name" },
+                "json": {
+                    "title": "",
+                    "speakers": [
+                        { "name": "Linh", "topic": "Engines", "minutes": 500, "keynote": false },
+                        { "name": "", "topic": "Compilers", "minutes": 45, "keynote": true }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": { "message": "$any", "errors": { "speakers.1.name": ["The name field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups",
+                "headers": { "precognition": "true", "precognition-validate-only": "speakers.0.name" },
+                "json": {
+                    "title": "",
+                    "speakers": [
+                        { "name": "Linh", "topic": "Engines", "minutes": 500, "keynote": false },
+                        { "name": "", "topic": "Compilers", "minutes": 45, "keynote": true }
+                    ]
+                }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        }
+    ]
+}

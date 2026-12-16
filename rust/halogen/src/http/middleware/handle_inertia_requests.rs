@@ -6,11 +6,23 @@ use laravel::view::Html;
 use serde_json::Value;
 
 use crate::database_notifications::store::UserNotifications;
-use crate::http::middleware::{appearance, is_dark, is_held, panel_access, request_user};
+use crate::http::middleware::share_navigation::Viewer;
+use crate::http::middleware::{appearance, is_dark, is_held, request_user};
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
 use crate::plugin::Versioned;
-use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, navigation, render_hook, schema};
+use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, icon_nodes, navigation, render_hook, schema};
+
+// What the root view writes before the app runs: the document's direction, and the words of its shell.
+const SHELL_MESSAGES: [(&str, &str); 7] = [
+    ("direction", "layout.direction"),
+    ("dashboard_title", "pages.dashboard.title"),
+    ("login_title", "auth.login.title"),
+    ("login_email", "auth.login.fields.email"),
+    ("login_password", "auth.login.fields.password"),
+    ("login_remember", "auth.login.fields.remember"),
+    ("login_submit", "auth.login.actions.login"),
+];
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
@@ -25,7 +37,13 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let class = if is_dark() { "h-full dark" } else { "h-full" };
         let url = |file| Html::raw(attribute(&renderer.url(file)));
         let chunks = renderer.chunks(&page.page().component);
-        page.view("halogen::app")
+        // Beside the bundle, since the app renders no page before it has the messages.
+        let preloads: Vec<String> = std::iter::once(self.0.catalog_url()).chain(chunks.preloads).collect();
+        SHELL_MESSAGES
+            .into_iter()
+            .fold(page.view("halogen::app"), |view, (name, key)| {
+                view.with_html(name, Html::raw(attribute(&self.0.trans(key, &[]))))
+            })
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
             .with_html("stylesheet", self.stylesheets(&renderer))
@@ -36,7 +54,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 crate::plugin::head(&self.versioned_modules(), &renderer),
             )
             .with_html("shell", Html::raw(shell(&page.page().component)))
-            .with_html("preloads", links(r#"rel="modulepreload""#, &chunks.preloads))
+            .with_html("preloads", links(r#"rel="modulepreload""#, &preloads))
             .with_html("prefetches", links(r#"rel="prefetch" as="script""#, &chunks.prefetches))
             .with_html("script", url("app.js"))
             .render()
@@ -55,20 +73,9 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         // that the host works out, none of which a migration may fail.
         let held = is_held(request);
         let user = request_user::<U>(request).await?;
-        // The user's data goes only to a user the panel lets in: the verification prompt and a denied
-        // user's error page share these props too, and a partial reload of either may ask for any of them.
-        let member = match &user {
-            Some(user) if self.may_use_panel(user).await? => Some(user.clone()),
-            _ => None,
-        };
+        let viewer = Viewer::of(&self.0, request).await?;
+        let member = viewer.as_ref().and_then(Viewer::member).cloned();
         let attributes = user.as_ref().map(serde_json::to_value).transpose()?;
-        let locale = i18n::locale();
-        // The browser keeps the catalog until the locale or a message changes.
-        let catalog_key = format!(
-            "halogen.translations.{locale}.{}",
-            self.0.localization.translator.version()
-        );
-        let (translator, catalog_locale) = (Arc::clone(&self.0.localization.translator), locale.clone());
         // The tenant that the route names, which `IdentifyTenant` identifies after this runs: the lazy
         // props below read the identified one.
         let route = request.current_route();
@@ -96,7 +103,8 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             brand_logo_height: self.0.branding.logo_height.as_deref().map(Into::into),
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
-            locale: locale.clone(),
+            locale: i18n::locale(),
+            catalog_url: self.0.catalog_url(),
             locales: self
                 .0
                 .localization
@@ -127,6 +135,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             unsaved_changes_alerts: self.0.layout.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
             icons: self.0.branding.icons.clone(),
+            icon_nodes: icon_nodes::of_icons(self.0.branding.icons.values().copied()),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
             render_hooks: render_hook::visible(&self.0.assets.render_hooks, &self.0.resource_slugs, member.as_ref())
                 .await?,
@@ -169,17 +178,16 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             without_revealable_passwords: !self.0.auth.revealable_passwords,
             tenant: None,
         };
-        // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
-        // prop's request would race for the save's flashed toast.
+        // The sidebar asks for the badges once it shows. A deferred prop would load them for a page without a sidebar
+        // too, and run a failed page's handler again to load them for its error page.
         let badges = match member.clone().filter(|_| has_badges) {
             Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,
         };
         let mut panel = panel.into_props()?;
-        if let (Some(user), Some(attributes)) = (&member, &attributes) {
-            panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
-        } else if user.is_none() && self.0.auth.guest_access && !held {
-            panel = self.with_guest_navigation(panel, &locale);
+        // A full visit gets these from `ShareNavigation`, once the request's tenant is known.
+        if let Some(viewer) = &viewer {
+            panel.extend(navigation::props(&self.0.erased(), viewer.member()));
         }
         if self.0.home_url.is_some() && !held {
             // The home follows the tenant, which `IdentifyTenant` identifies after this runs.
@@ -254,7 +262,6 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let notifications = self.0.notifications.database.clone().zip(member);
         let mut props = props! {
             panel => panel,
-            translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
             auth => schema::props::Auth { user: panel_user, impersonation },
         };
         if let Some(badges) = badges {
@@ -295,28 +302,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         self.0.loaded_modules().map(AssetModule::versioned).collect()
     }
 
-    async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
-        if self
-            .0
-            .auth
-            .verification
-            .is_some_and(|verification| !(verification.is_verified)(user))
-        {
-            return Ok(false);
-        }
-        Ok(panel_access(&self.0, user).await?.allowed())
-    }
-
-    fn with_guest_navigation(&self, panel: Props, locale: &str) -> Props {
-        let key = navigation::key(&self.0, &Value::Null, None, locale);
-        let shell = self.0.clone();
-        panel.with(
-            "navigation",
-            inertia::lazy(async move || navigation::navigation::<U>(&shell, None).await)
-                .once_as(format!("halogen.navigation.{key}")),
-        )
-    }
-
     fn with_tenant(&self, panel: Props, member: Option<U>) -> Props {
         let (shell, tenant_shell) = (self.0.clone(), self.0.clone());
         panel.with("path", inertia::lazy(async move || shell.base_path())).with(
@@ -325,31 +310,6 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
                 Some(user) => navigation::tenant(&tenant_shell, user).await,
                 None => Ok(None),
             }),
-        )
-    }
-
-    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, tenant: Option<&str>, locale: &str) -> Props {
-        let key = navigation::key(&self.0, attributes, tenant, locale);
-        let (shell, member) = (self.0.clone(), user.clone());
-        let panel = panel.with(
-            "navigation",
-            inertia::lazy(async move || navigation::navigation(&shell, Some(&member)).await)
-                .once_as(format!("halogen.navigation.{key}")),
-        );
-        let (shell, member) = (self.0.clone(), user.clone());
-        let panel = panel.with(
-            "creatableResources",
-            inertia::lazy(async move || navigation::creatable_resources(&shell, &member).await)
-                .once_as(format!("halogen.creatableResources.{key}")),
-        );
-        if self.0.navigation.shell.without_user_menu {
-            return panel;
-        }
-        let (shell, member) = (self.0.clone(), user.clone());
-        panel.with(
-            "userMenu",
-            inertia::lazy(async move || navigation::user_menu(&shell, &member).await)
-                .once_as(format!("halogen.userMenu.{key}")),
         )
     }
 }

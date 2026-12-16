@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::form::fields::rich_editor::Content;
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::schema::{RichEditorBlockForm, RichEditorBlockPreview, SelectOption};
 use crate::tenancy::Segments;
@@ -56,9 +57,11 @@ pub(crate) async fn block_form<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Json<RichEditorBlockForm>> {
     let content = editor(&panel, &user, &slug, &field).await?;
     let block = content.block(&block).ok_or_else(|| laravel::abort(404))?;
+    let form = block.form().await?;
     Ok(Json(RichEditorBlockForm {
         heading: block.label(),
-        form: block.form().await?,
+        icon_nodes: icon_nodes::of(&form),
+        form,
     }))
 }
 

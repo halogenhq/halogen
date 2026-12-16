@@ -45,15 +45,18 @@ func TestAStaffMembersLanguageWordsTheToasts(t *testing.T) {
 		AssertFlash("toasts.0.title", "Category created")
 }
 
-func TestAPageSharesItsLocaleAndCatalog(t *testing.T) {
+func TestAPageNamesItsLocaleAndTheModuleOfItsMessages(t *testing.T) {
 	client := tests.New(t)
 
 	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK().
 		AssertProp("panel.locale", "vi").
 		AssertProp("panel.formattingLocale", "vi")
-	translations := page.Prop[map[string]string]("translations")
-	if translations["resources.created"] != "Đã tạo." {
-		t.Errorf("the editor's catalog words resources.created %q", translations["resources.created"])
+	// Anyone loads it, and the browser keeps it until a message changes its
+	// hash.
+	module := client.Get(page.Prop[string]("panel.catalogUrl")).AssertOK().
+		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")
+	if want := `"resources.created":"Đã tạo."`; !strings.Contains(module.Body, want) {
+		t.Errorf("the editor's messages don't hold %s:\n%s", want, module.Body)
 	}
 
 	tests.As(t, client, models.RoleAdmin).

@@ -176,7 +176,6 @@ function ancestors(options: SelectOption[], value: string | null): string[] {
     return above;
 }
 
-// Loads them once, after a save in flight (see `afterWrites`).
 function useTreeOptions(url: string, params: Record<string, string>) {
     const { data, error, loading } = useJson<unknown>(url, { params });
     const items = Array.isArray(data) ? (data as SelectOption[]) : [];

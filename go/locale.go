@@ -2,9 +2,12 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -14,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -33,19 +37,13 @@ type languages[U any] struct {
 	translator  *i18n.Translator
 	panelLocale string
 	zone        *time.Location
-	catalogs    map[string]catalog
+	modules     map[string]assets.Generated
 	offered     []string
 }
 
 type translation struct {
 	locale  string
 	catalog []byte
-}
-
-// key is what the browser keeps the messages under until one changes.
-type catalog struct {
-	messages map[string]string
-	key      string
 }
 
 // Locale shows the panel in locale, a BCP 47 tag such as vi or pt-BR. It is
@@ -230,14 +228,16 @@ func (l *languages[U]) boot() []error {
 	for _, catalog := range l.applicationCatalogs {
 		problems = append(problems, catalog.Problems(translator.Locales())...)
 	}
-	catalogs := map[string]catalog{}
+	modules := map[string]assets.Generated{}
 	for _, locale := range translator.Locales() {
-		catalogs[locale] = catalog{
-			messages: translator.Catalog(locale),
-			key:      "halogen.translations." + locale + "." + translator.Version(locale),
+		messages, err := json.Marshal(translator.Catalog(locale), json.Deterministic(true))
+		if err != nil {
+			problems = append(problems, err)
+			continue
 		}
+		modules[locale] = assets.Generate(locale+".js", fmt.Appendf(nil, "export default %s;\n", messages))
 	}
-	l.translator, l.panelLocale, l.zone, l.catalogs, l.offered = translator, panelLocale, zone, catalogs, offered
+	l.translator, l.panelLocale, l.zone, l.modules, l.offered = translator, panelLocale, zone, modules, offered
 
 	return problems
 }
@@ -356,12 +356,21 @@ func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 	return route.Put("/locale", p.updateLocale)
 }
 
-func (l *languages[U]) catalog(ctx context.Context) catalog {
-	if found, ok := l.catalogs[i18n.Locale(ctx)]; ok {
-		return found
+// The panel's path holds no tenant, so every tenant's pages, and those on a tenant's own domain, load the same module.
+func (p *Panel[U]) catalogURL(ctx context.Context) string {
+	locale := i18n.Locale(ctx)
+
+	return p.path + "/lang/" + locale + ".js?id=" + p.languages.modules[locale].Hash()
+}
+
+func (p *Panel[U]) showCatalog(r *web.Request) *web.Response {
+	locale, ok := strings.CutSuffix(r.PathValue("file"), ".js")
+	module, known := p.languages.modules[locale]
+	if !ok || !known {
+		return web.Abort(http.StatusNotFound)
 	}
 
-	return l.catalogs[i18n.English]
+	return module.Serve(r)
 }
 
 func (p *Panel[U]) trans(ctx context.Context, key string, replace map[string]string) string {

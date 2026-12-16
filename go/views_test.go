@@ -37,23 +37,29 @@ func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
 	}
 }
 
-// linked returns the files of the fixture's bundle that body links with the
-// attributes kind, in order.
+// linked returns what body links with the attributes kind, in order: a file of
+// the fixture's bundle by its path there, and any other by its URL.
 func linked(body, kind string) []string {
 	var files []string
 	for _, tag := range strings.Split(body, `<link `+kind+` href="`)[1:] {
 		href, _, _ := strings.Cut(tag, `"`)
-		_, file, _ := strings.Cut(href, "/vendor/halogen-fixture/")
-		files = append(files, file)
+		if _, file, ok := strings.Cut(href, "/vendor/halogen-fixture/"); ok {
+			href = file
+		}
+		files = append(files, href)
 	}
 
 	return files
 }
 
-func TestTheFirstPagePreloadsTheChunksOfTheEntryAndOfItsPage(t *testing.T) {
+func TestTheFirstPagePreloadsItsMessagesThenTheChunksOfTheEntryAndOfItsPage(t *testing.T) {
 	body := guestClient(t).Get("/admin/login").AssertOK().Body
+	got := linked(body, `rel="modulepreload"`)
+	if len(got) == 0 || !strings.HasPrefix(got[0], "/admin/lang/en.js?id=") {
+		t.Fatalf("the login page preloads %v, and not its messages first", got)
+	}
 	want := []string{"assets/shell.js", "assets/Auth-Login.js", "assets/form.js"}
-	if got := linked(body, `rel="modulepreload"`); !slices.Equal(got, want) {
+	if got := got[1:]; !slices.Equal(got, want) {
 		t.Errorf("the login page preloads %v, not %v with no ?id=", got, want)
 	}
 }

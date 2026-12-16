@@ -1,5 +1,5 @@
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
-import { type ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,6 +14,7 @@ const DataTableTabs = lazyExport(() => import('@/components/table/data-table-tab
 const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
 
 type Props = {
+    ref: Ref<HTMLDivElement>;
     resource: Resource;
     embedded: boolean;
     savedViews: SavedViews | null | undefined;
@@ -32,6 +33,7 @@ type Props = {
 
 // A list's region: its heading, its tabs and its filters' sidebar around it.
 export function ListFrame({
+    ref,
     resource,
     embedded,
     savedViews,
@@ -63,7 +65,7 @@ export function ListFrame({
         </div>
     );
     return (
-        <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
+        <div ref={ref} data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
             {savedViews && (
                 <Suspense>
                     <SavedViewLayout views={savedViews} url={url} onLayout={onLayout} />

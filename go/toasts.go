@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,6 +29,9 @@ func collectToasts(r *web.Request, next web.Next) *web.Response {
 	response := next(r)
 	if len(collected.list) > 0 {
 		inertia.Flash(r, "toasts", collected.list)
+		if nodes := icons.Of(collected.list); nodes != nil {
+			inertia.Flash(r, "iconNodes", nodes)
+		}
 	}
 
 	return response

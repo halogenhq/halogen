@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -71,6 +72,7 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 		SubNavigation:       frame.items,
 		SubNavigationBadges: frame.badges,
 		Resource:            resource,
+		IconNodes:           icons.Prop(tab, frame.items),
 	}
 	return pages.Render(page, inertia.Props{managerPrefix + tab.Name: inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {
 		return mp.table(namespaced(r, tab.Name), recordEdit)

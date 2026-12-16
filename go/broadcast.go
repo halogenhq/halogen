@@ -407,7 +407,7 @@ func liveChannelProblem(channel string, hasTenants bool) string {
 
 func (p *Panel[U]) broadcastingRoutes(route *routing.Router) {
 	if p.broadcasting.enabled {
-		route.Post("/broadcasting/auth", p.channels().Authorize)
+		reading(route).Post("/broadcasting/auth", p.channels().Authorize)
 	}
 }
 

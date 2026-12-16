@@ -7,7 +7,7 @@ import {
     StatusBadge,
     toast,
     useFormattingLocale,
-    useIsRequesting,
+    useIsWriting,
     useTimeZone,
 } from '@halogenhq/react';
 import { HttpResponseError } from '@inertiajs/core';
@@ -70,10 +70,7 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
     );
 }
 
-/**
- * The month before or after the one shown, as a link that reloads only the month, with its query's `month`. The link
- * is named by the month it shows, without its arrow.
- */
+// A link that reloads only the month, with its query's `month`, named by the month it shows, without its arrow.
 function MonthLink({ month, rel, locale }: { month: string; rel: 'prev' | 'next'; locale: string }) {
     const short = monthName(month, locale, 'short');
     return (
@@ -97,24 +94,22 @@ function MonthLink({ month, rel, locale }: { month: string; rel: 'prev' | 'next'
     );
 }
 
-/** How a meetup moves: the meetup being dragged, and the drop that moves it, or none for a user who can't move one. */
+// None for a user who can't move a meetup.
 type Move = { dragged: number | null; drag: (meetup: number | null) => void; drop: (day: string) => void } | null;
 
-/**
- * The move of a dragged meetup to the day it is dropped on: a request to `url` through Inertia's client, which the
- * panel's other requests wait for, then the server's message in a toast and the month reloaded. A meetup drags only
- * while no request is in flight, so that the move never races a save for the session.
- */
+// The move of a dragged meetup to the day it is dropped on: a request to `url` through Inertia's client, then the
+// server's message in a toast and the month reloaded. A meetup drags only while the panel writes nothing, so that the
+// move never overlaps a save.
 function useMove(url: string | null): Move {
     const [dragged, drag] = useState<number | null>(null);
-    const requesting = useIsRequesting();
+    const writing = useIsWriting();
     const http = useHttp<MoveMeetupInput, MovedMeetup>({ meetup: 0, day: '' });
     if (!url) return null;
     return {
-        dragged: requesting ? null : dragged,
+        dragged: writing ? null : dragged,
         drag,
         drop: (day) => {
-            if (dragged === null || requesting) return;
+            if (dragged === null || writing) return;
             const meetup = dragged;
             drag(null);
             http.transform(() => ({ meetup, day }));
@@ -129,7 +124,7 @@ function useMove(url: string | null): Move {
     };
 }
 
-/** Why a move failed: the server's message, such as its policy's, or else that the meetup stays where it was. */
+// The server's message, such as its policy's, or else that the meetup stays where it was.
 function refusal(error: unknown): string {
     if (error instanceof HttpResponseError) {
         try {
@@ -214,7 +209,7 @@ function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
     );
 }
 
-/** An event: what it is, when, and its title, which links to the record when the user may open it. */
+// The title links to the record when the user may open it.
 function Event({ event }: { event: CalendarEvent }) {
     const time = formatDate(event.at, { format: 'time', locale: useFormattingLocale(), timeZone: useTimeZone() });
     const content = (
@@ -243,12 +238,10 @@ function Event({ event }: { event: CalendarEvent }) {
     );
 }
 
-/** A weekday's short name in the panel's `locale`, from a day of the grid. */
 function weekday(date: string, locale: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' });
 }
 
-/** A day of the list, as its weekday, its day and its month in the panel's `locale`. */
 function longDay(date: string, locale: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
         weekday: 'long',
@@ -258,7 +251,7 @@ function longDay(date: string, locale: string): string {
     });
 }
 
-/** The month, as `2026-12`, by name in the panel's `locale`, in full or short. */
+// `month` is such as `2026-12`.
 function monthName(month: string, locale: string, style: 'long' | 'short' = 'long'): string {
     return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, {
         month: style,

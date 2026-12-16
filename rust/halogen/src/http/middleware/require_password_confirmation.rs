@@ -1,6 +1,7 @@
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
+use super::{is_session_read_only, whole_page};
 use crate::auth::confirmation;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -16,8 +17,15 @@ impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> 
         confirmation::note_recent(recent);
         let visit = request.header("x-inertia").is_some() || !request.expects_json();
         let referer = request.header("referer").map(str::to_owned);
+        let (reads, page) = (is_session_read_only(&request), whole_page(&request));
         let response = next.run(request).await;
         if recent || !visit || response.status() != StatusCode::LOCKED {
+            return Ok(response);
+        }
+        if let Some(page) = page {
+            return Ok(laravel::inertia::location(page)?.into_response());
+        }
+        if reads {
             return Ok(response);
         }
         session.put("url.intended", confirmation::return_to(&self.0, referer.as_deref()));

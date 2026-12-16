@@ -1,7 +1,7 @@
 use laravel::http::StatusCode;
 use laravel::http::header;
 use laravel::prelude::*;
-use laravel::rate_limit::Limit;
+use laravel::rate_limit::{self, Limit};
 use laravel::routing::Router;
 use serde_json::Value;
 
@@ -210,7 +210,7 @@ async fn post<U: PanelUser>(
     if !context.can_post {
         return Err(laravel::abort(403));
     }
-    throttle(panel, user, context).await?;
+    throttle(user, context).await?;
     let discussions = discussions(panel)?;
     let reference = context.as_ref(&panel.path);
     let parent = match input.parent_id.as_deref() {
@@ -274,7 +274,7 @@ async fn edit<U: PanelUser>(
     let discussions = discussions(panel)?;
     let author = mentions::key_of(user)?;
     let stored = writable(panel, context, id, &author).await?;
-    throttle(panel, user, context).await?;
+    throttle(user, context).await?;
     let mentioned = mentions::readers(panel, user, context, &input.mentions).await?;
     let notified = mentioned
         .iter()
@@ -433,13 +433,14 @@ fn excerpt(body: &str) -> String {
     }
 }
 
-async fn throttle<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context) -> laravel::Result<()> {
+async fn throttle<U: PanelUser>(user: &U, context: &Context) -> laravel::Result<()> {
     let key = format!(
         "halogen.discussion:{}:{}",
         mentions::key_of(user)?,
         context.context_type
     );
-    crate::http::throttle(panel, &key, LIMIT).await
+    rate_limit::attempt(&key, LIMIT).await??;
+    Ok(())
 }
 
 fn discussions<U>(panel: &AnyPanel<U>) -> laravel::Result<&crate::discussions::Discussions<U>> {

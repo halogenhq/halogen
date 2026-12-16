@@ -60,11 +60,11 @@ Overflowing header actions move into **More**, with destructive actions last. Be
 
 ## Understand the first paint
 
-The panel's root view draws the navigation this user may see, the top bar and placeholders for content. The initial theme and sidebar state come from cookies. Account pages start with a card.
+The panel's root view draws the navigation this user may see with its icons, the top bar and placeholders for content. A [custom icon](icons.md#custom-shapes) has a placeholder until your asset module loads. The initial theme and sidebar state come from cookies. Account pages start with a card.
 
-The root view also links the code of the panel's pages, which it reads from the Vite manifest that the renderer's package embeds. Each link carries the response's CSP nonce:
+The root view also links the [messages of the page's locale](../../shared/catalog.md#the-catalogs-module) and the code of the panel's pages, which it reads from the Vite manifest that the renderer's package embeds. Each link carries the response's CSP nonce:
 
-- `modulepreload` links, before the bundle's script, hold what the script imports and the requested page with its layout, which the browser fetches beside the script. An error page has only the script's imports.
+- `modulepreload` links, before the bundle's script, hold the messages, what the script imports and the requested page with its layout, which the browser fetches beside the script. An error page has only the messages and the script's imports.
 - `prefetch` links, after it, hold what the panel's other pages add, which the browser fetches when it's idle. The first visit from the login page to the dashboard, or from a list to a record, finds its code in the browser's cache.
 
 ## Visits between pages

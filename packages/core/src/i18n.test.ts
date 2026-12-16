@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import translations from '../lang/en.json';
-import { localeName, translator } from './i18n';
-import type { Panel } from './contract.gen';
-
-const panel = (locale: string) => ({ locale }) as Panel;
+import { wordsOf } from '../test/words';
+import { directionOf, localeName, translator } from './i18n';
 
 describe('localeName', () => {
     it('names each language in its own words', () => {
@@ -13,8 +11,16 @@ describe('localeName', () => {
     });
 });
 
+describe('directionOf', () => {
+    it('is right to left when the catalog says so alone', () => {
+        expect(directionOf(wordsOf({ 'layout.direction': 'rtl' }, 'ar'))).toBe('rtl');
+        expect(directionOf(wordsOf(translations))).toBe('ltr');
+        expect(directionOf(translator({}))).toBe('ltr');
+    });
+});
+
 describe('translator', () => {
-    const t = translator({ panel: panel('en'), translations });
+    const t = wordsOf(translations);
 
     it('replaces placeholders in one pass, leaving unknown ones', () => {
         expect(t('table.pagination.page', { page: 2, pages: 10 })).toBe('Page 2 of 10');
@@ -29,10 +35,7 @@ describe('translator', () => {
     });
 
     it("falls back to the plural's other form, and to the key", () => {
-        const vi = translator({
-            panel: panel('vi'),
-            translations: { 'table.pagination.results.other': 'Hiển thị :count kết quả' },
-        });
+        const vi = wordsOf({ 'table.pagination.results.other': 'Hiển thị :count kết quả' }, 'vi');
         expect(vi('table.pagination.results', { count: 1 })).toBe('Hiển thị 1 kết quả');
         expect(vi('resources.created')).toBe('resources.created');
         expect(translator({})('actions.save')).toBe('actions.save');

@@ -5,9 +5,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { english } from '@/test/catalog';
 
 const layout = vi.hoisted(() => ({
     position: undefined as SubNavigationPosition | undefined,
@@ -19,9 +19,8 @@ vi.mock('@inertiajs/react', async (original) => ({
     usePage: () => ({
         url: '/admin/posts/4/tags',
         props: {
-            panel: { locale: 'en', subNavigationPosition: layout.position },
+            panel: { locale: 'en', catalogUrl: english, subNavigationPosition: layout.position },
             subNavigationBadges: layout.badges,
-            translations,
         },
     }),
 }));

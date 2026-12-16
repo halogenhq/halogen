@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import translations from '../lang/en.json';
-import { translator } from './i18n';
-import type { Panel } from './contract.gen';
+import { wordsOf } from '../test/words';
 import { defaultLevels, levelParam, MAX_SORT_LEVELS, sortChoices, sortLevels, sortParam } from './table-sort';
 
-const t = translator({ panel: { locale: 'en' } as Panel, translations });
+const t = wordsOf(translations);
 
 describe('table sort', () => {
     it('writes each level in turn, a descending one after a dash', () => {

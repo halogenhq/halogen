@@ -84,19 +84,19 @@ describe('connectRealtime', () => {
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
     });
 
-    it('waits for a save to land before authorizing a channel', async () => {
-        const request = vi.fn().mockResolvedValue({ data: '{}' });
+    it("authorizes a page's channels side by side, beside a save in flight", async () => {
+        const answers: ((response: { data: string }) => void)[] = [];
+        const request = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
         visit('start', 'post');
-        const authorized = new Promise((resolve) =>
-            settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, resolve),
+        const authorized = ['private-posts', 'private-comments'].map(
+            (channelName) => new Promise((resolve) => settings.authorize?.({ socketId: '1.2', channelName }, resolve)),
         );
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(request).not.toHaveBeenCalled();
+        expect(request).toHaveBeenCalledTimes(2);
+        answers.forEach((answer) => answer({ data: '{}' }));
+        await expect(Promise.all(authorized)).resolves.toEqual([null, null]);
         visit('finish', 'post');
-        await expect(authorized).resolves.toBeNull();
-        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it.each([

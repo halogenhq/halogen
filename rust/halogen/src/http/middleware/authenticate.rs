@@ -2,6 +2,7 @@ use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
+use super::{detour, is_session_read_only, unauthenticated};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::memo;
 use crate::panel::AnyPanel;
@@ -39,11 +40,8 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
             if self.0.auth.login.is_none() || request.expects_json() {
                 return laravel::auth::Authenticate.handle(request, next).await;
             }
-            // A prefetch, such as of a hovered row, isn't a page the guest asked to return to.
-            if *request.method() == Method::GET && !request.prefetch() {
-                request.session()?.put("url.intended", request.full_url());
-            }
-            return self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND);
+            let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
+            return detour(&request, login);
         };
         let denied = |method: &Method, path: &str| -> laravel::Result<AuthorizationDenied> {
             Ok(AuthorizationDenied {
@@ -94,6 +92,11 @@ pub(crate) fn deny_guest<U: PanelUser>(
     if panel.auth.login.is_none() || !visit || denial.status() != StatusCode::FORBIDDEN {
         return Err(denial);
     }
-    request.session()?.put("url.intended", request.full_url());
-    panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
+    if is_session_read_only(request) {
+        return Ok(unauthenticated(request));
+    }
+    detour(
+        request,
+        panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)?,
+    )
 }

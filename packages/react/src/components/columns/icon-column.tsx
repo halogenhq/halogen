@@ -5,7 +5,7 @@ import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tip } from '@/components/patterns/tip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -35,12 +35,14 @@ export function IconColumnCell({ column, value, record, linked }: ColumnCellProp
     const icon = <IconValue format={column} value={value} own={own} />;
     if (!own?.tooltip) return icon;
     return (
-        <Tooltip>
-            <TooltipTrigger className="inline-flex cursor-default" render={linked ? <span /> : undefined}>
-                {icon}
-            </TooltipTrigger>
-            <TooltipContent>{own.tooltip}</TooltipContent>
-        </Tooltip>
+        <Tip
+            type="label"
+            text={own.tooltip}
+            className="inline-flex cursor-default"
+            render={linked ? <span /> : undefined}
+        >
+            {icon}
+        </Tip>
     );
 }
 
@@ -110,13 +112,15 @@ function labelled(icon: (hidden: boolean) => ReactNode, named: string | undefine
     if (named === undefined) return icon(false);
     if (iconOnly) {
         return (
-            <Tooltip>
-                {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focus shows the tooltip */}
-                <TooltipTrigger render={<span tabIndex={0} />} className="inline-flex cursor-default rounded-sm">
-                    {icon(false)}
-                </TooltipTrigger>
-                <TooltipContent>{named}</TooltipContent>
-            </Tooltip>
+            <Tip
+                type="label"
+                text={named}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focus shows the tooltip
+                render={<span tabIndex={0} />}
+                className="inline-flex cursor-default rounded-sm"
+            >
+                {icon(false)}
+            </Tip>
         );
     }
     return (

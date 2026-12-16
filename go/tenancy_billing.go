@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 )
@@ -141,7 +142,10 @@ func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Midd
 		}
 		current, _ := tenantOf(r)
 		message := p.trans(r, "tenancy.billing.unsubscribed", map[string]string{"tenant": current.Name})
-		if r.ExpectsJSON() {
+		if page := panelsession.WholePage(r); page != nil {
+			return page
+		}
+		if r.ExpectsJSON() || panelsession.IsReadOnly(r) {
 			return web.Fail(web.Errorf(http.StatusPaymentRequired, "%s", message))
 		}
 		if err := NewNotification(message).Status(schema.StatusWarning).Send(r); err != nil {

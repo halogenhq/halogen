@@ -15,6 +15,7 @@ export const RECORD_PROPS = [
     'recordActions',
     'bulkActions',
     'recordVersions',
+    'recordIconNodes',
     'filterIndicators',
     'searchCapped',
     'pageSummaries',
@@ -32,6 +33,7 @@ export const ROW_PROPS = [
     'recordActions',
     'bulkActions',
     'recordVersions',
+    'recordIconNodes',
     'tabCounts',
 ];
 

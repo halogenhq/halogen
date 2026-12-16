@@ -71,8 +71,10 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     );
     await admin.context().close();
 
-    // The catalog is a once prop keyed by its locale, so a visit in another locale fetches that locale's.
+    // Each locale's messages are a module of their own, which the visit loads before its page shows.
+    const english = page.waitForResponse((response) => new URL(response.url()).pathname === '/admin/lang/en.js');
     await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
+    expect((await english).ok(), "the visit loads English's messages").toBe(true);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Search' }).waitFor();

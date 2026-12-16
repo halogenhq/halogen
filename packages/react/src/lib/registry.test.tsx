@@ -8,6 +8,7 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 import { loadHostComponent } from '@/lib/registry';
 
 afterEach(() => {
@@ -51,7 +52,7 @@ function renderForm(schema: Component[], record?: ResourceRecord) {
         return <FormRenderer store={store} resourceUrl="/admin/meetups" />;
     }
     render(<Form />);
-    return latest as { current: FormStore };
+    return opened(latest.current!);
 }
 
 describe('the host registry', () => {

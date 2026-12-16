@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::de::{self, Deserializer};
@@ -23,6 +24,14 @@ pub struct Icon {
 /// names them. Every lucide package has the same releases, and each renderer pins its framework's
 /// at this one.
 pub const LUCIDE_VERSION: &str = "1.85.0";
+
+/// The drawings of lucide icons, by name, which a response carries beside the names: each icon's SVG
+/// elements, in order, in a view box of 24 by 24.
+pub type IconNodes = BTreeMap<String, Vec<IconElement>>;
+
+/// An element of a lucide icon's drawing: its tag, such as `path`, and its attributes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IconElement(pub String, pub BTreeMap<String, String>);
 
 impl Icon {
     const fn lucide(name: &'static str) -> Self {

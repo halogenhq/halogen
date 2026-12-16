@@ -5,10 +5,10 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import contrast from '../../../core/css/contrast.json';
 import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -58,6 +58,7 @@ function renderLayout(
             panel: {
                 path: '/admin',
                 locale: 'en',
+                catalogUrl: english,
                 timezone: 'UTC',
                 brandName: 'The Forge',
                 loginField: 'email',
@@ -66,7 +67,6 @@ function renderLayout(
                 ...panel,
             },
             auth: { user },
-            translations,
         },
     } as unknown as ReturnType<typeof usePage>;
     vi.mocked(usePage).mockReturnValue(page);
@@ -213,6 +213,12 @@ describe('the sidebar', () => {
         const sub = container.querySelector<HTMLElement>('[data-sidebar="menu-sub"]')!;
         expect(sub.className).toMatch(/(^|\s)border-s-0(\s|$)/);
         expect(sub.className).not.toMatch(/(^|\s)border-s(\s|$)/);
+    });
+
+    it('marks the Dashboard while its filters are in the address', () => {
+        renderLayout('/admin?range=30d');
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
     });
 
     it("heads a group with its label alone, in the sidebar's muted tone", () => {

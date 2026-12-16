@@ -13,16 +13,18 @@ import (
 	"slices"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/compression"
+	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -36,7 +38,8 @@ import (
 // the cookies' encryption and the session, then the user's guard, Inertia
 // with the panel's own shared props and root view, Halogen's toasts, and
 // the CSRF check, inside Inertia so that a page whose session expired goes
-// back with a toast.
+// back with a toast. Around the session, Write lets the requests that only
+// read it run beside each other.
 //
 // The session's store is the one that SESSION_DRIVER chose, which Laravel
 // for Go builds privately and puts only in the web stack's StartSession,
@@ -51,16 +54,22 @@ import (
 const errorPage = "Halogen/Error"
 
 // The parts come from the application's final web stack, as it configured them.
-func sessionStack(m *laravel.Middleware) (session web.Stack, csrf web.Middleware) {
-	for _, part := range m.Web {
+func (p *Panel[U]) sessionStack() (session web.Stack, csrf web.Middleware) {
+	writes := panelsession.Write{Reads: isDiscussion}
+	if !p.sessionLock.without {
+		writes.Lock = p.sessionLock.block
+	}
+	for _, part := range p.web.Web {
 		switch part := part.(type) {
 		case middleware.EncryptCookies:
 			// The browser writes the panel's own cookies, which stay plain.
 			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
 		case *middleware.EncryptCookies:
 			session = append(session, middleware.EncryptCookies{Except: slices.Concat(part.Except, plainCookies)})
-		case middleware.StartSession, *middleware.StartSession:
-			session = append(session, part)
+		case middleware.StartSession:
+			session = append(session, writes, panelsession.Start{Session: part})
+		case *middleware.StartSession:
+			session = append(session, writes, panelsession.Start{Session: *part})
 		case middleware.ValidateCSRFToken, *middleware.ValidateCSRFToken:
 			csrf = part
 		}
@@ -84,24 +93,33 @@ func (p *Panel[U]) panelPath() string {
 	return p.path
 }
 
-// The session's lock opens before StartSession reads the session, and the panel's own Middleware runs last.
+// reading registers the routes that only read the session, which run beside each other and beside a write.
+func reading(route *routing.Router) *routing.Router {
+	return route.Without(panelsession.Write{})
+}
+
+// IsSessionReadOnly reports whether the panel's request of ctx only reads
+// its session, so that what it would write there is lost: a reload that the
+// page sends by itself, such as a poll or a deferred prop's, a Precognition
+// request, a read that answers JSON, an upload or a broadcast channel's
+// authorization. A visit that the user starts, such as a filter's, writes
+// it. A panel's own middleware that writes the session asks first:
+//
+//	if !halogen.IsSessionReadOnly(r) {
+//		r.Session().Put("last_page", r.FullURL())
+//	}
+func IsSessionReadOnly(ctx context.Context) bool {
+	return panelsession.IsReadOnly(ctx)
+}
+
+// The panel's own Middleware runs last.
 func (p *Panel[U]) stack() web.Stack {
-	session, csrf := sessionStack(p.web)
-	if !p.sessionLock.without {
-		at := slices.IndexFunc(session, func(part web.Middleware) bool {
-			switch part.(type) {
-			case middleware.StartSession, *middleware.StartSession:
-				return true
-			}
-			return false
-		})
-		if at >= 0 {
-			session = slices.Insert(session, at, web.Middleware(web.MiddlewareFunc(p.sessionLock.block)))
-		}
-	}
-	stack := append(web.Stack{web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	session, csrf := p.sessionStack()
+	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
+		web.MiddlewareFunc(panelsession.Loaded),
+		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
@@ -137,7 +155,7 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 // An expired page's visit goes back with a toast, as Rust's PageExpired does, and other requests keep the 403.
 func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
 	return func(r *web.Request, next web.Next) *web.Response {
-		res := csrf.Handle(r, next)
+		res := panelsession.ValidateCSRFToken(csrf, r, next)
 		cause := res.Cause()
 		if !errors.Is(cause, middleware.ErrCSRFTokenMismatch) {
 			return res
@@ -172,6 +190,10 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 		if r.Method == http.MethodGet && r.Header.Get("X-Inertia") != "" {
 			return inertia.Location(r.FullURL())
 		}
+		// The framework would keep the URL to come back to in the session.
+		if panelsession.IsReadOnly(r) {
+			return web.Fail(web.Errorf(http.StatusUnauthorized, "Unauthenticated."))
+		}
 		// Inertia's error page would answer the failure before the kernel
 		// asks the error for its response.
 		if responder, ok := auth.ErrUnauthenticated.(web.Responder); ok {
@@ -181,11 +203,8 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 		}
 		return web.Fail(auth.ErrUnauthenticated)
 	}
-	if r.Method == http.MethodGet && !r.IsPrefetch() && r.HasSession() {
-		r.Session().Put(p.intendedKey(), r.FullURL())
-	}
 
-	return p.redirectAcross(p.ownURL(r, p.loginPath()))
+	return panelsession.Detour(r, p.intendedKey(), p.redirectAcross(p.ownURL(r, p.loginPath())))
 }
 
 // The panel's own key until Laravel for Go lets middleware set its intended URL (LG13).
@@ -201,12 +220,20 @@ func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
+// The shared props ask before the route does, so the ability answers once in a
+// request for each user.
+func (p *Panel[U]) authorizeAccess(r *web.Request) error {
+	_, err := p.decided(r, auth.ID(r))
+
+	return err
+}
+
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
 func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
 	}
-	if err := auth.Authorize(r, p.access()); err != nil {
+	if err := p.authorizeAccess(r); err != nil {
 		if web.StatusOf(err) == http.StatusForbidden {
 			denied()
 		}
@@ -229,7 +256,7 @@ func noteDenial(ctx context.Context) {
 	}
 }
 
-// StartSession reads the whole session and writes it back, so of two requests that overlap the last would win (D38).
+// StartSession reads the whole session and writes it back, so of two writes that overlap the last would win (D38).
 type sessionLock struct {
 	without bool
 	// 10 seconds each unless set.
@@ -239,10 +266,11 @@ type sessionLock struct {
 // As Laravel's Route::block().
 const sessionLockDefault = 10 * time.Second
 
-// SessionLock holds the lock that runs one request of a session at a time
-// for at most lock, rather than 10 seconds: a request that runs longer lets
-// the next request of its session in. A lock shorter than a second stops
-// the boot.
+// SessionLock holds the lock that runs the page visits and writes of a
+// session one at a time for at most lock, rather than 10 seconds: a request
+// that runs longer lets the next one of its session in. The requests that
+// only read the session, as IsSessionReadOnly tells, take no lock. A lock
+// shorter than a second stops the boot.
 func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
 	p.checks.sets("SessionLock")
 	if lock < time.Second {
@@ -253,11 +281,11 @@ func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
 	return p
 }
 
-// SessionLockWait lets a request wait at most wait for the lock that
-// another request of its session holds, rather than 10 seconds. A request
-// that doesn't get it in time answers 423 Locked with Retry-After: 1, after
-// which the renderer sends a visit once more. A wait of zero answers at
-// once, and a negative one stops the boot.
+// SessionLockWait lets a page visit or a write wait at most wait for the
+// lock that another of its session holds, rather than 10 seconds. One that
+// doesn't get it in time answers 423 Locked with Retry-After: 1, and the
+// renderer says so in a toast. A wait of zero answers at once, and a
+// negative one stops the boot.
 func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
 	p.checks.sets("SessionLockWait")
 	if wait < 0 {
@@ -268,9 +296,10 @@ func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
 	return p
 }
 
-// WithoutSessionLock lets the requests of one session overlap, as they do
-// outside the panel: each writes back the whole session it read, so of two
-// that overlap, the one that ends last undoes what the other wrote.
+// WithoutSessionLock lets the page visits and writes of one session
+// overlap, as they do outside the panel: each writes back the whole session
+// it read, so of two that overlap, the one that ends last undoes what the
+// other wrote.
 func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
 	p.checks.sets("WithoutSessionLock")
 	p.sessionLock.without = true

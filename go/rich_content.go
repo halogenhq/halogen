@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -110,7 +111,7 @@ func (pg *resourcePages[U]) fieldForm(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(schema.RichEditorBlockForm{Heading: block.BlockLabel(), Form: form})
+	return web.JSON(schema.RichEditorBlockForm{Heading: block.BlockLabel(), Form: form, IconNodes: icons.Of(form)})
 }
 
 func (pg *resourcePages[U]) blockPreview(r *web.Request) *web.Response {

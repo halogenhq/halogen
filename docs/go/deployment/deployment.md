@@ -52,7 +52,8 @@ SESSION_DRIVER=database
 | `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
 | `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session lock. The default, `memory`, keeps each of them inside one process. |
-| `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose sessions the session lock serializes. The default, `cookie`, keeps the session in the browser and takes no lock. |
+| `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser and takes no lock. |
+| `SESSION_LIFETIME` | The minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
 | `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
 | `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](realtime.md) lists, when the panel broadcasts. |
 | Plugin settings | Every variable that a listed plugin's `Install` requires. A missing or invalid one stops the start. |
@@ -65,21 +66,43 @@ In the `Middleware` option of `bootstrap/app.go`, trust the proxy networks that 
 
 A throttle that counts per client address sees the client's address only through a trusted proxy. Without that trust, it sees the proxy's own address for every visitor. The explicit host list replaces the framework's default, and a request for any other host gets `400`. HTTPS turns on secure cookies and the browser's history encryption.
 
-## Run one request of a session at a time
+## Run one write of a session at a time
 
-The framework reads a session before a request and writes all of it back afterwards. When two requests of one session overlap, the one that finishes last writes back what it read before the other wrote. A save's toast disappears, or a logout comes undone when the bell's poll finishes after it.
+The framework reads a session before a request and saves all of it afterwards. When two writes of one session overlap, the one that finishes last saves what it read before the other wrote, which can undo a logout or lose a toast.
 
-The panel holds a lock in the cache store around each request of a session, as Laravel's `Route::block()` does, so the second request reads what the first wrote. A request waits up to 10 seconds for the lock and holds it for up to 10 seconds.
-
-A request that waits longer answers `423 Locked` with `Retry-After: 1`. The renderer waits that second and sends the request once more, and shows a toast when the second try is refused too. A request that runs longer than the lock, such as a large upload, lets the next request of its session in.
+The panel holds a lock in the cache store around each request that writes the session, as Laravel's `Route::block()` does, so the second write reads what the first saved. A form post, an action, a login, a visit to a page and a search or a filter on a list write it. Each waits up to 10 seconds for the lock and holds it for up to 10 seconds. One that waits longer answers `423 Locked` with `Retry-After: 1`, and the renderer shows a toast. An action that runs longer than the lock lets the next write of its session in.
 
 | Setter | Default | Does |
 |---|---|---|
-| `SessionLock` | 10 seconds | Sets how long a request holds the lock, at least a second |
-| `SessionLockWait` | 10 seconds | Sets how long a request waits for the lock. Zero answers `423` at once. |
-| `WithoutSessionLock` | Lock on | Lets the requests of a session overlap |
+| `SessionLock` | 10 seconds | Sets how long a write holds the lock, at least a second |
+| `SessionLockWait` | 10 seconds | Sets how long a write waits for the lock. Zero answers `423` at once. |
+| `WithoutSessionLock` | Lock on | Lets the writes of a session overlap |
 
 A request without a session cookie takes no lock, and neither does any request under the `cookie` session driver. The lock holds across servers that share the cache store, while the `memory` store's locks hold inside one process.
+
+The requests that the page sends by itself, such as a poll's or a deferred widget's, only read the session. They take no lock, run beside each other and beside a write, and save nothing, so the toast of a save waits for the page that the save leads to.
+
+The session ends `SESSION_LIFETIME` minutes after the last request that saved it. It lasts while someone works in the panel, and ends on time in a tab that only polls.
+
+| Request | Extends the session |
+|---|---|
+| A visit to a page, a form post, an action, an autosave, a login | Yes |
+| A search, a filter, a sort, a page or a tab that someone picks on a list | Yes |
+| A poll, a live update, a badge, a deferred widget, a chart's filter, the rows that scrolling loads | No |
+| Validation as someone types, an upload | No |
+| A read that answers JSON, a discussion's messages, a broadcast channel's authorization | No |
+
+Once the session has ended, the server refuses each of the page's requests, and a form that isn't saved keeps what the user typed.
+
+| After the session ended | A page without an unsaved form | A page with one |
+|---|---|---|
+| A poll, or another request that the page sends by itself | Goes to the login page | Stays, with a toast that says that nothing is being saved |
+| A save, an action, the validation of a field | Goes to the login page | Stays with what the user typed, under the same toast |
+| A page, a search or a filter that the user picks | Goes to the login page | Goes to the login page |
+
+The login leads back to the page. **Log in** on the toast opens it in another tab, and the form saves once the user is logged in there. A save takes only [the uploads of its own session](../forms/file-upload.md), so they choose the form's files again.
+
+[Autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
 
 ## Hold the panels in maintenance
 
@@ -122,8 +145,9 @@ Keep the workers and the scheduler under process management. The queue carries m
 | Email links point at the wrong host | The public URL and its scheme |
 | A panel's host answers `400` | The trusted host list |
 | A release logs everyone out | The encryption key on each instance |
-| Toasts say that a request waited too long | A request of the same session that runs past the lock's wait, or a slow cache store |
-| A save's toast disappears | The `cookie` session driver, or the `memory` cache store across several servers |
+| Toasts say that a request waited too long | A write of the same session that runs past the lock's wait, or a slow cache store |
+| A toast disappears when two tabs save at once | The `cookie` session driver, or the `memory` cache store across several servers |
+| Users are logged out while a page is open | `SESSION_LIFETIME`, which [polls and typing in a form don't extend](#run-one-write-of-a-session-at-a-time) |
 
 ## See also
 

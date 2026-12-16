@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { Component, FormStore, ResourceRecord, Translator } from '@halogenhq/core';
+import type { Component, FormStore, ResourceRecord } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { itemStore } from '@/components/fields/item-list';
+import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { opened } from '@/test/form';
 
 afterEach(cleanup);
 
@@ -38,7 +38,6 @@ const repeater = {
     ],
 };
 
-// Keeps the latest store in `store.current`.
 async function renderForm(
     record?: ResourceRecord,
     errors: Record<string, string> = {},
@@ -46,17 +45,17 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore({
+        store.current = useFormStore({
             components: [schema] as Component[],
             operation: record ? 'edit' : 'create',
             record,
+            errors,
         });
-        store.current = form;
-        return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/teams" />;
+        return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;
     }
     render(<Form />);
     await screen.findAllByRole('group', { name: 'Members' });
-    return store as { current: FormStore };
+    return opened(store.current!);
 }
 
 const ada = { name: 'Ada', lead: true, email: 'ada@example.com' };
@@ -204,26 +203,14 @@ describe('RepeaterField', () => {
         expect(store.current.values.members).toEqual([{ name: 'Ada King', handle: 'ada' }]);
     });
 
-    it("validates an item's fields under their paths", async () => {
-        const validate = vi.fn();
-        const { current } = await renderForm({ members: [grace, ada] });
-        const parent = { ...current, validate };
-        const t = ((key: string) => key) as Translator;
-        const item = itemStore(parent, repeater.children as Component[], 'members.1', ada, false, t, () => {});
-        const onValid = () => {};
-        item.validate?.(['name', 'email'], onValid);
-        expect(validate).toHaveBeenCalledWith(['members.1.name', 'members.1.email'], onValid);
-    });
-
     it('locks its items on the View page', async () => {
-        const store: { current?: FormStore } = {};
         function Form() {
-            store.current = useFormStore({
+            const store = useFormStore({
                 components: [repeater] as Component[],
                 operation: 'view',
                 record: { members: [ada] },
             });
-            return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;
+            return <FormRenderer store={store} resourceUrl="/admin/teams" />;
         }
         render(<Form />);
         const [name] = await screen.findAllByRole('textbox', { name: 'Name' });

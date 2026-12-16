@@ -148,8 +148,8 @@ var reserved = []string{
 	"new", "login", "register", "forgot-password", "reset-password", "manifest.webmanifest", "api",
 	"logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
 	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", "activity", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
-	"user-menu", "tenant-menu", "csp-reports", "ready",
+	"global-search", "activity", "mcp", "oauth", "access-tokens", "ai-clients", "locale", "lang",
+	"broadcasting", "user-menu", "tenant-menu", "csp-reports", "ready",
 }
 
 // IsReserved reports whether segment, in any case, is the first segment of

@@ -22,6 +22,8 @@ Serve the store's panel in its staff's languages, with Halogen's interface messa
 
 Halogen's English catalog is `packages/core/lang/en.json`, which the Go module embeds. A key that a locale leaves out shows its English message, so you can translate the messages your staff meet first. To translate every message, copy the English catalog and translate its values. The [catalog reference](../../shared/catalog.md) describes placeholders and plural categories.
 
+Each locale's messages reach the browser as [one module](../../shared/catalog.md#the-catalogs-module) that it keeps until they change. A component of yours reads them with [`useTranslator`](../../shared/javascript-react.md#hooks), or core's `translator`.
+
 An invalid locale tag, a value that isn't a string and a key that Halogen has no message for each fail the boot:
 
 ```text

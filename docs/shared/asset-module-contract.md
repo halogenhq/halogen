@@ -99,13 +99,15 @@ The root document preloads asset entries, each with the chunks that it imports s
 
 | Module | Entry URL | Its chunks |
 |---|---|---|
-| Public, built with Vite | `?id=` a hash of the entry and its manifest | Plain URLs, whose names change with their content |
-| Embedded, built with Vite | `?id=` a hash of the entry and its manifest | The import map maps each plain URL to the vendor URL at its own hash, which the server caches for good |
-| Without a manifest | `?id=` a hash of the entry alone | Plain URLs |
+| Public, built with Vite | `?id=` the entry's content hash | Plain URLs, whose names change with their content |
+| Embedded, built with Vite | `?id=` the entry's content hash | The import map maps each plain URL to the vendor URL at its own hash |
+| Without a manifest | `?id=` the entry's content hash | Plain URLs |
 
-A change to a chunk renames it, and every chunk that imports it, since a chunk's hash covers the names it imports. The new names change the manifest, so the entry's version changes too. Each version joins Inertia's asset version, and a version mismatch during an Inertia visit triggers a full reload.
+The panel serves a public module's entry, its built chunks and its stylesheets itself, as it does an embedded module's files. Each arrives compressed, with `Vary: Accept-Encoding`, and the browser keeps it for good at the URL in the table. A URL with another `?id=`, or without one, answers with `no-cache` and an ETag.
 
-A module without a manifest is versioned by its entry alone. A file that it imports loads at its plain URL: the vendor route revalidates an embedded one with its ETag, and the application's server answers for a public one. A change to that file alone leaves the version and the open pages as they are, so build a module whose imports change on their own with Vite.
+A change to a chunk renames it, and every chunk that imports it, since a chunk's hash covers the names it imports. The new names change the manifest. A hash of the entry and its manifest joins Inertia's asset version, and a version mismatch during an Inertia visit triggers a full reload.
+
+A module without a manifest counts by its entry alone. A file that it imports loads at its plain URL: the vendor route revalidates an embedded one with its ETag, and the application's server answers for a public one. A change to that file alone leaves the open pages as they are, so build a module whose imports change on their own with Vite.
 
 Local CSS is content-versioned; external stylesheets retain their URLs and require the origin in the panel's CSP.
 
