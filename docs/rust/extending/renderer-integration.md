@@ -19,6 +19,8 @@ Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.c
 
 Let the build write a [Brotli copy](../../shared/renderer-contract.md#compressed-copies) of each script and stylesheet, such as `app.js.br`. The panel sends the copy to a browser that accepts Brotli, and compresses any other file on each request. The copies are optional, and `halogen-react` ships them for files of 1 KiB or more.
 
+Add [`ssr.js`](../../shared/renderer-contract.md#render-on-the-server) to the bundle to support `Panel::ssr`. A panel that calls it fails to boot with a renderer that has none.
+
 `version.json` declares the schema version that the bundle renders, such as `{"schema": 1}`. The frontend's build writes it from the `VERSION` of the `@halogenhq/core` it runs, so the crate states no version of its own. The panel reads the file from the embedded bundle when it boots, and refuses a bundle built for another version:
 
 ```text

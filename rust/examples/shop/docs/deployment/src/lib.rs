@@ -13,3 +13,4 @@ pub mod doctor;
 pub mod files;
 pub mod performance;
 pub mod realtime;
+pub mod server_rendering;

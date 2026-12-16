@@ -74,6 +74,7 @@ Review each requirement before a release takes traffic and after a change to the
 | Content sources | Allow the origins your content needs with `content_security_policy(Directive::.., [..])`. | The sources are validated as the panel builds; the browser reports at run time. |
 | CSP reports | Send the violations somewhere with `content_security_policy_report_to_panel()` or `content_security_policy_report_to(url)`, and try a change of the policy under `content_security_policy_report_only()`. | Follow [Content Security Policy](csp.md). |
 | Realtime | Configure reachable Reverb credentials and run its broadcast worker. | Follow [Run realtime in production](realtime.md). Without a configuration the panel polls; a configured server that can't be reached needs repair. |
+| Server rendering | For a panel with `ssr()`, set `INERTIA_SSR=true`, run `halogen:ssr` with each release and restart its Node process, whose port stays off the network. | The doctor reports files of another build. Follow [Render pages on the server](server-rendering.md). |
 
 ## The release
 

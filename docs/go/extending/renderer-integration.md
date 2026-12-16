@@ -19,6 +19,8 @@ The package carries its prebuilt `dist` directory: `app.js`, `app.css`, `fonts.c
 
 The build can write a [Brotli copy](../../shared/renderer-contract.md#compressed-copies) of each script and stylesheet beside it, such as `app.js.br`, for a route that sends the copies. `halogenhq.dev/halogen/react` ships them for files of 1 KiB or more.
 
+A bundle with an [`ssr.js`](../../shared/renderer-contract.md#render-on-the-server) supports `Panel.SSR`. Without one, `laravel.New` refuses a panel that calls it.
+
 `version.json` declares the schema version that the bundle renders, such as `{"schema": 1}`. The frontend's build writes it from the `VERSION` of the `@halogenhq/core` it runs, so the package states no version of its own. The panel reads the file from the embedded bundle when it starts, and refuses a bundle built for another version:
 
 ```text
