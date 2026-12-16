@@ -15,7 +15,7 @@ type ResourcesCreate struct {
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
 	Heading             *schema.PageHeading                 `json:"heading,omitzero"`
 	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
-	OptionLabels        schema.OptionLabels                 `json:"optionLabels"`
+	OptionLabels        *inertia.Prop                       `json:"optionLabels,omitzero"`
 	Resource            *inertia.Prop                       `json:"resource,omitzero"`
 	SubNavigation       []schema.SubNavigationItem          `json:"subNavigation,omitzero"`
 	SubNavigationBadges *inertia.Prop                       `json:"subNavigationBadges,omitzero"`
@@ -115,31 +115,31 @@ func (ResourcesRelated) Component() string { return string(schema.PageComponentR
 // tables are keyed props. LazyEntries holds an optional prop per lazy
 // section of the infolist, by the section's key.
 type ResourcesView struct {
-	ActionBadges             *inertia.Prop                         `json:"actionBadges,omitzero"`
-	ActionStates             *inertia.Prop                         `json:"actionStates,omitzero"`
-	Activity                 *inertia.Prop                         `json:"activity,omitzero"`
-	ActivityURL              schema.Nullable[string]               `json:"activityUrl,omitzero"`
-	AIAccess                 schema.Nullable[schema.AIAccessState] `json:"aiAccess,omitzero"`
-	CanView                  bool                                  `json:"canView"`
-	Discussion               *inertia.Prop                         `json:"discussion,omitzero"`
-	DownloadURLs             *inertia.Prop                         `json:"downloadUrls,omitzero"`
-	EntryURLs                map[string]string                     `json:"entryUrls"`
-	FileURLs                 *inertia.Prop                         `json:"fileUrls,omitzero"`
-	FooterWidgets            []schema.Widget                       `json:"footerWidgets"`
-	HasActivity              *bool                                 `json:"hasActivity,omitzero"`
-	HeaderActions            *inertia.Prop                         `json:"headerActions,omitzero"`
-	HeaderWidgets            []schema.Widget                       `json:"headerWidgets"`
-	Heading                  *schema.PageHeading                   `json:"heading,omitzero"`
-	IconNodes                *inertia.Prop                         `json:"iconNodes,omitzero"`
-	LazyEntries              inertia.Props                         `json:"lazyEntries,omitzero"`
-	OptionLabels             *inertia.Prop                         `json:"optionLabels,omitzero"`
-	Record                   schema.ResourceRecord                 `json:"record"`
-	RelationManagerBadges    *inertia.Prop                         `json:"relationManagerBadges,omitzero"`
-	RelationManagers         []schema.RelationManagerTab           `json:"relationManagers"`
-	RelationManagersCombined *bool                                 `json:"relationManagersCombined,omitzero"`
-	Resource                 *inertia.Prop                         `json:"resource,omitzero"`
-	SubNavigation            []schema.SubNavigationItem            `json:"subNavigation,omitzero"`
-	SubNavigationBadges      *inertia.Prop                         `json:"subNavigationBadges,omitzero"`
+	ActionBadges             *inertia.Prop               `json:"actionBadges,omitzero"`
+	ActionStates             *inertia.Prop               `json:"actionStates,omitzero"`
+	Activity                 *inertia.Prop               `json:"activity,omitzero"`
+	ActivityURL              schema.Nullable[string]     `json:"activityUrl,omitzero"`
+	AIAccess                 *inertia.Prop               `json:"aiAccess,omitzero"`
+	CanView                  bool                        `json:"canView"`
+	Discussion               *inertia.Prop               `json:"discussion,omitzero"`
+	DownloadURLs             *inertia.Prop               `json:"downloadUrls,omitzero"`
+	EntryURLs                map[string]string           `json:"entryUrls"`
+	FileURLs                 *inertia.Prop               `json:"fileUrls,omitzero"`
+	FooterWidgets            []schema.Widget             `json:"footerWidgets"`
+	HasActivity              *bool                       `json:"hasActivity,omitzero"`
+	HeaderActions            *inertia.Prop               `json:"headerActions,omitzero"`
+	HeaderWidgets            []schema.Widget             `json:"headerWidgets"`
+	Heading                  *schema.PageHeading         `json:"heading,omitzero"`
+	IconNodes                *inertia.Prop               `json:"iconNodes,omitzero"`
+	LazyEntries              inertia.Props               `json:"lazyEntries,omitzero"`
+	OptionLabels             *inertia.Prop               `json:"optionLabels,omitzero"`
+	Record                   schema.ResourceRecord       `json:"record"`
+	RelationManagerBadges    *inertia.Prop               `json:"relationManagerBadges,omitzero"`
+	RelationManagers         []schema.RelationManagerTab `json:"relationManagers"`
+	RelationManagersCombined *bool                       `json:"relationManagersCombined,omitzero"`
+	Resource                 *inertia.Prop               `json:"resource,omitzero"`
+	SubNavigation            []schema.SubNavigationItem  `json:"subNavigation,omitzero"`
+	SubNavigationBadges      *inertia.Prop               `json:"subNavigationBadges,omitzero"`
 }
 
 // Component returns the page's Inertia component.

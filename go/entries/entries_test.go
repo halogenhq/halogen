@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/entries"
@@ -100,9 +102,13 @@ func TestAClampedEntryKeepsItsOwnWrap(t *testing.T) {
 	}
 }
 
-func TestAComputedEntryFormatsWhateverItComputes(t *testing.T) {
+func TestARelatedOrComputedEntryFormatsWhatItsTypeHolds(t *testing.T) {
 	bound(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewComputedTextEntry("published", func(*post) any { return "2026-12-15" }).Date().Timezone("Asia/Ho_Chi_Minh"))
+		return entries.New(
+			entries.NewComputedTextEntry("published", func(*post) time.Time { return time.Now() }).Date().Timezone("Asia/Ho_Chi_Minh"),
+			entries.NewRelationshipTextEntry(&p.Author, "name").Markdown(),
+			entries.NewRelationshipTextEntry(&p.Comments, "body").Bulleted().LimitList(2).ExpandableLimitedList(),
+		)
 	})
 }
 
@@ -120,6 +126,46 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		"no visible lines": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).LineClamp(0)) },
 			"LineClamp needs 1 to 255 lines",
+		},
+		"no characters": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
+			"the title entry's Limit needs at least 1 character, got 0",
+		},
+		"attachments of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().FileAttachmentsDisk("public"))
+			},
+			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
+		},
+		"Markdown of a related number": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRelationshipTextEntry(&p.Author, "id").Markdown())
+			},
+			"the author__id entry, whose type is int64, holds no text",
+		},
+		"bullets of one related record": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRelationshipTextEntry(&p.Author, "name").Bulleted())
+			},
+			"the author__name entry, whose type is string, holds no list",
+		},
+		"a date of related records": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewRelationshipTextEntry(&p.Comments, "body").Date())
+			},
+			"the comments__body entry, whose type is []string, shows a date",
+		},
+		"a date of a computed number": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewComputedTextEntry("words", func(p *post) int { return len(p.Content) }).Date())
+			},
+			"the words entry, whose type is int, shows a date",
+		},
+		"Markdown of an untyped value": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewComputedTextEntry("summary", func(p *post) any { return p.Content }).Markdown())
+			},
+			"the summary entry, whose type is interface {}, holds no text",
 		},
 		"Markdown of a number": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.AuthorID).Markdown()) },
@@ -476,6 +522,25 @@ type desk struct {
 	PostsCount  *int64 `json:"posts_count,omitzero" model:"count"`
 	PostsSumID  *int64 `json:"posts_sum_id,omitzero" model:"sum=posts.id"`
 	PostsExists *bool  `json:"posts_exists,omitzero" model:"exists=posts"`
+}
+
+// A ledger sums its invoices' totals, decimals, into no field of its own.
+type invoice struct {
+	ID       int64           `json:"id"`
+	LedgerID int64           `json:"ledger_id"`
+	Total    numeric.Decimal `json:"total"`
+}
+
+type ledger struct {
+	ID       int64     `json:"id"`
+	Invoices []invoice `json:"invoices,omitzero" model:"has_many"`
+}
+
+func TestAMissingSumsFieldTakesTheTypeOfItsColumn(t *testing.T) {
+	probe, l := bind.NewProbe[ledger]()
+	_, err := entries.New(entries.NewSumTextEntry(&l.Invoices, "total")).BindInfolist(probe)
+
+	wantProblem(t, err, "add InvoicesSumTotal *numeric.Decimal `json:\"invoices_sum_total,omitzero\" model:\"sum=invoices.total\"`")
 }
 
 func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {

@@ -1,17 +1,20 @@
 // Package audience tests the audience desk of The Forge in Go: an issue's
-// sections, each block with its own form, the sponsor's logo, and the lock on
-// an issue's form once it has gone out.
+// sections, each block with its own form, the sponsor's logo, its test send,
+// and the lock on an issue's form once it has gone out.
 package audience
 
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -21,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin"
 	"demo/models"
 	"demo/policies"
 	"demo/tests"
@@ -126,4 +130,65 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
 		t.Errorf("the raced save left the issue %q and %s, not the draft's subject, sent", issue.Subject, issue.Status)
 	}
+}
+
+// An editor reads an issue as its readers will in their own inbox, its note
+// greeting them by their first name. An issue without a section has nothing
+// to send, and the writers, who read the newsletter, send no tests.
+func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	greeting := `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span>, the release is here.</p>`
+	empty := models.Issue{PublicationID: forge.ID, Number: 101, Subject: "Empty"}
+	ready := models.Issue{
+		PublicationID: forge.ID,
+		Number:        102,
+		Subject:       "Rust 1.92 lands",
+		Intro:         &greeting,
+		Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
+			{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
+			{Type: models.IssueSectionStory, Data: map[string]any{"title": "Rust 1.92", "summary": "What happened.", "url": "https://theforge.example/posts/1"}},
+		}},
+	}
+	for _, issue := range []*models.Issue{&empty, &ready} {
+		if err := model.Create(ctx, issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const issues = "/admin/forge/issues"
+	view := issues + "/" + strconv.FormatInt(ready.ID, 10)
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	minh := tests.As(t, client, models.RoleEditor)
+	sent := mailtest.New(client)
+
+	halogentest.ReadList(t, minh.Get(issues).AssertOK().
+		AssertProp("resource.table.recordActions.0.name", "send-test-issue").
+		AssertProp("resource.table.recordActions.0.view", "button")).
+		AssertRecordActionEnabled(ready.ID, "send-test-issue").
+		AssertRecordActionDisabled(empty.ID, "send-test-issue", "")
+	minh.Get(view).AssertOK().
+		AssertProp("headerActions.0.name", "send-test-issue").
+		AssertProp("headerActions.1.name", "send-issue")
+
+	halogentest.CallAction(minh, issues+"/"+strconv.FormatInt(empty.ID, 10), "send-test-issue", nil).AssertForbidden()
+	sent.AssertNothingSent()
+
+	halogentest.CallAction(minh.From(view), view, "send-test-issue", nil).
+		AssertRedirect(view).
+		AssertFlash("toasts.0.title", "Test sent to "+editor.Email+".").
+		AssertFlash("toasts.0.status", "success")
+	// The note greets the editor, as it will greet each reader.
+	firstName := strings.Fields(editor.Name)[0]
+	sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
+		return email.HasTo(editor.Email) && email.Subject == "[Test] Rust 1.92 lands" &&
+			strings.Contains(email.HTML, "<p>Hi "+firstName+", the release is here.</p>") &&
+			strings.Contains(email.HTML, "<h2>This week</h2>") &&
+			strings.Contains(email.Text, "Rust 1.92")
+	})
+
+	author := tests.As(t, client, models.RoleAuthor)
+	halogentest.ReadList(t, author.Get(issues).AssertOK()).AssertRecordActionHidden(ready.ID, "send-test-issue")
+	halogentest.CallAction(author, view, "send-test-issue", nil).AssertForbidden()
+	sent.AssertSentTimes[admin.IssueEmail](1)
 }

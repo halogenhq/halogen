@@ -87,7 +87,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 				form.NewTextInput(&p.Tagline).MaxLength(255).
 					HelperText("The line under the title on the website's masthead."),
 				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
-					Visibility(form.FileVisibilityPublic).MaxSize(512),
+					Visibility(schema.FileVisibilityPublic).MaxSize(512),
 				form.NewColorPicker(&p.Color).Label("Accent").
 					HelperText("The title's accent on the website."),
 			)

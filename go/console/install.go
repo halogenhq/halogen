@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"flag"
@@ -24,10 +25,11 @@ import (
 // with its table's migration: the users' notifications (--notifications),
 // their saved views of the lists (--saved-views), the activity log
 // (--activity-log), the discussions of records and pages (--discussions),
-// the collaborative fields' drafts (--collaboration), and the tables that
-// run the imports (--imports). --agents writes the halogen agent skill to
-// .agents/skills/halogen and prints the command that a coding agent starts
-// the development server with.
+// the collaborative fields' drafts (--collaboration), the personal access
+// tokens and the OAuth server with which AI clients act as the users (--ai),
+// and the tables that run the imports (--imports). --agents writes the
+// halogen agent skill to .agents/skills/halogen and prints the command that a
+// coding agent starts the development server with.
 type Install struct {
 	dir      string
 	renderer string
@@ -56,19 +58,28 @@ func (i *Install) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
 	i.stores = map[string]*bool{}
 	for _, store := range stores {
-		i.stores[store.flag] = flags.Bool(store.flag, false, store.usage)
+		if i.stores[store.flag] == nil {
+			i.stores[store.flag] = flags.Bool(store.flag, false, store.usage)
+		}
 	}
 	flags.BoolVar(&i.agents, "agents", false, "Write the agent skill, and print the command that a coding agent starts the development server with")
 }
 
 type store struct {
+	// Two stores may share a flag, whose usage is the first one's.
 	flag, usage string
 	// With no extension, and "" for the imports, which keep no store of the panel's.
 	file, name, doc, constructor string
 	// Whether the store's constructor takes the user type.
 	user                       bool
 	table, function, migration string
-	setter                     string
+	// What the migration is called after, when the store has several tables and table is their prefix.
+	tables string
+	setter string
+}
+
+func (s store) migrationName() string {
+	return "create_" + cmp.Or(s.tables, s.table+"_table")
 }
 
 var stores = []store{
@@ -108,6 +119,20 @@ var stores = []store{
 		setter: ".CollaborationDrafts(CollaborationDrafts)",
 	},
 	{
+		flag: "ai", usage: "Serve the panel to AI clients over MCP, with personal access tokens and OAuth",
+		file: "access_tokens", name: "AccessTokens", constructor: "ai.NewAccessTokens",
+		doc:   "keeps the personal access tokens with which AI clients act\n// as the panel's users in the halogen_access_tokens table, hashed.",
+		table: "halogen_access_tokens", function: "createAccessTokensTable", migration: "access_tokens_migration.go.stub",
+		setter: ".AccessTokens(AccessTokens)",
+	},
+	{
+		flag: "ai",
+		file: "oauth", name: "OAuth", constructor: "ai.NewOAuthServer",
+		doc:   "keeps the clients, consents, codes, tokens and identities of the\n// panel's OAuth server in the tables that start with halogen_oauth.",
+		table: "halogen_oauth", tables: "halogen_oauth_tables", function: "createOAuthTables", migration: "oauth_migration.go.stub",
+		setter: ".OAuth(OAuth)",
+	},
+	{
 		flag: "imports", usage: "Create the tables of the workflows that run the imports and of the rows that each import has written",
 		table: "imported_rows", function: "createImportedRowsTable", migration: "imported_rows_migration.go.stub",
 	},
@@ -139,11 +164,16 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 			setters = append(setters, store.setter)
 		}
 	}
+	var imports []string
+	if set := i.stores["ai"]; set != nil && *set {
+		imports, setters = append(imports, "halogenhq.dev/halogen/mcp"), append(setters, ".MCP(mcp.New())")
+	}
 	data := map[string]any{
 		"Package":      i.dir,
 		"ID":           i.dir,
 		"Title":        panelDir,
 		"Module":       module,
+		"Imports":      imports,
 		"Renderer":     i.renderer,
 		"RendererName": name,
 		"Setters":      setters,
@@ -218,7 +248,7 @@ func (i *Install) installStore(ctx context.Context, c *console.Console, base, mo
 			return err
 		}
 	}
-	written, err := filepath.Glob(filepath.Join(base, "database", "migrations", "*_create_"+store.table+"_table.go"))
+	written, err := filepath.Glob(filepath.Join(base, "database", "migrations", "*_"+store.migrationName()+".go"))
 	if err != nil {
 		return err
 	}
@@ -227,7 +257,11 @@ func (i *Install) installStore(ctx context.Context, c *console.Console, base, mo
 		if err != nil {
 			return err
 		}
-		c.Warnf("The %s table has its migration at `%s` already.", store.table, filepath.ToSlash(rel))
+		what := store.table + " table has its"
+		if store.tables != "" {
+			what = store.table + " tables have their"
+		}
+		c.Warnf("The %s migration at `%s` already.", what, filepath.ToSlash(rel))
 		return nil
 	}
 	key := "ForeignID"
@@ -242,7 +276,7 @@ func (i *Install) installStore(ctx context.Context, c *console.Console, base, mo
 			key = "ForeignID"
 		}
 	}
-	name := stamp + "_create_" + store.table + "_table"
+	name := stamp + "_" + store.migrationName()
 	migration := filepath.Join("database", "migrations", name+".go")
 	if err := write(base, migration, store.migration, map[string]string{"UserKey": key}); err != nil {
 		return err

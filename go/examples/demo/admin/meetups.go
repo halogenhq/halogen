@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -21,6 +22,15 @@ import (
 
 // Meetups run on Hanoi time, whatever the organiser's own zone.
 const meetupZone = "Asia/Ho_Chi_Minh"
+
+var meetupLanguages = []schema.SelectOption{
+	form.Option("vi", "Vietnamese"),
+	form.Option("en", "English"),
+	form.Option("zh", "Chinese"),
+	form.Option("ja", "Japanese"),
+	form.Option("ko", "Korean"),
+	form.Option("fr", "French"),
+}
 
 // Meetups is the magazine's talks, workshops and socials, at a venue or
 // online, which every title shares and the community team runs.
@@ -39,29 +49,117 @@ func Meetups() *Resource[models.Meetup] {
 			return form.New(
 				form.NewTextInput(&m.Title).Required().MaxLength(255).ColumnSpanFull(),
 				form.NewToggleButtons(&m.Kind).
-					Options(form.Option("talk", "Talk"), form.Option("workshop", "Workshop"), form.Option("social", "Social")).
+					EnumOptions(models.MeetupKinds...).
+					Colors(byValue(models.MeetupKinds, models.MeetupKind.Color)).
+					Icons(byValue(models.MeetupKinds, models.MeetupKind.Icon)).
 					Default(models.MeetupKindTalk).
 					Grouped(),
-				// Venues book their rooms by the quarter hour.
-				form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
-					Label("When").
-					Timezone(meetupZone).
-					MinutesStep(15).
-					ColumnSpanFull(),
+				// Masterclasses are by invitation: the form shows the level but
+				// can't choose it.
+				form.NewSelect(&m.Level).
+					Options(form.Option(string(models.LevelOpen), "Open to all")).
+					OptionGroups(
+						form.OptionGroup("Hands-on", levelOption(models.LevelBeginner), levelOption(models.LevelIntermediate)),
+						form.OptionGroup("Deep dives", levelOption(models.LevelAdvanced), levelOption(models.LevelMasterclass)),
+					).
+					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
+				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
+					// Venues book their rooms by the quarter hour.
+					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
+						Label("When").
+						Timezone(meetupZone).
+						MinutesStep(15).
+						ColumnSpanFull(),
+					form.NewDateTimePicker(&m.RegistrationClosesAt).
+						Timezone(meetupZone).
+						BeforeOrEqual(&m.StartsAt).
+						HelperText("Registration closes by the start."),
+				),
 				form.NewToggle(&m.Online).Default(false),
 				form.NewSelect(&m.VenueID).
 					Relationship(&m.Venue, "name").
 					Label("Venue").
 					Preload().
 					OptionLabelFunc(func(v *models.Venue) string { return v.Name + " (" + v.City + ")" }).
-					// A moderator books a new venue, or fixes one's details,
-					// from the meetup.
-					CreateOptionForm().
+					// A moderator books a new venue from the meetup with what
+					// the night needs, or fixes one's details.
+					CreateOptionFormWith(bookingForm).
 					EditOptionForm().
+					HiddenWhen(form.Field(&m.Online).IsTrue()).
+					ProhibitedIf(&m.Online, true).
 					// A meetup fills the room it is in, and the organiser
 					// can still lower the capacity for a smaller event.
 					AfterStateUpdated(fillCapacity(m)),
+				form.NewGroup().VisibleWhen(form.Field(&m.Online).IsTrue()).ColumnSpanFull().Schema(
+					// The organiser checks the stream answers before sharing
+					// its address.
+					form.NewCallout("Online meetups are recorded").
+						Description("Attendees agree to the recording when they join the stream.").
+						Status(schema.StatusInfo).
+						FooterActions(action.NewFormAction(TestStream{})),
+					form.NewTextInput(&m.StreamURL).
+						Label("Stream URL").
+						URL().
+						StartsWith("https://").
+						ValidationAttribute("stream address").
+						Required(),
+				),
+				// The RTMP key is written, never sent back to the browser, and
+				// masked in write events.
+				form.NewTextInput(&m.StreamKey).
+					Password().
+					Revealable().
+					MaxLength(255).
+					VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
+					ColumnSpanFull(),
 				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
+				// Sponsors' seats come out of the room's capacity, which an
+				// unlimited meetup lacks.
+				form.NewTextInput(&m.ReservedSeats).
+					MinValue(0).
+					LTE(&m.Capacity).
+					VisibleWhen(form.Field(&m.Capacity).Filled()),
+				// The organiser sees at once when the sponsors' seats leave none
+				// for public registration.
+				form.NewCallout("Sponsors hold every seat").
+					Description("Public registration has no seats left until the capacity grows.").
+					Status(schema.StatusWarning).
+					VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
+					ColumnSpanFull(),
+				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false),
+				form.NewTextInput(&m.Price).
+					Money("VND").
+					MinValue(10_000).
+					MultipleOf(1_000).
+					RequiredWhen(form.Field(&m.Paid).IsTrue()).
+					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
+					ProhibitedUnless(&m.Paid, true),
+				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
+					// Topics read as the website's hashtags: one word each,
+					// split as they're typed.
+					form.NewTagsInput(&m.Topics).
+						Suggestions("rust", "laravel", "react", "postgres", "ai").
+						TagPrefix("#").
+						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
+						Color(schema.ColorInfo).
+						MaxItems(6).
+						TagRules(rule.AlphaDash, rule.Max(30)),
+					form.NewSeparatedTagsInput(&m.Keywords, ",").HelperText("The event page's meta keywords."),
+				),
+				form.NewSelect(&m.Languages).
+					Options(meetupLanguages...).
+					Multiple().
+					Searchable().
+					MinItems(1).
+					MaxItems(3).
+					// The first language is the one the meetup is held in.
+					Reorderable().
+					Default([]string{"vi"}),
+				form.NewCheckboxList(&m.Audiences).
+					EnumOptions(models.Audiences...).
+					Descriptions(byValue(models.Audiences, models.Audience.Description)).
+					Columns(2).
+					BulkToggleable(),
 				// The website shows the blurb, so its images keep their public
 				// URLs, and it links the chapter's calendar feed for
 				// subscribers' calendar apps.
@@ -74,7 +172,7 @@ func Meetups() *Resource[models.Meetup] {
 					LinkProtocols("webcal").
 					FileAttachmentsDisk("public").
 					FileAttachmentsDirectory("meetups").
-					FileAttachmentsVisibility(form.FileVisibilityPublic).
+					FileAttachmentsVisibility(schema.FileVisibilityPublic).
 					ColumnSpanFull(),
 				// The event page offers each deck under the name its speaker
 				// gave it.
@@ -92,29 +190,183 @@ func Meetups() *Resource[models.Meetup] {
 				agenda(m),
 			).Columns(2)
 		}).
-		Table(func(m *models.Meetup) *table.Table {
-			return table.New(
-				table.NewTextColumn(&m.Title).Sortable().Searchable(),
-				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Sortable().Searchable(),
-				table.NewTextColumn(&m.StartsAt).DateTime().Sortable(),
-				// Organizers spot the meetups that still lack a programme.
-				table.NewExistsIconColumn(&m.AgendaItems).Label("Agenda"),
-			).Filters(
-				// Two nights in one city share its readers, so an organizer
-				// looks around a place before booking it.
-				table.NewFormQueryFilter("near", nearForm).
-					Label("Near a place").
-					QueryFunc(near).
-					IndicatorsFunc(func(n *Near) []*table.Indicator {
-						return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
-					}),
-			)
-		}).
+		Infolist(meetupInfolist).
+		Table(meetupTable).
 		// Most meetups come back monthly, so an organiser plans the next
 		// one from this one: the same meetup a month later, without this
 		// month's slides.
-		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
+		RecordActions(action.NewRecordAction(AddSpeakers{}), action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
+}
+
+// The meetup as its organisers read it: what it is and for whom, when on
+// Hanoi time and where, and its guest speakers in the order they take the
+// stage, as the rows of a running order.
+func meetupInfolist(m *models.Meetup) *entries.Infolist {
+	return entries.New(
+		entries.NewTextEntry(&m.Title).HiddenLabel().Size(schema.TextSizeLG).Weight(schema.FontWeightSemibold).ColumnSpanFull(),
+		entries.NewTextEntry(&m.Kind).
+			Badge().
+			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
+			Colors(colorsOf(models.MeetupKinds, models.MeetupKind.Color)...),
+		entries.NewTextEntry(&m.Level).Labels(labelsOf(models.Levels, models.Level.Label)...),
+		entries.NewTextEntry(&m.StartsAt).Label("Starts").DateTime().DateStyle(schema.DateStyleLong).Timezone(meetupZone),
+		entries.NewTextEntry(&m.EndsAt).Label("Ends").Time().Timezone(meetupZone).Placeholder("Open end"),
+		entries.NewRelationshipTextEntry(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Placeholder("Online only"),
+		entries.NewIconEntry(&m.Online).Boolean().Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")),
+		entries.NewTextEntry(&m.Topics).Badge().Placeholder("No topics"),
+		entries.NewTextEntry(&m.Keywords).Separator(",").Badge().Color(schema.ColorGray).Placeholder("No keywords"),
+		entries.NewRepeatableEntry(&m.Speakers).
+			Label("Speakers").
+			Placeholder("No guest speakers").
+			Schema(func(s *models.Speaker) []form.Component {
+				return []form.Component{
+					entries.NewTextEntry(&s.Name).Weight(schema.FontWeightMedium),
+					entries.NewTextEntry(&s.Topic),
+					entries.NewTextEntry(&s.Minutes).Suffix(" min"),
+					entries.NewIconEntry(&s.Keynote).Boolean().Labels(table.ValueLabel(true, "Keynote"), table.ValueLabel(false, "Talk")).IconOnly(),
+				}
+			}).
+			Table(
+				entries.NewTableColumn("Speaker"),
+				entries.NewTableColumn("Topic"),
+				entries.NewTableColumn("Slot").Alignment(schema.AlignmentEnd).Width("6rem"),
+				entries.NewTableColumn("Keynote").HiddenHeaderLabel().Alignment(schema.AlignmentCenter).Width("4rem"),
+			).
+			ColumnSpanFull(),
+	).Columns(2)
+}
+
+// The organisers' plan of the coming meetups. A meetup called off shows its
+// date in red, with the reason on hover. The room's capacity turns amber
+// once sponsors hold half of it, and red once they hold all of it, with how
+// many seats they hold under it. The audiences show as icons, the topics as
+// bullet points that open to the whole list, and the event page's keywords
+// as badges.
+func meetupTable(m *models.Meetup) *table.Table {
+	return table.New(
+		table.NewTextColumn(&m.Title).Sortable().Searchable(),
+		table.NewTextColumn(&m.Kind).
+			Badge().
+			Labels(labelsOf(models.MeetupKinds, models.MeetupKind.Label)...).
+			Colors(table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning), table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess)).
+			Color(schema.ColorInfo),
+		table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Icon(schema.IconMapPin).Sortable().Searchable(),
+		// An organiser checks a streamed meetup's stream from the list,
+		// beside the open page.
+		table.NewIconColumn(&m.Online).
+			Label("Where").
+			TrueIcon(schema.IconVideo).
+			FalseIcon(schema.IconMapPin).
+			TrueColor(schema.ColorInfo).
+			FalseColor(schema.ColorGray).
+			Labels(table.ValueLabel(true, "Streamed"), table.ValueLabel(false, "In the room only")).
+			IconOnly().
+			URLFunc(func(m *models.Meetup) string {
+				if !m.Online || m.StreamURL == nil {
+					return ""
+				}
+				return *m.StreamURL
+			}).
+			OpenURLInNewTab(),
+		table.NewTextColumn(&m.StartsAt).
+			DateTime().
+			DateStyle(schema.DateStyleFull).
+			Sortable().
+			ColorFunc(func(m *models.Meetup) schema.Color {
+				if m.CancelledAt == nil {
+					return ""
+				}
+				return schema.ColorDanger
+			}).
+			IconFunc(func(m *models.Meetup) schema.Icon {
+				if m.CancelledAt == nil {
+					return ""
+				}
+				return schema.IconCalendarX
+			}).
+			TooltipFunc(func(m *models.Meetup) string {
+				if m.CancellationReason == nil {
+					return ""
+				}
+				return *m.CancellationReason
+			}),
+		table.NewTextColumn(&m.EndsAt).Label("Ends").Time().Toggleable(),
+		table.NewTextColumn(&m.Capacity).
+			Numeric(0).
+			Placeholder("Unlimited").
+			ColorFunc(seatsColor).
+			DescriptionFunc(func(m *models.Meetup) string {
+				if m.Capacity == nil || m.ReservedSeats == 0 {
+					return ""
+				}
+				return fmt.Sprintf("%d for sponsors", m.ReservedSeats)
+			}),
+		table.NewTextColumn(&m.Price).Money("VND").Placeholder("Free"),
+		table.NewTextColumn(&m.Languages).List().LimitList(2),
+		// Organizers spot the meetups that still lack a programme.
+		table.NewExistsIconColumn(&m.AgendaItems).Label("Agenda"),
+		table.NewIconColumn(&m.Audiences).
+			Icons(
+				table.ValueIcon(models.AudienceBeginners, schema.IconSprout),
+				table.ValueIcon(models.AudienceExperts, schema.IconAward),
+				table.ValueIcon(models.AudienceStudents, schema.IconGraduationCap),
+				table.ValueIcon(models.AudienceTeams, schema.IconUsers),
+			).
+			Size(schema.IconSizeSM).
+			Toggleable(),
+		table.NewTextColumn(&m.Topics).Bulleted().LimitList(2).ExpandableLimitedList().Toggleable(),
+		table.NewTextColumn(&m.Keywords).Separator(",").Badge().ToggleableHiddenByDefault(),
+	).Filters(
+		// On by default: organisers plan ahead.
+		table.NewQueryFilter("upcoming").
+			Label("Upcoming").
+			Toggle().
+			Default().
+			QueryFunc(func(query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+				return query.WhereGe("starts_at", time.Now())
+			}),
+		// Two nights in one city share its readers, so an organizer looks
+		// around a place before booking it.
+		table.NewFormQueryFilter("near", nearForm).
+			Label("Near a place").
+			QueryFunc(near).
+			IndicatorsFunc(func(n *Near) []*table.Indicator {
+				return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
+			}),
+	).
+		// Organisers look up what is on in a city, which the list shows only
+		// as the venue's name.
+		Searchable(table.NewRelatedSearch(&m.Venue, "city")).
+		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
+}
+
+// The sponsors' share of a meetup's seats: all of them, or half.
+func seatsColor(m *models.Meetup) schema.Color {
+	switch {
+	case m.Capacity == nil:
+		return ""
+	case m.ReservedSeats >= *m.Capacity:
+		return schema.ColorDanger
+	case m.ReservedSeats*2 >= *m.Capacity:
+		return schema.ColorWarning
+	}
+
+	return ""
+}
+
+// The meetups still to come, the soonest first, then the cancelled ones,
+// then those past.
+func nextOccurrence(query *model.Builder[models.Meetup], direction table.SortDirection) *model.Builder[models.Meetup] {
+	order := " asc"
+	if direction == table.SortDirectionDesc {
+		order = " desc"
+	}
+
+	return query.
+		OrderByRaw("starts_at < ?"+order, time.Now()).
+		OrderByRaw("cancelled_at is not null" + order).
+		OrderByRaw("starts_at" + order)
 }
 
 // Near is the "Near a place" filter's input: a pin on the map, and how far
@@ -178,7 +430,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 					Avatar().
 					Disk("public").
 					Directory("speakers").
-					Visibility(form.FileVisibilityPublic).
+					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).
@@ -219,6 +471,41 @@ func agenda(m *models.Meetup) *form.Repeater {
 		MaxItems(12).
 		Cloneable().
 		ColumnSpanFull()
+}
+
+func levelOption(level models.Level) schema.SelectOption {
+	return form.Option(string(level), level.Label())
+}
+
+// labelsOf gives each of values its label, as a column or an entry shows it.
+func labelsOf[E ~string](values []E, label func(E) string) []schema.ValueLabel {
+	labels := make([]schema.ValueLabel, 0, len(values))
+	for _, value := range values {
+		labels = append(labels, table.ValueLabel(value, label(value)))
+	}
+
+	return labels
+}
+
+// colorsOf gives each of values its color, as a column or an entry shows it.
+func colorsOf[E ~string](values []E, color func(E) schema.Color) []schema.ValueColor {
+	colors := make([]schema.ValueColor, 0, len(values))
+	for _, value := range values {
+		colors = append(colors, table.ValueColor(value, color(value)))
+	}
+
+	return colors
+}
+
+// byValue gives each of values what of says of it, keyed as a field's
+// colors, icons and descriptions are.
+func byValue[E ~string, V any](values []E, of func(E) V) map[string]V {
+	keyed := make(map[string]V, len(values))
+	for _, value := range values {
+		keyed[string(value)] = of(value)
+	}
+
+	return keyed
 }
 
 func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {

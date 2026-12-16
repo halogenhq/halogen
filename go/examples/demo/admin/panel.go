@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
@@ -56,9 +57,9 @@ type (
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
-	posts := Posts().NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
-		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	comments := Comments()
+	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
 	agenda := AgendaItems(meetups)
 	// A meetup's pages: its details, its logistics, and its programme, whose
@@ -153,6 +154,13 @@ func Panel() *halogen.Panel[models.User] {
 		// A draft that nobody touched for a month goes with halogen:prune.
 		CollaborationDrafts(Drafts).
 		SavedViews(SavedViews).
+		AccessTokens(AccessTokens).
+		// Staff connect Claude and ChatGPT to the newsroom's MCP server, which
+		// acts as them within what they allow on the consent page, and revoke
+		// a client from their account. An admin's agent purges the page cache
+		// from Settings, once the admin confirms it.
+		OAuth(OAuth).
+		MCP(mcp.New().Action[PurgeCache]()).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

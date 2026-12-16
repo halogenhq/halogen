@@ -31,6 +31,7 @@ var rendered = []inertia.Page{
 	pages.Dashboard{},
 	pages.Error{},
 	pages.NewHostPage(hostComponent),
+	pages.OAuthAuthorize{},
 	pages.PagesShow{},
 	pages.ResourcesCreate{},
 	pages.ResourcesEdit{},

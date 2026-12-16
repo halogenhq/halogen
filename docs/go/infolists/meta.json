@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "entry-basics",
+    "text-entry",
     "icon-entry",
     "image-entry",
     "color-entry",

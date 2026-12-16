@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/export/xlsx"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -50,6 +51,9 @@ func Subscribers() *Resource[models.Subscriber] {
 			Delete:  policies.ManageSubscriber,
 			Export:  policies.ExportSubscribers,
 		}).
+		// Readers' personal data stays out of AI clients, whoever connects
+		// them.
+		MCP(func(*models.Subscriber) *mcp.Access { return mcp.NewAccess() }).
 		CreatePageRedirectFunc(func(*models.Subscriber) halogen.RedirectPage { return halogen.RedirectPageIndex }).
 		AfterCreate(sendConfirmation).
 		FormWithExtra(func(s *models.Subscriber, in *SubscriberInput) *form.Form {
@@ -85,7 +89,7 @@ func Subscribers() *Resource[models.Subscriber] {
 			return entries.New(
 				entries.NewTextEntry(&s.Email).Icon(schema.IconMail).InlineLabel().Copyable(),
 				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
-				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) any {
+				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) []string {
 					names := make([]string, len(s.Interests.V))
 					for i, key := range s.Interests.V {
 						names[i] = edition(key)
@@ -102,7 +106,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				// the address alone, and by name apart from it.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
 				// It sorts by the first name, which every reader has.
-				table.NewComputedTextColumn("name", func(s *models.Subscriber) any {
+				table.NewComputedTextColumn("name", func(s *models.Subscriber) string {
 					if s.LastName == nil {
 						return s.FirstName
 					}

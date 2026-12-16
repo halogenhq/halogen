@@ -1,0 +1,24 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createAccessTokensTable(ctx context.Context) error {
+	return schema.Create(ctx, "halogen_access_tokens", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.String("name")
+		table.String("token_hash").Length(64)
+		table.JSON("scopes")
+		table.Timestamp("expires_at")
+		table.Timestamp("last_used_at").Nullable()
+		table.Timestamp("revoked_at").Nullable()
+		table.Timestamp("created_at")
+
+		table.Index("token_hash")
+		table.Index("user_id", "created_at")
+	})
+}

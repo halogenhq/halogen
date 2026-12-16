@@ -338,8 +338,8 @@ impl<U: Authenticatable> Oauth<U> {
             let row = OauthClientRow {
                 client_id: client_id.to_owned(),
                 name: document.client_name.unwrap_or_else(|| host_of(client_id)),
-                client_uri: document.client_uri,
-                logo_uri: document.logo_uri,
+                client_uri: https_only(document.client_uri),
+                logo_uri: https_only(document.logo_uri),
                 redirect_uris: document.redirect_uris,
                 is_registered: false,
             };
@@ -605,6 +605,30 @@ pub(crate) fn host_of(url: &str) -> String {
     host.to_ascii_lowercase()
 }
 
+// A client registers one to ten redirect URIs, by registration or by its metadata document.
+const MAX_REDIRECT_URIS: usize = 10;
+
+pub(crate) fn is_redirect_uri(uri: &str) -> bool {
+    let host = host_of(uri);
+    !uri.contains('#')
+        && !uri.chars().any(char::is_whitespace)
+        && !host.is_empty()
+        && match uri.split_once("://").map(|(scheme, _)| scheme) {
+            Some("https") => true,
+            Some("http") => matches!(host.as_str(), "127.0.0.1" | "::1" | "localhost"),
+            _ => false,
+        }
+}
+
+pub(crate) fn has_redirect_uris(uris: &[String]) -> bool {
+    (1..=MAX_REDIRECT_URIS).contains(&uris.len()) && uris.iter().all(|uri| is_redirect_uri(uri))
+}
+
+// A client's links show on the consent page, so one that isn't HTTPS is dropped.
+pub(crate) fn https_only(uri: Option<String>) -> Option<String> {
+    uri.filter(|uri| uri.starts_with("https://"))
+}
+
 fn server_error(error: laravel::Error) -> OauthError {
     laravel::report(error);
     OauthError::new("server_error", "the authorization server failed")
@@ -631,6 +655,22 @@ mod tests {
             sha256_hex("abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn a_redirect_uri_is_https_or_on_the_loopback_address() {
+        assert!(is_redirect_uri("https://chatgpt.com/connector_platform_oauth_redirect"));
+        assert!(is_redirect_uri("http://127.0.0.1:3000/callback"));
+        assert!(is_redirect_uri("http://localhost:6274/oauth/callback"));
+        assert!(!is_redirect_uri("http://evil.test/callback"));
+        assert!(!is_redirect_uri("https://claude.ai/callback#fragment"));
+        assert!(!is_redirect_uri("javascript:alert(1)"));
+        assert!(!is_redirect_uri("javascript://claude.ai/%0Aalert(1)"));
+        assert!(!is_redirect_uri("/relative"));
+        assert!(!has_redirect_uris(&[]));
+        assert!(!has_redirect_uris(
+            &["https://claude.ai/callback".to_owned()].repeat(11)
+        ));
     }
 
     #[test]

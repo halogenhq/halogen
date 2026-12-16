@@ -214,6 +214,96 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	return labels, nil
 }
 
+// The create form starts on fill, from the URL, or else on each field's default. Anyone can write the URL, so a record
+// that a relationship doesn't offer the user gets no label.
+func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.Value) (schema.OptionLabels, error) {
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok {
+		return schema.OptionLabels{}, nil
+	}
+	access, err := r.fieldAccess(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defaults, err := bind.ResolveDefaults(ctx, r.inputs)
+	if err != nil {
+		return nil, err
+	}
+	start := schema.ResourceRecord{}
+	for _, input := range recordInputs(r.inputs) {
+		column := input.Field.Column
+		if access.IsHidden(column) || slices.Contains(input.HiddenOn, schema.OperationCreate) {
+			continue
+		}
+		if value, ok := fill[column]; ok {
+			start[column] = value
+		} else if value, ok := defaults[column]; ok {
+			start[column] = value
+		} else if len(input.Default) > 0 {
+			start[column] = input.Default
+		}
+	}
+	labels, err := itemOptionLabels(ctx, r.inputs, func() (schema.ResourceRecord, error) { return start, nil })
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range recordInputs(r.inputs) {
+		var chosen any
+		value, ok := start[input.Field.Column]
+		if !ok || input.OptionLabels == nil || input.Related == nil && !input.SearchResults || json.Unmarshal(value, &chosen) != nil {
+			continue
+		}
+		keys := validate.OptionValues(chosen)
+		if input.Related != nil {
+			if keys, err = offeredKeys(ctx, panel, input, keys); err != nil {
+				return nil, err
+			}
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		found, err := input.OptionLabels(ctx, keys)
+		if err != nil {
+			return nil, err
+		}
+		if len(found) == 0 {
+			continue
+		}
+		if _, list := chosen.([]any); list {
+			labels[input.Field.Column] = schema.OptionLabel{Options: found}
+		} else {
+			labels[input.Field.Column] = schema.OptionLabel{Label: found[0].Label}
+		}
+	}
+
+	return labels, nil
+}
+
+// offeredKeys returns those of keys whose records input's relationship
+// offers the user on ctx: in its resource's scope, which the user may list,
+// and kept by the field's own query.
+func offeredKeys(ctx context.Context, p *panel, input bind.Input, keys []string) ([]string, error) {
+	related, ok := p.resourceOf(input.Related)
+	if !ok {
+		return nil, nil
+	}
+	var offered []string
+	for _, key := range keys {
+		if slices.Contains(offered, key) {
+			continue
+		}
+		reached, err := reaches(ctx, related, input.Holds, []any{key})
+		if err != nil {
+			return nil, err
+		}
+		if reached {
+			offered = append(offered, key)
+		}
+	}
+
+	return offered, nil
+}
+
 // False when the select labels none of the values that raw, its field's JSON, holds.
 func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (schema.OptionLabel, bool, error) {
 	var value any

@@ -504,6 +504,14 @@
                             "description": "The page that the user returns to without confirming: the one the action ran from.",
                             "type": "string"
                         },
+                        "hasPassword": {
+                            "description": "Whether the user has a password, which the page asks for without a second factor. With neither, the\npage offers to log in again, since a recent login then confirms it's them.",
+                            "type": "boolean"
+                        },
+                        "hasRecovery": {
+                            "description": "Whether the user may answer with one of their recovery codes instead.",
+                            "type": "boolean"
+                        },
                         "passkeyOptions": {
                             "description": "The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,\nwhen the provider is a passkey.",
                             "tsType": "unknown"
@@ -530,14 +538,16 @@
                             ]
                         },
                         "url": {
-                            "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.",
+                            "description": "Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a\nsecond factor.",
                             "type": "string"
                         }
                     },
                     "required": [
                         "url",
                         "providers",
-                        "cancelUrl"
+                        "cancelUrl",
+                        "hasPassword",
+                        "hasRecovery"
                     ]
                 }
             ],
@@ -1697,6 +1707,10 @@
                     "$ref": "#/$defs/AppAuthenticationState",
                     "description": "Codes from an authenticator app."
                 },
+                "confirmUrl": {
+                    "description": "The confirm page, which a user who hasn't confirmed it's them recently passes before they change\na factor.",
+                    "type": "string"
+                },
                 "email": {
                     "$ref": "#/$defs/EmailAuthenticationState",
                     "description": "Codes by email."
@@ -1721,7 +1735,8 @@
                 }
             },
             "required": [
-                "isRequired"
+                "isRequired",
+                "confirmUrl"
             ],
             "type": "object"
         },

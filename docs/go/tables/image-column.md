@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes the images for screen readers. |
 | [Decorative images](#decorative) | `Decorative` | — | Marks the images as adding nothing to the row. |
 | [Storage disk](#disk) | `Disk` | a disk's name | Reads the images from files on a disk. |
-| [File visibility](#visibility) | `Visibility` | `form.FileVisibility` | Serves the files at public or signed URLs. |
+| [File visibility](#visibility) | `Visibility` | `schema.FileVisibility` | Serves the files at public or signed URLs. |
 | [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image for records without one. |
 | [Image height](#image_height) | `ImageHeight` | `int64` pixels | Sets the images' height, 40 by default. |
 | [Image width](#image_width) | `ImageWidth` | `int64` pixels | Sets the images' width. |
@@ -89,7 +89,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### File visibility [#visibility]
 
-`Visibility` chooses public URLs with `form.FileVisibilityPublic`, or signed ones with `form.FileVisibilityPrivate`, whatever the disk; the file upload field takes the same `form.FileVisibility`. Without `Disk`, the application's default disk holds the paths.
+`Visibility` chooses public URLs with `schema.FileVisibilityPublic`, or signed ones with `schema.FileVisibilityPrivate`, whatever the disk; the file upload field takes the same `schema.FileVisibility`. Without `Disk`, the application's default disk holds the paths.
 
 ::include[../../../go/examples/shop/docs/tables/image-column/admin/columns.go#tables/image-column/6]{meta='title="admin/products.go"'}
 

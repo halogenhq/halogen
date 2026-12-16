@@ -24,6 +24,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// The session key of the page that a confirmation returns to. The panel's
+// intended URL stays for the gates, so a user who sets up a required factor
+// still reaches the page that they wanted.
+const confirmationReturnKey = "halogen.password_confirmation.return"
+
 // Scope puts the request's account scope on its context, for the public
 // accounts package and the guests' reads, and sends a visit that a page or
 // an action locked for a password confirmation to confirm it.
@@ -43,13 +48,10 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 		}
 	}
 	if r.HasSession() && auth.Check(r) {
-		if last, ok := r.Session().Value[accountsession.Confirmed](accountsession.ConfirmedKey); ok && last.User == auth.ID(r) {
-			age := date.Now(r).Sub(last.At)
-			scope.Recent = age >= 0 && age < a.ConfirmationTimeout
-		}
+		scope.Recent = a.isRecent(r)
 	}
 	response := next(r.WithContext(accountsession.With(r.Context(), scope)))
-	if scope.Destination == "" || response.Status != http.StatusLocked || (r.ExpectsJSON() && r.Header.Get("X-Inertia") == "") {
+	if scope.Destination == "" || response.Status != http.StatusLocked {
 		return response
 	}
 	if page := panelsession.WholePage(r); page != nil {
@@ -58,9 +60,41 @@ func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 	if panelsession.IsReadOnly(r) {
 		return response
 	}
-	r.Session().Put(a.services.Intended, scope.Destination)
+	r.Session().Put(confirmationReturnKey, scope.Destination)
+	if isFetch(r) {
+		return response
+	}
 
 	return web.Redirect(urls.To(r, a.services.Path+"/confirm-password")).WithStatus(http.StatusSeeOther)
+}
+
+// A script's request, which reads the refusal and visits the confirm page
+// itself.
+func isFetch(r *web.Request) bool {
+	return r.ExpectsJSON() && r.Header.Get("X-Inertia") == ""
+}
+
+// A user with neither a password nor a second factor has only their login to
+// show.
+func (a *Accounts) isRecent(r *web.Request) bool {
+	if a.isWithinTimeout(r, accountsession.ConfirmedKey) {
+		return true
+	}
+	user := a.users.Current(r)
+
+	return user != nil && user.AuthPassword() == "" && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey)
+}
+
+// The session's entry names its user, so that an impersonation inherits
+// neither the impersonator's confirmation nor their login.
+func (a *Accounts) isWithinTimeout(r *web.Request, key string) bool {
+	last, ok := r.Session().Value[accountsession.Confirmed](key)
+	if !ok || last.User != auth.ID(r) {
+		return false
+	}
+	age := date.Now(r).Sub(last.At)
+
+	return age >= 0 && age < a.ConfirmationTimeout
 }
 
 func isPasswordConfirmed(ctx context.Context) bool {
@@ -86,10 +120,50 @@ func (a *Accounts) CheckAction(r *web.Request, action schema.Action, allowed err
 func (a *Accounts) ConfirmationRequired(r *web.Request, action string) error {
 	if scope := accountsession.From(r); scope != nil {
 		target := r.Referer()
-		if action == "" && r.Method == http.MethodGet {
+		if action == "" && r.Method == http.MethodGet && !isFetch(r) {
 			target = r.URL.RequestURI()
 		}
 		scope.Destination = urls.To(r, returnTo(a.services.Path, target, r.URL.Path, action, r.PathValue("record")))
+	}
+
+	return web.Errorf(http.StatusLocked, "%s", a.services.Trans(r, "auth.password_confirmation.required", nil))
+}
+
+// AllowRequiredSetUp lets a recent login stand for the confirmation when the
+// panel forces the user to set up their first second factor. Anywhere else,
+// a stolen session could turn a factor of its own on and confirm with that.
+func (a *Accounts) AllowRequiredSetUp(r *web.Request, next web.Next) *web.Response {
+	user := a.users.Current(r)
+	if a.services.Factors.IsRequired(user) && len(a.enabled(user)) == 0 && a.isWithinTimeout(r, accountsession.LoggedInKey) {
+		accountsession.From(r).Recent = true
+	}
+
+	return next(r)
+}
+
+// RequireConfirmation is Laravel's password.confirm.
+func (a *Accounts) RequireConfirmation(r *web.Request, next web.Next) *web.Response {
+	if !isPasswordConfirmed(r) {
+		return web.Fail(a.ConfirmationRequired(r, ""))
+	}
+
+	return next(r)
+}
+
+// ConfirmBefore refuses r, whose answer is JSON and so follows no redirect,
+// unless the user confirmed their password recently. The renderer opens the
+// confirm page, which leads back to the page that sent r, with query added.
+func (a *Accounts) ConfirmBefore(r *web.Request, query string) error {
+	if isPasswordConfirmed(r) {
+		return nil
+	}
+	if scope := accountsession.From(r); scope != nil {
+		page := returnTo(a.services.Path, r.Referer(), r.URL.Path, "", "")
+		separator := "?"
+		if strings.Contains(page, "?") {
+			separator = "&"
+		}
+		scope.Destination = urls.To(r, page+separator+query)
 	}
 
 	return web.Errorf(http.StatusLocked, "%s", a.services.Trans(r, "auth.password_confirmation.required", nil))
@@ -123,19 +197,21 @@ func (a *Accounts) enabled(user auth.Authenticatable) []string {
 }
 
 func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
-	intended, _ := r.Session().Value[string](a.services.Intended)
+	returns, _ := r.Session().Value[string](confirmationReturnKey)
+	user := a.users.Current(r)
 	props := pages.AuthConfirmPassword{
-		URL: urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.services.Path)),
+		HasPassword: user.AuthPassword() != "",
+		URL:         urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(returns, urls.To(r, a.services.Path)),
 		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
 	}
 	if a.services.Factors == nil {
 		return pages.RenderInBrowser(r, props)
 	}
-	asked, err := a.services.Factors.Ask(r, a.services.Path, a.users.Current(r), a.services.Trans)
+	asked, err := a.services.Factors.Ask(r, a.services.Path, user, a.services.Trans)
 	if err != nil {
 		return web.Fail(err)
 	}
-	props.Providers, props.PasskeyOptions = asked.Providers, asked.PasskeyOptions
+	props.Providers, props.PasskeyOptions, props.HasRecovery = asked.Providers, asked.PasskeyOptions, a.services.Factors.HasRecovery(user)
 	if asked.Provider != "" {
 		props.Provider = schema.NewNullable(asked.Provider)
 	}
@@ -177,6 +253,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 		Password string `json:"password"`
 		Provider string `json:"provider"`
 		Code     string `json:"code"`
+		Recovery string `json:"recovery_code"`
 	}
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
@@ -185,7 +262,11 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	user := a.users.Current(r)
 	enabled := a.enabled(user)
 	field, key := "password", "auth.password_confirmation.invalid"
-	if len(enabled) > 0 {
+	recovery := strings.TrimSpace(answer.Recovery)
+	switch {
+	case len(enabled) > 0 && recovery != "":
+		field, key = "recovery_code", "auth.multi_factor.challenge.invalid_recovery_code"
+	case len(enabled) > 0:
 		field, key = "code", "auth.multi_factor.challenge.invalid"
 	}
 	// An answer counts against the user's limit before it's verified, and an address's answers take turns, since only
@@ -201,9 +282,12 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 			return err
 		}
 		var err error
-		if len(enabled) == 0 {
+		switch field {
+		case "password":
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-		} else {
+		case "recovery_code":
+			valid, err = a.services.Factors.SpendRecoveryCode(r, user, recovery)
+		default:
 			valid, err = a.services.Factors.Verify(r, panel, user, answer.Provider, answer.Code)
 		}
 		if err != nil || valid {
@@ -226,5 +310,7 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 	r.Session().Forget(preparedKey)
 	dispatch(r, accounts.PasswordConfirmed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 
-	return a.services.RedirectIntended(r)
+	returns, _ := r.Session().Pull[string](confirmationReturnKey)
+
+	return web.Redirect(cmp.Or(returns, urls.To(r, panel)))
 }

@@ -14,7 +14,9 @@ use serde_json::{Value, json};
 /// ```ignore
 /// let idp = FakeIdentityProvider::new("https://acme.okta.example", "acme-2026");
 /// let http = client::fake().with(JWKS_URI, idp.jwk_set()).prevent_stray_requests();
-/// let assertion = idp.id_jag(json!({ "sub": "00u-minh", "email": minh.email, "aud": .., "exp": .. }));
+/// let assertion = idp.id_jag(json!({
+///     "sub": "00u-minh", "email": minh.email, "email_verified": true, "aud": .., "exp": ..
+/// }));
 /// ```
 pub struct FakeIdentityProvider {
     issuer: String,

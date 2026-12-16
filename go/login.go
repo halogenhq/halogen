@@ -203,6 +203,7 @@ func dispatch(r *web.Request, e any) {
 // The router takes /{tenant}/database-notifications and /database-notifications/{id} as equally specific.
 func (p *panel) accountRoutes(_ *routing.Router, member *routing.Router) {
 	p.userMenuRoutes(member).Name("user-menu.actions")
+	p.consentRoutes(member)
 	if p.tenancy == nil {
 		p.ownRoutes(member)
 		return
@@ -220,6 +221,7 @@ func (p *panel) ownRoutes(route *routing.Router) {
 	p.notificationRoutes(route)
 	p.queuedRunRoutes(route)
 	p.broadcastingRoutes(route)
+	p.aiAccountRoutes(route)
 }
 
 func (p *panel) passwordRoutes(route *routing.Router) {

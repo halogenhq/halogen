@@ -111,6 +111,8 @@ type Users interface {
 	With(ctx context.Context, user auth.Authenticatable) context.Context
 	// Find returns the user with the key id, or nil.
 	Find(ctx context.Context, id string) (auth.Authenticatable, error)
+	// FindByEmail returns the user whose email address is email, or nil.
+	FindByEmail(ctx context.Context, email string) (auth.Authenticatable, error)
 	// Rows returns a query over the users.
 	Rows() rows.Rows
 
@@ -162,6 +164,12 @@ func (of[U]) With(ctx context.Context, user auth.Authenticatable) context.Contex
 
 func (of[U]) Find(ctx context.Context, id string) (auth.Authenticatable, error) {
 	user, err := (auth.ModelUsers[U]{}).Find(ctx, id)
+
+	return Held(user), err
+}
+
+func (of[U]) FindByEmail(ctx context.Context, email string) (auth.Authenticatable, error) {
+	user, err := (auth.ModelUsers[U]{}).FindByEmail(ctx, email)
 
 	return Held(user), err
 }

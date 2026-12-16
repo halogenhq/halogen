@@ -225,6 +225,12 @@ type AuthConfirmPasswordProps struct {
 
 	// CancelURL is the page that the user returns to without confirming: the one the action ran from.
 	CancelURL string `json:"cancelUrl"`
+	// HasPassword is whether the user has a password, which the page asks for without a second
+	// factor. With neither, the page offers to log in again, since a recent login then confirms it's
+	// them.
+	HasPassword bool `json:"hasPassword"`
+	// HasRecovery is whether the user may answer with one of their recovery codes instead.
+	HasRecovery bool `json:"hasRecovery"`
 	// PasskeyOptions is the options of the passkey ceremony, which the browser passes to
 	// `navigator.credentials.get`, when the provider is a passkey.
 	PasskeyOptions jsontext.Value `json:"passkeyOptions,omitzero"`
@@ -237,7 +243,8 @@ type AuthConfirmPasswordProps struct {
 	// ResendURL is where "Send a new code" posts, when the provider sends its codes, as email
 	// authentication does.
 	ResendURL Nullable[string] `json:"resendUrl,omitzero"`
-	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+	// URL is where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }`
+	// for a second factor.
 	URL string `json:"url"`
 }
 
@@ -318,6 +325,17 @@ type ConsentScope struct {
 	Label string `json:"label"`
 	// Scope is the scope: `read`, `write`, `delete` or `actions`.
 	Scope string `json:"scope"`
+}
+
+// CreatedAccessToken is the answer to New token, which alone holds the token's plain text: the
+// response is `Cache-Control: no-store`, and the modal shows it once.
+type CreatedAccessToken struct {
+	// MCPURL is the panel's MCP server, which the client connects to with the token.
+	MCPURL string `json:"mcpUrl"`
+	// PlainText is the token, which the client sends as `Authorization: Bearer ..`.
+	PlainText string `json:"plainText"`
+	// Token is the token as the list shows it.
+	Token AccessTokenItem `json:"token"`
 }
 
 // DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
@@ -505,6 +523,9 @@ type MultiFactorAuthenticationProviderState struct {
 type MultiFactorAuthenticationState struct {
 	// App is codes from an authenticator app.
 	App *AppAuthenticationState `json:"app,omitzero"`
+	// ConfirmURL is the confirm page, which a user who hasn't confirmed it's them recently passes
+	// before they change a factor.
+	ConfirmURL string `json:"confirmUrl"`
 	// Email is codes by email.
 	Email *EmailAuthenticationState `json:"email,omitzero"`
 	// IsRequired is whether the panel requires the user to keep a provider on.

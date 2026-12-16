@@ -41,7 +41,9 @@ pub(crate) use read_session::{ReadSession, SessionLoaded, WriteSession};
 pub(crate) use record_remembered_login::RecordRememberedLogin;
 pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;
-pub(crate) use require_password_confirmation::RequirePasswordConfirmation;
+pub(crate) use require_password_confirmation::{
+    AllowRequiredSetUp, RequirePasswordConfirmation, RequireRecentConfirmation,
+};
 pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use require_verified_email::RequireVerifiedEmail;
 pub(crate) use session_ended::{SessionEnded, unauthenticated};

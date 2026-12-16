@@ -25,11 +25,11 @@ use crate::http::handlers::{
     resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
-    AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
+    AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
     RecordRememberedLogin, RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
-    RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
-    SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
+    RequirePasswordConfirmation, RequireRecentConfirmation, RequireTenantSubscription, RequireVerifiedEmail,
+    SCHEME_COOKIE, SET_UP_PATH, SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -268,7 +268,15 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let challenged = authenticate
         .clone()
         .with(RequireVerifiedEmail(panel.clone()))
-        .with(RequireMultiFactorChallenge(panel.clone()));
+        .with(RequireMultiFactorChallenge(panel.clone()))
+        .with(RequirePasswordConfirmation(panel.clone()));
+    // Every change of a user's second factors asks for a recent confirmation.
+    let required_set_up = MiddlewareGroup::new().with(AllowRequiredSetUp(panel.clone()));
+    let confirmed = required_set_up.clone().with(RequireRecentConfirmation(panel.clone()));
+    let factor_changes = FactorChanges {
+        confirmed,
+        required_set_up,
+    };
     let gates = MiddlewareGroup::new()
         .with(RequireVerifiedEmail(panel.clone()))
         .with(RequireMultiFactorChallenge(panel.clone()))
@@ -420,11 +428,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 }
             });
 
-            if let Some(multi_factor_authentication) = multi_factor_authentication {
-                route
-                    .middleware(challenged)
-                    .group(|route| multi_factor_authentication.routes::<U, I>(route));
-            }
+            // A user confirms it's them to set up the second factor that the panel requires.
+            route.middleware(challenged).group(|route| {
+                password_confirmations::routes::<U, I>(route);
+                if let Some(multi_factor_authentication) = multi_factor_authentication {
+                    multi_factor_authentication.routes::<U, I>(route, &factor_changes);
+                }
+            });
 
             if let Some(guest_routes) = guest_routes.clone() {
                 let readable = route.without_middleware::<SessionEnded<U>>().middleware(guest_routes);
@@ -441,7 +451,6 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U, I>);
-                password_confirmations::routes::<U, I>(route);
                 if ai.has_oauth {
                     route.get(oauth_consents::PATH, oauth_consents::create::<U, I>);
                     route.post(oauth_consents::PATH, oauth_consents::store::<U, I>);
@@ -544,7 +553,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                         .without_middleware::<WriteSession>();
                                 }
                                 if let Some(multi_factor_authentication) = multi_factor_authentication {
-                                    multi_factor_authentication.routes::<U, I>(route);
+                                    multi_factor_authentication.routes::<U, I>(route, &factor_changes);
                                 }
                                 route
                                     .post("/tenant-menu/actions/{action}", tenant_menu_actions::store::<U, I>)
@@ -751,38 +760,48 @@ struct MultiFactorRoutes {
     hosted: bool,
 }
 
+// A provider's own actions require the confirmation themselves, once `authorize` lets the user run them.
+struct FactorChanges {
+    confirmed: MiddlewareGroup,
+    required_set_up: MiddlewareGroup,
+}
+
 impl MultiFactorRoutes {
-    fn routes<U: PanelUser, I: PanelId>(self, route: &mut Router) {
+    fn routes<U: PanelUser, I: PanelId>(self, route: &mut Router, changes: &FactorChanges) {
         route.get(SET_UP_PATH, multi_factor_set_up::show::<U, I>);
         let base = "/multi-factor-authentication";
-        if self.app {
-            route.get(&format!("{base}/app/create"), app_authentication::create::<U, I>);
-            route.post(&format!("{base}/app"), app_authentication::store::<U, I>);
-            route.delete(&format!("{base}/app"), app_authentication::destroy::<U, I>);
-            route.post(&format!("{base}/app/recovery-codes"), recovery_codes::store::<U, I>);
-        }
-        if self.email {
-            route.post(
-                &format!("{base}/email/codes"),
-                email_authentication_codes::store::<U, I>,
-            );
-            route.post(&format!("{base}/email"), email_authentication::store::<U, I>);
-            route.delete(&format!("{base}/email"), email_authentication::destroy::<U, I>);
-        }
-        #[cfg(feature = "passkeys")]
-        if self.passkeys {
-            use crate::http::handlers::passkeys;
-            route.get(&format!("{base}/passkeys/create"), passkeys::create::<U, I>);
-            route.post(&format!("{base}/passkeys"), passkeys::store::<U, I>);
-            route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U, I>);
-        }
+        route.middleware(changes.confirmed.clone()).group(|route| {
+            if self.app {
+                route.get(&format!("{base}/app/create"), app_authentication::create::<U, I>);
+                route.post(&format!("{base}/app"), app_authentication::store::<U, I>);
+                route.delete(&format!("{base}/app"), app_authentication::destroy::<U, I>);
+                route.post(&format!("{base}/app/recovery-codes"), recovery_codes::store::<U, I>);
+            }
+            if self.email {
+                route.post(
+                    &format!("{base}/email/codes"),
+                    email_authentication_codes::store::<U, I>,
+                );
+                route.post(&format!("{base}/email"), email_authentication::store::<U, I>);
+                route.delete(&format!("{base}/email"), email_authentication::destroy::<U, I>);
+            }
+            #[cfg(feature = "passkeys")]
+            if self.passkeys {
+                use crate::http::handlers::passkeys;
+                route.get(&format!("{base}/passkeys/create"), passkeys::create::<U, I>);
+                route.post(&format!("{base}/passkeys"), passkeys::store::<U, I>);
+                route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U, I>);
+            }
+        });
         if self.hosted {
-            route
-                .post(
-                    &format!("{base}/{{provider}}/actions/{{action}}"),
-                    multi_factor_provider_actions::store::<U, I>,
-                )
-                .middleware(HandlePrecognitiveRequests);
+            route.middleware(changes.required_set_up.clone()).group(|route| {
+                route
+                    .post(
+                        &format!("{base}/{{provider}}/actions/{{action}}"),
+                        multi_factor_provider_actions::store::<U, I>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
+            });
         }
     }
 }

@@ -12,7 +12,7 @@ func ExampleNewComputedTextEntry() {
 	panel := Panel(func(p *Post) *entries.Infolist {
 		return entries.New(
 			entries.NewTextEntry(&p.Title),
-			entries.NewComputedTextEntry("words", func(post *Post) any { return len(strings.Fields(post.Content)) }).Numeric(0),
+			entries.NewComputedTextEntry("words", func(post *Post) int { return len(strings.Fields(post.Content)) }).Numeric(0),
 		)
 	})
 

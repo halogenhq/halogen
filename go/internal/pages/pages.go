@@ -130,12 +130,27 @@ func NewHostPage(component string) *HostPage {
 // Component returns the page's Inertia component, the host's.
 func (p HostPage) Component() string { return p.component }
 
+// OAuthAuthorize is the props of the consent page, Halogen/OAuth/Authorize.
+type OAuthAuthorize struct {
+	Client            schema.OAuthClientInfo   `json:"client"`
+	IsStepUp          bool                     `json:"isStepUp"`
+	RedirectURI       string                   `json:"redirectUri"`
+	Request           string                   `json:"request"`
+	Resources         []schema.ConsentResource `json:"resources"`
+	Scopes            []schema.ConsentScope    `json:"scopes"`
+	SelectedResources []string                 `json:"selectedResources"`
+	URL               string                   `json:"url"`
+}
+
+// Component returns the page's Inertia component.
+func (OAuthAuthorize) Component() string { return string(schema.PageComponentOAuthAuthorize) }
+
 // PagesShow is the props of a schema page, Halogen/Pages/Show, whose
 // widgets' data are keyed props.
 type PagesShow struct {
 	ActionBadges              *inertia.Prop                                          `json:"actionBadges,omitzero"`
 	ActionStates              map[string]schema.RecordActionState                    `json:"actionStates,omitzero"`
-	AIAccess                  schema.Nullable[schema.AIAccessState]                  `json:"aiAccess,omitzero"`
+	AIAccess                  *inertia.Prop                                          `json:"aiAccess,omitzero"`
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`
 	Discussion                *inertia.Prop                                          `json:"discussion,omitzero"`
 	DownloadURLs              schema.FileURLs                                        `json:"downloadUrls"`

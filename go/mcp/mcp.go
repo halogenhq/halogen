@@ -1,0 +1,75 @@
+// Package mcp declares a panel's MCP server, through which AI clients such as
+// Claude and ChatGPT read and write its records as one of its users: the
+// server's settings, and what each resource opens to it.
+//
+// A call goes through the pages' own policies, tenants, hidden fields,
+// validation and hooks. What a client may do is what the resource opens, the
+// credential grants and the user's policies allow, all three.
+package mcp
+
+import (
+	"reflect"
+
+	"go.laravel.com/rate"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// MCP is the settings of a panel's MCP server, which Panel.MCP serves at the
+// panel's /mcp.
+type MCP struct {
+	settings bind.MCP
+}
+
+// New returns a server that takes requests from the panel's own origin and
+// from clients outside a browser, 120 calls a minute, of which 30 write:
+//
+//	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
+func New() *MCP {
+	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+}
+
+// AllowedOrigins lets pages of origins, such as "https://claude.ai", call the
+// server, beside the panel's own. It refuses a request whose Origin is any
+// other with a 403, since a page that rebinds its DNS name could reach the
+// server otherwise.
+func (m *MCP) AllowedOrigins(origins ...string) *MCP {
+	for _, origin := range origins {
+		m.settings.AllowedOrigins = append(m.settings.AllowedOrigins, bind.NormalizedOrigin(origin))
+	}
+
+	return m
+}
+
+// RateLimit sets how many tools a credential calls, and a user with all of
+// theirs, 120 a minute unless set. A call over it is an error that says when
+// to try again.
+func (m *MCP) RateLimit(limit rate.Limit) *MCP {
+	m.settings.RateLimit = limit
+
+	return m
+}
+
+// WriteRateLimit sets how many of those calls may write a record or run an
+// action, 30 a minute unless set.
+func (m *MCP) WriteRateLimit(limit rate.Limit) *MCP {
+	m.settings.WriteRateLimit = limit
+
+	return m
+}
+
+// Action opens the header action A of one of the panel's pages, under the
+// page's access check and the action's own, to a credential whose actions
+// scope reaches every resource:
+//
+//	mcp.New().Action[actions.ClearCache]()
+//
+// The panel fails to boot when no page runs A, or when several do.
+func (m *MCP) Action[A any]() *MCP {
+	m.settings.Actions = bind.AddActionRef(m.settings.Actions, bind.ActionRefOf(reflect.TypeFor[A]()))
+
+	return m
+}
+
+// BindMCP returns the settings as the panel reads them.
+func (m *MCP) BindMCP() bind.MCP { return m.settings }

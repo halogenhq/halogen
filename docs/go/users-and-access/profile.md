@@ -1,6 +1,6 @@
 ---
 title: "Provide a profile and account page"
-description: Provide a typed profile form with account details, password updates and second-factor management.
+description: Provide a typed profile form with account details, password updates, second-factor management and access for AI clients.
 type: how-to
 related:
   - users-and-access/email-change
@@ -13,7 +13,7 @@ prerequisites:
 filament: profile
 ---
 
-Give each user one account page for details, password changes and enrolled factors. The profile is a schema page, with a mount function that reads the user and a submit function that saves them.
+Give each user one account page for details, password changes, enrolled factors and the clients that act as them. The profile is a schema page, with a mount function that reads the user and a submit function that saves them.
 
 ## Generate the account page
 
@@ -33,7 +33,7 @@ Register the profile and the email-change flow:
 
 ## Save details through typed input
 
-`MountFunc` reads the authenticated user, and `SubmitFunc` receives that user and the validated input. Add any extra attribute to the data type, the form, the mount and the update together. Keep stored secrets out of the data type, since its values reach the browser.
+`MountFunc` reads the authenticated user, and `SubmitFunc` receives that user and the validated input. Add any extra attribute to the data type, the form, the mount and the update together. Keep stored secrets out of the data type, since its values reach the browser. `form.NewAIAccess` places the user's [access tokens and AI clients](../integrations/access.md#let-users-create-tokens) among the form's components, and they save on their own.
 
 `CurrentPassword` checks a supplied password against the user's hash, five tries a minute under the budget that the password update shares, and never writes it. Require a value explicitly when the email changes, as `saveProfile` does with an `InputError` on `current_password`. `accounts.RequestEmailChange`, from Halogen's `halogenhq.dev/halogen/accounts`, leaves the original address stored until verification completes.
 
@@ -45,7 +45,7 @@ The profile includes a separate **Update password** section. It posts to `PUT {p
 
 ## Manage second factors
 
-The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. Passkeys are added one by one, each with a name, and removed the same way. A provider of a plugin's or of your own shows its actions there too.
+The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a code from the app and displays recovery codes once. Email setup requires a mailed code. Passkeys are added one by one, each with a name, and removed the same way. A provider of a plugin's or of your own shows its actions there too. Every change asks for a [recent confirmation](mfa.md#confirm-before-a-factor-changes) first.
 
 A panel offering [multi-factor authentication](mfa.md) requires a profile at boot:
 

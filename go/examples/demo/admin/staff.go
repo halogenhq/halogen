@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -63,7 +64,14 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			View:    policies.ViewStaffMember,
 			Update:  policies.UpdateStaffMember,
 			Delete:  policies.DeleteStaffMember,
+			// An admin revokes the token that a contributor forgot on an
+			// old laptop.
+			RevokeAIAccess: policies.RevokeAIAccess,
 		}).
+		// An AI client reads who works at the newsroom, never the token of
+		// the magazine's own API that an admin sees on a colleague's
+		// profile.
+		MCP(func(u *models.User) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&u.APIToken) }).
 		BeforeDelete(handedOver).
 		ViewHeaderActions(staffActivity()).
 		CreateRecordFunc(invite).
@@ -93,7 +101,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					CircleCropper().
 					Disk("public").
 					Directory("avatars").
-					Visibility(form.FileVisibilityPublic).
+					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024).
 					HiddenOn(schema.OperationCreate),
 				// Only the profile tells when the email was verified.

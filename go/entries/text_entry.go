@@ -2,9 +2,13 @@ package entries
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/textformat"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,6 +24,8 @@ type TextEntry struct {
 	iconColor    schema.Color
 	iconPosition schema.IconPosition
 	withoutWrap  bool
+	// The disk of the HTML's images, or nil to leave their sources as stored.
+	attachments *files.Storage
 }
 
 // Its own name keeps the embedded setters' type unexported.
@@ -47,7 +53,9 @@ func NewTextEntry[V any](field *V) *TextEntry {
 // relation, a pointer to a relationship's field of the probe, relates to the
 // record, or of each record it relates, as a list. Its name is the
 // relationship's and the column's, joined by two underscores, and the View
-// page loads the relationship with the record:
+// page loads the relationship with the record. Its setters are checked
+// against the column's type, or a list of it for a relationship to several
+// records, so Bulleted needs one of those:
 //
 //	entries.NewRelationshipTextEntry(&p.Author, "name")
 func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
@@ -111,10 +119,12 @@ func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
 
 // NewComputedTextEntry returns an entry named name, which also gives its
 // default label, of what state computes from a record of M. Name it apart
-// from the form's fields:
+// from the form's fields. Its setters are checked against V, as another
+// entry's against its column, so a date's format needs a time.Time or a
+// date.Date, and Markdown a string:
 //
-//	entries.NewComputedTextEntry("words", func(p *models.Post) any { return wordCount(p.Content) })
-func NewComputedTextEntry[M any](name string, state func(record *M) any) *TextEntry {
+//	entries.NewComputedTextEntry("words", func(p *models.Post) int { return wordCount(p.Content) })
+func NewComputedTextEntry[M, V any](name string, state func(record *M) V) *TextEntry {
 	e := newTextEntry()
 	ofComputed(&e.entry, e, e, name, state)
 
@@ -135,6 +145,37 @@ func (e *TextEntry) IconPosition(position schema.IconPosition) *TextEntry {
 	return e
 }
 
+// FileAttachmentsDisk reads the images of the HTML that HTML renders by the
+// paths that their data-id holds on the disk named disk, as a
+// form.RichEditor's FileAttachmentsDisk stores them, and shows each by its
+// URL on the View page. The images of the disk named public have public
+// URLs, and any other disk's have signed URLs that last 30 minutes, unless
+// FileAttachmentsVisibility says otherwise. The panel refuses to boot an
+// entry that sets it without HTML.
+func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
+	e.attachmentsOf().Disk = disk
+
+	return e
+}
+
+// FileAttachmentsVisibility sets whether the URLs of the HTML's images are
+// public, or signed URLs that last 30 minutes. An entry with a visibility
+// and no FileAttachmentsDisk reads the images from the default disk. The
+// panel refuses to boot an entry that sets it without HTML.
+func (e *TextEntry) FileAttachmentsVisibility(visibility schema.FileVisibility) *TextEntry {
+	e.attachmentsOf().Visibility = visibility
+
+	return e
+}
+
+func (e *TextEntry) attachmentsOf() *files.Storage {
+	if e.attachments == nil {
+		e.attachments = &files.Storage{}
+	}
+
+	return e.attachments
+}
+
 // WithoutWrap keeps the text on one line, cut at the entry's edge.
 func (e *TextEntry) WithoutWrap() *TextEntry {
 	e.withoutWrap = true
@@ -149,6 +190,9 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		return schema.Component{}, nil, err
 	}
 	format, render, formatErr := textformat.Bind(&e.formatter, b.field, b.field == nil, "the "+b.entry.Name+" entry")
+	if e.attachments != nil && !textformat.RendersHTML(&e.formatter) {
+		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them", b.entry.Name))
+	}
 	if e.withoutWrap {
 		format.Wrap = new(false)
 	}
@@ -164,7 +208,12 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if !ok {
 				return value, nil
 			}
-			return render(source), nil
+			if e.attachments == nil {
+				return render(source), nil
+			}
+			return richcontent.ShowAttachments(render(source), func(path string) (string, error) {
+				return e.attachments.URL(ctx, path)
+			})
 		}
 	}
 

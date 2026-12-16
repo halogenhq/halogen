@@ -54,11 +54,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let grant = offer.grant(&input.scopes, &input.resources).map_err(refuse)?;
     let lifetime = offer.lifetime(input.expires_in_days).map_err(refuse)?;
     if !confirmation::is_noted_recent() {
-        let referer = request.header("referer").map(str::to_owned);
-        request
-            .session()?
-            .put("url.intended", resume(&panel, referer.as_deref()));
-        return Err(confirmation::refuse(&panel));
+        return Err(confirmation::refuse_and_resume(&panel, RESUME));
     }
     let created = tokens
         .create(&panel.mcp_settings(), &user, input.name.trim())
@@ -119,10 +115,4 @@ fn revoked<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Redirect> {
         .status(Status::Success)
         .send()?;
     Ok(Redirect::back())
-}
-
-fn resume<U: PanelUser>(panel: &AnyPanel<U>, referer: Option<&str>) -> String {
-    let page = confirmation::return_to(panel, referer);
-    let separator = if page.contains('?') { '&' } else { '?' };
-    format!("{page}{separator}{RESUME}=1")
 }

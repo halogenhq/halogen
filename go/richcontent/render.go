@@ -11,17 +11,24 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Renderer renders stored rich content as the HTML that a page shows:
 //
-//	page, err := richcontent.NewRenderer().CustomBlock(blocks.MeetupCard).HTML(ctx, *post.Content)
+//	page, err := richcontent.NewRenderer().
+//		CustomBlock(blocks.MeetupCard).
+//		FileAttachmentsDisk("local").
+//		HTML(ctx, *post.Content)
 //
 // The content is sanitized with the editor's allow-list first, whatever
 // wrote it. Each custom block that the renderer declares is replaced by its
 // Render, and any other dropped; each merge tag by its value from
-// MergeTagsFunc, or else {{ name }}; and a mention shows as the editor shows
-// it, @ and its label.
+// MergeTagsFunc, or else {{ name }}; and each image without a URL, as a
+// private disk's, takes a signed URL of the attachments' disk. A mention
+// shows as the editor shows it, @ and its label.
 type Renderer struct {
 	rules      *Rules
 	colors     []*TextColor
@@ -29,6 +36,7 @@ type Renderer struct {
 	extensions []Extension
 	schemes    []string
 	mergeTag   func(name string) (string, bool)
+	storage    files.Storage
 }
 
 // NewRenderer returns a renderer that keeps the default text colors, every
@@ -77,6 +85,23 @@ func (r *Renderer) MergeTagsFunc(value func(name string) (string, bool)) *Render
 	return r
 }
 
+// FileAttachmentsDisk gives each image without a URL a URL of the disk named
+// disk, which holds the attachments, as the editor's FileAttachmentsDisk. It
+// is the default disk unless it is set.
+func (r *Renderer) FileAttachmentsDisk(disk string) *Renderer {
+	r.storage.Disk = disk
+
+	return r
+}
+
+// FileAttachmentsVisibility sets whether the attachments' URLs are public or
+// signed for 30 minutes, as the editor's FileAttachmentsVisibility.
+func (r *Renderer) FileAttachmentsVisibility(visibility schema.FileVisibility) *Renderer {
+	r.storage.Visibility = visibility
+
+	return r
+}
+
 func (r *Renderer) rulesOf() *Rules {
 	if r.rules == nil {
 		names := make([]string, len(r.colors))
@@ -91,7 +116,14 @@ func (r *Renderer) rulesOf() *Rules {
 
 // HTML renders content, stored HTML.
 func (r *Renderer) HTML(ctx context.Context, content string) (string, error) {
-	return r.replaceNodes(ctx, SanitizeHTML(content, r.rulesOf()))
+	rendered, err := r.replaceNodes(ctx, SanitizeHTML(content, r.rulesOf()))
+	if err != nil {
+		return "", err
+	}
+
+	return showAttachments(rendered, func(path string) (string, error) {
+		return r.storage.URL(ctx, path)
+	}, func(image *html.Token) bool { return attribute(*image, "src") == "" })
 }
 
 // Document renders document, a stored TipTap JSON document, as the HTML

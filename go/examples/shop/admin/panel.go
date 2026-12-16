@@ -6,6 +6,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/savedviews"
@@ -37,6 +38,8 @@ type (
 // app with recovery codes, codes by email or a passkey, and finds what waits
 // for them, such as a product that runs low, behind the bell. Its pickers
 // leave out the seconds, since orders are placed and shipped to the minute.
+// Their AI clients read the shop through its MCP server, with a token from
+// the profile or their consent.
 // The Stock alerts plugin tells the admins at the end of the sidebar how
 // many products run low, and downloads their list.
 func Panel() *halogen.Panel[models.User] {
@@ -60,6 +63,9 @@ func Panel() *halogen.Panel[models.User] {
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).
+		AccessTokens(AccessTokens).
+		OAuth(OAuth).
+		MCP(mcp.New()).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
 		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon(schema.IconSettings))).

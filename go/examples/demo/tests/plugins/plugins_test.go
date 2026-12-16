@@ -1,23 +1,26 @@
 // Package plugins holds fixtures of plugins in The Forge that its magazine
 // places nowhere: a plugin that installs a table of its own in both panels,
 // adds an action and a column to every resource, grants an ability ahead of
-// a policy and brings a second factor. It keeps a package of its own, since
+// a policy and brings a second factor, which the profile turns off. It keeps a package of its own, since
 // each package migrates its test database once and the plugin's table must
 // be among its migrations.
 package plugins
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"testing"
 	"testing/fstest"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
 	haloschema "halogenhq.dev/halogen/schema"
@@ -154,6 +157,49 @@ func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 	tests.AsUser(client, author).Get("/admin/forge/profile").AssertOK().
 		AssertProp("multiFactorAuthentication.providers.0.id", "sms").
 		AssertProp("multiFactorAuthentication.providers.0.isEnabled", true)
+}
+
+// The plugin's codes by text message, which a user turns off from their
+// profile.
+type smsCodes struct {
+	*halogentest.FakeMultiFactorAuthenticationProvider[models.User]
+}
+
+func (s smsCodes) Actions() []accounts.MenuAction {
+	return []accounts.MenuAction{action.NewUserMenuAction(turnOffSms(s))}
+}
+
+type turnOffSms smsCodes
+
+func (turnOffSms) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Turn off")
+}
+
+func (s turnOffSms) Authorize(_ context.Context, user *models.User) error {
+	return auth.Allow(s.IsEnabled(user))
+}
+
+func (s turnOffSms) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	return action.Success("Codes by text message are off."), s.Disable(ctx, user)
+}
+
+func TestAPluginsSecondFactorTurnsOffOnceItsUserConfirms(t *testing.T) {
+	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[models.User]("sms")
+	client, _ := forge(t, func(panel *halogen.Panel[models.User]) { panel.MultiFactorAuthenticationProvider(smsCodes{sms}) })
+	client.Freeze()
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	sms.Enable(author)
+	const turnOff = "/admin/forge/multi-factor-authentication/sms/actions/turn-off-sms"
+	tests.AsUser(client.NewBrowser(), author).PostJSON(turnOff, nil).AssertStatus(http.StatusLocked)
+	if !sms.IsEnabled(author) {
+		t.Fatal("a refused run turned the factor off")
+	}
+	tests.AsUser(halogentest.WithPasswordConfirmed(client.NewBrowser(), author), author).
+		WithoutRedirects().From("/admin/forge/profile").PostJSON(turnOff, nil).AssertRedirect("/admin/forge/profile")
+	if sms.IsEnabled(author) {
+		t.Error("the factor is still on")
+	}
+	tests.AsUser(client.NewBrowser(), author).PostJSON(turnOff, nil).AssertForbidden()
 }
 
 var pinsSchemas = fstest.MapFS{

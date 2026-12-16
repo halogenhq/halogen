@@ -1,0 +1,123 @@
+---
+title: Give clients scoped access
+description: Create scoped personal access tokens for AI clients in Go, choose their lifetime and resources, and revoke them from the account page.
+type: how-to
+related:
+  - integrations/oauth
+  - integrations/mcp-server
+  - users-and-access/profile
+  - testing/mcp
+prerequisites:
+  - integrations
+---
+
+Give a client a personal access token that reads orders and products. Its owner keeps control of the grant and revokes it from their account. The resource, the token and the user's policy each limit a request.
+
+## Register the token store
+
+Run `laravel halogen:install --ai`, add the migrations that it prints to `migrations.All`, and migrate. Give the panel the token store beside its MCP server:
+
+::include[../../../go/examples/shop/docs/integrations/access/admin/panel.go#integrations/access/1]{meta='title="admin/panel.go"'}
+
+`Prefix` replaces the default `halogen_` with `shop_`, so a secret scanner tells whose a leaked token is. `MaxLifetime` lowers the longest lifetime from 90 days to 30. Every token expires, even under the default.
+
+The store takes the name of its table, which the generated migration creates:
+
+::include[../../../go/examples/shop/database/migrations/ai_access.go#integrations/access/2]{meta='title="database/migrations/create_access_tokens_table.go"'}
+
+A row holds a ULID, its owner, a name, the secret's SHA-256 hash and the scopes. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
+
+Two panels may share the table when they have the same user type. The second panel of another type fails to boot, since a token names its user by the key alone.
+
+An MCP server needs a credential to accept. Without `AccessTokens` or [`OAuth`](oauth.md), the panel's `Register` returns an error:
+
+```text
+halogen: the admin panel: its MCP server accepts no credential: keep personal access tokens with AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), or let clients ask for access with OAuth(ai.NewOAuthServer("halogen_oauth"))
+```
+
+## Choose the scopes
+
+| Scope | Operation |
+|---|---|
+| `ai.ScopeRead` | Describe, list, read and search |
+| `ai.ScopeWrite` | Create and update |
+| `ai.ScopeDelete` | Delete |
+| `ai.ScopeActions` | Run actions |
+
+`ai.NewGrant` takes the scopes, and `Only` narrows them to the slugs of two resources:
+
+::include[../../../go/examples/shop/docs/integrations/access/admin/ai_access.go#integrations/access/3]{meta='title="admin/ai_access.go"'}
+
+The grant holds `read:orders` and `read:products`. A bare `read` covers every resource, and there is no wildcard.
+
+## How a grant meets the policies
+
+A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token.
+
+Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../users-and-access/policies.md#resource-abilities), which denies it when left out.
+
+## Offer tokens on the account page [#let-users-create-tokens]
+
+Place `form.NewAIAccess()` after the inputs of the [profile page](../users-and-access/profile.md):
+
+::include[../../../go/examples/shop/admin/profile.go#integrations/access/4]{meta='title="admin/profile.go"'}
+
+The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an OAuth server, it lists the connected clients too.
+
+To create a token, the user enters a name and chooses its scopes, resources and expiry, from the choices allowed to them. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
+
+Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The user copies the secret before closing the dialog: the response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
+
+## Send the bearer credential
+
+A client sends the credential in the `Authorization` header.
+
+```text
+Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
+```
+
+A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
+
+A missing, expired or revoked token gets a `401` challenge, which names the metadata of the panel's MCP server.
+
+```text
+WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
+```
+
+The panel asks its access rule about the token's user on each request, so a token whose user lost their access to the panel gets a `403`. A wider grant takes another token, and an OAuth client asks for more consent: see [Connect clients](../../shared/connect-clients.md).
+
+## Revoke a token
+
+**Revoke** takes effect on the next request. To let an admin revoke a colleague's token, give the users' resource a View page and its policy a `RevokeAIAccess`, which here checks the acting user's role:
+
+::include[../../../go/examples/shop/docs/integrations/access/policies/users.go#integrations/access/7]{meta='title="policies/users.go"'}
+
+The member's View page offers revocation alone, under the reserved slugs `access-tokens` and `ai-clients`. Pruning deletes credentials a day after they expire or are revoked, [every hour on the schedule](../deployment/workers.md#schedule-halogenprune).
+
+## Follow token and client events
+
+Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion.
+
+| Event | Dispatched when | Fields beside `Panel` | Level |
+|---|---|---|---|
+| `AccessTokenCreated` | A user creates a personal token | `Actor`, `Token`, `Name`, `Grant`, `ExpiresAt` | Info |
+| `AccessTokenRevoked` | A user or an administrator revokes a token | `Actor`, `User`, `Token` | Info |
+| `ClientAuthorized` | A consent or an identity provider grants a client access | `Actor`, `Client`, `Grant`, `Issuer`, empty for a consent | Info |
+| `ClientRevoked` | A user or an administrator revokes a client's access and its tokens | `Actor`, `User`, `Client` | Info |
+| `ScopeElevated` | A user grants more scopes | `Actor`, `Client`, `Added` | Info |
+| `GrantRefused` | An identity provider's grant is refused | `Issuer`, `Client`, `Reason`, `IP` | Warning |
+
+`Grant` and `Added` are `ai.Grant` values, `ExpiresAt` is a `time.Time`, and the rest are strings. `Token` is the token's ID.
+
+## Test token authentication
+
+`halogentest.CreateAccessToken(t, client, "admin", &user, ai.NewAccessToken{Grant: ReadOrders()})` creates a token without the confirmation and returns its text, which `client.WithToken` sends. Without a grant, the token reads every resource. `halogentest.ReadAIAccess` gives what the account page lists.
+
+Check that an accepted token and a revoked one differ, then change the user's access and call again. With the event fake, `halogentest.AssertSecurityEvent` checks that an `ai.AccessTokenCreated` names the right actor.
+
+## See also
+
+- How-to: [Connect clients with OAuth](oauth.md)
+- How-to: [Provide a profile and account page](../users-and-access/profile.md)
+- Reference: [Policy methods](../users-and-access/policies.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

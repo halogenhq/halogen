@@ -124,6 +124,9 @@ func TestAFormatRefusesAValueThatItCantShow(t *testing.T) {
 	}{
 		"no visible lines": {func(f *Formatter[*cell]) { f.LineClamp(0) }, text, "the cell's LineClamp needs 1 to 255 lines, got 0"},
 		"too many lines":   {func(f *Formatter[*cell]) { f.LineClamp(256) }, text, "the cell's LineClamp needs 1 to 255 lines, got 256"},
+		"no characters":    {func(f *Formatter[*cell]) { f.Limit(0) }, text, "the cell's Limit needs at least 1 character, got 0"},
+		"no words":         {func(f *Formatter[*cell]) { f.Words(-1) }, text, "the cell's Words needs at least 1 word, got -1"},
+		"no items":         {func(f *Formatter[*cell]) { f.LimitList(0) }, reflect.TypeFor[[]string](), "the cell's LimitList needs at least 1 item, got 0"},
 		"a currency":       {func(f *Formatter[*cell]) { f.Money("dollars") }, text, `the cell's currency: "dollars" isn't an ISO 4217 currency code`},
 		"a locale":         {func(f *Formatter[*cell]) { f.Locale("vi_VN") }, text, `the cell's locale: "vi_VN" isn't a BCP 47 language tag`},
 		"a date of text":   {func(f *Formatter[*cell]) { f.Date() }, text, "the cell, whose type is string, shows a date, which only a time.Time or a date.Date column holds"},

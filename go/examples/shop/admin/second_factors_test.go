@@ -22,7 +22,7 @@ func TestAMemberTurnsOnEmailCodesAndAnswersThemAtLogin(t *testing.T) {
 	client := tests.New(t).Freeze()
 	emails := mailtest.New(client)
 	staff := client.Create(factories.User.State(factories.Staff))
-	browser := client.ActingAs(&staff).Client.From("/admin/profile").WithoutRedirects()
+	browser := halogentest.WithPasswordConfirmed(client.ActingAs(&staff), &staff).Client.From("/admin/profile").WithoutRedirects()
 	browser.PostJSON("/admin/multi-factor-authentication/email/codes", nil).AssertRedirect("/admin/profile")
 	code := halogentest.EmailAuthenticationCode(t, emails, staff)
 	browser.PostJSON("/admin/multi-factor-authentication/email", map[string]string{"code": code}).AssertRedirect("/admin/profile")

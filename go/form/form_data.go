@@ -68,7 +68,7 @@ func (d *FormData[M]) Record() *M {
 // it or a hook set it, and on the edit and View pages, whether a field of
 // the form shows it.
 func (d *FormData[M]) Get[V any](field *V) (V, bool) {
-	column, err := d.values.Probe.Resolve(field)
+	column, err := d.values.Probe.ResolveWriteOnly(field)
 	if err != nil {
 		d.values.Err = errors.Join(d.values.Err, err)
 		var zero V
@@ -81,7 +81,7 @@ func (d *FormData[M]) Get[V any](field *V) (V, bool) {
 // Set sets the field of Record that field points to to value, which the
 // write takes when a field of the form writes its column.
 func (d *FormData[M]) Set[V any](field *V, value V) {
-	column, err := d.values.Probe.Resolve(field)
+	column, err := d.values.Probe.ResolveWriteOnly(field)
 	if err != nil {
 		d.values.Err = errors.Join(d.values.Err, err)
 		return

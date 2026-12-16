@@ -91,22 +91,10 @@ func (f *FileUpload) Directory(directory string) *FileUpload {
 	return f
 }
 
-// FileVisibility is who may download a stored file: anyone with its URL, or
-// only the holders of a signed URL that expires.
-type FileVisibility string
-
-// The visibilities of a file.
-const (
-	// FileVisibilityPublic is a file at a URL that anyone may open.
-	FileVisibilityPublic FileVisibility = files.Public
-	// FileVisibilityPrivate is a file at a signed URL that lasts 30 minutes.
-	FileVisibilityPrivate FileVisibility = files.Private
-)
-
 // Visibility sets whether the previews use the files' public URLs, or
 // signed URLs that last 30 minutes.
-func (f *FileUpload) Visibility(visibility FileVisibility) *FileUpload {
-	f.upload.Storage.Visibility = string(visibility)
+func (f *FileUpload) Visibility(visibility schema.FileVisibility) *FileUpload {
+	f.upload.Storage.Visibility = visibility
 
 	return f
 }

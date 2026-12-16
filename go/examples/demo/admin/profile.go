@@ -29,8 +29,9 @@ type Profile struct {
 }
 
 // ProfilePage is a staff member's own profile, which leads the user menu: a
-// schema page that reads it in its mount and writes it in its submit, below
-// which the panel offers to change the password.
+// schema page that reads it in its mount and writes it in its submit, with
+// the tokens and the AI clients that act as them, below which the panel
+// offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
@@ -49,7 +50,7 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 						CircleCropper().
 						Disk("public").
 						Directory("avatars").
-						Visibility(form.FileVisibilityPublic).
+						Visibility(schema.FileVisibilityPublic).
 						MaxSize(1024),
 					form.NewTextarea(&p.Bio).Rows(3).MaxLength(500).HelperText("Printed under your articles."),
 					form.NewRadio(&p.Locale).
@@ -58,6 +59,10 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 						Required().
 						Inline(),
 				),
+				// The tokens with which a staff member's AI clients, such as
+				// Claude Code, work in the newsroom as them, and the clients that
+				// they connected.
+				form.NewAIAccess(),
 			)
 		}).
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {

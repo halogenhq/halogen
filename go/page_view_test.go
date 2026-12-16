@@ -16,6 +16,7 @@ import (
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -148,6 +149,42 @@ func TestAViewPageLeavesOutTheLayoutsAndTheMissingImagesOfItsRecord(t *testing.T
 		AssertProp("record.name", nil).
 		AssertPropMissing("record.note").
 		AssertPropMissing("resource.infolist.components.1")
+}
+
+func TestAnHTMLEntryShowsItsImagesByTheURLsOfTheirDisk(t *testing.T) {
+	note := `<p>Old Quarter</p><img data-id="notes/map.png" alt="Map"><script>alert(1)</script>`
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: note}}}}
+	show := func(shown func(c *clipping) *infolist.TextEntry) string {
+		resource := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions().ViewHeaderActions().
+			Infolist(func(c *clipping) *infolist.Infolist { return infolist.New(shown(c)) })
+		panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+			Renderer(halogentest.NewFixtureRenderer()).Resources(resource)
+		client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("public", "local"))
+
+		return client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings/hanoi.png").AssertOK().Prop[string]("record.note")
+	}
+
+	public := show(func(c *clipping) *infolist.TextEntry {
+		return infolist.NewTextEntry(&c.Note).HTML().FileAttachmentsDisk("public")
+	})
+	if !strings.Contains(public, `/notes/map.png">`) || strings.Contains(public, "signature=") || strings.Contains(public, "script") {
+		t.Errorf("the public disk's image shows as %s", public)
+	}
+	private := show(func(c *clipping) *infolist.TextEntry {
+		return infolist.NewTextEntry(&c.Note).HTML().FileAttachmentsDisk("local")
+	})
+	if !strings.Contains(private, "signature=") {
+		t.Errorf("the private disk's image shows as %s", private)
+	}
+	signed := show(func(c *clipping) *infolist.TextEntry {
+		return infolist.NewTextEntry(&c.Note).HTML().FileAttachmentsDisk("public").FileAttachmentsVisibility(schema.FileVisibilityPrivate)
+	})
+	if !strings.Contains(signed, "signature=") {
+		t.Errorf("the private files of the public disk show as %s", signed)
+	}
+	if stored := show(func(c *clipping) *infolist.TextEntry { return infolist.NewTextEntry(&c.Note).HTML() }); strings.Contains(stored, "src=") {
+		t.Errorf("an entry without a disk shows %s", stored)
+	}
 }
 
 func TestAViewPageWithAnInfolistKeepsItsClustersBreadcrumb(t *testing.T) {

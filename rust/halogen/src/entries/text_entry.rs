@@ -189,7 +189,13 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Cuts the text after `characters` characters and shows the rest on hover.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `characters` is zero.
+    #[track_caller]
     pub fn limit(mut self, characters: u32) -> Self {
+        assert!(characters > 0, "limit needs at least one character");
         self.spec.builtin.limit = Some(characters);
         self
     }
@@ -393,10 +399,16 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows the first `items` items of a list, followed by how many more there are.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `items` is zero.
+    #[track_caller]
     pub fn limit_list(mut self, items: u32) -> Self
     where
         V: EntryList<S>,
     {
+        assert!(items > 0, "limit_list needs at least one item");
         self.spec.builtin.limit_list = Some(items);
         self
     }
@@ -448,6 +460,11 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// shows each by its URL on the View page. The images of the disk named `public` have public
     /// URLs, and any other disk's have signed URLs that last 30 minutes, unless
     /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
+    ///
+    /// # Panics
+    ///
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
+    /// fails to boot.
     pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self
     where
         V: Text,
@@ -459,6 +476,11 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// Whether the URLs of the HTML's images are public, or signed URLs that last 30 minutes. An
     /// entry with a visibility and no [`file_attachments_disk`](Self::file_attachments_disk) reads
     /// the images from the default disk.
+    ///
+    /// # Panics
+    ///
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
+    /// fails to boot.
     pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self
     where
         V: Text,
@@ -468,7 +490,13 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Cuts the text after `words` words and shows the rest on hover.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `words` is zero.
+    #[track_caller]
     pub fn words(mut self, words: u32) -> Self {
+        assert!(words > 0, "words needs at least one word");
         self.spec.builtin.words = Some(words);
         self
     }
@@ -684,6 +712,12 @@ impl EntrySpec for TextEntrySpec {
     }
 
     fn bind(&mut self, relations: &[EntryRelationSpec]) {
+        assert!(
+            self.attachments.is_none() || matches!(self.rendering, Some(Rendering::Html)),
+            "the `{}` entry's `file_attachments_disk` and `file_attachments_visibility` read the images of HTML, which \
+             it doesn't render: add `html()`, or drop them",
+            self.entry.name()
+        );
         if let Some((relation, value)) = self.aggregate {
             let Some(key) = aggregate_key(relations, relation, value) else {
                 panic!(
@@ -739,6 +773,24 @@ mod tests {
     #[should_panic(expected = "line_clamp needs at least one line")]
     fn an_entry_must_show_at_least_one_line() {
         let _ = TextEntry::new(Post::TITLE).line_clamp(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "limit needs at least one character")]
+    fn an_entry_must_show_at_least_one_character() {
+        let _ = TextEntry::new(Post::TITLE).limit(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "words needs at least one word")]
+    fn an_entry_must_show_at_least_one_word() {
+        let _ = TextEntry::new(Post::TITLE).words(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "limit_list needs at least one item")]
+    fn an_entry_must_show_at_least_one_item() {
+        let _ = TextEntry::new(Post::TAGS).limit_list(0);
     }
 
     #[test]
@@ -1006,6 +1058,12 @@ mod tests {
             Value::Object(states.values),
             json!({ "comments_count": 3, "comments_sum_votes": 12 })
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "`file_attachments_visibility` read the images of HTML, which it doesn't render")]
+    fn attachments_need_the_html_that_holds_them() {
+        let _ = Infolist::new().components((TextEntry::new(Post::TITLE).markdown().file_attachments_disk("public"),));
     }
 
     #[test]

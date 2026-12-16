@@ -35,7 +35,7 @@ At `/admin`, the overview compares revenue, orders, customers and average order 
 
 ### Account
 
-The profile in the user menu lets team members change their name and password and read their sign-in address. Below them, each member can turn on a second factor: an authenticator app, with recovery codes for a lost device, codes sent by email, or passkeys. A member who has one answers its challenge after the password at login.
+The profile in the user menu lets team members change their name and password and read their sign-in address. Below them, each member can turn on a second factor: an authenticator app, with recovery codes for a lost device, codes sent by email, or passkeys. A member who has one answers its challenge after the password at login. **AI access** lists the access tokens and the AI clients that act as the member, who creates and revokes them there.
 
 ### Sales
 
@@ -83,4 +83,4 @@ The guide's Go source sits between `//#region <id>` and `//#endregion <id>` mark
 
 The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. Products and customers keep a deletion time for the guide's trash examples, but their lists offer no trash or restore action. Foreign keys prevent the deletion of records that orders or order items still reference. Customers also lack a region.
 
-The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification. Shop also omits AI client tokens, the OAuth server and the MCP server.
+The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification.

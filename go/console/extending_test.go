@@ -257,7 +257,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	assertHolds(t, read(t, base, "admin/status_test.go"), `AssertProp("page.form.components.0.name", "title")`)
 
 	client.Command("make:halogen-page Profile --profile").AssertSuccessful().AssertErrorOutputContains("List it with `.Profile(ProfilePage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/profile.go"), "form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword()", `values["email"], values["email_verified_at"] = profile.Email, nil`)
+	assertHolds(t, read(t, base, "admin/profile.go"), "form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword()", "form.NewAIAccess()", `values["email"], values["email_verified_at"] = profile.Email, nil`)
 	client.Command("make:halogen-page SignUp --registration").AssertSuccessful().AssertErrorOutputContains("List it with `.Registration(SignUpPage())` on the panel.")
 	assertHolds(t, read(t, base, "admin/sign_up.go"), "return accounts.NewRegistration(signUpForm, signUpAccount)", "UniqueIn(func(u *models.User) *string { return &u.Email })")
 

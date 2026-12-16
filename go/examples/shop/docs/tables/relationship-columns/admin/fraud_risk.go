@@ -19,7 +19,7 @@ func FraudRiskTable(o *models.Order) *table.Table {
 }
 
 // fraudRisk runs the store's fraud rules, which take a while over an order.
-func fraudRisk(order *models.Order) any {
+func fraudRisk(order *models.Order) string {
 	switch {
 	case order.ShippingCountry == "US" || order.ShippingCountry == "CA":
 		return "Low"

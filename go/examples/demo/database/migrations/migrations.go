@@ -2,10 +2,10 @@
 // does and with the same names: the staff and their sessions, the publisher's
 // titles, the framework's cache, queue and workflow tables, the newsroom, the
 // events desk, the audience desk, the settings, the tables of Halogen's
-// activity log, notifications, saved views, imports, collaborative drafts and
-// discussions, the indexes that the lists' searches read, and the foreign key
-// from the Redirects plugin's redirects, whose table the plugin installs, to
-// the posts.
+// activity log, notifications, saved views, imports, collaborative drafts,
+// discussions, access tokens and OAuth server, the indexes that the lists'
+// searches read, and the foreign key from the Redirects plugin's redirects,
+// whose table the plugin installs, to the posts.
 package migrations
 
 import (
@@ -45,5 +45,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000022_create_imported_rows_table", Run: createImportedRowsTable},
 	{Name: "2026_12_08_154823_create_halogen_collaboration_drafts_table", Run: createCollaborationDraftsTable},
 	{Name: "2026_12_08_154823_create_halogen_discussion_messages_table", Run: createDiscussionMessagesTable},
+	{Name: "2026_12_09_120000_create_halogen_oauth_tables", Run: createOAuthTables},
+	{Name: "2026_12_09_160000_create_halogen_access_tokens_table", Run: createAccessTokensTable},
 	{Name: "2026_12_12_090000_constrain_redirects_to_posts", Run: constrainRedirectsToPosts},
 }
