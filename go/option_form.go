@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -22,6 +24,83 @@ import (
 type optionForm struct {
 	grant   bind.OptionForms
 	related *resource
+	// creates is the related resource as a create option form saves
+	// through it, with the select's own form when it has one.
+	creates *resource
+}
+
+func (p *panel) createFormProblems(booted map[*resource]bool) []error {
+	var problems []error
+	for _, r := range p.resources {
+		if !booted[r] {
+			continue
+		}
+		for _, input := range r.inputs {
+			if input.CreateForm == nil {
+				continue
+			}
+			related, ok := p.resourceOf(input.Related)
+			if !ok || !booted[related] {
+				continue
+			}
+			creates, unsaved := related.creatingWith(*input.CreateForm)
+			for _, problem := range unsaved {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: its %s select creates a record through a form that the %s resource can't save: %w", p.id, r.Labels().Slug, input.Field.Column, related.Labels().Slug, problem))
+			}
+			if creates == nil {
+				continue
+			}
+			if r.createForms == nil {
+				r.createForms = map[string]*resource{}
+			}
+			r.createForms[input.Field.Column] = creates
+		}
+	}
+
+	return problems
+}
+
+// creatingWith returns the resource as its create saves form in place of its
+// own, under its policy, hooks and events.
+func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
+	var problems []error
+	for _, input := range form.Inputs {
+		if !slices.ContainsFunc(r.inputs, func(own bind.Input) bool { return own.Field.Column == input.Field.Column }) {
+			problems = append(problems, fmt.Errorf("the resource's own form has no field %s, which it could save", input.Field.Column))
+		}
+	}
+	if r.createRecord == nil && r.records == nil {
+		required := requiredColumns(r.model.Type(), r.keyColumn)
+		var missing []string
+		for _, own := range r.inputs {
+			column := own.Field.Column
+			if slices.Contains(required, column) && own.Writes(schema.OperationCreate) && !slices.Contains(missing, column) &&
+				!slices.ContainsFunc(form.Inputs, func(input bind.Input) bool { return input.Field.Column == column }) {
+				missing = append(missing, column)
+			}
+		}
+		if len(missing) > 0 {
+			problems = append(problems, fmt.Errorf("it leaves out %s, whose column the model requires and the resource's own form fills on a create: add the field", strings.Join(missing, ", ")))
+		}
+		if fields := leftOut(form.Inputs, required); len(fields) > 0 {
+			problems = append(problems, fmt.Errorf("a create could leave out %s, whose column the model requires: make the field Required, or give it a Default", strings.Join(fields, ", ")))
+		}
+	}
+	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
+	if len(problems) > 0 {
+		return nil, problems
+	}
+	creates := *r
+	creates.inputs, creates.adjustments, creates.disabledWhen, creates.stepHooks = form.Inputs, form.Adjustments, nil, form.StepHooks
+	creates.actions.form = form.Actions
+	creates.declared.Form = form.Schema
+	revision, err := creates.declaration().revision()
+	if err != nil {
+		return nil, []error{fmt.Errorf("its schema doesn't encode as JSON: %w", err)}
+	}
+	creates.revision = revision
+
+	return &creates, nil
 }
 
 func (r *resource) optionForms(ctx context.Context) (map[string]optionForm, error) {
@@ -57,7 +136,7 @@ func (r *resource) optionForms(ctx context.Context) (map[string]optionForm, erro
 			}
 		}
 		if grant.Create || grant.Edit {
-			forms[column] = optionForm{grant: grant, related: related}
+			forms[column] = optionForm{grant: grant, related: related, creates: cmp.Or(r.createForms[column], related)}
 		}
 	}
 
@@ -83,22 +162,28 @@ func (r *resource) optionOf(record any) (key, title string, err error) {
 	return fmt.Sprint(value), fmt.Sprint(named), err
 }
 
-func (pg *resourcePages) optionFormOf(r *web.Request, granted func(bind.OptionForms) bool) (*resourcePages, error) {
+func (pg *resourcePages) optionFormOf(r *web.Request, creating bool) (*resourcePages, error) {
 	offered, err := pg.resource.optionForms(r)
 	if err != nil {
 		return nil, err
 	}
 	form, ok := offered[r.PathValue("field")]
-	if !ok || !granted(form.grant) {
+	related := form.related
+	if creating {
+		ok, related = ok && form.grant.Create, form.creates
+	} else {
+		ok = ok && form.grant.Edit
+	}
+	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
 	// The related resource is the panel's, of its users.
-	return &resourcePages{panel: pg.panel, resource: form.related}, nil
+	return &resourcePages{panel: pg.panel, resource: related}, nil
 }
 
 func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Create })
+	related, err := pg.optionFormOf(r, true)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,7 +206,7 @@ func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Create })
+	related, err := pg.optionFormOf(r, true)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,7 +227,7 @@ func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Edit })
+	related, err := pg.optionFormOf(r, false)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -206,7 +291,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 
 // The modal holds no version, so a save that another save overtook is a 409.
 func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
-	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Edit })
+	related, err := pg.optionFormOf(r, false)
 	if err != nil {
 		return web.Fail(err)
 	}

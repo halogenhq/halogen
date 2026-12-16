@@ -448,6 +448,7 @@ func (p *panel) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
+	problems = append(problems, p.createFormProblems(booted)...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)

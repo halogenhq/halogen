@@ -130,7 +130,20 @@ func meetupsNearby(meetups *Resource[models.Meetup]) *action.URLAction[models.Ve
 		})
 }
 
-// A meetup's venue select books or fixes a venue with it too.
+// The form that books a venue from a meetup's venue select: what the night
+// needs, its name, seats and address. Its photos, amenities and door code
+// wait for the venue's own page.
+func bookingForm(v *models.Venue) *form.Form {
+	return form.New(
+		form.NewTextInput(&v.Name).Required().MaxLength(255),
+		form.NewTextInput(&v.Capacity).Required().MinValue(1).Suffix("seats"),
+		form.NewTextInput(&v.Address).Required().MaxLength(255).ColumnSpanFull(),
+		form.NewTextInput(&v.City).Required().MaxLength(100),
+		form.NewTextInput(&v.CountryCode).Label("Country").Required().Alpha().Length(2).OneOf("VN", "SG", "TH"),
+	).Columns(2)
+}
+
+// A meetup's venue select fixes a venue with it too.
 func venueForm(v *models.Venue) *form.Form {
 	icons := map[string]schema.Icon{}
 	names := map[string]string{}

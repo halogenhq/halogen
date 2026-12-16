@@ -79,8 +79,16 @@ type Select struct {
 	messages               map[string]string
 	processing             int
 	createOptionForm       bool
+	createForm             *ownForm
 	editOptionForm         bool
 	distinctSiblingOptions bool
+}
+
+// A form over a related model of its own, which a select's create option
+// form shows in place of the related resource's.
+type ownForm struct {
+	model reflect.Type
+	bind  func() (bind.Form, error)
 }
 
 type decorator struct {
@@ -223,6 +231,29 @@ func (s *Select) WithoutMaxItemsForProcessing() *Select {
 // relationship select.
 func (s *Select) CreateOptionForm() *Select {
 	s.createOptionForm = true
+
+	return s
+}
+
+// CreateOptionFormWith lets the user create a record to choose in a modal, as
+// CreateOptionForm does, through the form that build returns over p, a probe
+// of the related model, in place of its resource's:
+//
+//	form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").
+//		CreateOptionFormWith(func(v *models.Venue) *form.Form {
+//			return form.New(form.NewTextInput(&v.Name).Required())
+//		})
+//
+// The record saves through the related resource's create, under its policy,
+// with its hooks and events. The panel fails to boot when the form has a
+// field that the resource's own form hasn't, or leaves out a column that a
+// create needs.
+func (s *Select) CreateOptionFormWith[R any](build func(p *R) *Form) *Select {
+	s.createOptionForm = true
+	s.createForm = &ownForm{model: reflect.TypeFor[R](), bind: func() (bind.Form, error) {
+		probe, p := bind.NewProbe[R]()
+		return build(p).BindForm(probe)
+	}}
 
 	return s
 }
@@ -684,6 +715,21 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if (s.createOptionForm || s.editOptionForm) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select has an option form, which creates or edits a related record: call Relationship", column.Column))
 	}
+	var createForm *bind.Form
+	if s.createForm != nil {
+		bound, err := s.createForm.bind()
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s select's CreateOptionFormWith: %w", column.Column, err))
+		}
+		createForm = &bound
+		chosen := source.related
+		if s.link != nil {
+			chosen = link.related
+		}
+		if chosen != nil && chosen != s.createForm.model {
+			problems = append(problems, fmt.Errorf("the %s select's CreateOptionFormWith builds a form of %s, but the select chooses records of %s: take a *%s", column.Column, s.createForm.model, chosen, chosen.Name()))
+		}
+	}
 	if s.editOptionForm && s.multiple {
 		problems = append(problems, fmt.Errorf("the %s select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm", column.Column))
 	}
@@ -780,6 +826,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		input.NarrowsFor = s.narrow.user
 	}
 	input.OptionForms = bind.OptionForms{Create: s.createOptionForm, Edit: s.editOptionForm}
+	input.CreateForm = createForm
 	if s.link != nil {
 		input = link.input(input)
 		input.Holds = link.records.Holds

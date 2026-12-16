@@ -203,6 +203,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **From T70.7.** A section's header and footer actions, and a callout's and the content's actions, which `forms/layout-options` keeps two cases for: Publish now beside the post's Publishing heading.
 - **Modal validation.** The validator reads a struct of the fields' wire types. The panel checks relationship targets at boot. A run checks the related scope and field constraints, and prefilled choices include labels. The Forge covers Change author and its scope in `tests/actions`.
 - **A modal's live fields (T7.6)** post to `{action URL}/form-state`, authorized as the run. A bulk action's asks for the list's access alone, since the request names no record. **A modal's selects** ask the form's, so the boot refuses one that the form lacks until T7.7.
+- **A select's own create form:** `Select.CreateOptionFormWith` binds a form over the related model, and the panel derives the related resource with that form in place of its own, which the create modal shows and its save validates and writes under the resource's policy, hooks and events. Its uploads, options and live fields go to the related resource's routes, so the boot refuses a field that the resource's own form lacks, and a required column that the resource's form fills on a create and the select's form leaves out. The Forge books a venue from a meetup with it.
 - **Remaining work.** Confirm passwords on privileged actions, check `CurrentPassword` on form inputs and exercise wizard steps in a modal. The Forge still needs Submit for review, Feature, Copy category, Preview post, the author's notification and Add comment. The tour action exercises atomic writes. Email selected subscribers needs the queued collection handler.
 
 **T70.10 notes**
@@ -440,7 +441,6 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **Left at G10's review,** each with its place:
   - a navigation group that no `NavigationGroups` declares, named by a resource's catalog label, which keeps its English words (`go/share.go`);
   - `Step.AfterValidation` in a relation manager's form, which Go refuses at boot and Rust runs;
-  - `Select.CreateOptionFormWith`, Rust's `create_option_form_with`, which writes the option form's own fields through the related resource (the meetup's venue);
   - `richcontent.Renderer` with Rust's `file_attachments_disk`, so that a page shows a post's private attached images by signed URL (Preview post);
   - a time zone source for a select's `SearchResultsFunc`, since Go's standard library lists no zones (the staff's Time zone on the profile and Contact details).
 
