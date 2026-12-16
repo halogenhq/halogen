@@ -484,6 +484,7 @@
     "imports.failed.title": "Import stopped",
     "imports.failed.body": "Something went wrong, so the import stopped. The rows written before it stay written.",
     "imports.failed.retry": "Try again",
+    "imports.failed.state": "Stopped",
     "imports.retried.title": "Import resumed",
     "imports.retried.body": "It goes on after the rows that it wrote. You'll get a notification once it's done.",
     "imports.not_resumed.title": "This import can't be resumed",
