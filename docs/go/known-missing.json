@@ -117,22 +117,6 @@
       "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
-      "page": "reference/boot-configuration",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-forms",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-resources",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-tables",
-      "phase": "P70"
-    },
-    {
       "page": "reference/configuration",
       "phase": "P70",
       "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
@@ -141,14 +125,6 @@
       "page": "reference/filament-map",
       "phase": "P70",
       "reason": "its rows for relationship repeaters and passkeys name what Go doesn't build: Repeater has no relation's records (T70.14) and there is no passkey provider (T70.41)"
-    },
-    {
-      "page": "resources/activity-log",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/create-a-resource",
-      "phase": "P70"
     },
     {
       "page": "resources/definition",
@@ -161,17 +137,9 @@
       "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
     },
     {
-      "page": "resources/global-search",
-      "phase": "P70"
-    },
-    {
       "page": "resources/imports",
       "phase": "P70",
       "reason": "the page collects typed import options, which neither edition builds yet (T17.7)"
-    },
-    {
-      "page": "resources/labels-and-urls",
-      "phase": "P70"
     },
     {
       "page": "resources/lenses",
@@ -182,18 +150,6 @@
       "page": "resources/lifecycle-hooks",
       "phase": "P70",
       "reason": "a resource's hooks take no extra input (T70.45)"
-    },
-    {
-      "page": "resources/list-page",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/record-pages",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/record-stores",
-      "phase": "P70"
     },
     {
       "page": "resources/relation-managers",
@@ -233,10 +189,6 @@
     {
       "page": "testing/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "testing/extensions",
-      "phase": "P70"
     },
     {
       "page": "testing/http-api",

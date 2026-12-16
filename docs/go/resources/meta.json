@@ -3,16 +3,23 @@
   "pages": [
     "index",
     "---Guides---",
+    "create-a-resource",
+    "list-page",
     "create-page",
     "edit-page",
     "view-page",
     "authorization",
     "scoping",
+    "labels-and-urls",
     "simple-resources",
+    "record-pages",
     "nested-resources",
+    "global-search",
     "widgets",
     "stale-saves",
     "soft-deletes",
-    "linking"
+    "record-stores",
+    "linking",
+    "activity-log"
   ]
 }
