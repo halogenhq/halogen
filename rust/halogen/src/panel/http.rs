@@ -227,10 +227,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would refuse,
     /// and refuse nothing. Roll a stricter policy out with it and a report destination, then enforce
-    /// it once the reports are quiet. The panel fails to boot when a plugin sets it after the host or
-    /// another plugin did.
+    /// it once the reports are quiet. Only the host sets it: the panel fails to boot when a plugin
+    /// does.
     pub fn content_security_policy_report_only(mut self) -> Self {
-        self.checks.sets("content_security_policy_report_only");
+        self.checks.host_only("content_security_policy_report_only");
         let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).report_only();
         self.http.content_security_policy = Arc::new(policy);
         self
@@ -313,9 +313,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Lets the writes of one session overlap, as they do outside the panel: each writes back the whole
     /// session it read, so of two that overlap, the one that ends last undoes what the other wrote, such
-    /// as a save's toast or a logout.
+    /// as a save's toast or a logout. Only the host sets it: the panel fails to boot when a plugin
+    /// does.
     pub fn without_session_lock(mut self) -> Self {
-        self.checks.sets("without_session_lock");
+        self.checks.host_only("without_session_lock");
         self.http.session_lock = None;
         self
     }

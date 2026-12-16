@@ -53,8 +53,10 @@ func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 // import's FileDisk, be a public disk, whose files anyone with their URL
 // downloads: the users' uploads, the exports of the records they may list
 // and the rows their imports failed on. Only for a disk whose public URLs
-// nobody can guess or list.
+// nobody can guess or list. Only the host sets it: the panel fails to boot
+// when a plugin does.
 func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
+	p.engine.checks.hostOnly("AllowPublicFilesDisk")
 	p.engine.allowsPublicFilesDisk = true
 
 	return p

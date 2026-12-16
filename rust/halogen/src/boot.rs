@@ -220,6 +220,16 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
+    // A security setting that a plugin turned off would weaken every host that installs it, set or not.
+    pub(crate) fn host_only(&mut self, setting: &'static str) {
+        if self.plugin.is_some() {
+            self.problems.push(format!(
+                "it sets `{setting}`, which only the host may set, since it weakens the panel's security: drop it \
+                 from the plugin, and let its docs ask the host to call `{setting}()` where the host wants it"
+            ));
+        }
+    }
+
     pub(crate) fn component(&mut self, owner: String, component: &str, props: Option<&Value>) {
         if let Some(props) = props {
             self.props

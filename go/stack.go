@@ -303,9 +303,10 @@ func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
 // WithoutSessionLock lets the page visits and writes of one session
 // overlap, as they do outside the panel: each writes back the whole session
 // it read, so of two that overlap, the one that ends last undoes what the
-// other wrote.
+// other wrote. Only the host sets it: the panel fails to boot when a plugin
+// does.
 func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
-	p.engine.checks.sets("WithoutSessionLock")
+	p.engine.checks.hostOnly("WithoutSessionLock")
 	p.engine.sessionLock.without = true
 
 	return p

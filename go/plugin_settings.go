@@ -33,6 +33,13 @@ func (c *bootChecks) sets(setting string) {
 	c.settings = append(c.settings, settingOwner{setting: setting, plugin: plugin, byPlugin: byPlugin})
 }
 
+// A security setting that a plugin turned off would weaken every host that installs it, set or not.
+func (c *bootChecks) hostOnly(setting string) {
+	if c.plugin != nil {
+		c.problem(fmt.Errorf("it sets %s, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call %s where the host wants it", setting, setting))
+	}
+}
+
 func (c *bootChecks) isSet(setting string) bool {
 	return slices.ContainsFunc(c.settings, func(owner settingOwner) bool { return owner.setting == setting })
 }

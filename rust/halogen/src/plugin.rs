@@ -1414,6 +1414,49 @@ mod tests {
         );
     }
 
+    const SECURITY_SETTINGS: [&str; 5] = [
+        "guest_access",
+        "allow_public_files_disk",
+        "without_history_encryption",
+        "without_session_lock",
+        "content_security_policy_report_only",
+    ];
+
+    fn loosened(panel: Panel<User>) -> Panel<User> {
+        panel
+            .guest_access()
+            .allow_public_files_disk()
+            .without_history_encryption()
+            .without_session_lock()
+            .content_security_policy_report_only()
+    }
+
+    #[test]
+    fn a_plugin_that_loosens_a_security_setting_fails_the_boot_whatever_the_host_sets() {
+        #[derive(Default)]
+        struct Loosens;
+        impl Plugin<User> for Loosens {
+            const ID: &'static str = "loosens";
+            const SCHEMA: u32 = schema::VERSION;
+            type Config = ();
+
+            fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+                loosened(panel)
+            }
+        }
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Loosens>());
+        for setting in SECURITY_SETTINGS {
+            assert!(
+                report.contains(&format!(
+                    "- the `loosens` plugin: it sets `{setting}`, which only the host may set"
+                )),
+                "{report}"
+            );
+        }
+        let report = boot_report(loosened(Panel::new(any_user::<User>)));
+        assert!(!report.contains("which only the host may set"), "{report}");
+    }
+
     #[derive(Default)]
     struct ReportsConfig {
         #[expect(dead_code, reason = "a setting that the plugin reads")]
