@@ -13,26 +13,26 @@ prerequisites:
 filament: Clusters
 ---
 
-Group the catalog's work beneath one Catalog item while each member keeps its own policy and pages. The members are registered [resources](../resources/index.md), schema pages, [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md), your own or a plugin's.
+Put Products and Categories under one **Catalog** link and a shared `/admin/catalog` prefix. Each [resource](../resources/index.md) keeps its own pages and policy. [Schema pages](../pages/schema-pages.md), [custom pages](../pages/custom-pages.md) and [dashboards](../widgets/dashboards.md) join the same cluster, your own or a plugin's.
 
 ## Declare the cluster
 
-The cluster is a value that its members share:
+A cluster is a value that its members share. `CatalogCluster` takes the store icon and sort position 2.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/admin/catalog_cluster.go#panels/clusters/1]{meta='title="admin/catalog_cluster.go"'}
 
-`halogen.NewCluster("Catalog")` titles the cluster **Catalog** and derives the slug `catalog` from the title by the contract's naming rule. Its setters replace those defaults and place its item:
+`halogen.NewCluster("Catalog")` titles the cluster **Catalog** and derives the slug `catalog` from the title by the contract's naming rule. `laravel make:halogen-cluster Catalog` writes the declaration in `admin/catalog_cluster.go` and prints how a member joins it, `.Cluster(CatalogCluster)`.
 
 | Setter | Takes | Default |
 |---|---|---|
 | `Slug` | Kebab-case path segment | Derived from the title |
 | `NavigationLabel` | Words or a catalog's label | The title |
 | `NavigationIcon` | `schema.Icon` | None |
-| `NavigationGroup` | A group's label | None |
+| `NavigationGroup` | The group's label | None |
 | `NavigationSort` | `int` | After the sorted items |
 | `Breadcrumb` | Words or a catalog's label | The title |
 
-`laravel make:halogen-cluster Catalog` writes the declaration in `admin/catalog_cluster.go` and prints how a member joins it, `.Cluster(CatalogCluster)`. A cluster's slug holds lowercase ASCII letters and digits joined by single dashes, and the boot refuses one that breaks the rule:
+A slug holds lowercase ASCII letters and digits, with single dashes between words. A [catalog's label](languages.md#label-your-own-fields-from-a-catalog) reads in the request's locale on every page. The boot refuses a slug that breaks the rule:
 
 ```text
 halogen: the admin panel's cluster "Catalog" has the slug "Catalog", which isn't in kebab case: set one with Slug, such as "catalog"
@@ -40,21 +40,23 @@ halogen: the admin panel's cluster "Catalog" has the slug "Catalog", which isn't
 
 ## Assign the members
 
-Give each resource and schema page the cluster with its `Cluster`:
+Give each resource the cluster with its `Cluster`. Products sorts first.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/admin/products.go#panels/clusters/2]{meta='title="admin/products.go"'}
 
-A schema page joins the same way, with `halogen.NewPage[Settings]("Settings", ability).Cluster(CatalogCluster)`. The panel registers a cluster when one of its registered members joins it. It serves Products at `/admin/catalog/products`, and the URL helpers carry the prefix. Opening `/admin/catalog` redirects to the first member that the user may open, or answers `403` when they may open none. The sidebar shows one **Catalog** item, active on every member's page, and each member's page starts its breadcrumbs with **Catalog**.
+Register the members on your panel beside its renderer. The panel adds the cluster with its first registered member. A schema page joins the same way, with `halogen.NewPage[Settings]("Settings", ability).Cluster(CatalogCluster)`.
+
+`/admin/catalog` redirects to the first member the user may open, or answers `403` when they may open none. Products lives at `/admin/catalog/products`, and its URL helpers carry the prefix. **Catalog** stays active on every member page and starts its breadcrumbs.
 
 ## Add a custom page or a dashboard
 
-A [custom page](../pages/custom-pages.md) joins with its registration's `Cluster`:
+A custom page joins with its registration's `Cluster`. `StockCount` names the `StockCount` component, takes empty props and no query, and checks `policies.ViewAnyProducts` in `Authorize`.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/admin/stock_count.go#panels/clusters/3]{meta='title="admin/stock_count.go"'}
 
-`CustomPages(StockCountPage())` serves the page at `/admin/catalog/stock-count`, where its header actions and handlers answer too. The page's props carry the cluster's `breadcrumbs` and `subNavigation`, which the renderer draws around your component.
+`CustomPages(StockCountPage())` serves the page at `/admin/catalog/stock-count`, and its header actions and handlers take the same prefix. The renderer draws the `breadcrumbs` and `subNavigation` props around the custom page's component.
 
-A [dashboard](../widgets/dashboards.md) joins with its own `Cluster`, and opens at `/admin/catalog/<slug>` with the cluster's breadcrumbs and sub-navigation around its widgets. The home dashboard, whose slug is empty, lives at the panel's own path and joins no cluster: the boot refuses one that names a cluster.
+A dashboard joins with its own `Cluster` and opens at `/admin/catalog/<slug>`, with the cluster's breadcrumbs and sub-navigation around its widgets. The home dashboard, whose slug is empty, stays at the panel's root, and the boot refuses one that names a cluster:
 
 ```text
 halogen: the admin panel's dashboard at "": a home dashboard cannot join a cluster
@@ -62,50 +64,54 @@ halogen: the admin panel's dashboard at "": a home dashboard cannot join a clust
 
 ## File a registration in a cluster
 
-A resource or page that a [plugin](../plugins/reference.md) registers is a value that the plugin builds, so the plugin takes your cluster with a setter of its own and passes it on to the value's `Cluster`:
+A resource or page that a [plugin](../plugins/reference.md) registers is a value that the plugin builds. The plugin takes your cluster with a setter of its own and passes it on to the value's `Cluster`.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/plugins/low_stock.go#panels/clusters/4]{meta='title="admin/plugins/low_stock.go"'}
 
-`Plugins((&plugins.LowStock{}).Cluster(CatalogCluster))` files the list under `/admin/catalog/low-stock` and in the cluster's sub-navigation, as if the resource named the cluster itself. A plugin places its values outside a cluster the same way, with the setters that pass on a `NavigationGroup`, a `NavigationIcon` and a `NavigationSort`.
+`Plugins((&plugins.LowStock{}).Cluster(CatalogCluster))` files the list under `/admin/catalog/low-stock` and in the cluster's sub-navigation, as if the resource named the cluster itself. A plugin places its values outside a cluster the same way, with setters that pass on a `NavigationGroup`, a `NavigationIcon` and a `NavigationSort`. [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource) covers one resource in two places.
 
 ## Order the sub-navigation
 
-Members sort by their navigation sort, then in the panel's order, resources before pages. The sub-navigation lists the resources whose `ViewAny` allows the user and the pages and dashboards whose policy does. A member's `WithoutNavigation` leaves out its item and keeps its routes.
+Members sort by their `NavigationSort`, then by registration order, resources before pages. A user sees the resources whose `ViewAny` allows them and the pages and dashboards whose policy does. A member's `WithoutNavigation` leaves out its item. Its routes stay open.
 
-Set where the sub-navigation shows, for clusters and record pages alike:
+To put the links above the content of cluster pages and [record pages](../resources/record-pages.md) alike, set `SubNavigationPosition` on the panel.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/subnav/panel.go#panels/clusters/5]{meta='title="admin/panel.go"'}
 
-`schema.SubNavigationPositionStart` is the default; `SubNavigationPositionEnd` places it after the content and `SubNavigationPositionTop` above it. Below the large viewport breakpoint all three draw a row above the content.
+`schema.SubNavigationPositionStart` is the default, `SubNavigationPositionEnd` puts the links after the content and `SubNavigationPositionTop` above it. Below the large viewport breakpoint, every position shows them as a row above the content.
 
 ## Show counts in the cluster
 
-A member's [navigation badge](navigation.md#show-a-count-beside-an-item), such as a resource's `NavigationBadgeFunc`, shows beside its item in the cluster's sub-navigation. The badges load after the page shows, so a slow count never holds up the visit, and a user sees the badges of the members they may open alone. In a panel that [broadcasts](../realtime/live-data.md), a write of a member resource's records reloads them on every page of the cluster, as it reloads the sidebar's badges.
+A member's [navigation badge](navigation.md#show-a-count-beside-an-item), such as a resource's `NavigationBadgeFunc`, loads beside its link after the page appears. A user sees counts only for the members they may open. With [broadcasting](../realtime/live-data.md), a write to a member's records refreshes the counts across the cluster.
 
-The cluster's own item takes a badge of its own when the panel places it with `navigation.NewClusterItem`:
+For a count on **Catalog** itself, place the cluster with `navigation.NewClusterItem` in the panel that registers the clustered `Products()`. Its `BadgeFunc` counts the products in the resource's scope with five or fewer units in stock.
 
 ::include[../../../go/examples/shop/docs/panels/clusters/counts/panel.go#panels/clusters/6]{meta='title="admin/panel.go"'}
 
-The item keeps the cluster's label, icon, group and sort unless it sets its own, and shows to the users who may open one of the members. Its badge counts what you count: the cluster adds up none of its members' badges. A user who opens no member sees neither the item nor its badge. `NavigationFunc` places a cluster the same way, with `navigation.NewClusterItem(CatalogCluster)` among a builder's items.
+The function returns a danger badge for a positive count and none for zero. The cluster never adds up its members' badges. The item keeps the cluster's label, icon, group and sort unless it sets its own, and shows only to a user who may open a member. `NavigationFunc` places it the same way, among a builder's items.
 
 ## Keep the boundary valid
 
-A nested resource lives below its parent record, and a record page in its record's sub-navigation, so neither joins a cluster. A cluster doesn't combine its members' policies: access to Products grants no access to Categories. The boot refuses:
+Nested resources stay under their parent records, and record pages in their record's sub-navigation. A cluster's navigation has one level, so a member takes no parent item.
 
-- two clusters at one slug, an empty label and a slug that isn't kebab case;
-- the home dashboard in a cluster;
-- a nested resource in a cluster, whose parent joins it instead.
+The [boot checks](../reference/boot-configuration.md#navigation-and-clusters) refuse these configurations:
+
+- Two clusters share a slug, a label is empty, or a slug isn't kebab case.
+- The home dashboard or a nested resource joins a cluster. The nested resource's parent joins instead.
+- A member sits under a parent item, or a parent item joins a cluster.
+- A sidebar item names a member directly.
+- A cluster's item has no registered member.
 
 ```text
 halogen: the admin panel's clusters "Catalog" and "Catalog" share the slug "catalog": give one another
 ```
 
-[Diagnose a failed boot](../reference/boot-errors.md) reads the report that the start fails with.
+Access to Products never grants access to Categories.
 
 ## See also
 
 - How-to: [Organize the navigation](navigation.md)
-- Reference: [Plugin registration and lifecycle](../plugins/reference.md)
+- How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Register a resource twice](../resources/labels-and-urls.md#register-a-configured-resource)
 - How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
-- How-to: [Build a dashboard](../widgets/dashboards.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- Testing: [Test pages and widgets](../testing/pages-and-widgets.md)
