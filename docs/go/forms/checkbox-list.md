@@ -12,7 +12,7 @@ prerequisites:
 filament: CheckboxList
 ---
 
-`CheckboxList` presents multiple selections as a visible list of checkboxes.
+`CheckboxList` lets users choose several values without opening a menu.
 
 ## Usage
 
@@ -40,22 +40,22 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Declared choices](#options-1) | `Options` | `schema.SelectOption` values, from `form.Option` | Offer options in the order given. |
-| [Enum choices](#enum_options) | `EnumOptions` | values of a type with a `Label` method | Offer each value, labelled by its `Label` method. |
-| [Initial value](#default) | `Default` | `...string` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Compute the Create value for the request, such as for the user on `ctx`. |
-| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Place supporting text beneath the labels of the options of its keys. |
-| [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Leave matching options visible but disabled. |
+| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offer each value, labelled by its `Label` method. |
+| [Initial value](#default) | `Default` | `...string` | Start Create with these values checked. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Compute the Create value for the request. |
+| [Option descriptions](#descriptions) | `Descriptions` | `map[string]string` | Place a line of text under the labels of the options of its keys. |
+| [Unavailable choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(value string) bool` | Show matching options disabled. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Require at least the count of checked options when any is checked. |
-| [Maximum count](#max_items) | `MaxItems` | `int` | Refuse more checked options than the count and stop the control offering more once it reaches it. |
-| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Cap how many values a request may carry, apart from the count rules. |
-| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | nothing | Remove the processing cap. |
+| [Maximum count](#max_items) | `MaxItems` | `int` | Refuse more checked options than the count. |
+| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Cap how many values a request may carry. |
+| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Remove the processing cap. |
 | [Option columns](#columns) | `Columns`, `ResponsiveColumns` | `int`, or `schema.Responsive[int]` | Lay the options out in fixed or responsive columns. |
 | [Column filling order](#grid_direction) | `GridDirection` | `schema.GridDirection` | Fill down columns rather than across rows. |
-| [Search input](#searchable) | `Searchable` | nothing | Add a search input that filters the options by label. |
-| [Selecting all choices](#bulk_toggleable) | `BulkToggleable` | nothing | Offer a control that checks or clears every enabled option. |
-| [Many-to-many records](#checkboxlistbelongs_to_many) | `form.NewBelongsToManyCheckboxList` | a relationship, a title column | Show the first 50 related records in scope as checkboxes and sync the checked ones when the record saves. |
+| [Search input](#searchable) | `Searchable` | None | Filter the options by label. |
+| [Selecting all choices](#bulk_toggleable) | `BulkToggleable` | None | Check or clear every enabled option. |
+| [Many-to-many records](#checkboxlistbelongs_to_many) | `form.NewBelongsToManyCheckboxList` | A relationship, a title column | Sync the checked related records when the record saves. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. [Validation rules](validation-rules.md) lists the list rules and their messages, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Options and values
 
@@ -87,7 +87,7 @@ The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanF
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` computes the Create value for each request from its context, where `auth.User[models.User](ctx)` reads the signed-in user. Its result type, `V`, must be one that the field's column takes, which the boot checks.
+`DefaultFunc` computes the Create value for each request from its context, where `auth.User[models.User](ctx)` reads the signed-in user. Its result type, `V`, must be one that the field's column takes, which the boot checks. A field with both `Default` and `DefaultFunc` stops the boot.
 
 [`CheckboxList.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#CheckboxList.DefaultFunc)
 
@@ -97,7 +97,7 @@ A description explains an option. A disabled option stays visible, and the serve
 
 ### Option descriptions [#descriptions]
 
-`Descriptions` places a line of text beneath the label of the option of each of its keys. A key that is no option's value stops the boot.
+`Descriptions` places a line of text under the label of the option of each of its keys. A key that is no option's value stops the boot.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/6]{meta='title="admin/customers.go"'}
 
@@ -123,7 +123,7 @@ The count rules validate the checked values. The processing cap bounds a request
 
 ### Maximum count [#max_items]
 
-`MaxItems` refuses a list longer than the count, and the control stops offering further options once the user reaches it.
+`MaxItems` refuses a list longer than the count, and the control stops offering more options once the user reaches it.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/customers.go#forms/checkbox-list/8]{meta='title="admin/customers.go"'}
 
@@ -173,21 +173,23 @@ The options fill across rows. `GridDirection` with `schema.GridDirectionColumn` 
 
 ## Many-to-many records [#checkboxlistbelongs_to_many]
 
-`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records, within the scope of the related model's resource in the panel, and syncs the relationship's join rows to the checked records when the record saves, in the save's transaction, so that a save that fails links nothing. A relationship select searches beyond those 50. The boot refuses `Options` and `DisabledOptionsFunc` on such a list.
+`form.NewBelongsToManyCheckboxList` takes a pointer to a belongs-to-many relationship's field and the related model's title column. It shows the first 50 related records within the scope of the related model's resource in the panel. When the record saves, it syncs the relationship's join rows to the checked records in the save's transaction, so a save that fails links nothing. The boot refuses `Options` and `DisabledOptionsFunc` on such a list.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/10]{meta='title="admin/products.go"'}
+
+To search beyond those 50 records, use a [`form.NewBelongsToManySelect`](select.md), which searches on the server.
 
 [`form.NewBelongsToManyCheckboxList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewBelongsToManyCheckboxList)
 
 ## Testing
 
-Submit the options a user checks, then read the record to check what was saved, and submit a value outside the options to see it refused. A create goes to the new record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`:
+Submit the options a user checks, then read the record to check what was saved, and submit a value outside the options to see it refused. A create goes to the new record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/checkbox-list/tests/customers_test.go#forms/checkbox-list/11]{meta='title="tests/customers_test.go"'}
 
 ## See also
 
-- Reference: [Slider](slider.md)
-- Reference: [KeyValue](key-value.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)
