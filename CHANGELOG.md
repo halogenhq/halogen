@@ -50,6 +50,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: passkeys as a second factor. `accounts.NewPasskeyAuthentication` offers them, and `halogentest.NewFakeAuthenticator` adds one and answers with it in a test.
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 - Go's `form.NewHasManyRepeater` edits the records of a has-many relationship as the items of a form. `OrderColumn` stores their order, and `AfterCreate`, `AfterSave`, `BeforeDelete` and `AfterDelete` run around each record's write.
+- Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
+- Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
+- Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
+- Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
 
 ### Changed
 
@@ -176,12 +180,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
 - Go: a panel's confirm-password page asks for the factor of a plugin or of the host's own, as Rust's does, where it asked for the password.
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
+- **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
+- Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
 ### Fixed
 
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
+- Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
@@ -256,6 +263,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the panel refuses to boot with `SearchModeEngine` over a model that tags no field for its search, where the list's first search failed.
 - Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.
 - Go: the panel refuses to boot with a `Unique` in an action's modal, which checked nothing.
+- Rust: a save keeps an unchanged choice in an item of a has-many repeater when the user may not edit the field that its options depend on, or when the options don't list it, where it refused the whole form.
 
 ## [0.4.0] - 2026-12-16
 

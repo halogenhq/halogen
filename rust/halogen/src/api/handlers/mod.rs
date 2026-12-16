@@ -185,7 +185,7 @@ impl<'a, U: PanelUser> Call<'a, U> {
             .authorization()
             .owner(&self.caller.user, crate::ResourcePage::View(key))
             .await?;
-        let Some(current) = self.resource.reads().record_version(&owner)? else {
+        let Some(current) = self.resource.reads().page_version(&owner).await? else {
             return Ok(None);
         };
         let header = request.header("if-match").ok_or_else(problem::precondition_required)?;

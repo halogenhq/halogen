@@ -128,21 +128,25 @@ type resource struct {
 	importer            func(probe *bind.Probe) (bind.Importer, error)
 	accesses            [bind.Interfaces]func(probe *bind.Probe) (bind.Exposure, error)
 	rules               []columnRules
-	formLocked          func(ctx context.Context, record any) (string, error)
-	createRecord        func(ctx context.Context, record any) (any, error)
-	mutateBeforeFill    dataHook
-	mutateBeforeCreate  dataHook
-	mutateBeforeSave    dataHook
-	beforeCreate        func(ctx context.Context) error
-	afterCreate         func(ctx context.Context, record any) error
-	beforeSave          func(ctx context.Context, record any) error
-	afterSave           func(ctx context.Context, record any) error
-	beforeDelete        func(ctx context.Context, record any) error
-	afterDelete         func(ctx context.Context, record any) error
-	reorderHooks        reorderHooks
-	stepHooks           []bind.StepHook
-	managers            []registeredManager
-	combineManagers     bool
+	// The pointer to a new extra input of the form, whose fields no column holds.
+	newExtra           func() any
+	formLocked         func(ctx context.Context, record any) (string, error)
+	createRecord       func(ctx context.Context, record any) (any, error)
+	replacedSave       func(ctx context.Context, record any, values db.Values) error
+	replacedDelete     func(ctx context.Context, record any) error
+	mutateBeforeFill   dataHook
+	mutateBeforeCreate dataHook
+	mutateBeforeSave   dataHook
+	beforeCreate       func(ctx context.Context) error
+	afterCreate        func(ctx context.Context, record any) error
+	beforeSave         func(ctx context.Context, record any) error
+	afterSave          func(ctx context.Context, record any) error
+	beforeDelete       func(ctx context.Context, record any) error
+	afterDelete        func(ctx context.Context, record any) error
+	reorderHooks       reorderHooks
+	stepHooks          []bind.StepHook
+	managers           []registeredManager
+	combineManagers    bool
 	// What a create and a save show and lead to.
 	createRedirect           func(record any) RedirectPage
 	editRedirect             func(record any) RedirectPage
@@ -372,7 +376,8 @@ func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 // write receives the record that the form's valid values fill, as
 // MutateBeforeCreate changes them, with the tenant's key set, between the
 // create hooks and in the create's transaction, and returns the record it
-// created, which the page goes to.
+// created, which the page goes to. The form may leave out a column that the
+// model requires, which write then sets.
 func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record *M) (*M, error)) *Resource[M, U] {
 	r.engine.createRecord = nil
 	if write != nil {
@@ -382,6 +387,47 @@ func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record
 			return rows.Held(created), err
 		}
 	}
+
+	return r
+}
+
+// SaveRecordFunc saves the record through write in place of the model's
+// update, wherever the resource's form saves one: the edit page, a simple
+// resource's modal, an editable cell and an import's rows. write receives
+// the record as it is stored and the columns that the form writes, by name,
+// as model.Update takes them and as MutateBeforeSave changes them, between
+// the save hooks and in the save's transaction. It saves them and reads
+// them back into record, such as through a service:
+//
+//	resource.SaveRecordFunc(func(ctx context.Context, order *models.Order, values db.Values) error {
+//		return fulfilment.Amend(ctx, order, values)
+//	})
+//
+// The save still advances the resource's Version column when write doesn't,
+// and fails with a 403 when write leaves the record to another tenant.
+func (r *Resource[M, U]) SaveRecordFunc(write func(ctx context.Context, record *M, values db.Values) error) *Resource[M, U] {
+	r.engine.replacedSave = nil
+	if write != nil {
+		r.engine.replacedSave = func(ctx context.Context, record any, values db.Values) error {
+			return write(ctx, rows.As[M](record), values)
+		}
+	}
+
+	return r
+}
+
+// DeleteRecordFunc deletes the record through write in place of the
+// model's delete, wherever the resource deletes one: its pages, its rows
+// and its bulk Delete, and the Delete of a relation manager over its
+// records, unless the manager has its own. write runs between BeforeDelete
+// and AfterDelete, in the delete's transaction, and decides whether the row
+// goes, stays or moves to the trash:
+//
+//	resource.DeleteRecordFunc(func(ctx context.Context, customer *models.Customer) error {
+//		return model.Update(ctx, customer, db.Values{"name": "Erased customer", "phone": nil})
+//	})
+func (r *Resource[M, U]) DeleteRecordFunc(write func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.replacedDelete = hookOver(write)
 
 	return r
 }
@@ -693,7 +739,7 @@ func (r *resource) filledWith(ctx context.Context, fill map[string]any) (map[str
 	for _, input := range r.inputs {
 		column := input.Field.Column
 		value, ok := fill[column]
-		if !ok || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+		if !ok || input.Field.Extra || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
 			continue
 		}
 		if decoded, ok := fillValue(input.WireType(), value); ok {
@@ -865,6 +911,7 @@ func queryText(value jsontext.Value) string {
 //		return form.New(form.NewTextInput(&p.Name).Required())
 //	})
 func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] {
+	r.engine.newExtra = nil
 	r.engine.form = resolvedOver(func(probe *bind.Probe, p *M) (bind.Form, error) {
 		probe.AllowStepHooks()
 		probe.AllowChildren()
@@ -934,6 +981,7 @@ func (r *resource) bootProblems() []error {
 		if form, err = r.form(probe); err != nil {
 			problems = append(problems, fmt.Errorf("its form: %w", err))
 		}
+		problems = append(problems, extraProblems(modelType, form.Inputs)...)
 	}
 	var table bind.Table
 	tableBound := false
@@ -1523,14 +1571,22 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	}
 	if r.mutateBeforeFill != nil {
 		filled := r.model.Copy(record)
-		values := &bind.FormValues{Written: r.inputs}
-		if err := r.mutateBeforeFill(ctx, filled, values, record); err != nil {
+		values := &bind.FormValues{Written: recordInputs(r.inputs)}
+		hooked := ctx
+		if r.newExtra != nil {
+			values.Extra = r.newExtra()
+			hooked = bind.WithExtra(ctx, values.Extra)
+		}
+		if err := r.mutateBeforeFill(hooked, filled, values, record); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
 		}
 		if attributes, err = r.editAttributes(filled); err != nil {
+			return nil, err
+		}
+		if err := r.addExtra(attributes, values); err != nil {
 			return nil, err
 		}
 		record = filled
@@ -1581,12 +1637,12 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	columns := r.namingColumns()
-	for _, input := range r.inputs {
+	columns, inputs := r.namingColumns(), recordInputs(r.inputs)
+	for _, input := range inputs {
 		columns = append(columns, input.Field.Column)
 	}
 	projected := project(all, columns)
-	for _, input := range r.inputs {
+	for _, input := range inputs {
 		if input.Format == nil {
 			continue
 		}

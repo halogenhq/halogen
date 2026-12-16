@@ -451,6 +451,10 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if label == "" {
 		label = column.Label()
 	}
+	// No record holds an extra input for the View page to show.
+	if column.Extra {
+		f.hiddenOn = appendNew(f.hiddenOn, schema.OperationView)
+	}
 	hiddenOn := f.hiddenOnAll()
 	requiredOn := slices.Clone(f.requiredOn)
 	if f.required {

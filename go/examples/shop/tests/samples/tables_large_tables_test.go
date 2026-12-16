@@ -30,20 +30,24 @@ func TestTheLargeTablesBoot(t *testing.T) {
 
 func TestALazyTableKeepsToAListThatDoesntAppend(t *testing.T) {
 	for name, c := range map[string]struct {
-		resource halogen.PanelResource[models.User]
-		want     string
+		resources []halogen.PanelResource[models.User]
+		want      string
 	}{
 		"an infinite list": {
-			admin.Customers().Table(large.LazyAndInfinite),
+			[]halogen.PanelResource[models.User]{admin.Customers().Table(large.LazyAndInfinite)},
 			"halogen: the admin panel's customers resource: its table: InfiniteScroll needs cursor pages loaded with the list: remove LazyLoaded or SimplePaginate",
 		},
 		"a relation manager": {
-			admin.Orders().RelationManagers(admin.OrderItemsManager().Table(large.LazyItems)),
+			[]halogen.PanelResource[models.User]{
+				admin.Orders().RelationManagers(admin.OrderItemsManager().Table(large.LazyItems)),
+				admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags(),
+			},
 			"halogen: the admin panel's orders resource's items relation manager: its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(c.resource).Check()
+			err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+				DatabaseNotifications(admin.Notifications).Resources(c.resources...).Check()
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("the boot error %v doesn't say %s", err, c.want)
 			}

@@ -5,12 +5,15 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -22,8 +25,9 @@ import (
 	"demo/tests"
 )
 
-func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testing.T) {
+func TestAReaderAddedByTheTeamIsLowercasedAndAskedToConfirm(t *testing.T) {
 	client := tests.New(t)
+	emails := mailtest.New(client)
 	ctx := client.Context()
 	// The admin reads the panel in English.
 	admin := tests.As(t, client, models.RoleAdmin)
@@ -41,12 +45,32 @@ func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testin
 	if mai.Status != models.SubscriberStatusPending || mai.Source != "panel" || mai.Locale != "en" {
 		t.Errorf("the reader is stored as %+v", mai)
 	}
-	list.AssertFlash("toasts.0.title", "Subscriber created").
-		AssertFlash("toasts.0.status", "success").
-		AssertFlash("toasts.0.body", "mai.pham@example.com").
-		AssertFlash("toasts.0.actions.0.label", "View").
+	// The hook's toast shows beside the create's.
+	list.AssertFlash("toasts.0.title", "Confirmation email sent").
+		AssertFlash("toasts.0.status", "info").
+		AssertFlash("toasts.0.color", "info").
+		AssertFlash("toasts.1.title", "Subscriber created").
+		AssertFlash("toasts.1.status", "success").
+		AssertFlash("toasts.1.body", "mai.pham@example.com").
+		AssertFlash("toasts.1.actions.0.label", "View").
 		// The request's host, which httptest's requests name example.com.
-		AssertFlash("toasts.0.actions.0.url", "http://example.com/admin/forge/subscribers/"+strconv.FormatInt(mai.ID, 10))
+		AssertFlash("toasts.1.actions.0.url", "http://example.com/admin/forge/subscribers/"+strconv.FormatInt(mai.ID, 10))
+
+	// The link in the email confirms the address, and no other link does.
+	sent := emails.Queued[mail.Message]()
+	if len(sent) != 1 || !sent[0].HasTo("mai.pham@example.com") || sent[0].Subject != "Confirm your subscription to The Forge" {
+		t.Fatalf("the team's reader got %d emails", len(sent))
+	}
+	_, link, _ := strings.Cut(sent[0].Text, "at this address:\n\n")
+	website := client.NewBrowser()
+	website.Get("/subscriptions/" + strconv.FormatInt(mai.ID, 10) + "/confirm").AssertForbidden()
+	if status := client.Find[models.Subscriber](mai.ID).Status; status != models.SubscriberStatusPending {
+		t.Errorf("an unsigned link made the reader %s", status)
+	}
+	website.Get(link).AssertOK()
+	if confirmed := client.Find[models.Subscriber](mai.ID); confirmed.Status != models.SubscriberStatusSubscribed || confirmed.ConfirmedAt == nil {
+		t.Errorf("the reader who confirmed is %s, since %v", confirmed.Status, confirmed.ConfirmedAt)
+	}
 
 	// "Create & create another" stays on the create page.
 	admin.WithoutRedirects().
@@ -55,6 +79,43 @@ func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testin
 
 	// Readers' addresses are private to the community team.
 	tests.As(t, client, models.RoleAuthor).Get("/admin/forge/subscribers").AssertForbidden()
+}
+
+func TestTheTeamAddsAReaderWithoutTheConfirmationEmail(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	moderator := tests.As(t, client, models.RoleModerator)
+	const list = "/admin/forge/subscribers"
+
+	toggle := halogentest.ReadFormPage(t, moderator.Get(list+"/create")).Field("send_confirmation")
+	if toggle["default"] != true {
+		t.Errorf("the toggle starts as %v", toggle["default"])
+	}
+
+	reader := func(email string, fields map[string]any) models.Subscriber {
+		t.Helper()
+		fields["email"], fields["first_name"] = email, "An"
+		moderator.From(list+"/create").PostJSON(list, fields).AssertRedirect(list)
+		found, err := model.Query[models.Subscriber]().WhereEq("email", email).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	// One confirmed at a meetup's desk, and one is subscribed already, whose form hides the toggle.
+	an := reader("an@example.com", map[string]any{"send_confirmation": false})
+	if an.Status != models.SubscriberStatusPending {
+		t.Errorf("the reader is %s", an.Status)
+	}
+	reader("binh@example.com", map[string]any{"send_confirmation": true, "status": models.SubscriberStatusSubscribed})
+	emails.AssertNothingSent()
+	emails.AssertQueuedTimes[mail.Message](0)
+
+	// The record holds nothing of it, so neither of its other pages shows it.
+	page := list + "/" + strconv.FormatInt(an.ID, 10)
+	halogentest.ReadFormPage(t, moderator.Get(page+"/edit").AssertPropMissing("record.send_confirmation")).
+		AssertFormFieldHidden("send_confirmation")
+	moderator.Get(page).AssertOK().AssertPropMissing("record.send_confirmation")
 }
 
 // The readers' writes run in no transaction, so each is saved by the time its listeners run.

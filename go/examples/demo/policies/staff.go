@@ -26,13 +26,10 @@ func ViewStaffMember(*models.User) auth.Ability[models.User] {
 	}
 }
 
-// InviteStaff lets no one add a staff member from the panel: a colleague
-// joins by the invitation that sets their own password, which the Go
-// edition sends with its invitations.
+// InviteStaff lets admins add a colleague, whom the panel invites to set
+// their own password.
 func InviteStaff() auth.Ability[models.User] {
-	return func(context.Context, *models.User) error {
-		return auth.Deny("Staff join by invitation.")
-	}
+	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
 }
 
 // UpdateStaffMember lets admins edit anyone, editors anyone but an admin,

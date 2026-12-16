@@ -38,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel:
 | [Neutral color](#gray) | `Gray` | `string` | Neutral badges and controls |
 | [Registered colors](#register) | `Register` | a `string` name and a `string` color | A color beside the six, which components select with `schema.CustomColor` |
 
-`halogen.NewColors` returns the palette with none of its roles replaced, and `Panel.Colors` gives it to the panel. Setting the same role or registered name twice keeps the last value. A compiled theme stylesheet, which `Panel.Theme` loads in place of the renderer's, configures the surfaces beyond the palette.
+`halogen.NewColors` returns the palette with none of its roles replaced, and `Panel.Colors` gives it to the panel. Setting the same role or registered name twice keeps the last value. A [compiled theme stylesheet](../extending/themes.md#compile-a-custom-theme), which `Panel.Theme` loads in place of the renderer's, configures the surfaces beyond the palette.
 
 ## Semantic roles
 

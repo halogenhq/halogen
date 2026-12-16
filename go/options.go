@@ -159,7 +159,7 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 		return nil, err
 	}
 	fields := reflect.ValueOf(record).Elem()
-	for _, input := range r.inputs {
+	for _, input := range recordInputs(r.inputs) {
 		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
 			continue
 		}

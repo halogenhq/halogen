@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -26,11 +27,20 @@ import (
 	"demo/policies"
 )
 
+// StaffInput is what the staff form asks besides the user's columns.
+type StaffInput struct {
+	// PasswordConfirmation is the new password typed again, which Confirmed
+	// compares with it.
+	PasswordConfirmation string `json:"password_confirmation"`
+}
+
 // Staff is the magazine's staff, shared by every title: a list that
 // searches and sorts them by name and counts each one's posts, and the form
 // of each one's profile, whose role only the record's own action changes.
 // Under a staff member's record, their posts and the posts they review, each
-// in a tab. A writer reaches their own record alone, and a moderator none.
+// in a tab. A colleague added here is invited, as from the settings page:
+// the same account, whose password nobody else types, and the same mail. A
+// writer reaches their own record alone, and a moderator none.
 // A staff member who still writes posts stays until they're handed over.
 // posts is the posts resource, whose pages a published post's toasts open.
 func Staff(posts *Resource[models.Post]) *Resource[models.User] {
@@ -64,8 +74,21 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		MCP(func(u *models.User) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&u.APIToken) }).
 		BeforeDelete(handedOver).
 		ViewHeaderActions(staffActivity()).
-		Form(func(u *models.User) *form.Form {
-			return staffForm(u,
+		CreateRecordFunc(invite).
+		MutateBeforeSave(func(ctx context.Context, data *form.FormData[models.User], _ *models.User) error {
+			typed, ok := data.Get(&data.Record().Password)
+			if !ok {
+				return nil
+			}
+			hashed, err := hash.Make(ctx, typed)
+			if err != nil {
+				return err
+			}
+			data.Set(&data.Record().Password, hashed)
+			return nil
+		}).
+		FormWithExtra(func(u *models.User, in *StaffInput) *form.Form {
+			return staffForm(u, in,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(schema.OperationEdit),

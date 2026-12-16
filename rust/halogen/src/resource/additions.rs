@@ -830,6 +830,10 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().record_version(record)
     }
 
+    fn page_version<'a>(&'a self, record: &'a crate::ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
+        self.inner.reads().page_version(record)
+    }
+
     fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
         self.inner.reads().find_key(user, column, value)
     }

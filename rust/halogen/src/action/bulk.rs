@@ -1182,14 +1182,20 @@ impl<U: Send + Sync + 'static> BulkRun<'_, U> {
         self.action.requires_version
     }
 
+    /// The version that the list showed of the record whose route key is `key`, if the run carries
+    /// one.
+    pub(crate) fn sent_version(&self, key: &str) -> Option<&str> {
+        self.versions.get(key).map(String::as_str)
+    }
+
     /// Whether the record whose route key is `key`, whose version is `current`, changed since the
     /// user selected it: its row's version isn't `current`, for an action that requires versions.
     /// A row that sent no version isn't checked.
     pub fn is_stale(&self, key: &str, current: Option<&Value>) -> bool {
-        let (true, Some(sent)) = (self.action.requires_version, self.versions.get(key)) else {
+        let (true, Some(sent)) = (self.action.requires_version, self.sent_version(key)) else {
             return false;
         };
-        current.is_none_or(|current| version_text(current) != *sent)
+        current.is_none_or(|current| version_text(current) != sent)
     }
 
     /// The outcome of the run on the selected route keys `keys`, before it runs on any, with the

@@ -136,6 +136,7 @@ const CAPABILITIES: [Capability; 14] = [
             "lazy_entries",
             "expansion",
             "record_version",
+            "page_version",
             "record_attributes",
             "find_key",
             "existing_keys",

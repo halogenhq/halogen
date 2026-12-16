@@ -12,6 +12,7 @@ use super::finders::{find, find_locked};
 use super::links::{LinkFact, add_links, sync_links, take_links};
 use super::model::ModelFacts;
 use super::writer::Writer;
+use crate::action::version_text;
 use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
 use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 use crate::form::input::FormInput;
@@ -101,8 +102,9 @@ impl EditForm<'_> {
         })
     }
 
-    /// The record's version token (D24), which an action that requires one compares, or `None` for
-    /// a resource without its version check.
+    /// The record's own version token (D24), which a list's row carries, or `None` for a resource
+    /// without its version check. It doesn't cover the records of the form's has-many repeaters, which
+    /// [`page_version`](Self::page_version) does.
     ///
     /// # Errors
     ///
@@ -111,14 +113,59 @@ impl EditForm<'_> {
         if !self.writes.version_check {
             return Ok(None);
         }
-        // An action compares the record's own token, from its version column or `updated_at`, or else from its edit
-        // record, which the row's state and the run read alike, and which only a token made of it encodes.
         if self.writes.children.is_empty()
             && let Some(version) = self.version_column(record)?
         {
             return Ok(Some(version));
         }
         Ok(Some(self.version_of(record, &self.edit_record(record)?)?))
+    }
+
+    /// The version token that the edit page and the API give `record`, which covers the records of
+    /// the form's has-many repeaters, or `None` for a resource without its version check.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`edit_record`](Self::edit_record) does, or when the related records don't load.
+    pub async fn page_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+        if !self.writes.version_check || self.writes.children.is_empty() {
+            return self.current_version(record);
+        }
+        let mut values = self.edit_record(record)?;
+        add_children(self, record, &mut values, false, true).await?;
+        self.version_of(record, &values).map(Some)
+    }
+
+    /// The version token that an action's run compares with `sent`: the record's own, which a row
+    /// carries, or else the one that an API client read.
+    pub(crate) async fn version_beside(
+        &self,
+        record: &ErasedRecord<'_>,
+        sent: Option<&str>,
+    ) -> laravel::Result<Option<Value>> {
+        let own = self.current_version(record)?;
+        match (&own, sent) {
+            (Some(version), Some(sent)) if !self.writes.children.is_empty() && version_text(version) != sent => {
+                self.page_version(record).await
+            }
+            _ => Ok(own),
+        }
+    }
+
+    // Whether `input`, a save at `version`, writes no related record of a has-many repeater and `version` is still
+    // `record`'s own, as an editable cell sends its row's and an undo the one that its run left.
+    fn is_own_version(
+        &self,
+        record: &ErasedRecord<'_>,
+        version: &Value,
+        input: &Map<String, Value>,
+    ) -> laravel::Result<bool> {
+        let writes_children = self
+            .writes
+            .children
+            .iter()
+            .any(|child| input.contains_key(child.name()));
+        Ok(!writes_children && self.current_version(record)?.as_ref() == Some(version))
     }
 
     // A has-many repeater's related records change without the record, whose version column stays as it was, so the
@@ -321,7 +368,9 @@ pub(crate) async fn update_record(
             authorize_update(engine, &record, trace).await?;
         }
         let mut checked = None;
-        if let Some(version) = &version {
+        if let Some(version) = &version
+            && !edit.is_own_version(&record, version, &input)?
+        {
             let mut theirs = edit.edit_record(&record)?;
             if !edit.writes.children.is_empty() {
                 add_children(&edit, &record, &mut theirs, true, true).await?;
@@ -341,21 +390,21 @@ pub(crate) async fn update_record(
             }
         }
         check_written_cell(engine.table(), &record)?;
+        let mut stored = edit.model.json(&record)?;
+        if !edit.writes.children.is_empty() {
+            add_children(&edit, &record, &mut stored, false, false).await?;
+        }
         let validated = validate(
             engine,
             writer,
             edit.form,
             Operation::Edit,
-            Some(&record),
+            Some((&record, &stored)),
             input,
             imported,
         );
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
-        let mut stored = edit.model.json(&record)?;
-        if !edit.writes.children.is_empty() {
-            add_children(&edit, &record, &mut stored, false, false).await?;
-        }
         let key = edit.model.key_of(&record)?;
         files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
         let links = take_links(&edit, &mut form);
@@ -424,18 +473,20 @@ pub(crate) async fn transaction<T>(
     transaction_on(&model.connection()?, write).await
 }
 
+// An update's record comes with its JSON, which holds the items of its has-many repeaters.
 fn validate<'a>(
     engine: &'a dyn ResourceEngine,
     writer: &'a dyn Writer,
     form: &'a FormSpec,
     operation: Operation,
-    record: Option<&'a ErasedRecord<'a>>,
+    record: Option<(&'a ErasedRecord<'a>, &'a Value)>,
     input: Map<String, Value>,
     imported: &'a [&'a str],
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
         let edit = engine.edit_form();
         let model = edit.model;
+        let (record, stored) = record.unzip();
         let rules = engine.rules(record)?;
         let key = record.map(|record| model.key_value(record)).transpose()?;
         // The rule ignores the edited record, then the field's `unique_where` changes it. A field's `unique_in` names
@@ -459,9 +510,7 @@ fn validate<'a>(
         };
         // An edit's conditions read the record's values for the fields its input leaves out, and the keys that its
         // relations link for its `#[belongs_to_many]` fields.
-        let mut stored = record
-            .map(|record| record_object(model, model.json(record)?))
-            .transpose()?;
+        let mut stored = stored.map(|stored| record_object(model, stored.clone())).transpose()?;
         if let (Some(record), Some(stored)) = (record, stored.as_mut()) {
             for link in &edit.writes.links {
                 stored.insert(link.name().to_owned(), link.linked(record).await?);

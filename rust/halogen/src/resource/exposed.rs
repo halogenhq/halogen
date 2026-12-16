@@ -678,7 +678,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .view_record(Some(self.user), key, &entries)
             .await?;
         let owner = record.model.record();
-        let version = self.resource.reads().record_version(owner)?;
+        let version = self.resource.reads().page_version(owner).await?;
         let declared = self.resource.schema().declared();
         let labels = match (self.interface.labels_values(), &record.infolist) {
             (false, _) => Map::new(),
@@ -1010,7 +1010,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 .authorization()
                 .owner(self.user, ResourcePage::View(key))
                 .await?;
-            let current = self.resource.reads().record_version(&owner)?;
+            let current = self.resource.reads().page_version(&owner).await?;
             if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
                 return Err(laravel::abort_with(
                     409,

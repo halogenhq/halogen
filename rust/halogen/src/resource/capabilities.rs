@@ -549,6 +549,13 @@ pub trait ResourceReads<U>: Send + Sync {
         Ok(None)
     }
 
+    /// The version token of `record` as its edit page and the API give it, and as a save compares it:
+    /// its [`record_version`](Self::record_version), which the records of the form's has-many
+    /// repeaters change too.
+    fn page_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
+        Box::pin(async move { self.record_version(record) })
+    }
+
     /// The attributes `names` of `record`, a record of the resource's model, as the model serializes
     /// them, such as the foreign keys through which a client outside the panel's pages follows a
     /// record to its related ones. None by default. A record of another model is a `500`.

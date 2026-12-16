@@ -2,14 +2,8 @@ package halogentest
 
 import (
 	"cmp"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"encoding/json/v2"
-	"maps"
 	"testing"
 
-	jose "github.com/go-jose/go-jose/v4"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
@@ -70,63 +64,4 @@ func ReadAIAccess(t testing.TB, response *webtest.Response) schema.AIAccessState
 	}
 
 	return state
-}
-
-// FakeIdentityProvider is an organization's identity provider for the tests
-// of enterprise-managed authorization. It signs ID-JAGs with an ES256 key
-// that it generates, and gives its JWK set, which a test serves at the URI
-// that the panel trusts:
-//
-//	idp := halogentest.NewFakeIdentityProvider(t, "https://acme.okta.example", "acme-2026")
-//	httpclienttest.New(client).Respond(keysURI, httpclienttest.JSON(idp.JWKSet())).PreventStrayRequests()
-//	assertion := idp.IDJAG(map[string]any{"sub": "00u-minh", "email": minh.Email})
-type FakeIdentityProvider struct {
-	t      testing.TB
-	issuer string
-	key    jose.JSONWebKey
-}
-
-// NewFakeIdentityProvider returns the identity provider issuer, whose key has
-// the ID kid in its JWK set.
-func NewFakeIdentityProvider(t testing.TB, issuer, kid string) *FakeIdentityProvider {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &FakeIdentityProvider{t: t, issuer: issuer, key: jose.JSONWebKey{Key: key, KeyID: kid, Algorithm: string(jose.ES256), Use: "sig"}}
-}
-
-// JWKSet returns the JWK set of the provider's public key.
-func (p *FakeIdentityProvider) JWKSet() jose.JSONWebKeySet {
-	return jose.JSONWebKeySet{Keys: []jose.JSONWebKey{p.key.Public()}}
-}
-
-// IDJAG returns an ID-JAG of claims, such as jti, sub, email, aud, resource,
-// client_id, exp, iat and scope, signed by the provider. Its iss is the
-// provider's unless claims gives one.
-func (p *FakeIdentityProvider) IDJAG(claims map[string]any) string {
-	p.t.Helper()
-	signed := map[string]any{"iss": p.issuer}
-	maps.Copy(signed, claims)
-	payload, err := json.Marshal(signed)
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	options := (&jose.SignerOptions{}).WithType("oauth-id-jag+jwt").WithHeader("kid", p.key.KeyID)
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: p.key.Key}, options)
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	signature, err := signer.Sign(payload)
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	assertion, err := signature.CompactSerialize()
-	if err != nil {
-		p.t.Fatal(err)
-	}
-
-	return assertion
 }

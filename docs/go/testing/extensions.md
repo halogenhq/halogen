@@ -73,6 +73,8 @@ Import the renderer's package and call the assertion in a plain test.
 
 The check covers the renderer's ID, its schema version, the bundle's files, the Vite manifest, the shared modules' entries, each page's chunk, the generator stubs and the stylesheet's path in its npm package. It reads the bundle that the package embeds, never the npm package.
 
+For a theme, [`halogentest.AssertThemeConforms(t, theme, renderer)`](../extending/themes.md#check-the-theme) checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
+
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 
 ## See also

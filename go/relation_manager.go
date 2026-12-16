@@ -162,6 +162,15 @@ func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *Relat
 	return m
 }
 
+// FormWithExtra sets the manager's form with fields that no column of R
+// stores, as a resource's FormWithExtra does, which the manager's hooks read
+// with form.Extra.
+func (m *RelationManager[O, R, U]) FormWithExtra[I any, F FormSchema](build func(p *R, in *I) F) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).FormWithExtra(build)
+
+	return m
+}
+
 // Table sets the manager's table, over a probe of R.
 func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *RelationManager[O, R, U] {
 	(&Resource[R, U]{m.engine.declared}).Table(build)
@@ -274,6 +283,35 @@ func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, r
 // record, as a resource's AfterDelete does.
 func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
 	(&Resource[R, U]{m.engine.declared}).AfterDelete(hook)
+
+	return m
+}
+
+// CreateRecordFunc creates the related record through write in place of the
+// model's insert, as a resource's CreateRecordFunc does. write receives the
+// record with a has_one or has_many relation's foreign key set, and the
+// manager attaches the one that it returns through a belongs_to_many
+// relation. The header's action.NewCreateAction with a CreateFunc of its own
+// takes that one.
+func (m *RelationManager[O, R, U]) CreateRecordFunc(write func(ctx context.Context, record *R) (*R, error)) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).CreateRecordFunc(write)
+
+	return m
+}
+
+// SaveRecordFunc saves the related record through write in place of the
+// model's update, as a resource's SaveRecordFunc does. The related
+// resource's own doesn't replace the manager's saves.
+func (m *RelationManager[O, R, U]) SaveRecordFunc(write func(ctx context.Context, record *R, values db.Values) error) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).SaveRecordFunc(write)
+
+	return m
+}
+
+// DeleteRecordFunc deletes the related record through write in place of the
+// related resource's delete, its DeleteRecordFunc included.
+func (m *RelationManager[O, R, U]) DeleteRecordFunc(write func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).DeleteRecordFunc(write)
 
 	return m
 }
@@ -613,6 +651,9 @@ func (m *relationManager) boot(related *resource) error {
 	inner.query, inner.parentKeys = related.query, related.parentKeys
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
+	if inner.replacedDelete == nil {
+		inner.replacedDelete = related.replacedDelete
+	}
 	inner.booted, inner.bootErr, inner.managed = false, nil, true
 	if err := inner.boot(); err != nil {
 		return err

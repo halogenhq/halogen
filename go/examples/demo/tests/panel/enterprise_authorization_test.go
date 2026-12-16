@@ -92,7 +92,7 @@ func (e *enterprise) presentTo(panel, jti, sub, email, scope string, changes ...
 	}
 
 	return e.app.NewBrowser().WithIP("10.0.4.1").Post("/"+panel+"/oauth/token", url.Values{
-		"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {e.idp.IDJAG(claims)},
+		"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {e.idp.IDJAG(e.t, claims)},
 	})
 }
 
