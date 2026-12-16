@@ -218,6 +218,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
+- Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
 - Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.
 - Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.
 - Go: `halogen.PluginOf` in a job reads the plugin of the panel whose request dispatched it, as Rust's `plugin` does, where it read the first panel's.
@@ -230,6 +231,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
+- Rust: a panel with an OAuth server refuses to boot when `HALOGEN_MCP_IDP_ISSUER` names no JWK set or `HALOGEN_MCP_IDP_ALGORITHMS` a shared-secret algorithm, as Go does. The token endpoint failed each identity assertion instead.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.

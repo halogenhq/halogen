@@ -112,7 +112,12 @@ impl EnterpriseAuthorization {
         self.issuer.as_deref().is_some_and(|issuer| !issuer.trim().is_empty())
     }
 
-    fn trusted(&self) -> laravel::Result<Option<TrustedIssuer>> {
+    /// What the section misconfigures, which fails the boot of a panel with an OAuth server.
+    pub(crate) fn problem(&self) -> Option<String> {
+        self.trusted().err()
+    }
+
+    fn trusted(&self) -> Result<Option<TrustedIssuer>, String> {
         let Some(issuer) = self
             .issuer
             .as_deref()
@@ -122,9 +127,10 @@ impl EnterpriseAuthorization {
             return Ok(None);
         };
         let Some(jwks_uri) = self.jwks_uri.as_deref().map(str::trim).filter(|uri| !uri.is_empty()) else {
-            return Err(laravel::Error::msg(
-                "enterprise-managed authorization names an issuer without its JWK set: set HALOGEN_MCP_IDP_JWKS_URI",
-            ));
+            return Err(
+                "HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI"
+                    .to_owned(),
+            );
         };
         let mut algorithms = Vec::new();
         for name in self
@@ -136,10 +142,10 @@ impl EnterpriseAuthorization {
             match name.parse::<Algorithm>() {
                 Ok(algorithm) if algorithm.family() != AlgorithmFamily::Hmac => algorithms.push(algorithm),
                 _ => {
-                    return Err(laravel::Error::msg(format!(
-                        "HALOGEN_MCP_IDP_ALGORITHMS names `{name}`, which isn't an asymmetric JWS algorithm such as \
-                         RS256 or ES256"
-                    )));
+                    return Err(format!(
+                        "HALOGEN_MCP_IDP_ALGORITHMS names `{name}`, which isn't an asymmetric algorithm such as RS256 \
+                         or ES256"
+                    ));
                 }
             }
         }
@@ -462,7 +468,7 @@ where
 /// cache fails. A refused assertion is `Ok(Err(refusal))`.
 pub async fn validate(request: &AssertionRequest<'_>) -> laravel::Result<Result<IdentityAssertion, Refusal>> {
     let trusted = match laravel::config().get::<EnterpriseAuthorization>() {
-        Some(section) => section.trusted()?,
+        Some(section) => section.trusted().map_err(laravel::Error::msg)?,
         None => None,
     };
     let Some(trusted) = trusted else {

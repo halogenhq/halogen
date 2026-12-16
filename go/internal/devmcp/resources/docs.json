@@ -3067,6 +3067,197 @@
    ]
   },
   {
+   "page": "resources/definition",
+   "title": "Resource definition",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "Resource definition",
+     "markdown": "Look up a Go resource's setters, its hook functions, its URL helpers and the compile and boot errors that each one can raise.\n\n`panels.NewResource[M]()` declares a [resource](index.md) over the model `M`, and returns a `*halogen.Resource[M, U]` for the user type that `halogen.For[U]()` names. Each setter returns the resource. The compiler checks the type of every function that a setter takes, and the panel's boot checks the rest."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "`Orders` finds orders by number or customer name. It versions each edit with `LockVersion` and puts orders first in Sales. The form edits the number and the customer, and the list sorts and searches by number.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen\"\n\t\"halogenhq.dev/halogen/form\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n\t\"shop/policies\"\n)\n\n// Orders is the customers' orders, which the team ships from the list.\nfunc Orders() *Resource[models.Order] {\n\treturn panels.NewResource[models.Order]().\n\t\tPolicy(Policy[models.Order]{\n\t\t\tViewAny: policies.ViewAnyOrders,\n\t\t\tCreate:  policies.CreateOrder,\n\t\t\tUpdate:  policies.UpdateOrder,\n\t\t\tDelete:  policies.DeleteOrder,\n\t\t}).\n\t\tRecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).\n\t\tVersion(func(o *models.Order) *int64 { return &o.LockVersion }).\n\t\tNavigationIcon(schema.IconShoppingCart).\n\t\tNavigationGroup(\"Sales\").\n\t\tNavigationSort(1).\n\t\tMaxContentWidth(schema.WidthFull).\n\t\tGloballySearchableAttributes(func(o *models.Order) []any {\n\t\t\treturn []any{\n\t\t\t\t&o.Number,\n\t\t\t\thalogen.GlobalSearchRelationship(&o.Customer, func(c *models.Customer) *string { return &c.Name }),\n\t\t\t}\n\t\t}).\n\t\tForm(func(o *models.Order) *form.Form {\n\t\t\treturn form.New(\n\t\t\t\tform.NewTextInput(&o.Number).\n\t\t\t\t\tPrefix(\"#\").\n\t\t\t\t\tRequired().\n\t\t\t\t\tMaxLength(20).\n\t\t\t\t\tUnique(),\n\t\t\t\tform.NewSelect(&o.CustomerID).\n\t\t\t\t\tRelationship(&o.Customer, \"name\").\n\t\t\t\t\tSearchable().\n\t\t\t\t\tRequired(),\n\t\t\t)\n\t\t}).\n\t\tTable(func(o *models.Order) *table.Table {\n\t\t\treturn table.New(table.NewTextColumn(&o.Number).Sortable().Searchable())\n\t\t})\n}\n\n```\n\n`Panel.Resources(Orders())` registers it. `Register` binds the form, table and infolist over a probe of the model when the application boots, and returns every problem that it finds, joined.\n\n**Binds to** a Laravel for Go model, a struct whose `ID` field holds its key, or a record store's row.\n\n**Checked at boot:** each pointer is a field of the probe that the function receives. Each component fits its column, and the policy has every ability that the pages need. A pointer into another value gives:\n\n```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its form: the form's component 1: a field of type string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "Settings",
+     "markdown": "| Subject | Setters | Default |\n|---|---|---|\n| [Source](#record-source) | `panels.NewResource[M]`, `halogen.NewStoreResource` | Choose one |\n| [Access](#policy-and-user) | `Policy`, the user type of `halogen.For[U]` | Policy required |\n| [Names](#names) | `Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel` | Derived from the model or row |\n| [Navigation](#navigation) | `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationParentItem`, `NavigationSort`, `WithoutNavigation` | Shown, in registration order |\n| [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions |\n| [Identity](#record-identity) | `RecordTitleAttribute`, `RecordTitleFunc`, `Version`, `WithoutVersionCheck` | Route key, and `updated_at` or a hash |\n| [Registrations](#registrations) | `Clone` | One registration |\n| [Writes](#write-behaviour) | `WithoutDatabaseTransactions`, `Autosave`, `FormWithExtra`, `SoftDeletes` | The panel's transactions, no autosave, no extra input, no trash |\n| [Exposure](#data-exposure) | `WithoutProjection`, `WithoutActivityLog`, `Discussions` | The fields the pages show, the panel's log, no discussions |\n| [Search](#search) | `GloballySearchableAttributes`, `GlobalSearchResultsLimit`, `GlobalSearchSort`, `SplitGlobalSearchTerms`, `WithoutSplitGlobalSearchTerms` | Off, ten results, order zero, the panel's term splitting |\n| [Hierarchy](#hierarchy-and-tenancy) | `Cluster`, `ParentResource`, `TenantOwnershipRelationship`, `WithoutTenantScope`, `RequiresTenantSubscription`, `WithoutTenantSubscription` | No parent or cluster, subscription as the panel sets it |\n\nA setter that takes nothing, such as `Simple`, turns its feature on, and one whose name starts with `Without` turns a default off."
+    },
+    {
+     "depth": 3,
+     "heading": "Record source",
+     "markdown": "`panels.NewResource[M]()` reads `M`'s columns through Laravel for Go's `db.Fields`, and its relationships through their `model` tags. For data that no table holds, `halogen.NewStoreResource` takes a [record store](record-stores.md) and a pointer to the row's key, and returns a `*halogen.StoreResource[R, U]` with the same setters."
+    },
+    {
+     "depth": 3,
+     "heading": "Policy and user",
+     "markdown": "`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. `ViewAny`, `Create`, `Update` and `Delete` are required, and `View` falls back to `Update`. The others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize users and records](authorization.md) has the rest. `U` is the type that `halogen.For[U]()` names: every function that a setter takes reads the same user, and a resource of another user type doesn't compile on the panel."
+    },
+    {
+     "depth": 3,
+     "heading": "Names",
+     "markdown": "The naming rule splits the model's type name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OAuthClient` gives `o-auth-clients`. `ModelLabel`, `PluralModelLabel` and `NavigationLabel` take `i18n.Words`, plain words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog). Each label that you leave out comes from the type name.\n\n`Slug` takes any string. The boot checks every slug, derived or set, for kebab case, and refuses two resources with one slug."
+    },
+    {
+     "depth": 3,
+     "heading": "Navigation",
+     "markdown": "`NavigationIcon` and `NavigationActiveIcon` take a `schema.Icon`, such as `schema.IconShoppingCart`. The active icon is the resting one unless set. `NavigationGroup` takes the group's label, and `NavigationParentItem` another resource that the panel registers. Lower sorts come first, and items without one follow in registration order. `WithoutNavigation` hides the item and keeps the routes. [Set labels, URLs and navigation](labels-and-urls.md) has the details."
+    },
+    {
+     "depth": 3,
+     "heading": "Page shape",
+     "markdown": "[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. The [View](view-page.md) page shows unless `WithoutViewPage` leaves it out. The policy's `View` authorizes it, or `Update` without one. `WithoutCreatePage` and `WithoutEditPage` leave out the others. `MaxContentWidth` takes a `schema.Width` for the pages. `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window."
+    },
+    {
+     "depth": 3,
+     "heading": "Record identity",
+     "markdown": "`RecordTitleAttribute` returns a pointer to the column that names each record in titles and messages, and on its card. [`RecordTitleFunc`](labels-and-urls.md#name-individual-records) composes the title it shows. The model's `RouteKeyName` method names the column in its URLs, as Laravel for Go's `model.RouteKey` reads it. `Version` takes an integer counter that guards [concurrent edits](stale-saves.md), and can't be combined with `WithoutVersionCheck`."
+    },
+    {
+     "depth": 3,
+     "heading": "Registrations",
+     "markdown": "`Clone` returns a copy of the resource, which the panel [registers beside it](labels-and-urls.md#register-a-configured-resource) as another view of the same records. The setters after `Clone` change the copy alone, such as its slug, its labels and its `QueryFunc`. Global search shows each record once, under the registration that comes first."
+    },
+    {
+     "depth": 3,
+     "heading": "Write behaviour",
+     "markdown": "`WithoutDatabaseTransactions` runs the resource's writes outside the transaction that the panel's `DatabaseTransactions` wraps them in. A write that needs one still runs in one: a save that sends its record's version, a create or a save that links records through a belongs-to-many field, and a save of a form that `FormLockedFunc` locks. `Autosave` takes the pause after which the edit page saves its form, such as `5 * time.Second`, under the checks and hooks of a save by hand. `FormWithExtra` adds fields that no column stores, which the hooks read with [`form.Extra[I](ctx)`](../forms/extra-inputs.md). [`SoftDeletes`](soft-deletes.md) returns a pointer to the nullable `DeletedAt` field, and needs `Restore` and `ForceDelete` in the policy."
+    },
+    {
+     "depth": 3,
+     "heading": "Data exposure",
+     "markdown": "`WithoutProjection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `WithoutActivityLog` leaves the resource out of the [activity log](activity-log.md) and its timeline. `Discussions` gives each record a discussion on its View and edit pages, which the panel's `Discussions` store keeps."
+    },
+    {
+     "depth": 3,
+     "heading": "Search",
+     "markdown": "`GloballySearchableAttributes` returns pointers to the columns that [global search](global-search.md) matches, and `halogen.GlobalSearchRelationship` reaches a related model's column. Every other search setter needs it first, and `GlobalSearchResultsLimit` needs a limit above zero."
+    },
+    {
+     "depth": 3,
+     "heading": "Hierarchy and tenancy",
+     "markdown": "`Cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a pointer to the child's belongs-to relationship. A nested resource can't be simple, trash its records or join a cluster.\n\n`TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../tenancy/billing.md) check."
+    },
+    {
+     "depth": 2,
+     "heading": "Hooks",
+     "markdown": "A hook is a setter that takes a function, and an unset hook does nothing. `M` is the model and `U` the user. A hook that reads the request or does I/O takes `ctx context.Context` first, and reads the user with `auth.User[U](ctx)`.\n\n`Table` is required, and `Form` gives the create and edit pages their fields. The panel resolves the pointers in what `Form`, `Table`, `Infolist`, `Export` and `Import` return, and the field that `RulesFunc` names, over a probe of the model."
+    },
+    {
+     "depth": 3,
+     "heading": "Page content and access",
+     "markdown": "| Setter | Takes |\n|---|---|\n| `Form` | `func(p *M) *form.Form`, for Create and Edit |\n| `FormWithExtra` | `func(p *M, in *I) *form.Form`, with the extra input `I` |\n| `Table` | `func(p *M) *table.Table`, for the list |\n| `Infolist` | `func(p *M) *entries.Infolist`, for View |\n| `QueryFunc` | `func(query *model.Builder[M], user *U) *model.Builder[M]`, the scope |\n| `RulesFunc` | A field, and `func(ctx, record *M) ([]validation.Rule, error)` |\n| `FormLockedFunc` | `func(ctx, record *M) (string, error)`, with the refusal's reason |\n| `RelationManagers` | `halogen.RelationManagerItem` values |\n| `RecordSubNavigation` | `*halogen.SubNavigation[M, U]` |\n| `HeaderWidgets`, `FooterWidgets` | `halogen.WidgetItem` values |\n| `NavigationBadgeFunc` | `func(ctx, user *U) (*schema.NavigationBadge, error)` |\n| `ParentNavigationBadgeFunc` | `func(ctx, user *U, parent *P) (*schema.NavigationBadge, error)`, for a nested resource |\n| `RecordTitleFunc` | `func(record *M) string` |\n| `PageHeadingFunc` | `func(ctx, halogen.RecordLessPage, *U) (schema.PageHeading, error)` |\n| `RecordHeadingFunc` | `func(ctx, schema.Operation, *U, record *M) (schema.PageHeading, error)` |\n\n`QueryFunc` receives a nil user for a guest of a resource that `GuestViewAny` opens. `PageHeadingFunc` words the list and the create page, and `RecordHeadingFunc` the edit and View pages with their record."
+    },
+    {
+     "depth": 3,
+     "heading": "Writes and feedback",
+     "markdown": "| Setters | Function's arguments after `ctx` | Returns |\n|---|---|---|\n| `BeforeCreate` | None | `error` |\n| `AfterCreate` | Created record | `error` |\n| `BeforeSave`, `AfterSave` | Record | `error` |\n| `BeforeDelete`, `AfterDelete` | Record | `error` |\n| `BeforeReorder`, `AfterReorder` | Records in their order | `error` |\n| `MutateBeforeCreate` | `*form.FormData[M]` | `error` |\n| `MutateBeforeSave`, `MutateBeforeFill` | `*form.FormData[M]`, record | `error` |\n| `CreateRecordFunc` | Validated record | `(*M, error)` |\n| `SaveRecordFunc` | Stored record, `db.Values` | `error` |\n| `DeleteRecordFunc` | Record | `error` |\n| `CreatedNotificationFunc`, `SavedNotificationFunc` | Saved record | `(*halogen.Notification, error)` |\n| `CreatePageRedirectFunc`, `EditPageRedirectFunc` | Saved record, with no `ctx` | `halogen.RedirectPage` |\n\nAn error from a [hook](lifecycle-hooks.md) or a [replaced write](replacing-writes.md) stops the write at its stage. Under the panel's `DatabaseTransactions`, an after hook's error rolls the write back too."
+    },
+    {
+     "depth": 3,
+     "heading": "Action placement",
+     "markdown": "Each setter takes the place's `action.Item` values, and a list that you set replaces its [default actions](../actions/placing-actions.md).\n\n| Setter | Default |\n|---|---|\n| `RecordActions` | A menu of Edit and Delete |\n| `ToolbarActions` | Bulk Delete |\n| `IndexHeaderActions` | Import and Export, when the resource has them and the toolbar doesn't |\n| `CreateHeaderActions` | None |\n| `EditHeaderActions` | View and Delete |\n| `ViewHeaderActions` | Edit |\n| `Export` | Off: a function that returns an `*export.Exporter` turns it on |\n| `Import` | Off: a function that returns an `*imports.Importer` turns it on |"
+    },
+    {
+     "depth": 3,
+     "heading": "Search results and client access",
+     "markdown": "| Setter | Takes |\n|---|---|\n| `ModifyGlobalSearchQueryFunc` | `func(*model.Builder[M], string) *model.Builder[M]`, over the scoped query |\n| `GlobalSearchResultTitleFunc` | `func(*M) string` |\n| `GlobalSearchResultDetailsFunc` | `func(ctx, *M) []halogen.GlobalSearchDetail` |\n| `GlobalSearchResultURLFunc` | `func(*M) string` |\n| `GlobalSearchResultActionsFunc` | `func(ctx, *M) ([]halogen.GlobalSearchAction, error)` |\n| `MCP` | `func(p *M) *mcp.Access`, what AI clients reach |\n| `API` | `func(p *M) *api.Access`, what scripts reach |\n\nWithout `MCP`, the AI clients of a panel with an MCP server read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen/api\"\n\t\"halogenhq.dev/halogen/mcp\"\n\n\t\"shop/admin\"\n\t\"shop/models\"\n)\n\n// Orders lets AI clients read the orders and run Mark as shipped, and\n// scripts read them, never with their notes.\nfunc Orders() *Resource[models.Order] {\n\treturn admin.Orders().\n\t\tMCP(func(o *models.Order) *mcp.Access {\n\t\t\treturn mcp.NewReadAccess().\n\t\t\t\tAction[admin.MarkAsShipped]().\n\t\t\t\tWithoutFields(&o.Notes).\n\t\t\t\tDescription(\"The shop's orders, which the team ships.\")\n\t\t}).\n\t\tAPI(func(o *models.Order) *api.Access {\n\t\t\treturn api.NewReadAccess().WithoutFields(&o.Notes)\n\t\t})\n}\n\n```\n\nBoth clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../integrations/access.md) covers the tokens that reach them."
+    },
+    {
+     "depth": 2,
+     "heading": "Resource values and helpers",
+     "markdown": "`Panel.Resources` takes `halogen.PanelResource[U]` values, which only `NewResource` and `NewStoreResource` return, so a resource over another user type doesn't compile. A store resource's pages are those that its store implements: `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter` and `StoreVersioner`. The boot refuses a page that the store can't serve.\n\nThe resource gives [typed links](linking.md): `IndexURL`, `CreateURL` with values to fill, `EditURL` and `ViewURL` in the request's panel, `IndexURLIn` and the others for another panel, `ActionURL[A]` for an action's modal and `RunURL[A]` for a notification that runs one. `Under` places a nested resource's URLs under a parent record. `ScopedQuery(ctx)` starts an application's own query from the records that the user reaches, and `Labels` returns the slug and the labels."
+    },
+    {
+     "depth": 2,
+     "heading": "Compile and boot errors",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "A hook of another type",
+     "markdown": "```text\ncannot use (func(ctx context.Context, customer *models.Customer) error literal) (value of type func(ctx context.Context, customer *models.Customer) error) as func(ctx context.Context, record *models.Order) error value in argument to panels.NewResource[models.Order]().AfterSave\n```\n\nWrite the function over the resource's model, as `func(ctx context.Context, order *models.Order) error`."
+    },
+    {
+     "depth": 3,
+     "heading": "Misspelt hook",
+     "markdown": "```text\npanels.NewResource[models.Order]().BeforeSaving undefined (type *halogen.Resource[models.Order, models.User] has no field or method BeforeSaving)\n```\n\nUse the setter's name, `BeforeSave`, or keep your own function apart from the chain."
+    },
+    {
+     "depth": 3,
+     "heading": "Missing policy or table",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its policy leaves out ViewAny, Create, Update and Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in\n```\n\n```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it has no table: give it one with Table\n```\n\nGive the resource its `Policy` and its `Table`."
+    },
+    {
+     "depth": 3,
+     "heading": "Model without a key",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's drafts resource: model: a model's key is its ID field, but main.Draft has no ID field\n```\n\nGive the model an `ID` field of its key's type, or pass the model that you meant."
+    },
+    {
+     "depth": 3,
+     "heading": "Unknown icon",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource names the icon \"cart\", which isn't one of Lucide 1.89.0's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon\n```\n\n`NavigationIcon(\"cart\")` compiles, since `\"cart\"` is an untyped constant, so the boot checks every icon against Lucide's names. Pass a constant of `schema.Icon`, such as `schema.IconShoppingCart`."
+    },
+    {
+     "depth": 3,
+     "heading": "Parent field without a relationship",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: its ParentResource: OrderItem.Order isn't a relationship: tag it model:\"belongs_to\" or another relationship's kind\n```\n\nPoint `ParentResource` at the child's belongs-to field, tagged `model:\"belongs_to\"`. A relationship of another kind names it and its kind."
+    },
+    {
+     "depth": 3,
+     "heading": "Nested trash",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: a nested resource cannot use SoftDeletes\n```\n\nRemove `SoftDeletes`, or make the resource top-level to keep its records recoverable."
+    },
+    {
+     "depth": 3,
+     "heading": "Nested modal mode",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: a nested resource cannot be simple\n```\n\nRemove `Simple`, which keeps the child's own pages."
+    },
+    {
+     "depth": 3,
+     "heading": "Nested resource in a cluster",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource is nested under a parent's records and joins the cluster \"Sales\": its pages live under its parent record, so let its parent join the cluster instead\n```\n\nPut the parent in the cluster, and the child follows it."
+    },
+    {
+     "depth": 3,
+     "heading": "Page header in modals",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's categories resource: a simple resource creates and edits its records in its list's modals, which have no header, so it has no EditHeaderActions: remove it, or Simple to give the records their own pages\n```\n\nPut the actions on the rows to keep the modals, or remove `Simple` for full pages. `CreateHeaderActions` fails the same way."
+    },
+    {
+     "depth": 3,
+     "heading": "Two headings",
+     "markdown": "`PageHeadingFunc` words the list and the create page, and `RecordHeadingFunc` the edit and View pages, so a resource may set both and the boot has nothing to refuse. Each page reads the one that covers it."
+    },
+    {
+     "depth": 3,
+     "heading": "Conflicting version settings",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them\n```\n\nKeep `Version` to check a counter, or remove it to opt out."
+    },
+    {
+     "depth": 3,
+     "heading": "Conflicting tenant settings",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: it both names what holds its tenant and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope\n```\n\nRecords that a tenant owns keep `TenantOwnershipRelationship`. Shared records keep `WithoutTenantScope`."
+    },
+    {
+     "depth": 3,
+     "heading": "Foreign model column",
+     "markdown": "```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its record title attribute: a field of type string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name\n```\n\nReturn a pointer into the function's own argument, such as `&o.Number`."
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "`halogentest.AssertPanelBoots` runs these boot checks in a test, without a request. Then start with [smoke tests](../testing/smoke-tests.md), which cover the pages and writes the resource offers, and assert what each role may do, that keys out of scope are refused and that a stale version is caught."
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- How-to: [Define and register a resource](create-a-resource.md)\n- How-to: [Set labels, URLs and navigation](labels-and-urls.md)\n- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
+    }
+   ]
+  },
+  {
    "page": "pages",
    "title": "Pages",
    "sections": [
@@ -13897,7 +14088,7 @@
     {
      "depth": 2,
      "heading": "Configure the trusted provider",
-     "markdown": "The environment binds the flow to a trusted issuer and key set:\n\n```ini {title=\".env\"}\nHALOGEN_MCP_IDP_ISSUER=https://login.example.com\nHALOGEN_MCP_IDP_JWKS_URI=https://login.example.com/.well-known/jwks.json\nHALOGEN_MCP_IDP_ALGORITHMS=RS256,ES256\n# For an issuer shared by several organizations:\nHALOGEN_MCP_IDP_TENANT=acme\n```\n\nThe issuer turns the grant on. `HALOGEN_MCP_IDP_JWKS_URI` is the public HTTPS address of its JWK set, and `HALOGEN_MCP_IDP_ALGORITHMS` lists the asymmetric algorithms that it may sign with, RS256 and ES256 unless set. An issuer that several organizations share also takes a tenant.\n\nThe panel reads them as it boots. An issuer without its keys, or a shared-secret algorithm such as HS256, stops the boot:\n\n```text\nhalogen: the admin panel's OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI\n```\n\nThe panel finds an identity's user by their verified address, so the user type must implement Laravel's `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes. The boot names the type that doesn't.\n\nThe authorization server's metadata lists the JWT bearer grant and the ID-JAG profile only while an issuer is set."
+     "markdown": "The environment binds the flow to a trusted issuer and key set:\n\n```ini {title=\".env\"}\nHALOGEN_MCP_IDP_ISSUER=https://login.example.com\nHALOGEN_MCP_IDP_JWKS_URI=https://login.example.com/.well-known/jwks.json\nHALOGEN_MCP_IDP_ALGORITHMS=RS256,ES256\n# For an issuer shared by several organizations:\nHALOGEN_MCP_IDP_TENANT=acme\n```\n\nThe issuer turns the grant on. `HALOGEN_MCP_IDP_JWKS_URI` is the public HTTPS address of its JWK set, and `HALOGEN_MCP_IDP_ALGORITHMS` lists the asymmetric algorithms that it may sign with, RS256 and ES256 unless set. An issuer that several organizations share also takes a tenant.\n\nA panel with an OAuth server reads them as it boots. An issuer without its keys, or a shared-secret algorithm such as HS256, stops the boot:\n\n```text\nhalogen: the admin panel's OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI\n```\n\nThe panel finds an identity's user by their verified address, so the user type must implement Laravel's `auth.MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes. The boot names the type that doesn't.\n\nThe authorization server's metadata lists the JWT bearer grant and the ID-JAG profile only while an issuer is set."
     },
     {
      "depth": 2,
