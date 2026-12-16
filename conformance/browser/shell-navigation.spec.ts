@@ -34,7 +34,8 @@ test('the collapsed sidebar and a folded group survive a reload', async ({ page 
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
     await page.reload();
     await expect(toggle(page), 'the sidebar comes back collapsed').toHaveAttribute('aria-expanded', 'false');
-    await expect.poll(() => width(page), 'the sidebar shows only its icons').toBeLessThan(64);
+    // The icons' 3 rem rail and the room round the page's sheet, against the open sidebar's 16 rem.
+    await expect.poll(() => width(page), 'the sidebar shows only its icons').toBeLessThan(72);
 
     // Collapsed to its icons, a group with an icon is one menu of its items.
     await group(page, 'Newsroom').click();
