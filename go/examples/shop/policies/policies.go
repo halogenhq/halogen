@@ -30,12 +30,16 @@ func ViewProduct(*models.Product) auth.Ability[models.User] {
 	return everyone
 }
 
+//#region infolists/entry-basics/9
+
 // ViewProductCost lets an admin see what the shop pays for its products.
 func ViewProductCost() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
 		return auth.Allow(user.Role == models.RoleAdmin)
 	}
 }
+
+//#endregion infolists/entry-basics/9
 
 //#region tutorial/roles/2
 

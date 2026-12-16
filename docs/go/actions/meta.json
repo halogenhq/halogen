@@ -4,6 +4,8 @@
     "index",
     "---Guides---",
     "write-an-action",
+    "placing-actions",
+    "modals",
     "confirmation",
     "results",
     "optimistic",
@@ -14,6 +16,7 @@
     "rate-limits",
     "key-bindings",
     "---Reference---",
-    "built-in-actions"
+    "built-in-actions",
+    "reference"
   ]
 }

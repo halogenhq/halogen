@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -35,6 +36,10 @@ import (
 
 	"shop/database/factories"
 	confirmation "shop/docs/actions/confirmation/admin"
+	modals "shop/docs/actions/modals/admin"
+	modalsfixed "shop/docs/actions/modals/fixed"
+	modalsfooter "shop/docs/actions/modals/footer"
+	placingactions "shop/docs/actions/placing-actions/admin"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
@@ -50,6 +55,9 @@ import (
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	richeditor "shop/docs/forms/rich-editor/admin"
+	richeditorblocks "shop/docs/forms/rich-editor/blocks"
+	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -60,10 +68,12 @@ import (
 	validation "shop/docs/forms/validation/admin"
 	codeentry "shop/docs/infolists/code-entry/admin"
 	colorentry "shop/docs/infolists/color-entry/admin"
+	entrybasics "shop/docs/infolists/entry-basics/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
+	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
@@ -83,6 +93,7 @@ import (
 	emptystate "shop/docs/tables/empty-state/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
+	iconcolumn "shop/docs/tables/icon-column/admin"
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
 	pagination "shop/docs/tables/pagination/admin"
@@ -92,6 +103,7 @@ import (
 	sorts "shop/docs/tables/sort/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
+	textformatting "shop/docs/tables/text-formatting/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
@@ -119,6 +131,17 @@ var scenes = map[string]func() resource{
 	"layouts/compose/4":     order(compose.ShippingTabs),
 	"layouts/compose/5":     customer(compose.Contact),
 	"layouts/compose/7":     product(compose.Contents),
+	"layouts/content/1":     func() resource { return content.Orders() },
+	"layouts/content/2":     order(content.AddressCheckForm),
+	"layouts/content/3":     order(content.GiftOrderForm),
+	"layouts/content/4":     order(content.AddressWarningForm),
+	"layouts/content/5":     order(content.GiftIconForm),
+	"layouts/content/6":     order(content.GreenGiftForm),
+	"layouts/content/7":     order(content.CopyBelowForm),
+	"layouts/content/8":     order(content.CopyBesideForm),
+	"layouts/content/9":     customer(content.AddressesForm),
+	"layouts/content/10":    order(content.RefundPolicyForm),
+	"layouts/content/12":    order(content.PackingStepsForm),
 
 	"forms/radio/1":           func() resource { return radio.Orders() },
 	"forms/radio/3":           order(radio.Rates),
@@ -159,6 +182,12 @@ var scenes = map[string]func() resource{
 	"actions/confirmation/1":        orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
 	"actions/confirmation/3":        orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
 	"actions/confirmation/4":        orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
+	"actions/modals/1":              productActions(action.NewRecordAction(modals.Restock{})),
+	"actions/modals/3":              orderActions(action.NewRecordAction(modalsfixed.ChangeCustomer{})),
+	"actions/modals/4":              productActions(action.NewRecordAction(modals.AddPhotos{})),
+	"actions/modals/5":              customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
+	"actions/modals/6":              productActions(modalsfooter.RestockOrActivate()),
+	"actions/placing-actions/2":     orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
@@ -214,6 +243,21 @@ var scenes = map[string]func() resource{
 	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
 	"forms/markdown-editor/3":       order(markdowneditor.NotesWithoutTablesForm),
 	"forms/markdown-editor/5":       order(markdowneditor.PhotographedNotesForm),
+	"forms/rich-editor/1":           func() resource { return richeditor.Products() },
+	"forms/rich-editor/4":           product(richeditor.HeadingMenuForm),
+	"forms/rich-editor/5":           product(richeditor.PlainScriptForm),
+	"forms/rich-editor/8":           product(richeditor.SizedDescriptionForm),
+	"forms/rich-editor/11":          product(richeditorblocks.CardsForm),
+	"forms/select/1":                func() resource { return selects.Customers() },
+	"forms/select/3":                order(selects.StatusStepsForm),
+	"forms/select/4":                order(selects.StatusForm),
+	"forms/select/6":                product(selects.FeaturedForm),
+	"forms/select/11":               customer(selects.NewslettersForm),
+	"forms/select/13":               customer(selects.OrderedNewslettersForm),
+	"forms/select/21":               customer(selects.DiscountPrefixForm),
+	"forms/select/22":               customer(selects.DiscountSuffixForm),
+	"forms/select/23":               order(selects.TruckBeforeStatusForm),
+	"forms/select/24":               order(selects.TruckAfterStatusForm),
 	"forms/slider/1":                func() resource { return slider.Customers() },
 	"forms/slider/4":                product(slider.StockLevelsForm),
 	"forms/tags-input/1":            func() resource { return tagsinput.Customers() },
@@ -237,6 +281,12 @@ var scenes = map[string]func() resource{
 	"forms/validation/2":            order(validation.ShippedAtForm),
 	"infolists/code-entry/1":        productInfolist(codeentry.StructuredDataInfolist),
 	"infolists/color-entry/1":       productInfolist(colorentry.ColorsInfolist),
+	"infolists/entry-basics/1":      productInfolist(entrybasics.ProductInfolist),
+	"infolists/entry-basics/2":      productInfolist(entrybasics.SKUInfolist),
+	"infolists/entry-basics/4":      productInfolist(entrybasics.NameBesidePriceInfolist),
+	"infolists/entry-basics/5":      productInfolist(entrybasics.NameInSecondColumnInfolist),
+	"infolists/entry-basics/6":      productInfolist(entrybasics.NameFirstInfolist),
+	"infolists/entry-basics/16":     productInfolist(entrybasics.ThreeColumnsInfolist),
 	"infolists/icon-entry/1":        productInfolist(iconentry.StatusInfolist),
 	"infolists/icon-entry/4":        productInfolist(iconentry.FeaturedInfolist),
 	"infolists/icon-entry/5":        productInfolist(iconentry.StarredInfolist),
@@ -259,6 +309,19 @@ var scenes = map[string]func() resource{
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/grouping/1":             orderTable(grouping.OrdersTable),
 	"tables/grouping/3":             orderTable(grouping.ByDay),
+	"tables/icon-column/1":          func() resource { return iconcolumn.Orders() },
+	"tables/icon-column/3":          orderTable(iconcolumn.ThreeStatusesTable),
+	"tables/icon-column/4":          orderTable(iconcolumn.PendingInAmberTable),
+	"tables/icon-column/5":          orderTable(iconcolumn.SmallIconsTable),
+	"tables/icon-column/6":          productTable(iconcolumn.FeaturedTable),
+	"tables/icon-column/7":          productTable(iconcolumn.StarredTable),
+	"tables/icon-column/8":          productTable(iconcolumn.MinusTable),
+	"tables/icon-column/9":          productTable(iconcolumn.AmberCheckTable),
+	"tables/icon-column/10":         productTable(iconcolumn.GrayCrossTable),
+	"tables/icon-column/14":         orderTable(iconcolumn.SortableStatusTable),
+	"tables/icon-column/15":         func() resource { return iconcolumn.Customers() },
+	"tables/icon-column/16":         customerTable(iconcolumn.ViaTable),
+	"tables/icon-column/17":         customerTable(iconcolumn.OrderedTable),
 	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
@@ -295,6 +358,23 @@ var scenes = map[string]func() resource{
 	"tables/text-column/25":         customerTable(textcolumn.Market),
 	"tables/text-column/26":         orderTable(textcolumn.Stages),
 	"tables/text-column/27":         productTable(textcolumn.Featured),
+	"tables/text-formatting/1":      productTable(textformatting.PriceTable),
+	"tables/text-formatting/2":      customerTable(textformatting.CustomerSinceTable),
+	"tables/text-formatting/3":      orderTable(textformatting.PlacedTable),
+	"tables/text-formatting/4":      orderTable(textformatting.PlacedTimeTable),
+	"tables/text-formatting/5":      orderTable(textformatting.PlacedAgoTable),
+	"tables/text-formatting/6":      orderTable(textformatting.PlacedLongTable),
+	"tables/text-formatting/7":      orderTable(textformatting.PlacedSecondsTable),
+	"tables/text-formatting/12":     orderTable(textformatting.ShippedInBerlinTable),
+	"tables/text-formatting/14":     productTable(textformatting.DollarsTable),
+	"tables/text-formatting/15":     productTable(textformatting.DozensTable),
+	"tables/text-formatting/16":     orderTable(textformatting.EurosTable),
+	"tables/text-formatting/18":     productTable(textformatting.FilesTable),
+	"tables/text-formatting/19":     productTable(textformatting.BulletedFilesTable),
+	"tables/text-formatting/20":     productTable(textformatting.FirstFilesTable),
+	"tables/text-formatting/21":     productTable(textformatting.ExpandableFilesTable),
+	"tables/text-formatting/22":     orderTable(textformatting.NoteBadgesTable),
+	"tables/text-formatting/24":     productTable(textformatting.DescriptionTable),
 	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
 	"tables/toggle-column/4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
@@ -321,6 +401,7 @@ var scenes = map[string]func() resource{
 var inputScenes = map[string]func() resource{
 	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
 	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
+	"forms/rich-editor/13":        inputForm(richeditor.OrderEmailFields),
 	"forms/text-input/7":          inputForm(textinput.RevealableFields),
 }
 
@@ -384,7 +465,10 @@ type pageScene struct {
 type resource = halogen.PanelResource[models.User]
 
 func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
-	ctx := tests.New(t).Context()
+	client := tests.New(t)
+	// The frame draws a scene as an admin, whom a VisibleFor shows everything.
+	admin := client.Create(factories.User)
+	ctx := auth.WithUser(client.Context(), &admin)
 	for id, build := range scenes {
 		t.Run(id, func(t *testing.T) {
 			declared := halogentest.ResourceSchema(t, ctx, build())
@@ -401,6 +485,9 @@ func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
 			switch {
 			case strings.HasPrefix(id, "actions/"):
 				part, built, want = "actions", declared.Table.RecordActions, scene.Actions
+				if len(declared.Table.RecordActions) == 0 {
+					built = declared.Table.ToolbarActions
+				}
 			case strings.HasPrefix(id, "tables/"):
 				part, built, want = "table", declared.Table, scene.Resource.Table
 			case strings.HasPrefix(id, "infolists/"):
@@ -604,6 +691,15 @@ func customerInfolist(build func(c *models.Customer) *entries.Infolist) func() r
 	}
 }
 
+func customerActions(actions ...action.Item) func() resource {
+	return func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+			RecordActions(actions...)
+	}
+}
+
 func customerTable(build func(c *models.Customer) *table.Table) func() resource {
 	return func() resource {
 		return customers().
@@ -636,6 +732,15 @@ func productInfolist(build func(p *models.Product) *entries.Infolist) func() res
 			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
 			Infolist(build)
+	}
+}
+
+func productActions(actions ...action.Item) func() resource {
+	return func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
+			RecordActions(actions...)
 	}
 }
 
@@ -680,6 +785,17 @@ func orderActions(actions ...action.Item) func() resource {
 			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
 			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
 			RecordActions(actions...)
+	}
+}
+
+// Its actions on no record stand in the toolbar, and no row has any.
+func orderToolbar(actions ...action.Item) func() resource {
+	return func() resource {
+		return orders().
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
+			RecordActions().
+			ToolbarActions(actions...)
 	}
 }
 
