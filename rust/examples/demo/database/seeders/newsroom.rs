@@ -357,6 +357,7 @@ pub async fn newsroom() -> laravel::Result<()> {
         panel: format!("/admin/{}", forge.id),
         resource: "comments",
         name: "My spam sweep",
+        // Without the parentheses, `create!` reads the literal as a related model.
         state: (TableState {
             query: "tab=spam&group=".to_owned(),
             layout: None,
