@@ -7,10 +7,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: port-check-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   vet:
     runs-on: ubuntu-latest
