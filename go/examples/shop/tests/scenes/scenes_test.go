@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -464,7 +465,10 @@ type pageScene struct {
 type resource = halogen.PanelResource[models.User]
 
 func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
-	ctx := tests.New(t).Context()
+	client := tests.New(t)
+	// The frame draws a scene as an admin, whom a VisibleFor shows everything.
+	admin := client.Create(factories.User)
+	ctx := auth.WithUser(client.Context(), &admin)
 	for id, build := range scenes {
 		t.Run(id, func(t *testing.T) {
 			declared := halogentest.ResourceSchema(t, ctx, build())
