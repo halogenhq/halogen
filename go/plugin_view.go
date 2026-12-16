@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/log"
 
 	"halogenhq.dev/halogen/internal/registry"
 )
@@ -87,10 +88,10 @@ func (p *panel) Info() PanelInfo {
 	return info
 }
 
-// PluginOf returns the plugin of type P that the panel of ctx's request
-// added, the value its Plugins took, as Filament's Plugin::get(): a plugin's
-// pages, handlers and render hooks read what the host set in code for their
-// panel through it.
+// PluginOf returns the plugin of type P that the panel of ctx's request, or
+// of the request that dispatched ctx's job, added, the value its Plugins
+// took, as Filament's Plugin::get(): a plugin's pages, handlers, render
+// hooks and jobs read what the host set in code for their panel through it.
 //
 //	func (b board) Props(ctx context.Context, user *models.User, _ struct{}) (props, error) {
 //		announcements, err := halogen.PluginOf[*announcements.Plugin](ctx)
@@ -100,18 +101,28 @@ func (p *panel) Info() PanelInfo {
 //		return props{Limit: announcements.Limit()}, nil
 //	}
 //
-// Outside a panel's request, such as in a job, it is the plugin of the first
-// of the application's panels that registered with one. It fails when the
-// request's panel, or without one every panel of the application, has no
-// plugin of type P.
+// Outside a panel's request and its jobs, such as in a command, it is the
+// plugin of the first of the application's panels that registered with one.
+// It fails when that panel, or without one every panel of the application,
+// has no plugin of type P.
 func PluginOf[P any](ctx context.Context) (P, error) {
-	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
-		if plugin, ok := pluginIn[P](panel.pluginValues()); ok {
+	serving, ok := ctx.Value(panelKey{}).(*panel)
+	if id, dispatched := log.Hidden[string](ctx, dispatchedPanel); !ok && dispatched {
+		found, err := registeredPanel(ctx, id)
+		if err != nil {
+			var none P
+
+			return none, err
+		}
+		serving, ok = found, true
+	}
+	if ok {
+		if plugin, ok := pluginIn[P](serving.pluginValues()); ok {
 			return plugin, nil
 		}
 		var none P
 
-		return none, fmt.Errorf("halogen: the %s panel has no plugin of type %s", panel.id, reflect.TypeFor[P]())
+		return none, fmt.Errorf("halogen: the %s panel has no plugin of type %s", serving.id, reflect.TypeFor[P]())
 	}
 	for _, other := range registry.From(ctx).All() {
 		if registered, ok := other.(*panel); ok {
