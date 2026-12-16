@@ -166,7 +166,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
 - **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
 - **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
-- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none.
+- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none. A `Boot` method of another signature, which the panel can't call, fails the boot.
 - **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
 - **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
 - **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
@@ -214,6 +214,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.
+- Go: `halogen.PluginOf` in a job reads the plugin of the panel whose request dispatched it, as Rust's `plugin` does, where it read the first panel's.
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
