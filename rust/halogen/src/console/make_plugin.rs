@@ -714,7 +714,7 @@ mod tests {
             "{plugin}"
         );
         let module = project.read("src/admin/plugins/redirects/dist/redirects.js");
-        assert!(module.contains("Built for the panel's renderer, Fixture,"), "{module}");
+        assert!(module.contains("Built for the `fixture` renderer,"), "{module}");
         assert_eq!(
             project.read("src/admin/plugins/mod.rs"),
             "mod redirects;\n\npub use redirects::Redirects;\n"
