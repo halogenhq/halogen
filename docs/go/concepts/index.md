@@ -8,14 +8,14 @@ related:
   - concepts/schema-and-renderers
 ---
 
-An order starts as a Go model. To let staff find it, inspect its items and mark it shipped, declare a resource and register it with the panel. The panel adds the routes and checks who can use them.
+An order starts as a Go model. To let staff find it, inspect its items and mark it shipped, [declare a resource](../resources/create-a-resource.md) and register it on the panel. The panel adds the routes and checks who can use them. Start with the boundary you need to understand, then follow its guide.
 
 ## The parts and their owners
 
 | Part | What you declare | Example in Shop |
 |---|---|---|
 | Panel | The access ability, renderer and resources for one area | `admin.Panel()` at `/admin` |
-| Resource | The forms, lists and operations for a model | `admin.Orders()` over `models.Order` |
+| Resource | The forms, lists and operations for a model or a record store | `admin.Orders()` over `models.Order` |
 | Field | An input bound to a model field | `form.NewTextInput(&o.Number)` |
 | Column | The value shown in a table cell | The customer's name |
 | Layout | How controls or entries share the available space | Order details beside Status |
@@ -24,27 +24,31 @@ An order starts as a Go model. To let staff find it, inspect its items and mark 
 | Widget | A summary on a page | Revenue by week |
 | Renderer | The package that draws the page in the browser | `react.New()` |
 
-Adding a field to the model doesn't create a control for it. The resource's form decides how staff enter it, and its policy decides which operations they can perform.
+A model owns stored data, and a resource decides how the panel uses it. Adding a field to the model creates no control for it: the resource's form decides how staff enter it, and its policy decides which operations they can perform.
 
 ## Guides
 
-- [How a panel handles a request](request-lifecycle.md) follows a visit through middleware, the resource query and the policy.
+- [How a panel handles a request](request-lifecycle.md) follows a visit through middleware, the resource's query and the policy.
 - [Declarations, the schema and the renderer](schema-and-renderers.md) explains what the server sends the browser.
-- [Types, boot checks and request checks](type-safety.md) explains when you learn that a field or a registration is invalid.
-- [Security boundaries and responsibilities](security.md) identifies the decisions your application makes.
+- [Types, boot checks and request checks](type-safety.md) says when you learn that a field or a registration is invalid.
+- [Policies and record scopes](authorization.md) separates finding records from authorizing operations.
+- [The life of a write](writes.md) follows validation, storage and events.
+- [Security boundaries and responsibilities](security.md) names the decisions your application makes.
 
 ## Reference
 
-Use the [shared schema reference](../../shared/schema.md) to read a declaration as the renderer receives it. [Form values and their lifecycle](../forms/form-state.md) follows the values that change while the user edits a record.
+The [shared schema reference](../../shared/schema.md) reads a declaration as the renderer receives it. [Form values and their lifecycle](../forms/form-state.md) follows the values that change while the user edits a record.
 
 ## Why it works this way
 
-Shop uses Laravel for Go's existing models and authentication. The resource adds the decisions specific to the admin panel. For example, a user can have permission to view a delivered order and still be unable to ship it again.
+Shop uses Laravel for Go's own models, policies and authentication, so the panel needs no second application stack. The resource adds the decisions specific to the panel. A user may view a delivered order and still be unable to ship it again.
 
-Halogen sends the browser a versioned description of the page and the data for this request. That lets the same renderer draw both editions' pages while Go handlers retain the model and user types.
+Halogen sends the browser a versioned description of the page and the data for this request. The same renderer draws both editions' pages, while each edition writes its declarations in its own language and its handlers keep the model and user types.
+
+Read [Laravel foundations](../getting-started/new-to-laravel.md) first if those framework services are new to you. [Testing a panel](../testing/index.md) checks the resulting workflow.
 
 ## See also
 
-- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
-- How-to: [Write an action](../actions/write-an-action.md)
-- Testing: [Test forms](../testing/forms.md)
+- Tutorial: [Build the Shop](../tutorial/index.md)
+- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- Testing: [Test authorization](../testing/authorization.md)
