@@ -13,6 +13,7 @@ use crate::hash::cache_key;
 use crate::http::middleware::request_user;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
+use crate::resource::RunsOn;
 use crate::schema::UploadToken;
 use crate::{Panel, collaboration};
 use crate::{PanelId, PanelUser};
@@ -98,11 +99,9 @@ async fn authorize<U: PanelUser>(
             let resource = panel.resource_at(user, slug).await?;
             let rules = match &upload.action {
                 Some(action) => {
-                    let key = upload.record.as_deref();
-                    resource
-                        .actions()
-                        .action_upload(user, key, action, &upload.field)
-                        .await?
+                    let on = upload.record.as_deref().map_or(RunsOn::NoRecord, RunsOn::Record);
+                    let form = resource.actions().action_form(user, on, action).await?;
+                    form.upload_rules(user, &upload.field, Operation::Create).await?
                 }
                 None => {
                     let fields = resource.schema().form_fields();

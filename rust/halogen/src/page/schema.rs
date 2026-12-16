@@ -11,9 +11,7 @@ use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{
-    FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
-};
+use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::panel::AnyPanel;
@@ -458,15 +456,15 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         Box::pin(async move {
             P::authorize(user).await?.authorize()?;
             if let Some(action) = action {
-                return self.actions.upload_rules(user, action, path).await;
+                let form = self.actions.form(user, action).await?;
+                return form.upload_rules(user, path, Operation::Create).await;
             }
             if !P::HAS_SUBMIT {
                 return Err(laravel::abort(404));
             }
             P::authorize_submit(user).await?.authorize()?;
             let operation = Self::operation(P::mount(user).await?.is_some(), true);
-            let fields: Vec<_> = self.form.fields().collect();
-            upload_rules(&fields, &self.form.access(user).await?, path, operation)
+            self.form.upload_rules(user, path, operation).await
         })
     }
 

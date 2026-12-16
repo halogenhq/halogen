@@ -13,7 +13,7 @@ use serde::de::DeserializeOwned;
 use super::handler::{PageHandlers, Run};
 use crate::action::PageActions;
 use crate::cluster::ClusterInfo;
-use crate::form::FileRules;
+use crate::form::{FileRules, Operation};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::navigation::Badge;
@@ -277,7 +277,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
             authorize::<P>(user).await?.authorize()?;
             // A custom page has no form of its own: only its header actions' modals upload.
             let action = action.ok_or_else(|| laravel::abort(404))?;
-            self.actions.upload_rules(user, action, path).await
+            let form = self.actions.form(user, action).await?;
+            form.upload_rules(user, path, Operation::Create).await
         })
     }
 

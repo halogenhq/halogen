@@ -837,6 +837,21 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.post(url).json(input_map(&name, input))
     }
 
+    /// Changes a live field of the modal of the record action `A` on the record whose route key is
+    /// `key`, whose state before the change is `input`, which runs the field's `after_state_updated`
+    /// and not the action: `action_form_state::<OrderResource, ShipWithCarrier>(order.id,
+    /// FormData::new())`, then [`set`](TestFormState::set) with the field's new value. It is
+    /// authorized as the run, so a user whom `A`'s `authorize` denies gets its `403`.
+    #[track_caller]
+    pub fn action_form_state<R, A>(&self, key: impl Display, input: FormData<A::Input>) -> TestFormState<A::Input>
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        let url = self.record_url::<R>(key, &format!("/actions/{}/form-state", A::NAME));
+        TestFormState::new(self.app.post(url), input, Target::NoRecord)
+    }
+
     /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
     /// a page's header or the table's toolbar does:
     /// `call_resource_action::<PostResource, SyncPartnerFeed>(())`. An action that isn't one of the
@@ -849,6 +864,31 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let path = format!("/actions/{}", A::NAME);
         self.app.post(self.url::<R>(&path)).json(input_map(A::NAME, input))
+    }
+
+    /// Changes a live field of the modal of the resource action `A`, as
+    /// [`action_form_state`](Self::action_form_state) does for a record action's.
+    #[track_caller]
+    pub fn resource_action_form_state<R, A>(&self, input: FormData<A::Input>) -> TestFormState<A::Input>
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: ResourceAction<R>,
+    {
+        let path = format!("/actions/{}/form-state", A::NAME);
+        TestFormState::new(self.app.post(self.url::<R>(&path)), input, Target::NoRecord)
+    }
+
+    /// Changes a live field of the modal of the bulk action `A`, as
+    /// [`action_form_state`](Self::action_form_state) does for a record action's. It names no record,
+    /// so the user needs `view_any` alone.
+    #[track_caller]
+    pub fn bulk_action_form_state<R, A>(&self, input: FormData<A::Input>) -> TestFormState<A::Input>
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+    {
+        let path = format!("/bulk-actions/{}/form-state", A::NAME);
+        TestFormState::new(self.app.post(self.url::<R>(&path)), input, Target::NoRecord)
     }
 
     /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its
@@ -1074,7 +1114,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn page_form_state<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestFormState<P::Data> {
         let url = format!("{}/form-state", self.page_url::<P>());
-        TestFormState::new(self.app.post(url), input, Target::Page)
+        TestFormState::new(self.app.post(url), input, Target::NoRecord)
     }
 
     /// Runs the action `A` in the header of the page `P`, schema or custom, with the `input` its modal
@@ -1087,6 +1127,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = format!("{}/actions/{}", self.page_url::<P>(), A::NAME);
         self.app.post(url).json(input_map(A::NAME, input))
+    }
+
+    /// Changes a live field of the modal of the page action `A`, as
+    /// [`action_form_state`](Self::action_form_state) does for a record action's.
+    #[track_caller]
+    pub fn page_action_form_state<P, A>(&self, input: FormData<A::Input>) -> TestFormState<A::Input>
+    where
+        P: PanelPage<User = U>,
+        A: PageAction<P>,
+    {
+        let url = format!("{}/actions/{}/form-state", self.page_url::<P>(), A::NAME);
+        TestFormState::new(self.app.post(url), input, Target::NoRecord)
     }
 
     /// Runs the form action `A` of the form of the schema page `P`, whose state is `input`:
@@ -1377,6 +1429,26 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     pub fn call_action<A: Action<M>>(&self, key: impl Display, input: A::Input) -> TestRequest {
         let path = format!("/{}/actions/{}", key_segment(&key.to_string()), A::NAME);
         self.app.post(self.url(&path)).json(input_map(A::NAME, input))
+    }
+
+    /// Changes a live field of the modal of the row action `A` on the related record whose route key
+    /// is `key`, as [`TestPanel::action_form_state`] does for a resource's.
+    #[track_caller]
+    pub fn action_form_state<A: Action<M>>(
+        &self,
+        key: impl Display,
+        input: FormData<A::Input>,
+    ) -> TestFormState<A::Input> {
+        let path = format!("/{}/actions/{}/form-state", key_segment(&key.to_string()), A::NAME);
+        TestFormState::new(self.app.post(self.url(&path)), input, Target::NoRecord)
+    }
+
+    /// Changes a live field of the modal of the toolbar action `A`, as
+    /// [`TestPanel::bulk_action_form_state`] does for a resource's.
+    #[track_caller]
+    pub fn bulk_action_form_state<A: BulkAction<M>>(&self, input: FormData<A::Input>) -> TestFormState<A::Input> {
+        let path = format!("/bulk-actions/{}/form-state", A::NAME);
+        TestFormState::new(self.app.post(self.url(&path)), input, Target::NoRecord)
     }
 
     /// Runs the toolbar action `A`, such as `DetachBulkAction`, on the related records whose route
