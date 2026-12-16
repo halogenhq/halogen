@@ -149,6 +149,29 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	}
 }
 
+func TestAPanelRefusesALinkToARecordThatNoPageOfItsShows(t *testing.T) {
+	plaques := panels.NewResource[plaque]().
+		Policy(open[plaque]()).
+		Table(func(p *plaque) *table.Table {
+			return table.New(table.NewRelationshipTextColumn(&p.Shelf, "name").URLToRelated())
+		})
+	several := shelves().Table(func(s *shelf) *table.Table {
+		return table.New(table.NewRelationshipTextColumn(&s.Books, "title").URLToRelated())
+	})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques))
+	if want := "the admin panel's plaques resource: its shelf__name column can't link to its related record: the panel has no resource of halogen_test.shelf, or only one nested under a parent record"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques, shelves())); strings.Contains(message, "can't link") {
+		t.Errorf("a link to a record that the panel has a resource of fails:\n%s", message)
+	}
+	message = boot(t, halogen.NewPanel("admin", everyone).Resources(several, books()))
+	if want := "the books__title column can't link to its related record: the books relationship relates several records"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
 func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	stocked := shelves().Form(func(s *shelf) *form.Form {
 		return form.New(form.NewHasManyRepeater(&s.Books).Schema(func(b *book) []form.Component {

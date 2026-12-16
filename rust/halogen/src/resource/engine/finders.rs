@@ -64,13 +64,17 @@ pub fn record_links<'a, U: PanelUser>(
 ) -> BoxFuture<'a, Vec<Option<String>>> {
     Box::pin(async move {
         let (model, slug) = (engine.model(), engine.slug());
-        let wanted: Vec<Expr> = keys.iter().filter_map(|key| model.decode_key(key)).collect();
+        let mut wanted = HashSet::new();
+        let wanted: Vec<Expr> = keys
+            .iter()
+            .filter(|key| model.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter_map(|key| model.decode_key(key))
+            .collect();
         let mut links = HashMap::new();
         if !wanted.is_empty() {
             let records = engine.scoped().filter(model.key_column().is_in(wanted)).get().await?;
             for record in records.iter(slug) {
-                let opens_view =
-                    declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
+                let opens_view = declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
                 let route_key = model.route_key_of(&record)?;
                 let page = if opens_view {
                     ResourcePage::View(route_key.as_str())

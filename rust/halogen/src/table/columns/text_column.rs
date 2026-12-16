@@ -359,8 +359,9 @@ impl<M, V> TextColumn<M, V, Related> {
     /// View page when the policy's `view` lets the user see that record, or else its edit page when
     /// `update` lets them edit it, or no page, as for a record outside the resource's `query`. The
     /// URL names the record by the resource's route key. The relation must relate one record, and
-    /// the panel must have a resource of the related model, which it checks at boot. One `in (..)`
-    /// query reads a page's related records.
+    /// the panel must have a resource of the related model, which it checks at boot. A
+    /// `#[belongs_to]` relation's foreign key must hold the related record's primary key. One
+    /// `in (..)` query reads a page's related records.
     pub fn url_to_related(mut self) -> Self {
         self.spec.cells.url = None;
         self.spec.column.set_links_related(true);
@@ -776,7 +777,8 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
-    /// Opens the URL of [`url_with`](Self::url_with) in a new tab.
+    /// Opens the URL of [`url_with`](Self::url_with), or of a relationship's `url_to_related`, in a
+    /// new tab.
     pub fn open_url_in_new_tab(mut self) -> Self {
         self.spec.builtin.open_url_in_new_tab = true;
         self

@@ -93,8 +93,9 @@ pub(super) fn model_facts(
             #[allow(unused_imports)]
             use ::halogen::macro_support::{
                 ColumnFact, ColumnType, NullableColumn as _, ReadsRelatedTitle as _, ReadsTitleAlone as _,
-                RelatedTitle, RelationColumn, RelationFact, RequiredColumn as _, TextColumnType as _,
-                TypedColumn as _, UnsearchedColumnType as _, UntypedColumn as _, ValueColumnType as _,
+                RelatedTitle, RelatesOne as _, RelatesSeveral as _, RelationColumn, RelationFact,
+                RequiredColumn as _, TextColumnType as _, TypedColumn as _, UnsearchedColumnType as _,
+                UntypedColumn as _, ValueColumnType as _,
             };
             static FACTS: ::std::sync::LazyLock<::halogen::macro_support::ModelFacts> =
                 ::std::sync::LazyLock::new(|| {

@@ -47,7 +47,7 @@ The setters of [TextColumn](text-column.md) apply too.
 
 Pass a pointer to the relationship's field and the related model's column. The column is named after both, `customer__name` here.
 
-Through a `belongs_to` relationship, whose foreign key the record holds, the list reads that column alone, in a subquery of the list's own query that matches the related key to the record's foreign key. A customer's password, token or long notes never leave the database for a list that shows their name. Any other relationship loads the related records with the page.
+The list loads the related records with the page, in one query for each relationship, and sends the browser the column's value alone. A customer's email or long notes stay on the server in a list that shows their name.
 
 A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The boot checks the column's formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` fails the boot.
 
@@ -55,7 +55,7 @@ A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/2]{meta='title="admin/orders.go"'}
 
-A record without a related record, its foreign key `NULL` or naming no record, shows an empty cell. [`URLFunc`](text-column.md) links a cell to the URL that a function gives each record, such as the related record's page.
+A record without a related record, its foreign key `NULL` or naming no record, shows an empty cell. [`URLToRelated`](column-basics.md#url_to_related) links each name to the customer's page, and [`URLFunc`](column-basics.md#url_with) links a cell to a URL of your own.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewRelationshipTextColumn)
 

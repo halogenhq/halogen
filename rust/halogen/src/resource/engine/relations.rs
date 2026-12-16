@@ -163,11 +163,8 @@ impl RelationColumn {
                     None => titles(related(record)?, name),
                 }))
             }),
-            related_key: relates_one.then(|| {
-                RecordFn::new(move |record: &M| {
-                    Ok(related(record)?.get_mut(related_key).map_or(Value::Null, Value::take))
-                })
-            }),
+            related_key: relates_one
+                .then(|| RecordFn::new(move |record: &M| Ok(to_wire(titles(related(record)?, related_key))))),
         }
     }
 
@@ -315,7 +312,9 @@ impl RelationColumn {
 
     // The key of the related record that the relation loaded into `record`, or `null`.
     pub(crate) fn related_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        self.related_key.as_ref().map_or(Ok(Value::Null), |key| key.call(record))
+        self.related_key
+            .as_ref()
+            .map_or(Ok(Value::Null), |key| key.call(record))
     }
 }
 
@@ -325,12 +324,15 @@ impl fmt::Debug for RelationColumn {
     }
 }
 
-// The columns of `table` that link their related record, each with the related model, whose resource in the panel
-// opens the record.
-pub(crate) fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str, TypeId)> {
+/// The columns of `table` that link to their one related record, each with the related model, whose
+/// resource in the panel opens the record.
+pub fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str, TypeId)> {
     table
         .related_link_columns()
-        .filter_map(|name| Some((name, model.related_column(name)?.1.related)))
+        .filter_map(|name| {
+            let (shown, relation, _) = model.related_column(name)?;
+            shown.relates_one().then_some((name, relation.related))
+        })
         .collect()
 }
 

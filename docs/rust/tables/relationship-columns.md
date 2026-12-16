@@ -46,7 +46,7 @@ For an order's customer, `TextColumn::relationship` combines `Order::customer` a
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
-A missing key or a customer excluded by the relation's filter leaves the cell empty. To give a cell a separate destination, use [`url_with`](column-basics.md#url_with).
+A missing key or a customer excluded by the relation's filter leaves the cell empty. [`url_to_related`](column-basics.md#url_to_related) links each name to the customer's page, and [`url_with`](column-basics.md#url_with) links a cell to a URL of your own.
 
 For an orderable value on a `#[belongs_to]` relation, Halogen reads only the requested column. Laravel for Rust's `with_max` applies the relation's owner key and filter to that single related record. The database uses a subquery, or one query for the page's foreign keys when the list already joins another table.
 

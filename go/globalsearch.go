@@ -284,30 +284,8 @@ func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSea
 }
 
 func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchResult, error) {
-	verb := "edit"
-	if r.policy.view != nil && !r.simple {
-		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
-		if err != nil {
-			return nil, err
-		}
-		if allowed {
-			verb = "show"
-		}
-	}
-	if verb == "edit" {
-		if r.withoutEdit {
-			return nil, nil
-		}
-		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
-			return nil, err
-		}
-	}
-	key, err := r.routeKeyOf(record)
-	if err != nil {
-		return nil, err
-	}
-	location, err := pageURL(ctx, r, verb, key)
-	if err != nil {
+	location, err := r.openURL(ctx, record)
+	if err != nil || location == "" {
 		return nil, err
 	}
 	s := &r.search

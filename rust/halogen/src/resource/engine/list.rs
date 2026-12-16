@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use laravel::db::Direction;
 use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
@@ -94,9 +94,9 @@ async fn paginate(
         }
     }
     let scroll = page.scroll();
-    let mut row_values = rows.rows;
-    link_related_cells(engine, table, &records, &mut row_values).await?;
-    let mut records = page.fill(row_values)?;
+    let mut row_attributes = rows.rows;
+    link_related_cells(engine, table, &records, &mut row_attributes).await?;
+    let mut records = page.fill(row_attributes)?;
     resolve_image_urls(table, &mut records, model.route_key, &rows.can).await?;
     viewer.label_related_cells(table, &mut records).await?;
     table.render_values(&mut records);
@@ -118,50 +118,34 @@ async fn paginate(
     })
 }
 
-// Each cell of a `url_to_related` column links to the page of its related record that the viewer may open, through the
-// related model's resource, which reads the page's related records once for each column.
+// Each cell of a `url_to_related` column that shows its related record links to the page of it that the viewer may open,
+// through the related model's resource.
 async fn link_related_cells(
     engine: &dyn ResourceEngine,
     table: &TableSpec,
     records: &Records,
     rows: &mut [Value],
 ) -> laravel::Result<()> {
-    let (model, slug) = (engine.model(), engine.slug());
-    for name in table.iter_columns().filter(|column| column.links_related()).map(Column::name) {
+    let model = engine.model();
+    for column in table.iter_columns().filter(|column| column.links_related()) {
+        let name = column.name();
         let Some((_, relation, _)) = model.related_column(name) else {
             continue;
         };
         let keys = records
-            .iter(slug)
+            .iter(engine.slug())
             .map(|record| model.related_key(&record, name))
             .collect::<laravel::Result<Vec<Value>>>()?;
-        let mut asked: Vec<Value> = Vec::new();
-        for key in &keys {
-            if !key.is_null() && !asked.contains(key) {
-                asked.push(key.clone());
+        let links = engine.viewer().record_links(relation.related, &keys).await?;
+        for (row, link) in rows.iter_mut().zip(links) {
+            let (Some(link), Some(row)) = (link, row.as_object_mut()) else {
+                continue;
+            };
+            if row.get(name).is_none_or(Value::is_null) {
+                continue;
             }
-        }
-        if asked.is_empty() {
-            continue;
-        }
-        let links = engine.viewer().record_links(relation.related, &asked).await?;
-        let links: HashMap<String, String> = asked
-            .iter()
-            .zip(links)
-            .filter_map(|(key, link)| Some((key.to_string(), link?)))
-            .collect();
-        for (row, key) in rows.iter_mut().zip(&keys) {
-            if let Some(link) = links.get(&key.to_string())
-                && let Some(row) = row.as_object_mut()
-            {
-                let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
-                if let Value::Object(cells) = cells {
-                    let cell = cells.entry(name).or_insert_with(|| Value::Object(Map::new()));
-                    if let Value::Object(cell) = cell {
-                        cell.insert("url".into(), Value::String(link.clone()));
-                    }
-                }
-            }
+            let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
+            cells[name]["url"] = Value::String(link);
         }
     }
     Ok(())
