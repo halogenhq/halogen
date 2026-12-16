@@ -1,11 +1,19 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use super::mode::Mode;
+/// The typed resource's type, and what it answers apart for a resource and a relation manager.
+pub(crate) struct TypedCode {
+    /// The type, as its impl of `TypedResource` names it.
+    pub name: TokenStream,
+    /// The methods of `TypedResource` that it implements beside the shared ones.
+    pub methods: TokenStream,
+    pub scope: TokenStream,
+    pub doctor: TokenStream,
+}
 
 pub(super) struct ResourceImpl<'a> {
     pub(super) user: &'a syn::Path,
-    pub(super) mode: &'a Mode,
+    pub(super) typed: &'a TypedCode,
     pub(super) navigation_badge: &'a TokenStream,
     pub(super) page_heading: &'a TokenStream,
     pub(super) capabilities: &'a TokenStream,
@@ -95,18 +103,17 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
 pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
-        mode,
+        typed,
         navigation_badge,
         page_heading,
         capabilities,
     } = parts;
-    let Mode {
-        typed,
-        typed_methods,
+    let TypedCode {
+        name: typed,
+        methods: typed_methods,
         scope,
         doctor,
-        ..
-    } = mode;
+    } = typed;
     quote! {
         impl ::halogen::macro_support::TypedResource<#user> for #typed {
             fn engine<'a>(
