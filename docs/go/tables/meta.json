@@ -28,6 +28,7 @@
     "toggle-column",
     "checkbox-column",
     "select-column",
+    "text-input-column",
     "---Filters---",
     "filter-basics",
     "ternary-filter",

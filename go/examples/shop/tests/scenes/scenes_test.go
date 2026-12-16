@@ -109,6 +109,7 @@ import (
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	textformatting "shop/docs/tables/text-formatting/admin"
+	textinputcolumn "shop/docs/tables/text-input-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
@@ -403,6 +404,17 @@ var scenes = map[string]func() resource{
 		return panels.NewResource[models.Category]().Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory,
 		}).Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).Table(pagination.CategoriesTable)
+	},
+	"tables/text-input-column/1": func() resource { return textinputcolumn.Products() },
+	"tables/text-input-column/5": func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
+	},
+	"tables/text-input-column/8": func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Email).Email()) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.EmailWithIcon(c)) })
 	},
 	"tables/select-column/1": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)

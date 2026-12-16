@@ -157,11 +157,6 @@
       "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
     },
     {
-      "page": "tables/text-input-column",
-      "phase": "P70",
-      "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
-    },
-    {
       "page": "testing/accounts",
       "phase": "P70",
       "reason": "passkeys need T70.41"
