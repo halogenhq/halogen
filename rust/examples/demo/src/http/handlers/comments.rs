@@ -24,9 +24,7 @@ pub async fn store(post: Post, comment: ValidRequest<NewComment>) -> laravel::Re
     if !post.is_public() || !post.comments_enabled {
         return Err(laravel::abort(404));
     }
-    let publication = Publication::find(post.publication_id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
+    let publication = Publication::find_or_fail(post.publication_id).await?;
     let (input, request) = comment.into_parts();
     let comment = create!(Comment {
         post: &post,
