@@ -76,7 +76,7 @@ func TestAReaderIsLookedUpByTheirAddressOrTheirNameAlone(t *testing.T) {
 	list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
 	for _, column := range list.Prop[schema.Resource]("resource").Table.Columns {
 		name := string(column.Props["name"])
-		if individually := string(column.Props["searchableIndividually"]) == "true"; individually != (name == `"email"` || name == `"first_name"`) {
+		if individually := string(column.Props["searchableIndividually"]) == "true"; individually != (name == `"email"` || name == `"name"`) {
 			t.Errorf("the %s column searches on its own: %v", name, individually)
 		}
 	}
@@ -88,11 +88,11 @@ func TestAReaderIsLookedUpByTheirAddressOrTheirNameAlone(t *testing.T) {
 	halogentest.ReadList(t, address).
 		AssertCountTableRecords(1).
 		AssertCanSeeTableRecords(byAddress.ID)
-	name := halogentest.LoadTable(t, moderator.Get(query("search_columns[first_name]", "xuan")).AssertOK())
+	name := halogentest.LoadTable(t, moderator.Get(query("search_columns[name]", "xuan")).AssertOK())
 	halogentest.ReadList(t, name).
 		AssertCountTableRecords(1).
 		AssertCanSeeTableRecords(byName.ID)
-	if q := name.Prop[schema.TableQuery]("query"); q.SearchColumns["first_name"] != "xuan" {
+	if q := name.Prop[schema.TableQuery]("query"); q.SearchColumns["name"] != "xuan" {
 		t.Errorf("the list's query searches %v", q.SearchColumns)
 	}
 	halogentest.ReadList(t, halogentest.LoadTable(t, moderator.Get(query("search", "xuan")).AssertOK())).AssertCountTableRecords(2)

@@ -82,13 +82,19 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 				// A bounced address or a reader who wrote in is looked up by
 				// the address alone, and by name apart from it.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
-				table.NewTextColumn(&s.FirstName).Label("Name").Sortable().SearchableIndividually(),
+				// It sorts by the first name, which every reader has.
+				table.NewComputedTextColumn("name", func(s *models.Subscriber) any {
+					if s.LastName == nil {
+						return s.FirstName
+					}
+					return s.FirstName + " " + *s.LastName
+				}).
+					SortableBy(&s.FirstName, &s.Email).
+					SearchableBy(&s.FirstName, &s.LastName).
+					SearchableIndividually(),
 				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
 			).
-				// A reader is looked up by their last name too, which the
-				// Name column leaves out.
-				Searchable(&s.LastName).
 				// A sponsor's report or a cleanup starts from a segment that
 				// the query builder puts together, such as the readers who
 				// subscribed from an import last year and never confirmed.

@@ -34,7 +34,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 		t.Fatalf("the seed's readers of The Forge: %v", err)
 	}
 	ann := readers[0]
-	choice := halogentest.ExportChoice{Columns: []string{"email", "first_name"}, Keys: []string{strconv.FormatInt(ann.ID, 10)}}
+	choice := halogentest.ExportChoice{Columns: []string{"email", "name"}, Keys: []string{strconv.FormatInt(ann.ID, 10)}}
 	fake := queuetest.New(client)
 
 	// An editor helps the community team with the readers, whose list they
