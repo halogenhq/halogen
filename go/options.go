@@ -9,14 +9,13 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -221,7 +220,7 @@ func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (sch
 	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
 		return schema.OptionLabel{}, false, nil
 	}
-	values := optionValues(value)
+	values := validate.OptionValues(value)
 	if len(values) == 0 {
 		return schema.OptionLabel{}, false, nil
 	}
@@ -451,91 +450,4 @@ func nonNil(options []schema.SelectOption) []schema.SelectOption {
 	}
 
 	return options
-}
-
-// An edit keeps a choice that the stored record already holds, though the search no longer labels it.
-func (r *resource) checkSearchResults(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
-	var invalid validation.Errors
-	check := func(field bind.Input, key string, value, was any) error {
-		chosen := optionValues(value)
-		if len(chosen) == 0 || stored != nil && slices.Equal(optionValues(was), chosen) {
-			return nil
-		}
-		labelled, err := field.OptionLabels(ctx, chosen)
-		if err != nil {
-			return err
-		}
-		for _, value := range chosen {
-			if !slices.ContainsFunc(labelled, func(option schema.SelectOption) bool { return option.Value == value }) {
-				message := "The selected :attribute is invalid."
-				if custom, ok := field.MessagesIn(ctx)["in"]; ok {
-					message = custom
-				}
-				invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
-				return nil
-			}
-		}
-		return nil
-	}
-	var walk func(inputs []bind.Input, values, kept map[string]any, prefix string) error
-	walk = func(inputs []bind.Input, values, kept map[string]any, prefix string) error {
-		for _, field := range inputs {
-			name := field.Field.Column
-			value, sent := values[name]
-			if !sent {
-				continue
-			}
-			if field.SearchResults {
-				if err := check(field, prefix+name, value, kept[name]); err != nil {
-					return err
-				}
-				continue
-			}
-			if field.Items == nil {
-				continue
-			}
-			items, _ := value.([]any)
-			keptItems, _ := kept[name].([]any)
-			for i, item := range items {
-				fields, block, data := itemValues(field.Items, item)
-				kind, ok := field.Items.Kind(block)
-				if !ok {
-					continue
-				}
-				var keeps map[string]any
-				if i < len(keptItems) {
-					if storedValues, storedBlock, _ := itemValues(field.Items, keptItems[i]); storedBlock == block {
-						keeps = storedValues
-					}
-				}
-				path := prefix + name + "." + strconv.Itoa(i) + "."
-				if data {
-					path += "data."
-				}
-				if err := walk(kind.Inputs, fields, keeps, path); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	if err := walk(inputs, input, decoded(stored), ""); err != nil {
-		return err
-	}
-	if len(invalid) > 0 {
-		return &web.InputError{Fields: invalid}
-	}
-
-	return nil
-}
-
-func itemValues(items *bind.Items, item any) (map[string]any, string, bool) {
-	values, _ := item.(map[string]any)
-	if !items.Blocks {
-		return values, "", false
-	}
-	block, _ := values["type"].(string)
-	data, _ := values["data"].(map[string]any)
-
-	return data, block, true
 }

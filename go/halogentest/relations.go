@@ -2,6 +2,7 @@ package halogentest
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -112,6 +113,13 @@ func (m *RelationManager) View(browser *webtest.Client, key any) *webtest.Respon
 // the edit modal does, with the version that its Edit read.
 func (m *RelationManager) Update(browser *webtest.Client, key, input any) *webtest.Response {
 	return browser.From(m.PageURL()).PatchJSON(m.url("/"+keyText(key)), input)
+}
+
+// FormState returns a change of a live field of the create modal's form, whose state before the
+// change is state, as [Resource.FormState] does for a resource's form. [FormState.Record] turns
+// it into the edit modal's of a related record.
+func (m *RelationManager) FormState(state map[string]any) *FormState {
+	return &FormState{url: m.url("/form-state"), state: maps.Clone(state)}
 }
 
 // CallAction runs the row action named name, such as detach or the host's

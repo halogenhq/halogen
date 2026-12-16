@@ -216,7 +216,7 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 	}
 	for _, want := range []string{
 		"halogen: the greetings page: its read-only form can't run the form actions shout: only a resource's create and edit forms and the form of a schema page that submits run them",
-		"halogen: the greetings page: its read-only form can't run the AfterStateUpdated of name: only the forms of a resource and of a schema page that submits send their state",
+		"halogen: the greetings page: its read-only form can't run the AfterStateUpdated of name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
@@ -260,10 +260,10 @@ func TestARecordPageRefusesWhatSendsItsStateAndAUniqueRule(t *testing.T) {
 	for _, want := range []string{
 		"its greeting record page: its form can't have the unique rule of name, which needs a table",
 		"its greeting record page: its read-only form can't run the form actions shout: only a resource's create and edit forms and the form of a schema page that submits run them",
-		"its greeting record page: its read-only form can't run the AfterStateUpdated of name: only the forms of a resource and of a schema page that submits send their state",
+		"its greeting record page: its read-only form can't run the AfterStateUpdated of name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state",
 		"its welcome record page: its form can't have the unique rule of name, which needs a table",
 		"its welcome record page: its form can't run the form actions shout: only a resource's create and edit forms and the form of a schema page that submits run them",
-		"its welcome record page: its form can't run the AfterStateUpdated of name: only the forms of a resource and of a schema page that submits send their state",
+		"its welcome record page: its form can't run the AfterStateUpdated of name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%v", want, err)

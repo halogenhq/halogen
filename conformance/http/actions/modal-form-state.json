@@ -1,0 +1,55 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An organiser adds a touring speaker to the selected meetups. When they type the speaker's name, the modal asks at the action's own address what that changes: the topic and the length of the speaker's last talk, by the item's path. Nothing is written, the session included. A topic that the organiser wrote stays. A field that isn't live answers a 404, and so does an action that the list doesn't have.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected/form-state",
+                "json": { "field": "speakers.0.name", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "", "minutes": null }] } }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": { "state": { "speakers.0.topic": "Reading query plans", "speakers.0.minutes": 90 } },
+                "rust": {
+                    "replace": { "/status": 404, "/json": "$any" },
+                    "note": "An action's modal has no live field in Rust until T7.6 builds its route: the boot refuses one, and the address answers a 404."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected/form-state",
+                "json": { "field": "speakers.0.name", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "Indexes that pay", "minutes": 60 }] } }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "set-cookie": null },
+                "json": {},
+                "rust": {
+                    "replace": { "/status": 404, "/json": "$any" },
+                    "note": "T7.6, as above."
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected/form-state",
+                "json": { "field": "speakers.0.topic", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "Indexes that pay", "minutes": 60 }] } }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/bulk-actions/add-nobody/form-state",
+                "json": { "field": "speakers.0.name", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "", "minutes": null }] } }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

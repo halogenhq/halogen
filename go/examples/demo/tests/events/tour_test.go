@@ -58,3 +58,24 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 		t.Errorf("the meetup that had room holds %d speakers", len(reread.Speakers.V))
 	}
 }
+
+func TestATouringSpeakerBringsTheirTalkIntoTheModal(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	organiser := tests.As(t, client, models.RoleModerator)
+	stop, _ := programme(t, ctx, "Rust Hanoi")
+	ferris := db.JSON[[]models.Speaker]{V: []models.Speaker{{Name: "Ferris", Topic: "Async Rust", Minutes: 40}}}
+	if err := model.Update(ctx, &stop, db.Values{"speakers": ferris}); err != nil {
+		t.Fatal(err)
+	}
+	modal := func(speakers ...map[string]any) *halogentest.FormState {
+		return halogentest.ActionFormState("/admin/forge/meetups/bulk-actions/add-speakers-to-selected", map[string]any{"speakers": speakers})
+	}
+
+	modal(map[string]any{"name": "Corro"}, map[string]any{}).Set("speakers.1.name", "Ferris").Send(t, organiser).
+		AssertSet("speakers.1.topic", "Async Rust").
+		AssertSet("speakers.1.minutes", 40)
+	modal(map[string]any{}).Set("speakers.0.name", "Nobody").Send(t, organiser).AssertNotSet("speakers.0.topic")
+	// What the organiser wrote stays.
+	modal(map[string]any{"topic": "Unsafe Rust"}).Set("speakers.0.name", "Ferris").Send(t, organiser).AssertNotSet("speakers.0.topic")
+}

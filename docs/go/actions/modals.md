@@ -59,6 +59,8 @@ The searchable select opens with the current customer. The handler saves the val
 
 The preceding `Relationship(&in.Customer, "name")` uses the order form's customer select, with its options and its scope. The input names the relation with a `Customer` field tagged `model:"belongs_to"`, as `models.Order` does, and the panel fails to boot when the orders form has no relationship select of the same column and title. Choose that form when the list of allowed customers comes from a query.
 
+A select with [OptionsFunc or SearchResultsFunc](../forms/dependent-options.md) works the same way: the modal asks the select of the same path and parents in the resource's form. The run checks the choice against the options that the server finds.
+
 For a fixed choice, the following version of `ChangeCustomer` uses `Options` with three explicit IDs and a fixed heading.
 
 ::include[../../../go/examples/shop/docs/actions/modals/fixed/change_customer.go#actions/modals/3]{meta='title="admin/change_customer.go"'}

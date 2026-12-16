@@ -378,9 +378,8 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return pg.offers(r, action, record) }); err != nil {
 		return web.Fail(err)
 	}
-	if _, ok := precognitionOf(r); ok {
-		_, err := pg.prepare(r, action)
-		return prepared(r, err)
+	if answer := pg.asked(r, action); answer != nil {
+		return answer
 	}
 	switch action.Builtin {
 	case bind.BuiltinView, bind.BuiltinEdit:
@@ -585,9 +584,8 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 	if err := pg.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
-	if _, ok := precognitionOf(r); ok {
-		_, err := pg.prepare(r, action)
-		return prepared(r, err)
+	if answer := pg.asked(r, action); answer != nil {
+		return answer
 	}
 	if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
@@ -662,8 +660,7 @@ func (pg *resourcePages) shows(r *web.Request, action *bind.Action, record any) 
 }
 
 func (pg *resourcePages) offers(r *web.Request, action *bind.Action, record any) error {
-	_, precognitive := precognitionOf(r)
-	return pg.panel.accounts.CheckAction(r, action.Schema, pg.shows(r, action, record), precognitive)
+	return pg.panel.accounts.CheckAction(r, action.Schema, pg.shows(r, action, record), asksOnly(r))
 }
 
 func (pg *resourcePages) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
@@ -853,10 +850,14 @@ func (pg *resourcePages) bulkAction(r *web.Request) *web.Response {
 	if err := pg.refuseReadOnly(r, action.Schema.Name, runSelection); err != nil {
 		return web.Fail(err)
 	}
-	input, err := pg.prepare(r, action)
-	if _, ok := precognitionOf(r); ok {
-		return prepared(r, err)
+	if asksOnly(r) {
+		// A run asks the policy about each record, and these name none.
+		if err := pg.resource.authorizeViewAny(r); err != nil {
+			return web.Fail(err)
+		}
+		return pg.asked(r, action)
 	}
+	input, err := pg.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1626,88 +1627,4 @@ func (pg *resourcePages) modalLabels(r *web.Request, action *bind.Action, fill m
 	}
 
 	return labels, nil
-}
-
-type modalSelect struct {
-	action, column string
-	related        reflect.Type
-	inForm         bool
-}
-
-func (r *resource) modalSelects() []modalSelect {
-	titles := relationshipTitles(r.declared.Form.Components)
-	var selects []modalSelect
-	var collect func(action *bind.Action)
-	collect = func(action *bind.Action) {
-		modal := relationshipTitles(action.Schema.Schema)
-		for _, input := range action.Inputs {
-			if input.Related == nil || input.Exists == nil {
-				continue
-			}
-			_, offered := formSelect(r.inputs, input)
-			title, ok := titles[input.Field.Column]
-			selects = append(selects, modalSelect{
-				action:  action.Schema.Name,
-				column:  input.Field.Column,
-				related: input.Related,
-				inForm:  offered && ok && title == modal[input.Field.Column],
-			})
-		}
-		for _, footer := range action.Footers {
-			collect(footer)
-		}
-	}
-	for place := range places {
-		for _, action := range bind.Actions(r.actions.bound[place]) {
-			collect(action)
-		}
-	}
-
-	return selects
-}
-
-func relationshipTitles(components []schema.Component) map[string]string {
-	titles := map[string]string{}
-	for _, component := range components {
-		var props struct {
-			Name         string               `json:"name"`
-			Relationship *schema.Relationship `json:"relationship"`
-			Children     []schema.Component   `json:"children"`
-		}
-		encoded, err := json.Marshal(component.Props)
-		if err != nil || json.Unmarshal(encoded, &props) != nil {
-			continue
-		}
-		if component.Component == "Select" && props.Relationship != nil {
-			titles[props.Name] = props.Relationship.TitleAttribute
-		}
-		maps.Copy(titles, relationshipTitles(props.Children))
-	}
-
-	return titles
-}
-
-// A modal's select takes its policy and its scope from the form's select that stands for it, so one without is refused.
-func (p *panel) modalSelectProblems(booted map[*resource]bool) []error {
-	var problems []error
-	for _, resource := range p.resources {
-		if !booted[resource] {
-			continue
-		}
-		var unrelated []string
-		for _, s := range resource.modalSelects() {
-			if !s.inForm {
-				unrelated = append(unrelated, fmt.Sprintf("the %s action's %s", s.action, s.column))
-				continue
-			}
-			if _, ok := p.resourceOf(s.related); !ok {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s action's %s select: the panel has no resource of %s, whose policy and scope bound the records it chooses: register one", p.id, resource.Labels().Slug, s.action, s.column, s.related.Name()))
-			}
-		}
-		if len(unrelated) > 0 {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: its form has no relationship select of the same column and title as %s: an action's relationship select chooses among the records that the form's does", p.id, resource.Labels().Slug, strings.Join(unrelated, ", ")))
-		}
-	}
-
-	return problems
 }
