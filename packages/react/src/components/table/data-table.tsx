@@ -30,6 +30,7 @@ import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import type { FooterSummaries } from '@/components/table/data-table-summary';
+import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
 import { CardsLoading, ListCards } from '@/components/table/list-cards';
 import { ListFrame } from '@/components/table/list-frame';
 import { ListToolbar } from '@/components/table/list-toolbar';
@@ -112,10 +113,24 @@ const NO_RECORD_VERSIONS: RecordVersions = {};
 const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
 
+// The counts of the tabs and the summaries of every record come after the rows, and render the tabs and the footer
+// alone.
+export function DataTable({ tabCounts, summaries, ...list }: Props) {
+    return (
+        <TabCountsContext value={tabCounts}>
+            <SummariesContext value={summaries}>
+                <List {...list} />
+            </SummariesContext>
+        </TabCountsContext>
+    );
+}
+
+type ListProps = Omit<Props, 'tabCounts' | 'summaries'>;
+
 // A response that brings none of a list's props, such as the navigation's badges alone, leaves the list as it is.
 // TanStack takes a table's features as it creates it, so a client-side table waits for its features' chunk and is
 // built once, with them.
-export const DataTable = memo(function DataTable(props: Props) {
+const List = memo(function List(props: ListProps) {
     if (props.resource.table.clientSide && !props.embedded)
         return (
             <Suspense fallback={<DataTableLoading resource={props.resource} />}>
@@ -165,9 +180,7 @@ export function ListTable({
     headerActions = NO_ACTIONS,
     query,
     groups,
-    summaries,
     filterIndicators,
-    tabCounts,
     searchCapped = false,
     canCreate = false,
     savedViews,
@@ -177,7 +190,7 @@ export function ListTable({
     editInModal,
     renderExpansion,
     client,
-}: Props & { client?: ClientTable }) {
+}: ListProps & { client?: ClientTable }) {
     const panel = usePanel();
     const t = useTranslator();
     // An embedded table's reload brings its schema anew with its records.
@@ -359,15 +372,12 @@ export function ListTable({
                 sorting.length > 1 && shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
             }
             loading={loading}
-            frame={elements.frame}
-            head={elements.head}
-            tableRef={elements.tableRef}
+            tableRef={elements.tableElement}
             stateOf={stateOf}
             rowIndexes={rowIndexes}
             groupProps={groupProps}
             isCollapsed={isCollapsed}
             empty={empty}
-            summaries={summaries}
             reordering={reordering ? { base } : undefined}
         />
     );
@@ -461,7 +471,6 @@ export function ListTable({
             url={url}
             onLayout={setLayout}
             tab={tab}
-            tabCounts={tabCounts}
             onTab={(name) => visit({ tab: name, page: undefined })}
             sidebar={
                 filtersSide && {

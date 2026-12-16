@@ -183,7 +183,8 @@ describe('the table’s chrome', () => {
         const heads = within(renderTable()).getAllByRole('columnheader');
         expect(heads.map((head) => head.dataset.pinned ?? null)).toEqual(['start', 'start', null, 'end']);
         expect(heads.map((head) => head.dataset.pinEdge ?? null)).toEqual([null, 'start', null, 'end']);
-        expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
+        // The selection's width, which TanStack knows before the table lays out.
+        expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 40px)');
     });
 
     it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
@@ -1344,6 +1345,14 @@ describe('the rows’ actions and measures', () => {
         );
         await act(() => vi.dynamicImportSettled());
         expect(screen.getByRole('tab', { name: 'Drafts' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    // Every cell inherits an offset, so each write styles and lays out the whole table again.
+    it('writes no offset while the pinned columns render where they stick', () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+        const table = renderTable();
+        expect(getComputedStyle(within(table).getAllByRole('columnheader')[1]).insetInlineStart).toBe('40px');
+        expect(table.parentElement!.hasAttribute('style')).toBe(false);
     });
 
     // B15: the scroller's own size measures the pinned columns again, as a table resized after it mounted needs.

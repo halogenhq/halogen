@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -54,7 +54,13 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
 // Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
 // into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view
 // there, so its chart's data doesn't load.
-export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: ResponsiveCount }) {
+export const Widgets = memo(function Widgets({
+    widgets,
+    columns = pageColumns,
+}: {
+    widgets: Widget[];
+    columns?: ResponsiveCount;
+}) {
     if (widgets.length === 0) return null;
     const tracks = gridColumns(columns);
     return (
@@ -77,7 +83,7 @@ export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[];
             })}
         </GridLayout>
     );
-}
+});
 
 function WidgetCard({ widget }: { widget: Widget }) {
     const prop = widgetProp(widget.name);
@@ -187,8 +193,12 @@ function Failed({ prop }: { prop: string }) {
     );
 }
 
-function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode {
-    const data = usePage().props[prop];
+// Reads the page, which each answer brings anew, while the widget draws again with its own data alone.
+function Content({ widget, prop }: { widget: Widget; prop: string }) {
+    return <Body widget={widget} prop={prop} data={usePage().props[prop]} />;
+}
+
+const Body = memo(function Body({ widget, prop, data }: { widget: Widget; prop: string; data: unknown }): ReactNode {
     switch (widget.component) {
         case 'StatsOverviewWidget':
             return <StatsOverviewWidget data={data as StatsOverview} />;
@@ -219,4 +229,4 @@ function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode 
                 />
             );
     }
-}
+});

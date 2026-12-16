@@ -84,8 +84,10 @@ test('a row selected in the posts list', async ({ browser }) => {
     await bar.waitFor();
     await boxes[0].click();
     await bar.waitFor({ state: 'detached' });
+    // Clicks at places read beforehand, so that finding each box isn't counted as the page's work.
+    const places = await Promise.all(boxes.map(async (box) => (await box.boundingBox())!));
     const toggle = async () => {
-        for (const box of boxes) await box.click();
+        for (const { x, y, width, height } of places) await page.mouse.click(x + width / 2, y + height / 2);
     };
     await report(page, await interact(page, { action: 'A row selected', times: boxes.length }, toggle));
 });

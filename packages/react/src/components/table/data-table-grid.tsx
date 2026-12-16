@@ -25,6 +25,8 @@ import {
     use,
     useId,
     useMemo,
+    useRef,
+    type ComponentProps,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -44,7 +46,7 @@ import {
 } from '@/components/table/data-table-cells';
 import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { SortableInstructions } from '@/components/fields/sortable';
@@ -52,6 +54,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isSelected } from '@/hooks/use-bulk-selection';
+import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -111,10 +114,7 @@ type Props = {
     // The headers number each level of a sort by more than one, whose first shows with its sort button.
     multiSort: boolean;
     loading: boolean;
-    // Carries the density and the shadows of the columns that scroll.
-    frame: RefObject<HTMLDivElement | null>;
-    head: RefObject<HTMLTableSectionElement | null>;
-    tableRef: (table: HTMLTableElement | null) => void;
+    tableRef: RefObject<HTMLTableElement | null>;
     stateOf: RowStateOf;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
@@ -126,7 +126,6 @@ type Props = {
     };
     isCollapsed: (group: RecordGroup | null) => boolean;
     empty: ReactNode;
-    summaries?: FooterSummaries | null;
     // Where the rows send their order as they move: `{panel}/{resource}`.
     reordering?: { base: string };
 };
@@ -139,23 +138,26 @@ export function DataTableGrid({
     runs,
     multiSort,
     loading,
-    frame,
-    head,
     tableRef,
     stateOf,
     rowIndexes,
     groupProps,
     isCollapsed,
     empty,
-    summaries,
     reordering,
 }: Props) {
     const t = useTranslator();
     const rows = use(RowsContext)!;
     const instructions = useId();
+    // Carries the density and the shadows of the columns that scroll.
+    const frame = useRef<HTMLDivElement>(null);
+    const head = useRef<HTMLTableSectionElement>(null);
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
     const { columnPinning } = table.state;
+    useStickyHeader(tableRef, head);
+    useScrollEdges(frame, tableRef);
+    usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
@@ -374,19 +376,22 @@ export function DataTableGrid({
                         )}
                     </RecordRows>
                 )}
-                {summaries && table.getRowModel().rows.length > 0 && (
-                    <Suspense>
-                        <DataTableSummary
-                            cells={summaryCells}
-                            schemaColumns={schemaColumns}
-                            summaries={summaries}
-                            label={resource.pluralModelLabel}
-                        />
-                    </Suspense>
+                {table.getRowModel().rows.length > 0 && (
+                    <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
                 )}
             </Table>
             {reordering && <SortableInstructions id={instructions} />}
         </div>
+    );
+}
+
+function Summary(props: Omit<ComponentProps<typeof DataTableSummary>, 'summaries'>) {
+    const summaries = use(SummariesContext);
+    if (!summaries) return null;
+    return (
+        <Suspense>
+            <DataTableSummary {...props} summaries={summaries} />
+        </Suspense>
     );
 }
 
@@ -574,11 +579,13 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
     );
 }
 
-// Past the pinned columns before it, which `usePinnedOffsets` measures.
+// Past the pinned columns before it, by TanStack's sizes of them until `usePinnedOffsets` finds another width. The
+// selection's is exact, so a list that pins its title after it alone lays out once.
 function pinnedInset(column: TableColumn): CSSProperties {
     const side = column.getIsPinned();
     if (!side) return {};
-    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, 0px)`;
+    const size = side === 'start' ? column.getStart('start') : column.getAfter('end');
+    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, ${size}px)`;
     return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
 }
 
