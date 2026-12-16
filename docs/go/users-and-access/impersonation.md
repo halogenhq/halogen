@@ -58,5 +58,5 @@ Sign in as Olivia and follow the action's signed location in the same browser. S
 
 - Explanation: [Users and access](index.md)
 - Reference: [Action and key-binding boot errors](../reference/boot-actions.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)
 - How-to: [Trace requests and audit security](../deployment/observability.md)

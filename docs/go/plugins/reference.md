@@ -112,7 +112,7 @@ A plugin that files its link under a group of the shop's declares that group, so
 
 On Shop's panel, which declares Catalog with the `store` icon, the group keeps that icon and its place, and the link joins its items; on a panel that declares no Catalog, the plugin's group follows the panel's groups with the `package` icon. The policy allows the supplier's images beside every source the panel allowed, since the setter can only add.
 
-A provider of a second factor whose ID is `app`, `email` or not kebab case fails the boot, whoever adds it.
+A [provider of a second factor](../users-and-access/mfa.md#add-a-provider-of-your-own) whose ID is `app`, `email`, `passkey` or not kebab case fails the boot, whoever adds it.
 
 ### Settings of one value
 

@@ -300,6 +300,14 @@ halogen: the admin panel needs a Profile where users manage multi-factor authent
 
 Give the panel a `Profile` page, where members turn their second factors on and off, as Shop's `Profile(ProfilePage())` does.
 
+Passkeys need a domain as well, which the host of `APP_URL` gives them:
+
+```text
+halogen: the admin panel's passkeys need an application URL whose host is a domain, such as https://example.com or http://localhost, but APP_URL is "http://127.0.0.1:8000": the value must be a domain and not an IP address
+```
+
+Set `APP_URL` to the address that members open, with `localhost` in place of `127.0.0.1` in development.
+
 ### Social login without providers
 
 ```text
@@ -322,10 +330,10 @@ List each provider once, so that its name identifies one sign-in button. A provi
 halogen: the admin panel: multi-factor authentication lists the sms provider twice
 ```
 
-Give each of your providers its own ID and add it once. `app` and `email` belong to the built-in `App` and `Email`, so a provider of yours with either ID fails:
+Give each of your providers its own ID and add it once. `app`, `email` and `passkey` belong to the built-in `App`, `Email` and `Passkeys`, so a provider of yours with one of those IDs fails:
 
 ```text
-halogen: the admin panel's multi-factor authentication provider ID "app" isn't one of its own in kebab case, such as sms: app and email are the built-in providers'
+halogen: the admin panel's multi-factor authentication provider ID "app" isn't one of its own in kebab case, such as sms: app, email and passkey are the built-in providers'
 ```
 
 ### Social login without a login page
