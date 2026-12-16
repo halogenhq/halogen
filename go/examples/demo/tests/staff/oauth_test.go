@@ -421,6 +421,45 @@ func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *
 	app.AssertDatabaseCount("halogen_oauth_clients", 10)
 }
 
+func TestTheServerAndItsMetadataHoldAnAddressToTheirLimits(t *testing.T) {
+	app := tests.New(t).Freeze()
+	limits := []struct {
+		perMinute int
+		call      func(browser *laraveltest.Client) *webtest.Response
+		answers   int
+	}{
+		{60, func(browser *laraveltest.Client) *webtest.Response {
+			return browser.Get("/.well-known/oauth-protected-resource/admin/mcp")
+		}, http.StatusOK},
+		{60, func(browser *laraveltest.Client) *webtest.Response {
+			return browser.Get("/.well-known/oauth-authorization-server/admin")
+		}, http.StatusOK},
+		{60, func(browser *laraveltest.Client) *webtest.Response {
+			return browser.Post("/admin/oauth/revoke", url.Values{"client_id": {"unknown"}, "token": {"guess"}})
+		}, http.StatusUnauthorized},
+		{600, func(browser *laraveltest.Client) *webtest.Response {
+			return browser.PostJSON("/admin/mcp", map[string]any{})
+		}, http.StatusUnauthorized},
+	}
+	for i, limit := range limits {
+		address := fmt.Sprintf("10.0.5.%d", i)
+		for range limit.perMinute {
+			limit.call(app.NewBrowser().WithIP(address)).AssertStatus(limit.answers)
+		}
+		limit.call(app.NewBrowser().WithIP(address)).AssertStatus(http.StatusTooManyRequests)
+		limit.call(app.NewBrowser().WithIP(fmt.Sprintf("10.0.6.%d", i))).AssertStatus(limit.answers)
+	}
+}
+
+func TestTheAuthorizationServerReadsNoBodyOver64KiB(t *testing.T) {
+	app := tests.New(t)
+	padding := strings.Repeat("a", 64<<10)
+	app.NewBrowser().Post(tokenURL, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {padding}}).AssertStatus(http.StatusRequestEntityTooLarge)
+	app.NewBrowser().Post("/admin/oauth/revoke", url.Values{"client_id": {"unknown"}, "token": {padding}}).AssertStatus(http.StatusRequestEntityTooLarge)
+	app.NewBrowser().PostJSON("/admin/oauth/register", map[string]any{"redirect_uris": []string{callback}, "client_name": padding}).AssertStatus(http.StatusRequestEntityTooLarge)
+	app.AssertDatabaseEmpty("halogen_oauth_clients")
+}
+
 func TestATokenIssuedForAnotherResourceIsRefused(t *testing.T) {
 	client := tests.New(t)
 	tokens := connects(t, client, models.RoleAdmin).tokens("read")
