@@ -1,7 +1,6 @@
 import { orderedColumns, readLayout, userStorageKey, writeJson, type Resource } from '@halogenhq/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIONS, EXPAND, rowLinkColumns, SELECT } from '@/components/table/data-table-cells';
-import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
 type Options = {
@@ -14,8 +13,8 @@ type Options = {
 };
 
 // The viewer's layout of a list's table, which the browser keeps per user, panel and resource (D22), over the table's
-// own, with its density; the columns it shows, which one holds each row's link and which stay in view as the others
-// scroll sideways; and the table's elements that the scrolling measures.
+// own, with its density; and the columns it shows, which one holds each row's link and which stay in view as the others
+// scroll sideways.
 export function useTableLayout({ resource, base, namespace, narrow, expands }: Options) {
     const panel = usePanel();
     const auth = useAuth();
@@ -63,20 +62,6 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
     }, [actionsPosition, layout.pinned, title, expands]);
 
     const tableElement = useRef<HTMLTableElement>(null);
-    const frame = useRef<HTMLDivElement>(null);
-    const head = useRef<HTMLTableSectionElement>(null);
-    // The box that the table scrolls sideways in, in state so that a table mounted anew is measured anew.
-    const [scrollBox, setScrollBox] = useState<HTMLDivElement | null>(null);
-    const tableRef = useCallback((table: HTMLTableElement | null) => {
-        tableElement.current = table;
-        // The registry's table scrolls in the container it wraps itself in.
-        setScrollBox(table?.parentElement instanceof HTMLDivElement ? table.parentElement : null);
-    }, []);
-    // The table mounts anew as the list leaves its cards or a lazy part above it loads, and its scroller with it, which
-    // these then measure again.
-    useStickyHeader(scrollBox, head);
-    useScrollEdges(frame, scrollBox);
-    usePinnedOffsets(scrollBox, JSON.stringify(columnPinning));
 
     // A pinned column keeps the width it renders at.
     const widthOf = (id: string) =>
@@ -91,9 +76,6 @@ export function useTableLayout({ resource, base, namespace, narrow, expands }: O
         title,
         columnPinning,
         tableElement,
-        tableRef,
-        frame,
-        head,
         widthOf,
     };
 }

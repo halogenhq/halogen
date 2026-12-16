@@ -1,13 +1,13 @@
 import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { PanelLink } from '@/components/panel-link';
 import { NavBadge } from '@/components/shell/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
-import { useScrollEdges } from '@/hooks/use-table-scrolling';
+import { watchScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -27,7 +27,7 @@ export function SubNavigation({ items, children }: Props) {
     const narrow = useIsBelow('lg');
     const edges = useRef<HTMLDivElement>(null);
     const [row, setRow] = useState<HTMLDivElement | null>(null);
-    useScrollEdges(edges, row);
+    useEffect(() => watchScrollEdges(edges.current, row), [row]);
     if (!items?.length) return children;
     const column = position !== 'top' && !narrow;
     const active = items.find((item) => item.isActive)?.url ?? null;
@@ -82,7 +82,7 @@ export function SubNavigation({ items, children }: Props) {
     );
 }
 
-// The fade over each edge of the row where items scroll out of view, as `useScrollEdges` marks it.
+// The fade over each edge of the row where items scroll out of view, as `watchScrollEdges` marks it.
 const FADE = {
     start: 'before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:z-raised before:w-6 before:bg-linear-to-r before:from-background before:opacity-0 before:transition-opacity before:duration-(--duration-fast) rtl:before:bg-linear-to-l data-[scrolled-start]:before:opacity-100',
     end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:z-raised after:w-6 after:bg-linear-to-l after:from-background after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r data-[scrolled-end]:after:opacity-100',

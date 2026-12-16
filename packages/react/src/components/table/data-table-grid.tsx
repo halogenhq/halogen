@@ -25,6 +25,7 @@ import {
     use,
     useId,
     useMemo,
+    useRef,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -53,6 +54,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isSelected } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
+import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
@@ -111,10 +113,7 @@ type Props = {
     // The headers number each level of a sort by more than one, whose first shows with its sort button.
     multiSort: boolean;
     loading: boolean;
-    // Carries the density and the shadows of the columns that scroll.
-    frame: RefObject<HTMLDivElement | null>;
-    head: RefObject<HTMLTableSectionElement | null>;
-    tableRef: (table: HTMLTableElement | null) => void;
+    tableRef: RefObject<HTMLTableElement | null>;
     stateOf: RowStateOf;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
@@ -139,8 +138,6 @@ export function DataTableGrid({
     runs,
     multiSort,
     loading,
-    frame,
-    head,
     tableRef,
     stateOf,
     rowIndexes,
@@ -152,9 +149,15 @@ export function DataTableGrid({
 }: Props) {
     const t = useTranslator();
     const rows = use(RowsContext)!;
+    // Carries the density and the shadows of the columns that scroll.
+    const frame = useRef<HTMLDivElement>(null);
+    const head = useRef<HTMLTableSectionElement>(null);
     const instructions = useId();
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
+    useStickyHeader(tableRef, head);
+    useScrollEdges(frame, tableRef);
+    usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
     const { columnPinning } = table.state;
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
@@ -574,11 +577,13 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
     );
 }
 
-// Past the pinned columns before it, which `usePinnedOffsets` measures.
+// Past the pinned columns before it, by TanStack's sizes of them until `usePinnedOffsets` finds another width. The
+// selection's is exact, so a list that pins its title after it alone lays out once.
 function pinnedInset(column: TableColumn): CSSProperties {
     const side = column.getIsPinned();
     if (!side) return {};
-    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, 0px)`;
+    const size = side === 'start' ? column.getStart('start') : column.getAfter('end');
+    const offset = `var(--pin-${side}-${column.getPinnedIndex()}, ${size}px)`;
     return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
 }
 

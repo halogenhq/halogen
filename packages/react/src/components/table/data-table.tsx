@@ -367,9 +367,7 @@ function ListTable({
                 sorting.length > 1 && shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
             }
             loading={loading}
-            frame={elements.frame}
-            head={elements.head}
-            tableRef={elements.tableRef}
+            tableRef={elements.tableElement}
             stateOf={stateOf}
             rowIndexes={rowIndexes}
             groupProps={groupProps}
