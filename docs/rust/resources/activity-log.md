@@ -33,15 +33,15 @@ Panels at different paths may share the table, and each reads the entries of its
 
 ## Understand recorded events
 
-A create and a delete each write an entry, and an update one only when its data changes. An action records its ID, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
+A create and a delete each write an entry, and an update writes one only when its data changes. An action records its ID, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
 
 Inside a [write transaction](../concepts/writes.md), the entry rolls back with the record. Otherwise Halogen records it when it dispatches the event after the write.
 
-The log also keeps logins, logouts, password resets, refused authorizations, export downloads and import starts that have an actor. A failed login has none and goes to the security log alone.
+The log also keeps the logins, logouts, password resets, refused authorizations, export downloads and import starts that have an actor. A failed login has none and goes to the security log alone.
 
-The [origin](../reference/events.md#write-events) tells readers how the actor made the change: an [MCP](../integrations/mcp-server.md) entry reads “Olivia Martin via Claude”, and [API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) entries say “via the API” and “via the assistant”. Client tokens stay private.
+The [origin](../reference/events.md#write-events) tells readers how the actor made the change: an [MCP](../integrations/mcp-server.md) entry reads “Olivia Martin via Claude”, and [API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) entries read “via the API” and “via the assistant”. Client tokens stay private.
 
-`without_activity_log` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
+`#[halogen::resource(.., without_activity_log)]` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
 
 ## Authorize record history
 
@@ -61,7 +61,7 @@ Activity follows the other items of the unlabelled group, and `NavigationItem::a
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/4]{meta='title="src/admin/mod.rs"'}
 
-The explicit item replaces the default one, and keeps its label, icon and access check unless you change them. The panel registers the page and has one Activity item.
+The explicit item replaces the default one, and keeps its label, icon and access check unless you change them. The panel registers the page and checks that it has one Activity item:
 
 ```text
 the navigation item `NavigationItem::activity()` leads to the Activity page, which the panel doesn't have: open it with `activity_log_page`
@@ -74,7 +74,7 @@ Add **My changes** with a URL built for the signed-in user, and reuse the page's
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/6]{meta='title="src/admin/mod.rs"'}
 
-Each `actor` adds a user to the filter. `url` builds an absolute URL in the request's tenant, and `url_in::<W>()` one in panel `W`; both need an Activity page. A filter grants nothing, and a refused visit is a `403`.
+Each `actor` of an `ActivityUrl` adds a user to the filter. `url` builds an absolute URL in the request's tenant, and `url_in::<W>()` one in panel `W`, and both need an Activity page. A filter grants nothing, and a refused visit answers `403`.
 
 On a member's record, pass the member to `actor` in a [URL action](../actions/url-actions.md).
 
@@ -84,7 +84,7 @@ The queued `RequestProductIndex` job imports `halogen::store::ActivityLogStore` 
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/activity_log.rs#resources/activity-log/7]{meta='title="src/jobs/request_product_index.rs"'}
 
-A job that a request dispatches carries its actor, panel and origin. This store has no tenant; tenant work gives the tenant's key too. Once a record is deleted, its history relies on that stored key, since Halogen has no record left to check against its scope and policy.
+A job that a request dispatches carries its actor, panel and origin. This store has no tenant, and tenant work gives the tenant's key too. Once a record is deleted, its history relies on that stored key, since Halogen has no record left to check against its scope and policy.
 
 ## Prune and verify history
 

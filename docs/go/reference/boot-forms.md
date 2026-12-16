@@ -22,7 +22,7 @@ Go has no macro that reads the table's columns. The resource's `Table` function 
 halogen: the admin panel's products resource: its table: the table's column 1: a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
 ```
 
-Take each column's pointer from the function's argument, as `table.NewTextColumn(&p.SKU)`. The Edit page reads the record by the fields of the `Form` function's probe the same way. A field whose JSON name differs from its column is refused too, since the form and the table use the column's name:
+Take each column's pointer from the function's argument, as `table.NewTextColumn(&p.SKU)`. The Edit page reads the record by the fields of the `Form` function's probe the same way. A field whose JSON name differs from its column fails too, since the form and the table use the column's name:
 
 ```text
 halogen: the admin panel's products resource: its table: the table's column 1: Product's sku column is "SKU" in JSON: tag it json:"sku", the name its form and table use
@@ -30,7 +30,7 @@ halogen: the admin panel's products resource: its table: the table's column 1: P
 
 ### A unique rule cannot read the column type
 
-Go's `Unique()` queries the column through its field's own type, so any column of the model takes it. What the panel refuses is a uniqueness that no query of the model can check. A field of a repeater's items lives inside a JSON column:
+Go's `Unique()` queries the column through its field's own type, so any column of the model takes it. The panel refuses a uniqueness that no query of the model can check. A field of a repeater's items lives inside a JSON column:
 
 ```text
 halogen: the admin panel's customers resource: its form: the form's component 1: the label field of the addresses repeater's items can't be unique, which only a model's column can be
@@ -46,7 +46,7 @@ Check the value with `Distinct()` across a repeater's items, with `UniqueIn` [on
 
 ### Live fields outside a form that sends its state
 
-A field's `AfterStateUpdated` runs on the server when the form sends its values, as [React to input on the server](../forms/live-fields.md) shows. The forms of a resource and of a relation manager do, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
+A field's `AfterStateUpdated` runs on the server when the form sends its values, as [React to input on the server](../forms/live-fields.md) shows. The forms of a resource and of a relation manager send them, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
 
 ```text
 halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
@@ -70,13 +70,13 @@ Place [the form action](../forms/form-actions.md) once, for example in the shipp
 
 ### A create could leave out a required column
 
-A column whose field isn't a pointer, has no `db:",default"` tag and isn't the key or a timestamp is one the model requires. When its field can be left out of a create, the panel refuses the form:
+The model requires a column whose field isn't a pointer, has no `db:",default"` tag, and isn't the key or a timestamp. When a create can leave its field out, the panel refuses the form:
 
 ```text
 halogen: the admin panel's orders resource: its form: a create could leave out customer_id, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:",default"
 ```
 
-Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. A resource without a create page or over a record store isn't checked.
+Let the create reach the value. Shop's order form makes `form.NewSelect(&o.CustomerID)` `Required()`. A field with a `VisibleWhen`, `HiddenWhen`, `DisabledWhen`, `VisibleFor` or `EditableFor` counts as one that a create can leave out, so give it a `Default` or fill it with a `Hidden` field instead. A resource without a create page or over a record store skips this check.
 
 ### A field the resource can't save
 
@@ -94,7 +94,7 @@ Take the pointer from the function's `p *models.Product`, as `form.NewTextInput(
 halogen: the admin panel's products resource: its form: the form's component 1: the pattern "[A-Z" doesn't compile: error parsing regexp: missing closing ]: `[A-Z`
 ```
 
-Correct the pattern: `Regex("^[A-Z]+$")` closes the character class. Go's `regexp` package compiles it at boot, and the browser checks the whole value against it, so anchor it for both to agree.
+Close the character class, as `Regex("^[A-Z]+$")` does. Go's `regexp` package compiles the pattern at boot, and the browser checks the whole value against it, so anchor it for both to agree.
 
 ### Expressions that read one another
 
@@ -118,7 +118,7 @@ Keep a field of the column that `StoreFileNamesIn` names. Shop's product form pu
 halogen: the admin panel's products resource: its RulesFunc checks the sku column, which no field of its form writes: add a field of the column to the form, or remove the rules
 ```
 
-Add the field that the resource's `RulesFunc` checks, or remove the rule.
+Add the field that the resource's `RulesFunc` checks, or remove the rule. [Authorize a resource](../resources/authorization.md#add-user-dependent-validation) shows a `RulesFunc` that depends on the user.
 
 ### A field using the version name [#a-field-named-version]
 

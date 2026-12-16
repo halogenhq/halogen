@@ -42,7 +42,7 @@ When it saves or applies a view, Halogen drops the names that the table lacks. A
 
 Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, then the shared ones, each group in alphabetical order.
 
-Each list takes one default. A visit without a query applies it before the query the browser remembers, and while you move through the list, your own choices, such as a cleared search, stay. In a list without a default, the panel's links to it carry the remembered query.
+Each list takes one default. A visit without a query applies it before the query that the browser remembers, and your own choices while you move through the list, such as a cleared search, stay. In a list without a default, the panel's links to it carry the remembered query.
 
 ## Share views with the team
 
@@ -50,7 +50,7 @@ On `OrderPolicy`, `view_any` admits the team, and the optional `share_views`, wh
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
-Colleagues apply a shared view or save their own copy of it, and only its owner changes it: a change to another user's view is a `404`. On a panel with tenants, a view is shared within its tenant, and follows the tenant's key when its slug changes.
+Colleagues apply a shared view or save their own copy of it, and only its owner changes it: a change to another user's view answers `404`. On a panel with tenants, a view is shared within its tenant, and follows the tenant's key when its slug changes.
 
 ## Leave a list without views
 

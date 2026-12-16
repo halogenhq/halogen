@@ -20,7 +20,7 @@ Run the panel's commands through the application's console: `laravel <command>`,
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
-| Export the HTTP API description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description) |
+| Export the HTTP API's description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description), with `--panel` and `--output` |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 
 ## The flags every generator shares
@@ -29,9 +29,9 @@ A generator writes into the package of the panel that `--dir` names, `admin` by 
 
 | Flag | Short | Does |
 |---|---|---|
-| `--dir <STRING>` | | The panel's package directory, and the ID of the panel whose renderer a component is written for, `admin` by default |
-| `--model <STRING>` | | The model's type in the `models` package, such as `Order`, for a command that doesn't take it as its argument |
-| `--generate` | | Fills the generated code in from the model and its table in the database |
+| `--dir <STRING>` | None | The panel's package directory, and the ID of the panel whose renderer a component is written for, `admin` by default |
+| `--model <STRING>` | None | The model's type in the `models` package, such as `Order`, for a command that doesn't take it as its argument |
+| `--generate` | None | Fills the generated code in from the model and its table in the database |
 | `--force` | `-F` | Replaces the file that the command writes, for the commands that offer it |
 
 ## Installation [#halogeninstall]
@@ -72,7 +72,7 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 |---|---|
 | `--name <STRING>` | The user's name |
 | `--email <STRING>` | The email address that the user logs in with |
-| `--password <STRING>` | The user's password; without it, the command asks for it and hides what you type |
+| `--password <STRING>` | The user's password. Without it, the command asks for it and hides what you type. |
 | `--verified` | Marks the user's email address as verified |
 
 ## Resource generation [#makehalogen-resource]
@@ -90,15 +90,15 @@ laravel make:halogen-resource Product --generate
 | `[MODEL]` | The model's type, such as `Product` |
 | `--all` | Writes a resource for each model of the `models` package that has none yet |
 | `--generate` | Fills the form and the table in from the model and its table |
-| `--record-title-attribute <STRING>` | The column that labels the records, rather than a `name` or `title` column |
+| `--record-title-attribute <STRING>` | The column that labels the records, in place of a `name` or `title` column |
 | `--simple` | A simple resource, whose list creates and edits in modals |
-| `--view` | Authorizes the View page with a `View` ability of its own, rather than with `Update` |
+| `--view` | Authorizes the View page with a `View` ability of its own, in place of `Update` |
 
 ## Relation manager generation [#makehalogen-relation-manager]
 
 `make:halogen-relation-manager`
 
-The command writes a relation manager from the owner model and the relation's field. The manager shows under the owner resource's edit page.
+The command writes a [relation manager](../resources/relation-managers.md) from the owner model and the relation's field. The manager shows under the owner resource's edit page.
 
 ```shell
 laravel make:halogen-relation-manager Customer Orders
@@ -141,13 +141,13 @@ laravel make:halogen-page StoreSettings --form
 
 | Flag | Writes |
 |---|---|
-| `--form` | A schema page whose form its mount fills and its submit saves |
+| `--form` | A [schema page](../pages/schema-pages.md) whose form its mount fills and its submit saves |
 | `--read-only` | A read-only schema page, whose entries show what its mount reads |
 | `--custom` | A [custom page](../pages/custom-pages.md), which a component of the asset module renders with typed props |
 | `--element` | With `--custom`, the page's component as a custom element, which every renderer hosts |
 | `--profile` | The logged-in user's [profile](../users-and-access/profile.md), which leads the user menu |
 | `--registration` | The panel's [sign-up page](../users-and-access/registration.md) |
-| `--tenant-registration` | The page that [registers a new tenant](../tenancy/tenant-pages.md) |
+| `--tenant-registration` | The page that [registers a tenant](../tenancy/tenant-pages.md) |
 | `--tenant-profile` | The current tenant's profile |
 | `--model <STRING>` | With `--tenant-registration` or `--tenant-profile`, the tenant's model |
 
@@ -207,7 +207,7 @@ laravel make:halogen-component StockGauge --column
 
 | Flag | Writes |
 |---|---|
-| none | A form field |
+| None | A form field |
 | `--column` | A table column |
 | `--entry` | An entry of an infolist |
 | `--element` | The component as a custom element, which imports no framework |
@@ -314,7 +314,7 @@ Only a build with the `halogen_dev_mcp` tag has the command. The server lists no
 
 `halogen:prune`
 
-The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup now. An error stops the command, which names the panel and exits with `1`. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
+The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup on demand. An error stops the command, which names the panel and exits with `1`. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune
@@ -326,9 +326,10 @@ laravel halogen:prune
 |---|---|
 | Temporary uploads | Unclaimed within their day |
 | Export and import files, and the imports' row records | Older than `ExportsRetention`, one week by default |
-| Activity entries | Older than `ActivityLogRetention`; kept when it is unset |
+| Activity entries | Older than `ActivityLogRetention`. Kept when it is unset. |
 | Record discussions | Their record was deleted |
 | Collaborative drafts | Idle beyond `CollaborationDraftRetention`, 30 days by default |
+| Access tokens and OAuth codes | More than a day after expiry or revocation |
 
 ## Server rendering [#halogenssr]
 
