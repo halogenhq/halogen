@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
@@ -20,8 +21,14 @@ func hasSecondFactor(u *models.User) bool {
 	return u.AppAuthenticationSecret != nil || u.HasEmailAuthentication || (u.Passkeys != nil && len(u.Passkeys.V) > 0)
 }
 
-func staffForm(beats *models.User, profile ...form.Component) *form.Form {
-	security := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
+func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.Form {
+	// A new password is saved on its own, without the profile changes that are still being made.
+	password := form.NewSection("Password").Description("Leave it blank to keep the current one.").
+		FooterActions(action.NewSaveSectionAction()).Schema(
+		form.NewTextInput(&u.Password).Password().Revealable().MinLength(8).Rules(hash.Password).Confirmed(),
+		form.NewTextInput(&in.PasswordConfirmation).Label("Confirm password").Password(),
+	)
+	secondFactor := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(u *models.User) any { return hasSecondFactor(u) }).
 			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")),
@@ -32,9 +39,9 @@ func staffForm(beats *models.User, profile ...form.Component) *form.Form {
 	return form.New(form.NewTabs().
 		Vertical().
 		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
-		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(security)).
-		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&beats.Categories).Schema(
-			form.NewBelongsToManyCheckboxList(&beats.Categories, "name").
+		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, secondFactor)).
+		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
+			form.NewBelongsToManyCheckboxList(&u.Categories, "name").
 				Label("Beats").
 				HelperText("The sections they cover.").
 				Searchable().

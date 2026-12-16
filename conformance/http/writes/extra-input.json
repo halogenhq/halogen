@@ -1,0 +1,83 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A form asks for what no column of the record stores: whether to mail a new subscriber the link that confirms their address. The create validates it with the other fields and hands it to the hook, whose toast shows beside the create's, and left out it takes the field's default. The pages of the record send no value for it.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/create" },
+            "response": { "status": 200, "component": "Halogen/Resources/Create", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers",
+                "inertia": true,
+                "from": "/admin/forge/subscribers/create",
+                "json": { "email": "an@example.com", "first_name": "An", "send_confirmation": "perhaps" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers/create" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/create", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": { "$etc": true },
+                "errors": { "send_confirmation": "$any" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers",
+                "inertia": true,
+                "from": "/admin/forge/subscribers/create",
+                "json": { "email": "an@example.com", "first_name": "An", "send_confirmation": false }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Subscriber created", "$etc": true }] }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers",
+                "inertia": true,
+                "from": "/admin/forge/subscribers/create",
+                "json": { "email": "binh@example.com", "first_name": "Binh" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": {
+                    "toasts": {
+                        "$contains": [
+                            { "status": "info", "title": "Confirmation email sent", "$etc": true },
+                            { "status": "success", "title": "Subscriber created", "$etc": true }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/1/edit", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 1, "send_confirmation": "$absent", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -118,10 +118,6 @@ func (InviteStaff) Authorize(_ context.Context, user *models.User) error {
 
 // Handle checks the whole group before creating any account in the panel transaction.
 func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations) (*action.Result, error) {
-	title, ok := tenancy.Key[int64](ctx)
-	if !ok {
-		return nil, web.Errorf(404, "No publication")
-	}
 	var invalid validation.Errors
 	seen := map[string]bool{}
 	for i, person := range input.Staff.V {
@@ -140,18 +136,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 		return nil, &web.InputError{Fields: invalid}
 	}
 	for _, person := range input.Staff.V {
-		password, err := hash.Make(ctx, rand.Text())
-		if err != nil {
-			return nil, err
-		}
-		user := &models.User{Name: person.Name, Email: person.Email, Password: password, Role: person.Role}
-		if err := model.Create(ctx, user); err != nil {
-			return nil, err
-		}
-		if err := model.AttachTo(ctx, user, "publications", title); err != nil {
-			return nil, err
-		}
-		if err := mail.To(user).Queue(ctx, Invitation{person.Name, person.Role.Label(), urls.To(ctx, "/admin/forgot-password")}); err != nil {
+		if _, err := invite(ctx, &models.User{Name: person.Name, Email: person.Email, Role: person.Role}); err != nil {
 			return nil, err
 		}
 	}
@@ -159,6 +144,27 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 		return action.Success("1 colleague invited."), nil
 	}
 	return action.Success(fmt.Sprintf("%d colleagues invited.", len(input.Staff.V))), nil
+}
+
+// Nobody knows the password of the new account: the invitee sets their own through the reset link.
+func invite(ctx context.Context, colleague *models.User) (*models.User, error) {
+	title, ok := tenancy.Key[int64](ctx)
+	if !ok {
+		return nil, web.Errorf(404, "No publication")
+	}
+	password, err := hash.Make(ctx, rand.Text())
+	if err != nil {
+		return nil, err
+	}
+	colleague.Password = password
+	if err := model.Create(ctx, colleague); err != nil {
+		return nil, err
+	}
+	if err := model.AttachTo(ctx, colleague, "publications", title); err != nil {
+		return nil, err
+	}
+
+	return colleague, mail.To(colleague).Queue(ctx, Invitation{colleague.Name, colleague.Role.Label(), urls.To(ctx, "/admin/forgot-password")})
 }
 
 // Invitation directs a colleague to choose a password through the panel's reset page.
