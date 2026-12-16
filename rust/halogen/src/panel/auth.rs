@@ -177,8 +177,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// login page. The sign-up logs the new user in; with
     /// [`email_verification`](Self::email_verification), it sends them a link and keeps them on the
     /// prompt, so they open the panel only once their address is verified. Two sign-ups a minute from
-    /// one address, and two for one login, are allowed, and each dispatches
-    /// [`Registered`](crate::events::Registered).
+    /// one address, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
+    /// and [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
         self.auth.registration = Some(routes::registration::<P, I>);

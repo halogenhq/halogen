@@ -58,6 +58,18 @@
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
+//!
+//! Beside them, the panel dispatches Laravel's own events, `laravel::auth::events`, once for each
+//! login, sign-up and reset, so that a listener of the application's hears the panel's as it hears the
+//! website's:
+//!
+//! - A login attempt dispatches `AttemptingLogin`, then `LoggedIn` or `LoginFailed`, and one over the
+//!   throttle dispatches `LoginThrottled` alone. A login through a provider carries the provider's ID
+//!   for the user, such as `github:1234`. `LoginFailed` names its user only when the panel's access rule
+//!   denied one, since Laravel doesn't tell a package whose password was wrong.
+//! - A sign-up dispatches `Registered`, then `LoggedIn`.
+//! - Starting and stopping an impersonation dispatch `LoggedIn`, as any use of Laravel's guard does.
+//!   The hidden context holds [`ACTOR`] then, and at no other login of the panel's.
 
 use laravel::context::Context;
 use laravel::event::Event;
@@ -760,9 +772,13 @@ impl SecurityEvent for AiGrantRefused {
     }
 }
 
-// A listener that fails is reported, so that the request goes on.
 pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
+    dispatch_reported(event).await;
+}
+
+// A listener that fails is reported, so that the request goes on.
+pub(crate) async fn dispatch_reported<E: Send + Sync + 'static>(event: E) {
     if let Err(error) = dispatch(event).await {
         laravel::report(error);
     }

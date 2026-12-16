@@ -96,6 +96,7 @@ func (a *Accounts[U]) register(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Fail(errors.New("halogen: registration returned no user"))
 	}
+	dispatchUnlogged(r, auth.Registered[U]{User: *user})
 	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}

@@ -162,13 +162,14 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-					dispatch(r, Lockout{Panel: p.path, Login: *login, IP: r.IP()})
+					p.lockedOut(r, *login, tooMany.RetryAfter)
 					lockedOut = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
 					return nil
 				}
 				return err
 			}
 		}
+		dispatch(r, auth.AttemptingLogin{Login: *login, Remember: *remember})
 		// The page's own check runs before the password, and its refusal
 		// counts as a failed attempt.
 		if err := authenticate(r); err != nil {
@@ -177,7 +178,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 					return err
 				}
 			}
-			dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
+			p.loginFailed(r, *login, nil)
 			refused = web.Fail(err)
 			return nil
 		}
@@ -199,7 +200,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		dispatch(r, LoginFailed{Panel: p.path, Login: *login, IP: r.IP()})
+		p.loginFailed(r, *login, found)
 		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
 
 		return nil
@@ -218,6 +219,18 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return p.afterPassword(r, user, *remember)
+}
+
+// Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.
+func (p *Panel[U]) lockedOut(r *web.Request, login string, retryAfter time.Duration) {
+	dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()})
+	dispatch(r, auth.LoginThrottled{Login: login, IP: r.IP(), RetryAfter: retryAfter})
+}
+
+// The user is known only when the panel denied them, since Laravel tells no package whose password was wrong.
+func (p *Panel[U]) loginFailed(r *web.Request, login string, user *U) {
+	dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()})
+	dispatch(r, auth.LoginFailed[U]{User: user, Login: login})
 }
 
 func (p *Panel[U]) throttled(ctx context.Context, wait time.Duration) string {

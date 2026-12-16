@@ -117,13 +117,15 @@ func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProv
 	limits := []bucket{{"halogen.login:" + account + "|" + r.IP(), rate.PerMinute(5)}, {"halogen.login.ip:" + r.IP(), a.services.LoginLimit}}
 	for _, b := range limits {
 		if _, err := rate.Check(r, b.key, b.limit); err != nil {
-			if _, locked := errors.AsType[*rate.TooManyAttemptsError](err); !locked {
+			tooMany, locked := errors.AsType[*rate.TooManyAttemptsError](err)
+			if !locked {
 				return web.Fail(err)
 			}
-			a.services.Lockout(r, account)
+			a.services.LockedOut(r, account, tooMany.RetryAfter)
 			return refuse("throttled")
 		}
 	}
+	dispatchUnlogged(r, auth.AttemptingLogin{Login: account})
 	user, err := a.FindForSocialLogin(r, profile)
 	if err != nil {
 		return web.Fail(err)
@@ -145,7 +147,7 @@ func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProv
 			return web.Fail(err)
 		}
 	}
-	a.services.LoginFailed(r, account)
+	a.services.LoginFailed(r, account, user)
 
 	return refuse("failed")
 }

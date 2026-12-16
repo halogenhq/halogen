@@ -15,6 +15,14 @@ import (
 // with the panel, the user's key or the login typed, and the address, but
 // never a password or a record's values. halogentest's AssertWriteEvent and
 // AssertSecurityEvent assert them on Laravel's event fake.
+//
+// Beside them, the panel dispatches Laravel's own events of package auth,
+// once for each login, sign-up and reset, so that a listener of the
+// application's hears the panel's as it hears the website's. A login attempt
+// dispatches auth.AttemptingLogin, then auth.LoggedIn or auth.LoginFailed,
+// and one over the throttle auth.LoginThrottled alone. A sign-up dispatches
+// auth.Registered, then auth.LoggedIn. An impersonation dispatches none of
+// them, since nobody logged in.
 
 var masked = jsontext.Value(`"[redacted]"`)
 

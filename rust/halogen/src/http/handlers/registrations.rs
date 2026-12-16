@@ -1,3 +1,4 @@
+use laravel::auth::events as laravel_events;
 use laravel::auth::{Auth, Authenticatable};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
@@ -7,7 +8,7 @@ use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Value};
 
 use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, login_key, validate};
-use crate::events::{Registered, dispatch_security};
+use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
@@ -85,6 +86,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
         data,
     };
     let user = P::register(account, &request).await?;
+    dispatch_reported(laravel_events::Registered { user: user.clone() }).await;
     auth.login(&user).await?;
     dispatch_security(Registered {
         panel: panel.path.to_string(),
