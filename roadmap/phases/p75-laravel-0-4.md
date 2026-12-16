@@ -24,7 +24,7 @@
 |---|---|---|---|---|
 | T75.1 | **CI that tells when Laravel moves.** The framework legs' four faults, a daily `laravel-next.yml` on both `0.x` branches that fails visibly, also once their version leaves Halogen's requirement, and a new application's first install on Go | M | L0 | done |
 | T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | done |
-| T75.3 | **Rust on 0.4.** See the notes | M | L1 | in progress |
+| T75.3 | **Rust on 0.4.** See the notes | M | L1 | done |
 | T75.4 | **Go on 0.4.** See the notes | M | L1 | done |
 | T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | done |
 | T75.6 | **Accounts.** Resets by email in both editions, a login key that ignores accents, a confirmation that counts before it verifies, Laravel's own events beside Halogen's, remembered logins in the trail, the panel's own social callback, the host's remember lifetime. See the notes | M | L2 | done |
@@ -46,6 +46,7 @@
 - The panel's Precognition middleware takes the header out after it has read it, and answers `Vary: Precognition`.
 - `one_of` and `not_one_of` take `IntoRuleChoice`. `TestRequest::precognitive` and `assert_successful_precognition` replace ours.
 - The upgrade guide holds the migration of stored ULIDs, compiled and tested on a database seeded with uppercase ones.
+- A panel's request overflowed a debug build's 2 MiB stack: `request.user()` is a larger future on 0.4, and Halogen had added middlewares of its own. `boxed` holds the large futures by pointer, and `enqueue` gives a job that `sync` runs inline a task of its own.
 - **Done when:** each kind of Precognition route answers 204 or 422 in a test, and a running import keeps its receipts through a prune on PostgreSQL and SQLite.
 
 **T75.4, Go on 0.4.**

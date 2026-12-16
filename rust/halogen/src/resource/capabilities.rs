@@ -401,6 +401,17 @@ pub trait ResourceSchema<U>: Send + Sync {
         Box::pin(async { Ok(PageHeader::default()) })
     }
 
+    /// Whether an action in the header of the list or the create page, `page`, or in the list's
+    /// toolbar reads a badge for the user (see
+    /// [`ActionDefinition::count_badge_with`](crate::action::ActionDefinition::count_badge_with)).
+    /// Only then does a reload of the page's counts ask for
+    /// [`page_header_for`](Self::page_header_for). False by default, as a relation manager has no
+    /// header.
+    fn has_count_badges(&self, page: RecordLessPage) -> bool {
+        let _ = page;
+        false
+    }
+
     /// The actions in the header of each of the resource's pages as declared, the same for every
     /// user, whose key bindings the boot checks. None by default, as a relation manager has none.
     fn page_headers(&self) -> PageHeaders {
