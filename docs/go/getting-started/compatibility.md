@@ -28,7 +28,7 @@ One `go get halogenhq.dev/halogen` brings the panel, its builders, its console c
 
 Each Halogen minor runs on the Laravel for Go minor of the same number: Halogen 0.4 on Laravel for Go 0.4. The module's `go.mod` requires that minor's first release, and Go's minimum version selection keeps your application's own requirement when it's higher, so a 0.4 patch release works. Go sets no upper bound, so an application that requires Laravel for Go 0.5 builds Halogen 0.4 against it, which may not compile: take the Halogen minor of the same number instead. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
 
-An application that requires a commit of Laravel for Go's `0.x` branch by its pseudo-version, as Laravel Cloud's Go starter can, builds Halogen against that commit, which may already hold the next minor's changes. The repository tests the module against Laravel for Go's minimum on each pull request, and against its latest patch release and its `0.x` branch each day, so a framework commit that breaks the build shows there first. Read Laravel for Go's own [upgrade guide](https://laravel.com/go/docs/0.x/upgrade) when its minor changes.
+An application that requires a commit of Laravel for Go's `0.x` branch by its pseudo-version, as Laravel Cloud's Go starter can, builds Halogen against that commit, which may already hold the next minor's changes. The repository tests the module against Laravel for Go's minimum on each pull request, and against its latest patch release and its `0.x` branch each day, so a framework commit that breaks the build shows there first. Read Laravel for Go's own [upgrade guide](https://laravel.com/go/docs/upgrading) when its minor changes.
 
 The Go module carries no release tag until the Go edition reaches the Rust edition's features. Until then, `go get` resolves a pseudo-version of the repository's `main` branch, and any commit may change public APIs. From its first tag, the module takes `go/vX.Y.Z` tags beside each `vX.Y.Z` release of the crates and npm packages, since it lives under `go/` in the repository. The [changelog](../../shared/changelog.md) identifies each release's changes, and [Upgrade to 0.4 from 0.3](../upgrade/0-4.md) gives the Go edition's steps.
 
@@ -54,7 +54,7 @@ The panel is a browser application with JavaScript enabled. Its history encrypti
 
 The repository's browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions.
 
-Development follows the framework's operating-system setup: see [Laravel for Go's installation guide](https://laravel.com/go/docs/0.x/installation) for macOS, Linux and Windows. Build the production binary for its target operating system and architecture with `GOOS` and `GOARCH`, and the database drivers it lists are compiled into it.
+Development follows the framework's operating-system setup: see [Laravel for Go's installation guide](https://laravel.com/go/docs/installation) for macOS, Linux and Windows. Build the production binary for its target operating system and architecture with `GOOS` and `GOARCH`, and the database drivers it lists are compiled into it.
 
 ## Node and optional capabilities
 
