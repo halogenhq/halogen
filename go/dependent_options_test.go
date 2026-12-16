@@ -23,8 +23,9 @@ type journey struct {
 }
 
 type stay struct {
-	Country string `json:"country"`
-	City    string `json:"city"`
+	Anywhere bool   `json:"anywhere"`
+	Country  string `json:"country"`
+	City     string `json:"city"`
 }
 
 type journeyBlock struct {
@@ -71,7 +72,11 @@ func (s *journeys) Update(ctx context.Context, key, _ string, data *form.FormDat
 }
 
 func stayFields(s *stay) []form.Component {
-	return []form.Component{form.NewTextInput(&s.Country), form.NewSelect(&s.City).OptionsFunc(citiesOf, &s.Country)}
+	return []form.Component{
+		form.NewToggle(&s.Anywhere),
+		form.NewTextInput(&s.Country),
+		form.NewSelect(&s.City).OptionsFunc(citiesOf, &s.Country).HiddenWhen(form.Field(&s.Anywhere).IsTrue()),
+	}
 }
 
 // The stored stay in Atlantis is one that the options lack.
@@ -109,6 +114,14 @@ func TestADependentSelectInAnItemTakesTheOptionsOfItsOwnItem(t *testing.T) {
 	editor.PostJSON("/admin/journeys", create(at("jp", "kyo"), at("vn", "han")))
 	if len(store.rows) != 2 {
 		t.Error("the cities of their items' countries created nothing")
+	}
+
+	// The item hides the city that it sends, so nothing checks or writes it.
+	anywhere := at("jp", "hue")
+	anywhere["anywhere"] = true
+	editor.PostJSON("/admin/journeys", create(anywhere, at("vn", "han")))
+	if len(store.rows) != 3 || store.rows[2].Stays.V[1].City != "" {
+		t.Errorf("a city that its item hides created %v", store.rows)
 	}
 
 	edit := func(stays ...any) map[string]any { return map[string]any{"stays": stays} }
