@@ -114,7 +114,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                         None if resource.authorization().can_create(&user).await? => Operation::Create,
                         None => return Err(laravel::abort(403)),
                     };
-                    let (_, access) = resource.schema().form_for(&user).await?;
+                    let access = resource.schema().form_access(&user).await?;
                     upload_rules(&fields, &access, &upload.field, operation)?
                 }
             };

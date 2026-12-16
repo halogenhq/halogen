@@ -476,30 +476,66 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	return &narrowed, withheld, nil
 }
 
-// Withhold limits the localized schema to the columns, filters and groups the user may see.
-func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table {
-	if len(withheld) == 0 {
+// Withheld is what a table's schema leaves out for a user whom its
+// VisibleFor withholds columns from, as data: the columns, and of what the
+// user keeps, the filters and the groups by name, the constraints of the
+// query builders by their filter's name and the default group. It is empty
+// for a user who sees every column.
+type Withheld struct {
+	Columns      []string                  `json:"columns,omitempty"`
+	Filters      []string                  `json:"filters,omitempty"`
+	Constraints  map[string]jsontext.Value `json:"constraints,omitempty"`
+	Groups       []string                  `json:"groups,omitempty"`
+	DefaultGroup *schema.DefaultSort       `json:"defaultGroup,omitzero"`
+}
+
+// Withheld returns what t's schema leaves out with columns, the columns that
+// For withheld as it returned t.
+func (t *Table) Withheld(columns []string) Withheld {
+	if len(columns) == 0 {
+		return Withheld{}
+	}
+	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
+	for _, filter := range t.Filters {
+		withheld.Filters = append(withheld.Filters, filter.Name)
+		if filter.Constraints != nil {
+			if withheld.Constraints == nil {
+				withheld.Constraints = map[string]jsontext.Value{}
+			}
+			withheld.Constraints[filter.Name] = filter.Constraints
+		}
+	}
+	for _, group := range t.Groups {
+		withheld.Groups = append(withheld.Groups, group.Name)
+	}
+
+	return withheld
+}
+
+// Table returns declared, in any locale, without what is withheld.
+func (w Withheld) Table(declared schema.Table) schema.Table {
+	if len(w.Columns) == 0 {
 		return declared
 	}
 	declared.Columns = slices.DeleteFunc(slices.Clone(declared.Columns), func(column schema.Column) bool {
-		return slices.Contains(withheld, nameOf(schema.Component{Props: column.Props}))
+		return slices.Contains(w.Columns, nameOf(schema.Component{Props: column.Props}))
 	})
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
-		return !slices.ContainsFunc(t.Filters, func(kept Filter) bool { return kept.Name == filter.Name })
+		return !slices.Contains(w.Filters, filter.Name)
 	})
 	for i, filter := range declared.Filters {
-		if t.Filters[i].Constraints != nil {
+		if kept, ok := w.Constraints[filter.Name]; ok {
 			declared.Filters[i].Props = maps.Clone(filter.Props)
-			declared.Filters[i].Props["constraints"] = keptConstraints(filter.Props["constraints"], t.Filters[i].Constraints)
+			declared.Filters[i].Props["constraints"] = keptConstraints(filter.Props["constraints"], kept)
 		}
 	}
-	shown := func(name string) bool { return !slices.Contains(withheld, name) }
+	shown := func(name string) bool { return !slices.Contains(w.Columns, name) }
 	declared.ColumnsLayout = ShownLayout(declared.ColumnsLayout, shown)
 	declared.ColumnGroups = ShownColumnGroups(declared.ColumnGroups, shown)
 	declared.Groups = slices.DeleteFunc(slices.Clone(declared.Groups), func(group schema.TableGroup) bool {
-		return !slices.ContainsFunc(t.Groups, func(kept Group) bool { return kept.Name == group.Name })
+		return !slices.Contains(w.Groups, group.Name)
 	})
-	declared.DefaultGroup = t.Schema.DefaultGroup
+	declared.DefaultGroup = w.DefaultGroup
 
 	return declared
 }

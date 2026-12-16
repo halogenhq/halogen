@@ -11,7 +11,7 @@ use crate::action::form_action::FormActionRunner;
 use crate::resource::Resource;
 use crate::schema::{FormActionResult, Operation, RecordActionState};
 use crate::tenancy::Segments;
-use crate::{Panel, PanelUser};
+use crate::{ErasedRecord, Panel, PanelUser};
 
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
@@ -32,7 +32,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let resource = &panel.resource_at(&user, &slug).await?;
     let (run, _) = input.into_parts();
     let (operation, owner) = authorize_save(&**resource, &user, run.action, run.key.as_deref()).await?;
-    let (_, access) = resource.schema().form_for(&user).await?;
+    let access = resource.schema().form_access(&user).await?;
     let fields = resource.schema().form_fields();
     let scope = match &run.key {
         Some(key) => format!("{slug}|{key}"),
@@ -48,25 +48,16 @@ pub(super) async fn states<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     operation: Operation,
-    key: Option<&str>,
+    owner: Option<&ErasedRecord<'_>>,
 ) -> laravel::Result<BTreeMap<String, RecordActionState>> {
     let actions = resource.schema().form_actions();
     if !actions.iter().any(|action| action.runs_on_server()) {
         return Ok(BTreeMap::new());
     }
-    let owner = match key {
-        Some(key) => Some(
-            resource
-                .authorization()
-                .owner(user, crate::ResourcePage::Edit(key))
-                .await?,
-        ),
-        None => None,
-    };
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     let fields = resource.schema().form_fields();
     FormActionRunner::new(actions, &fields, &access, operation)
-        .states(user, owner.as_ref())
+        .states(user, owner)
         .await
 }
 

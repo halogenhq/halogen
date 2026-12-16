@@ -11,7 +11,8 @@ use super::{
     BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
     RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
     ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
-    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, TableActions, TableQuery,
+    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SchemaAnswer, TableActions, TableAnswer,
+    TableQuery,
 };
 use crate::NotificationAction;
 use crate::action::{
@@ -232,7 +233,7 @@ pub(crate) fn add<U: Send + Sync + 'static>(
         }
         problems.extend(additions_problems(resource.as_ref(), &additions));
         *resource = Arc::new(Added {
-            route_key: resource.schema().declared().record_route_key_name,
+            route_key: resource.identity().record_route_key_name(),
             inner: Arc::clone(resource),
             actions: additions.actions,
             columns: additions.columns,
@@ -316,7 +317,7 @@ fn row_ability(ability: RecordAbility) -> Option<&'static str> {
 
 pub(crate) struct Added<U> {
     inner: Arc<dyn Resource<U>>,
-    route_key: String,
+    route_key: &'static str,
     actions: Vec<Arc<AddedAction<U>>>,
     columns: Vec<PanelColumn<U>>,
 }
@@ -333,16 +334,19 @@ impl<U: Send + Sync + 'static> Added<U> {
         self.placed(kind).find(|action| action.name() == name)
     }
 
-    async fn schemas(&self, user: Option<&U>, kind: fn(Placement) -> bool) -> laravel::Result<Vec<schema::ActionItem>> {
+    async fn schemas(&self, user: &U, kind: fn(Placement) -> bool) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut schemas = Vec::new();
         for action in self.placed(kind) {
-            let schema = match user {
-                Some(user) => action.schema_for(user).await?,
-                None => action.localized_schema(),
-            };
-            schemas.push(schema.into());
+            schemas.push(action.schema_for(user).await?.into());
         }
         Ok(schemas)
+    }
+
+    async fn actions_for(&self, user: &U) -> laravel::Result<TableActions> {
+        Ok(TableActions {
+            record_actions: self.schemas(user, is_row).await?,
+            toolbar_actions: self.schemas(user, is_bulk).await?,
+        })
     }
 
     async fn header_access(&self, user: &U, action: &AddedAction<U>) -> laravel::Result<Access> {
@@ -416,22 +420,20 @@ impl<U: Send + Sync + 'static> Added<U> {
         .await
     }
 
-    async fn with_record_header(&self, user: &U, key: &str, mut record: FormRecord) -> laravel::Result<FormRecord> {
+    async fn with_record_header(&self, user: &U, mut record: FormRecord) -> laravel::Result<FormRecord> {
+        let read = record.model.clone();
         for action in self.placed(is_record_header) {
             let Placement::RecordHeader(ability) = action.placement else {
                 continue;
             };
-            let access = self.record_access(user, key, ability, false).await?;
+            let access = self.inner.authorization().access(user, read.record(), ability);
+            let access = read.reading(Some(user), access).await?;
             if let Some(state) = action.page_state(access) {
                 record.header_actions.push(action.schema_for(user).await?.into());
                 record.action_states.insert(action.name().to_owned(), state);
             }
         }
         Ok(record)
-    }
-
-    fn adds_columns(&self, table: &mut schema::Table) {
-        table.columns.extend(self.columns.iter().map(PanelColumn::to_schema));
     }
 }
 
@@ -517,7 +519,7 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
         let inner = Arc::clone(&self.inner).nest(parent)?;
         Ok(Arc::new(Self {
             inner,
-            route_key: self.route_key.clone(),
+            route_key: self.route_key,
             actions: self.actions.clone(),
             columns: self.columns.clone(),
         }))
@@ -527,7 +529,10 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn declared(&self) -> schema::Resource {
         let mut declared = self.inner.schema().declared();
-        self.adds_columns(&mut declared.table);
+        declared
+            .table
+            .columns
+            .extend(self.columns.iter().map(PanelColumn::to_schema));
         for action in &self.actions {
             let schema = action.localized_schema().into();
             match action.placement {
@@ -539,32 +544,73 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         declared
     }
 
-    fn index_schema<'a>(
-        &'a self,
-        user: Option<&'a U>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::Resource> {
+    // What the panel adds is in each answer as the request shows it, so the revision holds none of it.
+    fn revision(&self) -> laravel::Result<Arc<str>> {
+        self.inner.schema().revision()
+    }
+
+    fn table_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, TableAnswer> {
         Box::pin(async move {
-            let mut schema = self.inner.schema().index_schema(user, related).await?;
-            self.adds_columns(&mut schema.table);
-            if user.is_some() {
-                schema.table.record_actions.extend(self.schemas(user, is_row).await?);
-                schema.table.toolbar_actions.extend(self.schemas(user, is_bulk).await?);
-            }
-            Ok(schema)
+            let mut answer = self.inner.schema().table_answer(user).await?;
+            answer
+                .added_columns
+                .extend(self.columns.iter().map(PanelColumn::to_schema));
+            Ok(answer)
         })
     }
 
-    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        self.inner.schema().form_for(user)
+    fn schema_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, SchemaAnswer> {
+        Box::pin(async move {
+            let mut answer = self.inner.schema().schema_answer(user).await?;
+            answer
+                .table
+                .added_columns
+                .extend(self.columns.iter().map(PanelColumn::to_schema));
+            if let Some(user) = user {
+                answer.added_actions = self.actions_for(user).await?;
+            }
+            Ok(answer)
+        })
     }
 
-    fn create_form_for<'a>(
+    fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table {
+        let mut table = self.inner.schema().table_schema_for(answer);
+        table.columns.extend(answer.added_columns.iter().cloned());
+        table
+    }
+
+    fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource {
+        let mut schema = self.inner.schema().schema_for(answer);
+        let table = &mut schema.table;
+        table.columns.extend(answer.table.added_columns.iter().cloned());
+        table
+            .record_actions
+            .extend(answer.added_actions.record_actions.iter().cloned());
+        table
+            .toolbar_actions
+            .extend(answer.added_actions.toolbar_actions.iter().cloned());
+        schema
+    }
+
+    fn offer_related<'a>(
         &'a self,
-        user: &'a U,
-        fill: Map<String, Value>,
-    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        self.inner.schema().create_form_for(user, fill)
+        user: Option<&'a U>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+        table: &'a mut schema::Table,
+    ) -> BoxFuture<'a, ()> {
+        self.inner.schema().offer_related(user, related, table)
+    }
+
+    fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
+        self.inner.schema().form_access(user)
+    }
+
+    fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
+        self.inner.schema().create_form_access(user, fill)
+    }
+
+    fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
+        self.inner.schema().form_schema_for(access)
     }
 
     fn create_option_form_for<'a>(
@@ -590,8 +636,9 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions> {
         Box::pin(async move {
             let mut actions = self.inner.schema().table_actions_for(user).await?;
-            actions.record_actions.extend(self.schemas(Some(user), is_row).await?);
-            actions.toolbar_actions.extend(self.schemas(Some(user), is_bulk).await?);
+            let added = self.actions_for(user).await?;
+            actions.record_actions.extend(added.record_actions);
+            actions.toolbar_actions.extend(added.toolbar_actions);
             Ok(actions)
         })
     }
@@ -697,7 +744,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
             };
             let keys: Vec<Option<String>> = rows
                 .iter()
-                .map(|row| match row.get(&self.route_key)? {
+                .map(|row| match row.get(self.route_key)? {
                     Value::String(key) => Some(key.clone()),
                     key => Some(key.to_string()),
                 })
@@ -748,7 +795,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         Box::pin(async move {
             let record = self.inner.reads().view_record(user, key, related).await?;
             match user {
-                Some(user) => self.with_record_header(user, key, record).await,
+                Some(user) => self.with_record_header(user, record).await,
                 None => Ok(record),
             }
         })
@@ -757,7 +804,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
         Box::pin(async move {
             let record = self.inner.reads().edit_record(user, key).await?;
-            self.with_record_header(user, key, record).await
+            self.with_record_header(user, record).await
         })
     }
 

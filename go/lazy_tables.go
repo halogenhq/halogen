@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -32,19 +31,20 @@ type lazyColumns interface {
 }
 
 func (r *Resource[M, U]) lazyColumns(ctx context.Context) ([]string, error) {
-	list, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return list.LazyColumns(), nil
+	return table.list.LazyColumns(), nil
 }
 
 func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error) {
-	list, withheld, err := r.list.For(req)
+	table, err := r.tableFor(req)
 	if err != nil {
 		return nil, err
 	}
+	list := table.list
 	var records []any
 	if len(keys) == 0 {
 		listing, err := r.listRecords(req, query)
@@ -53,7 +53,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 		}
 		records = listing.Rows
 	} else {
-		query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+		query = table.sorted(query)
 		filtered := r.aggregateQueries(req, list.Aggregates)
 		listing, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
 		if err != nil {

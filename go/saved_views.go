@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -79,17 +80,17 @@ func (r *Resource[M, U]) canShareViews(ctx context.Context) (bool, error) {
 }
 
 func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState) (schema.TableState, error) {
-	list, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return schema.TableState{}, err
 	}
-	declared, err := r.declaredFor(ctx)
-	if err != nil {
-		return schema.TableState{}, err
-	}
-	kept := schema.TableState{Query: bind.ViewQuery(state.Query, list)}
+	kept := schema.TableState{Query: bind.ViewQuery(state.Query, table.list)}
 	if state.Layout != nil {
-		kept.Layout = new(bind.ViewLayout(*state.Layout, declared.Table.Columns))
+		added, err := additionsOf[U](ctx, r).shownColumns(ctx)
+		if err != nil {
+			return schema.TableState{}, err
+		}
+		kept.Layout = new(bind.ViewLayout(*state.Layout, slices.Concat(table.settings.Columns, added)))
 	}
 
 	return kept, nil
@@ -213,11 +214,11 @@ func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
 		return nil, err
 	}
 	list, ok := pg.resource.(viewedList)
-	declared, err := pg.resource.declaredFor(r)
+	table, err := pg.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	if !ok || optional.Value(declared.Table.WithoutSavedViews) {
+	if !ok || optional.Value(table.settings.WithoutSavedViews) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 

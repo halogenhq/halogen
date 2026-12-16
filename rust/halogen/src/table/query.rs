@@ -649,10 +649,11 @@ impl<M: 'static> Table<M> {
             let props = &mut filter_schema.props;
             let is_set = |key: &str| props.get(key) == Some(&Value::Bool(true));
             let preloads = !is_set("searchable") || is_set("preload");
-            if filter.filter().column() == Some(relation)
-                && props.contains_key("relationship")
-                && preloads
-                && !props.contains_key("options")
+            let is_empty = match props.get("options") {
+                Some(options) => options.as_object().is_some_and(Map::is_empty),
+                None => true,
+            };
+            if filter.filter().column() == Some(relation) && props.contains_key("relationship") && preloads && is_empty
             {
                 props.insert("options".into(), Value::Object(labels.clone()));
                 if searches {

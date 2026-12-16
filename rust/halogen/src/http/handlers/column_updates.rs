@@ -7,6 +7,7 @@ use super::field_options::FieldOptions;
 use super::resources::ROW;
 use crate::form::save_alone;
 use crate::resource::Update;
+use crate::resource::pages::table_schema;
 use crate::schema::{self, BuiltinColumn, Status};
 use crate::table::columns::write_cell;
 use crate::tenancy::Segments;
@@ -25,7 +26,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (_, access) = resource.schema().form_for(&user).await?;
+    let access = resource.schema().form_access(&user).await?;
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
@@ -102,7 +103,7 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
     if resource.schema().is_table_read_only(&user).await? {
         return Err(laravel::abort(403));
     }
-    let (_, access) = resource.schema().form_for(&user).await?;
+    let access = resource.schema().form_access(&user).await?;
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
@@ -132,10 +133,8 @@ async fn editable_column<U: PanelUser>(
     user: &U,
     name: &str,
 ) -> laravel::Result<(BuiltinColumn, bool)> {
-    let schema = resource.schema().index_schema(Some(user), &[]).await?;
-    let infinite = schema.table.infinite_scroll;
-    let column = schema
-        .table
+    let table = table_schema(resource, Some(user)).await?;
+    let column = table
         .columns
         .iter()
         .filter(|column| column.name == name)
@@ -150,7 +149,7 @@ async fn editable_column<U: PanelUser>(
             }
         })
         .ok_or_else(|| laravel::abort(404))?;
-    Ok((column, infinite))
+    Ok((column, table.infinite_scroll))
 }
 
 // A relationship column's key passes, since the form's relationship select that writes it checks the record it chooses.

@@ -9,6 +9,7 @@ use super::group::ActionGroup;
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::relationships::Relationships;
+use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
 use crate::form::FileRules;
@@ -220,20 +221,41 @@ impl<R: ModelResource> Actions<R> {
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
     /// `visible_for` hides from the user, and with those that `editable_for` keeps them from changing
     /// read-only.
-    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        let mut items = Vec::with_capacity(self.entries.len());
+    pub async fn schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        Ok(self.to_schema_for(&self.access(user).await?))
+    }
+
+    /// What `user` may do in the modals of the actions, by the policy methods of their fields'
+    /// `visible_for` and `editable_for`: everything that [`schema_for`](Self::schema_for) asks of the
+    /// user.
+    pub async fn access(&self, user: &R::User) -> laravel::Result<ActionsAccess> {
+        let mut modals = Vec::with_capacity(self.entries.len());
         for entry in self.shown() {
             if let Entry::RecordLess(action) = entry {
-                items.push(action.schema_for(user).await?.into());
-                continue;
+                modals.push(action.access(user).await?);
             }
-            let mut item = entry.to_schema();
-            for (action, schema) in entry.actions().into_iter().zip(item.actions_mut()) {
-                *schema = action.schema_for(user).await?;
+            for action in entry.actions() {
+                modals.push(action.access(user).await?);
             }
-            items.push(item);
         }
-        Ok(items)
+        Ok(ActionsAccess(modals))
+    }
+
+    /// The actions as one user sees them, by their `access`.
+    pub fn to_schema_for(&self, access: &ActionsAccess) -> Vec<schema::ActionItem> {
+        let mut modal = access.modals();
+        self.shown()
+            .map(|entry| {
+                if let Entry::RecordLess(action) = entry {
+                    return action.schema_with(modal()).into();
+                }
+                let mut item = entry.to_schema();
+                for (action, schema) in entry.actions().into_iter().zip(item.actions_mut()) {
+                    *schema = action.schema_with(modal());
+                }
+                item
+            })
+            .collect()
     }
 
     /// The action named `name`, which runs on a record on the server, or the footer action that its modal

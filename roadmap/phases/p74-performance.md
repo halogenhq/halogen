@@ -63,6 +63,14 @@
 - The painted shell stays for a panel without it, and for a page whose render fails.
 - The trace reports first rows and first usable input, with it and without it, and the docs state both.
 
+**T74.19, a Go row goes through the json package.** Go's writer marshals the record into its buffer, then one `jsontext.Decoder` pass reads the named members and skips the rest. An encoder compiled at boot from the model's fields was built and taken out: it resolves fields, tags and embedding a second time beside `encoding/json/v2`, and what a page may show depends on it. About 0.1 ms a page isn't worth a second set of field rules. Rust keeps serde's own rules, with a `Serializer` that skips the other fields.
+
+| 25 rows of a 25-field post, 10 shown | Hidden columns projected out | A 20 KB body loaded |
+|---|---|---|
+| The whole record into a map | 120 µs, 950 allocations | 658 µs, 1.17 MB |
+| One pass of `jsontext.Decoder` | 73 µs, 1,583 allocations | 423 µs, 164 kB |
+| The compiled encoder | 20 µs, 113 allocations | 20 µs, 37 kB |
+
 **T74.20, Go's engine compiled once.** Every package that names a panel compiles Halogen's generic code again: `go build ./...` of Go Shop takes 11m44s on a hosted runner, and its tests take 50 s of their own. The engine becomes one non-generic type under thin typed setters of `Panel[U]` and `Resource[M, U]`, which stay generic so that a resource of another user type doesn't compile.
 1. Samples return `laravel.Package` where the caller only registers the panel, once one caller's numbers show that it helps.
 2. The pilot: `resourcePages` without type parameters. Its numbers decide the order of the rest.

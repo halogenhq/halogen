@@ -45,15 +45,15 @@ func TestAnExportsAndAnImportsLabelsReadInTheLocaleOfTheirRequest(t *testing.T) 
 	catalog := i18n.NewCatalog("newsroom", "fee").
 		Messages("en", []byte(`{"fee": "Fee"}`)).
 		Messages("vi", []byte(`{"fee": "Nhuận bút"}`))
-	own := []ExportColumn{{Name: "fee", Label: catalog.Label("fee")}, {Name: "reading_time"}}
+	exporter := Exporter{Columns: []ExportColumn{{Name: "fee", Label: catalog.Label("fee")}, {Name: "reading_time"}}}
 	importer := Importer{Columns: []ImportColumn{{Name: "amount", Label: catalog.Label("fee"), Required: true}}}
 	for locale, want := range map[string]string{"en": "Fee", "vi": "Nhuận bút"} {
 		ctx := i18n.WithLocale(context.Background(), locale)
-		sheet := NewSheet(ctx, nil, own, true, nil)
+		sheet := exporter.Sheet(nil, exporter.Labels(ctx), nil)
 		if sheet[0].Label != want || sheet[1].Label != "Reading time" {
 			t.Errorf("the headers in %s are %q and %q", locale, sheet[0].Label, sheet[1].Label)
 		}
-		if got := importer.Schema(ctx).Columns[0].Label; got != want {
+		if got := importer.Schema(importer.Labels(ctx)).Columns[0].Label; got != want {
 			t.Errorf("the import in %s offers %q", locale, got)
 		}
 		if positions, missing := importer.Map(ctx, []string{"Title", want}, nil); len(missing) > 0 || positions["amount"] != 1 {

@@ -196,7 +196,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     export: ::halogen::export::QueuedExport,
                     scope: Scope<'_>,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let sort = Sort::of(&table, &request.query, related_trash(::core::option::Option::Some(user)).await?)?;
@@ -247,7 +247,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
                     let mut request = request;
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
@@ -264,11 +264,8 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let sort = Sort::of(&table, query, related_trash(::core::option::Option::Some(user)).await?)?;
                     let pages = keyset_pages(matching, sort, names, slug);
                     let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
-                        let mut record = to_json(model)?;
-                        if let Value::Object(attributes) = &mut record {
-                            attributes.extend(relation_values(model, &shown)?);
-                        }
-                        ::core::result::Result::Ok(record)
+                        let relations = relation_values(model, &shown)?;
+                        ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
                     });
                     ::core::result::Result::Ok(::core::option::Option::Some(export))
                 })
@@ -324,7 +321,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown: ::std::vec::Vec<::std::string::String> =
                         sheet.names().into_iter().map(::std::string::String::from).collect();
@@ -341,11 +338,8 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     export
                         .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
                             let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                            let mut record = to_json(model)?;
-                            if let Value::Object(attributes) = &mut record {
-                                attributes.extend(relation_values(model, &shown)?);
-                            }
-                            ::core::result::Result::Ok(record)
+                            let relations = relation_values(model, &shown)?;
+                            ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
                         })
                         .await
                 })

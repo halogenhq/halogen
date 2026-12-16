@@ -209,15 +209,20 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                     record: &ResourceModel,
                     ability: ::halogen::RecordAbility,
                 ) -> ::laravel::Result<::laravel::auth::Access> {
-                    match ability {
-                        ::halogen::RecordAbility::View => #view.await,
-                        ::halogen::RecordAbility::Update => #update.await,
-                        ::halogen::RecordAbility::Delete => #delete.await,
-                        // A store deletes its records for good.
-                        ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                            ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                    let ability = answering(ability);
+                    let ask = async move {
+                        match ability {
+                            ::halogen::RecordAbility::View => #view.await,
+                            ::halogen::RecordAbility::Update => #update.await,
+                            ::halogen::RecordAbility::Delete => #delete.await,
+                            // A store deletes its records for good.
+                            ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
+                                ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                            }
                         }
-                    }
+                    };
+                    ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
+                        .await
                 }
 
                 async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {

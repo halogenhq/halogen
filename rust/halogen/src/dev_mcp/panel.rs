@@ -1,15 +1,15 @@
 use std::pin::Pin;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::tools::{Failure, Outcome};
 use super::{ComponentAbility, JsonSchemas};
 use crate::ai::{AiAccess, Operation};
+use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::redaction::{redact, redact_user_defaults};
-use crate::resource::RecordLessPage;
-use crate::resource::pages::{visible_schema, with_form};
+use crate::resource::{PageAnswer, PageForm, RecordLessPage};
 use crate::schema::ActionItem;
 use crate::tenancy::Identified;
 use crate::workplace::Workplace;
@@ -353,12 +353,9 @@ impl<U: PanelUser> AnyPanel<U> {
                 page.as_str()
             )));
         }
-        let (visible, access) = if page == ResourcePageName::Create {
-            let form = resource.schema().create_form_for(&user, Map::new()).await?;
-            with_form(resource, &user, form).await?
-        } else {
-            visible_schema(resource, &user).await?
-        };
+        let access = resource.schema().form_access(&user).await?;
+        let form = PageForm::Seen(FieldAccess::clone(&access));
+        let sent = PageAnswer::of(resource, Some(&user), Some(form), None).await?;
         let header = match page {
             ResourcePageName::Index => {
                 resource
@@ -381,7 +378,7 @@ impl<U: PanelUser> AnyPanel<U> {
             panel: id,
             resource: slug,
             page,
-            schema: visible,
+            schema: sent.in_panel(self, resource).schema(resource),
             header_actions: header,
         })?;
         redact_user_defaults(&mut answer["schema"]["form"], &access.defaults());

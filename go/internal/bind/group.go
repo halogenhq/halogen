@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -61,10 +62,13 @@ func (t *Table) OpenGroup(query schema.TableQuery) (Group, bool) {
 
 // RecordGroups returns the groups of a page's records, as the browser
 // receives them, in order: each run of records with one key.
-func (g Group) RecordGroups(ctx context.Context, records []schema.ResourceRecord) []schema.RecordGroup {
+func (g Group) RecordGroups(ctx context.Context, writer *wire.Writer, records []any) ([]schema.RecordGroup, error) {
 	groups := []schema.RecordGroup{}
 	for i, record := range records {
-		value := record[g.Column]
+		value, err := writer.Attribute(record, g.Column)
+		if err != nil {
+			return nil, err
+		}
 		key := g.key(ctx, value)
 		if last := len(groups) - 1; last >= 0 && equalKeys(groups[last].Key, key) {
 			groups[last].Count++
@@ -72,12 +76,14 @@ func (g Group) RecordGroups(ctx context.Context, records []schema.ResourceRecord
 		}
 		group := schema.RecordGroup{Key: key, Start: int64(i), Count: 1}
 		if key != nil {
-			group.Title = g.title(record, value, *key)
+			if group.Title, err = g.title(writer, record, value, *key); err != nil {
+				return nil, err
+			}
 		}
 		groups = append(groups, group)
 	}
 
-	return groups
+	return groups, nil
 }
 
 // An instant groups by the day it falls on in the request's time zone.
@@ -102,24 +108,24 @@ func (g Group) key(ctx context.Context, value jsontext.Value) *string {
 	return &text
 }
 
-func (g Group) title(record schema.ResourceRecord, value jsontext.Value, key string) *string {
+func (g Group) title(writer *wire.Writer, record any, value jsontext.Value, key string) (*string, error) {
 	for _, label := range g.Labels {
 		if sameJSON(label.JSON, value) {
-			return &label.Label
+			return &label.Label, nil
 		}
 	}
 	if g.Related == nil {
-		return &key
+		return &key, nil
 	}
-	var related map[string]jsontext.Value
-	if json.Unmarshal(record[g.Related.Relation], &related) != nil {
-		return nil
+	related, err := writer.Related(record, g.Related.Relation, g.Related.Column)
+	if err != nil {
+		return nil, err
 	}
-	if text, ok := jsonText(related[g.Related.Column]); ok {
-		return &text
+	if text, ok := jsonText(related); ok {
+		return &text, nil
 	}
 
-	return nil
+	return nil, nil
 }
 
 func jsonText(value jsontext.Value) (string, bool) {

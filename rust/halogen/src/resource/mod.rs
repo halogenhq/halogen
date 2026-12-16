@@ -1,7 +1,10 @@
 mod additions;
+mod answer;
+pub(crate) mod attributes;
 mod capabilities;
 pub(crate) mod conditions;
 mod configuration;
+pub(crate) mod decisions;
 pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
@@ -28,6 +31,8 @@ use serde_json::{Map, Value};
 
 pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
 pub use self::additions::{ColumnValues, PanelColumn, ResourceAdditions};
+pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
+pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
 #[cfg(feature = "dev-mcp")]
 pub use self::capabilities::ResourceDevelopment;
 pub use self::capabilities::{
@@ -37,6 +42,7 @@ pub use self::capabilities::{
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
+use self::decisions::ReadRecord;
 #[cfg(feature = "dev-mcp")]
 pub(crate) use self::exposed::without_required;
 pub use self::exposed::{
@@ -48,6 +54,7 @@ pub use self::finders::reaches_nothing;
 pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;
+use crate::entries::InfolistAccess;
 use crate::form::{FieldAccess, FormData};
 use crate::hash::content_hash;
 use crate::i18n::Label;
@@ -378,7 +385,7 @@ impl fmt::Debug for RecordOptions {
 }
 
 /// The table's actions as one user sees them, which [`ResourceSchema::table_actions_for`] returns.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct TableActions {
     /// The actions of each row.
     pub record_actions: Vec<schema::ActionItem>,
@@ -726,8 +733,11 @@ pub struct IndexRecords {
 
 /// The record of the edit or View page, which [`ResourceReads::edit_record`] and
 /// [`ResourceReads::view_record`] return.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct FormRecord {
+    /// The record that `record` projects, with what the policies said of it as it was read, which the
+    /// page's relation managers, sub-navigation and heading read too.
+    pub model: ReadRecord,
     /// The record's primary key, as the write events carry it, which names its broadcast channel
     /// whatever its route key.
     pub key: Value,
@@ -746,9 +756,11 @@ pub struct FormRecord {
     /// The edit page's form with every field read-only, and what the user may do with its fields,
     /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
     pub locked_form: Option<(schema::Form, FieldAccess)>,
-    /// The View page's infolist as the user may see it on the record, without the entries that their
-    /// `visible_for` or `visible` hide, and with the states of the entries' suffix actions.
-    pub infolist: Option<schema::Infolist>,
+    /// What the user may see of the View page's infolist on the record: the entries that their
+    /// `visible_for` or `visible_with` hide, and the states of the entries' suffix actions.
+    pub infolist: Option<InfolistAccess>,
+    /// The keys of the infolist's lazy sections, which the View page loads as they show.
+    pub lazy_sections: Vec<String>,
 }
 
 /// The record that [`ResourceWrites::store`] or [`ResourceWrites::update`] saved, which the pages redirect to.
@@ -803,26 +815,6 @@ pub enum Reordering {
 /// save changed a column the form doesn't show.
 pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
     column.unwrap_or_else(|| Value::String(content_hash(projected.to_string())))
-}
-
-/// The attributes of `record`, a record as its model serializes it, that a page receives: each of
-/// `keys`, the attributes that the resource declares, in their order, that `names`, those that the
-/// built table or form shows, names (D11). A column that the resource doesn't declare can't reach
-/// the page, and the model's `#[serde(skip)]` and custom serializers still keep secrets out. A
-/// record that isn't an object has none.
-pub fn project<'k>(record: Value, keys: impl IntoIterator<Item = &'k str>, names: &[String]) -> Map<String, Value> {
-    let Value::Object(mut record) = record else {
-        return Map::new();
-    };
-    let mut projected = Map::new();
-    for key in keys {
-        if names.iter().any(|name| name == key)
-            && let Some(value) = record.remove(key)
-        {
-            projected.insert(key.to_owned(), value);
-        }
-    }
-    projected
 }
 
 /// The attributes that the list page receives of each record: its route key, its title, and the
@@ -1255,29 +1247,6 @@ impl<U> Clone for BoxAbility<U> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_page_receives_the_declared_attributes_that_it_shows_in_their_order() {
-        let record = serde_json::json!({ "title": "Hello", "id": 1, "secret": "s3cr3t", "body": "Text" });
-        let names = ["id", "secret", "body", "title"].map(String::from);
-        let projected = project(record, ["id", "title", "body", "missing", "id"], &names);
-        assert_eq!(
-            projected.keys().map(String::as_str).collect::<Vec<_>>(),
-            ["id", "title", "body"]
-        );
-        assert_eq!(projected["body"], "Text");
-
-        let shown = ["id".to_owned()];
-        assert_eq!(
-            Value::Object(project(
-                serde_json::json!({ "id": 1, "title": "Hello" }),
-                ["id", "title"],
-                &shown
-            )),
-            serde_json::json!({ "id": 1 })
-        );
-        assert!(project(serde_json::json!("a record"), ["id"], &shown).is_empty());
-    }
 
     #[test]
     fn a_route_key_is_one_path_segment() {

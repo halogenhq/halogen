@@ -92,6 +92,9 @@ func (p *Probe) TakeEntries() []Entry {
 // layouts that they leave empty, with each entry's suffix action of
 // actions.
 func ShownComponents(components []schema.Component, hidden map[string]bool, actions map[string]schema.EntryAction) ([]schema.Component, error) {
+	if len(hidden) == 0 && len(actions) == 0 {
+		return components, nil
+	}
 	shown := make([]schema.Component, 0, len(components))
 	for _, component := range components {
 		if value, ok := component.Props["name"]; ok {

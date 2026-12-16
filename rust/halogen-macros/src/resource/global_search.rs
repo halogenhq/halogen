@@ -110,6 +110,7 @@ pub(super) fn global_search(
             builder
         }),
     );
+    let key = quote!(<ResourceModel as ::laravel::model::Model>::META.key);
     let title = call(
         "global_search_result_title",
         quote!(record),
@@ -343,7 +344,8 @@ pub(super) fn global_search(
             if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
-            let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?);
+            let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+            let table = global.table(&table);
             let columns = global.columns_for(&table);
             if columns.is_empty() || table.search_terms(search).is_empty() {
                 return ::core::result::Result::Ok(::core::option::Option::None);
@@ -352,7 +354,7 @@ pub(super) fn global_search(
             #start
             let builder = trashed_scope(builder, ::core::option::Option::None);
             let builder = global_searched(builder, &table, &global, &columns, search).await?;
-            let builder = #modify.limit(global.limit());
+            let builder = #modify.order_by(#key.desc()).limit(global.limit());
             #load_parents
             let records = trace.query(builder.get()).await?;
             let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
@@ -425,7 +427,8 @@ pub(super) fn global_search(
                     if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
                     }
-                    let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?.withholding(withheld));
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                    let table = global.table(&table.without(withheld));
                     let columns = global.columns_for(&table);
                     if columns.is_empty() || table.search_terms(search).is_empty() {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
@@ -434,7 +437,7 @@ pub(super) fn global_search(
                     let builder = scoped(user, scope);
                     let builder = trashed_scope(builder, ::core::option::Option::None);
                     let builder = global_searched(builder, &table, &global, &columns, search).await?;
-                    let builder = #modify.limit(global.limit());
+                    let builder = #modify.order_by(#key.desc()).limit(global.limit());
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {
@@ -447,7 +450,7 @@ pub(super) fn global_search(
                         let title: ::std::string::String = #title;
                         let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
                         found.push(::halogen::macro_support::FoundRecord {
-                            key: route_key(&to_json(record)?)?,
+                            key: route_key_of(record)?,
                             title,
                             details: details.into_iter().map(|(label, value)| (label.text(), value)).collect(),
                         });

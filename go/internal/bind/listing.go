@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,7 +26,6 @@ type Listing[M any] struct {
 	matching *model.Builder[M]
 	key      string
 	order    []orderTerm
-	scores   *db.Query
 }
 
 // List returns the records of b, the query of those that the user may reach,
@@ -51,14 +51,26 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 	if matching, err = Narrow(ctx, matching, table, query); err != nil {
 		return Listing[M]{}, err
 	}
-	order, scores := table.order(db.From(ctx).Dialect(), query, key, filtered)
 
-	return Listing[M]{Capped: capped, loaded: b, matching: matching, key: key, order: order, scores: scores}, nil
+	return Listing[M]{Capped: capped, loaded: b, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, filtered)}, nil
 }
 
-func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) ([]orderTerm, *db.Query) {
+// Found returns limit of the records of b that search finds in searched's
+// columns and that narrow keeps, the most relevant to a full-text search
+// first, then in narrow's order, if any, and then the highest key first.
+func Found[M any](ctx context.Context, b *model.Builder[M], searched Searched, search, key string, narrow func(*model.Builder[M]) *model.Builder[M], limit int) ([]M, error) {
+	matching, _, err := Search(ctx, b, searched, search)
+	if err != nil {
+		return nil, err
+	}
+	order := searched.relevance(db.From(ctx).Dialect(), search)
+	matching = ordered(narrow(ordered(matching, order)), []orderTerm{{column: key, descending: true}})
+
+	return page(ctx, narrow(b), matching, order, key, 0, limit)
+}
+
+func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) []orderTerm {
 	var terms []orderTerm
-	var scores *db.Query
 	descending := false
 	if group, ok := t.OpenGroup(query); ok {
 		descending = query.Group.Descending
@@ -67,8 +79,7 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 	levels := query.Sort
 	if t.OrdersByRelevance(query) {
 		levels = t.defaultSort()
-		relevance, found := t.Searched().relevance(d, *query.Search)
-		terms, scores = append(terms, relevance...), found
+		terms = append(terms, t.Searched().relevance(d, *query.Search)...)
 	}
 	var sorted []string
 	for _, level := range levels {
@@ -83,11 +94,11 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 		terms = append(terms, orderTerm{column: key, descending: descending})
 	}
 
-	return terms, scores
+	return terms
 }
 
 // Ordered returns the listing's query in its order, for a cursor's page,
-// which a full-text search doesn't rank.
+// which no full-text search ranks and no related column orders.
 func (l Listing[M]) Ordered() *model.Builder[M] {
 	return ordered(l.matching, l.order)
 }
@@ -105,7 +116,7 @@ func (l Listing[M]) Count(ctx context.Context, limit int) (int, error) {
 // Get returns limit of the listing's records at most, after the first offset
 // of them.
 func (l Listing[M]) Get(ctx context.Context, offset, limit int) ([]M, error) {
-	return Ranked(ctx, l.loaded, l.Ordered(), l.scores, l.key, offset, limit)
+	return page(ctx, l.loaded, l.Ordered(), l.order, l.key, offset, limit)
 }
 
 // Reverses reports whether the listing also reads from the end of its
@@ -114,7 +125,7 @@ func (l Listing[M]) Get(ctx context.Context, offset, limit int) ([]M, error) {
 func (l Listing[M]) Reverses() bool {
 	_, ok := reversed(l.order)
 
-	return ok && l.scores == nil
+	return ok
 }
 
 // Window returns the window's records in the listing's order.
@@ -137,18 +148,21 @@ func (l Listing[M]) Keys(ctx context.Context, limit int) ([]any, error) {
 		keys = keys.Limit(limit)
 	}
 
-	return pluckKeys(ctx, keys, l.scores, TableOf(reflect.TypeFor[M]())+"."+l.key)
+	keys, _ = joined(keys, l.order)
+
+	return pluckKeys(ctx, keys, TableOf(reflect.TypeFor[M]())+"."+l.key)
 }
 
-// Ranked returns limit of the records of matching, a query in its order, at
-// most, after the first offset of them. An order that reads scores, as
-// [Relevance] gives it, reads the page's keys first, which the scores join,
-// and then their records from loaded.
-func Ranked[M any](ctx context.Context, loaded, matching *model.Builder[M], scores *db.Query, key string, offset, limit int) ([]M, error) {
-	if scores == nil {
-		return matching.Offset(offset).Limit(limit).Get(ctx)
+// page returns limit of the records of matching, a query in the order of
+// terms, at most, after the first offset of them. Terms that read a join
+// read the page's keys first, and then their records from loaded.
+func page[M any](ctx context.Context, loaded, matching *model.Builder[M], terms []orderTerm, key string, offset, limit int) ([]M, error) {
+	window := matching.Offset(offset).Limit(limit)
+	found, joins := joined(window.Select(key), terms)
+	if !joins {
+		return window.Get(ctx)
 	}
-	keys, err := pluckKeys(ctx, matching.Select(key).Offset(offset).Limit(limit), scores, TableOf(reflect.TypeFor[M]())+"."+key)
+	keys, err := pluckKeys(ctx, found, TableOf(reflect.TypeFor[M]())+"."+key)
 	if err != nil || len(keys) == 0 {
 		return []M{}, err
 	}
@@ -156,10 +170,7 @@ func Ranked[M any](ctx context.Context, loaded, matching *model.Builder[M], scor
 	return loaded.Reorder().WhereIn(key, keys).InOrderOf(key, keys...).Get(ctx)
 }
 
-func pluckKeys(ctx context.Context, matching, scores *db.Query, key string) ([]any, error) {
-	if scores != nil {
-		matching = matching.LeftJoinSub(scores, rankedAlias, rankedAlias+"."+rankedKey, "=", key)
-	}
+func pluckKeys(ctx context.Context, matching *db.Query, key string) ([]any, error) {
 	keys, err := matching.Pluck[any](ctx, key)
 	for i, value := range keys {
 		if text, ok := value.([]byte); ok {
@@ -248,30 +259,27 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 	return b, nil
 }
 
-// Row returns the attributes of record, a pointer to a struct of the
-// model's type, that the list shows, from attributes, the record as the
-// browser receives it: those of columns, the related records' columns that
-// it loaded, its counts and aggregates, which a field that omits its zero
-// value leaves out of attributes for a relationship with no records, and
-// its computed columns, null for a value that doesn't encode.
-func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []string) schema.ResourceRecord {
-	row := schema.ResourceRecord{}
-	for _, column := range columns {
-		if value, ok := attributes[column]; ok {
-			row[column] = value
-		}
-	}
+// Row adds to row, the attributes of record's own columns that the list
+// shows, what the list computes of record, a pointer to a struct of the
+// model's type: the related records' columns that it loaded, its counts and
+// aggregates, which a field that omits its zero value leaves out of the
+// record's JSON for a relationship with no records, and its computed
+// columns, null for a value that doesn't encode.
+func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
-		var related map[string]jsontext.Value
-		if value, ok := attributes[column.Relation]; ok && json.Unmarshal(value, &related) == nil && related[column.Column] != nil {
-			row[name] = related[column.Column]
-			continue
+		value, err := writer.Related(record, column.Relation, column.Column)
+		if err != nil {
+			return err
 		}
-		row[name] = jsontext.Value("null")
+		row[name] = value
 	}
 	for _, aggregate := range t.Aggregates {
 		name := aggregate.Field.Column
-		if value, ok := attributes[name]; ok {
+		value, err := writer.Attribute(record, name)
+		if err != nil {
+			return err
+		}
+		if value != nil {
 			row[name] = value
 			continue
 		}
@@ -313,7 +321,7 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 	}
 	t.RenderRow(row)
 
-	return row
+	return nil
 }
 
 // CellIcons returns the icons that the columns' functions give the cells of
@@ -376,4 +384,10 @@ func PageRecords(paginator json.Marshaler) (schema.Records, []schema.ResourceRec
 	}
 
 	return records, records.Cursor.Data, nil
+}
+
+// BlankRow stands for a record in the paginator that PageRecords reads, so
+// that the page's records are written once, from the columns that it shows.
+func BlankRow[M any](M) schema.ResourceRecord {
+	return nil
 }

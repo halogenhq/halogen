@@ -139,14 +139,26 @@ type SheetColumn struct {
 // Sheet is the columns that an export may write for a user, in order.
 type Sheet []SheetColumn
 
-// NewSheet returns the columns of a table that the user sees, as columns
-// holds them, but its image columns, which have no text, with the export's
-// own columns, each changing the table's column of its name or added after
-// them, but those of the withheld columns. Selected says whether the dialog
-// starts with the columns checked: a column that the table hides until the
-// user shows it starts unchecked either way. The labels read in the locale
-// of ctx.
-func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, selected bool, withheld []string) Sheet {
+// Labels returns the headers that a catalog or the export gives its own
+// columns, in the locale of ctx, "" for a column that keeps the table's.
+func (e *Exporter) Labels(ctx context.Context) []string {
+	labels := make([]string, len(e.Columns))
+	for i, column := range e.Columns {
+		labels[i] = column.Label.Message(ctx)
+	}
+
+	return labels
+}
+
+// Sheet returns the columns of a table that the user sees, as columns holds
+// them, but its image columns, which have no text, with the export's own
+// columns, each changing the table's column of its name or added after them,
+// but those of the withheld columns. The dialog starts with the columns
+// checked unless the export is Unselected, but for a column that the table
+// hides until the user shows it. Labels are the export's own, as Labels
+// returns them.
+func (e *Exporter) Sheet(columns []schema.Column, labels, withheld []string) Sheet {
+	selected := !e.Unselected
 	var sheet Sheet
 	for _, column := range columns {
 		var builtin schema.BuiltinColumn
@@ -174,8 +186,8 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 		}
 		sheet = append(sheet, shown)
 	}
-	for i := range own {
-		column := &own[i]
+	for i := range e.Columns {
+		column := &e.Columns[i]
 		at := slices.IndexFunc(sheet, func(shown SheetColumn) bool { return shown.Name == column.Name })
 		if at < 0 {
 			if slices.Contains(withheld, column.Name) {
@@ -184,8 +196,8 @@ func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, 
 			sheet = append(sheet, SheetColumn{Name: column.Name, Label: Field{Column: column.Name}.Label(), Selected: selected})
 			at = len(sheet) - 1
 		}
-		if label := column.Label.Message(ctx); label != "" {
-			sheet[at].Label = label
+		if labels[i] != "" {
+			sheet[at].Label = labels[i]
 		}
 		sheet[at].Protected, sheet[at].own = !column.Unprotected, column
 	}
@@ -407,37 +419,4 @@ func sameJSON(a, b jsontext.Value) bool {
 	}
 
 	return reflect.DeepEqual(left, right)
-}
-
-// RelatedValues returns, of attributes, a record's JSON with its loaded
-// relationships, the values of column of the records that relation relates
-// to it: a list for a relationship to many, and null when it relates none.
-func RelatedValues(attributes map[string]jsontext.Value, relation, column string) jsontext.Value {
-	related, ok := attributes[relation]
-	if !ok {
-		return jsontext.Value("null")
-	}
-	switch related.Kind() {
-	case '{':
-		var record map[string]jsontext.Value
-		if json.Unmarshal(related, &record) == nil && record[column] != nil {
-			return record[column]
-		}
-	case '[':
-		var records []map[string]jsontext.Value
-		if json.Unmarshal(related, &records) != nil {
-			break
-		}
-		values := make([]jsontext.Value, 0, len(records))
-		for _, record := range records {
-			if value, ok := record[column]; ok {
-				values = append(values, value)
-			}
-		}
-		if encoded, err := json.Marshal(values); err == nil {
-			return encoded
-		}
-	}
-
-	return jsontext.Value("null")
 }

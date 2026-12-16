@@ -13,7 +13,7 @@ use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{Group, IconColumn, SearchMode, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, HasMany, model};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
@@ -112,65 +112,49 @@ fn post() -> Value {
     })
 }
 
-/// The keys of a serialized row, sorted.
-fn keys(row: Value) -> Vec<String> {
-    let mut keys: Vec<String> = row.as_object().expect("a row is an object").keys().cloned().collect();
-    keys.sort();
-    keys
-}
-
-/// The attributes of `record` that a page receives, of `keys`, the resource's, as `names` asks.
-fn projected(record: Value, keys: &[&str], names: &[String]) -> Value {
-    Value::Object(halogen::macro_support::project(record, keys.iter().copied(), names))
-}
-
-/// Every attribute of a record: a list that would let any field through.
-fn every_attribute(record: &Value) -> Vec<String> {
-    record
-        .as_object()
-        .expect("a record is an object")
-        .keys()
-        .cloned()
-        .collect()
+/// The attributes of `record` that a page receives, of those that `names` names.
+fn shown(record: &Value, names: &[&str]) -> Value {
+    Value::Object(halogen::macro_support::attributes_of(record, names, Map::new()).unwrap())
 }
 
 #[test]
 fn a_list_row_has_exactly_the_route_key_the_title_and_the_shown_columns() {
     let posts = PostResource::new();
-    let row = projected(post(), PostResource::INDEX_KEYS, &posts.index_attributes);
-    assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
-
-    // The resource declares no other attribute, whatever the page asks for.
-    let row = projected(post(), PostResource::INDEX_KEYS, &every_attribute(&post()));
+    let row = shown(&post(), &PostResource::index_names(&posts.table));
     assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
 }
 
 #[test]
 fn a_list_row_leaves_out_a_column_that_the_built_table_does_not_show() {
     let posts = ConditionalColumnResource::new();
-    let row = projected(post(), ConditionalColumnResource::INDEX_KEYS, &posts.index_attributes);
+    let row = shown(&post(), &ConditionalColumnResource::index_names(&posts.table));
     assert_eq!(row, json!({ "id": 1, "title": "Hello" }));
+}
+
+#[test]
+fn a_list_row_leaves_out_a_column_that_the_user_may_not_see() {
+    let resource = FullTextPostResource::new();
+    let guest = ready(resource.table.for_user(None::<&User>)).unwrap();
+    let names = FullTextPostResource::index_names(&guest);
+    assert_eq!(shown(&post(), &names), json!({ "id": 1, "title": "Hello" }));
 }
 
 #[test]
 fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
     let posts = PostResource::new();
-    let record = projected(post(), PostResource::EDIT_KEYS, &posts.edit_attributes);
-    assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
-
-    // The resource declares no other attribute, whatever the page asks for, such as the entries'
-    // names, whose values the form adds.
-    let record = projected(post(), PostResource::EDIT_KEYS, &every_attribute(&post()));
-    assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
+    // The form adds the values of its entries, whose columns the record leaves out.
+    assert_eq!(
+        shown(&post(), &posts.edit_attributes),
+        json!({ "id": 1, "user_id": 2, "title": "Hello", "body": "Long text" })
+    );
 }
 
 #[test]
 fn an_edit_record_has_no_password() {
     let users = UserResource::new();
     let user = json!({ "id": 1, "name": "Ann", "password": "$2y$12$hash" });
-    let record = projected(user.clone(), UserResource::EDIT_KEYS, &users.edit_attributes);
-    assert_eq!(record, json!({ "id": 1, "name": "Ann" }));
-    let row = projected(user, UserResource::INDEX_KEYS, &users.index_attributes);
+    assert_eq!(shown(&user, &users.edit_attributes), json!({ "id": 1, "name": "Ann" }));
+    let row = shown(&user, &UserResource::index_names(&users.table));
     assert_eq!(row, json!({ "id": 1, "name": "Ann" }));
 }
 
@@ -178,20 +162,16 @@ fn an_edit_record_has_no_password() {
 fn a_row_has_the_model_route_key() {
     let categories = CategoryResource::new();
     let category = json!({ "id": 7, "name": "News", "slug": "news", "status": "draft" });
-    let row = projected(
-        category.clone(),
-        CategoryResource::INDEX_KEYS,
-        &categories.index_attributes,
-    );
+    let row = shown(&category, &CategoryResource::index_names(&categories.table));
     assert_eq!(row, json!({ "slug": "news", "name": "News" }));
-    let record = projected(category, CategoryResource::EDIT_KEYS, &categories.edit_attributes);
+    let record = shown(&category, &categories.edit_attributes);
     assert_eq!(record, json!({ "slug": "news", "name": "News" }));
 }
 
 #[test]
 fn a_row_leaves_out_what_the_model_does_not_serialize() {
     let posts = PostResource::new();
-    let row = projected(json!({ "id": 1 }), PostResource::INDEX_KEYS, &posts.index_attributes);
+    let row = shown(&json!({ "id": 1 }), &PostResource::index_names(&posts.table));
     assert_eq!(row, json!({ "id": 1 }));
 }
 
@@ -273,8 +253,10 @@ impl halogen::ResourceHooks for ArticleResource {
 #[test]
 fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
     let articles = ArticleResource::new();
+    // A computed column is no attribute of the record: the row gets its value beside them.
+    let names = ArticleResource::index_names(&articles.table);
     assert_eq!(
-        articles.index_attributes,
+        names,
         [
             "id",
             "title",
@@ -283,7 +265,6 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
             "replies_exists",
             "replies_sum_votes",
             "replies_avg_rating",
-            "shouted",
         ]
     );
     assert_eq!(articles.table.searchable_columns(), ["user__name"]);
@@ -294,20 +275,18 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
         "user_id": 2,
         "title": "Hello",
         "user": { "id": 2, "name": "Ann" },
+    });
+    let Value::Object(relations) = json!({
         "user__name": "Ann",
         "replies_count": 3,
         "replies_exists": true,
         "replies_sum_votes": 7,
         "replies_avg_rating": null,
-    });
-    let mut row = halogen::macro_support::project(
-        record.clone(),
-        ArticleResource::INDEX_KEYS.iter().copied(),
-        &every_attribute(&record),
-    );
-    row.insert("shouted".to_owned(), json!("HELLO"));
+    }) else {
+        unreachable!("the relation columns' values are an object");
+    };
     assert_eq!(
-        Value::Object(row),
+        Value::Object(halogen::macro_support::attributes_of(&record, &names, relations).unwrap()),
         json!({
             "id": 1,
             "title": "Hello",
@@ -316,7 +295,6 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
             "replies_exists": true,
             "replies_sum_votes": 7,
             "replies_avg_rating": null,
-            "shouted": "HELLO",
         })
     );
 }
