@@ -347,8 +347,9 @@ jobs:
           (cd examples/demo && "../../$binary" key:generate && "../../$binary" migrate:fresh --seed --force) 2>&1 | tail -3
           python3 "$RUNNER_TEMP/serve.py" "$binary"
 
-  # What awaiting the logged-in user takes of the future that awaits it, in a crate with nothing but the framework.
-  user:
+  # The least stack that a batch takes on the `sync` queue inside a request, in an application with nothing but the
+  # framework.
+  framework:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -359,11 +360,12 @@ jobs:
           persist-credentials: false
       - run: |
           measure() {
-            rm -rf "$RUNNER_TEMP/sizes" && mkdir -p "$RUNNER_TEMP/sizes/src" && cd "$RUNNER_TEMP/sizes"
+            rm -rf "$RUNNER_TEMP/app" && mkdir -p "$RUNNER_TEMP/app/src" "$RUNNER_TEMP/app/tests" && cd "$RUNNER_TEMP/app"
             cp "$GITHUB_WORKSPACE/rust/rust-toolchain.toml" .
+            echo "" > src/lib.rs
             cat > Cargo.toml <<TOML
           [package]
-          name = "sizes"
+          name = "app"
           version = "0.0.0"
           edition = "2024"
 
@@ -371,39 +373,124 @@ jobs:
           laravel-rust = { $1, features = ["database-sqlite"] }
           serde = { version = "1", features = ["derive"] }
           TOML
-            cat > src/main.rs <<'RS'
-          use laravel::auth::{Authenticatable, RememberToken};
-          use laravel::hash::PasswordHash;
-          use laravel::model::model;
-          use laravel::prelude::*;
-          use laravel::time::Timestamp;
+            cat > tests/stack.rs <<'RS'
+          use laravel::db;
+          use laravel::queue::{self, Batch, Queueable};
+          use laravel::testing::prelude::*;
 
-          #[model]
-          #[derive(Authenticatable)]
-          pub struct User {
-              pub id: i64,
-              pub name: String,
-              pub email: String,
-              pub email_verified_at: Option<Timestamp>,
-              #[serde(skip)]
-              pub password: PasswordHash,
-              #[serde(skip)]
-              pub remember_token: Option<RememberToken>,
-              pub created_at: Timestamp,
-              pub updated_at: Timestamp,
+          #[derive(Queueable)]
+          struct Plan;
+
+          #[laravel::queue::job]
+          impl Plan {
+              async fn handle(self) -> laravel::Result<()> {
+                  queue::batch([Chunk]).then(Finished).finally(Finished).await?;
+                  Ok(())
+              }
           }
 
-          fn size<'a, F: Future + 'a>(_: impl FnOnce(&'a Request) -> F) -> usize {
-              size_of::<F>()
+          #[derive(Queueable)]
+          struct Chunk;
+
+          #[laravel::queue::job]
+          impl Chunk {
+              async fn handle(self) -> laravel::Result<()> {
+                  db::table("job_batches").count().await?;
+                  Ok(())
+              }
           }
 
-          fn main() {
-              println!("User: {} bytes", size_of::<User>());
-              println!("request.user::<User>(): {} bytes", size(|request| request.user::<User>()));
+          #[derive(Queueable)]
+          struct Finished;
+
+          #[laravel::queue::callback]
+          impl Finished {
+              async fn then(self, _batch: &Batch) -> laravel::Result<()> {
+                  db::table("job_batches").count().await?;
+                  Ok(())
+              }
+
+              async fn finally(self, _batch: &Batch) -> laravel::Result<()> {
+                  db::table("job_batches").count().await?;
+                  Ok(())
+              }
+          }
+
+          async fn export() -> laravel::Result<&'static str> {
+              queue::dispatch(Plan).await?;
+              Ok("exported")
+          }
+
+          async fn page() -> laravel::Result<String> {
+              Ok(db::table("job_batches").count().await?.to_string())
+          }
+
+          fn create() -> Application {
+              Application::configure()
+                  .for_testing(env!("CARGO_MANIFEST_DIR"))
+                  .with_env("DATABASE_URL", "sqlite:///tmp/stack.sqlite?mode=rwc")
+                  .with_routing(|routing, _| {
+                      routing.web(|route| {
+                          route.get("/export", export);
+                          route.get("/page", page);
+                      });
+                  })
+                  .create()
+          }
+
+          async fn migrate() -> laravel::Result<()> {
+              db::transaction(async |tx| {
+                  tx.schema()
+                      .create("job_batches", |table| {
+                          table.string("id").length(36).primary();
+                          table.string("name").nullable();
+                          table.integer("total_jobs");
+                          table.integer("pending_jobs");
+                          table.integer("failed_jobs");
+                          table.long_text("options");
+                          table.timestamp("created_at");
+                          table.timestamp("cancelled_at").nullable();
+                          table.timestamp("finished_at").nullable();
+                      })
+                      .await?;
+                  tx.schema()
+                      .create("job_batch_jobs", |table| {
+                          table.string("batch_id").length(36);
+                          table.string("job_id").length(36);
+                          table.string("status").length(16);
+                          table.primary(["batch_id", "job_id"]);
+                      })
+                      .await
+              })
+              .await
+          }
+
+          #[laravel::test(app = create)]
+          async fn a_page(app: Application) -> laravel::Result<()> {
+              migrate().await?;
+              app.get("/page").await.assert_ok();
+              Ok(())
+          }
+
+          #[laravel::test(app = create)]
+          async fn an_export(app: Application) -> laravel::Result<()> {
+              migrate().await?;
+              app.get("/export").await.assert_ok().assert_see("exported");
+              Ok(())
           }
           RS
-            echo "SIZES of $1"
-            cargo run --quiet
+            echo "FRAMEWORK $1"
+            cargo test --no-run 2>&1 | grep -v "Compiling\|Download\|Adding"
+            for name in a_page an_export; do
+              least=none
+              for kib in 4096 2048 1792 1536 1280 1024 896 768 640 512 384 256; do
+                rm -f /tmp/stack.sqlite*
+                RUST_MIN_STACK=$((kib * 1024)) cargo test --quiet --test stack -- --exact "$name" > out 2>&1 || break
+                least=$kib
+              done
+              echo "LEAST $least KiB $name"
+              grep -h "overflowed\|panicked" -A3 out | head -5 || true
+            done
           }
           measure 'version = "=0.3.0"'
           measure 'git = "https://github.com/laravel/rust-framework", branch = "0.x"'
