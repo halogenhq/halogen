@@ -207,7 +207,7 @@ pub(super) async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
-    props.extend(action_badges);
+    props.extend(action_badges.map(|(name, badges)| (name, live(badges, &listeners))));
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
@@ -489,8 +489,8 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     )
 }
 
-// The page has the prop only when an action that the user sees reads a badge, which takes the header's states: a reload
-// that leaves the prop out reads neither.
+// The page has the prop only when an action that the user sees reads a badge, which takes the header's states. Those are
+// read for a response that has the prop, and not for each poll of a list whose actions read none.
 async fn action_badges<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     user: &U,
@@ -501,7 +501,7 @@ async fn action_badges<U: PanelUser>(
         RecordLessPage::Index => PageComponent::ResourcesIndex,
         RecordLessPage::Create => PageComponent::ResourcesCreate,
     };
-    if !partial::takes(request, component, "actionBadges") {
+    if !resource.schema().has_count_badges(page) || !partial::takes(request, component, "actionBadges") {
         return Ok(None);
     }
     Ok(header(resource, user, page).await?.badges.prop())

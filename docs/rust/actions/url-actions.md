@@ -59,7 +59,7 @@ For a header without a target record, use `ResourceUrlAction<ProductResource>`. 
 
 ::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/5]{meta='title="src/admin/resources/products.rs"'}
 
-`index_header_actions` adds **Drafts** with `add_resource_url`. The count loads after the page, so a slow one doesn't hold up the list. **Drafts** keeps room for it and can be followed at once. Admins see the link at zero drafts too, without a badge, since the callback returns `None`. With a fixed `count_badge`, that one shows instead.
+`index_header_actions` adds **Drafts** with `add_resource_url`. The count loads after the page, so a slow one doesn't hold up the list. **Drafts** keeps room for it and can be followed at once. It loads again with the tabs' counts as a product is saved from the list, and as the list polls or updates live. Admins see the link at zero drafts too, without a badge, since the callback returns `None`. With a fixed `count_badge`, that one shows instead.
 
 A resource link also works on record page headers. It has no run endpoint, so a run request returns `404`. Omitting the URL fails boot.
 

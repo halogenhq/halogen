@@ -416,7 +416,9 @@ fn a_resource_actions_badge_is_read_for_the_user_apart_from_its_state() {
 
 #[test]
 fn a_page_without_an_action_that_reads_a_badge_has_no_prop_for_them() {
+    assert!(!Actions::<Notes>::new().add::<Publish>().has_count_badges());
     let actions = Actions::<Notes>::new().add_resource_action::<Recount>();
+    assert!(actions.has_count_badges());
     let hidden = BTreeMap::new();
     assert!(actions.badges(&(), &hidden).prop().is_none());
     let states = ready(actions.record_less_states(&())).unwrap();
