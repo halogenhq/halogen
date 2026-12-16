@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
@@ -48,6 +49,17 @@ func init() {
 		}
 
 		return p.writeImportRow(ctx, tenant, resource, user, headers, cells, mapping)
+	}
+	testhook.CreateAccessToken = func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error) {
+		p, err := registeredPanel(ctx, panel)
+		if err != nil {
+			return ai.CreatedAccessToken{}, err
+		}
+		if p.ai.tokens == nil {
+			return ai.CreatedAccessToken{}, fmt.Errorf(`halogen: the %s panel keeps no personal access tokens: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, panel)
+		}
+
+		return p.ai.tokens.Create(ctx, user, token)
 	}
 	testhook.InstalledPlugins = func(value any) []testhook.InstalledPlugin {
 		p, ok := engineOf(value).(*panel)
