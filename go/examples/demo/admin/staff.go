@@ -93,6 +93,9 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(schema.OperationEdit),
 				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(schema.OperationCreate),
+				// Staff away from the newsroom read every time in their own
+				// zone.
+				timeZoneSelect(&u.Timezone).HiddenOn(schema.OperationCreate),
 				// The website shows the portrait too, so it has a public URL.
 				// A round portrait, which the staff page and the website crop
 				// alike.
@@ -125,10 +128,13 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					HeaderTooltip("What the magazine paid for their posts").
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
-			).Filters(
-				table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
-			)
+					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
+			).
+				// Lines part the figures, which are read across.
+				ColumnBorders().
+				Filters(
+					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
+				)
 		}).
 		// An admin sends a freelancer a statement of what the magazine
 		// owes them from their row.
