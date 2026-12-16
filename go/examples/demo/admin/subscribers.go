@@ -106,7 +106,7 @@ func Subscribers() *Resource[models.Subscriber] {
 				// the address alone, and by name apart from it.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
 				// It sorts by the first name, which every reader has.
-				table.NewComputedTextColumn("name", func(s *models.Subscriber) any {
+				table.NewComputedTextColumn("name", func(s *models.Subscriber) string {
 					if s.LastName == nil {
 						return s.FirstName
 					}

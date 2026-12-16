@@ -46,7 +46,7 @@ func AverageOrderTable(c *models.Customer) *table.Table {
 // the address it writes to.
 func ContactTable(c *models.Customer) *table.Table {
 	return table.New(
-		table.NewComputedTextColumn("contact", func(customer *models.Customer) any {
+		table.NewComputedTextColumn("contact", func(customer *models.Customer) string {
 			if customer.Phone != nil {
 				return *customer.Phone
 			}
