@@ -47,6 +47,30 @@ func TestAQueuedRunSplitsItsSelectionIntoJobsOfAHundredButAnAtomicOnesNot(t *tes
 	}
 }
 
+func TestAnImportIsKeyedByItsUserPanelTenantAndList(t *testing.T) {
+	list := origin{Panel: "admin", Resource: "subscribers", Owner: "31"}
+	related := origin{Panel: "admin", TenantKey: "1", Resource: "staff", Record: "7", Relation: "posts", Owner: "31"}
+	nested := origin{Panel: "admin", TenantKey: "a b", Resource: "meetups/agenda-items", Parent: "x/y", Owner: "31"}
+	for _, c := range []struct {
+		at         origin
+		key, batch string
+	}{
+		{list, "halogen.import.31/admin//subscribers", "halogen.import.subscribers"},
+		{related, "halogen.import.31/admin/1/staff/7/relations/posts", "halogen.import.staff.posts"},
+		{nested, "halogen.import.31/admin/a%20b/meetups/x%2Fy/agenda-items", "halogen.import.meetups/agenda-items"},
+	} {
+		if key := (&queuedImport{Origin: c.at}).uniqueKey(); key != c.key {
+			t.Errorf("the import's key is %s, not %s", key, c.key)
+		}
+		if batch := c.at.batchName("import"); batch != c.batch {
+			t.Errorf("the import's batches are named %s, not %s", batch, c.batch)
+		}
+	}
+	if batch := related.batchName("action", "publish"); batch != "halogen.action.staff.posts.publish" {
+		t.Errorf("the action's batch is named %s", batch)
+	}
+}
+
 func TestAnImportsWorkFilesNameItAndNoOtherFileDoes(t *testing.T) {
 	directory := origin{Panel: "admin", Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "7"}.directory()
 	im := queuedImport{ID: "01KCB4Q4ZQ0000000000000000", Origin: origin{Panel: "admin", Tenant: "forge", TenantKey: "1", Resource: "subscribers", Owner: "7"}}

@@ -2,11 +2,12 @@ use laravel::Application;
 use laravel::queue::{PushedBatch, QueueFake};
 use laravel::testing::{RunsWorkflows, TestWorkflow};
 
-use crate::action::queued::BATCH_PREFIX;
 use crate::action::{ActionName, QueuedActions};
 use crate::import::{DurableImport, QueuedImport};
 use crate::relation_manager::{ManagesRelation, OwnedBy};
 use crate::{ModelResource, Resource};
+
+const BATCH_PREFIX: &str = "halogen.action.";
 
 /// Assertions on the queued actions' runs that laravel-rust's queue fake recorded, which it holds
 /// without running their jobs, and the jobs themselves, for a test to run one at a time (D35):

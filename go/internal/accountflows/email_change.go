@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -67,7 +68,7 @@ func (a *Accounts) applyChange(r *web.Request, revert bool) *web.Response {
 		target, key, blocked = a.services.Login, "reverted", from
 	}
 	expired := false
-	err := cache.Lock("halogen.email_change.lock:"+panel+"|"+id, 10*time.Second).BlockRun(r, 10*time.Second, func(ctx context.Context) error {
+	err := cache.Lock(names.CacheKey("halogen.email_change.lock", panel, id), 10*time.Second).BlockRun(r, 10*time.Second, func(ctx context.Context) error {
 		found, err := a.users.Find(ctx, id)
 		if err != nil {
 			return err
@@ -81,7 +82,7 @@ func (a *Accounts) applyChange(r *web.Request, revert bool) *web.Response {
 			expired = true
 			return nil
 		}
-		block := "halogen.email_change.blocked:" + panel + "|" + id + "|" + strings.ToLower(blocked)
+		block := names.CacheKey("halogen.email_change.blocked", panel, id, strings.ToLower(blocked))
 		if revert {
 			if err := cache.Put(ctx, block, true, time.Hour); err != nil {
 				return err

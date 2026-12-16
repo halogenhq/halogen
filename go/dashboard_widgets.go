@@ -2,8 +2,6 @@ package halogen
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -263,8 +262,7 @@ func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.Wid
 	if current, ok := tenantOf(ctx); ok {
 		tenant = fmt.Sprint(current.Key)
 	}
-	hash := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s", filters, auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), list, tenant, p.id))
-	key := "halogen:widget:" + widget.Type.PkgPath() + "." + widget.Type.Name() + ":" + hex.EncodeToString(hash[:8])
+	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), string(list), tenant, p.id)
 
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
 }

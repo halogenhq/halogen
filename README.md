@@ -117,14 +117,6 @@ Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-st
 
 The [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported versions of each dependency and database.
 
-## Status
-
-Rust 0.3.0 is released on crates.io and npm. Minor releases before 1.0 may change public APIs, and each one has an [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade).
-
-The Go edition is untagged until it matches Rust, and its docs follow the development branch. Use a commit's pseudo-version while developing.
-
-Halogen takes its naming and coverage from [Filament](https://filamentphp.com), and Filament is the PHP option if that's where you're building.
-
 ## Contributing
 
 Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) for bugs, feature proposals and pull requests. Questions go to [GitHub Discussions](https://github.com/halogenhq/halogen/discussions).

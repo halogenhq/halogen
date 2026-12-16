@@ -13,7 +13,7 @@ use serde_json::Value;
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
-use crate::hash::sha256_hex;
+use crate::hash::cache_key;
 use crate::model_column::HasQuery;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ModelQuery, scoped_query};
@@ -801,7 +801,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             crate::tenancy::ownership::cache_scope(),
         ))?;
         // The whole digest: two users' keys that met would show one the other's data.
-        let key = format!("halogen:widget:{}:{}", self.type_name, sha256_hex(shown));
+        let key = cache_key("halogen:widget", &[self.type_name, &shown]);
         let (content, name) = (self.content, self.name.clone());
         laravel::cache::flexible(&key, fresh, stale, async move || {
             resolve(content, &name, panel, user, filters, (location, resource), query_string).await
