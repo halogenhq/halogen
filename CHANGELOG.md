@@ -186,6 +186,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: an action that leads to the list that it ran on, as a delete does, keeps the list's search, filters, tab and page, where the list opened without them.
 - Go: the global search finds a record once where a resource and its `Clone` both show it, under the first of the two.
 - Go: the modal of an action that requires a password confirmation opens, and its run asks for the confirmation, where the modal failed to load.
+- Rust: the 404 page of a tenant that the user can't open loads no navigation badges, where a badge that reads the tenant's key failed it with a `500`.
+- Go: the page paints the tenant's row before the renderer's bundle runs, so the sidebar's items don't move as it starts.
 
 ## [0.4.0] - 2026-12-16
 
