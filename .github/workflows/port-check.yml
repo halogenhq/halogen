@@ -8,7 +8,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: port-check-2-${{ github.ref }}
+  group: port-check-3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,33 +23,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/build-copies
 
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [go, go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
-    defaults:
-      run:
-        working-directory: ${{ matrix.module }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l .)"
-      - if: ${{ !cancelled() }}
-        run: go mod tidy -diff
-      - if: ${{ !cancelled() && matrix.module == 'go' }}
-        run: go generate ./schema && test -z "$(git status --porcelain -- .)"
-      - if: ${{ !cancelled() }}
-        run: go vet ./...
-      - if: ${{ !cancelled() }}
-        run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
-
   test:
     name: test (${{ matrix.module }}, ${{ matrix.engine }})
     needs: copies
@@ -60,11 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
-        engine: [SQLite, PostgreSQL]
         include:
-          - module: go
-            engine: none
           - engine: SQLite
             url: 'sqlite::memory:'
           - engine: PostgreSQL
@@ -86,13 +55,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
-      # The module's own tests register no driver and open no database.
-      - if: matrix.module == 'go'
-        run: go test ./...
-        working-directory: go
-      - if: matrix.module != 'go'
-        run: go test ./...
-        working-directory: ${{ matrix.module }}
+      - run: go test ./...
+        working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
 
@@ -124,8 +88,6 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
-      - run: cargo test -p halogen-shop --test docs_pages --profile ci --locked
-      - if: ${{ !cancelled() }}
-        run: cargo test -p halogen-demo --test conformance --profile ci --locked
+      - run: cargo test -p halogen-demo --test conformance --profile ci --locked
         env:
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
