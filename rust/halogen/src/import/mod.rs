@@ -43,8 +43,13 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, RECORD_LOCK_SECONDS, record_lock};
+pub(crate) use workflow::import_run;
+pub use workflow::{
+    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, RECORD_LOCK_SECONDS,
+    record_lock,
+};
 
+use crate::broadcast::gathered;
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::i18n::Label;
@@ -651,27 +656,30 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        for (line, row) in lines.clone().zip(rows) {
-            if written.contains(&line) {
-                continue;
+        gathered(Box::pin(async {
+            for (line, row) in lines.clone().zip(rows) {
+                if written.contains(&line) {
+                    continue;
+                }
+                let row = Row {
+                    headers: &self.headers,
+                    mapping: &self.mapping,
+                    cells: &row,
+                };
+                let imported = ImportedRow { import: &self.id, line };
+                let written = crate::macro_support::boxed(|| {
+                    write_row(&panel, resource, importer, &related, user, &row, Some(imported))
+                })
+                .await;
+                if let Err(error) = written {
+                    failures.push(Failure {
+                        error: reason(&panel, &error),
+                        row: row.cells.to_vec(),
+                    });
+                }
             }
-            let row = Row {
-                headers: &self.headers,
-                mapping: &self.mapping,
-                cells: &row,
-            };
-            let imported = ImportedRow { import: &self.id, line };
-            let written = crate::macro_support::boxed(|| {
-                write_row(&panel, resource, importer, &related, user, &row, Some(imported))
-            })
-            .await;
-            if let Err(error) = written {
-                failures.push(Failure {
-                    error: reason(&panel, &error),
-                    row: row.cells.to_vec(),
-                });
-            }
-        }
+        }))
+        .await;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
         // After the failures' file, which marks the chunk done, so that a chunk that runs again after
@@ -722,13 +730,21 @@ impl QueuedImport {
 
     /// The notification that tells the user who asked for the import that it stopped. The rows
     /// written before it stopped stay written, and the import's files and the record of its rows
-    /// stay, so that `workflow:retry` resumes it, until `halogen:prune` deletes them.
+    /// stay until `halogen:prune` deletes them, so that "Try again" resumes it while they are kept.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
-        Ok(Notification::new(panel.trans("imports.failed.title", &[]))
+        let notification = Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
-            .status(Status::Danger))
+            .status(Status::Danger);
+        if self.disk()?.missing(&self.input_path(0)).await? {
+            return Ok(notification);
+        }
+        let retry = NotificationAction::new(panel.trans("imports.failed.retry", &[]))
+            .run_url(panel.url(&retry_path(&self.place(), &self.id)))
+            .mark_as_read()
+            .close();
+        Ok(notification.actions([retry]))
     }
 
     // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
@@ -758,7 +774,7 @@ impl QueuedImport {
     }
 
     fn input_path(&self, chunk: u64) -> String {
-        format!("{}/{chunk:06}.json", self.work_directory())
+        chunk_path(&self.work_directory(), chunk)
     }
 
     fn failures_path(&self, chunk: u64) -> String {
@@ -780,6 +796,27 @@ impl QueuedImport {
             &failures_name(&self.id),
         )
     }
+}
+
+// A POST, since `PreventRequestForgery` lets every `GET` through.
+pub(crate) fn retry_path(place: &str, id: &str) -> String {
+    format!("/{place}/imports/retry/{id}")
+}
+
+/// The directory of the files of `owner`'s import `id` at `place`, under the request's panel and
+/// tenant.
+pub(crate) fn work_of(owner: &str, place: &str, id: &str) -> String {
+    work_directory(&export::workplace_owner(owner, &Workplace::current()), place, id)
+}
+
+/// Whether the import whose files are in `work` keeps the rows of its file, which its retry resumes
+/// from.
+pub(crate) async fn is_kept(disk_name: Option<&str>, work: &str) -> laravel::Result<bool> {
+    disk(disk_name)?.exists(&chunk_path(work, 0)).await
+}
+
+fn chunk_path(work: &str, chunk: u64) -> String {
+    format!("{work}/{chunk:06}.json")
 }
 
 // The ID of the import whose work file is at `path`, as its path spells it, and when it started, in milliseconds since the

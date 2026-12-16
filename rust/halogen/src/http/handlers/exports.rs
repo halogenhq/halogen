@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::export::{ExportRequest, owner};
+use crate::hash::sha256_hex;
 use crate::http::throttle;
 use crate::macro_support::boxed;
 use crate::relation_manager::bind;
@@ -20,6 +21,9 @@ use crate::{PanelId, PanelUser};
 const START_LIMIT: Limit = Limit::per_minute(10);
 
 const STREAM_LIFETIME_MINUTES: i64 = 5;
+
+// Of two clicks on Export at once, or this many seconds apart, the first alone queues the list.
+const START_LOCK_SECONDS: i64 = 10;
 
 #[derive(Serialize, Deserialize)]
 struct PendingStream {
@@ -133,8 +137,19 @@ async fn start<U: PanelUser, I: PanelId>(
     }
     panel.access.rule.check(user).await?.authorize()?;
     let to_page = back();
-    let queued = export.into_queued(&slug, user, panel.files.disk.as_deref(), manager);
-    exports.queue_export(user, queued).await?;
+    let place = panel.url(&format!("/{slug}"));
+    let started = sha256_hex(serde_json::to_vec(&(owner(user), place, &manager, &export_request))?);
+    let lock = cache::lock(
+        &format!("halogen.exports.start:{started}"),
+        START_LOCK_SECONDS.seconds(),
+    )?;
+    if lock.acquire().await? {
+        let queued = export.into_queued(&slug, user, panel.files.disk.as_deref(), manager);
+        if let Err(error) = exports.queue_export(user, queued).await {
+            lock.release().await?;
+            return Err(error);
+        }
+    }
     Notification::new(panel.trans("exports.queued.title", &[]))
         .body(panel.trans("exports.queued.body", &[]))
         .status(Status::Info)

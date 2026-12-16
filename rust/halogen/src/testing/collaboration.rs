@@ -177,7 +177,7 @@ impl AssertsCollaboration for BroadcastFake {
 fn written(fake: &BroadcastFake, slug: &str, key: &str) -> Vec<Broadcasted> {
     fake.broadcasted::<RecordsChanged>()
         .into_iter()
-        .filter(|broadcast| broadcast.payload["resource"] == slug && key_text(&broadcast.payload["key"]) == key)
+        .filter(|broadcast| broadcast.payload["resource"] == slug && super::broadcast::names(broadcast, key))
         .collect()
 }
 

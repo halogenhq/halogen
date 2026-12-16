@@ -15,6 +15,7 @@ use crate::action::{
     ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
 };
+use crate::broadcast::gathered;
 use crate::form::input::save_alone;
 use crate::form::{FieldAccess, Form, Operation};
 use crate::http::precognition;
@@ -975,9 +976,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                         records,
                     });
                 }
-                let outcome = actions
-                    .run_bulk_action(self.user, &action.name, &keys, versions, input, &related)
-                    .await?;
+                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input, &related);
+                let outcome = gathered(run).await?;
                 Ok(Ran::Outcome(outcome))
             }
         }

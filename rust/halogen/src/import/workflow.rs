@@ -4,9 +4,10 @@ use std::ops::Range;
 
 use laravel::cache::{self, Lock};
 use laravel::db;
+use laravel::queue::{self, BatchId};
 use laravel::time::ToSpan;
 use laravel::validation::InvalidInput;
-use laravel::workflow::{self, RunId, Status, Workflow};
+use laravel::workflow::{self, Resumed, Run, RunId, Status, Workflow};
 use serde_json::Value;
 
 use super::QueuedImport;
@@ -16,6 +17,15 @@ use crate::{ModelResource, PanelUser};
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
 /// import of many chunks waits a few times rather than reading an inbox once for each chunk.
 pub const BATCH_CHUNKS: u64 = 10;
+
+/// How long the run waits for a batch's callback before it reads the batch itself, in minutes: a
+/// callback that failed, or that came while the run had failed and lost its tokens, resumes nothing.
+pub const BATCH_CHECK_MINUTES: i64 = 10;
+
+// The labels of an import's run, by which a retry from the panel finds it, checks whose it is and follows it.
+const IMPORT_ATTRIBUTE: &str = "import";
+const ROWS_ATTRIBUTE: &str = "rows";
+const FILES_ATTRIBUTE: &str = "files";
 
 /// The table where each row of a queued import is recorded, by the import's `import_id` and the
 /// row's `line` below the header from 0, in the transaction that writes the row. The host's
@@ -99,6 +109,52 @@ impl QueuedImport {
         (0..self.batches().len()).map(|batch| self.batch_token(batch)).collect()
     }
 
+    /// Labels `run` with the import's ID, its number of rows and the directory of its files, under its
+    /// user, panel, tenant and resource, by which "Try again" in the panel finds a run that failed,
+    /// checks that it is the user's, and follows it again.
+    pub fn set_run_attributes(&self, run: &Run) {
+        run.set_attribute(IMPORT_ATTRIBUTE, self.id.as_str());
+        run.set_attribute(ROWS_ATTRIBUTE, self.rows.to_string());
+        run.set_attribute(FILES_ATTRIBUTE, self.work_directory());
+    }
+
+    /// Waits in `run` for the callback of the batch `batch`, queued as `id`, and reads the batch itself
+    /// every [`BATCH_CHECK_MINUTES`] until the callback comes or the batch has finished or is gone.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the run's store or the batches table can't be read.
+    pub async fn wait_for_batch(&self, run: &Run, batch: usize, id: BatchId) -> laravel::Result<()> {
+        let mut finished = run.inbox_for::<()>(self.batch_token(batch));
+        let mut check = 0;
+        while finished.next().timeout(BATCH_CHECK_MINUTES.minutes()).await?.is_none() {
+            check += 1;
+            let is_over = run
+                .step(format!("check batch {batch} #{check}"), async move {
+                    let found = queue::find_batch(id).await?;
+                    laravel::Result::Ok(found.is_none_or(|batch| batch.is_finished()))
+                })
+                .await?;
+            if is_over {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Tells the run `run` that the batch `batch` has finished. A run that is gone or was cancelled
+    /// leaves the import's files behind, which this deletes; a failed run keeps them for its retry.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the run's store, the disk or the rows' table can't be reached.
+    pub async fn finish_batch(&self, run: RunId, batch: usize) -> laravel::Result<()> {
+        if workflow::resume(self.batch_token(batch), ()).await? == Resumed::NotFound && is_gone(run).await? {
+            self.discard().await?;
+        }
+        Ok(())
+    }
+
     /// The key that keeps one import of a user's into a resource, or into a manager's owner record,
     /// running at a time, `halogen.import.{user}.{resource}`.
     pub fn unique_key(&self) -> String {
@@ -151,6 +207,33 @@ impl QueuedImport {
 pub(super) async fn is_cancelled(run: RunId) -> laravel::Result<bool> {
     let run = workflow::find(run).await?;
     Ok(run.is_some_and(|run| run.status() == Status::Cancelled))
+}
+
+async fn is_gone(run: RunId) -> laravel::Result<bool> {
+    let run = workflow::find(run).await?;
+    Ok(run.is_none_or(|run| run.status() == Status::Cancelled))
+}
+
+/// The run of an import, as its labels find it.
+pub(crate) struct ImportRun {
+    pub(crate) id: RunId,
+    pub(crate) status: Status,
+    pub(crate) rows: u64,
+    pub(crate) files: String,
+}
+
+pub(crate) async fn import_run(id: &str) -> laravel::Result<Option<ImportRun>> {
+    let runs = workflow::runs().attribute(IMPORT_ATTRIBUTE, id).limit(1).await?;
+    Ok(runs.into_iter().next().map(|mut run| ImportRun {
+        id: run.id,
+        status: run.status,
+        rows: run
+            .attributes
+            .get(ROWS_ATTRIBUTE)
+            .and_then(|rows| rows.parse().ok())
+            .unwrap_or_default(),
+        files: run.attributes.remove(FILES_ATTRIBUTE).unwrap_or_default(),
+    }))
 }
 
 #[cfg(test)]

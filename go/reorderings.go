@@ -156,7 +156,9 @@ func (pg *resourcePages[U]) reorderings(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	changed, err := resource.reorder(r)
+	ctx, tell := gather(r)
+	defer tell()
+	changed, err := resource.reorder(r.WithContext(ctx))
 	if err != nil {
 		return web.Fail(err)
 	}

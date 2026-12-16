@@ -17,7 +17,7 @@ use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_chan
 /// broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
 /// ```
 pub trait AssertsHalogenBroadcasts {
-    /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`
+    /// Assert that the panel broadcast a [`RecordsChanged`] that names the record of `R` whose key is `key`
     /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, under the write's tenant in a
     /// panel with tenants, which its open edit forms follow, as well as on `R`'s.
     ///
@@ -35,6 +35,11 @@ pub trait AssertsHalogenBroadcasts {
     fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self;
 }
 
+pub(super) fn names(changed: &Broadcasted, key: &str) -> bool {
+    let mut keys = changed.payload["keys"].as_array().into_iter().flatten();
+    keys.any(|changed| key_text(changed) == key)
+}
+
 impl AssertsHalogenBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_record_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
@@ -50,7 +55,7 @@ impl AssertsHalogenBroadcasts for BroadcastFake {
                 .unwrap_or_else(|| resource_channel(panel, tenant, resource.identity().slug()));
             let channel = format!("private-{channel}");
             broadcast.payload["resource"] == resource.identity().slug()
-                && key_text(&broadcast.payload["key"]) == key_text(&key)
+                && names(broadcast, &key_text(&key))
                 && broadcast.channels.contains(&channel)
         };
         let recorded = self.broadcasted::<RecordsChanged>();

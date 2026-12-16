@@ -10,6 +10,7 @@ use crate::PanelUser;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::{Decision, Scope};
 use crate::api::auth;
+use crate::broadcast::gathered;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
 use crate::schema::{ActionItem, BuiltinActionName};
@@ -62,10 +63,8 @@ pub(crate) async fn destroy<U: PanelUser>(
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = if in_toolbar {
-        let outcome = actions
-            .run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related)
-            .await?;
-        outcome.to_schema()
+        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related);
+        gathered(run).await?.to_schema()
     } else {
         let mut outcome = BulkOutcome::new(&keys);
         for key in &keys {

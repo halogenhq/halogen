@@ -95,7 +95,7 @@ A broadcast identifies what changed. Each browser reloads under its own user's p
 
 | Type | Destination | Fields |
 |---|---|---|
-| `halogen::broadcast::RecordsChanged` | Resource channel and, when possible, record channel | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
+| `halogen::broadcast::RecordsChanged` | Resource channel and, when possible, the channel of each record | `panel`, `tenant`, `resource`, `keys` of up to 100 records, `actor`, `deleted` |
 | `halogen::discussions::DiscussionChanged` | Private channel for the record or page discussion | `message` holds the message ID |
 
 Start with `halogen.{panel}.{resource}`. Strip outer slashes from the panel path and replace internal slashes with semicolons. Insert the tenant segment before the resource when applicable. Append `.{key}` for a record channel. A key that can't appear in a channel leaves only the resource channel. Notifications go to the recipient's channel.

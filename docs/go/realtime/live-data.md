@@ -20,7 +20,7 @@ By default a list collects the changes that arrive while it's open behind a **3 
 
 ::include[../../../go/examples/shop/docs/realtime/live-data/refresh/orders.go#realtime/live-data/1]{meta='title="admin/orders.go"'}
 
-Each reload runs the list's current query again, with its search, filters, sort and page, and each response applies the recipient's scope and visible columns. The list's records, record actions, versions, groups, summaries and tab counts reload together, gathered for two seconds, so a bulk action's run reloads them once.
+Each reload runs the list's current query again, with its search, filters, sort and page, and each response applies the recipient's scope and visible columns. The list's records, record actions, versions, groups, summaries and tab counts reload together, at most once every two seconds, so a long import doesn't reload the list for each event.
 
 ## Follow your own event
 

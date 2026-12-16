@@ -19,7 +19,7 @@ Call `Broadcasting` on every panel that needs it:
 
 ::include[../../../go/examples/shop/docs/realtime/set-up/admin/panel.go#realtime/set-up/1]{meta='title="admin/panel.go"'}
 
-Once a write of the panel commits, the panel broadcasts a `halogen.RecordsChanged` that names its panel, tenant, resource, primary key, writer and whether it deleted the record. Each recipient reloads the record through its own access rules. A change made outside the panel reaches its pages through an [event of your own](live-data.md#follow-your-own-event) or polling.
+Once a write of the panel commits, the panel broadcasts a `halogen.RecordsChanged` that names its panel, tenant, resource, writer, the primary keys and whether the records were deleted. A bulk action, an import or a reorder sends one event for up to 100 records. Each recipient reloads them through its own access rules. A change made outside the panel reaches its pages through an [event of your own](live-data.md#follow-your-own-event) or polling.
 
 ## Connect to Reverb
 

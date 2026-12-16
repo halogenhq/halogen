@@ -147,7 +147,8 @@ fn action_batches(queue: &QueueFake) -> Vec<(String, usize)> {
 }
 
 /// Runs a resource's durable import in the test's process, over laravel-rust's workflow test
-/// helpers, as a worker would, stopping where the test says:
+/// helpers, as a worker would, stopping where the test says. A dispatch step's output is the ID of
+/// the batch that it queued, which the run reads once its callback is late:
 ///
 /// ```ignore
 /// use halogen::testing::prelude::*;
@@ -155,7 +156,7 @@ fn action_batches(queue: &QueueFake) -> Vec<(String, usize)> {
 /// let run = app
 ///     .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
 ///     .claim(&import.batch_token(0))
-///     .with_step("dispatch batch 0", ())
+///     .with_step("dispatch batch 0", "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10")
 ///     .await;
 /// run.assert_waiting_for(&import.batch_token(0));
 /// ```

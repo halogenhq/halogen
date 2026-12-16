@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use laravel::console::{Console, command};
+use laravel::console::{Console, clap};
 use laravel::prelude::*;
-use laravel::storage::Disk;
+use laravel::storage::{Disk, NotFound};
 use laravel::stream::TryStreamExt;
-use laravel::time::{ZonedDateTime, ZonedDateTimeArithmetic};
+use laravel::time::{Span, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
@@ -195,18 +195,30 @@ impl Pruned {
 /// panel's `collaboration_draft_retention`, 30 days unless set, and the personal access tokens and
 /// the OAuth server's codes and tokens that expired or were revoked more than a day ago. Schedule it, as in
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
-/// or entries that can't be, are reported, the rest is deleted, and the command fails.
-#[command("halogen:prune")]
-pub(super) async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
-    let panels = panels.files();
-    let mut failed = false;
-    for (index, files) in panels.iter().enumerate() {
-        // Panels may share a disk, and each has a retention of its own. A panel that the application no longer has
-        // leaves its files to the others.
-        let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
-        failed |= prune_panel(files, &is_own, console).await;
+/// or entries that can't be, are reported, the rest is deleted, and the command fails. One run goes at a time, on
+/// every server that shares the application's cache store: another says that it is already running and stops.
+#[derive(clap::Parser)]
+#[command(name = "halogen:prune")]
+pub(crate) struct Prune;
+
+#[laravel::console::command(isolated)]
+impl Prune {
+    // Past the longest prune, so that a run which a crash stopped keeps the next one off for a few hours at most.
+    fn isolation_lock_expires_at(&self) -> Span {
+        6.hours()
     }
-    Ok(u8::from(failed))
+
+    async fn handle(self, panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+        let panels = panels.files();
+        let mut failed = false;
+        for (index, files) in panels.iter().enumerate() {
+            // Panels may share a disk, and each has a retention of its own. A panel that the application no longer
+            // has leaves its files to the others.
+            let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
+            failed |= prune_panel(files, &is_own, console).await;
+        }
+        Ok(u8::from(failed))
+    }
 }
 
 /// The panel of `panels` that wrote the export's or the import's file at `path`. A panel with a domain answers there
@@ -370,7 +382,8 @@ async fn all_files(name: Option<&str>, directory: &str) -> laravel::Result<(Disk
     Ok((disk, paths))
 }
 
-/// Deletes the files `paths` last written more than `seconds` ago.
+/// Deletes the files `paths` last written more than `seconds` ago. A file that went since the listing, as a finished
+/// import's do, is passed over.
 async fn prune_files(disk: &Disk, paths: &[String], seconds: i64, pruned: &mut Pruned) {
     for path in paths {
         match is_older_than(disk, path, seconds).await {
@@ -379,6 +392,7 @@ async fn prune_files(disk: &Disk, paths: &[String], seconds: i64, pruned: &mut P
                 Ok(()) => pruned.deleted += 1,
                 Err(error) => pruned.fail(error),
             },
+            Err(error) if error.is::<NotFound>() => {}
             Err(error) => pruned.fail(error),
         }
     }

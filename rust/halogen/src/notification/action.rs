@@ -90,6 +90,12 @@ impl NotificationAction {
         }
     }
 
+    // An endpoint of the panel's own, which authorizes and throttles what it runs.
+    pub(crate) fn run_url(mut self, url: String) -> Self {
+        self.run_url = Some(url);
+        self
+    }
+
     /// The URL the action opens.
     pub fn url(mut self, url: impl Into<String>) -> Self {
         self.url = Some(url.into());

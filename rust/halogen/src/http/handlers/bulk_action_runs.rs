@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use crate::action::{
     BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
 };
+use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
 use crate::macro_support::boxed;
@@ -137,10 +138,8 @@ async fn run<U: PanelUser>(
         resource.actions().queue_run(user, queued).await?;
         return queued_response(panel, &definition.label, request.header("referer"));
     }
-    let outcome = resource
-        .actions()
-        .run_bulk_action(user, action, &keys, versions, run.input, &related)
-        .await?;
+    let actions = resource.actions();
+    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, run.input, &related)).await?;
     let undo = bulk_undo(panel, user, &**resource, action, &succeeded(&outcome)).await?;
     bulk_response(
         panel,

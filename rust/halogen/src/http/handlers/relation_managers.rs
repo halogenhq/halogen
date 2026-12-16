@@ -15,6 +15,7 @@ use super::bulk_action_runs::{
 };
 use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
+use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -514,10 +515,8 @@ pub(crate) mod bulk_actions {
             manager.actions().queue_run(&user, queued).await?;
             return queued_response(&panel, &definition.label, request.header("referer"));
         }
-        let outcome = manager
-            .actions()
-            .run_bulk_action(&user, &action, &keys, versions, run.input, &related)
-            .await?;
+        let actions = manager.actions();
+        let outcome = gathered(actions.run_bulk_action(&user, &action, &keys, versions, run.input, &related)).await?;
         let undo = match undoing(&panel, &*manager) {
             Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
             None => None,
