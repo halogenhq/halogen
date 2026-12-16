@@ -131,7 +131,7 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 			pages := &resourcePages[storyUser]{panel: panel, resource: resource}
 			run := &queuedRun{Action: "reserve", Kind: queuedRecord, Keys: []string{"7"}, Input: jsontext.Value("{}"), Chunk: 1}
 
-			outcomes, err := pages.runQueued(submit(http.MethodPost, "{}").WithContext(client.Context()), run)
+			outcomes, err := pages.runQueued(submit(http.MethodPost, "{}").WithContext(auth.WithUser(client.Context(), &storyUser{ID: 1})), run)
 			if err != nil {
 				t.Fatalf("%s, with APP_DEBUG=%s: the run fails with %v", name, debug, err)
 			}
