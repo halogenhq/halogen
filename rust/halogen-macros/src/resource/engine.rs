@@ -69,7 +69,7 @@ pub(super) fn model_facts(
             Some(related) => quote!(::core::option::Option::Some(#related::query)),
             None => quote!(::core::option::Option::None),
         };
-        quote_spanned!(relation.span()=> RelationFact::new(#name, ResourceModel::#relation, #queried))
+        quote_spanned!(relation.span()=> RelationFact::new::<ResourceModel, _>(#name, ResourceModel::#relation, #queried))
     });
     quote! {
         fn model_facts() -> &'static ::halogen::macro_support::ModelFacts {
