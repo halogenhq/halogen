@@ -233,7 +233,7 @@ func TestAPostShowsTheTagsOfItsOwnTitleAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A forged link to another title's tag.
-	if err := model.Attach(ctx, &post, "tags", embedded.ID); err != nil {
+	if err := model.Attach(ctx, &post, embedded); err != nil {
 		t.Fatal(err)
 	}
 	editor := tests.As(t, client, models.RoleEditor)

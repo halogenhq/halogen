@@ -55,7 +55,7 @@ func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 	ctx := client.Context()
 	member := func(name, email string, publication *models.Publication) *models.User {
 		user := create(t, ctx, &models.User{Name: name, Email: email, Password: "unused", Role: models.RoleAuthor})
-		if err := model.Attach(ctx, publication, "users", user.ID); err != nil {
+		if err := model.Attach(ctx, publication, user); err != nil {
 			t.Fatal(err)
 		}
 		return user

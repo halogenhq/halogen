@@ -96,7 +96,7 @@ func exporterData(models map[string]modelStruct, model string, generate bool) (m
 	var columns []string
 	if generate {
 		for _, field := range read.fields {
-			if field.relation == "" && field.column != "id" && field.column != "password" && !unwritten[field.column] {
+			if field.relation == "" && field.column != "id" && field.column != "password" && !field.hidden && !unwritten[field.column] {
 				columns = append(columns, fmt.Sprintf("export.NewColumn(&p.%s)", field.name))
 			}
 		}

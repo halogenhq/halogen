@@ -39,9 +39,9 @@ func TestAWriterWorksOnTheirOwnUnpublishedPostsOfTheTitle(t *testing.T) {
 	// The case tenancy/portal-drafts opens their own draft and a colleague's.
 	list := writer.Get("/write/forge/drafts").AssertOK()
 	for _, record := range list.Prop[[]map[string]any]("records.data") {
-		post, err := model.Find[models.Post](client.Context(), int64(record["id"].(float64)))
-		if err != nil || post.UserID != bao.ID || post.Published || post.PublicationID != forge.ID {
-			t.Errorf("the drafts list %+v, %v", post, err)
+		post := client.Find[models.Post](int64(record["id"].(float64)))
+		if post.UserID != bao.ID || post.Published || post.PublicationID != forge.ID {
+			t.Errorf("the drafts list %+v", post)
 		}
 	}
 	// The Anvil's post and drafts.
@@ -116,9 +116,9 @@ func TestAWriterReadsThePortalInTheLanguageTheyChoose(t *testing.T) {
 	if chosen := switched.Cookie("halogen_locale"); chosen == nil || chosen.Path != "/write" {
 		t.Errorf("the browser keeps the choice as %+v, not under the portal's path", chosen)
 	}
-	saved, err := model.Find[models.User](client.Context(), bao.ID)
-	if err != nil || saved.PortalLocale == nil || *saved.PortalLocale != "en" || saved.Locale != bao.Locale {
-		t.Fatalf("the writer's choice is saved as %+v, %v", saved, err)
+	saved := client.Find[models.User](bao.ID)
+	if saved.PortalLocale == nil || *saved.PortalLocale != "en" || saved.Locale != bao.Locale {
+		t.Fatalf("the writer's choice is saved as %+v", saved)
 	}
 	writer.Get("/write/forge/drafts").AssertOK().AssertProp("panel.locale", "en")
 
@@ -139,9 +139,9 @@ func TestThePortalOffersOnlyItsOwnLanguages(t *testing.T) {
 	writer.From("/write/forge/drafts").PutJSON("/write/forge/locale", map[string]string{"locale": "fr"}).
 		AssertUnprocessable().
 		AssertInvalid("locale")
-	unchanged, err := model.Find[models.User](client.Context(), bao.ID)
-	if err != nil || unchanged.PortalLocale != nil {
-		t.Errorf("the writer's choice is %+v, %v", unchanged.PortalLocale, err)
+	unchanged := client.Find[models.User](bao.ID)
+	if unchanged.PortalLocale != nil {
+		t.Errorf("the writer's choice is %+v", unchanged.PortalLocale)
 	}
 
 	editor := tests.As(t, client, models.RoleEditor)
@@ -215,9 +215,9 @@ func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {
 	}
 	page := halogentest.CallAction(writer.From("/write/forge/drafts/2/edit"), "/write/forge/drafts/2", "submit-for-review", nil).AssertOK()
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Sent for review.")
-	post, err := model.Find[models.Post](client.Context(), 2)
-	if err != nil || post.Stage != models.StageInReview {
-		t.Fatalf("the draft is %+v, %v", post.Stage, err)
+	post := client.Find[models.Post](2)
+	if post.Stage != models.StageInReview {
+		t.Fatalf("the draft is %+v", post.Stage)
 	}
 	// The editors have it now.
 	halogentest.CallAction(writer.From("/write/forge/drafts/2/edit").WithoutRedirects(), "/write/forge/drafts/2", "submit-for-review", nil).AssertForbidden()
@@ -232,8 +232,8 @@ func TestWritersSubmitTheirDraftsFromThePostsListToo(t *testing.T) {
 	posts := writer.From("/admin/forge/posts").WithoutRedirects()
 	halogentest.CallAction(posts, "/admin/forge/posts/6", "submit-for-review", nil).AssertForbidden()
 	halogentest.CallAction(posts, "/admin/forge/posts/10", "submit-for-review", nil).AssertFound()
-	post, err := model.Find[models.Post](client.Context(), 10)
-	if err != nil || post.Stage != models.StageInReview {
-		t.Fatalf("the draft is %+v, %v", post.Stage, err)
+	post := client.Find[models.Post](10)
+	if post.Stage != models.StageInReview {
+		t.Fatalf("the draft is %+v", post.Stage)
 	}
 }

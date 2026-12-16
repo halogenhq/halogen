@@ -77,9 +77,9 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 			t.Errorf("%s %s answered %d to a writer of The Forge alone", request.method, request.path, response.Status)
 		}
 	}
-	stored, err := model.Find[models.Post](ctx, theirs.ID)
-	if err != nil || stored.Title != "Rust on the RP2350" {
-		t.Errorf("The Anvil's post is %q, %v", stored.Title, err)
+	stored := client.Find[models.Post](theirs.ID)
+	if stored.Title != "Rust on the RP2350" {
+		t.Errorf("The Anvil's post is %q", stored.Title)
 	}
 
 	// The tenant menu names The Forge under its label, and lists no other title.

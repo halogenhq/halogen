@@ -1,7 +1,6 @@
 package posts
 
 import (
-	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -22,7 +21,6 @@ import (
 
 func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 
@@ -36,13 +34,13 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	// publishes nothing.
 	editor.WithoutRedirects().PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6, in practice"}).AssertFound()
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
-	if post := postWithID(t, ctx, 5); post.Published {
+	if post := client.Find[models.Post](5); post.Published {
 		t.Fatal("a run from a version that a save overtook published the post")
 	}
 
 	state = halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
-	if post := postWithID(t, ctx, 5); !post.Published || post.Stage != models.StageReady {
+	if post := client.Find[models.Post](5); !post.Published || post.Stage != models.StageReady {
 		t.Fatalf("the run left the post %+v", post)
 	}
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool { return e.Action == "publish" && e.Key == "5" })
@@ -51,9 +49,8 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 
 func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
-	post := postWithID(t, ctx, 5)
+	post := client.Find[models.Post](5)
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 	publish := headerAction(t, page, "publish")
@@ -98,7 +95,7 @@ func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {
 		AssertBulkActionAllowed("2", "publish-selected")
 }
 
-// The case actions/bulk-action checks each post's outcome.
+// The case actions/bulk-action checks what the toast says of each post.
 func TestPublishSelectedDispatchesTheRunOfTheReadyPost(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)
@@ -133,7 +130,7 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 		AssertFlash("toasts.0.title", "Synced the partner feed: 1 new, 1 updated.")
 	feed.AssertSentCount(1)
 
-	retitled := postWithID(t, ctx, syndicated.ID)
+	retitled := client.Find[models.Post](syndicated.ID)
 	if retitled.Title != "Retitled by the partner" || retitled.Excerpt == nil || *retitled.Excerpt != "The partner's teaser." || retitled.LockVersion != syndicated.LockVersion+1 {
 		t.Errorf("the filed article is %+v", retitled)
 	}
@@ -147,16 +144,6 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	halogentest.AssertHeaderActionHidden(t, author.Get("/admin/forge/posts").AssertOK(), "sync-partner-feed")
 	halogentest.CallResourceAction(author, "/admin/forge/posts", "sync-partner-feed", nil).AssertForbidden()
 	feed.AssertSentCount(1)
-}
-
-func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
-	t.Helper()
-	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return post
 }
 
 func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
@@ -190,7 +177,7 @@ func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 	scheduled := halogentest.CallFooterAction(editor.WithHeader("Referer", "/admin/forge/posts"), "/admin/forge/posts/5", "publish", "schedule-post", map[string]any{"publish_on": nextYear})
 	scheduled.AssertInertia("Halogen/Resources/Index")
 	halogentest.AssertNotified(t, scheduled, schema.StatusSuccess, "Scheduled.")
-	post := postWithID(t, ctx, 5)
+	post := client.Find[models.Post](5)
 	if post.Stage != models.StageReady || post.Published || post.PublishedAt == nil || !post.PublishedAt.Equal(nextYear) {
 		t.Errorf("the run left the post %+v", post)
 	}

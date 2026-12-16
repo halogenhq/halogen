@@ -1,6 +1,6 @@
 ---
 title: Test actions
-description: Run typed actions and inspect their records, outcomes, modals, notifications and queued work.
+description: Run typed actions and inspect their records, modals, notifications and queued work.
 type: how-to
 related:
   - testing/index
@@ -35,11 +35,11 @@ Use `assert_record_action_disabled::<A>(key, tooltip)` or `assert_page_action_di
 
 ## Run a bulk action
 
-Give `MarkSelectedAsShipped` both order numbers. The handler decides which orders qualify. Check the warning and the outcome for each key, as an `Outcome` of `halogen::action`. Read the pending order again to check its status.
+Give `MarkSelectedAsShipped` both order numbers. The action decides which orders qualify. Check the warning, whose body names the order that stayed and why. Read the pending order again to check its status.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/actions.rs#testing/actions/3]{meta='title="tests/mark_as_shipped.rs"'}
 
-Use `bulk_outcome()` to read results and reasons in order. Use `assert_partial()` for a mix of successes and refusals. Matching-selection helpers apply the search, filters and tab and skip deselected keys. For a single run over the entire selection, call `call_bulk_collection_action`.
+Use `assert_notified()` when the counts in the title are enough, and `assert_partial()` for any mix of successes and refusals. Matching-selection helpers apply the search, filters and tab and skip deselected keys. For a single run over the entire selection, call `call_bulk_collection_action`.
 
 ## Run an action from a header, a page or a form
 

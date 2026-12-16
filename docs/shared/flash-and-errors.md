@@ -11,6 +11,8 @@ related:
 
 A write reports its result through redirect flash or a JSON response. The flash goes to the page that the write leads to, and a [request that only reads the session](renderer-contract.md#requests), such as a poll, leaves it there. The page's validation errors and the API's problem details are separate representations.
 
+The session holds the flash until the page reads it, and browsers keep a session that lives in a cookie only up to 4 KB. Run a panel on a [server-side session driver](../rust/deployment/deployment.md#set-the-production-environment), since a conflict's values are as long as the record's.
+
 ## Flash keys
 
 `Flash` is a closed object with optional keys. A missing key means the request flashed no value for it; these keys aren't nullable.
@@ -18,7 +20,6 @@ A write reports its result through redirect flash or a JSON response. The flash 
 | Key | Value |
 |---|---|
 | `toasts` | Ordered array of notifications |
-| `bulkOutcome` | Per-selected-record outcomes under `records` |
 | `conflict` | Current visible values as `theirs`, and their `version` |
 | `iconNodes` | Drawings of the icons that the toasts name |
 | `openUrl` | URL an action opens in another tab |
@@ -55,11 +56,15 @@ Every error list in a `ValidationErrorResponse` contains at least one string. Re
 
 A validating request sends `Precognition: true`. `Precognition-Validate-Only` names the fields to validate by their paths, separated by commas: `title`, or `items.0.quantity` for a field of an item. A name covers what is under it, so `items` validates every item. Responses carry `Precognition: true`; successful validation returns `204` with `Precognition-Success: true`. Refused requests can still answer `401` or `403`, and invalid input answers `422` with the validation body above. Validation success doesn't mean a write occurred.
 
-## Conflicts and bulk outcomes
+## Conflicts
 
 A stale browser save writes nothing. Its `conflict` flash supplies `theirs` and `version` so the renderer can compare the user's draft with authorized current values. Retrying must use the version from that response.
 
-`bulkOutcome.records` has one item per selected route key in selection order. Each has required `key` and `outcome`, with optional `title` and `reason`. Outcomes are `succeeded` (writes retained), `rejected` (not run), `failed` (record writes rolled back) or `notAttempted` (stopped or rolled back with an atomic run). Read them as structured data rather than parsing notification wording.
+## Bulk runs
+
+A bulk action's run flashes one toast, whatever the size of the selection. Its title counts the records that the run wrote and those that it left. Its body groups those it left by outcome and reason: each of the first three reasons names up to three records and counts the rest, and the records of any other reason group by outcome alone.
+
+A client that needs what became of each record runs the action through the [HTTP API](http-api.md#actions), which answers with one outcome per selected record.
 
 ## Request errors
 

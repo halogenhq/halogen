@@ -1,0 +1,24 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An action whose modal has no fields has nothing to validate, so a Precognition request answers 204 once the policy allows the run, and runs nothing: the post that the editor was asked about is still there.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "record": { "id": 5, "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/delete",
+                "headers": { "precognition": "true" },
+                "json": {}
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true", "set-cookie": null } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "record": { "id": 5, "$etc": true }, "$etc": true } }
+        }
+    ]
+}

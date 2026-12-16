@@ -3,8 +3,8 @@
 - **Status:** in progress
 - **Effort:** 23 tasks in five waves: seven large, eleven medium and five small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
-- **Milestone:** M6, waves E1 to E5. E1 to E4 are released as 0.4.0, E5 as a patch of 0.4
-- **Depends on:** P73 merged. E5 follows P75 and 0.4.0 (D75), and Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
+- **Milestone:** M6, waves E1 to E5. released as 0.4.0
+- **Depends on:** P73 merged. E5 follows P75's L2 (D75), and Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
 - **Upstream:** none. A session that a request leaves unchanged (U61), a stored `tsvector` (U65) and the order of nulls (U22, LG8) are Halogen's own (D38).
 - **Priority:** must-v1
 - **Goal:** a panel loads what its page shows and nothing else, renders what changed and nothing else, reads lists from indexes, and compiles its engine once. The look, the behaviour, accessibility, plugins and the way a resource is declared stay.

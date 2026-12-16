@@ -63,6 +63,12 @@ The [installer](../getting-started/installation.md) writes `admin/panel.go` and 
 
 ::include[../../../go/examples/shop/docs/tutorial/set-up/bootstrap/app.go#tutorial/set-up/6]{meta='title="bootstrap/app.go"'}
 
+Add the modules that the panel's test imports.
+
+```shell
+go mod tidy
+```
+
 Create a `policies` package. Shop keeps team members in `users` and buyers in a separate table. Both team roles pass the [panel access check](../users-and-access/panel-access.md).
 
 ::include[../../../go/examples/shop/policies/policies.go#tutorial/set-up/8]{meta='title="policies/policies.go"'}

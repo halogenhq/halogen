@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -39,8 +38,9 @@ func TestShippingSkipsClosedOrders(t *testing.T) {
 	closed := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusCancelled })
 	const list = "/admin/orders"
 	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "mark-selected-as-shipped", []any{closed.Number, open.Number}, nil)
-	halogentest.AssertOutcome(t, page, closed.Number, schema.OutcomeRejected)
-	halogentest.AssertOutcome(t, page, open.Number, schema.OutcomeSucceeded)
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Mark as shipped: done for 1, skipped 1.").
+		Body(closed.Number+" skipped: Only a pending or processing order ships.").
+		Status(schema.StatusWarning))
 }
 
 func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
@@ -51,17 +51,18 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	const list = "/admin/products"
 	browser := client.ActingAs(&manager).Client.From(list)
 	page := halogentest.CallBulkAction(browser, list, "put-on-sale", []any{active.Slug, draft.Slug}, bulk.Discount{Percent: 20})
-	halogentest.AssertOutcome(t, page, active.Slug, schema.OutcomeNotAttempted)
-	halogentest.AssertOutcome(t, page, draft.Slug, schema.OutcomeFailed)
-	saved, err := model.Find[models.Product](client.Context(), active.ID)
-	if err != nil || saved.SalePrice != nil {
-		t.Fatalf("sale price %v, error %v", saved.SalePrice, err)
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Put on sale: done for 0, skipped 2.").
+		Body(active.Name+" not attempted: "+draft.Name+" isn't in the store. "+draft.Name+" failed: "+draft.Name+" isn't in the store.").
+		Status(schema.StatusDanger))
+	saved := client.Find[models.Product](active.ID)
+	if saved.SalePrice != nil {
+		t.Fatalf("sale price %v", saved.SalePrice)
 	}
 	copied := halogentest.CallAction(browser.From(list), list+"/"+active.Slug, "copy-category-to-selected", bulk.Selection{Products: []string{active.Slug, draft.Slug}})
 	halogentest.AssertNotified(t, copied, schema.StatusSuccess, "Products recategorized: 1.")
-	other, err := model.Find[models.Product](client.Context(), draft.ID)
-	if err != nil || other.CategoryID != active.CategoryID {
-		t.Fatalf("category %d, error %v", other.CategoryID, err)
+	other := client.Find[models.Product](draft.ID)
+	if other.CategoryID != active.CategoryID {
+		t.Fatalf("category %d", other.CategoryID)
 	}
 }
 

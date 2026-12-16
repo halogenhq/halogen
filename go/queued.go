@@ -325,23 +325,25 @@ func (pg *resourcePages[U]) runQueued(r *web.Request, run *queuedRun) (queuedOut
 	}
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.HandleCollection != nil {
-		outcome, result, err := pg.collect(posted, trace, action, run.Keys, run.Versions, input)
+		outcomes, result, err := pg.collect(posted, trace, action, run.Keys, run.Versions, input)
 		if err != nil {
 			return queuedOutcomes{}, err
 		}
-		return queuedOutcomes{Records: outcome.Records, Toast: pg.queuedToast(posted, result)}, nil
+		return queuedOutcomes{Records: outcomes, Toast: pg.queuedToast(posted, result)}, nil
 	}
 	if action.Atomic {
 		return queuedOutcomes{Records: pg.runAtomic(posted, trace, action, run.Keys, run.Versions, input)}, nil
 	}
 	outcomes := queuedOutcomes{Records: make([]schema.RecordOutcome, 0, len(run.Keys))}
 	for _, key := range run.Keys {
+		var record any
 		err := trace.write(posted, func(r *web.Request) error {
-			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-				return pg.runOn(r, action, key, run.Versions, input)
+			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) (err error) {
+				record, err = pg.runOn(r, action, key, run.Versions, input)
+				return err
 			})
 		})
-		outcomes.Records = append(outcomes.Records, pg.outcomeOf(posted, key, err))
+		outcomes.Records = append(outcomes.Records, pg.outcomeOf(posted, key, record, err))
 	}
 
 	return outcomes, nil
@@ -488,7 +490,7 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 	if cancelled {
 		notRun = p.trans(ctx, "actions.queued.cancelled", nil)
 	}
-	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
+	records := []schema.RecordOutcome{}
 	var toast *schema.Notification
 	unprocessed := 0
 	for chunk := range run.chunks() {
@@ -498,12 +500,12 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 		}
 		if !ok {
 			for _, key := range run.chunkKeys(chunk) {
-				outcome.Records = append(outcome.Records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &notRun})
+				records = append(records, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &notRun})
 				unprocessed++
 			}
 			continue
 		}
-		outcome.Records = append(outcome.Records, outcomes.Records...)
+		records = append(records, outcomes.Records...)
 		if toast == nil {
 			toast = outcomes.Toast
 		}
@@ -517,7 +519,7 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 			Status(schema.StatusDanger), nil
 	}
 
-	return p.bulkSummary(ctx, run.Label, false, outcome, run.SuccessTitle, run.FailureTitle), nil
+	return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), nil
 }
 
 func (p *Panel[U]) progressed(ctx context.Context, user *U, id string) {

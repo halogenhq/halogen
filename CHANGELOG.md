@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:ssr` writes what that process runs to `bootstrap/ssr`, and `halogen:doctor` reports files of another build.
 - A renderer's bundle can hold `ssr.js`, which renders its pages on Node. The React renderer ships one.
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
+- `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
+- `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
 
 ### Changed
 
@@ -42,6 +44,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
 - **Breaking:** the npm packages, and the Node process of server rendering, require Node 26.
+- **Breaking:** Go requires Laravel for Go 0.4, which renames its relationship calls and takes a relationship's name last. `model.Attach` takes models, and `model.AttachTo` the name and the keys.
+- **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
+- Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
+- Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
 - Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
@@ -81,6 +87,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
 - **Breaking:** the icons are Lucide 1.89.0's. `navigation-2` and `navigation-2-off` are `navigation-vertical` and `navigation-vertical-off`, `square-split-horizontal` is `square-axis-vertical`, and `square-split-vertical` is `square-axis-horizontal`, in the constants' names too. Sixteen icons are added, `grid-lines` and `search-sparkles` among them.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
+- **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
+- **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
+- The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
 
 ### Fixed
 
@@ -96,6 +105,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
 - Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
+- Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
+- Go: `halogen:install` says to run `go mod tidy`, without which the generated tests didn't compile.
+- Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
+- A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
+- The toast of a bulk run ended a reason that is a sentence with two periods.
 
 ## [0.4.0] - 2026-12-16
 

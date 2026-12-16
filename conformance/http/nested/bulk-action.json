@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor deletes a selection on the Agenda page of the upcoming WebAssembly meetup: a slot its speaker confirmed, which the policy keeps, a slot still open, which goes, and a slot of the year-end social's programme, which is out of this meetup's reach. The run goes back to the meetup's Agenda page, and the flash's bulkOutcome tells how it went on each record. The open slot's page is then gone, and the other meetup's slot is still there under its own meetup.",
+    "description": "An editor deletes a selection on the Agenda page of the upcoming WebAssembly meetup: a slot its speaker confirmed, which the policy keeps, a slot still open, which goes, and a slot of the year-end social's programme, which is out of this meetup's reach. The run goes back to the meetup's Agenda page, where the toast, in the editor's Vietnamese, names the slot that stayed with the policy's reason and counts the one that the run didn't find. The open slot's page is then gone, and the other meetup's slot is still there under its own meetup.",
     "persona": "editor",
     "steps": [
         {
@@ -27,14 +27,13 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "bulkOutcome": {
-                        "records": [
-                            { "key": "18", "outcome": "rejected", "$etc": true },
-                            { "key": "19", "outcome": "succeeded", "$etc": true },
-                            { "key": "24", "outcome": "rejected" }
-                        ]
-                    },
-                    "$etc": true
+                    "toasts": [
+                        {
+                            "status": "warning",
+                            "title": "Đã xóa 1, bỏ qua 2.",
+                            "body": "Đã bỏ qua Components in practice: A confirmed slot can't be removed, only rescheduled. Đã bỏ qua 1."
+                        }
+                    ]
                 },
                 "props": { "$etc": true }
             }

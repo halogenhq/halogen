@@ -41,10 +41,7 @@ func TestNotesKeepTheirMarkdown(t *testing.T) {
 		AssertUnprocessable().
 		AssertInvalid("notes")
 
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Order](order.ID)
 	if saved.Notes == nil || *saved.Notes != "**Gift wrap:** yes" {
 		t.Errorf("the notes are saved as %v", saved.Notes)
 	}

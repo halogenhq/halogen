@@ -265,8 +265,7 @@ fn reply<U: PanelUser>(
                 Some(result) => result.data_value()?.cloned(),
                 None => None,
             };
-            let records =
-                serde_json::to_value(outcome.to_schema().records).map_err(|error| Failure::Internal(error.into()))?;
+            let records = serde_json::to_value(outcome.to_schema()).map_err(|error| Failure::Internal(error.into()))?;
             let outcomes = match records {
                 Value::Array(records) => records,
                 _ => Vec::new(),

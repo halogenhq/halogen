@@ -110,10 +110,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	halogentest.ConfirmPassword(author, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
 	halogentest.ConfirmPassword(author, "/admin", "password").AssertRedirect("/admin")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "3" })
-	user, err := model.Find[models.User](client.Context(), 3)
-	if err != nil {
-		t.Fatal(err)
-	}
+	user := client.Find[models.User](3)
 	if err := model.Update(client.Context(), &user, db.Values{"has_email_authentication": true}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +127,7 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 	client := tests.New(t).Freeze()
 	events := eventtest.New(client)
 	emails := mailtest.New(client)
-	adminUser, err := model.Find[models.User](client.Context(), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	adminUser := client.Find[models.User](1)
 	browser := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 	const invite = "/admin/forge/website/settings/actions/invite-staff"
 	const change = "/admin/forge/staff/3/actions/change-role"
@@ -146,9 +140,9 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 	browser.PostJSON(confirm, map[string]string{"provider": "app", "code": halogentest.AppAuthenticationCode(t, client.Context(), &adminUser)}).AssertRedirect("/admin")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "1" })
 	browser.WithHeader("Referer", "/admin/forge/staff").PostJSON(change, map[string]string{"role": "viewer"}).AssertRedirect("/admin/forge/staff")
-	changed, err := model.Find[models.User](client.Context(), 3)
-	if err != nil || changed.Role != models.RoleViewer {
-		t.Fatalf("role %q: %v", changed.Role, err)
+	changed := client.Find[models.User](3)
+	if changed.Role != models.RoleViewer {
+		t.Fatalf("role %q", changed.Role)
 	}
 	browser.WithHeader("Referer", "/admin/forge/website/settings").PostJSON(invite, invitation).AssertRedirect("/admin/forge/website/settings")
 	sent := emails.Queued[admin.Invitation]()

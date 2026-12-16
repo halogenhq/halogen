@@ -56,7 +56,7 @@ func at(ctx context.Context, days, hour, minute int) time.Time {
 	return midnight.Add(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
 }
 
-const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+const crockford = "0123456789abcdefghjkmnpqrstvwxyz"
 
 // The moment's milliseconds with no random part, so the key is the same from one run to the next.
 func ulidAt(moment time.Time) string {

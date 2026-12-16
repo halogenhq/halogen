@@ -115,7 +115,7 @@ func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*U
 		return nil, nil
 	}
 
-	return auth.ModelUsers[User]{}.FindForLogin(ctx, email)
+	return auth.ModelUsers[User]{}.FindByEmail(ctx, email)
 }
 
 //#endregion users-and-access/social-login/3

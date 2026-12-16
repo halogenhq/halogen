@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -39,15 +40,12 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 
 	halogentest.CallBulkAction(organiser.WithoutRedirects(), "/admin/forge/meetups", "add-speakers-to-selected", keys, tour).AssertFound()
 	page := organiser.Get("/admin/forge/meetups").AssertOK()
-	failed := halogentest.AssertOutcome(t, page, keys[1], schema.OutcomeFailed)
-	if failed.Reason == nil || *failed.Reason != full.Title+"'s lineup is full" {
-		t.Errorf("the full meetup failed for %v", failed.Reason)
-	}
-	halogentest.AssertOutcome(t, page, keys[0], schema.OutcomeNotAttempted)
-	reread, err := model.Find[models.Meetup](ctx, open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The moderator reads the panel in Vietnamese.
+	reason := full.Title + "'s lineup is full."
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Not every meetup got the speakers").
+		Body("Chưa thử "+open.Title+": "+reason+" "+full.Title+" không thành công: "+reason).
+		Status(schema.StatusDanger))
+	reread := client.Find[models.Meetup](open.ID)
 	if len(reread.Speakers.V) != before {
 		t.Errorf("the open meetup has %d speakers after a run that rolled back, not %d", len(reread.Speakers.V), before)
 	}
@@ -55,9 +53,8 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	one := map[string]any{"speakers": []map[string]any{{"name": "Ferris", "topic": "Async Rust", "minutes": 30}}}
 	halogentest.CallBulkAction(organiser.WithoutRedirects(), "/admin/forge/meetups", "add-speakers-to-selected", keys, one).AssertFound()
 	page = organiser.Get("/admin/forge/meetups").AssertOK()
-	halogentest.AssertOutcome(t, page, keys[0], schema.OutcomeSucceeded)
-	halogentest.AssertOutcome(t, page, keys[1], schema.OutcomeSucceeded)
-	if reread, _ = model.Find[models.Meetup](ctx, full.ID); len(reread.Speakers.V) != 8 {
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Add speakers: đã xong 2.")
+	if reread = client.Find[models.Meetup](full.ID); len(reread.Speakers.V) != 8 {
 		t.Errorf("the meetup that had room holds %d speakers", len(reread.Speakers.V))
 	}
 }

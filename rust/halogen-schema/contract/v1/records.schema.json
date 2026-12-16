@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, records",
-    "description": "A record's values as the pages carry them, the keys and versions of records, and what each record of a page allows.",
+    "description": "A record's values as the pages carry them, the keys and versions of records, what each record of a page allows, and what a bulk action's run did with a record.",
     "$defs": {
         "BulkActionNames": {
             "additionalProperties": {
@@ -147,6 +147,27 @@
             "description": "The URLs of the files that a record's file fields hold, by field and then by path, which the\nedit and View pages preview them with. A private file's URL is signed, and expires.",
             "type": "object"
         },
+        "Outcome": {
+            "description": "What a bulk action's run did with one selected record.",
+            "oneOf": [
+                {
+                    "const": "succeeded",
+                    "description": "The action ran on the record, and its writes stay."
+                },
+                {
+                    "const": "rejected",
+                    "description": "The action didn't run on the record: it isn't in the user's reach, the action's `authorize`,\n`visible` or `disabled` refused it, it changed since the user selected it, or the action\nskipped it."
+                },
+                {
+                    "const": "failed",
+                    "description": "The action failed on the record, whose writes rolled back."
+                },
+                {
+                    "const": "notAttempted",
+                    "description": "The run stopped before the record, or rolled the record's writes back with the rest of an\natomic run."
+                }
+            ]
+        },
         "RecordAbilities": {
             "additionalProperties": {
                 "items": {
@@ -230,6 +251,33 @@
                     "type": "string"
                 }
             ]
+        },
+        "RecordOutcome": {
+            "description": "How a bulk action's run went on one selected record.",
+            "properties": {
+                "key": {
+                    "description": "The record's route key, as the selection sent it.",
+                    "type": "string"
+                },
+                "outcome": {
+                    "$ref": "#/$defs/Outcome",
+                    "description": "What the run did with the record."
+                },
+                "reason": {
+                    "description": "Why the run rejected the record, failed on it or didn't attempt it, when it says.",
+                    "type": "string"
+                },
+                "title": {
+                    "description": "The record's title, when the run found the record.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "key",
+                "outcome"
+            ],
+            "type": "object",
+            "additionalProperties": false
         },
         "RecordUrls": {
             "additionalProperties": {

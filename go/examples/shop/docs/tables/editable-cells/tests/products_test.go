@@ -5,8 +5,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -22,10 +20,7 @@ func TestStaffCannotFeatureAProduct(t *testing.T) {
 	page := browser.Get("/admin/products?search=Linen").AssertOK()
 	halogentest.ReadList(t, page).AssertCanSeeTableRecords(product.Slug)
 	halogentest.UpdateColumn(browser, "/admin/products/"+product.Slug, "featured", true, nil).AssertForbidden()
-	stored, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Product](product.ID)
 	if stored.Featured {
 		t.Fatal("staff changed the home page")
 	}

@@ -181,6 +181,7 @@ Fix the setting or create the missing table, then inspect again with the product
 | Finding | Action |
 |---|---|
 | A `sync` default queue outside `local` and `testing` | [Run a queue worker](workers.md#run-a-queue-worker) and choose its connection. |
+| A `cookie` session driver outside `local` and `testing` | Choose a [server-side session driver](deployment.md#set-the-production-environment). |
 | The panel's files disk can't be written to | Check the credentials and the write and delete permissions, as [Store uploads and generated files](files.md) describes. |
 | `WithoutHistoryEncryption` | Remove the opt-out and serve the panel over HTTPS. |
 | `AllowPublicFilesDisk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |

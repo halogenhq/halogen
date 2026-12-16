@@ -782,7 +782,7 @@ func savesSection(ctx context.Context) bool {
 }
 
 func validateOnly(r *web.Request, write func(r *web.Request) error) *web.Response {
-	return precognitive(write(r))
+	return precognitionResponse(write(r))
 }
 
 // A toast keeps the page and its form; a precognitive request, which no page follows, gets the failure as it is.

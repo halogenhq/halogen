@@ -36,16 +36,6 @@ func draft(t *testing.T, ctx context.Context, writer *models.User, reviewer *mod
 	return post
 }
 
-func reviewerOf(t *testing.T, ctx context.Context, id int64) *int64 {
-	t.Helper()
-	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return post.ReviewerID
-}
-
 func staffURL(user *models.User) string {
 	return fmt.Sprintf("/admin/forge/staff/%d", user.ID)
 }
@@ -110,9 +100,9 @@ func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 		} `json:"record"`
 	}]().Record.Version
 	posts.Update(browser.WithoutRedirects(), created.ID, map[string]any{"title": "Renamed", "stage": "draft", "version": version}).AssertFound()
-	renamed, err := model.Query[models.Post]().WhereEq("id", created.ID).First(ctx)
-	if err != nil || renamed.Title != "Renamed" || renamed.Stage != models.StageDraft {
-		t.Fatalf("the save left %+v, %v", renamed, err)
+	renamed := client.Find[models.Post](created.ID)
+	if renamed.Title != "Renamed" || renamed.Stage != models.StageDraft {
+		t.Fatalf("the save left %+v", renamed)
 	}
 
 	posts.CallAction(browser.WithoutRedirects(), created.ID, "delete", nil).AssertFound()
@@ -144,8 +134,8 @@ func TestAPostWrittenUnderAStaffRecordNeverTakesAnotherPostsAddress(t *testing.T
 	}]().Record.Version
 	posts.Update(browser.WithoutRedirects(), kept.ID, map[string]any{"title": "Taken", "stage": "draft", "version": version}).AssertFound()
 	halogentest.AssertNotified(t, posts.Page(browser), schema.StatusDanger, refused)
-	if post, err := model.Query[models.Post]().WhereEq("id", kept.ID).First(ctx); err != nil || post.Slug != "kept" {
-		t.Fatalf("the refused save moved the post to the address %s (%v)", post.Slug, err)
+	if post := client.Find[models.Post](kept.ID); post.Slug != "kept" {
+		t.Fatalf("the refused save moved the post to the address %s", post.Slug)
 	}
 }
 
@@ -189,7 +179,7 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 	reviews.Edit(browser, own.ID).AssertForbidden()
 	reviews.CallAction(browser.WithoutRedirects(), foreign.ID, "dissociate", nil).AssertFound()
 	halogentest.AssertNotified(t, reviews.Page(browser), schema.StatusDanger, "The record no longer exists, so nothing was saved.")
-	if reviewer := reviewerOf(t, ctx, foreign.ID); reviewer == nil || *reviewer != author.ID {
+	if reviewer := client.Find[models.Post](foreign.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
 		t.Fatalf("the dissociate released a post out of scope to %v", reviewer)
 	}
 
@@ -205,7 +195,7 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 	}
 	unrelated := draft(t, ctx, contributor, nil, "Bao's other draft")
 	reviews.Link(browser, "associate", unrelated.ID).AssertUnprocessable()
-	if reviewer := reviewerOf(t, ctx, unrelated.ID); reviewer != nil {
+	if reviewer := client.Find[models.Post](unrelated.ID).ReviewerID; reviewer != nil {
 		t.Fatalf("the associate linked a post out of scope to %d", *reviewer)
 	}
 }
@@ -226,20 +216,20 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	halogentest.AssertActionHalted(t, reviews.Page(writer))
 	reviews.CallAction(writer.WithoutRedirects(), own.ID, "dissociate", nil).AssertFound()
 	halogentest.AssertNotified(t, reviews.Page(writer), schema.StatusDanger, "An editor chooses the reviewer.")
-	if reviewerOf(t, ctx, unreviewed.ID) != nil || reviewerOf(t, ctx, own.ID) == nil {
+	if client.Find[models.Post](unreviewed.ID).ReviewerID != nil || client.Find[models.Post](own.ID).ReviewerID == nil {
 		t.Fatal("an author changed a post's reviewer")
 	}
 
 	reviews.Link(editor.WithoutRedirects(), "associate", unreviewed.ID).AssertFound()
 	halogentest.AssertNotified(t, reviews.Page(editor), schema.StatusSuccess, "Đã liên kết.")
-	if reviewer := reviewerOf(t, ctx, unreviewed.ID); reviewer == nil || *reviewer != author.ID {
+	if reviewer := client.Find[models.Post](unreviewed.ID).ReviewerID; reviewer == nil || *reviewer != author.ID {
 		t.Fatalf("the editor's associate left the reviewer %v", reviewer)
 	}
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
 		return e.Action == "associate" && e.Key == fmt.Sprint(unreviewed.ID)
 	})
 	reviews.CallAction(editor.WithoutRedirects(), own.ID, "dissociate", nil).AssertFound()
-	if reviewerOf(t, ctx, own.ID) != nil {
+	if client.Find[models.Post](own.ID).ReviewerID != nil {
 		t.Fatal("the editor's dissociate kept the reviewer")
 	}
 }

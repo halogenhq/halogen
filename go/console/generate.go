@@ -25,13 +25,11 @@ type generated struct {
 	columns   []string
 	skipped   []skippedColumn
 	relations []string
-	// A password's RequiredOn(schema.OperationCreate) names one.
-	schema bool
 }
 
 type skippedColumn struct {
 	column string
-	goType string
+	reason string
 }
 
 type modelField struct {
@@ -42,6 +40,8 @@ type modelField struct {
 	foreignKey string
 	// The database fills the column when an insert leaves it out.
 	hasDefault bool
+	// The model keeps the field out of JSON, which the panel's values travel as.
+	hidden bool
 }
 
 type modelStruct struct {
@@ -86,6 +86,11 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 			unique[index.Columns[0]] = true
 		}
 	}
+
+	return generateFrom(models, model, columns, unique), nil
+}
+
+func generateFrom(models map[string]modelStruct, model modelStruct, columns map[string]db.ColumnInfo, unique map[string]bool) generated {
 	relations := map[string]modelField{}
 	for _, field := range model.fields {
 		if field.relation == "belongs_to" {
@@ -100,6 +105,16 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 		}
 		info, ok := columns[field.column]
 		if field.relation != "" || !ok {
+			continue
+		}
+		if field.column == "password" {
+			out.skipped = append(out.skipped, skippedColumn{field.column, "a form would store what the user types, not its hash, so have the user set it with a password reset"})
+			continue
+		}
+		if field.hidden {
+			if !unwritten[field.column] {
+				out.skipped = append(out.skipped, skippedColumn{field.column, "the model keeps it out of JSON, and so out of the panel"})
+			}
 			continue
 		}
 		p := "&p." + field.name
@@ -137,21 +152,17 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 			input = fmt.Sprintf("form.NewTextInput(%s)", p)
 			column = fmt.Sprintf("table.NewTextColumn(%s).Sortable()", p)
 		default:
-			out.skipped = append(out.skipped, skippedColumn{column: field.column, goType: field.goType})
+			out.skipped = append(out.skipped, skippedColumn{field.column, "no field of Halogen's edits its type, " + field.goType + ", yet"})
 			continue
 		}
 		if unwritten[field.column] {
 			out.columns = append(out.columns, column+".ToggleableHiddenByDefault()")
 			continue
 		}
-		switch {
-		case field.column == "password":
-			input += ".RequiredOn(schema.OperationCreate)"
-			out.schema = true
-		case required:
+		if required {
 			input += ".Required()"
 		}
-		if unique[field.column] && field.column != "password" {
+		if unique[field.column] {
 			input += ".Unique()"
 		}
 		out.fields = append(out.fields, input)
@@ -160,7 +171,7 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 		}
 	}
 
-	return out, nil
+	return out
 }
 
 func textField(p, column string, info db.ColumnInfo) (input, tableColumn string) {
@@ -169,11 +180,8 @@ func textField(p, column string, info db.ColumnInfo) (input, tableColumn string)
 		return fmt.Sprintf("form.NewTextarea(%s)", p), ""
 	}
 	input = fmt.Sprintf("form.NewTextInput(%s)", p)
-	switch column {
-	case "email":
+	if column == "email" {
 		input += ".Email()"
-	case "password":
-		return input + ".Password().Revealable()", ""
 	}
 	if match := length.FindStringSubmatch(kind); match != nil {
 		if n, err := strconv.Atoi(match[1]); err == nil {
@@ -265,7 +273,7 @@ func readFields(fields *ast.StructType) []modelField {
 			if !name.IsExported() {
 				continue
 			}
-			read := modelField{name: name.Name, column: db.ColumnName(name.Name), goType: goType}
+			read := modelField{name: name.Name, column: db.ColumnName(name.Name), goType: goType, hidden: tag.Get("json") == "-"}
 			if dbTag, ok := tag.Lookup("db"); ok {
 				column, options, _ := strings.Cut(dbTag, ",")
 				if column == "-" {

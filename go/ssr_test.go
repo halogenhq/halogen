@@ -207,10 +207,7 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	if written.Messages[page.Props.Panel.CatalogURL]["layout.direction"] != "ltr" || !strings.Contains(strings.Join(written.Versions, ","), page.Version) {
 		t.Errorf("the server doesn't know the page at %s of %s", page.Version, page.Props.Panel.CatalogURL)
 	}
-	result := client.Command("halogen:doctor")
-	if strings.Contains(result.ErrorOutput, staleFiles) {
-		t.Errorf("the doctor reports the files that the command wrote:\n%s", result.ErrorOutput)
-	}
+	client.Command("halogen:doctor").AssertErrorOutputMissing(staleFiles)
 }
 
 func TestTheCommandKeepsTheApplicationsOwnServer(t *testing.T) {
