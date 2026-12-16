@@ -38,5 +38,5 @@ jobs:
       - uses: ./.github/actions/setup-go
       - run: go build && cp .env.example .env && ./demo key:generate
         working-directory: go/examples/demo
-      - run: npx playwright test tip-probe.spec.ts --project=react-chromium
+      - run: npx playwright test visual.spec.ts --project=react-visual-webkit -g probe
         working-directory: conformance/browser
