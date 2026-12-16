@@ -1,6 +1,5 @@
 use serde_json::Value;
 
-use super::group::GroupSpec;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
 use super::{DEFAULT_FILTERS_COLUMNS, TableSpec};

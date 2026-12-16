@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/bootstrap"
 	"shop/docs/plugins/publish/announcements"
@@ -39,7 +40,7 @@ func TestTheAnnouncementsAskTheApplicationsUserWhoPublishes(t *testing.T) {
 	closed := map[string]any{"title": "Closed on Friday"}
 
 	reader.Get(list).AssertOK()
-	reader.From(list).PostJSON(list, closed).AssertForbidden()
+	halogentest.AssertNotified(t, reader.From(list).PostJSON(list, closed), schema.StatusDanger, "This action is unauthorized.")
 	publisher.From(list).PostJSON(list, closed).AssertFound()
 	client.AssertDatabaseHas("announcements", db.Values{"title": "Closed on Friday"})
 }
