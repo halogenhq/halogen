@@ -55,7 +55,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Open a list from its header
 
-An `action.NewResourceURLAction[U]` is a link on no record, for a list's or a create page's header, over the panel's user type. Its `URLFunc` receives the context and the user, and `widgets.NewListURL` builds a link to a list with its tab or filters set. `CountBadgeFunc` reads the trigger's badge for the user:
+An `action.NewResourceURLAction` is a link on no record, for a list's or a create page's header. Its `URLFunc` receives the context and the user, and `widgets.NewListURL` builds a link to a list with its tab or filters set. `CountBadgeFunc` reads the trigger's badge for the user:
 
 ::include[../../../go/examples/shop/docs/actions/url-actions/admin/products.go#actions/url-actions/5]{meta='title="admin/products.go"'}
 

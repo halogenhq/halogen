@@ -16,12 +16,12 @@ The Go edition is untagged until it matches the Rust edition. Pin the resolved p
 
 ## Example
 
-This excerpt from [Go Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus `halogenhq.dev/halogen`, `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/table`:
+This excerpt from [Go Shop](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/admin/products.go) uses its `models` and `policies` packages, plus `halogenhq.dev/halogen/form` and `halogenhq.dev/halogen/table`. The panel's package declares `panels`, `Resource` and `Policy` once, for its user type:
 
 ```go
-func Products() *halogen.Resource[models.Product, models.User] {
+func Products() *Resource[models.Product] {
 	return panels.NewResource[models.Product]().
-		Policy(halogen.Policy[models.Product, models.User]{
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts, Create: policies.CreateProduct,
 			Update: policies.UpdateProduct, Delete: policies.DeleteProduct,
 		}).

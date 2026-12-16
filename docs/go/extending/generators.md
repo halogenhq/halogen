@@ -34,7 +34,6 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
@@ -43,7 +42,7 @@ import (
 
 // {{.Function}} is the {{.Label}} resource, which every member of the team
 // reads and the admins change.
-func {{.Function}}() *halogen.Resource[models.{{.Model}}, models.User] {
+func {{.Function}}() *Resource[models.{{.Model}}] {
 	team := func(context.Context, *models.User) error { return nil }
 	admins := func(_ context.Context, user *models.User) error {
 		if user.Role == models.RoleAdmin {
@@ -54,9 +53,9 @@ func {{.Function}}() *halogen.Resource[models.{{.Model}}, models.User] {
 	}
 	change := func(*models.{{.Model}}) auth.Ability[models.User] { return admins }
 
-	return halogen.NewResource[models.{{.Model}}, models.User]().{{if .Title}}
+	return panels.NewResource[models.{{.Model}}]().{{if .Title}}
 		RecordTitleAttribute({{.Title}}).{{end}}
-		Policy(halogen.Policy[models.{{.Model}}, models.User]{
+		Policy(Policy[models.{{.Model}}]{
 			ViewAny: func() auth.Ability[models.User] { return team },
 			Create:  func() auth.Ability[models.User] { return admins },
 			Update:  change,
