@@ -7,7 +7,10 @@ use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, redirect_with};
+use crate::ai::account::Offer;
+use crate::ai::oauth::{
+    AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, is_redirect_uri, redirect_with,
+};
 use crate::ai::resource_server::mcp_url;
 use crate::ai::{Grant, Mcp, Oauth, Scope};
 use crate::hash::sha256_hex;
@@ -66,7 +69,9 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     };
 
     let consent = oauth.consent(&user, &client).await?;
-    if consent.as_ref().is_some_and(|consent| pending.grant.is_within(consent)) {
+    let offer = Offer::of(&panel, &user).await?;
+    let is_offered = pending.grant.scopes().all(|asked| offer.offers(asked.scope));
+    if is_offered && consent.as_ref().is_some_and(|consent| pending.grant.is_within(consent)) {
         let code = oauth.issue_code(&user, &pending, pending.grant.clone()).await?;
         return send_back(&request, answer_url(&pending, &issuer, Ok(&code)));
     }
@@ -76,7 +81,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     cache::put(&key, &pending, PENDING_MINUTES.minutes()).await?;
     let scopes: Vec<ConsentScope> = Scope::ALL
         .into_iter()
-        .filter(|scope| pending.grant.scopes().any(|asked| asked.scope == *scope))
+        .filter(|scope| offer.offers(*scope) && pending.grant.scopes().any(|asked| asked.scope == *scope))
         .map(|scope| ConsentScope {
             scope: wire(scope),
             label: panel.trans(label(scope), &[]),
@@ -126,12 +131,15 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .await?
         .ok_or_else(|| laravel::abort_with(400, panel.trans("oauth.consent.expired", &[])))?;
     let issuer = panel.root_url("");
-    let grant = chosen(
-        &pending.grant,
-        &answer.scopes,
-        &answer.resources,
-        &slugs(&panel, &user).await?,
-    );
+    // A forged answer may tick a scope that the page didn't show.
+    let offer = Offer::of(&panel, &user).await?;
+    let ticked: Vec<String> = answer
+        .scopes
+        .iter()
+        .filter(|scope| scope.parse().is_ok_and(|scope| offer.offers(scope)))
+        .cloned()
+        .collect();
+    let grant = chosen(&pending.grant, &ticked, &answer.resources, &slugs(&panel, &user).await?);
     if !answer.allow || grant.is_empty() {
         return send_back(&request, answer_url(&pending, &issuer, Err("access_denied")));
     }
@@ -176,8 +184,15 @@ fn answer_url(pending: &PendingAuthorization, issuer: &str, answer: Result<&str,
     redirect_with(&pending.redirect_uri, &params)
 }
 
-// An Inertia visit can't follow a redirect to another site, so it gets a full page load.
+// An Inertia visit can't follow a redirect to another site, so it gets a full page load. The client's registration or
+// its metadata document checked the redirect URI, and nothing else leaves the panel here, whatever a store holds.
 fn send_back(request: &Request, url: String) -> laravel::Result<Response> {
+    if !is_redirect_uri(&url) {
+        return Err(laravel::abort_with(
+            400,
+            "the client's redirect URI is neither HTTPS nor on the loopback address",
+        ));
+    }
     match request.header("x-inertia") {
         Some(_) => Ok(inertia::location(url)?.into_response()),
         None => Ok(Redirect::to(url).status(StatusCode::SEE_OTHER).into_response()),

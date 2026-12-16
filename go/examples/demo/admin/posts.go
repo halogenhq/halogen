@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/imports"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/tenancy"
@@ -95,6 +96,17 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 		AfterDelete(deleteCover).
 		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
 			return savedPost(ctx, posts, post), nil
+		}).
+		// An editor asks an AI client to triage the review desk: it reads
+		// the posts, assigns the editor where the model's hooks allow it, and
+		// publishes the ready ones. Writers' fees never reach an AI client,
+		// even an admin's.
+		MCP(func(p *models.Post) *mcp.Access {
+			return mcp.NewReadAccess().
+				Description("The magazine's articles, from a writer's draft through review to publication.").
+				Update().
+				Action[Publish]().
+				WithoutFields(&p.Fee)
 		}).
 		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,

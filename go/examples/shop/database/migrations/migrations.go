@@ -1,11 +1,12 @@
 // Package migrations creates Shop's tables: its team, their sessions and
 // their notifications, the queue's jobs and batches, the customers, the
 // catalog's categories, products and tags, the orders and their items, the
-// store's settings, and the workflows' runs and the imported rows, which its
-// imports run on, under the names and in the order of Rust Shop's migrations
-// of those tables, and the queue's under the name that Laravel for Go gives
-// them. On PostgreSQL, it installs unaccent, which
-// the panel's search folds accents with.
+// store's settings, the workflows' runs and the imported rows, which its
+// imports run on, and the tokens and the AI clients that act as the team,
+// under the names and in the order of Rust Shop's migrations of those tables,
+// and the queue's under the name that Laravel for Go gives them. On
+// PostgreSQL, it installs unaccent, which the panel's search folds accents
+// with.
 package migrations
 
 import (
@@ -42,6 +43,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_007002_add_page_to_categories_table", Run: addPageToCategoriesTable},
 	{Name: "2026_12_10_008000_add_position_to_categories_table", Run: addPositionToCategoriesTable},
 	{Name: "2026_12_10_009000_add_deleted_at_to_products_table", Run: addDeletedAtToProductsTable},
 	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
@@ -57,6 +59,8 @@ var All = []db.Migration{
 	indexTheOrderLookups,
 	workflowTables,
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
+	{Name: "2026_12_10_020000_create_halogen_oauth_tables", Run: createOAuthTables},
+	{Name: "2026_12_10_020001_create_halogen_access_tokens_table", Run: createAccessTokensTable},
 }
 
 //#region deployment/workers/3
@@ -334,6 +338,12 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
 		table.JSON("addresses").Nullable()
+	})
+}
+
+func addPageToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.JSON("page").Nullable()
 	})
 }
 

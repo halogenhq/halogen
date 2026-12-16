@@ -243,6 +243,46 @@ func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 		AssertErrorOutputContains("The imported_rows table has its migration at `database/migrations/")
 }
 
+func TestInstallOpensThePanelToAIClientsWithAI(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "models/user.go"), []byte("package models\n\ntype User struct {\n\tID int64\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:install --renderer example.com/renderer --ai").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/access_tokens.go`.").
+		AssertErrorOutputContains("Created `admin/oauth.go`.").
+		AssertErrorOutputContains("Run: createAccessTokensTable}").
+		AssertErrorOutputContains("Run: createOAuthTables}")
+	assertHolds(t, read(t, base, "admin/panel.go"),
+		`"halogenhq.dev/halogen/mcp"`,
+		"Renderer(renderer.New()).\n\t\tAccessTokens(AccessTokens).\n\t\tOAuth(OAuth).\n\t\tMCP(mcp.New())\n}",
+	)
+	assertHolds(t, read(t, base, "admin/access_tokens.go"), `var AccessTokens = ai.NewAccessTokens("halogen_access_tokens")`)
+	assertHolds(t, read(t, base, "admin/oauth.go"), `var OAuth = ai.NewOAuthServer("halogen_oauth")`)
+	for pattern, want := range map[string][]string{
+		"*_create_halogen_access_tokens_table.go": {"func createAccessTokensTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`},
+		"*_create_halogen_oauth_tables.go":        {"func createOAuthTables(ctx context.Context) error", `table.Unique("user_id", "oauth_client_id")`},
+	} {
+		found, err := filepath.Glob(filepath.Join(base, "database/migrations", pattern))
+		if err != nil || len(found) != 1 {
+			t.Fatalf("the migrations of %s are %v", pattern, found)
+		}
+		source, err := os.ReadFile(found[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertHolds(t, string(source), want...)
+	}
+
+	client.Command("halogen:install --renderer example.com/renderer --ai").AssertSuccessful().
+		AssertErrorOutputContains("The halogen_access_tokens table has its migration at `database/migrations/").
+		AssertErrorOutputContains("The halogen_oauth tables have their migration at `database/migrations/")
+}
+
 func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "database/factories"), 0o755); err != nil {

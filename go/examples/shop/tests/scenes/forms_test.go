@@ -6,9 +6,11 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
 
+	builder "shop/docs/forms/builder/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
 	colorpicker "shop/docs/forms/color-picker/admin"
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
+	extrainputs "shop/docs/forms/extra-inputs/admin"
 	access "shop/docs/forms/field-authorization/admin"
 	hidden "shop/docs/forms/hidden/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
@@ -26,6 +28,7 @@ import (
 
 func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 	for id, build := range map[string]func() resource{
+		"forms/builder/5":             category(builder.PickerForm),
 		"forms/checkbox/3":            order(checkbox.WrappedByDefault),
 		"forms/checkbox/4":            orderActions(action.NewRecordAction(checkbox.CancelOrder{})),
 		"forms/color-picker/3":        category(colorpicker.ThemeAccent),
@@ -39,6 +42,8 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/date-time-picker/10":   order(datetimepicker.CarrierHolidays),
 		"forms/date-time-picker/11":   product(datetimepicker.QuarterHours),
 		"forms/date-time-picker/12":   order(datetimepicker.WorkingWeek),
+		"forms/extra-inputs/1":        func() resource { return extrainputs.Orders() },
+		"forms/extra-inputs/2":        func() resource { return extrainputs.Customers() },
 		"forms/field-authorization/1": func() resource { return access.Orders() },
 		"forms/field-authorization/2": order(access.Shipment),
 		"forms/field-authorization/3": order(access.StatusSection),

@@ -1,8 +1,8 @@
 // Package testhook is what halogentest reads of a panel beyond its public
 // API: what it reads of a resource, what reaches a resource's records under
 // another tenant, one row of an import written as its job writes it, what
-// the panel holds of its plugins, and a theme's stylesheets. The root
-// package sets the functions as it loads.
+// the panel holds of its plugins, its users' access tokens, and a theme's
+// stylesheets. The root package sets the functions as it loads.
 package testhook
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/schema"
 )
@@ -133,6 +134,9 @@ var (
 	// its plugins, in the order they were added, once its check has bound
 	// their resources.
 	InstalledPlugins func(panel any) []InstalledPlugin
+	// CreateAccessToken creates a personal access token of the user whose key
+	// is user, in the panel whose ID is panel.
+	CreateAccessToken func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error)
 	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
 	ThemeOf func(theme any) Theme
 )

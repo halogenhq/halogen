@@ -1,0 +1,110 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The authorization server's endpoints take public clients alone and answer a wrong request with RFC 6749's error, which no cache keeps. A client registers redirect URIs on HTTPS or the loopback address and gets an ID without a secret. The consent page asks a guest to log in, and shows an error for a client that the server doesn't know instead of sending the user anywhere.",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/oauth/token", "form": { "grant_type": "authorization_code" } },
+            "response": {
+                "status": 401,
+                "headers": { "cache-control": "no-store", "set-cookie": null },
+                "json": { "error": "invalid_client", "error_description": "the request has no `client_id`" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": { "grant_type": "authorization_code", "client_id": "halogen-client-unknown", "code": "x", "redirect_uri": "http://127.0.0.1:3000/callback", "code_verifier": "x" }
+            },
+            "response": {
+                "status": 401,
+                "headers": { "cache-control": "no-store" },
+                "json": { "error": "invalid_client", "error_description": "the client is unknown" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "form": { "grant_type": "authorization_code", "client_id": "halogen-client-unknown", "client_secret": "secret" }
+            },
+            "response": {
+                "status": 401,
+                "json": { "error": "invalid_client", "error_description": "the server's clients are public and send no secret" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/revoke",
+                "headers": { "authorization": "Basic Y2xpZW50OnNlY3JldA==" },
+                "form": { "token": "x" }
+            },
+            "response": {
+                "status": 401,
+                "json": { "error": "invalid_client", "error_description": "the server's clients are public and send no secret" }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/oauth/token" },
+            "response": { "status": 405 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://evil.test/callback"] }
+            },
+            "response": {
+                "status": 400,
+                "headers": { "cache-control": "no-store" },
+                "json": {
+                    "error": "invalid_redirect_uri",
+                    "error_description": "a client registers one to ten redirect URIs, each HTTPS or HTTP on the loopback address, without a fragment"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "redirect_uris": ["http://127.0.0.1:3000/callback"], "token_endpoint_auth_method": "client_secret_basic" }
+            },
+            "response": {
+                "status": 400,
+                "json": {
+                    "error": "invalid_client_metadata",
+                    "error_description": "every client is public: its `token_endpoint_auth_method` is `none`"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "json": { "client_name": "Claude", "redirect_uris": ["http://127.0.0.1:3000/callback"] }
+            },
+            "response": {
+                "status": 201,
+                "headers": { "cache-control": "no-store" },
+                "json": {
+                    "client_id": "$any",
+                    "client_id_issued_at": "$any",
+                    "client_name": "Claude",
+                    "redirect_uris": ["http://127.0.0.1:3000/callback"],
+                    "token_endpoint_auth_method": "none",
+                    "grant_types": ["authorization_code"],
+                    "response_types": ["code"]
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/oauth/authorize", "query": { "client_id": "halogen-client-unknown" } },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/oauth/authorize", "persona": "admin", "query": { "client_id": "halogen-client-unknown" } },
+            "response": { "status": 400, "headers": { "location": null } }
+        }
+    ]
+}

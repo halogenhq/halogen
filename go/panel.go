@@ -90,6 +90,7 @@ type panel struct {
 	home                  *homeURL
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
+	ai                    panelAI
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
@@ -317,6 +318,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	if err := p.registerAI(app); err != nil {
+		return err
+	}
 	if err := p.registerPackages(app); err != nil {
 		return err
 	}
@@ -448,6 +452,7 @@ func (p *panel) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
+	problems = append(problems, p.createFormProblems(booted)...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)

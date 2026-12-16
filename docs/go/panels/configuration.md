@@ -188,6 +188,7 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `GlobalSearchDebounce` | 500 milliseconds | [Search delay](command-palette.md) |
 | `GlobalSearchKeyBindings` | `mod+k` | Palette bindings |
 | `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add searches of your own |
+| `AccessTokens`, `OAuth` | Off | [Client grants](../integrations/access.md) and the [authorization server](../integrations/oauth.md) |
 | `AssetModules`, `Stylesheet`, `Theme`, `ThemePreset` | No application assets | [Assets](../extending/asset-modules.md) and [themes](../extending/themes.md) |
 | `RenderHooks` | No application hooks | [Render hooks](../extending/render-hooks.md) |
 | `Widgets` | No panel widgets | Widgets of the home dashboard, after its own |

@@ -81,6 +81,47 @@ func TestAModeratorBooksAVenueFromTheMeetupAndFixesItsDetails(t *testing.T) {
 	}
 }
 
+func TestAVenueBookedFromAMeetupTakesWhatTheNightNeeds(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.As(t, client, models.RoleModerator)
+	answer := moderator.Get("/admin/forge/meetups/fields/venue_id/option-form").AssertOK()
+	if err := halogentest.Validate("schema.schema.json#/$defs/OptionForm", []byte(answer.Body)); err != nil {
+		t.Error(err)
+	}
+	modal := answer.JSON[schema.OptionForm]()
+	if modal.Heading != "Tạo venue" || modal.Resource != "venues" {
+		t.Errorf("the modal is %q of %s", modal.Heading, modal.Resource)
+	}
+	var fields []string
+	for _, component := range modal.Form.Components {
+		fields = append(fields, strings.Trim(string(component.Props["name"]), `"`))
+	}
+	if !slices.Equal(fields, []string{"name", "capacity", "address", "city", "country_code"}) {
+		t.Errorf("the booking form's fields are %v", fields)
+	}
+
+	// The venue saves through the venue resource, which leaves what the form
+	// doesn't ask for.
+	moderator.From("/admin/forge/meetups/create").
+		PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Toong Hoàn Kiếm", "Hà Nội", map[string]any{
+			"details": map[string]string{"Door code": "2468#"},
+		})).
+		AssertOK().
+		AssertFlash("option.label", "Toong Hoàn Kiếm (Hà Nội)")
+	if booked := venueNamed(t, client, "Toong Hoàn Kiếm"); len(booked.Details.V) > 0 {
+		t.Errorf("the booked venue holds the details %v", booked.Details.V)
+	}
+
+	// The form's own rules hold.
+	moderator.WithHeader("Accept", "application/json").
+		PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Elsewhere", "Huế", map[string]any{"country_code": "FR"})).
+		AssertUnprocessable().
+		AssertInvalid("country_code")
+	if found, err := model.Query[models.Venue]().WhereEq("name", "Elsewhere").Exists(client.Context()); err != nil || found {
+		t.Errorf("the venue in France is booked: %v, %v", found, err)
+	}
+}
+
 func TestTheVenueModalKeepsTheDoorCodeWithTheCommunityTeam(t *testing.T) {
 	client := tests.New(t)
 	loft := venueNamed(t, client, "The Forge Loft")

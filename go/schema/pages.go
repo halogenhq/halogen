@@ -327,6 +327,17 @@ type ConsentScope struct {
 	Scope string `json:"scope"`
 }
 
+// CreatedAccessToken is the answer to New token, which alone holds the token's plain text: the
+// response is `Cache-Control: no-store`, and the modal shows it once.
+type CreatedAccessToken struct {
+	// MCPURL is the panel's MCP server, which the client connects to with the token.
+	MCPURL string `json:"mcpUrl"`
+	// PlainText is the token, which the client sends as `Authorization: Bearer ..`.
+	PlainText string `json:"plainText"`
+	// Token is the token as the list shows it.
+	Token AccessTokenItem `json:"token"`
+}
+
 // DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
 // without a dashboard sends the shared ones alone.
 type DashboardProps struct {

@@ -39,7 +39,7 @@ func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.
 	return form.New(form.NewTabs().
 		Vertical().
 		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
-		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, secondFactor)).
+		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(password, apiAccess(u), secondFactor)).
 		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
 			form.NewBelongsToManyCheckboxList(&u.Categories, "name").
 				Label("Beats").

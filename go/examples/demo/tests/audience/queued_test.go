@@ -259,8 +259,8 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	linh := tests.As(t, client, models.RoleAdmin)
 
 	page := linh.Get(view).AssertOK().
-		AssertProp("headerActions.0.name", "send-issue").
-		AssertProp("headerActions.0.requiresConfirmation", true)
+		AssertProp("headerActions.1.name", "send-issue").
+		AssertProp("headerActions.1.requiresConfirmation", true)
 	halogentest.AssertRecordActionEnabled(t, page, "send-issue")
 	halogentest.AssertRecordActionDisabled(t, linh.Get(issues+strconv.FormatInt(empty.ID, 10)), "send-issue", "")
 

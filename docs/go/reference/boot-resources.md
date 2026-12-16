@@ -152,9 +152,21 @@ Register the managed model's resource on this panel before you add its relation 
 
 ### An option form the related resource can't save
 
-`CreateOptionForm` and `EditOptionForm` open the related resource's own form, and save through its create and its save, under its policy, validation and hooks. There is no second form to check against it. The option form shows to a user whom the related resource lets list its records, and `CreateOptionForm` to one whom it lets create them.
+`CreateOptionForm` and `EditOptionForm` open the related resource's own form. `CreateOptionFormWith` opens a form of its own over the related model. Each saves through the related resource's create or save, under its policy, validation, hooks and events. The option form shows to a user whom the related resource lets list its records, and a create form to one whom it lets create them.
 
-The boot refuses an option form on a select that chooses no related record, and an edit among several:
+A form of its own reads its options, uploads and live fields through the related resource's own form, and a create through it leaves the other columns as they are. So the boot refuses a field that the resource's form lacks, and a required column that the resource's form fills on a create and this form leaves out:
+
+```text
+halogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: the resource's own form has no field description, which it could save
+```
+
+```text
+halogen: the admin panel's products resource: its category_id select creates a record through a form that the categories resource can't save: it leaves out slug, whose column the model requires and the resource's own form fills on a create: add the field
+```
+
+Give that form only fields of the related resource's own form, and each required one of them that a create fills. Make a required column's field `Required`, or give it a `Default`, as the resource's own form must.
+
+The boot also refuses an option form on a select that chooses no related record, an edit among several, and a form of another model than the select's records:
 
 ```text
 the status select has an option form, which creates or edits a related record: call Relationship
@@ -162,6 +174,10 @@ the status select has an option form, which creates or edits a related record: c
 
 ```text
 the tags select chooses several records, whose EditOptionForm can't tell which to edit: keep CreateOptionForm
+```
+
+```text
+the category_id select's CreateOptionFormWith builds a form of models.Product, but the select chooses records of models.Category: take a *Category
 ```
 
 ### An action's select has no matching form select

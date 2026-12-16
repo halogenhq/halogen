@@ -54,6 +54,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 | `--discussions` | The store and migration of [discussions](../realtime/discussions.md) on records and pages |
 | `--collaboration` | The store and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
 | `--imports` | The migration of the `imported_rows` table that the imports record their rows in, and the line that adds the workflow tables with `workflow.CreateTables` |
+| `--ai` | The stores and migrations of the users' [access tokens](../integrations/access.md) and of the [OAuth server](../integrations/oauth.md), and the MCP server that they reach |
 | `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`. It also prints the command that starts the development server. |
 
 ## User creation [#makehalogen-user]

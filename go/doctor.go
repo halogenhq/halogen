@@ -125,6 +125,7 @@ func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 			findings = append(findings, "The database has no table of notifications, which the bell reads: run its migration.")
 		}
 	}
+	findings = append(findings, p.credentialFindings(ctx)...)
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {

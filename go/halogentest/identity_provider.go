@@ -17,7 +17,9 @@ import (
 //
 //	idp := halogentest.NewFakeIdentityProvider(t, "https://acme.okta.example", "acme-2026")
 //	httpclienttest.New(client).Respond("acme.okta.example/*", httpclienttest.JSON(idp.JWKSet()))
-//	assertion := idp.IDJAG(t, map[string]any{"sub": "00u-minh", "email": minh.Email, "aud": issuer, "exp": expiry.Unix()})
+//	assertion := idp.IDJAG(t, map[string]any{
+//		"sub": "00u-minh", "email": minh.Email, "email_verified": true, "aud": issuer, "exp": expiry.Unix(),
+//	})
 type FakeIdentityProvider struct {
 	issuer, kid string
 	key         *ecdsa.PrivateKey

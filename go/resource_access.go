@@ -96,6 +96,7 @@ type resourcePolicy struct {
 
 	viewAny, create, export, imports, shareViews, reorder                                 policyAbility
 	view, update, delete, restore, forceDelete, viewActivity, discuss, moderateDiscussion policyAbility
+	revokeAIAccess                                                                        policyAbility
 
 	// The host's functions by their abilities' names, which halogen:doctor names.
 	functions map[string]any
@@ -119,6 +120,7 @@ func policyOf[M any, U auth.Authenticatable](policy Policy[M, U]) resourcePolicy
 		viewActivity:       recordAbilityOver(policy.ViewActivity),
 		discuss:            recordAbilityOver(policy.Discuss),
 		moderateDiscussion: recordAbilityOver(policy.ModerateDiscussion),
+		revokeAIAccess:     recordAbilityOver(policy.RevokeAIAccess),
 		functions: map[string]any{
 			"view_any": policy.ViewAny, "create": policy.Create, "view": policy.View, "update": policy.Update,
 			"delete": policy.Delete, "restore": policy.Restore, "force_delete": policy.ForceDelete,
