@@ -12,11 +12,14 @@ use laravel::validation::{Rule, Rules};
 use schemars::Schema;
 use serde_json::{Map, Value, json};
 
-use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
+use super::{
+    Capability, RecordStore, StoreAdditions, StoreRegistration, StoreUse, Stored, WrittenHooks, record_key,
+    store_problems,
+};
 use crate::action::queued::TimeBudget;
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
-    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordOutcome, ViewAction,
+    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
@@ -36,9 +39,9 @@ use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
-    ModelQuery, Narrowing, PageHeaders, RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions,
-    TableActionsAccess, TableAnswer, TableQuery, Update, decode_key, edit_attributes, exposed_schema, index_attributes,
-    version_token,
+    ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, decode_key, edit_attributes,
+    exposed_schema, index_attributes, registration_slug, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -48,7 +51,8 @@ use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::Column
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec};
 use crate::trace::Trace;
-use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
+use crate::widgets::{WidgetConfiguration, Widgets};
+use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage, SubNavigationPage};
 
 const READ_PAGE: u64 = 100;
 
@@ -65,6 +69,15 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
 
     /// The resource's form, table, actions and settings, which its `new` builds once.
     fn parts(&self) -> &StoreParts<Self>;
+
+    /// Whether the list's modals create and edit the records, as `simple` declares, in place of a
+    /// create and an edit page.
+    const SIMPLE: bool = false;
+
+    /// The hooks that the resource's `impl StoreHooks` writes. None by default.
+    fn hooks() -> WrittenHooks<Self> {
+        WrittenHooks::default()
+    }
 
     /// Whether the policy's `view_any` lets `user` list the records.
     fn check_view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -172,8 +185,14 @@ pub struct StoreParts<R: StoreResource> {
     labels: Labels,
     record_actions: ActionsSpec<R::User>,
     toolbar_actions: BulkActionsSpec<R::User>,
+    index_actions: ActionsSpec<R::User>,
+    create_actions: ActionsSpec<R::User>,
     edit_actions: ActionsSpec<R::User>,
     view_actions: ActionsSpec<R::User>,
+    sub_navigation: Vec<SubNavigationPage<R::User>>,
+    header_widgets: Vec<WidgetConfiguration<R::User>>,
+    footer_widgets: Vec<WidgetConfiguration<R::User>>,
+    registration: Option<StoreRegistration>,
     problems: Vec<String>,
     revisions: Revisions,
 }
@@ -193,7 +212,23 @@ impl<R: StoreResource> StoreParts<R> {
     /// can't serve, a table that sorts, searches or filters in a way that the store doesn't, a
     /// field that only a model's table can check, such as a unique one, and a
     /// table that only a model's query can list, such as one with tabs or groups.
-    pub fn new(mut declaration: StoreDeclaration<R>) -> Self {
+    pub fn new(declaration: StoreDeclaration<R>) -> Self {
+        Self::with(declaration, StoreAdditions::default())
+    }
+
+    /// The resource that `declaration` declares, as [`new`](Self::new) builds it, with `additions`.
+    pub fn with(mut declaration: StoreDeclaration<R>, additions: StoreAdditions<R>) -> Self {
+        let StoreAdditions {
+            index_header_actions,
+            create_header_actions,
+            record_sub_navigation,
+            header_widgets,
+            footer_widgets,
+            registration,
+        } = additions;
+        declaration.pages.create &= registration
+            .as_ref()
+            .is_none_or(|registration| registration.has_create_page);
         let can = |capability| <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&capability);
         let pages = declaration.pages;
         let record_actions = declaration.record_actions.take().unwrap_or_else(|| {
@@ -215,6 +250,9 @@ impl<R: StoreResource> StoreParts<R> {
         });
         let edit_actions = declaration.edit_header_actions.take().unwrap_or_else(|| {
             let mut actions = Actions::new();
+            if R::SIMPLE {
+                return actions;
+            }
             if pages.view {
                 actions = actions.add::<ViewAction>();
             }
@@ -231,11 +269,20 @@ impl<R: StoreResource> StoreParts<R> {
             }
         });
         let mut parts = Self {
-            labels: R::labels(),
+            labels: match &registration {
+                Some(registration) => registration.labels.clone(),
+                None => R::labels(),
+            },
             record_actions: record_actions.into(),
             toolbar_actions: toolbar_actions.into(),
+            index_actions: index_header_actions.unwrap_or_default().into(),
+            create_actions: create_header_actions.unwrap_or_default().into(),
             edit_actions: edit_actions.into(),
             view_actions: view_actions.into(),
+            sub_navigation: record_sub_navigation.map_or_else(Vec::new, crate::SubNavigation::into_vec),
+            header_widgets: header_widgets.map_or_else(Vec::new, Widgets::into_vec),
+            footer_widgets: footer_widgets.map_or_else(Vec::new, Widgets::into_vec),
+            registration,
             problems: Vec::new(),
             revisions: Revisions::default(),
             declaration,
@@ -274,6 +321,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
         problems.extend(self.exposure_problems());
+        problems.extend(self.page_problems());
         for field in self.declaration.form.fields() {
             if field.is_unique() {
                 problems.push(format!(
@@ -323,10 +371,38 @@ impl<R: StoreResource> StoreParts<R> {
         problems
     }
 
+    fn page_problems(&self) -> Vec<String> {
+        let name = self.declaration.name;
+        let mut problems = SubNavigationPage::problems(&self.sub_navigation, name);
+        for (place, actions) in [
+            ("index_header_actions", &self.index_actions),
+            ("create_header_actions", &self.create_actions),
+        ] {
+            for action in actions.record_action_names() {
+                problems.push(format!(
+                    "{name}'s `{place}` shows `{action}`, which runs on a record, and the page has none: show it in \
+                     `record_actions`, `edit_header_actions` or `view_header_actions`"
+                ));
+            }
+        }
+        for page in self
+            .sub_navigation
+            .iter()
+            .filter_map(SubNavigationPage::relation_manager)
+        {
+            problems.push(format!(
+                "{name}'s `record_sub_navigation` shows the relation manager of `{}`, which a resource over a record \
+                 store doesn't have",
+                page.manager().relationship()
+            ));
+        }
+        problems
+    }
+
     // An interface runs what the pages run, so it opens nothing that they don't.
     fn exposure_problems(&self) -> Vec<String> {
         let name = self.declaration.name;
-        let record_lists = [&self.record_actions, &self.edit_actions, &self.view_actions];
+        let record_lists = self.action_lists();
         let mut problems = Vec::new();
         for (hook, exposure) in [("mcp", &self.declaration.mcp), ("api", &self.declaration.api)] {
             for &action in exposure.actions() {
@@ -366,6 +442,29 @@ impl<R: StoreResource> StoreParts<R> {
         problems
     }
 
+    fn action_lists(&self) -> [&ActionsSpec<R::User>; 5] {
+        [
+            &self.record_actions,
+            &self.index_actions,
+            &self.create_actions,
+            &self.edit_actions,
+            &self.view_actions,
+        ]
+    }
+
+    // A page's header action or one of the toolbar's, on no record.
+    fn record_less_action(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+        [
+            &self.index_actions,
+            &self.create_actions,
+            &self.edit_actions,
+            &self.view_actions,
+        ]
+        .into_iter()
+        .find_map(|actions| actions.find_record_less(name).ok())
+        .map_or_else(|| self.toolbar_actions.find_record_less(name), Ok)
+    }
+
     fn form(&self) -> &FormSpec {
         &self.declaration.form
     }
@@ -393,6 +492,9 @@ impl<R: StoreResource> StoreParts<R> {
     }
 
     fn title_of(&self, record: &R::Model) -> laravel::Result<Option<String>> {
+        if let Some(title) = R::hooks().record_title {
+            return Ok(Some(title(record)));
+        }
         let Some(name) = self.declaration.record_title_attribute else {
             return Ok(None);
         };
@@ -436,14 +538,19 @@ impl<R: StoreResource> StoreParts<R> {
         Ok(can)
     }
 
-    async fn saved(&self, user: &R::User, record: &R::Model) -> laravel::Result<SavedRecord> {
+    async fn saved(&self, user: &R::User, operation: Operation, record: &R::Model) -> laravel::Result<SavedRecord> {
+        let hooks = R::hooks();
+        let (redirect, notification) = match operation {
+            Operation::Create => (hooks.create_page_redirect, hooks.created_notification),
+            _ => (hooks.edit_page_redirect, hooks.saved_notification),
+        };
         Ok(SavedRecord {
             key: record_key(record)?,
             model_key: key_value(record)?,
             can: self.abilities(user, record).await?,
             title: self.title_of(record)?,
-            redirect: None,
-            notification: None,
+            redirect: redirect.map(|redirect| page_url::<R>(redirect(record))).transpose()?,
+            notification: notification.map(|notification| notification(record)),
         })
     }
 
@@ -485,6 +592,11 @@ impl<R: StoreResource> StoreParts<R> {
             _ => {
                 let entries = self.form().entry_states(operation, read.record(), &attributes)?;
                 let mut shown = self.edit_record(record, &schema)?;
+                if let (Some(fill), Value::Object(shown)) = (R::hooks().mutate_before_fill, &mut shown) {
+                    let mut data = FormData::from_values(std::mem::take(shown));
+                    fill(&mut data, record, user).await?;
+                    *shown = data.into_values();
+                }
                 if let (Some(version), Value::Object(shown)) = (&version, &mut shown) {
                     shown.insert("version".to_owned(), version.clone());
                 }
@@ -493,9 +605,15 @@ impl<R: StoreResource> StoreParts<R> {
         };
         if let Value::Object(shown) = &mut shown {
             shown.extend(entries.values);
+            if let Some(title) = R::hooks().record_title {
+                shown.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(record)));
+            }
         }
         let locked_form = match operation {
-            Operation::Edit => crate::macro_support::locked_form(self.form(), user, &attributes, None).await?,
+            Operation::Edit => {
+                let reason = lock_reason::<R>(record, user).await?;
+                crate::macro_support::locked_form(self.form(), user, &attributes, reason).await?
+            }
             _ => None,
         };
         let actions = match operation {
@@ -598,6 +716,9 @@ impl<R: StoreResource> StoreParts<R> {
             let mut row = attributes_of(record, &shown, Map::new())?;
             let erased = ErasedRecord::new(&self.labels.slug, record);
             row.extend(table.computed_states(&erased, LazyStates::Inline));
+            if let Some(title) = R::hooks().record_title {
+                row.insert(schema::RECORD_TITLE.to_owned(), Value::String(title(record)));
+            }
             match table.record_url_of(&erased) {
                 RecordUrl::Page => {}
                 RecordUrl::Url(url) => {
@@ -804,7 +925,7 @@ impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
     fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
         let parts = self.parts();
         let actions = crate::resource::ExposedActions {
-            records: &[&parts.record_actions, &parts.edit_actions, &parts.view_actions],
+            records: &parts.action_lists(),
             toolbar: &parts.toolbar_actions,
         };
         crate::dev_mcp::resource_declaration(
@@ -890,7 +1011,20 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        self.parts().declaration.cluster
+        let parts = self.parts();
+        let registration = parts.registration.as_ref();
+        registration
+            .and_then(|registration| registration.cluster)
+            .or(parts.declaration.cluster)
+    }
+
+    fn is_simple(&self) -> bool {
+        R::SIMPLE
+    }
+
+    fn default_registration_slug(&self) -> Option<String> {
+        let registration = self.parts().registration.as_ref()?;
+        Some(registration.default_slug.clone())
     }
 }
 
@@ -900,15 +1034,27 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
     }
 
     fn navigation_icon(&self) -> Option<Icon> {
-        self.parts().declaration.navigation_icon
+        let parts = self.parts();
+        let registration = parts.registration.as_ref();
+        registration
+            .and_then(|registration| registration.navigation_icon)
+            .or(parts.declaration.navigation_icon)
     }
 
     fn navigation_group(&self) -> Option<Label> {
-        self.parts().declaration.navigation_group.map(|group| group())
+        let parts = self.parts();
+        let registration = parts.registration.as_ref();
+        registration
+            .and_then(|registration| registration.navigation_group.clone())
+            .or_else(|| parts.declaration.navigation_group.map(|group| group()))
     }
 
     fn navigation_sort(&self) -> Option<i32> {
-        self.parts().declaration.navigation_sort
+        let parts = self.parts();
+        let registration = parts.registration.as_ref();
+        registration
+            .and_then(|registration| registration.navigation_sort)
+            .or(parts.declaration.navigation_sort)
     }
 
     fn should_register_navigation(&self) -> bool {
@@ -916,8 +1062,33 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
     }
 
     fn navigation_badge<'a>(&'a self, user: &'a R::User) -> Option<BoxFuture<'a, Option<Badge>>> {
-        let _ = user;
-        None
+        R::hooks().navigation_badge.map(|badge| badge(user))
+    }
+
+    fn sub_navigation(&self) -> &[SubNavigationPage<R::User>] {
+        &self.parts().sub_navigation
+    }
+
+    fn page_heading<'a>(
+        &'a self,
+        user: &'a R::User,
+        page: ResourcePage<'a, ErasedRecord<'a>>,
+    ) -> BoxFuture<'a, schema::PageHeading> {
+        Box::pin(async move {
+            let hooks = R::hooks();
+            if let Some(heading) = hooks.record_heading {
+                return heading(page.try_map(ErasedRecord::downcast_ref::<R::Model>)?, user).await;
+            }
+            match (hooks.page_heading, page) {
+                (Some(heading), ResourcePage::Index) => heading(RecordLessPage::Index, user).await,
+                (Some(heading), ResourcePage::Create) => heading(RecordLessPage::Create, user).await,
+                _ => Ok(schema::PageHeading::default()),
+            }
+        })
+    }
+
+    fn has_record_headings(&self) -> bool {
+        R::hooks().record_heading.is_some()
     }
 
     fn navigation_parent_item(&self) -> Option<NavigationParent> {
@@ -1030,12 +1201,53 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         })
     }
 
-    fn page_headers(&self) -> PageHeaders {
-        PageHeaders {
-            edit: self.parts().edit_actions.to_schema(),
-            view: self.parts().view_actions.to_schema(),
-            ..PageHeaders::default()
+    fn page_header_for<'a>(&'a self, user: &'a R::User, page: RecordLessPage) -> BoxFuture<'a, PageHeader> {
+        Box::pin(async move {
+            let parts = self.parts();
+            let actions = match page {
+                RecordLessPage::Index => &parts.index_actions,
+                RecordLessPage::Create => &parts.create_actions,
+            };
+            let mut states = actions.record_less_states(user).await?;
+            if page == RecordLessPage::Index {
+                states.extend(parts.toolbar_actions.record_less_states(user).await?);
+            }
+            let mut badges = actions.badges(user, &states);
+            if page == RecordLessPage::Index {
+                badges.extend(parts.toolbar_actions.badges(user, &states));
+            }
+            Ok(PageHeader {
+                actions: actions.schema_for(user).await?,
+                states,
+                badges,
+            })
+        })
+    }
+
+    fn has_count_badges(&self, page: RecordLessPage) -> bool {
+        let parts = self.parts();
+        match page {
+            RecordLessPage::Index => parts.index_actions.has_count_badges() || parts.toolbar_actions.has_count_badges(),
+            RecordLessPage::Create => parts.create_actions.has_count_badges(),
         }
+    }
+
+    fn page_headers(&self) -> PageHeaders {
+        let parts = self.parts();
+        PageHeaders {
+            index: parts.index_actions.to_schema(),
+            create: parts.create_actions.to_schema(),
+            edit: parts.edit_actions.to_schema(),
+            view: parts.view_actions.to_schema(),
+        }
+    }
+
+    fn header_widgets(&self) -> &[WidgetConfiguration<R::User>] {
+        &self.parts().header_widgets
+    }
+
+    fn footer_widgets(&self) -> &[WidgetConfiguration<R::User>] {
+        &self.parts().footer_widgets
     }
 
     fn offers_impersonation(&self) -> bool {
@@ -1064,9 +1276,8 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
     fn exposed_schema<'a>(&'a self, user: &'a R::User, exposure: &'a Exposure) -> BoxFuture<'a, ExposedSchema> {
         Box::pin(async move {
             let parts = self.parts();
-            let records = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
             let actions = ExposedActions {
-                records: &records,
+                records: &parts.action_lists(),
                 toolbar: &parts.toolbar_actions,
             };
             let access = form_access(self, parts.form(), user).await?;
@@ -1362,10 +1573,17 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             }
             let trace = Trace::new(self.slug(), "store");
             trace.authorize(R::check_create(user)).await?.authorize()?;
-            let (data, files) = trace
+            let hooks = R::hooks();
+            let (mut data, files) = trace
                 .validate(parts.validate(user, Operation::Create, None, input, related))
                 .await?;
             let created = async {
+                if let Some(mutate) = hooks.mutate_before_create {
+                    mutate(&mut data, user).await?;
+                }
+                if let Some(hook) = hooks.before_create {
+                    hook(user).await?;
+                }
                 let store = laravel::resolve::<R::Store>().await?;
                 trace.write(store.create(data, user)).await
             }
@@ -1389,7 +1607,10 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 changes: changes(None, Some(&record))?,
             })
             .await?;
-            parts.saved(user, &record).await
+            if let Some(hook) = hooks.after_create {
+                hook(&record, user).await?;
+            }
+            parts.saved(user, Operation::Create, &record).await
         })
     }
 
@@ -1419,6 +1640,9 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 .authorize(R::check(user, &record, RecordAbility::Update))
                 .await?
                 .authorize()?;
+            if let Some(reason) = lock_reason::<R>(&record, user).await? {
+                return Err(laravel::abort_with(409, reason));
+            }
             let schema = parts.schema();
             let current = parts.version(&store, &record, &schema)?;
             let conflict = |record: &R::Model, version: Option<Value>| -> laravel::Result<Update> {
@@ -1435,7 +1659,8 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             {
                 return conflict(&record, current);
             }
-            let (data, files) = trace
+            let hooks = R::hooks();
+            let (mut data, files) = trace
                 .validate(parts.validate(user, Operation::Edit, Some(&record), input, related))
                 .await?;
             // A store without versions of its own was checked above.
@@ -1443,7 +1668,17 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 .as_ref()
                 .filter(|_| store.version(&record).is_some())
                 .map(crate::action::version_text);
-            let saved = match trace.write(store.update(key, version.as_deref(), data, user)).await {
+            let written = async {
+                if let Some(mutate) = hooks.mutate_before_save {
+                    mutate(&mut data, &record, user).await?;
+                }
+                if let Some(hook) = hooks.before_save {
+                    hook(&record, user).await?;
+                }
+                trace.write(store.update(key, version.as_deref(), data, user)).await
+            }
+            .await;
+            let saved = match written {
                 // The store holds the record and its files, whatever fails after.
                 Ok(Stored::Saved(saved)) => {
                     files.settle(&Ok(())).await;
@@ -1473,7 +1708,10 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 })
                 .await?;
             }
-            Ok(Update::Saved(parts.saved(user, &saved).await?))
+            if let Some(hook) = hooks.after_save {
+                hook(&saved, user).await?;
+            }
+            Ok(Update::Saved(parts.saved(user, Operation::Edit, &saved).await?))
         })
     }
 
@@ -1502,7 +1740,7 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
     }
 
     fn has_create_page(&self) -> bool {
-        self.parts().declaration.pages.create
+        !R::SIMPLE && self.parts().declaration.pages.create
     }
 
     fn has_view_page(&self) -> bool {
@@ -1684,7 +1922,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                         .form(user, &ErasedRecord::new(self.slug(), &record), action)
                         .await
                 }
-                RunsOn::NoRecord => Err(laravel::abort(404)),
+                RunsOn::NoRecord => self.parts().record_less_action(action)?.form_for(user).await,
                 RunsOn::Selection => {
                     let form = self.parts().toolbar_actions.find(action)?.form()?;
                     R::check_view_any(user).await?.authorize()?;
@@ -1697,10 +1935,26 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
     fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
         let parts = self.parts();
         let mut forms = parts.toolbar_actions.modal_forms();
-        for actions in [&parts.record_actions, &parts.edit_actions, &parts.view_actions] {
+        for actions in parts.action_lists() {
             forms.extend(actions.modal_forms());
         }
         forms
+    }
+
+    fn run_record_less_action<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        input: Map<String, Value>,
+    ) -> BoxFuture<'a, ActionResult> {
+        Box::pin(async move {
+            let action = self.parts().record_less_action(action)?;
+            let trace = Trace::new(self.slug(), action.name());
+            trace.authorize(action.authorize(user)).await?;
+            action.throttle(user, self.slug()).await?;
+            let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
+            trace.write(action.run(user, input, Some(&uploads))).await
+        })
     }
 
     fn run_bulk_action<'a>(
@@ -1857,6 +2111,13 @@ async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> 
     store.find(key, user).await?.ok_or_else(|| laravel::abort(404))
 }
 
+async fn lock_reason<R: StoreResource>(record: &R::Model, user: &R::User) -> laravel::Result<Option<String>> {
+    match R::hooks().form_locked {
+        Some(locked) => locked(record, user).await,
+        None => Ok(None),
+    }
+}
+
 fn to_json<M: Row>(record: &M) -> laravel::Result<Value> {
     Ok(to_wire(serde_json::to_value(record)?))
 }
@@ -1927,14 +2188,19 @@ pub async fn delete_record<R: StoreResource>(
     record: R::Model,
     using: Option<&crate::ReplacedDelete<R::User>>,
 ) -> laravel::Result<()> {
-    let labels = R::labels();
-    let trace = Trace::new(&labels.slug, "delete");
+    let slug = registration_slug(&R::labels().slug);
+    let trace = Trace::new(&slug, "delete");
+    let hooks = R::hooks();
+    if let Some(hook) = hooks.before_delete {
+        hook(&record, user).await?;
+    }
+    let deleted = hooks.after_delete.map(|hook| (hook, record.clone()));
     let key = key_value(&record)?;
     let changes = changes(Some(&record), None)?;
     match using {
         Some(using) => {
             trace
-                .write(using.call(ErasedRecord::owned(&labels.slug, record), user))
+                .write(using.call(ErasedRecord::owned(&slug, record), user))
                 .await?
         }
         None => {
@@ -1945,18 +2211,31 @@ pub async fn delete_record<R: StoreResource>(
     let (panel, actor, origin) = written_by(user)?;
     dispatch_write(RecordDeleted {
         panel,
-        resource: labels.slug.clone(),
+        resource: slug,
         key,
         actor,
         origin,
         changes,
     })
-    .await
+    .await?;
+    if let Some((hook, record)) = deleted {
+        hook(&record, user).await?;
+    }
+    Ok(())
 }
 
 /// The URL of `page` of the store-backed resource `R`, whose records' keys are text, in the panel `P`.
 pub fn url<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
-    page.url::<R::User, P>(&R::labels().slug)
+    url_at::<R, P>(page, &R::labels().slug)
+}
+
+/// The URL of `page` of the registration of the store-backed resource `R` at `slug`, in the panel `P`.
+pub fn url_at<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>, slug: &str) -> laravel::Result<String> {
+    if R::SIMPLE {
+        page.simple_url::<R::User, P>(slug)
+    } else {
+        page.url::<R::User, P>(slug)
+    }
 }
 
 /// The URL of `page` of the store-backed resource `R` in the request's panel, or else in the panel
@@ -1964,7 +2243,7 @@ pub fn url<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>) -> 
 pub fn page_url<R: StoreResource>(page: ResourcePage<'_, R::Model>) -> laravel::Result<String> {
     let mut key = String::new();
     let page = page.by_route_key(&mut key, record_key)?;
-    crate::resource_url::current_url::<R::User, str>(page, &R::labels().slug, false)
+    crate::resource_url::current_url::<R::User, str>(page, &registration_slug(&R::labels().slug), R::SIMPLE)
 }
 
 /// The names that a store-backed resource derives from its record's type, `M`, by its declared

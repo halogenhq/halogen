@@ -35,11 +35,16 @@
 //! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
 //! connection.
 
+mod hooks;
 mod query;
 mod resource;
 
 use std::future::Future;
 
+pub use hooks::{
+    DataHook, PageHeadingHook, RecordDataHook, RecordHeadingHook, RecordHook, RedirectHook, StoreAdditions,
+    StoreRegistration, UserHook, WrittenHooks,
+};
 pub use query::{Stored, record_key};
 
 pub use crate::activity_log::store::ActivityLogStore;
@@ -52,6 +57,7 @@ pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;
 pub use resource::{
     StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record, page_url, row_labels, url,
+    url_at,
 };
 
 use crate::form::FormData;

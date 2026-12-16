@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `#[halogen::resource(store = ..)]` takes a resource generic over the application's user, as one over a model is, so a plugin crate can ship a resource over a record store.
+- `StoreHooks` has the hooks of a model's resource that read no model's table, as Go's `StoreResource` does: the header actions of the list and the create page, `record_sub_navigation`, `navigation_badge`, `page_heading`, `record_heading`, `record_title`, `form_locked`, the write hooks, the redirects and the toasts.
+- A resource over a record store has widgets: `header_widgets` and `footer_widgets` in Rust, `HeaderWidgets` and `FooterWidgets` in Go.
+- `#[halogen::resource(store = ..)]` takes `configuration`, so a plugin can file its resource in the application's cluster or navigation group, and `simple`.
 
 ### Fixed
 
