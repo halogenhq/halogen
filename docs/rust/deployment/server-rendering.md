@@ -33,7 +33,7 @@ Each run of the [trace workflow](https://github.com/halogenhq/halogen/blob/main/
 
 | Cost | What to expect |
 |---|---|
-| A Node process on each host | Node 24 or later, beside the application. One process serves every panel of the application, and its own Inertia pages. |
+| A Node process on each host | Node 26 or later, beside the application. One process serves every panel of the application, and its own Inertia pages. |
 | Its memory | Node, the renderer's code and the messages of each locale. Measure it under your own pages, and give its supervisor a limit to restart it at. |
 | Its processor | A page renders on one thread, so the pages that arrive together wait for each other. |
 | A step in each deploy | `halogen:ssr` writes the process's files, and the process starts again with the release. |

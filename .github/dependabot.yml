@@ -50,6 +50,12 @@ updates:
       default-days: 7
       semver-major-days: 14
     versioning-strategy: increase-if-necessary
+    ignore:
+      # The contract lists the icons of one Lucide release, so a release is raised by hand with the contract.
+      - dependency-name: 'lucide-*'
+      # Node's types follow `.node-version`.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         patterns: ['*']

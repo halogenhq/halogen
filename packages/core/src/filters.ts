@@ -43,7 +43,7 @@ export type FilterOption = { value: string; label: string };
 export const EMPTY_OPTION = '__empty';
 
 // The most options that a select filter lists without a search field above them.
-export const SEARCH_THRESHOLD = 7;
+const SEARCH_THRESHOLD = 7;
 
 // A longer list renders the rows in view alone.
 export const VIRTUALIZE_THRESHOLD = 100;
@@ -81,7 +81,7 @@ export function defersFilters(table: Pick<Table, 'deferFilters'>, layout: Filter
     return table.deferFilters ?? opensFilters(layout);
 }
 
-export function isAlwaysOn(filter: Filter): boolean {
+function isAlwaysOn(filter: Filter): boolean {
     return filter.alwaysOn === true;
 }
 

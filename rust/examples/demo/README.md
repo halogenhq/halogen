@@ -110,7 +110,7 @@ CI alone commits them, with the other copies that a backend carries:
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
 | `rust/examples/demo/resources/lang/halogen` | | `go/examples/demo/resources/lang/halogen` |
 
-To try a change to the components, `packages/core` or `packages/react`, build the copies at the repository's root with Node 24 or later, and rebuild the application. Put the committed copies back before you commit.
+To try a change to the components, `packages/core` or `packages/react`, build the copies at the repository's root with Node 26 or later, and rebuild the application. Put the committed copies back before you commit.
 
 ```sh
 npm ci

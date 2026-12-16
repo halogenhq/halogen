@@ -1,4 +1,4 @@
-import type catalog from '../lang/en.json';
+import type catalog from '@halogenhq/core/lang/en.json';
 import { catalogAt } from './catalog';
 import type { SharedProps } from './contract.gen';
 
