@@ -47,6 +47,7 @@ pub(crate) mod reorderings;
 pub(crate) mod resource_action_runs;
 pub(crate) mod resources;
 pub(crate) mod saved_views;
+pub(crate) mod select_tables;
 pub(crate) mod social_logins;
 pub(crate) mod tenant_menu_actions;
 pub(crate) mod undo;

@@ -85,7 +85,7 @@ use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{Origin, PANEL};
-use crate::form::{FieldAccess, FormData, FormValue, Operation, OptionFormGrant};
+use crate::form::{FieldAccess, FormData, FormValue, Operation, SelectModals};
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
@@ -284,8 +284,8 @@ pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
     data.into_values()
 }
 
-/// The form of `resource` as `user` may see it, with the option forms of its relationship selects
-/// that the related models' resources let them open.
+/// The form of `resource` as `user` may see it, with the modals of its relationship selects that the
+/// related models' resources let them open.
 pub async fn form_for<U: PanelUser>(
     resource: &dyn Resource<U>,
     form: &FormSpec,
@@ -295,7 +295,7 @@ pub async fn form_for<U: PanelUser>(
     Ok((form.to_schema_for(&access), FieldAccess::clone(&access)))
 }
 
-/// What `user` may do with the fields of `form`, the form of `resource`, with the option forms of its
+/// What `user` may do with the fields of `form`, the form of `resource`, with the modals of its
 /// relationship selects that the related models' resources let them open. The policies answer once
 /// per request.
 pub async fn form_access<U: PanelUser>(
@@ -305,7 +305,7 @@ pub async fn form_access<U: PanelUser>(
 ) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
         let mut access = form.access(user).await?;
-        grant_option_forms(resource, form, user, &mut access).await?;
+        grant_select_modals(resource, form, user, &mut access).await?;
         Ok::<_, laravel::Error>(Arc::new(access))
     };
     memo::once_borrowed((form.id, Asker::of(Some(user))?), access).await
@@ -350,11 +350,11 @@ pub async fn fill_access<U: PanelUser>(
     Ok(access)
 }
 
-/// Grants `user` the option forms of the relationship selects of `form` that they may change, as
-/// the panel's resource of each related model allows: creating a record under its `create`, and
-/// editing the chosen one, which its `update` decides per record. A user whom the related resource
-/// doesn't allow to `view_any` gets neither, as the select offers them no record.
-async fn grant_option_forms<U: PanelUser>(
+/// Grants `user` the modals of the relationship selects of `form` that they may change, as the panel's
+/// resource of each related model allows: creating a record under its `create`, editing the chosen
+/// one, which its `update` decides per record, and choosing from its table. A user whom the related
+/// resource doesn't allow to `view_any` gets none, as the select offers them no record.
+async fn grant_select_modals<U: PanelUser>(
     resource: &dyn Resource<U>,
     form: &FormSpec,
     user: &U,
@@ -364,7 +364,7 @@ async fn grant_option_forms<U: PanelUser>(
         .fields()
         .filter(|field| !access.is_locked(field.name()))
         .filter_map(|field| Some((field.name(), field.relationship()?)))
-        .filter(|(_, options)| options.has_create_option_form() || options.has_edit_option_form())
+        .filter(|(_, options)| options.opens_modals())
         .collect();
     if fields.is_empty() {
         return Ok(());
@@ -374,9 +374,12 @@ async fn grant_option_forms<U: PanelUser>(
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;
         };
-        let create = options.has_create_option_form() && related.authorization().can_create(user).await?;
-        let edit = options.has_edit_option_form();
-        access.grant_option_form(field, OptionFormGrant { create, edit });
+        let modals = SelectModals {
+            create_option_form: options.has_create_option_form() && related.authorization().can_create(user).await?,
+            edit_option_form: options.has_edit_option_form(),
+            table_select: options.has_table_select(),
+        };
+        access.grant_select_modals(field, modals);
     }
     Ok(())
 }

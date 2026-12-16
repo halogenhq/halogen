@@ -82,6 +82,7 @@ type Select struct {
 	createOptionForm       bool
 	createForm             *ownForm
 	editOptionForm         bool
+	tableSelect            bool
 	distinctSiblingOptions bool
 }
 
@@ -109,6 +110,7 @@ type selectSource struct {
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
 	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
+	records      *bind.Records
 }
 
 // NewSelect returns a field that chooses the value of the column of field,
@@ -268,6 +270,18 @@ func (s *Select) EditOptionForm() *Select {
 	return s
 }
 
+// TableSelect lets the user choose from the table of the related model's
+// resource in a modal: its columns, search, sort, filters and tabs, over the
+// records that the select offers, without its actions. The select still
+// searches its options as the user types. The table shows to a user whom
+// that resource lets list its records and who may change the select. It
+// takes a relationship select.
+func (s *Select) TableSelect() *Select {
+	s.tableSelect = true
+
+	return s
+}
+
 // Relationship chooses a record of the model that relation, a pointer to
 // the probe's field of a belongs-to relationship, points to, shown by its
 // titleColumn, and writes its key to the field's column, the relationship's
@@ -307,6 +321,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 			options:      records.Options,
 			labels:       records.Labels,
 			holds:        records.Holds,
+			records:      &records,
 		}, nil
 	}
 
@@ -725,6 +740,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if (s.createOptionForm || s.editOptionForm) && s.relationship == nil && s.link == nil {
 		problems = append(problems, fmt.Errorf("the %s select has an option form, which creates or edits a related record: call Relationship", column.Column))
 	}
+	if s.tableSelect && s.relationship == nil && s.link == nil {
+		problems = append(problems, fmt.Errorf("the %s select chooses from a table, which lists the related model's records: call Relationship", column.Column))
+	}
 	var createForm *bind.Form
 	if s.createForm != nil {
 		bound, err := s.createForm.bind()
@@ -838,12 +856,15 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.narrow != nil {
 		input.NarrowsFor = s.narrow.user
 	}
-	input.OptionForms = bind.OptionForms{Create: s.createOptionForm, Edit: s.editOptionForm}
+	input.Modals = bind.SelectModals{CreateOptionForm: s.createOptionForm, EditOptionForm: s.editOptionForm, TableSelect: s.tableSelect}
 	input.CreateForm = createForm
 	input.IgnoresRecord = s.ignoreRecord
 	if s.link != nil {
 		input = link.input(input)
 		input.Holds = link.records.Holds
+		if s.tableSelect {
+			input.Records = &link.records
+		}
 		component, err := schema.ComponentOf(schema.BuiltinComponent{Select: sel})
 		return component, []bind.Input{input}, err
 	}
@@ -854,6 +875,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	input.OptionLabels = source.labels
 	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds
+	if s.tableSelect {
+		input.Records = source.records
+	}
 	if optionsFrom != nil {
 		input.Parents = optionsFrom.Fields
 	}

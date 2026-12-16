@@ -12,13 +12,16 @@ export type SelectionTable = Pick<
 
 export type BulkSelection = ReturnType<typeof useBulkSelection>;
 
+// A selection that a select's modal holds: the table shows it, and passes on what the user changes.
+type HeldSelection = { selected: RowSelectionState; onSelect: (changed: Selected) => void };
+
 const NONE: string[] = [];
 
 // The table holds the selected keys, which each part that shows them subscribes to (TanStack's `Subscribe`), so that a
 // checkbox leaves the list as it is. Every change goes through here, since the selection is kept across pages, a new
 // search, column search, filter or tab clears it, and `except` keeps the rows deselected since every matching record was
 // selected.
-export function useBulkSelection(table: SelectionTable, query: TableQuery) {
+export function useBulkSelection(table: SelectionTable, query: TableQuery, held?: HeldSelection) {
     const [allMatching, setAllMatching] = useState(false);
     const [except, setExcept] = useState(NONE);
     // The row clicked last, which a shift-click selects from.
@@ -56,7 +59,13 @@ export function useBulkSelection(table: SelectionTable, query: TableQuery) {
         startOver();
     }, [scope]);
 
+    const showHeld = useEffectEvent(() => {
+        if (held) table.setRowSelection(held.selected);
+    });
+    useEffect(() => showHeld(), [held?.selected]);
+
     const select = (changed: Selected) => {
+        if (held) return held.onSelect(changed);
         const next = { ...table.atoms.rowSelection.get(), ...changed };
         if (allMatching) setExcept((current) => exceptAfter(current, keys, next));
         table.setRowSelection(selectedOnly(next));

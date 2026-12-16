@@ -43,7 +43,12 @@ type Options = {
     filters: Record<string, FilterValue>;
     tab: string | undefined;
     // An embedded table's namespace in its page's query string, and the page's prop that holds it.
-    embedded?: { namespace: string; prop: string };
+    embedded?: {
+        namespace: string;
+        prop: string;
+        // A table whose modal loads it and keeps its state, rather than the page.
+        choosing?: { visit: (params: ListParams) => void; loading: boolean };
+    };
     // Other props of the page that read the list's query, which each change of it reloads.
     queryProps: string[];
     client: ClientTable | undefined;
@@ -110,7 +115,8 @@ export function useListQuery({
     const visit = (changes: ListParams, next = filters, defaults = false) => {
         announcing.current = true;
         const state = params(changes, next, defaults);
-        if (embedded)
+        if (embedded?.choosing) embedded.choosing.visit(state);
+        else if (embedded)
             router.get(
                 withoutNamespace(window.location.href, embedded.namespace),
                 namespaced(embedded.namespace, state),
@@ -173,7 +179,17 @@ export function useListQuery({
     });
     useEffect(() => remember(), [query, hasDefaultView]);
 
-    return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch };
+    return {
+        loading: embedded?.choosing?.loading ?? loading,
+        visit,
+        visitOptions,
+        sortBy,
+        applyFilters,
+        changeFilter,
+        reset,
+        searched,
+        commitSearch,
+    };
 }
 
 // Whether no list has rendered since the browser loaded the document.

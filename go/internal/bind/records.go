@@ -37,6 +37,11 @@ type Records struct {
 	// query that the options keep to, or of all its records for nil, that
 	// the function keeps for the user on ctx.
 	Holds func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
+	// Offered returns the records of the query's Base that the options
+	// offer, in Base's order, for a table that lists them.
+	Offered func(ctx context.Context, query OptionsQuery) rows.Rows
+	// Of returns the options of records, in their order.
+	Of func(records []any) []schema.SelectOption
 }
 
 // Choices are how a select or a filter offers Model's records: by Title, one
@@ -63,7 +68,7 @@ func NewRecords(choices Choices) (Records, error) {
 	if err != nil {
 		return Records{}, err
 	}
-	var keyColumn string
+	var keyColumn, routeColumn string
 	var title []int
 	routed, routeKey := key.Index, ""
 	if named, ok := choices.Model.New().(interface{ RouteKeyName() string }); ok {
@@ -73,12 +78,13 @@ func NewRecords(choices Choices) (Records, error) {
 	for _, field := range db.Fields(t) {
 		if slices.Equal(field.Index, key.Index) {
 			keyColumn = field.Column
+			routeColumn = cmp.Or(routeColumn, field.Column)
 		}
 		if field.Column == choices.Title {
 			title = field.Index
 		}
 		if field.Column == routeKey {
-			routed = field.Index
+			routed, routeColumn = field.Index, field.Column
 		}
 		columns[field.Column] = true
 	}
@@ -130,8 +136,6 @@ func NewRecords(choices Choices) (Records, error) {
 		return from
 	}
 
-	keyType := t.FieldByIndex(key.Index).Type
-
 	records := Records{
 		KeysOf: func(stored jsontext.Value) ([]string, error) {
 			if len(stored) == 0 {
@@ -153,13 +157,11 @@ func NewRecords(choices Choices) (Records, error) {
 		Parse: func(keys []string) ([]any, error) {
 			parsed := make([]any, len(keys))
 			for i, text := range keys {
-				value := reflect.New(keyType)
-				if keyType.Kind() == reflect.String {
-					value.Elem().SetString(text)
-				} else if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
+				key, err := parsedKey(text, t.FieldByIndex(key.Index).Type)
+				if err != nil {
 					return nil, fmt.Errorf("%q isn't a key of %s: %w", text, t, err)
 				}
-				parsed[i] = value.Elem().Interface()
+				parsed[i] = key
 			}
 			return parsed, nil
 		},
@@ -189,6 +191,20 @@ func NewRecords(choices Choices) (Records, error) {
 			}
 			return of(found), nil
 		},
+		Offered: func(ctx context.Context, query OptionsQuery) rows.Rows {
+			offered := query.Base
+			if choices.Narrow != nil {
+				// An order that the function adds would come before the table's.
+				offered = offered.WhereIn(keyColumn, choices.Narrow(ctx, query.Base).Select(keyColumn))
+			}
+			if choices.IgnoreRecord && query.Record != "" {
+				if key, err := parsedKey(query.Record, t.FieldByIndex(routed).Type); err == nil {
+					offered = offered.Where(routeColumn, "!=", key)
+				}
+			}
+			return offered
+		},
+		Of: of,
 	}
 	if choices.Narrow != nil {
 		records.Holds = func(ctx context.Context, from rows.Rows, keys []any) (bool, error) {
@@ -198,6 +214,17 @@ func NewRecords(choices Choices) (Records, error) {
 	}
 
 	return records, nil
+}
+
+func parsedKey(text string, of reflect.Type) (any, error) {
+	value := reflect.New(of)
+	if of.Kind() == reflect.String {
+		value.Elem().SetString(text)
+	} else if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
+		return nil, err
+	}
+
+	return value.Elem().Interface(), nil
 }
 
 func compareKeys(a, b reflect.Value) int {

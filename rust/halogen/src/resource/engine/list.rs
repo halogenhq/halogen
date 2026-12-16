@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::ResourceEngine;
 use super::finders::find;
 use super::model::ModelFacts;
+use super::options::{choosable, labelled};
 use super::order::{RelatedTrash, Sort};
 use super::pages::{NumberedPage, counts};
 use super::query::ModelQuery;
@@ -63,6 +64,10 @@ async fn paginate(
         }
         None => filtered(engine, table, &query).await?,
     };
+    let matching = match narrowing.choices() {
+        Some(choices) => choosable(engine, matching, choices)?,
+        None => matching,
+    };
     let rows = RowsOf {
         engine,
         table,
@@ -93,6 +98,10 @@ async fn paginate(
             summarize_groups(model, table, &query, matching, groups, &sampled).await?;
         }
     }
+    let options = match narrowing.choices() {
+        Some(choices) => labelled(engine, &records, &choices.options)?,
+        None => Vec::new(),
+    };
     let scroll = page.scroll();
     let mut row_attributes = rows.rows;
     link_related_cells(engine, table, &records, &mut row_attributes).await?;
@@ -115,6 +124,7 @@ async fn paginate(
         filter_indicators: table.filter_indicators(&query.filters),
         scroll,
         search_capped,
+        options,
     })
 }
 

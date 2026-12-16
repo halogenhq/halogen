@@ -68,7 +68,12 @@ Give the join table a unique index on its two keys, unless the picker allows dup
 | `SearchColumns` | Match the columns that the user types into |
 | `QueryFunc` | Narrow the related query further, for the user |
 | `AllowDuplicates` | Allow a pair to be linked more than once |
+| `PickFromTable` | Add the related resource's table to the picker |
 | `SlideOver`, `ModalWidth` | Set the presentation |
+
+To compare, filter and sort products while picking, give the picker the product resource's table. Its button opens a dialog over the modal, whose rows are the products that the picker offers, and the chosen rows fill the picker.
+
+::include[../../../go/examples/shop/docs/resources/relation-managers/admin/suppliers.go#resources/relation-managers/6]{meta='title="admin/suppliers.go"'}
 
 Only `AttachAction` and `AssociateAction` have a picker, and only `AttachAction` takes `AllowDuplicates`, so a picker setter elsewhere doesn't compile.
 

@@ -7,11 +7,6 @@
       "reason": "the Go edition has no MCP server yet (T70.50)"
     },
     {
-      "page": "forms/relationship-select",
-      "phase": "P70",
-      "reason": "its last section shows a table to pick the related record from, TableSelect, which the halogen crate lacks too (P28)"
-    },
-    {
       "page": "integrations/assistant",
       "phase": "P56"
     },

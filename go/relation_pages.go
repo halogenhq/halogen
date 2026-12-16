@@ -410,6 +410,9 @@ func (mp *managed) headerSchema(r *web.Request) ([]schema.ActionItem, error) {
 			Multiple:     new(true),
 			Relationship: relationship,
 		}
+		if picker.TableSelect {
+			field.TableSelect = new(true)
+		}
 		component, err := schema.ComponentOf(schema.BuiltinComponent{Select: field})
 		if err != nil {
 			return nil, err

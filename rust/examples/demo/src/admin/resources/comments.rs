@@ -20,6 +20,7 @@ use laravel::db::Builder;
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
+use crate::admin::resources::PostResource;
 use crate::events::CommentPosted;
 use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, User};
 
@@ -59,7 +60,8 @@ impl halogen::ResourceHooks for CommentResource {
         Self::pending_badge(user).await
     }
 
-    /// The post is searched, since the magazine has thousands. Readers write Markdown with code
+    /// The post is searched, since the magazine has thousands, or picked from the posts' own table, where a
+    /// moderator narrows them by author, section and date. Readers write Markdown with code
     /// blocks and screenshots of what they ran into, which the website shows from the public disk, and
     /// the website records where a comment came from.
     fn form(form: Form<Comment>) -> Form<Comment> {
@@ -69,6 +71,7 @@ impl halogen::ResourceHooks for CommentResource {
             Select::relationship(Comment::post_id, Post::title)
                 .label("Post")
                 .searchable()
+                .table_select::<PostResource>()
                 .required(),
             TextInput::new(Comment::author_name).required().max_length(255),
             TextInput::new(Comment::author_email).email().required(),

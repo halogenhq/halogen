@@ -6,10 +6,10 @@ use serde_json::{Map, Value};
 
 use crate::action::Input;
 use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_urls, item_form_fields};
-use crate::resource::ErasedRecord;
+use crate::resource::{ErasedRecord, RecordOptions};
 use crate::schema::props::FileUrls;
 
-// A page's data has no table, and only a resource's form serves option forms.
+// A page's data has no table, and only a resource's form serves its selects' modals.
 pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
     let fields = form
         .fields()
@@ -25,6 +25,8 @@ pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
             } else if options.is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
             {
                 "a page serves no option form: create and edit the record on its resource's pages"
+            } else if options.is_some_and(RecordOptions::has_table_select) {
+                "a page serves no table to choose from: drop `table_select`, and let the select search its options"
             } else {
                 return None;
             };
@@ -99,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_pages_unique_field_names_its_table_and_its_selects_open_no_option_form() {
+    fn a_pages_unique_field_names_its_table_and_its_selects_open_no_modal() {
         use crate::form::{Form, Select, TextInput, Textarea};
         use crate::model_column::fixtures::{Post, User};
 

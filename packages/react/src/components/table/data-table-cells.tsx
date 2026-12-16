@@ -73,10 +73,13 @@ export type RowsContextValue = {
     // With `range`, the rows from the one clicked last to `key`, as a shift-click selects them.
     selectRow: (key: string, selected: boolean, range: boolean) => void;
     toggleRow: (key: string) => void;
-    selectPage: (selected: boolean) => void;
+    // `null` where the user chooses a single row.
+    selectPage: ((selected: boolean) => void) | null;
     // Best first (see `rowLinkColumns`).
     linkColumns: string[];
     title: string | undefined;
+    // In a modal that chooses a record, a link would leave the form that the modal fills.
+    withoutLinks: boolean;
     // `inline` on a card's first line, which its triggers keep to.
     actions: (row: RowState, inline?: boolean) => ReactNode;
     // The menus that the rows' actions open, and what each shows on a row.
@@ -131,7 +134,7 @@ function valueCell(
     action: ColumnAction | null,
 ) {
     const { record, target } = row;
-    const url = cellState(record, column.name)?.url;
+    const url = rows.withoutLinks ? undefined : cellState(record, column.name)?.url;
     const wrap = url
         ? (content: ReactNode) => (
               <CellLink url={url} newTab={'openUrlInNewTab' in column && column.openUrlInNewTab === true}>
@@ -204,7 +207,8 @@ export function ExpandCell() {
 // With `id`, a label of its own names it.
 export function SelectPageCheckbox({ table, id }: { table: SelectionTable; id?: string }) {
     const t = useTranslator();
-    const rows = use(RowsContext)!;
+    const { selectPage } = use(RowsContext)!;
+    if (!selectPage) return <span className="sr-only">{t('table.selection.select_row')}</span>;
     return (
         <Subscribe
             source={table.atoms.rowSelection}
@@ -217,7 +221,7 @@ export function SelectPageCheckbox({ table, id }: { table: SelectionTable; id?: 
                     id={id}
                     aria-label={id ? undefined : t('table.selection.select_page')}
                     checked={checked}
-                    onCheckedChange={(next) => rows.selectPage(next === true)}
+                    onCheckedChange={(next) => selectPage(next === true)}
                     className={cn(
                         'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
                         fieldSurface,

@@ -191,7 +191,11 @@ Choose the related records with a field that names the related model's column, s
 ProductResource's record page `shelf` can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages
 ```
 
-Remove `create_option_form`, `create_option_form_with` and `edit_option_form` from the page's selects. Only a resource's form serves option forms.
+```text
+ProductResource's record page `shelf` can't show `category_id`: a page serves no table to choose from: drop `table_select`, and let the select search its options
+```
+
+Remove `create_option_form`, `create_option_form_with`, `edit_option_form` and `table_select` from the page's selects. A resource's form alone opens an option form or the related resource's table.
 
 ### A record page takes a reserved slug
 

@@ -52,7 +52,7 @@ use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, Narrowing, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::table::TableSpec;
 use crate::{Badge, PanelUser, ResourcePage, Width};
@@ -187,6 +187,11 @@ pub trait BoundRelation<U>: Resource<U> {
         action: &'a str,
         search: Option<&'a str>,
     ) -> BoxFuture<'a, Vec<SelectOption>>;
+
+    /// How the list of the related resource narrows to the records that the header action named
+    /// `action` may link, for the table that its picker opens, as
+    /// [`pick_from_table`](ManagerModal::pick_from_table) asks. An action without one is a `404`.
+    fn linkable_table<'a>(&'a self, user: &'a U, action: &'a str) -> BoxFuture<'a, Narrowing>;
 
     /// Adds the columns of each record's join row that the table's
     /// [`join_row`](crate::table::TextColumn::join_row) columns show to `user` to `records`, a page
@@ -712,6 +717,7 @@ struct Modal {
     slide_over: bool,
     width: Option<Width>,
     preload: bool,
+    pick_from_table: bool,
     allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
@@ -725,6 +731,7 @@ impl fmt::Debug for Modal {
             .field("slide_over", &self.slide_over)
             .field("width", &self.width)
             .field("preload", &self.preload)
+            .field("pick_from_table", &self.pick_from_table)
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
             .field("query_with", &self.scope.is_some())
@@ -749,6 +756,14 @@ impl<N> ManagerModal<N> {
     /// Loads the first records to pick as the modal opens, rather than once the user types.
     pub fn preload(mut self) -> Self {
         self.modal.preload = true;
+        self
+    }
+
+    /// Lets the user pick the records from the related resource's table too, in a modal over this one:
+    /// its columns, search, sort, filters and tabs, over the records that the action offers, without
+    /// its actions.
+    pub fn pick_from_table(mut self) -> Self {
+        self.modal.pick_from_table = true;
         self
     }
 
@@ -824,6 +839,11 @@ impl HeaderAction {
         self.modal.allow_duplicates
     }
 
+    /// Whether the action's picker opens the related resource's table.
+    pub fn picks_from_table(&self) -> bool {
+        self.modal.pick_from_table
+    }
+
     /// The records that the action's picker offers, labelled by and ordered by `title`, the manager's
     /// `record_title_attribute`, and whose search columns contain `search`.
     pub fn record_options(&self, title: &'static str, search: Option<&str>) -> RecordOptions {
@@ -841,7 +861,8 @@ impl HeaderAction {
     /// The action's schema, with its modal: the create is "New {model_label}", and `AttachAction`'s
     /// and `AssociateAction`'s modal holds a select of the records to link, labelled `records` and
     /// searched by their `title` attribute, whose options the action's own endpoint gives
-    /// (`.../actions/attach/fields/records/options`).
+    /// (`.../actions/attach/fields/records/options`), as another gives its table's page
+    /// (`.../actions/attach/fields/records/table`).
     pub fn to_schema(&self, model_label: &str, records: &str, title: Option<&str>) -> schema::Action {
         let mut action = self.action.to_schema(model_label);
         action.slide_over = self.modal.slide_over;
@@ -860,6 +881,7 @@ impl HeaderAction {
                     preload: self.modal.preload,
                     ..schema::Relationship::default()
                 }),
+                table_select: self.modal.pick_from_table,
                 ..schema::Select::default()
             };
             action.schema = Some(vec![select.into()]);
@@ -1109,12 +1131,15 @@ impl<M: ModelResource> HeaderActions<M> {
             modal: Modal::default(),
             model: PhantomData,
         });
-        let picks =
-            modal.preload || modal.allow_duplicates || !modal.search_columns.is_empty() || modal.scope.is_some();
+        let picks = modal.preload
+            || modal.pick_from_table
+            || modal.allow_duplicates
+            || !modal.search_columns.is_empty()
+            || modal.scope.is_some();
         assert!(
             !picks || action != ManagerAction::Create,
-            "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
-             `query_with` or `allow_duplicates`"
+            "the action `create` picks no records, so its modal has no `preload`, `pick_from_table`, \
+             `search_columns`, `query_with` or `allow_duplicates`"
         );
         assert!(
             modal.write.is_none() || action == ManagerAction::Create,
@@ -1380,7 +1405,13 @@ mod tests {
 
         let header = HeaderActions::<Tags>::new()
             .add_with::<CreateAction>(|modal| modal.slide_over().modal_width(Width::ThreeExtraLarge))
-            .add_with::<AttachAction>(|attach| attach.preload().search_columns([Handle]).search_columns([Name]));
+            .add_with::<AttachAction>(|attach| {
+                attach
+                    .preload()
+                    .pick_from_table()
+                    .search_columns([Handle])
+                    .search_columns([Name])
+            });
         let actions: Vec<ManagerAction> = header.iter().map(HeaderAction::action).collect();
         assert_eq!(actions, [ManagerAction::Create, ManagerAction::Attach]);
         let create = header.iter().next().unwrap().to_schema("tag", "tags", Some("name"));
@@ -1392,6 +1423,7 @@ mod tests {
         assert_eq!(schema.label, "Attach");
         let picker = serde_json::to_value(&schema.schema.as_ref().unwrap()[0]).unwrap();
         assert_eq!(picker["relationship"]["preload"], true);
+        assert_eq!(picker["tableSelect"], true);
         let options = attach.record_options("name", Some("rust"));
         assert_eq!(options.search_columns(), ["handle", "name"]);
         assert_eq!((options.title(), options.search()), ("name", Some("rust")));

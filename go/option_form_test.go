@@ -6,6 +6,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -43,5 +44,19 @@ func TestAPanelRefusesACreateOptionFormThatTheRelatedResourceCantSave(t *testing
 	booking := func(s *shelf) *form.Form { return form.New(form.NewTextInput(&s.Name).Required().MaxLength(40)) }
 	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques(booking), named)); strings.Contains(message, "can't save") {
 		t.Errorf("a form that the shelves resource saves fails:\n%s", message)
+	}
+}
+
+func TestOnlyAResourcesFormOpensAModalFromASelect(t *testing.T) {
+	refusal := " can't open a modal from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
+	message := boot(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shelves()).
+		Pages(halogen.NewPage[plaque]("Label maker", everyone).
+			Form(func(p *plaque) *form.Form {
+				return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").TableSelect())
+			})))
+	if want := "its form" + refusal; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

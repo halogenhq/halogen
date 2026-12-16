@@ -201,8 +201,8 @@ impl<M, I: 'static> Repeater<M, I> {
     /// # Panics
     ///
     /// When a field of the item form is `unique`, which only a model's column can be, or shows a
-    /// form action, which runs on a form's own state, when it is a select with option forms, which
-    /// only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
+    /// form action, which runs on a form's own state, when it is a select with option forms or a
+    /// table, which only a form's own fields can be, or a has-many repeater in the items of a repeater that isn't
     /// one itself, when a step of its wizard has an
     /// [`after_validation`](crate::form::Step::after_validation), which only a form's own wizard
     /// runs, or when its expressions read one another in a cycle, so that the panel fails to boot.
@@ -612,8 +612,8 @@ fn is_has_many(field: &Field) -> bool {
     field.items().is_some_and(|items| items.has_many.is_some())
 }
 
-// Only a form's own fields can be `unique` or have option forms, form actions or an `after_validation`, which run on
-// the form's own state.
+// Only a form's own fields can be `unique` or have option forms, a table to choose from, form actions or an
+// `after_validation`, which run on the form's own state.
 #[track_caller]
 pub(super) fn check_item_form(form: &FormSpec, items: &str, has_many_items: bool) {
     for item in form.fields() {
@@ -621,11 +621,8 @@ pub(super) fn check_item_form(form: &FormSpec, items: &str, has_many_items: bool
             Some("`unique`, which only a model's column can be")
         } else if is_has_many(item) && !has_many_items {
             Some("a has-many repeater: only a form's own fields or a has-many repeater's items can")
-        } else if item
-            .relationship()
-            .is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
-        {
-            Some("a select with option forms, which only a form's own fields open")
+        } else if item.relationship().is_some_and(|options| options.opens_modals()) {
+            Some("a select with option forms or a table, which only a form's own fields open")
         } else {
             None
         };

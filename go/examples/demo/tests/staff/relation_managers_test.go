@@ -8,6 +8,7 @@ package staff
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -369,6 +370,16 @@ func TestABeatsRowShowsItsJoinRowAndAnAttachAddsOne(t *testing.T) {
 		// The attach modal asks for the beat's lead and start below its picker.
 		AssertProp(prop+".resource.table.headerActions.0.schema.1.name", "lead_editor").
 		AssertProp(prop+".resource.table.headerActions.0.schema.2.name", "since")
+
+	// The sections' own table offers those that the editor doesn't cover yet.
+	offered := halogentest.ReadSelectTable(t, beats.LinkableTable(admin, "attach", url.Values{}))
+	if offered.Resource.Slug != "categories" || slices.ContainsFunc(offered.Options, func(option schema.SelectOption) bool { return option.Label == "Field reports" }) ||
+		!slices.ContainsFunc(offered.Options, func(option schema.SelectOption) bool { return option.Label == "Release notes" }) {
+		t.Errorf("the table of %s offers %+v", offered.Resource.Slug, offered.Options)
+	}
+	// A header action whose picker opens no table, or a field that the manager's form lacks, has none.
+	beats.LinkableTable(admin, "detach", url.Values{}).AssertNotFound()
+	beats.SelectTable(admin, "name", url.Values{}).AssertForbidden()
 
 	// A start that isn't a date is refused, and nothing is attached.
 	beats.AttachWith(admin, map[string]any{"since": "next spring"}, releases.ID).AssertInvalid("since")
