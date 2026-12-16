@@ -16,13 +16,63 @@ import (
 )
 
 // As a meetup's form allows.
-const lineup = 8
+const lineupSize = 8
 
 // AddSpeakersInput is the guest speakers that a modal adds at the end of a
 // lineup, each with a name, a topic and a length, but no email: a keynote
 // speaker leaves theirs on the meetup's own form.
 type AddSpeakersInput struct {
 	Speakers db.JSON[[]models.Speaker] `json:"speakers"`
+}
+
+func lineup(in *AddSpeakersInput) []form.Component {
+	return []form.Component{
+		form.NewRepeater(&in.Speakers).
+			Schema(func(s *models.Speaker) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&s.Name).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
+					form.NewTextInput(&s.Topic).Required(),
+					form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
+				}
+			}).
+			Columns(2).
+			ItemLabel(func(s *models.Speaker) *string { return &s.Name }).
+			AddActionLabel("Add speaker").
+			MinItems(1).
+			MaxItems(lineupSize).
+			// The speakers are appended, so their order in the modal
+			// doesn't matter.
+			WithoutReordering(),
+	}
+}
+
+func addSpeakers(ctx context.Context, meetup *models.Meetup, speakers []models.Speaker) error {
+	all := append(append([]models.Speaker{}, meetup.Speakers.V...), speakers...)
+
+	return model.Update(ctx, meetup, db.Values{"speakers": db.JSON[[]models.Speaker]{V: all}})
+}
+
+// AddSpeakers adds speakers at the end of a meetup's lineup.
+type AddSpeakers struct{}
+
+// Definition asks for the speakers in a slide-over, which a click beside it
+// leaves open: a long list of speakers is costly to type again.
+func (AddSpeakers) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
+	return d.SlideOver().WithoutClosingByClickingAway().Schema(lineup)
+}
+
+// Authorize admits the staff who may edit the meetup.
+func (AddSpeakers) Authorize(ctx context.Context, user *models.User, meetup *models.Meetup) error {
+	return policies.UpdateMeetup(meetup)(ctx, user)
+}
+
+// Handle appends the speakers to the meetup's lineup.
+func (AddSpeakers) Handle(ctx context.Context, meetup *models.Meetup, _ *models.User, input AddSpeakersInput) (*action.Result, error) {
+	if err := addSpeakers(ctx, meetup, input.Speakers.V); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Speakers added."), nil
 }
 
 // AddSpeakersToSelected adds the same speakers to each selected meetup, such
@@ -38,26 +88,7 @@ func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddS
 	return d.Label("Add speakers").
 		Icon(schema.IconUserPlus).
 		SlideOver().
-		Schema(func(in *AddSpeakersInput) []form.Component {
-			return []form.Component{
-				form.NewRepeater(&in.Speakers).
-					Schema(func(s *models.Speaker) []form.Component {
-						return []form.Component{
-							form.NewTextInput(&s.Name).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
-							form.NewTextInput(&s.Topic).Required(),
-							form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
-						}
-					}).
-					Columns(2).
-					ItemLabel(func(s *models.Speaker) *string { return &s.Name }).
-					AddActionLabel("Add speaker").
-					MinItems(1).
-					MaxItems(lineup).
-					// The speakers are appended, so their order in the modal
-					// doesn't matter.
-					WithoutReordering(),
-			}
-		}).
+		Schema(lineup).
 		Atomic().
 		FailureNotificationTitle("Not every meetup got the speakers")
 }
@@ -96,10 +127,9 @@ func (AddSpeakersToSelected) Authorize(ctx context.Context, user *models.User, m
 // Handle appends the speakers to the meetup's lineup, or fails the run when
 // they don't fit.
 func (AddSpeakersToSelected) Handle(ctx context.Context, meetup *models.Meetup, _ *models.User, input AddSpeakersInput) error {
-	if len(meetup.Speakers.V)+len(input.Speakers.V) > lineup {
+	if len(meetup.Speakers.V)+len(input.Speakers.V) > lineupSize {
 		return action.Fail(fmt.Sprintf("%s's lineup is full", meetup.Title))
 	}
-	speakers := append(append([]models.Speaker{}, meetup.Speakers.V...), input.Speakers.V...)
 
-	return model.Update(ctx, meetup, db.Values{"speakers": db.JSON[[]models.Speaker]{V: speakers}})
+	return addSpeakers(ctx, meetup, input.Speakers.V)
 }

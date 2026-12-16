@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // MeetupKind is what happens at a meetup.
@@ -16,6 +18,51 @@ const (
 	MeetupKindWorkshop MeetupKind = "workshop"
 	MeetupKindSocial   MeetupKind = "social"
 )
+
+// MeetupKinds are the kinds in the order the meetup form offers them.
+var MeetupKinds = []MeetupKind{MeetupKindTalk, MeetupKindWorkshop, MeetupKindSocial}
+
+// Label is how the meetup form names the kind.
+func (k MeetupKind) Label() string {
+	switch k {
+	case MeetupKindTalk:
+		return "Talk"
+	case MeetupKindWorkshop:
+		return "Workshop"
+	case MeetupKindSocial:
+		return "Social"
+	}
+
+	return string(k)
+}
+
+// Color is the color of the kind's button in the meetup form.
+func (k MeetupKind) Color() schema.Color {
+	switch k {
+	case MeetupKindTalk:
+		return schema.ColorPrimary
+	case MeetupKindWorkshop:
+		return schema.ColorWarning
+	case MeetupKindSocial:
+		return schema.ColorSuccess
+	}
+
+	return ""
+}
+
+// Icon is the icon of the kind's button in the meetup form.
+func (k MeetupKind) Icon() schema.Icon {
+	switch k {
+	case MeetupKindTalk:
+		return schema.IconPresentation
+	case MeetupKindWorkshop:
+		return schema.IconHammer
+	case MeetupKindSocial:
+		return schema.IconCoffee
+	}
+
+	return ""
+}
 
 // Level is how much a meetup expects its audience to know.
 type Level string
@@ -31,6 +78,24 @@ const (
 	LevelMasterclass Level = "masterclass"
 )
 
+// Label is how the meetup's page names the level.
+func (l Level) Label() string {
+	switch l {
+	case LevelOpen:
+		return "Open"
+	case LevelBeginner:
+		return "Beginner"
+	case LevelIntermediate:
+		return "Intermediate"
+	case LevelAdvanced:
+		return "Advanced"
+	case LevelMasterclass:
+		return "Masterclass"
+	}
+
+	return string(l)
+}
+
 // Audience is whom a meetup is for.
 type Audience string
 
@@ -45,6 +110,41 @@ const (
 	// AudienceTeams are companies that send a group.
 	AudienceTeams Audience = "teams"
 )
+
+// Audiences are the audiences in the order the meetup form offers them.
+var Audiences = []Audience{AudienceBeginners, AudienceExperts, AudienceStudents, AudienceTeams}
+
+// Label is how the meetup form names the audience.
+func (a Audience) Label() string {
+	switch a {
+	case AudienceBeginners:
+		return "Beginners"
+	case AudienceExperts:
+		return "Experts"
+	case AudienceStudents:
+		return "Students"
+	case AudienceTeams:
+		return "Teams"
+	}
+
+	return string(a)
+}
+
+// Description says whom the audience means, under its checkbox.
+func (a Audience) Description() string {
+	switch a {
+	case AudienceBeginners:
+		return "New to the meetup's stack."
+	case AudienceExperts:
+		return "Shipping it in production."
+	case AudienceStudents:
+		return "At university or a bootcamp."
+	case AudienceTeams:
+		return "Companies that send a group."
+	}
+
+	return ""
+}
 
 // Speaker is a guest speaker at a meetup, who has no account.
 type Speaker struct {

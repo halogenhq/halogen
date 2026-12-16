@@ -1018,7 +1018,8 @@ func (r *resource) apply(record any, written written) {
 	}
 }
 
-// A column that the record's JSON leaves out, such as a password's hash, is masked.
+// A column that the record's JSON leaves out, such as a password's hash, is
+// compared by its value and masked unless it is null.
 func (r *resource) changes(before, after any, written written) ([]FieldChange, error) {
 	old := schema.ResourceRecord{}
 	if before != nil {
@@ -1034,23 +1035,57 @@ func (r *resource) changes(before, after any, written written) ([]FieldChange, e
 	var changes []FieldChange
 	for _, input := range written.inputs {
 		column := input.Field.Column
-		change := FieldChange{Field: column, Old: jsontext.Value("null"), New: masked}
+		change := FieldChange{Field: column, Old: jsontext.Value("null")}
 		if value, ok := current[column]; ok {
 			change.New = value
-		}
-		if before != nil {
-			change.Old = masked
-			if value, ok := old[column]; ok {
-				change.Old = value
+			if before != nil {
+				if previous, ok := old[column]; ok {
+					change.Old = previous
+				}
+				if sameJSON(change.Old, change.New) {
+					continue
+				}
 			}
-			if sameJSON(change.Old, change.New) {
-				continue
+		} else {
+			next := maskedOf(after, input.Field)
+			change.New = next.shown()
+			if before != nil {
+				previous := maskedOf(before, input.Field)
+				if reflect.DeepEqual(previous.value, next.value) {
+					continue
+				}
+				change.Old = previous.shown()
 			}
 		}
 		changes = append(changes, change)
 	}
 
 	return changes, nil
+}
+
+type maskedValue struct {
+	value any
+}
+
+func maskedOf(record any, field bind.Field) maskedValue {
+	value := reflect.ValueOf(record)
+	if value.Kind() != reflect.Pointer || value.IsNil() {
+		return maskedValue{}
+	}
+	column, err := value.Elem().FieldByIndexErr(field.Index)
+	if err != nil || !column.CanInterface() || column.Kind() == reflect.Pointer && column.IsNil() {
+		return maskedValue{}
+	}
+
+	return maskedValue{value: column.Interface()}
+}
+
+func (s maskedValue) shown() jsontext.Value {
+	if s.value == nil {
+		return jsontext.Value("null")
+	}
+
+	return masked
 }
 
 func sameJSON(a, b jsontext.Value) bool {
