@@ -109,15 +109,23 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, pg.user))
 		}
 	}
-	// A page without a submit shows its form read-only, which sends no
-	// state to the server.
-	if pg.submit == nil {
-		if problem := bind.FormActionsProblem(form.Actions, "its read-only form"); problem != nil {
+	for _, input := range form.Inputs {
+		if input.Unique {
+			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
+		}
+	}
+	// A read-only form and a record page's have no route that takes their state.
+	if pg.submit == nil || pg.record != nil {
+		owner := "its read-only form"
+		if pg.submit != nil {
+			owner = "its form"
+		}
+		if problem := bind.FormActionsProblem(form.Actions, owner); problem != nil {
 			problems = append(problems, problem)
 		}
-		for _, input := range form.Inputs {
+		for path, input := range fieldsOf(form.Inputs, "") {
 			if input.StateUpdated != nil {
-				problems = append(problems, fmt.Errorf("its read-only form can't run the AfterStateUpdated of %s: only the forms of a resource and of a schema page that submits send their state", input.Field.Column))
+				problems = append(problems, fmt.Errorf("%s can't run the AfterStateUpdated of %s: only the forms of a resource and of a schema page that submits send their state", owner, path))
 			}
 		}
 	}
@@ -137,7 +145,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 		}
 	}
 	for i, problem := range problems {
-		problems[i] = fmt.Errorf("halogen: the %s page: %w", pg.slug, problem)
+		problems[i] = fmt.Errorf("%s: %w", pg.place(pg.slug), problem)
 	}
 
 	return problems

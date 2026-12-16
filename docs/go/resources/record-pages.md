@@ -47,7 +47,7 @@ Halogen leaves out the items that the user is denied. A direct visit checks [aut
 
 Without `SubmitFunc`, the page shows its form read-only and its save route answers `404`. A save that `SubmitFor` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and [live validation](../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
 
-The title gives the slug and the navigation label, and `Slug`, `NavigationLabel`, `NavigationIcon`, `MaxContentWidth` and `SubmitLabel` set others. The resource owns the page's registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no setter for. A read-only page can't run form actions on the server or an `AfterStateUpdated`, and the panel refuses to boot with one.
+The title gives the slug and the navigation label, and `Slug`, `NavigationLabel`, `NavigationIcon`, `MaxContentWidth` and `SubmitLabel` set others. The resource owns the page's registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no setter for. The page's form has no table and never sends its state, so the panel refuses to boot when it holds a `Unique`, a server form action or an `AfterStateUpdated`.
 
 ## Choose related records, check unique values and upload files
 
