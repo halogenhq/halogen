@@ -45,10 +45,6 @@
       "reason": "its assistant provider settings need T70.53"
     },
     {
-      "page": "reference/filament-map",
-      "phase": "P70"
-    },
-    {
       "page": "resources/definition",
       "phase": "P70",
       "reason": "a resource's replaced save and delete (Rust's save_record and delete_record) and its hooks' extra form input need T70.45"
