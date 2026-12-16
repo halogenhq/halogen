@@ -1,13 +1,19 @@
 // The lane's own check, deleted before the merge: a click that opens an action's modal as its tooltip opens.
-import { expect, records, signIn, test } from './support';
+import { chromium, webkit } from '@playwright/test';
 
-for (const browserName of ['webkit', 'chromium'] as const) {
-    test.describe(browserName, () => {
-        test.use({ browserName, viewport: { width: 1440, height: 900 } });
+import { expect, records, sessionFile, test } from './support';
 
-        test(`a first click on an icon reaches it, ${browserName}`, async ({ page }) => {
+for (const type of [webkit, chromium]) {
+    test.describe(type.name(), () => {
+        test(`a first click on an icon reaches it, ${type.name()}`, async ({ baseURL }) => {
             test.setTimeout(400_000);
-            await signIn(page, 'moderator');
+            const browser = await type.launch();
+            const context = await browser.newContext({
+                baseURL,
+                storageState: sessionFile(renderer, 'moderator'),
+                viewport: { width: 1440, height: 900 },
+            });
+            const page = await context.newPage();
             const missed: string[] = [];
             for (let run = 0; run < 60; run += 1) {
                 await page.goto('/admin/forge/comments');
@@ -42,23 +48,22 @@ for (const browserName of ['webkit', 'chromium'] as const) {
                 const seen = await page.evaluate(() => (window as never as { seen: string[] }).seen);
                 if (seen.join() !== 'hit') missed.push(`${run}: ${seen.join(' / ') || 'no click'}`);
             }
+            await browser.close();
             expect(missed).toEqual([]);
         });
     });
 }
 
 test.describe('webkit', () => {
-    test.use({ browserName: 'webkit' });
-
     for (const width of [1440, 390]) {
-        test(`what an observer leaves undelivered at ${width} px`, async ({ browser, page }) => {
+        test(`what an observer leaves undelivered at ${width} px`, async ({ baseURL }) => {
             test.setTimeout(400_000);
-            await signIn(page, 'admin');
+            const browser = await webkit.launch();
             const context = await browser.newContext({
-                storageState: await page.context().storageState(),
+                baseURL,
+                storageState: sessionFile(renderer, 'admin'),
                 viewport: { width, height: 900 },
                 hasTouch: width < 800,
-                baseURL: new URL(page.url()).origin,
             });
             await context.addInitScript(() => {
                 const log: string[] = ((window as never as { observed: string[] }).observed = []);
@@ -101,7 +106,7 @@ test.describe('webkit', () => {
                 await tab.close();
             }
             console.log(`FOUND ${found} at ${width}`);
-            await context.close();
+            await browser.close();
         });
     }
 });
