@@ -1,6 +1,6 @@
 ---
 title: Check a release with halogen:doctor
-description: Inspect resource tables, indexes, storage, unsafe release settings and each panel's plugins before a release takes traffic.
+description: Inspect tables, indexes, storage, unsafe release settings and the plugins of each panel, with their security advisories, before a release takes traffic.
 type: how-to
 related:
   - deployment/index
@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run `halogen:doctor` after migration to check the release against its actual database and storage. The application must pass [boot checks](../concepts/type-safety.md) before inspection starts.
+Run `halogen:doctor` after migration to check the release against its actual database and storage, and its plugins against the published security advisories. The application must pass [boot checks](../concepts/type-safety.md) before inspection starts.
 
 ## Run the doctor
 
@@ -37,6 +37,24 @@ The **Plugins** table follows registration order. Include the matching row when 
 
 `make:halogen-plugin --crate` takes the version from the manifest. An application plugin can leave it unset. See [plugin versions](../plugins/reference.md#version) for `VERSION` and `SCHEMA`.
 
+## Check the plugins for advisories
+
+The [plugin directory](https://github.com/halogenhq/plugins) publishes the security advisories of Halogen's plugins. Pass `--advisories` to compare them with each plugin's `VERSION`.
+
+```shell
+laravel halogen:doctor --advisories
+```
+
+The doctor fetches the directory's `advisories.toml` from GitHub, and only with this flag. Each advisory that names an installed version prints a warning under the **Plugins** table. It gives the severity, the first version with the fix and a link to the details.
+
+```text
+The `redirects` plugin 0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to 0.3.4: https://github.com/halogenhq/plugins/issues/1
+```
+
+An advisory counts as a finding, so `--strict` stops a deploy on it. When the doctor can't fetch or read the file, the command fails in either mode, and an unchecked release never reads as a clean one.
+
+A plugin without a `VERSION` matches no advisory. The directory covers plugins alone, so check the application's other crates with [cargo audit](https://crates.io/crates/cargo-audit).
+
 ## Read the report as JSON
 
 For a deployment script or issue report, send the same results to standard output as one document.
@@ -45,7 +63,7 @@ For a deployment script or issue report, send the same results to standard outpu
 laravel halogen:doctor --json
 ```
 
-`problems` counts findings across the `panels` array. Each panel object contains these keys.
+`problems` counts the findings and advisories across the `panels` array. Each panel object contains these keys.
 
 | Key | Value |
 |---|---|
@@ -53,6 +71,8 @@ laravel halogen:doctor --json
 | `findings` | Panel-level messages. |
 | `plugins` | Entries with `id`, `name`, `version`, `schema`, `assetModules` and `configSection`. An undeclared version is `null`. Each module has `module` and `renderer`, with `null` for custom elements. |
 | `resources` | Entries with `slug`, `policy` and `findings`. Each policy entry pairs an `ability` with a `method`. |
+
+With `--advisories`, each plugin also has `advisories`, an array that is empty when none names its version. An entry has `id`, `severity` (`low`, `medium`, `high` or `critical`), `summary`, `url` and `fixed`, which is `null` while no version has the fix.
 
 Combine `--json` with `--strict` to get both the report and a failure status for findings.
 
@@ -190,13 +210,15 @@ A completed report exits `0` by default. Use strict mode in production to exit `
 ./halogen-shop halogen:doctor --strict
 ```
 
+Add `--advisories` to stop on the plugins' advisories too. The command then needs access to `raw.githubusercontent.com` and fails without it, so a deploy that can't depend on the network checks them in CI.
+
 ## Probe a release before it takes traffic
 
 Add `readiness_route()` to your panel. This `panel()` function uses `AdminPolicy::view_panel` for panel access and registers the probe alongside the renderer.
 
 ::include[../../../rust/examples/shop/docs/deployment/src/doctor.rs#deployment/doctor/18]{meta='title="src/admin/mod.rs"'}
 
-`GET /admin/ready` needs no login. It returns `204` for a clean report or `503` for findings, without disclosing details. Inspection errors propagate. During [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the configured `Retry-After` before running checks.
+`GET /admin/ready` needs no login. It returns `204` for a clean report or `503` for findings, without disclosing details. It never fetches the advisories. Inspection errors propagate. During [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the configured `Retry-After` before running checks.
 
 Each probe counts rows, inspects tables and writes and deletes a test file. The limit is six requests per minute per address. Keep frequent liveness checks on `/up`.
 
