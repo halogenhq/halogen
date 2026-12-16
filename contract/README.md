@@ -60,7 +60,7 @@ Data stays open where the host or Inertia decides it:
 
 The Rust field combines serde’s `default`, `skip_serializing_if = "Option::is_none"` and `with = "serde_with::rust::double_option"`.
 
-The [presence suite](../conformance/contract/v1) holds a file for each definition with such a property. Its `document` is a valid value of the definition that `ref` names. Each of its `cases` puts one `field` in a `state`: `absent`, `null`, or `value` with the `value` itself. Cover every state that the definition allows.
+The [presence suite](../conformance/contract/v1) holds a file for each definition with a property that may be absent or `null`. Its `document` is a valid value of the definition that `ref` names. Each of its `cases` puts one `field` in a `state`: `absent`, `null`, or `value` with the `value` itself. A field takes all three, so a property that is never `null` has no case here.
 
 ## Send an icon’s drawing
 
