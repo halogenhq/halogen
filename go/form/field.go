@@ -110,10 +110,10 @@ func (f *field[F]) Required() F {
 	return f.self
 }
 
-// RequiredOn requires a value on the pages of operations alone, such as a
-// password that the edit page may leave as it is:
+// RequiredOn requires a value on the pages of operations alone, such as an
+// address that only a new customer has to give:
 //
-//	form.NewTextInput(&u.Password).Password().RequiredOn(schema.OperationCreate)
+//	form.NewTextInput(&c.Email).Email().RequiredOn(schema.OperationCreate)
 func (f *field[F]) RequiredOn(operations ...schema.Operation) F {
 	f.requiredOn = appendNew(f.requiredOn, operations...)
 

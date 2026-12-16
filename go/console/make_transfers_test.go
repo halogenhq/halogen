@@ -79,6 +79,7 @@ func TestTheExporterStubExportsTheTableOrWithGenerateTheModelsColumns(t *testing
 		{name: "ID", column: "id"},
 		{name: "Title", column: "title"},
 		{name: "CreatedAt", column: "created_at"},
+		{name: "Notes", column: "notes", hidden: true},
 		{name: "Author", column: "author", relation: "belongs_to"},
 	}}}
 	for _, generate := range []bool{false, true} {
@@ -102,6 +103,9 @@ func TestTheExporterStubExportsTheTableOrWithGenerateTheModelsColumns(t *testing
 		}
 		if strings.Contains(string(source), "CreatedAt") || strings.Contains(string(source), "&p.ID") {
 			t.Errorf("the export writes the columns that the database fills:\n%s", source)
+		}
+		if strings.Contains(string(source), "Notes") {
+			t.Errorf("the export writes a column that the model keeps out of JSON:\n%s", source)
 		}
 	}
 }

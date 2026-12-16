@@ -75,7 +75,7 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 
 `make:halogen-resource`
 
-The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager.
+The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager. The command leaves out a password and the columns that the model keeps out of JSON with `json:"-"`, and names them as it does.
 
 ```shell
 laravel make:halogen-resource Product --generate

@@ -136,9 +136,9 @@ func (m *MakeResource) make(ctx context.Context, c *console.Console, base, model
 		if err != nil {
 			return err
 		}
-		data["Fields"], data["Columns"], data["Schema"] = generated.fields, generated.columns, generated.schema
+		data["Fields"], data["Columns"] = generated.fields, generated.columns
 		for _, skipped := range generated.skipped {
-			c.Warnf("The %s column is left out: no field of Halogen's edits its type, %s, yet.", skipped.column, skipped.goType)
+			c.Warnf("The %s column is left out: %s.", skipped.column, skipped.reason)
 		}
 		var managers []string
 		for _, relation := range generated.relations {

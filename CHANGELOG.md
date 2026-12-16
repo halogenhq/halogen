@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
 - Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
+- Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
 
 ## [0.4.0] - 2026-12-16
 
