@@ -191,6 +191,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the sidebar stays collapsed after a reload in a panel that doesn't set its `Sidebar`.
 - Go: an error page under a tenant loads the sidebar's badges and the render hooks' props, where the reload failed and the panel showed the server's error in a frame.
 - The error page of a user without a home, in a panel that sets one, leads to the panel by its name, where the link named a dashboard that the panel doesn't have.
+- Go: an error page under a tenant keeps the sidebar's tenant menu and its switcher, where the sidebar showed no tenant.
 - Go: an address under the panel's path that has no page answers the panel's own 404 page, under its tenant, where it answered the application's.
 - Go: an action that leads to the list that it ran on, as a delete does, keeps the list's search, filters, tab and page, where the list opened without them.
 - Go: the global search finds a record once where a resource and its `Clone` both show it, under the first of the two.
