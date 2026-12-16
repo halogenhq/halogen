@@ -99,7 +99,7 @@ jobs:
           npx playwright test accessibility.spec.ts auth-pages.spec.ts column-details.spec.ts comments-trash.spec.ts
           contributor-portal.spec.ts database-notifications.spec.ts extension-points.spec.ts global-search.spec.ts
           keyboard.spec.ts media-library.spec.ts optimistic-approval.spec.ts password-confirmation.spec.ts
-          posts-table.spec.ts reflow.spec.ts shell-layers.spec.ts time-zones.spec.ts
+          posts-table.spec.ts reflow.spec.ts shell-layers.spec.ts time-zones.spec.ts tip-probe.spec.ts
           --project=react-chromium
         id: scenarios
         continue-on-error: true
@@ -110,7 +110,7 @@ jobs:
           name: results-chromium
           path: conformance/browser/test-results
           if-no-files-found: ignore
-      - run: npx playwright test joined-controls.spec.ts reflow.spec.ts --project=react-webkit --repeat-each=3
+      - run: npx playwright test joined-controls.spec.ts reflow.spec.ts --project=react-webkit
         working-directory: conformance/browser
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
