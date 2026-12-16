@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `iconNode`, `keepIconNodes` and `keepPageIconNodes`, which read the drawings of a response.
 - `@halogenhq/core` exports `loadCatalog`, which a renderer waits for before it draws a page, `registerCatalog`, which gives a test its messages, and `directionOf`.
 - `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
+- The renderer's bundle holds `licenses.md`, the licenses of the packages that its scripts hold.
 
 ### Changed
 
