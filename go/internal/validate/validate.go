@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strconv"
 	"strings"
@@ -202,9 +203,9 @@ func Into(r *web.Request, target any, rules ...validation.FieldRules) error {
 	return err
 }
 
-// The framework's signal is unexported, and web.Fail answers it alone with a response that failed for no cause.
+// The error of a check that passed has no name, but web.Fail answers it with 204.
 func passed(err error) bool {
-	return err != nil && web.Fail(err).Cause() == nil
+	return err != nil && web.Fail(err).Status == http.StatusNoContent
 }
 
 func withoutMember(err error, member string) error {
