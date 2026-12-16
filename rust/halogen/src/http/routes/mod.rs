@@ -856,7 +856,7 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U, I>);
     }
     route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U, I>);
-    route.post("/{resource}/imports/{import}/actions/retry", imports::retry::<U, I>);
+    route.post("/{resource}/imports/retry/{import}", imports::retry::<U, I>);
     route
         .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -962,7 +962,7 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         imports::failures::show_related::<U, I>,
     );
     route.post(
-        "/{resource}/{key}/relations/{relation}/imports/{import}/actions/retry",
+        "/{resource}/{key}/relations/{relation}/imports/retry/{import}",
         imports::retry_related::<U, I>,
     );
     access_tokens::record_routes::<U, I>(route);

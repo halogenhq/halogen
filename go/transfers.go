@@ -191,7 +191,7 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]
 		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
 		p.importRoute(route.Post("/imports", handle(transfers[U].storeImport)).Name("store"), resource)
 		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
-		route.Post("/imports/{import}/actions/retry", handle(transfers[U].retryImport)).Name("retry")
+		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
 	})
 }
 
@@ -333,7 +333,7 @@ func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resource
 			store.Limits(web.Limits{Uploads: largest + 1<<20})
 		}
 		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
-		route.Post("/imports/{import}/actions/retry", handle(transfers[U].retryImport)).Name("retry")
+		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
 	})
 }
 

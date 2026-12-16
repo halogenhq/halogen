@@ -308,14 +308,14 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
-	moderator := tests.As(t, client, models.RoleModerator)
+	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
+	moderator := tests.AsUser(client.NewBrowser(), member)
 	list := "/admin/forge/subscribers"
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
 	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte(sheet), nil).AssertRedirect(list)
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
 	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
 
-	member := tests.Staff(t, ctx, models.RoleModerator)
 	moveTo := func(role models.Role) {
 		member.Role = role
 		if err := model.Save(ctx, member); err != nil {
@@ -335,8 +335,8 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 		retry = *n.Actions[0].RunURL
 		return n.Actions[0].Label == "Try again" && n.Actions[0].Close != nil && *n.Actions[0].Close
 	})
-	at := strings.Index(retry, list+"/imports/")
-	if at < 0 || !strings.HasSuffix(retry, "/actions/retry") {
+	at := strings.Index(retry, list+"/imports/retry/")
+	if at < 0 {
 		t.Fatalf("the notification tries again at %q", retry)
 	}
 	retry = retry[at:]
@@ -344,8 +344,7 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	// An author imports no readers, and a colleague finds no import of
 	// theirs there.
 	moderator.PostJSON(retry, map[string]any{}).AssertForbidden()
-	colleague := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
-	tests.AsUser(client, colleague).PostJSON(retry, map[string]any{}).AssertNotFound()
+	tests.As(t, client, models.RoleModerator).PostJSON(retry, map[string]any{}).AssertNotFound()
 
 	// Back on the audience team, the moderator tries again, twice, and their
 	// runs show the import once.

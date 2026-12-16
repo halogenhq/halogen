@@ -32,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
-- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/{import}/actions/retry` takes the place of `workflow:retry` for them.
+- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/retry/{import}` takes the place of `workflow:retry` for them.
 - `QueuedRun` in the contract takes `retryUrl`, which resumes an import that failed.
 - A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
 - The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.

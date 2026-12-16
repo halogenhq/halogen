@@ -467,7 +467,7 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
         notification.title == "Import stopped" && action.label == "Try again" && action.close
     });
     let retry = retry.into_inner().unwrap();
-    let path = format!("/admin/forge/subscribers/imports/{}/actions/retry", import.id());
+    let path = format!("/admin/forge/subscribers/imports/retry/{}", import.id());
     assert!(retry.ends_with(&path), "{retry}");
     let recorded = async || {
         db::table(IMPORTED_ROWS_TABLE)

@@ -72,7 +72,7 @@
                     "isFinished": false,
                     "isCancelled": true,
                     "cancelUrl": "/admin/forge/queued-runs/01JQ0000000000000000000000",
-                    "retryUrl": "/admin/forge/subscribers/imports/01JQ0000000000000000000000/actions/retry"
+                    "retryUrl": "/admin/forge/subscribers/imports/retry/01JQ0000000000000000000000"
                 }
             ]
         },

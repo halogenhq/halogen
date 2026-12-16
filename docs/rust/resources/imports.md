@@ -30,7 +30,7 @@ Matching ignores case and checks names, labels and guesses such as **E-mail**. U
 | `POST /admin/customers/imports` | Starts the import |
 | `GET /admin/customers/imports/example` | Downloads the example |
 | `GET /admin/customers/imports/{import}/failures` | Downloads the failed rows from the completion notification |
-| `POST /admin/customers/imports/{import}/actions/retry` | Resumes a run that failed, for the user who started it |
+| `POST /admin/customers/imports/retry/{import}` | Resumes a run that failed, for the user who started it |
 
 `make:halogen-importer Customer` generates a starting method. It reads the writable fields and skips entries, hidden fields and passwords.
 

@@ -72,7 +72,7 @@ describe('ActionProgress', () => {
 
     it('tries an import that stopped again', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const retryUrl = '/admin/subscribers/imports/01JQ0000000000000000000000/actions/retry';
+        const retryUrl = '/admin/subscribers/imports/retry/01JQ0000000000000000000000';
         show([run({ label: 'Import Subscribers', isCancelled: true, retryUrl })]);
         expect(screen.getByText('Cancelled')).toBeTruthy();
 

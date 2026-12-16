@@ -800,7 +800,7 @@ impl QueuedImport {
 
 // A POST, since `PreventRequestForgery` lets every `GET` through.
 pub(crate) fn retry_path(place: &str, id: &str) -> String {
-    format!("/{place}/imports/{id}/actions/retry")
+    format!("/{place}/imports/retry/{id}")
 }
 
 /// The directory of the files of `owner`'s import `id` at `place`, under the request's panel and
