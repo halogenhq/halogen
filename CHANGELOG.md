@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- A list page draws its table once as it opens. The tabs' counts, the summaries of every record and a widget's data each draw what shows them, and the navigation's badges draw no widget, where each answer drew the page's charts again.
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.

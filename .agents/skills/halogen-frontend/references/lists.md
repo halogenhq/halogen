@@ -9,12 +9,13 @@ In `packages/react/src/components/table/`:
 | File | Responsibility |
 |---|---|
 | `data-table.tsx` | `DataTable` and what it composes |
+| `late-props.ts` | The contexts of what the page loads after the rows |
 | `use-list-table.tsx` | The TanStack table, its column definitions, the rows under their groups |
 | `use-table-layout.ts` | The viewer's layout, the columns that show, the pins |
 | `use-row-target.ts` | Where a row leads, whether it can be selected and whether a click does more |
 | `use-rows-context.tsx` | What every row shares, and the `RowState` of each: its record, link, actions and edits |
 | `use-row-expansion.tsx` | The expanded rows |
-| `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table, its rows and its cells |
+| `data-table-grid.tsx`, `data-table-row.tsx`, `data-table-cells.tsx` | The table and how it scrolls, its rows and its cells |
 | `data-table-cards.tsx`, `list-cards.tsx` | The same records as cards |
 | `list-toolbar.tsx`, `view-popover.tsx`, `list-frame.tsx` | The searches and the bar, the View menu, what stands around the list |
 
@@ -24,6 +25,7 @@ Beside them:
 |---|---|
 | `hooks/use-list-query.ts` | The visits, the announcement of their result and the query that the browser remembers |
 | `hooks/use-bulk-selection.ts` | Every change of the selection |
+| `hooks/use-table-scrolling.ts` | The pinned columns' offsets, the header that stays in view and the shadows over the scrolled edges |
 | `components/patterns/tip.tsx` | The tooltip and the popover of reasons that the rows share |
 | `components/actions/action-group-menu.tsx` | The menus of grouped actions, and those that the rows share |
 | `hooks/use-key-bindings.ts` | The shortcuts, the rows' among them |
@@ -40,21 +42,35 @@ Load the `table-state` skill first. `@tanstack/table-core` ships others, unlinke
 
 ## What renders
 
-`data-table-renders.test.tsx` counts each of these with React's `<Profiler>`.
+`data-table-renders.test.tsx` counts each of these: the parts with React's `<Profiler>`, and the list by its calls of `useListTable`, since a part that renders in the list is a commit of the list too.
 
 | What happens | What renders |
 |---|---|
-| A response without the list's props, such as the navigation's badges | Nothing: `DataTable` is a `memo` |
+| A page of rows arrives | The list once, and a second time for the rows past the twentieth |
+| The tabs' counts or the summaries of every record arrive | The tabs or the footer |
+| A response without the list's props, such as the navigation's badges | Nothing on the page: the list, its page's actions and its widgets are each a `memo` |
+| A widget's data | The widget |
 | A key typed in a search | The toolbar, which holds the searches' drafts. They follow `searched` when something else changes the query |
 | A checkbox | Its row's `tr` and checkbox, the page's checkbox and the selection bar, without the cells |
 | A pointer that crosses the rows | The table's tooltip and the trigger under the pointer. Nothing mounts in a row |
 | A poll | The list, and the rows and cards whose `RowState` or place changed |
 | Any response with records | The cells that show how long ago a moment was, which read `RecordsContext` |
 
+- **Inertia sets a page with each answer,** and keeps the identity of the props that it leaves alone. So a part that reads the page hands what it found to a `memo`, as a widget's `Content` does.
+- **A page's `layout` runs with each answer** and returns new elements. What it puts in the header is a `memo` over the page's props, as the list's `PageActions` is.
+- **A prop that loads after the rows** has a context in `late-props.ts`, which each `DataTable` provides and what shows the prop reads.
 - **A row compares its `RowState`** field by field as JSON (`sameRow`), since each visit brings its records anew. What a cell shows of its record belongs in it, as a value. `memo` can't see what a row's methods read.
 - **`RowsContext` keeps its identity** while a visit changes the records alone. A handler reads the latest render through `latest`, and never while rendering.
 - **An action that reads the selection** renders as it starts and ends (`WithSelected`), and takes the keys as it runs.
 - **`usePage` stays out** of `components/table` and `components/columns`, which oxlint's `no-restricted-imports` checks. The page passes the value as a prop, or `lib/panel-context.tsx` provides it.
+
+## What lays out
+
+A read of the layout after a write makes the browser style and lay out the page at once.
+
+- **The table's elements are refs** that the grid's effects read as it mounts. An element in state would render the list again.
+- **A pinned column** sticks at TanStack's offset (`getStart`, `getAfter`) from its first paint. `usePinnedOffsets` reads every width before it writes, and writes an offset only for a column that isn't at it, since every cell inherits the property.
+- **A `Toolbar`** measures its row when the keys of its controls change. Its `ResizeObserver` sees a control or a row that changes its width.
 
 ## What the rows share
 
@@ -93,7 +109,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 - **A pinned cell** is opaque and takes the whole row's state. `record-row.css` draws the focus ring over the pins.
 - **A height** is at least the density's `h-row`.
 - **An editable cell** writes by itself, with the record's version (`columns/cell-write.tsx`). A lazy column shows a skeleton until `lazyStates` come.
-- **A long page** draws its first rows, then the rest in a deferred render.
+- **A long page** draws its first twenty rows, then the rest in a deferred render. React renders again after any initial value of `useDeferredValue`, so a shorter page gives none.
 - **Cards** stand in for the table on a phone, unless the table opts out, and at every width with a `columnsLayout`. They share the rows' links, actions and selection.
 
 ## Selection, groups, pages
@@ -124,6 +140,7 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## Widgets and dashboards
 
 - A widget's data is the prop `widget:<name>`, sent with the page, deferred or asked for in view, behind a skeleton of its size. One that fails offers to try again alone.
+- A widget draws again with its own data alone, a host's included, so no other answer draws a chart again.
 - A chart has its table beside it for who can't see it, marks an empty and a partial bucket, and puts `CHART_LABELS_HOOK` on each label of its category axis.
 - A dashboard's filters validate on the server and persist by user and dashboard (D22).
 - Polling waits for a write.
