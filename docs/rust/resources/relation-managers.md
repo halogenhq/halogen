@@ -10,7 +10,6 @@ related:
 prerequisites:
   - resources
 filament: RelationManager
-roadmap: [P9]
 ---
 
 To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and the scope, and the manager decides what the team does from the customer’s page.
@@ -70,12 +69,12 @@ Give the join table a unique index on its two keys, unless the picker allows dup
 | `search_columns` | Match typed columns |
 | `query_with` | Narrow the related query further |
 | `allow_duplicates()` | Allow a pair to be linked more than once |
-| `pick_from_table()` | Pick with the related table's controls |
+| `pick_from_table()` | Add the related resource's table to the picker |
 | `slide_over()`, `modal_width` | Set the presentation |
 
-To filter and sort while picking, put a table picker in the manager's `header_actions`.
+To compare, filter and sort products while picking, give the picker the product resource's table. Its button opens a dialog over the modal, whose rows are the products that the picker offers, and the chosen rows fill the picker.
 
-::include[../../../rust/examples/shop/samples/roadmap/resources/relation-managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
 
 The boot check refuses picker settings on Create and duplicate links outside Attach.
 

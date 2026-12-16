@@ -56,6 +56,7 @@ import (
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	relationshipselect "shop/docs/forms/relationship-select/admin"
 	repeater "shop/docs/forms/repeater/admin"
 	richeditor "shop/docs/forms/rich-editor/admin"
 	richeditorblocks "shop/docs/forms/rich-editor/blocks"
@@ -290,6 +291,9 @@ var scenes = map[string]func() resource{
 	"forms/rich-editor/5":           product(richeditor.PlainScriptForm),
 	"forms/rich-editor/8":           product(richeditor.SizedDescriptionForm),
 	"forms/rich-editor/11":          product(richeditorblocks.CardsForm),
+	"forms/relationship-select/1":   func() resource { return relationshipselect.Orders() },
+	"forms/relationship-select/4":   func() resource { return relationshipselect.Products() },
+	"forms/relationship-select/5":   product(relationshipselect.CategoryForm),
 	"forms/select/1":                func() resource { return selects.Customers() },
 	"forms/select/3":                order(selects.StatusStepsForm),
 	"forms/select/4":                order(selects.StatusForm),

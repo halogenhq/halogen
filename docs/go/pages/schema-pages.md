@@ -65,7 +65,7 @@ halogen: the receive-stock page: its form can't have the unique rule of sku, whi
 halogen: the admin panel's receive-stock page: its category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-Replace `Unique` with a check of one column, and register the related resource, so the panel applies its scope and policy. A page's select shows no option form, with `CreateOptionForm` or without, so create and edit the options on their own resource.
+Replace `Unique` with a check of one column, and register the related resource, so the panel applies its scope and policy. A page's select opens no option form and no table: the boot refuses `CreateOptionForm`, `EditOptionForm` and `TableSelect` on it, so create and edit the options on their own resource.
 
 ## Show a table under the form
 

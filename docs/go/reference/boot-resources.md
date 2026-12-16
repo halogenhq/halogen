@@ -252,7 +252,11 @@ Write the function's user argument as the panel's user type, `user *models.User`
 
 ### An option form on a page
 
-A page offers no option form. The panel grants `CreateOptionForm` and `EditOptionForm` on a resource's form alone, so a schema page's or a record page's select shows neither, and the boot lets them pass. Drop them from the page's selects, and create and edit the related records on their resource's pages.
+```text
+halogen: the admin panel's receive-stock page: its form can't open a modal from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect
+```
+
+Drop the setters from the select, which still searches its options as the user types. A resource's form alone opens an option form or the related resource's table. The boot refuses them in a schema page's and a record page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages.
 
 ### A record page takes a reserved slug
 
