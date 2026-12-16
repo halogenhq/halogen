@@ -105,9 +105,13 @@ mod tests {
 
     use super::*;
 
+    // Halogen's registry with no panel in it.
     fn create() -> Application {
         Application::configure()
             .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_services(|app| {
+                app.instance(crate::panel::Panels::default());
+            })
             .create()
     }
 

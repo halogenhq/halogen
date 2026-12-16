@@ -778,7 +778,7 @@ mod tests {
         assert!(problems(want.clone(), json!([{ "name": "a" }, { "name": "b", "label": "B" }])).is_empty());
         assert_eq!(
             problems(want.clone(), json!([{ "name": "a" }])),
-            [r#"props holds no {"$etc":true,"name":"b"}"#]
+            [r#"props holds no {"name":"b","$etc":true}"#]
         );
         assert_eq!(problems(want, json!({})).len(), 1);
     }
