@@ -176,6 +176,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A queued export's file and an import's failures download through their disk, which answers a `Range` request.
 - Go: a filter's form ignores a number that JSON can't hold, such as `NaN` in the address, where the list answered `500`.
 - A popover of filters, of a list's columns or of its view that is taller than the window scrolls, where its Apply button was out of reach.
+- A modal asks before it closes on a change made right before, which an Escape pressed in the same moment dropped.
 
 ## [0.4.0] - 2026-12-16
 

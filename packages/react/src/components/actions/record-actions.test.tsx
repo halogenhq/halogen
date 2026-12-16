@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
-import { http, router } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     vi.mocked(toast).mockClear();
+    vi.mocked(usePage).mockReset();
 });
 
 const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
@@ -542,6 +543,25 @@ describe('RecordActions', () => {
         );
         expect(heading.className.split(' ')).not.toContain('flex');
         expect(heading.className.split(' ')).toContain('leading-snug');
+    });
+
+    it('asks before it drops a change that was made right before the modal closes', async () => {
+        const page = usePage();
+        vi.mocked(usePage).mockReturnValue({
+            ...page,
+            props: { ...page.props, panel: { ...page.props.panel, unsavedChangesAlerts: true } },
+        });
+        renderActions([changeAuthor], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const dialog = await screen.findByRole('dialog');
+        // Both before React runs the change's effects, as two events close together do.
+        act(() => {
+            fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'On leave' } });
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        });
+        expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeTruthy();
     });
 
     it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
