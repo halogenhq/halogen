@@ -121,6 +121,10 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).LineClamp(0)) },
 			"LineClamp needs 1 to 255 lines",
 		},
+		"no characters": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
+			"the title entry's Limit needs at least 1 character, got 0",
+		},
 		"Markdown of a number": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.AuthorID).Markdown()) },
 			"the author_id entry, whose type is int64, holds no text, which Markdown, HTML, Words and Separator show",

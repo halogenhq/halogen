@@ -315,7 +315,7 @@ func (f *Formatter[S]) Bulleted() S {
 // LimitList shows a list's first count items, followed by how many more it
 // holds.
 func (f *Formatter[S]) LimitList(count int) S {
-	f.format.LimitList = countOrNil(count)
+	f.format.LimitList = f.count("LimitList", "item", count)
 
 	return f.self
 }
@@ -339,14 +339,14 @@ func (f *Formatter[S]) Separator(separator string) S {
 // Limit cuts the text after characters characters, with the whole text on
 // hover.
 func (f *Formatter[S]) Limit(characters int) S {
-	f.format.Limit = countOrNil(characters)
+	f.format.Limit = f.count("Limit", "character", characters)
 
 	return f.self
 }
 
 // Words cuts the text after words words, with the whole text on hover.
 func (f *Formatter[S]) Words(words int) S {
-	f.format.Words = countOrNil(words)
+	f.format.Words = f.count("Words", "word", words)
 
 	return f.self
 }
@@ -445,9 +445,9 @@ func isText(t reflect.Type) bool {
 	return bind.ValueType(t).Kind() == reflect.String
 }
 
-func countOrNil(count int) *int64 {
-	if count <= 0 {
-		return nil
+func (f *Formatter[S]) count(setter, unit string, count int) *int64 {
+	if count < 1 {
+		f.problems = append(f.problems, fmt.Errorf("%s needs at least 1 %s, got %d", setter, unit, count))
 	}
 
 	return new(int64(count))

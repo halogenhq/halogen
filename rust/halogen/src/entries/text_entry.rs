@@ -189,7 +189,13 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Cuts the text after `characters` characters and shows the rest on hover.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `characters` is zero.
+    #[track_caller]
     pub fn limit(mut self, characters: u32) -> Self {
+        assert!(characters > 0, "limit needs at least one character");
         self.spec.builtin.limit = Some(characters);
         self
     }
@@ -393,10 +399,16 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows the first `items` items of a list, followed by how many more there are.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `items` is zero.
+    #[track_caller]
     pub fn limit_list(mut self, items: u32) -> Self
     where
         V: EntryList<S>,
     {
+        assert!(items > 0, "limit_list needs at least one item");
         self.spec.builtin.limit_list = Some(items);
         self
     }
@@ -468,7 +480,13 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Cuts the text after `words` words and shows the rest on hover.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `words` is zero.
+    #[track_caller]
     pub fn words(mut self, words: u32) -> Self {
+        assert!(words > 0, "words needs at least one word");
         self.spec.builtin.words = Some(words);
         self
     }
@@ -739,6 +757,24 @@ mod tests {
     #[should_panic(expected = "line_clamp needs at least one line")]
     fn an_entry_must_show_at_least_one_line() {
         let _ = TextEntry::new(Post::TITLE).line_clamp(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "limit needs at least one character")]
+    fn an_entry_must_show_at_least_one_character() {
+        let _ = TextEntry::new(Post::TITLE).limit(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "words needs at least one word")]
+    fn an_entry_must_show_at_least_one_word() {
+        let _ = TextEntry::new(Post::TITLE).words(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "limit_list needs at least one item")]
+    fn an_entry_must_show_at_least_one_item() {
+        let _ = TextEntry::new(Post::TAGS).limit_list(0);
     }
 
     #[test]
