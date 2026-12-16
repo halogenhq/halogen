@@ -8,7 +8,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: port-check-${{ github.ref }}
+  group: port-check-lists
   cancel-in-progress: true
 
 env:
