@@ -619,6 +619,13 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 current_version(self, record)
             }
 
+            fn page_version<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
+                ::std::boxed::Box::pin(async move { edit_form(self).page_version(record).await })
+            }
+
             fn locked_owner<'a>(
                 &'a self,
                 user: &'a #user,

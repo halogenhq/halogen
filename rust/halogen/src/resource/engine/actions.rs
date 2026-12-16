@@ -300,7 +300,7 @@ async fn run_locked(
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
         authorize(engine, run, trace, &record).await?;
         if run.requires_version() || version.is_some() {
-            let current = engine.edit_form().current_version(&record)?;
+            let current = engine.edit_form().version_beside(&record, version).await?;
             run.check_version(version, current.as_ref()).await?;
         }
         trace.write(run_record(engine, run, &mut record, input)).await
@@ -512,8 +512,9 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                 return Ok(false);
             }
             if self.requires_version() {
-                self.check_version(key, engine.edit_form().current_version(&record)?.as_ref())
-                    .await?;
+                let sent = self.sent_version(key);
+                let current = engine.edit_form().version_beside(&record, sent).await?;
+                self.check_version(key, current.as_ref()).await?;
             }
             let before = engine.model().copy(&record)?;
             let unlinked = match engine.unlink(self.name(), &mut record) {
@@ -548,9 +549,12 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
                 if !trace.authorize(self.allows(engine, &record)).await? {
                     continue;
                 }
-                if self.requires_version() && self.is_stale(key, engine.edit_form().current_version(&record)?.as_ref())
-                {
-                    continue;
+                if self.requires_version() {
+                    let sent = self.sent_version(key);
+                    let current = engine.edit_form().version_beside(&record, sent).await?;
+                    if self.is_stale(key, current.as_ref()) {
+                        continue;
+                    }
                 }
                 before.push(engine.model().copy(&record)?);
                 records.push(record);
