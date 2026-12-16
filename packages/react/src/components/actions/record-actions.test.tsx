@@ -735,7 +735,7 @@ describe('ActionTrigger', () => {
         const trigger = screen.getByRole('button', { name: 'Archive' });
         const classes = trigger.className.split(' ');
         expect(classes).toEqual(
-            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'hover:underline', 'relative', 'hit-area']),
+            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'link-underline', 'relative', 'hit-area']),
         );
         expect(classes).not.toContain('h-control-sm');
         expect(classes).not.toContain('hover:bg-muted');

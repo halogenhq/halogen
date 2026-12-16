@@ -58,7 +58,7 @@ pub fn panel() -> Panel<User> {
         // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
         .touch_icon("/apple-touch-icon.png")
         .manifest()
-        .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
+        .theme_color(ThemeColor::new("#fafaf9").dark("#0c0d0b"))
         // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
         .colors(Colors::new().primary("#1447e6"))
         // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.

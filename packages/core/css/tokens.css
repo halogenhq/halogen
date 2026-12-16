@@ -83,38 +83,38 @@
      * Surfaces: chrome, inset, card and popover, and a table row under the pointer, a step past the inset that a
      * striped table's rows take.
      */
-    --background: #f8f9fb;
-    --inset: #f2f4f6;
+    --background: #fafaf9;
+    --inset: #f5f5f3;
     --card: #ffffff;
     --popover: #ffffff;
-    --row-hover: #e8eaee;
-    --inverse: #121418;
+    --row-hover: #eeeeea;
+    --inverse: #151713;
     --inverse-foreground: #ffffff;
 
     /*
      * Lines and focus: `--border` is a decorative hairline; `--input` is a control's boundary, as shadcn names it, and
      * the only one a control has, so it holds 3:1 on every surface.
      */
-    --border: #e2e4e7;
-    --border-strong: #83868e;
-    --input: #868991;
-    --ring: #141a94;
-    --overlay: rgb(15 18 22 / 0.44);
+    --border: #e5e5e2;
+    --border-strong: #85877f;
+    --input: #8a8c84;
+    --ring: #151713;
+    --overlay: rgb(19 21 18 / 0.44);
 
-    --foreground: #121418;
-    --muted-foreground: #61656d;
-    --sidebar-foreground: #32353c;
-    --sidebar-muted: #60636a;
-    --sidebar-accent: #e1e4e9;
-    --sidebar-accent-foreground: #111419;
-    --sidebar-border: #e2e4e7;
+    --foreground: #151713;
+    --muted-foreground: #62655d;
+    --sidebar-foreground: #363932;
+    --sidebar-muted: #61645c;
+    --sidebar-accent: #e5e5e1;
+    --sidebar-accent-foreground: #151713;
+    --sidebar-border: #e4e4df;
 
     /* Each colour's solid, the text on it, its hover, its subtle background and its text on a surface or the subtle. */
-    --primary: #3654d5;
-    --primary-foreground: #fbfcfe;
-    --primary-hover: #2c46be;
-    --primary-subtle: #ebf0fd;
-    --primary-text: #324fcf;
+    --primary: #181a15;
+    --primary-foreground: #ffffff;
+    --primary-hover: #34372f;
+    --primary-subtle: #f0f9cb;
+    --primary-text: #23261e;
     --success: #1e8347;
     --success-foreground: #ffffff;
     --success-hover: #126635;
@@ -138,20 +138,20 @@
     --gray: #656970;
     --gray-foreground: #ffffff;
     --gray-hover: #4f5359;
-    --gray-subtle: #eff0f3;
+    --gray-subtle: #f0f0ec;
     --gray-text: #4f5359;
 
-    --chart-1: #3e5ed8;
+    --chart-1: #23261e;
     --chart-2: #1d9999;
     --chart-3: #d27908;
     --chart-4: #c34189;
-    --chart-5: #7c808a;
+    --chart-5: #85877f;
 
     /* Light surfaces rise by shadow. */
-    --elevation-xs: 0 1px 1px rgb(15 18 22 / 0.04);
-    --elevation-sm: 0 1px 2px rgb(15 18 22 / 0.06), 0 1px 3px rgb(15 18 22 / 0.04);
-    --elevation-md: 0 1px 2px rgb(15 18 22 / 0.06), 0 6px 16px -4px rgb(15 18 22 / 0.12);
-    --elevation-lg: 0 2px 4px rgb(15 18 22 / 0.06), 0 16px 40px -8px rgb(15 18 22 / 0.22);
+    --elevation-xs: 0 1px 1px rgb(19 21 18 / 0.04);
+    --elevation-sm: 0 1px 2px rgb(19 21 18 / 0.06), 0 1px 3px rgb(19 21 18 / 0.04);
+    --elevation-md: 0 1px 2px rgb(19 21 18 / 0.06), 0 6px 16px -4px rgb(19 21 18 / 0.12);
+    --elevation-lg: 0 2px 4px rgb(19 21 18 / 0.06), 0 16px 40px -8px rgb(19 21 18 / 0.22);
 }
 
 .dark {
@@ -159,34 +159,34 @@
     color-scheme: dark;
 
     /* Each surface up is lighter: a card 1.1:1 off the page; a hairline 1.28:1 off a card, near light mode's. */
-    --background: #0d0e11;
-    --inset: #121417;
-    --card: #191a1d;
-    --popover: #1f2023;
-    --row-hover: #242629;
-    --inverse: #eff0f3;
-    --inverse-foreground: #0d0e11;
+    --background: #0c0d0b;
+    --inset: #11120f;
+    --card: #181916;
+    --popover: #1e1f1b;
+    --row-hover: #242520;
+    --inverse: #f1f2ec;
+    --inverse-foreground: #0c0d0b;
 
-    --border: #2c2e31;
-    --border-strong: #656970;
-    --input: #7a7d84;
-    --ring: #9bb6ff;
+    --border: #2a2c27;
+    --border-strong: #676a61;
+    --input: #7c7f76;
+    --ring: #c9f31d;
     --overlay: rgb(0 0 0 / 0.6);
 
-    --foreground: #eff0f3;
-    --muted-foreground: #9ea2a9;
-    --sidebar-foreground: #c1c4c9;
-    --sidebar-muted: #8f929a;
-    --sidebar-accent: #222428;
-    --sidebar-accent-foreground: #f4f5f7;
-    --sidebar-border: #212327;
+    --foreground: #f1f2ec;
+    --muted-foreground: #a1a49a;
+    --sidebar-foreground: #c3c5bc;
+    --sidebar-muted: #91948a;
+    --sidebar-accent: #23241f;
+    --sidebar-accent-foreground: #f5f6f0;
+    --sidebar-border: #20211d;
 
-    /* The solid keeps less of the brand's chroma than in light mode, so that a large fill doesn't glare. */
-    --primary: #4c6cd9;
-    --primary-foreground: #ffffff;
-    --primary-hover: #3f5dc8;
-    --primary-subtle: #18213b;
-    --primary-text: #90aefe;
+    /* The brand's chlorine: too light to fill a control on a light surface, where the solid is ink. */
+    --primary: #c9f31d;
+    --primary-foreground: #151902;
+    --primary-hover: #d8fa55;
+    --primary-subtle: #242b0f;
+    --primary-text: #c9f31d;
     --success: #329d5a;
     --success-foreground: #051309;
     --success-hover: #44b06b;
@@ -210,14 +210,14 @@
     --gray: #7d8088;
     --gray-foreground: #0c0d0f;
     --gray-hover: #8f929a;
-    --gray-subtle: #28292d;
+    --gray-subtle: #282924;
     --gray-text: #c1c4c9;
 
-    --chart-1: #668af9;
+    --chart-1: #c9f31d;
     --chart-2: #36baba;
     --chart-3: #f0a646;
     --chart-4: #e670ac;
-    --chart-5: #828690;
+    --chart-5: #85887e;
 
     /*
      * Dark surfaces rise by lightness: a shadow is only an outline and a deep drop. The smallest is a transparent
