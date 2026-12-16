@@ -6,7 +6,7 @@ require (
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
 	github.com/xuri/excelize/v2 v2.11.1
-	go.laravel.com v0.3.1-0.20261215233706-63fbdeebd61d
+	go.laravel.com v0.4.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	golang.org/x/text v0.45.0

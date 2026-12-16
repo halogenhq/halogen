@@ -22,10 +22,12 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | Console commands | List `console.New[models.User]()` in `laravel.Options.Packages`. `halogen:doctor` inspects and `halogen:prune` cleans the panels that the application lists. |
 | File exports | Register `Resource.Export`. The `export` package offers CSV by default. To offer Excel, include `xlsx.Workbook{}` from `export/xlsx` in `Exporter.Formats`. Include `export.CSV{}` too if users need both. |
 | File imports | Register `Resource.Import` with an importer from `imports`. It reads CSV and the first sheet of an Excel workbook. |
-| Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and register the model in the application's `Searchable` list. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
+| Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and list the model in `laravel.Options.Searchable`, as [search-engine matching](../tables/search.md#engine) shows. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
 | Second factors | Give the panel a profile and pass a configuration from `accounts.NewMultiFactorAuthentication` to `Panel.MultiFactorAuthentication`. The `accounts` package offers authenticator apps with recovery codes, email codes and passkeys, and takes [a provider of your own](../users-and-access/mfa.md#add-a-provider-of-your-own). |
+| AI access | Give the panel `ai.NewAccessTokens` and `ai.NewOAuthServer` from `ai`, and its MCP server from `mcp`. `halogen:install --ai` writes the stores and their migrations. See [Give AI clients access](../integrations/access.md). |
 | Coding agents | Run `go run -tags halogen_dev_mcp . halogen:mcp`. The tag compiles the [development server](../getting-started/coding-agents.md) into that build alone, with its MCP SDK and the documentation that it searches. |
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
+| Test fakes | `halogentest.NewFakeIdentityProvider` signs the assertions of [an identity provider that grants access](../integrations/enterprise.md), and `halogentest.NewFakeAuthenticator` answers [passkey ceremonies](../testing/accounts.md#answer-the-challenge). |
 
 Imports and queued exports, including workbooks, need [database notifications](../notifications/database.md). Give the notification store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
 

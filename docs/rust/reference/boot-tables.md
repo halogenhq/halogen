@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Find the message reported by your declaration, then correct the named configuration. Examples use Shop's names; your report substitutes your types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
 
 ## Tables
 
@@ -36,7 +36,7 @@ Give the named sort a closure that orders the query in the direction it receives
 OrderResource's `late` tab's `query_with` takes a `app::models::Customer`, but the panel's user is a `app::models::User`
 ```
 
-A filter's, a tab's or the search's closure takes the panel's user. Annotate the closure's user argument with the type the panel registers, such as `_user: &User`.
+A filter's, a tab's or the search's closure takes the panel's user. Annotate the closure's user argument with the type that the panel registers, such as `_user: &User`.
 
 ### A relation hidden from the macro
 
@@ -44,7 +44,7 @@ A filter's, a tab's or the search's closure takes the panel's user. Annotate the
 ProductResource can't filter through `category`: write its relation as `Product::category` in `table()`
 ```
 
-Write the typed relation directly in the table’s relationship filter declaration.
+Write the typed relation in the relationship filter's declaration, where the macro reads it.
 
 ### A search column hidden from the macro
 
@@ -52,7 +52,7 @@ Write the typed relation directly in the table’s relationship filter declarati
 ProductResource can't search `sku`: write its column as `Product::sku` in `table()`
 ```
 
-Name the searchable model column directly in `table()`.
+Name the searchable model column in `table()` itself.
 
 ### An engine search without its engine
 
@@ -68,7 +68,7 @@ Pass the searchable model's query to [`search_engine`](../tables/search.md), her
 OrderResource's `number` column runs `mark-as-shipped` on a click, which isn't among its `record_actions`
 ```
 
-Register the clicked action in `record_actions`, or remove the column’s action.
+Register the clicked action in `record_actions`, or remove the column's action.
 
 ### An empty-state action absent from the header
 
@@ -76,7 +76,7 @@ Register the clicked action in `record_actions`, or remove the column’s action
 ProductResource's table offers `create` in its empty state, which isn't among its `index_header_actions`
 ```
 
-Add the empty-state action to `index_header_actions`, or remove its empty-state placement.
+Add the action to `index_header_actions`, or remove it from the [empty state](../tables/empty-state.md).
 
 ### A filter laid out twice
 
@@ -84,7 +84,7 @@ Add the empty-state action to `index_header_actions`, or remove its empty-state 
 ProductResource's filters form lays the `status` filter out twice
 ```
 
-Place the filter once in the filter-form layout.
+Place the filter once in the [filter layout](../tables/filter-layout.md).
 
 ### A layout names an absent filter
 
@@ -92,7 +92,7 @@ Place the filter once in the filter-form layout.
 ProductResource's filters form lays out a `status` filter, which isn't among its table's filters
 ```
 
-Declare the named filter in the table or remove the layout reference.
+Declare the filter in the table, or remove it from the layout.
 
 ### A polling toggle without polling
 
@@ -100,7 +100,7 @@ Declare the named filter in the table or remove the layout reference.
 OrderResource's `polling_toggle()` toggles nothing: add `poll(..)` to the table
 ```
 
-Configure a polling duration before adding its toggle, or remove the toggle.
+Set a polling interval before you offer its toggle, or remove the toggle.
 
 ### A count limit on a list that does not count
 
@@ -108,7 +108,7 @@ Configure a polling duration before adding its toggle, or remove the toggle.
 OrderResource counts no records, which `simple_paginate()` pages without: remove `count_limit(500)` or `simple_paginate()`
 ```
 
-Use numbered pagination with a count cap, or remove the cap from a count-free list.
+Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. See [Paginate and count](../tables/pagination.md).
 
 ### One page combined with a cursor
 
@@ -116,7 +116,7 @@ Use numbered pagination with a count cap, or remove the cap from a count-free li
 OrderResource shows its records on one page, which pages by no cursor: remove `without_pagination()` or `infinite_scroll()`
 ```
 
-Choose either one unpaginated result or cursor/infinite pagination.
+Choose one page of every record, or cursor pages.
 
 ### Full-text relevance combined with a cursor
 
@@ -124,7 +124,7 @@ Choose either one unpaginated result or cursor/infinite pagination.
 ProductResource orders what its full-text search finds by relevance, which `cursor_paginate()` can't page by: remove `search_mode(SearchMode::FullText)` or `cursor_paginate()`
 ```
 
-Choose numbered pages for relevance order, or replace full-text relevance with a cursor-compatible order.
+Keep numbered pages for relevance order, or choose another search mode for a cursor-paginated list.
 
 ### A search vector outside a full-text search
 
@@ -132,7 +132,7 @@ Choose numbered pages for relevance order, or replace full-text relevance with a
 ProductResource reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, or remove `search_vector()`
 ```
 
-Search in full through [the stored vector](../tables/search.md#fulltext), or drop the setter from a list that matches substrings.
+Search in full text through [the stored vector](../tables/search.md#fulltext), or drop the setter from a list that matches substrings.
 
 ### An editable column without its form field
 
@@ -140,7 +140,7 @@ Search in full through [the stored vector](../tables/search.md#fulltext), or dro
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
-Add the corresponding writable field to the Edit form so cell writes can use its validation and write path.
+A cell's write is the Edit page's save of that field alone. Add the field to the form that the Edit page writes. See [Edit records in the table](../tables/editable-cells.md).
 
 ### A cursor-paginated table sorted by a nullable column
 
@@ -148,7 +148,7 @@ Add the corresponding writable field to the Edit form so cell writes can use its
 OrderResource can't sort by `shipped_at`: a cursor-paginated table can't sort by a column that holds NULL. Remove `sortable()` or `cursor_paginate()`
 ```
 
-Sort cursors only by non-nullable columns, or use numbered pagination.
+Sort cursor pages only by columns that hold no `NULL`, or page by number.
 
 ### Cursor groups ordered by labels
 
@@ -156,7 +156,7 @@ Sort cursors only by non-nullable columns, or use numbered pagination.
 OrderResource can't order its `status` groups by their labels: a cursor-paginated table orders by columns alone. Remove the group's `labels(..)` or `cursor_paginate()`
 ```
 
-Remove label-based group ordering or select numbered pages.
+Remove the group's order by labels, or keep numbered pages.
 
 ### Cursor groups on a nullable column
 
@@ -164,7 +164,7 @@ Remove label-based group ordering or select numbered pages.
 OrderResource can't group by `shipped_at`: a cursor-paginated table can't order by a column that holds NULL. Remove the group or `cursor_paginate()`
 ```
 
-Group cursor pages by a non-nullable column, such as order status.
+Group cursor pages by a column that holds no `NULL`, such as the order's status.
 
 ### A cursor sort through a closure
 
@@ -172,7 +172,7 @@ Group cursor pages by a non-nullable column, such as order status.
 OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a closure. Remove `Sort::named("by_total", ..)` or `cursor_paginate()`
 ```
 
-Replace the named sort with a direct column sort, or use numbered pagination.
+Replace the named sort with a sort by a column, or use numbered pages.
 
 ### A cursor sort by a count
 
@@ -180,7 +180,7 @@ Replace the named sort with a direct column sort, or use numbered pagination.
 CustomerResource can't sort by `orders_count`: a cursor-paginated table can't sort by a count. Remove `sortable()` or `cursor_paginate()`
 ```
 
-Remove sortable count ordering or choose numbered pagination.
+Leave the count column unsortable, or keep numbered pages.
 
 ### A page larger than the selection cap
 
@@ -188,7 +188,7 @@ Remove sortable count ordering or choose numbered pagination.
 OrderResource can't show 2000 records a page: no page may hold more than the 1000 that a selection may. Lower the page size or raise `max_selectable_records`
 ```
 
-Keep every permitted page size within the selection cap, or raise the cap deliberately.
+Keep every page size within the selection cap, or raise the cap.
 
 ### A client-side table the browser can't serve
 
@@ -196,7 +196,7 @@ Keep every permitted page size within the selection cap, or raise the cap delibe
 CategoryResource can't sort by `products_count` in the browser, which sorts a column by its own values: remove its sort's method or columns, or `client_side()`
 ```
 
-Use displayed column values for browser-side ordering, or keep the table on the server.
+The browser sorts a column by the values it shows. Sort by those, or keep the table on the server. See [Search and sort loaded records in the browser](../tables/client-side.md).
 
 ### A client-side selection above the row cap
 
@@ -204,7 +204,7 @@ Use displayed column values for browser-side ordering, or keep the table on the 
 CategoryResource sends its records to the browser at once, at most 1000: lower `max_selectable_records(2000)` or remove `client_side()`
 ```
 
-Keep `max_selectable_records` within the client-side row limit, or remove client-side delivery.
+Keep `max_selectable_records` within 1,000 rows, or remove `client_side()`.
 
 ### Client-side groups
 
@@ -212,7 +212,7 @@ Keep `max_selectable_records` within the client-side row limit, or remove client
 CategoryResource can't group its records in the browser: remove `groups(..)` or `client_side()`
 ```
 
-Remove grouping from the browser table, or move that table back to server queries.
+Remove the groups from the browser's table, or keep the table on the server.
 
 ### Client-side search through a closure
 
@@ -228,7 +228,7 @@ Keep a search closure on a server table, since the browser can't run it.
 ProductResource can't search `sku` in the browser, which searches the values that its columns show: show it in a column or remove `client_side()`
 ```
 
-Include the searched attribute in a displayed column or use server search.
+Show the searched attribute in a column of its own, or keep the search on the server.
 
 ### A search mode on a client-side table
 
@@ -236,7 +236,7 @@ Include the searched attribute in a displayed column or use server search.
 ProductResource searches in the browser, which leaves its search mode unused: remove `search_mode(SearchMode::FullText)` or `client_side()`
 ```
 
-Remove the unused search mode from a browser table, whose matching runs locally.
+Remove the search mode from a browser table, whose matching runs in the page.
 
 ### A search mode that goes unused
 
@@ -244,7 +244,7 @@ Remove the unused search mode from a browser table, whose matching runs locally.
 ProductResource searches through its `search_with`, which leaves its search mode unused: remove `search_with(..)` or `search_mode(SearchMode::FullText)`
 ```
 
-Choose a search closure or a built-in mode rather than configuring both.
+Choose a search closure or a built-in mode, not both.
 
 ### A trashed filter without soft deletes
 
@@ -252,49 +252,67 @@ Choose a search closure or a built-in mode rather than configuring both.
 OrderResource's `TrashedFilter` lists the trash, and the resource deletes its records for good: soft-delete them with `soft_deletes = Order::deleted_at`
 ```
 
-Configure soft deletes and the nullable deletion timestamp, or remove `TrashedFilter`.
+Give the resource soft deletes over a nullable timestamp, or remove `TrashedFilter`. See [Delete, trash and restore records](../resources/soft-deletes.md).
 
 ## Tables backed by a source
+
+A schema page's `PageTable::source` checks its table against what its `TableSource` declares in `SORTABLE`, `SEARCHABLE` and `FILTERABLE`. Its problems start with the page's type and its table, as below for Shop's [shipping rates](../tables/custom-data.md), whose source is `CarrierRates`. A resource over a [record store](../resources/record-stores.md) reports the same problems under its own name.
 
 ### A source cannot sort a column
 
 ```text
-RecentOrders sorts by `number`, which its source `app::admin::sources::RecentOrders` doesn't sort by
+ShippingRatesPage's table sorts by `days`, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't sort by
 ```
 
-Add the offered column to `TableSource::SORTABLE` and implement its ordering, or remove the offered sort.
+Add `days` to `TableSource::SORTABLE` and order by it in `records`, or remove the column's `sortable()`.
 
 ### A paginated source cannot sort its key
 
 ```text
-RecentOrders pages its rows, but its source `app::admin::sources::RecentOrders` doesn't sort by the row's key `id`, which keeps each row on one page
+ShippingRatesPage's table pages its rows, but its source `app::admin::pages::shipping_rates::CarrierRates` doesn't sort by the row's key `service`, which keeps each row on one page
 ```
 
-Include the row key in sortable capabilities and apply it last so pages remain stable.
+List the row's key in `SORTABLE` and end each sort with it, so that a row stays on one page.
 
 ### An unpaginated source cannot finish its sort
 
 ```text
-RecentOrders's source `app::admin::sources::RecentOrders` sorts, but not by the row's key `id`, with which every sort ends
+ShippingRatesPage's table's source `app::admin::pages::shipping_rates::CarrierRates` sorts, but not by the row's key `service`, with which every sort ends
 ```
 
-Finish each source sort with the row key, including on an unpaginated sortable table.
+End every sort with the row's key, on a table without pages too, or offer no sort.
 
 ### A source cannot search
 
 ```text
-RecentOrders searches, which its source `app::admin::sources::RecentOrders` doesn't
+ShippingRatesPage's table searches, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't
 ```
 
-Implement source search and declare `SEARCHABLE`, or remove searchable columns.
+Set `SEARCHABLE` to `true` and read `query.search` in `records`, or make no column searchable.
 
 ### A source cannot apply a filter
 
 ```text
-RecentOrders has the filter `status`, which its source `app::admin::sources::RecentOrders` doesn't apply
+ShippingRatesPage's table has the filter `service`, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't apply
 ```
 
-Implement the filter and list it in `FILTERABLE`, or remove it from the table.
+List the filter's name in `FILTERABLE` and apply it from `query.filters`, or remove the filter from the table.
+
+### A source cannot summarize a column
+
+```text
+ShippingRatesPage's table summarizes the `price` column, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't
+```
+
+A summary aggregates a model's query, which a source has none of. Remove the column's summaries.
+
+### A source table that expands its rows
+
+```text
+ShippingRatesPage's table expands its rows, which a page's source table has no endpoint to read, so remove `expand`
+```
+
+A row's expansion loads through a resource's record endpoint, and a page's source table has none. Remove `expand` from the table, or show the details in a column.
 
 ## Imports
 
@@ -312,7 +330,7 @@ Declare at least one import column through `columns`.
 CustomerResource: the import writes `email` through the form, which has no field for it: add one
 ```
 
-Add the imported value’s writable field to the resource form, or remove that import mapping/fill.
+An import writes each row through the resource's form. Add the column's field to the form, or remove the import column.
 
 ### Duplicate import columns
 
@@ -320,7 +338,7 @@ Add the imported value’s writable field to the resource form, or remove that i
 CustomerResource: the import has two `email` columns
 ```
 
-Keep one declaration for each imported column.
+Declare each imported column once.
 
 ### A fallback on an ordinary import column
 
@@ -328,7 +346,7 @@ Keep one declaration for each imported column.
 CustomerResource: the import column `email` has a fallback, which only a relationship column takes
 ```
 
-Use a relationship import column for a related-record fallback, or remove the fallback.
+Use a relationship import column for a related record's fallback, or remove the fallback.
 
 ### An update-only import without a resolver
 
@@ -336,7 +354,7 @@ Use a relationship import column for a related-record fallback, or remove the fa
 CustomerResource: the import only updates records, which it finds by `resolve_record`: add it
 ```
 
-Set `resolve_record` so an update-only import can find existing records.
+Set `resolve_record`, so that an update-only import finds the records it updates.
 
 ### An import resolver absent from its columns
 
@@ -344,7 +362,7 @@ Set `resolve_record` so an update-only import can find existing records.
 CustomerResource: the import resolves records by `email`, which it doesn't import: add an `ImportColumn` for it
 ```
 
-Import the resolver’s column by adding its `ImportColumn` declaration.
+Import the column that `resolve_record` names with an `ImportColumn`. See [Import records](../resources/imports.md).
 
 ## See also
 

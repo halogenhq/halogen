@@ -155,9 +155,9 @@ jobs:
         run: cargo deny check advisories licenses sources
       - if: ${{ !cancelled() }}
         run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
-      # The published crates. A package drops the patch that holds Laravel's 0.x, so none can build until its tag (P75).
+      # The published crates, packaged together so that each verifies against the others of this commit.
       - if: ${{ !cancelled() }}
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --no-verify
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
 
   # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
   # the Shop leg builds its docs crates one at a time. The backends' tests run whatever the frontend's checks find, since

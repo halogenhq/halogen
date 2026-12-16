@@ -324,7 +324,7 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 		if record != "" {
 			values.Set("record", record)
 		}
-		response := editor.Upload("/admin/uploads", values, webtest.FakeImage("file", "receipt.png", 16, 16)).AssertOK()
+		response := editor.Upload("/admin/uploads?"+values.Encode(), nil, webtest.FakeImage("file", "receipt.png", 16, 16)).AssertOK()
 		var body struct {
 			Token string `json:"token"`
 		}

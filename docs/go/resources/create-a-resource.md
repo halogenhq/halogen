@@ -12,7 +12,7 @@ prerequisites:
 filament: make:filament-resource
 ---
 
-Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare the model as an exported struct in your application's `models` package and run its migration before generating the [resource](index.md).
+Give your team a searchable customer list and forms for entering and editing customers. [Install Halogen](../getting-started/installation.md), declare the model as an exported struct in your application's `models` package and run its migration before you generate the [resource](index.md).
 
 ## Generate the files
 
@@ -37,17 +37,17 @@ Created `admin/customers_test.go`, whose first run writes the schema's snapshot 
 List it with `.Resources(Customers())` on the panel.
 ```
 
-The command parses the files of the `models` package for the struct, its fields and their tags. It takes the table from the model's `TableName` method, or else from the struct's name in snake case and plural, and reads that table's columns and indexes from the database. It writes into the panel's package, `admin` unless `--dir` names another, and leaves the model, the panel and `go.mod` alone. The files are formatted as `gofmt` formats them.
+The command parses the files of the `models` package for the struct, its fields and their tags. It takes the table from the model's `TableName` method, or else from the struct's name in snake case and plural, and reads that table's columns and indexes from the database. It writes into the panel's package, `admin` unless `--dir` names another, and leaves the model, the panel and `go.mod` alone. It formats the files as `gofmt` does.
 
-Without `--generate`, you get an empty form and a list with the ID column, and the command reads no table. With it, the command fills the form and the list in from the columns, and writes a relation manager for each `model:"has_many"` and `model:"belongs_to_many"` field.
+Without `--generate`, you get an empty form and a list with the ID column, and the command reads no table. With it, the command fills the form and the list from the columns, and writes a relation manager for each `model:"has_many"` and `model:"belongs_to_many"` field.
 
 :::warning
-A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before deployment.
+A generated policy lets every panel user list, create, edit and delete records. [Restrict those abilities](authorization.md) before you deploy.
 :::
 
 ## Review the declaration [#read-what-it-wrote]
 
-Review the PostgreSQL output against your store's rules. `Customers` names each customer by their name. It checks that an email address is unique, and lists the customer's orders through `CustomerOrders`, which the generator wrote beside it. It builds on the `panels` value and the `Resource` and `Policy` types that `halogen:install` declares in `admin/panel.go`.
+Review the PostgreSQL output against your store's rules. `Customers` titles each customer by their name, checks that an email address is unique and lists the customer's orders through `CustomerOrders`, which the generator wrote beside it. It builds on the `panels` value and the `Resource` and `Policy` types that `halogen:install` declares in `admin/panel.go`.
 
 ::include[../../../go/examples/shop/docs/resources/create-a-resource/admin/customers.go#resources/create-a-resource/3]{meta='title="admin/customers.go"'}
 
@@ -56,7 +56,7 @@ The generator takes the record title from a `name` column, then a `title` column
 Table metadata supplies three details.
 
 - A declared `varchar(n)` or `char(n)` length gives a text input `MaxLength(n)`. PostgreSQL reports these as `character varying(n)` and `character(n)`. SQLite's `varchar` supplies no length.
-- A unique index on one column, other than the primary key, gives a field `Unique()`.
+- A unique index on one column, other than the primary key, gives the field `Unique()`.
 - A `text`, `mediumtext` or `longtext` column gets a textarea and stays off the list.
 
 | Model field | Form | List |
@@ -70,15 +70,15 @@ Table metadata supplies three details.
 | Foreign key of a `model:"belongs_to"` field | Searchable select over the related model's `name` or `title`, or a text input when it has neither | Sortable |
 | Auto-incremented key | None | Sortable **ID** |
 
-A pointer field takes its base type's row. Any other type is left out with a warning, and so are a `password` column and a field that the model keeps out of JSON with `json:"-"`, since the panel's values travel as JSON. For `Customer.Newsletters`, add a [checkbox list](../forms/checkbox-list.md) with `EnumOptions(models.Newsletters...)`, and for `Customer.Tags` a [tags input](../forms/tags-input.md). For other JSON shapes, choose a field that handles the stored value.
+A pointer field takes its base type's row. The command leaves out any other type with a warning. It also leaves out a `password` column, whose field would store what the user types rather than its hash, and a field that the model keeps out of JSON with `json:"-"`, since the panel's values travel as JSON. For `Customer.Newsletters`, add a [checkbox list](../forms/checkbox-list.md) with `EnumOptions(models.Newsletters...)`, for `Customer.Tags` a [tags input](../forms/tags-input.md), and for `Customer.Addresses` a [repeater](../forms/repeater.md) with the fields of `Address`. For another JSON shape, choose a field that edits the stored value.
 
 ## Register and open the resource
 
-Add the line that the report printed to your panel, beside its renderer and other settings.
+Add the line that the report printed to your panel, beside its renderer and its other settings.
 
 ::include[../../../go/examples/shop/docs/resources/create-a-resource/admin/panel.go#resources/create-a-resource/4]{meta='title="admin/panel.go"'}
 
-Start the application and open `/admin/customers`. If it doesn't start, read the problems that the panel's `Register` joins, such as a slug that isn't in kebab case or one that another resource takes, and check the [registration errors](../reference/boot-errors.md). A relation manager needs a resource of its related model in the panel, so register the orders too.
+Start the application and open `/admin/customers`. If it doesn't start, read the problems that the panel's `Register` joins, such as a slug that isn't in kebab case or one that another resource takes, and match them in the [registration errors](../reference/boot-errors.md). A relation manager needs a resource of its related model in the panel, so register the orders too.
 
 ## Choose generation scope
 
@@ -94,7 +94,7 @@ To cover every model that lacks a resource, run the command across the `models` 
 laravel make:halogen-resource --all --generate
 ```
 
-`--all` skips a struct without an `ID` field and a model whose resource function, `Categories` for `Category`, the panel's package declares already. With `--all`, omit the model and `--record-title-attribute`. The command refuses to run with neither a model nor `--all`:
+`--all` skips a struct without an `ID` field, and a model whose resource function, `Categories` for `Category`, the panel's package declares already. With `--all`, leave out the model and `--record-title-attribute`. The command refuses to run with neither a model nor `--all`:
 
 ```text
 name the model, such as make:halogen-resource Post, or pass --all
@@ -102,8 +102,8 @@ name the model, such as make:halogen-resource Post, or pass --all
 
 | Flag | Effect |
 |---|---|
-| `--generate` | Fill the form and the list in from the model and its table, and write the relation managers |
-| `--record-title-attribute email` | Use the email address as the title |
+| `--generate` | Fill the form and the list from the model and its table, and write the relation managers |
+| `--record-title-attribute email` | Title each record by its email address |
 | `--view` | Authorize the View page with a `View` ability of its own, rather than with `Update` |
 | `--simple` | Create and edit in the list's modals |
 | `--all` | Write a resource for each model that has none |
@@ -135,11 +135,11 @@ Declare the model as an exported struct in the `models` directory at your applic
 a resource is at `admin/customers.go` already
 ```
 
-The generator never writes over a file. Review any edits in the named file, then move it aside before you run the command again. An existing test file is kept, and the report says so.
+The generator never writes over a file. Review your edits in the named file, then move it aside before you run the command again. It keeps an existing test file, and the report says so.
 
 ### Fields without lengths or unique checks
 
-With `--generate`, the command stops when it can't read the table:
+With `--generate`, the command stops when the table has no columns:
 
 ```text
 the database has no customers table: run the migrations first

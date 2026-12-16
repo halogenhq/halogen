@@ -12,47 +12,55 @@ prerequisites:
 filament: Custom data
 ---
 
-Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md). The carrier supplies the rows. Your source sorts them and returns the requested page.
+Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md), cheapest first. The carrier supplies the rows, and a `TableSource` sorts them and returns the page that the [table](index.md) asks for each time the team changes the sort or the page.
 
 ## Describe each row
 
-Give each service a unique key. On `ShippingRate`, `#[row(key)]` marks the service name. Deriving `halogen::Row` supplies typed fields for the table. `Serialize` lets Halogen send the service, decimal price and delivery time to the browser.
+`#[derive(halogen::Row)]` gives the table a typed field for each of `ShippingRate`'s, and `#[row(key)]` marks the one that tells the rows apart. The carrier quotes each service once per parcel, so `service` identifies a row even when several services cost the same. `Serialize` sends the service, the decimal price and the delivery time to the browser.
 
 ::include[../../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ## Implement the source and page
 
-The following page module includes `ShippingRate`. Supply `carrier::rates()` in your application to fetch the carrier's full list. `CarrierRates` implements `TableSource<User>` for that row type. Its async `records` method takes `&SourceQuery` and `&User` and returns `laravel::Result<SourcePage<ShippingRate>>`.
+The carrier returns the whole quote in one request, which your application's `carrier::rates()` fetches. `CarrierRates` implements `TableSource<User>` for `ShippingRate`. Its async `records` method takes the `&SourceQuery` and the `&User`, sorts the quote and takes the requested slice. A failed request returns its error with `?`, so staff tell an error from an empty list. When the rates depend on the user, narrow them by the user argument before counting.
 
 ::include[../../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
-`AdminPolicy::view_panel` controls access to `ShippingRatesPage`. If rates vary by user, use the user argument in `records` to restrict them before counting. Propagate a failed carrier request with `?` so users can distinguish an error from an empty list.
+`AdminPolicy::view_panel` decides who opens `ShippingRatesPage`. Its `table` returns a `PageTable<User>`, and `PageTable::source` pairs the source with a table that shows the prices in dollars and offers 10 or 25 rows a page. Register the page on the panel, and open `/admin/shipping-rates`. `?table[sort]=-price&table[page]=2` shows the second page by descending price, and each change reloads the page's table alone. The `table` prefix keeps these choices apart from the rest of the page's query.
 
-`ShippingRatesPage::table` returns a `PageTable<User>`. `PageTable::source` pairs the source with a table that shows prices in dollars and offers 10 or 25 rows per page. Register the page in your panel. A change such as `table[page]=2` reloads the page's table.
+For a carrier that pages its own results, pass the accepted `SourceQuery` to its API. It carries the search, the filters, every sort level, the page from 1 and its size, `per_page`. `offset()` counts the rows to skip. Apply the search and the filters before the sort and the page.
 
 ## Declare supported operations
 
-| Capability | Declaration | Guarantee |
-|---|---|---|
-| Sorting | `SORTABLE` | Names every sortable field, including the unique row key for sorted or paginated sources. |
-| Search | `SEARCHABLE` | Allows the table’s search input to reach the source. |
-| Filters | `FILTERABLE` | Names each filter the source applies. |
+The source's constants say what it accepts, and the panel checks the table against them at boot:
 
-Boot checks the table against these declarations. You can run the same checks with `source_problems::<User, CarrierRates>(owner, &table)`.
+| Constant | What the source accepts |
+|---|---|
+| `SORTABLE` | The fields of user sorts, default sorts and the row's key |
+| `SEARCHABLE` | `true` to receive the table's search in `query.search` |
+| `FILTERABLE` | The filter names that the source applies from `query.filters` |
 
-The user can sort by price. The source also accepts `service` because Halogen adds the unique key to break ties. A paginated query with no other sort uses the key alone. The loop applies stable sorts in reverse priority so the first requested field decides the final order.
+On a paginated table, list the key in `SORTABLE` even when no header sorts by it. The panel adds it, ascending, to the end of every sort, and a page with no other sort orders by the key alone. The sample applies stable sorts from the last level to the first, so the first level decides the order and tied prices keep the same services on either side of a page break.
 
-`SourceQuery` carries accepted searches, filters, sort levels, a one-based page and its size. For a carrier that pages its own results, forward those choices, including every sort level.
+The boot refuses a sort, a search or a filter that the source doesn't accept, and a column summary. A source table has no endpoint that reads a row's expansion, so `expand` fails the boot:
+
+```text
+ShippingRatesPage's table expands its rows, which a page's source table has no endpoint to read, so remove `expand`
+```
+
+`source_problems::<User, CarrierRates>(owner, &table)` runs the source's checks in a test.
 
 ## Choose count behavior
 
-Count matches before skipping `query.offset()` rows and taking `query.per_page`. Returning `Some(total)` enables numbered pages. If the carrier can't count, return `None`. A full page then enables **Next**.
+Count every match before you skip `query.offset()` rows and take `query.per_page`, and return the count as `Some(total)`. The panel builds a [numbered page](pagination.md) with Laravel for Rust's `Paginator`.
 
-Source rows have no record pages or row actions. Use a [record store](../resources/record-stores.md) when users need to edit external records.
+Return `None` when the carrier can't count. The panel builds a simple page, whose **Next** shows while the page is full, so rows that end on a full page lead to an empty one.
+
+A source's rows have no record pages or row actions. Build a [resource over a record store](../resources/record-stores.md) when staff edit the records.
 
 ## See also
 
 - How-to: [Build a resource over other data](../resources/record-stores.md)
 - How-to: [Search and sort loaded records in the browser](client-side.md)
 - Reference: [TextColumn](text-column.md)
-- Testing: [Test tables](../testing/tables.md)
+- Testing: [Test a table from another source](../testing/tables.md#test-a-table-from-another-source)

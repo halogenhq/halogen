@@ -13,52 +13,55 @@ prerequisites:
 filament: Field visibility and authorization
 ---
 
-Use a policy ability when access depends on the signed-in user. Decide first whether the user may read the value. Use [expressions](expressions.md) for conditions that follow other inputs.
+Give staff read access to an order's status while you keep changes by hand for admins. Choose a [policy ability](../concepts/authorization.md) by whether a denied user may see the value. Use [expressions](expressions.md) for conditions that follow other inputs.
 
 ## Let only some users change a field
 
-Shop lets every member of staff read the status. Only admins can set it by hand. Pass a function returning `auth.Ability[models.User]` to `EditableFor`.
+`setsStatus` returns an `auth.Ability[models.User]` that admins pass. The orders' form passes it to the status buttons' `EditableFor`, which keeps the status visible to every member of staff, and to the shipment time's `VisibleFor`, which leaves the picker out for the others.
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/1]{meta='title="admin/orders.go"'}
 
-Halogen checks the ability when preparing the form and again when saving. A denied field stays read-only and contributes neither validation nor a write. A create default on that field won't supply a required value for a denied user. Give the column a database default or assign it on the server.
+Halogen checks the ability when it builds the page and again on save. A denied field stays read-only and takes part in neither validation nor the write, its Create default included. When the record needs a status for every user, give the column a database default or assign it on the server.
 
 ## Show a field to some users
 
-Use `VisibleFor` to withhold the control and its form value. The status stays readable in the example above, but only admins see the shipment time.
+Use `VisibleFor` when the value itself is private. This form adds the shipment time alone, and a user whom `setsStatus` denies receives neither the picker nor its value.
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/2]{meta='title="admin/orders.go"'}
 
-Check separate table columns and infolist entries when the value itself is private. A form field's ability governs its own presentation and writes.
+A form field's ability governs that field alone. Restrict the table's column and the infolist's entry too when the value is private.
 
 ## Hide a group of fields from some users
 
-Put the ability on a section to apply it to all its children. The same rule works on grids, groups, tabs and wizard steps. Denied children stay out of validation on a direct submission too.
+Put `VisibleFor` on the **Status** section to restrict both the status buttons and the shipment time. Halogen leaves every child of a denied layout out of the page, the validation and the write, on a direct submit too.
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/3]{meta='title="admin/orders.go"'}
 
+A grid, group, fieldset, fused group, flex layout, tab or wizard step takes the same ability.
+
 ## Set a value the user never chooses
 
-For a server timestamp, replace the placement picker with `NewHidden` and `FillOnCreateFunc`. Return the column's type from the callback. The submitted value can't override the assignment, and editing the order preserves it.
+`form.NewHidden` with `FillOnCreateFunc` assigns `PlacedAt` on the server. The function takes the request's `ctx` and returns a value of the column's type.
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/4]{meta='title="admin/orders.go"'}
 
-A [Hidden](hidden.md) field without that callback still takes input from the browser.
+The assignment shows no input. A submitted timestamp can't replace it, and Edit keeps it. A [Hidden](hidden.md) field without that function takes its value from the browser.
 
 ## Lock a form
 
-Return a nonempty reason from `FormLockedFunc` to close the order for editing. An empty string leaves it open. Read the user from `ctx` if the lock depends on who's editing.
+Return a reason from `FormLockedFunc` to close a delivered order for editing, and an empty string to leave it open. Read the user from `ctx` when the lock depends on who edits.
 
 ::include[../../../go/examples/shop/docs/forms/field-authorization/admin/orders.go#forms/field-authorization/5]{meta='title="admin/orders.go"'}
 
-The edit form shows the reason and hides its save controls. An authorized update to a locked record gets a 409 before validation. Halogen checks again with the row locked in the transaction. Delete and record actions have their own authorization.
+The edit page shows the reason and hides its save controls. An authorized update of a locked record gets a `409` before validation. Halogen asks again with the record's row locked, inside the transaction. Delete and record actions have their own authorization.
 
 ## What the server enforces
 
-Field access applies on the server, including fields inside list items. Live hooks can read visible state and patch editable fields. Form actions need permission to save. `DehydratedWhenHidden` can keep an expression-hidden value in the write. It can't grant a policy ability.
+Field access applies on the server, to the fields inside list items too. A live hook reads the visible state and changes editable fields alone. Form actions need the page's save authorization. `DehydratedWhenHidden` keeps a value that an expression hides in the write, and grants no ability.
 
 ## See also
 
 - Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
-- Testing: [Test forms](../testing/forms.md)
+- Testing: [Test authorization](../testing/authorization.md)

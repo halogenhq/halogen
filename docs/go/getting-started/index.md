@@ -5,47 +5,50 @@ type: explanation
 related:
   - getting-started/installation
   - getting-started/quickstart
-  - concepts/request-lifecycle
+  - tutorial
   - concepts
 ---
 
-Halogen is an admin panel framework for Laravel for Rust and Laravel for Go. You declare resources, forms, tables and actions on the server. A renderer draws their versioned schema as a single-page application.
+Build an admin panel in Laravel for Go or Laravel for Rust. Start with [one resource](quickstart.md) to see how a form, a table and a policy work together. Follow the [Shop tutorial](../tutorial/index.md) to build a store's workflow.
 
 ![Shop's orders list with customer names, status tabs and shipping actions.](../../../art/orders-light.webp)
 
-The panel is the team's application area: Shop's staff find orders and ship them, while admins maintain its catalog. Your public storefront and other application routes can remain separate.
+In Shop, staff find orders by number or customer and mark them as shipped. Admins also maintain the catalog. The team works in a panel at `/admin`, and your storefront keeps its own routes and pages.
 
 ## Choose a starting point
 
-Use the quickstart for one working resource, or read the Laravel foundations first if the framework is new to you. Check requirements before adding dependencies.
-
-A resource binds controls to the fields of a model and names its policy:
+A resource describes how the team works with one kind of record. `Customers` binds the form's and the table's controls to the fields of the customer model, names its policy and titles each record by its name:
 
 ::include[../../../go/examples/shop/docs/getting-started/index/admin/customers.go#getting-started/index/1]{meta='title="admin/customers.go"'}
 
-List that resource on a panel to serve its pages. Its policy governs access, and its form supplies server validation. [How a panel handles a request](../concepts/request-lifecycle.md) explains those boundaries.
+The form asks for a name, a unique email address and a country. The table shows each email under the customer's name. Users search by name and sort by name or order count.
+
+[Register the resource](../resources/create-a-resource.md) on a panel to serve its pages. The panel runs the policy and validates each submission on the server. The renderer draws a single-page application from the schema and the record values that the server sends. [Panel concepts](../concepts/index.md) explains how the parts fit together.
 
 ## Guides
 
-- [Install Halogen](installation.md) adds the panel, renderer and first login.
-- [Run and develop a panel](development.md) covers the local development loop.
-- [Build your first resource](quickstart.md) adds Products and a smoke test.
-- [Laravel foundations](new-to-laravel.md) introduces the services beneath a panel.
+- [Compare admin frameworks](alternatives.md) and the work involved in extending them.
+- [Install Halogen](installation.md) and sign in to your panel.
+- [Run the app locally](development.md) and diagnose startup failures.
+- [Build a Products resource](quickstart.md) with a smoke test.
+- Find the [Laravel for Go guides](new-to-laravel.md) behind the panel.
+- Translate [Filament concepts](coming-from-filament.md) to Go declarations.
 - [Configure coding agents](coding-agents.md) to read the documentation and inspect a panel.
+- Run [Shop and The Forge](example-apps.md) to explore finished applications.
 
 ## Reference
 
-[Requirements and compatibility](compatibility.md) lists the language, framework, database and browser requirements. Follow [Test forms](../testing/forms.md) once the first resource is registered.
+Check [compatibility](compatibility.md) before you choose a Go version, a database and a browser. Once a resource is registered, choose a [test](../testing/index.md) for the decisions each role depends on.
 
 ## The editions and shared pages
 
-Read the Go edition when writing a Laravel for Go application. The Rust edition covers the same subjects with its own declarations. The edition switcher preserves the section and heading where a counterpart exists.
+Choose the Go edition for field pointers or the Rust edition for typed model columns. Each uses its own Shop application, whose build and tests check every sample. The edition switcher keeps your section and heading where a counterpart exists.
 
-The shared section documents the wire, browser extensions and project policies once for both editions. Go samples are files of Go Shop, which its build and tests check. Wire definitions come from the neutral JSON Schema contract, rather than a backend language's types.
+Shared pages cover browser extensions, project policies and the JSON contract that both editions use. That contract describes the schema and the page props that a renderer receives.
 
 ## See also
 
-- Tutorial: [Build your first resource](quickstart.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
-- Testing: [Test forms](../testing/forms.md)
+- Tutorial: [Build the Shop](../tutorial/index.md)
+- How-to: [Define and register a resource](../resources/create-a-resource.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)

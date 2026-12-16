@@ -27,7 +27,7 @@ Use `RichEditor` for a product description that holds headings, lists and images
 <details>
 <summary>An editor over the product's price</summary>
 
-`laravel.New` returns, for Shop's products with `form.NewRichEditor(&p.Price)` as the form's first component:
+For Shop's products with `form.NewRichEditor(&p.Price)` as the form's first component, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: the price editor writes HTML or a JSON document, which its column, of type numeric.Decimal, can't hold: use a string or a db.JSON[map[string]any]
@@ -43,27 +43,27 @@ The server sanitizes every save against what the editor writes, whatever the bro
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons`, `ToolbarItems` | groups of `schema.RichEditorTool`, or of `form.ToolbarItem` | Groups the commands in display order. |
+| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons`, `ToolbarItems` | Groups of `schema.RichEditorTool`, or of `form.ToolbarItem` | Groups the commands in display order. |
 | [Removed commands](#without_toolbar_buttons) | `WithoutToolbarButtons` | `schema.RichEditorTool` values | Takes tools off the toolbar and out of its menus. |
-| [Contextual commands](#floating_toolbars) | `FloatingToolbar` | a `form.RichEditorNode` and its tools | Shows commands beside the cursor in a node. |
+| [Contextual commands](#floating_toolbars) | `FloatingToolbar` | A `form.RichEditorNode` and its tools | Shows commands beside the cursor in a node. |
 | [Scrolling toolbar](#without_sticky_toolbar) | `WithoutStickyToolbar` | None | Lets the toolbar scroll out of view. |
 | [Allowed link schemes](#link_protocols) | `LinkProtocols` | URL schemes | Lets links take more schemes. |
 | [Text palette](#text_colors) | `TextColors` | `*richcontent.TextColor` values | Sets the text color tool's colors. |
-| [Minimum editor height](#min_height) | `MinHeight` | a CSS length | Reserves space for short content. |
-| [Maximum editor height](#max_height) | `MaxHeight` | a CSS length | Caps the editor's height. |
-| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Stores images on the disk. |
+| [Minimum editor height](#min_height) | `MinHeight` | A CSS length | Reserves space for short content. |
+| [Maximum editor height](#max_height) | `MaxHeight` | A CSS length | Caps the editor's height. |
+| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | A disk's name | Stores images on the disk. |
 | [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Stores images under a directory. |
 | [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `schema.FileVisibility` | Chooses public or signed URLs. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restricts image formats. |
 | [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limits each image in kilobytes. |
 | [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |
-| [Custom content blocks](#custom_block) | `CustomBlock` | a `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |
-| [Record mentions](#mentions) | `Mentions[R]` | a title column and the searched columns | Mentions a record of `R`. |
+| [Custom content blocks](#custom_block) | `CustomBlock` | A `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |
+| [Record mentions](#mentions) | `Mentions[R]` | A title column and the searched columns | Mentions a record of `R`. |
 | [Merge placeholders](#merge_tags) | `MergeTags` | `schema.MergeTag` values | Inserts placeholders. |
-| [Editor extensions](#extension) | `Extension` | a `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |
+| [Editor extensions](#extension) | `Extension` | A `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |
 | [Shared editing](#collaborative) | `Collaborative` | None | Shares a draft between editors. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). [Validate input](validation.md) covers the rules that a field adds with `Rules`.
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, and [Validation rules](validation-rules.md) the constraints that a field adds.
 
 ## Toolbar
 
@@ -147,7 +147,7 @@ The description below grows from `16rem` to `40rem`. Past that, the text scrolls
 
 ## Images
 
-With `schema.RichEditorToolAttachFiles` on the toolbar, each image uploads through the panel's upload route, as a `FileUpload`'s files do, and its `data-id` holds the upload's token. A save accepts a token that this session uploaded for the field, or the path of an image that the record already holds. Any other `data-id` fails the save with `422`. Once the save commits, the stored images that the saved content leaves out are deleted.
+With `schema.RichEditorToolAttachFiles` on the toolbar, each image uploads through the panel's upload route, as a [FileUpload](file-upload.md)'s files do, and its `data-id` holds the upload's token. A save accepts a token that this session uploaded for the field, or the path of an image that the record already holds. Any other `data-id` fails the save with `422`. Once the save commits, the stored images that the saved content leaves out are deleted.
 
 For a public product page, store the description's images on the public disk. This field takes JPEG, PNG and WebP images of up to 4,096 KB, which the team can resize:
 
@@ -280,6 +280,6 @@ This [test](../testing/forms.md) updates a product as an admin from what its Edi
 ## See also
 
 - How-to: [Validate input](validation.md)
-- Reference: [Field basics](field-basics.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
+- Reference: [Validation rules](validation-rules.md)
+- How-to: [Write rich text together](../realtime/collaborative-editing.md)
 - Testing: [Test forms](../testing/forms.md)

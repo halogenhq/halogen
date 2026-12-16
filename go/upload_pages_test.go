@@ -67,7 +67,7 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 			WithHeader("Accept", "application/json")
 	}
 	upload := func(browser *webtest.Client, page string) *webtest.Response {
-		return browser.Upload("/admin/uploads", url.Values{"page": {page}, "action": {"pin-poster"}, "field": {"path"}},
+		return browser.Upload("/admin/uploads?"+url.Values{"page": {page}, "action": {"pin-poster"}, "field": {"path"}}.Encode(), nil,
 			webtest.FakeImage("file", "poster.png", 16, 16))
 	}
 	token := func(response *webtest.Response) string {
@@ -119,6 +119,6 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 	// without the action has no field to upload to.
 	upload(as(staffer{ID: 2}), "notice-board").AssertStatus(http.StatusForbidden)
 	upload(editor, "notice").AssertStatus(http.StatusNotFound)
-	editor.Upload("/admin/uploads", url.Values{"action": {"pin-poster"}, "field": {"path"}}, webtest.FakeImage("file", "poster.png", 16, 16)).
+	editor.Upload("/admin/uploads?"+url.Values{"action": {"pin-poster"}, "field": {"path"}}.Encode(), nil, webtest.FakeImage("file", "poster.png", 16, 16)).
 		AssertStatus(http.StatusNotFound)
 }

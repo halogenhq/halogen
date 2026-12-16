@@ -53,7 +53,7 @@ The shared `panel.broadcasting` object holds `key`, `wsHost`, `wsPort`, `forceTl
 
 Each of the six `RecordsChanged` properties is required. `tenant` is `null` outside a panel with tenants, `keys` holds from one to 100 primary keys in the [record key representation](records.md#record-values-and-keys), and `actor` is the key of the user who wrote them.
 
-A single write sends its event as it commits, with one key. A bulk action, an import's chunk and a reorder send theirs as the run ends: one event for up to 100 records, each record once, and fewer where long keys would take the request past the 10,000 bytes that Reverb accepts by default. Deleted records go in an event of their own. An event of several records goes to the resource's channel once and to the channel of each record that it names.
+A single write sends its event as it commits, with one key. A bulk action, an import's chunk and a reorder send theirs as the run ends: one event for up to 100 records, each record once. An event holds fewer records where long keys would take the request past the 10,000 bytes that Reverb accepts by default. Deleted records go in an event of their own. An event of several records goes to the resource's channel once and to the channel of each record that it names.
 
 A list counts each changed key once. A list that refreshes itself reloads on the first event, then at most once every two seconds while more arrive.
 
@@ -77,7 +77,7 @@ The others' browsers receive the update as `halogen.collaboration`. Its `update`
 
 ## Discussions
 
-A post or an edit answers with `message`, the message as its author sees it, and `unnotified`, the mentioned users who got no notification because they don't exist or can't read the discussion, by the IDs that the request sent. The broadcast carries the changed message's ID alone. Fetch the message through the discussion's authorized endpoint before showing it.
+A post or an edit answers with `message`, the message as its author sees it, and `unnotified`. `unnotified` lists the mentioned users who got no notification because they don't exist or can't read the discussion, by the IDs that the request sent. The broadcast carries the changed message's ID alone. Fetch the message through the discussion's authorized endpoint before showing it.
 
 ## See also
 

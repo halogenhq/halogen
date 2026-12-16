@@ -14,8 +14,9 @@ const (
 	FileVisibilityPrivate FileVisibility = "private"
 )
 
-// UploadRequest is the multipart form of `POST {panel}/uploads`, beside its `file`: what the upload
-// is for and the field that takes the file.
+// UploadRequest is the query string of `POST {panel}/uploads`, whose multipart form holds the `file`
+// alone: what the upload is for and the field that takes the file, which the server authorizes
+// before it reads the body.
 type UploadRequest struct {
 	UploadTarget
 
