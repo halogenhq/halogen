@@ -290,7 +290,7 @@ func decodeInput[I any](ctx context.Context, inputs []bind.Input, value schema.F
 	for i, field := range inputs {
 		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: field.RulesOn(schema.OperationCreate, false), Label: field.Attribute})
 	}
-	failures, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Fields: rules})
+	failures, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: values, Fields: rules})
 	if err != nil || len(failures) > 0 {
 		return nil, false, err
 	}
