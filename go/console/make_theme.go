@@ -125,6 +125,7 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name string, renderer h
 		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
 		{at("LICENSE"), "plugin.module.license.stub"},
 		{at(".gitignore"), "theme.module.gitignore.stub"},
+		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
 		{at(".github/dependabot.yml"), "theme.module.dependabot.yml.stub"},
 		{at(".github/workflows/ci.yml"), "theme.module.ci.yml.stub"},
 		{at(".github/workflows/release.yml"), "plugin.module.release.yml.stub"},

@@ -180,6 +180,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"url: mariadb://root:password@127.0.0.1:3306/plugin",
 		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
 		"run: git diff --exit-code -- ../go/dist",
+		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
 	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
@@ -217,6 +218,8 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
 	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
 	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")
+	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "run: npx --yes stylelint@18.2.0 'go/dist/**/*.css'\n")
+	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
 	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
 	compiles(t, filepath.Join(base, root, "go"))
 

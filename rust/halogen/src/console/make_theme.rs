@@ -129,6 +129,7 @@ fn make_crate(
         (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
         (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
         (path(".gitignore"), "plugin.crate.gitignore.stub"),
+        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
         (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
         (path(".github/workflows/ci.yml"), "theme.crate.ci.yml.stub"),
         (path(".github/workflows/release.yml"), "theme.crate.release.yml.stub"),
@@ -318,6 +319,12 @@ mod tests {
         // Its CI and release, which publish the crate and the package at one version.
         let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
         assert!(ci.contains("npm pack --dry-run --json"), "{ci}");
+        assert!(ci.contains("run: npx --yes stylelint@18.2.0 'dist/**/*.css'\n"), "{ci}");
+        assert!(
+            project
+                .read(&format!("{root}/stylelint.config.mjs"))
+                .contains("ignoreProperties: ['/^--/']")
+        );
         assert!(ci.contains("${{ github.workflow }}"), "{ci}");
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         assert!(release.contains("cargo publish") && release.contains("npm publish --access public"));
