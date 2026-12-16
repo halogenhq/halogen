@@ -80,6 +80,13 @@ func TestAReplacedSaveWritesInsideTheTitleAndAReplacedDeleteKeepsTheRow(t *testi
 		t.Errorf("a save that gave the tag to another title stored %q under the title %d", got.Name, got.PublicationID)
 	}
 
+	checks := admin.WithPrecognition()
+	checks.PatchJSON(at, map[string]any{"name": "Debuggers"}).AssertSuccessfulPrecognition()
+	halogentest.CallAction(checks, at, "delete", nil).AssertSuccessfulPrecognition()
+	if got := stored(); got.Name != "Linkers" {
+		t.Errorf("a Precognition request left the tag named %q", got.Name)
+	}
+
 	halogentest.CallAction(admin.From("/press/forge/tags"), at, "delete", nil).AssertFound()
 	if got := stored(); got.Name != "Retired" {
 		t.Errorf("the replaced delete left the tag named %q", got.Name)

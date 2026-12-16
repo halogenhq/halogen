@@ -88,6 +88,15 @@ func TestAManagerReplacesItsCreateAndSaveAndDeletesAsTheRelatedResourceDoes(t *t
 		t.Errorf("the replaced save stored %q", got)
 	}
 
+	// A check that the write would pass runs none of the functions.
+	checks := admin.WithPrecognition()
+	meetups.Store(checks, map[string]any{"title": "Zig night", "starts_at": starts}).AssertSuccessfulPrecognition()
+	meetups.Update(checks, booked.ID, map[string]any{"title": "Zig night", "starts_at": starts}).AssertSuccessfulPrecognition()
+	meetups.CallAction(checks, booked.ID, "delete", nil).AssertSuccessfulPrecognition()
+	if got := only().Title; got != "Go night (moved)" {
+		t.Errorf("a Precognition request left the meetup titled %q", got)
+	}
+
 	meetups.CallAction(admin, booked.ID, "delete", nil).AssertFound()
 	if got := only().Title; got != "Cancelled" {
 		t.Errorf("the related resource's delete left the meetup titled %q", got)
