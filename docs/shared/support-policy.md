@@ -18,8 +18,8 @@ Before 1.0, only the latest minor line receives bug and security fixes. A minor 
 
 | Line | Laravel for Rust | First release | Fix coverage |
 |---|---|---|---|
-| 0.4 | 0.4 | Not released yet | Bug and security fixes from its release until the next minor release |
-| 0.3 | 0.3 | 2026-12-15 | Bug and security fixes until 0.4.0 is released |
+| 0.4 | 0.4 | 2026-12-17 | Bug and security fixes until 0.5.0 is released |
+| 0.3 | 0.3 | 2026-12-15 | None, superseded by 0.4 |
 | 0.2 | 0.3 | 2026-12-10 | None, superseded by 0.3 |
 | 0.1 | 0.2 | 2026-12-08 | None, superseded by 0.2 |
 
