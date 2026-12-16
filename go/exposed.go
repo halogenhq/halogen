@@ -377,6 +377,9 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err != nil {
 		return nil, err
 	}
+	if access, err = e.resource.onRecord(r, access, record); err != nil {
+		return nil, err
+	}
 	seen, err := e.resource.tableFor(r)
 	if err != nil {
 		return nil, err

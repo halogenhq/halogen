@@ -421,7 +421,7 @@ type schemaChanges struct {
 	// What the create page's URL fills its fields with.
 	Fill map[string]jsontext.Value `json:"fill,omitempty"`
 	Lock *formLock                 `json:"lock,omitzero"`
-	// The form that a guest reads on the View page.
+	// The form that a guest reads on the View page, or one whose related records' layouts follow the page's record.
 	Form     *formAnswer      `json:"form,omitzero"`
 	Infolist *schema.Infolist `json:"infolist,omitzero"`
 }
@@ -432,7 +432,6 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 		return schema.Resource{}, err
 	}
 	declared.Breadcrumbs = slices.Concat(changes.Crumbs, declared.Breadcrumbs)
-	declared.Form = bind.Fill(declared.Form, changes.Fill)
 	if changes.Infolist != nil {
 		declared.Infolist = changes.Infolist
 	}
@@ -442,6 +441,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	case changes.Form != nil:
 		declared.Form, err = changes.Form.form(a.declaration.schema.Form)
 	}
+	declared.Form = bind.Fill(declared.Form, changes.Fill)
 
 	return declared, err
 }

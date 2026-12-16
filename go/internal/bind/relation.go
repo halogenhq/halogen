@@ -44,6 +44,9 @@ type Relation struct {
 	FieldName string
 	// Index is the relationship's field's index path in the model.
 	Index []int
+	// OfMany is whether a has-one relationship picks its record among several,
+	// by the tag's of_many.
+	OfMany bool
 }
 
 // Relation returns the relationship that ptr, a pointer to a field of the
@@ -77,7 +80,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 			key, value, _ := strings.Cut(option, "=")
 			tagged[key] = value
 		}
-		relation.Scope = tagged["scope"]
+		relation.Scope, relation.OfMany = tagged["scope"], tagged["of_many"] != ""
 		switch kind {
 		case "belongs_to_many":
 			names := []string{db.ColumnName(model.Name()), db.ColumnName(relation.Related.Name())}

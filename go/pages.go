@@ -479,6 +479,9 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 
 	page := pages.ResourcesCreate{
 		Resource: schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (changes schemaChanges, err error) {
+			if changes.Form, err = pg.resource.recordForm(r, nil); err != nil {
+				return changes, err
+			}
 			changes.Fill, err = pg.resource.filledWith(r, fillOf(r.URL.Query()))
 			return changes, err
 		}),
@@ -600,7 +603,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 		RelationManagerBadges:    managerBadges,
-		Resource:                 pg.schemaProp(r),
+		Resource:                 pg.viewSchemaProp(r, record),
 		ActionStates:             inertia.Lazy(func(context.Context) (map[string]schema.RecordActionState, error) { return actionStates() }),
 		HeaderActions:            inertia.Lazy(func(context.Context) ([]schema.ActionItem, error) { return headerActions() }),
 		OptionLabels:             inertia.Lazy(func(context.Context) (schema.OptionLabels, error) { return pg.optionLabels(r, record) }),
@@ -906,7 +909,19 @@ func (pg *resourcePages) pageSubNavigation(r *web.Request, record any, active st
 func (pg *resourcePages) recordSchemaProp(r *web.Request, record any) *inertia.Prop {
 	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		lock, err := pg.resource.formLock(r, record)
-		return schemaChanges{Crumbs: pg.crumbs(r), Lock: lock}, err
+		if err != nil {
+			return schemaChanges{}, err
+		}
+		form, err := pg.resource.recordForm(r, record)
+		return schemaChanges{Crumbs: pg.crumbs(r), Lock: lock, Form: form}, err
+	})
+}
+
+// The View page shows no lock.
+func (pg *resourcePages) viewSchemaProp(r *web.Request, record any) *inertia.Prop {
+	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
+		form, err := pg.resource.recordForm(r, record)
+		return schemaChanges{Crumbs: pg.crumbs(r), Form: form}, err
 	})
 }
 

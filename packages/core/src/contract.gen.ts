@@ -7327,6 +7327,11 @@ export type Fieldset = Visibility & {
      * The legend, on the border.
      */
     label: string;
+    /**
+     * The related record that the fieldset edits, whose fields its children are. The form holds their
+     * values under the relationship's name, as an object.
+     */
+    relationship?: LayoutRelationship;
 };
 /**
  * Lays out components in its own columns, without any chrome: one unless `columns` sets more.
@@ -7365,6 +7370,11 @@ export type Group = Visibility & {
      * otherwise, from the `sm` container size up.
      */
     inlineLabel?: boolean;
+    /**
+     * The related record that the group edits, whose fields its children are. The form holds their
+     * values under the relationship's name, as an object.
+     */
+    relationship?: LayoutRelationship;
 };
 /**
  * A notice among a form's components, such as a warning about what saving does, with actions of
@@ -10650,6 +10660,29 @@ export interface Visibility {
      * Shows the component only while the condition holds.
      */
     visibleWhen?: Expr;
+}
+/**
+ * The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.
+ * The form takes the layout as one field, named for the relationship, which the layout's conditions
+ * hide or show whole. Its children are named within it, so an error of one is at `customer.email`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "LayoutRelationship".
+ */
+export interface LayoutRelationship {
+    /**
+     * The name of the related record's key, such as `id`, under which the values of a record that exists hold it.
+     * A save writes no other record than the one that the values name.
+     */
+    key: string;
+    /**
+     * What the panel calls the record where it names the form's fields, as in a conflict of two saves.
+     */
+    label: string;
+    /**
+     * The relationship's name, such as `customer`.
+     */
+    name: string;
 }
 /**
  * A shape, as its width over its height, such as 16:9.

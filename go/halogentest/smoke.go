@@ -438,6 +438,8 @@ type smokeField struct {
 	Name      string           `json:"name"`
 	Type      string           `json:"type"`
 	Children  []jsontext.Value `json:"children"`
+	// The related record that the layout edits.
+	Relationship *schema.LayoutRelationship `json:"relationship"`
 }
 
 func (s *smoke[M, U]) form(p *page) smokeForm {
@@ -475,6 +477,10 @@ func fieldsOf(components []jsontext.Value) []smokeField {
 		var field smokeField
 		if json.Unmarshal(component, &field) != nil {
 			continue
+		}
+		// The values of a related record's layout are the record's, under its relationship.
+		if field.Relationship != nil {
+			field.Name, field.Children = field.Relationship.Name, nil
 		}
 		fields = append(fields, field)
 		fields = append(fields, fieldsOf(field.Children)...)

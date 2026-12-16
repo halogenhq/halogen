@@ -9,7 +9,7 @@ import {
 } from '@inertiajs/core';
 import { createValidator, toSimpleValidationErrors, type ValidationConfig, type Validator } from 'laravel-precognition';
 import { shownFields, type FormField } from './components';
-import { itemReader } from './form-item';
+import { nestedForms } from './form-item';
 import { keepEdits, keepLater, mergeConflict, mergeSaved, type FieldConflict } from './form-merge';
 import { mergePatches, movedPaths, resolveForm, stepPatch, withStateValue } from './form-patches';
 import { fieldReader, type AutosaveStatus, type FormSnapshot, type FormStore } from './form-store';
@@ -757,7 +757,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         subscribe,
         getSnapshot,
         getField: fieldReader(getSnapshot),
-        item: itemReader(
+        ...nestedForms(
             () => store,
             () => options,
         ),

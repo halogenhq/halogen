@@ -1,6 +1,7 @@
 package activitylog
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -122,7 +123,7 @@ func (pr *projection) labels(items []schema.ActionItem) {
 
 func (pr *projection) collect(components []schema.Component) {
 	for _, c := range components {
-		if c.Props["name"] != nil {
+		if bind.FieldOf(c) != "" {
 			pr.fields = append(pr.fields, c)
 			continue
 		}
@@ -141,12 +142,22 @@ func (pr *projection) changes(changes []halogen.FieldChange) []schema.ActivityCh
 	}
 	pr.hide(old)
 	pr.hide(current)
+
+	return changesOf(pr.fields, old, current)
+}
+
+func changesOf(fields []schema.Component, old, current schema.ResourceRecord) []schema.ActivityChange {
 	var shown []schema.ActivityChange
-	for _, c := range pr.fields {
-		var name, label string
-		if json.Unmarshal(c.Props["name"], &name) != nil || old[name] == nil || current[name] == nil {
+	for _, c := range fields {
+		name := bind.FieldOf(c)
+		if old[name] == nil || current[name] == nil {
 			continue
 		}
+		if c.Props["relationship"] != nil {
+			shown = append(shown, relatedChanges(c, old[name], current[name])...)
+			continue
+		}
+		var label string
 		if json.Unmarshal(c.Props["label"], &label) != nil {
 			label = name
 		}
@@ -158,6 +169,38 @@ func (pr *projection) changes(changes []halogen.FieldChange) []schema.ActivityCh
 		shown = append(shown, field)
 	}
 	return shown
+}
+
+// The fields of a related record that a save of the form changed, each named after the relationship.
+func relatedChanges(layout schema.Component, old, current jsontext.Value) []schema.ActivityChange {
+	var relationship schema.LayoutRelationship
+	var children []schema.Component
+	was, is := schema.ResourceRecord{}, schema.ResourceRecord{}
+	if json.Unmarshal(layout.Props["relationship"], &relationship) != nil || json.Unmarshal(layout.Props["children"], &children) != nil ||
+		json.Unmarshal(old, &was) != nil || json.Unmarshal(current, &is) != nil {
+		return nil
+	}
+	related := &projection{}
+	related.collect(children)
+	if was == nil {
+		was = schema.ResourceRecord{}
+	}
+	for _, field := range related.fields {
+		if name := bind.FieldOf(field); was[name] == nil {
+			was[name] = jsontext.Value("null")
+		}
+	}
+	var changed []schema.ActivityChange
+	for _, change := range changesOf(related.fields, was, is) {
+		if bytes.Equal(change.Old, change.New) {
+			continue
+		}
+		change.Field = relationship.Name + "." + change.Field
+		change.Label = relationship.Label + ": " + change.Label
+		changed = append(changed, change)
+	}
+
+	return changed
 }
 
 // One aggregate for the whole page, over the records whose actions committed, shown here or not.

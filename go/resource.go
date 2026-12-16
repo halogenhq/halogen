@@ -746,7 +746,7 @@ func (r *resource) filledWith(ctx context.Context, fill map[string]any) (map[str
 	for _, input := range r.inputs {
 		column := input.Field.Column
 		value, ok := fill[column]
-		if !ok || input.Field.Extra || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+		if !ok || input.Field.Extra || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) || editsRelated(input) {
 			continue
 		}
 		if decoded, ok := fillValue(input.WireType(), value); ok {
@@ -922,6 +922,7 @@ func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] 
 	r.engine.form = resolvedOver(func(probe *bind.Probe, p *M) (bind.Form, error) {
 		probe.AllowStepHooks()
 		probe.AllowChildren()
+		probe.AllowRelated()
 		return build(p).BindForm(probe)
 	})
 
@@ -1076,6 +1077,7 @@ func (r *resource) bootProblems() []error {
 		}
 	}
 	r.inputs, r.list = form.Inputs, table
+	problems = append(problems, r.relatedProblems()...)
 	problems = append(problems, r.bootOwnership(probe)...)
 	problems = append(problems, r.editableProblems()...)
 	if table.Reorder != nil && r.policy.reorder == nil {
@@ -1317,8 +1319,12 @@ func (r *resource) formLock(ctx context.Context, record any) (*formLock, error) 
 	if err != nil {
 		return nil, err
 	}
+	form, err := r.recordForm(ctx, record)
+	if err != nil {
+		return nil, err
+	}
 
-	return &formLock{Reason: reason, Form: answer.Form.locked(r.inputs)}, nil
+	return &formLock{Reason: reason, Form: cmp.Or(form, &answer.Form).locked(r.inputs)}, nil
 }
 
 func (r *resource) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
@@ -1588,6 +1594,9 @@ func (r *resource) loadLinks(ctx context.Context, record any) error {
 func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if access, err = r.onRecord(ctx, access, record); err != nil {
 		return nil, err
 	}
 	attributes, err := r.editAttributes(record)

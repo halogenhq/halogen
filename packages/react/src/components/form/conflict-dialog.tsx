@@ -1,4 +1,12 @@
-import { colorClass, type FieldConflict, type FormField, type Translator } from '@halogenhq/core';
+import {
+    colorClass,
+    type FieldConflict,
+    type FormField,
+    isObject,
+    isRelatedRecord,
+    shownFields,
+    type Translator,
+} from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useState } from 'react';
 import {
@@ -106,6 +114,12 @@ function display(field: FormField, value: FormDataConvertible, t: Translator): s
         return t('values.empty');
     }
     if (typeof value === 'boolean') return t(value ? 'values.true' : 'values.false');
+    if (isRelatedRecord(field) && isObject(value)) {
+        return shownFields(field.children)
+            .filter((own) => value[own.name] !== undefined)
+            .map((own) => `${own.label}: ${display(own, value[own.name] as FormDataConvertible, t)}`)
+            .join(', ');
+    }
     const options = 'options' in field ? (field.options ?? []) : [];
     const label = (value: unknown) => options.find((option) => option.value === String(value))?.label ?? String(value);
     if (Array.isArray(value)) return value.map(label).join(', ');

@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { isBuiltin, shownFields, type FormField } from './components';
+import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import { resolveFields } from './expr';
 import { initialValue, isLocked, type FormValues } from './form-values';
 import { keepIconNodes } from './icon-nodes';
@@ -37,8 +37,8 @@ export function resolveForm(
 }
 
 // `path` is a field's name, or the path of a field of a list's item, as `speakers.1.role` or a block's
-// `sections.2.data.title`, deeper for a list in the items. The field takes the value as it would start with it, and a
-// path that names no field gives `undefined`.
+// `sections.2.data.title`, deeper for a list in the items, or of a related record's, as `customer.email`. The field
+// takes the value as it would start with it, and a path that names no field gives `undefined`.
 export function withStateValue(
     fields: FormField[],
     values: FormValues,
@@ -51,6 +51,11 @@ export function withStateValue(
     if (rest.length === 0) {
         const shown = initialValue(field, value);
         return shown === undefined ? undefined : { ...values, [name]: shown };
+    }
+    if (isRelatedRecord(field)) {
+        const record = values[name];
+        const next = withStateValue(shownFields(field.children), isObject(record) ? record : {}, rest.join('.'), value);
+        return next && { ...values, [name]: next };
     }
     const [index, ...within] = rest;
     const list = values[name];
@@ -70,7 +75,8 @@ export function withStateValue(
     return { ...values, [name]: list.map((current, at) => (at === position ? next : current)) };
 }
 
-// The patches under the item at `path`, as `speakers.1` or `sections.2.data`, by the fields' names within the item.
+// The patches under the item at `path`, as `speakers.1` or `sections.2.data`, or under a related record, as `customer`,
+// by the fields' names within it.
 export function itemPatches(patches: Record<string, FieldPatch>, path: string): Record<string, FieldPatch> {
     const prefix = `${path}.`;
     return Object.fromEntries(
@@ -90,7 +96,6 @@ function withoutPatchedItemFields(
     const shown = { ...values };
     for (const field of fields) {
         const list = values[field.name];
-        if (!isBuiltin(field) || !Array.isArray(list)) continue;
         const without = (children: Component[], item: FormValues, path: string) => {
             const own = itemPatches(patches, path);
             const kept = withoutPatchedItemFields(shownFields(children, operation), item, operation, own);
@@ -98,6 +103,11 @@ function withoutPatchedItemFields(
                 Object.entries(kept).filter(([name]) => !own[name]?.hidden && !own[name]?.disabled),
             ) as FormValues;
         };
+        if (isRelatedRecord(field)) {
+            if (isObject(list)) shown[field.name] = without(field.children, list, field.name);
+            continue;
+        }
+        if (!isBuiltin(field) || !Array.isArray(list)) continue;
         if (field.component === 'Repeater') {
             shown[field.name] = list.map((item, index) =>
                 isObject(item) ? without(field.children, item, `${field.name}.${index}`) : item,
