@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
+- `downloadUrls`, beside `fileUrls` on the pages, the record view and the option forms, holds signed links that download the files of a `downloadable` field under their original names. The React renderer's download links follow them.
 
 ### Changed
 
@@ -90,6 +91,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
+- **Breaking:** a decimal average rounds a tie away from zero, as Laravel and the databases do: orders of `10.00` and `10.25` average `10.13`, where they averaged `10.12`.
+- A create or save with file fields runs in a transaction whatever the panel sets. Its files end as the transaction does: a rollback deletes the copies, and a commit whose answer is lost keeps every file.
+- **Breaking:** a write's listener that fails once the record is saved is reported, and the write answers as saved, with its files.
+- **Breaking:** Rust's `StoredFiles::settle` takes what the write answered, in place of `commit` and `discard`.
+- A streamed export sorts its records in one query and reads each page by its keys.
+- A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
+- Rust: a user's connected applications are read in one query.
+- Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
 
 ### Fixed
 
@@ -110,6 +119,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
+- An attach that loses a race to another of the same record answers `422`, as for a record that is attached already, where it failed with the database's error.
+- A replaced create of a record owned through a join table, whose `create_record` or `CreateRecordFunc` attaches the tenant itself, saves with one link.
+- A queued export's file and an import's failures download through their disk, which answers a `Range` request.
 
 ## [0.4.0] - 2026-12-16
 
