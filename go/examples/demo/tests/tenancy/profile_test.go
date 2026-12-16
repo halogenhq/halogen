@@ -30,7 +30,7 @@ func TestAnAdminGivesTheTitleItsLogo(t *testing.T) {
 	admin := tests.As(t, client, models.RoleAdmin)
 
 	uploaded := admin.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).
+		Upload("/admin/forge/uploads?"+url.Values{"page": {"publication"}, "field": {"logo"}}.Encode(), nil, webtest.FakeImage("file", "forge.png", 256, 256)).
 		AssertOK()
 	token := uploaded.JSON[struct {
 		Token string `json:"token"`
@@ -61,7 +61,7 @@ func TestAProfileWhoseListenerFailsIsSavedWithItsLogo(t *testing.T) {
 	forge := title(t, client.Context(), "forge")
 	admin := tests.As(t, client, models.RoleAdmin)
 	token := admin.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).
+		Upload("/admin/forge/uploads?"+url.Values{"page": {"publication"}, "field": {"logo"}}.Encode(), nil, webtest.FakeImage("file", "forge.png", 256, 256)).
 		AssertOK().
 		JSON[map[string]string]()["token"]
 
@@ -83,7 +83,7 @@ func TestAnEditorUploadsNoLogo(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).
+		Upload("/admin/forge/uploads?"+url.Values{"page": {"publication"}, "field": {"logo"}}.Encode(), nil, webtest.FakeImage("file", "forge.png", 256, 256)).
 		AssertForbidden()
 	editor.Get("/admin/forge").AssertOK().AssertPropMissing("panel.tenant.menu.profile")
 }

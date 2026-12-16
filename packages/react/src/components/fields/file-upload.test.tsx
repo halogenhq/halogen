@@ -45,13 +45,8 @@ describe('FileUploadField', () => {
         choose(file);
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('tok'));
         const sent = request.mock.calls[0][0] as { url: string; data: FormData };
-        expect(sent.url.endsWith('/uploads')).toBe(true);
-        expect(Object.fromEntries(sent.data.entries())).toEqual({
-            resource: 'posts',
-            record: '7',
-            field: 'cover',
-            file,
-        });
+        expect(sent.url.endsWith('/uploads?resource=posts&record=7&field=cover')).toBe(true);
+        expect(Object.fromEntries(sent.data.entries())).toEqual({ file });
         expect(trackUpload).toHaveBeenCalledTimes(1);
         expect(end).toHaveBeenCalledTimes(1);
         expect(screen.getByText('cover.png')).toBeTruthy();
@@ -75,8 +70,11 @@ describe('FileUploadField', () => {
         choose(pdf('deck.pdf'));
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
         await release();
-        const sent = request.mock.calls[0][0] as { data: FormData };
-        expect([sent.data.get('action'), sent.data.get('field')]).toEqual(['upload-slides', 'sessions.slides']);
+        const sent = new URL((request.mock.calls[0][0] as { url: string }).url, 'https://forge.test');
+        expect([sent.searchParams.get('action'), sent.searchParams.get('field')]).toEqual([
+            'upload-slides',
+            'sessions.slides',
+        ]);
     });
 
     it('shows the stored file from its URL, and keeps a file outside its sizes from uploading', async () => {

@@ -1,5 +1,7 @@
+use std::marker::PhantomData;
+
 use laravel::cache;
-use laravel::http::UploadedFile;
+use laravel::http::{Middleware, Next, UploadedFile};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
@@ -8,6 +10,7 @@ use super::relation_pages::find_record_page;
 use crate::export::{owner, owner_key};
 use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
 use crate::hash::cache_key;
+use crate::http::middleware::request_user;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
 use crate::schema::UploadToken;
@@ -21,7 +24,7 @@ const UPLOAD_LIMIT: Limit = Limit::per_minute(60);
 
 const QUOTA_LOCK_SECONDS: i64 = 30;
 
-#[laravel::input]
+#[laravel::query]
 pub(crate) struct UploadFor {
     resource: Option<String>,
     page: Option<String>,
@@ -38,7 +41,7 @@ pub(crate) struct StoreUpload {
 
 impl ValidatesRequest for StoreUpload {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
-        // The route authenticates the user, and `store` checks that they may write the field.
+        // The route's `AuthorizeUpload` checked that the user may write the field.
         Ok(true)
     }
 
@@ -51,6 +54,107 @@ impl ValidatesRequest for StoreUpload {
             None => rules,
         })
     }
+}
+
+// What `AuthorizeUpload` found the upload is for, which the handler keeps the file under.
+#[derive(Clone)]
+struct Authorized {
+    target: UploadTarget,
+    field: String,
+    document: Option<String>,
+}
+
+// The route's middleware, which counts the upload and asks what the field's save or run would, such as the policy's
+// `create` or `update`, from the query string before the body, so that a user whom the target refuses sends no file.
+pub(crate) struct AuthorizeUpload<U, I>(PhantomData<fn() -> (U, I)>);
+
+impl<U, I> AuthorizeUpload<U, I> {
+    pub(crate) const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<U: PanelUser, I: PanelId> Middleware for AuthorizeUpload<U, I> {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        let panel = laravel::resolve::<Panel<U, I>>().await?;
+        let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
+        rate_limit::attempt(&format!("halogen.uploads:{}", owner(&user)), UPLOAD_LIMIT).await??;
+        let upload: UploadFor = request.query().await?;
+        let (authorized, rules) = crate::macro_support::boxed(|| authorize(&panel, &user, upload)).await?;
+        laravel::context::add_hidden(FILE_RULES, rules);
+        request.extensions_mut().insert(authorized);
+        Ok(next.run(request).await)
+    }
+}
+
+async fn authorize<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    upload: UploadFor,
+) -> laravel::Result<(Authorized, FileRules)> {
+    let mut document = None;
+    let (target, rules) = match (&upload.resource, &upload.page) {
+        (Some(slug), None) => {
+            let resource = panel.resource_at(user, slug).await?;
+            let rules = match &upload.action {
+                Some(action) => {
+                    let key = upload.record.as_deref();
+                    resource
+                        .actions()
+                        .action_upload(user, key, action, &upload.field)
+                        .await?
+                }
+                None => {
+                    let fields = resource.schema().form_fields();
+                    let operation = match &upload.record {
+                        Some(key) => {
+                            resource
+                                .authorization()
+                                .owner(user, crate::ResourcePage::Edit(key))
+                                .await?;
+                            let shared = fields.iter().any(|field| {
+                                field.name() == upload.field && collaboration::sync::is_collaborative(field)
+                            });
+                            if shared && panel.features.collaboration_drafts.is_some() {
+                                let (_, _, key) =
+                                    collaboration::sync::join(panel, user, slug, key, &upload.field).await?;
+                                document = Some(key);
+                            }
+                            Operation::Edit
+                        }
+                        None if resource.authorization().can_create(user).await? => Operation::Create,
+                        None => return Err(laravel::abort(403)),
+                    };
+                    let access = resource.schema().form_access(user).await?;
+                    upload_rules(&fields, &access, &upload.field, operation)?
+                }
+            };
+            let target = match upload.action {
+                Some(action) => UploadTarget::ResourceAction(slug.clone(), action),
+                None => UploadTarget::Resource(slug.clone()),
+            };
+            (target, rules)
+        }
+        (None, Some(slug)) => match panel.pages.iter().find(|page| page.slug() == slug) {
+            Some(page) => {
+                let rules = page.upload_rules(user, upload.action.as_deref(), &upload.field).await?;
+                let target = match upload.action {
+                    Some(action) => UploadTarget::PageAction(slug.clone(), action),
+                    None => UploadTarget::Page(slug.clone()),
+                };
+                (target, rules)
+            }
+            None if upload.action.is_none() => record_page_upload(panel, user, slug, &upload.field).await?,
+            None => return Err(laravel::abort(404)),
+        },
+        _ => return Err(laravel::abort(404)),
+    };
+    let authorized = Authorized {
+        target,
+        field: upload.field,
+        document,
+    };
+    Ok((authorized, rules))
 }
 
 async fn record_page_upload<U: PanelUser>(
@@ -71,80 +175,25 @@ async fn record_page_upload<U: PanelUser>(
     Ok((target, rules))
 }
 
-// Each target asks what its save or its run would, such as the policy's `create` or `update`. The token binds to the
-// target, the field's path and the session, so that no other form and no other user's save takes it.
+// The token binds to the target, the field's path and the session, so that no other form and no other user's save
+// takes it.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    mut request: Request,
+    request: Request,
 ) -> laravel::Result<Json<UploadToken>> {
+    let Authorized {
+        target,
+        field,
+        document,
+    } = request
+        .extension::<Authorized>()
+        .cloned()
+        .ok_or_else(|| laravel::abort(404))?;
     let owner = owner(&user);
-    rate_limit::attempt(&format!("halogen.uploads:{owner}"), UPLOAD_LIMIT).await??;
-    request.load_input().await?;
-    let upload: UploadFor = request.parse()?;
-    let mut document = None;
-    let (target, rules) = match (&upload.resource, &upload.page) {
-        (Some(slug), None) => {
-            let resource = panel.resource_at(&user, slug).await?;
-            let rules = match &upload.action {
-                Some(action) => {
-                    let key = upload.record.as_deref();
-                    resource
-                        .actions()
-                        .action_upload(&user, key, action, &upload.field)
-                        .await?
-                }
-                None => {
-                    let fields = resource.schema().form_fields();
-                    let operation = match &upload.record {
-                        Some(key) => {
-                            resource
-                                .authorization()
-                                .owner(&user, crate::ResourcePage::Edit(key))
-                                .await?;
-                            let shared = fields.iter().any(|field| {
-                                field.name() == upload.field && collaboration::sync::is_collaborative(field)
-                            });
-                            if shared && panel.features.collaboration_drafts.is_some() {
-                                let (_, _, key) =
-                                    collaboration::sync::join(&panel, &user, slug, key, &upload.field).await?;
-                                document = Some(key);
-                            }
-                            Operation::Edit
-                        }
-                        None if resource.authorization().can_create(&user).await? => Operation::Create,
-                        None => return Err(laravel::abort(403)),
-                    };
-                    let access = resource.schema().form_access(&user).await?;
-                    upload_rules(&fields, &access, &upload.field, operation)?
-                }
-            };
-            let target = match upload.action {
-                Some(action) => UploadTarget::ResourceAction(slug.clone(), action),
-                None => UploadTarget::Resource(slug.clone()),
-            };
-            (target, rules)
-        }
-        (None, Some(slug)) => match panel.pages.iter().find(|page| page.slug() == slug) {
-            Some(page) => {
-                let rules = page
-                    .upload_rules(&user, upload.action.as_deref(), &upload.field)
-                    .await?;
-                let target = match upload.action {
-                    Some(action) => UploadTarget::PageAction(slug.clone(), action),
-                    None => UploadTarget::Page(slug.clone()),
-                };
-                (target, rules)
-            }
-            None if upload.action.is_none() => record_page_upload(&panel, &user, slug, &upload.field).await?,
-            None => return Err(laravel::abort(404)),
-        },
-        _ => return Err(laravel::abort(404)),
-    };
-    laravel::context::add_hidden(FILE_RULES, rules);
     let file: StoreUpload = request.validate().await?;
     let files = panel.files.disk.as_deref();
-    let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file, document.clone()).await;
+    let keep = async || keep_upload(files, &owner, &target, &field, &file.file, document.clone()).await;
     let Some(max) = panel.files.max_pending_upload_bytes else {
         return Ok(Json(UploadToken { token: keep().await? }));
     };

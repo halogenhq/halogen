@@ -1,6 +1,6 @@
 ---
 title: "Upload requests, tokens and values"
-description: Multipart upload targets, opaque session-bound tokens, saved file values and preview URLs.
+description: Upload targets in the query string, opaque session-bound tokens, saved file values and preview URLs.
 type: reference
 related:
   - shared/records
@@ -12,19 +12,17 @@ A file upload returns an opaque token. The form submits that token where it woul
 
 ## Upload request
 
-Send multipart data to `POST {panel}/uploads` with the `file`, the `field` that takes it and the fields of its [target](#what-an-upload-is-for). The request uses the panel session and CSRF protection.
+Send the file to `POST {panel}/uploads` as a multipart form with one field, `file`. The query string names the `field` that takes it and the fields of its [target](#what-an-upload-is-for). The request uses the panel session and CSRF protection.
 
 `field` is the field's declared path. A field in a repeater item is named as `speakers.headshot`, and one in a builder's block with the block's type between, as `sections.sponsor.logo`.
 
 A product's manual can be sent with a session-aware HTTP client. This example assumes a cookie jar containing the session and its CSRF token in `SHOP_CSRF_TOKEN`:
 
 ```shell
-curl 'https://shop.example.com/admin/uploads' \
+curl 'https://shop.example.com/admin/uploads?resource=products&field=manual' \
   --cookie shop-cookies.txt \
   --header "X-CSRF-TOKEN: $SHOP_CSRF_TOKEN" \
   --header 'Accept: application/json' \
-  --form 'resource=products' \
-  --form 'field=manual' \
   --form 'file=@manual.pdf'
 ```
 
@@ -32,7 +30,7 @@ curl 'https://shop.example.com/admin/uploads' \
 
 The contract's `UploadTarget` names the form or the modal that the file belongs to. It takes `resource` or `page`, never both.
 
-| The file belongs to | Fields |
+| The file belongs to | Parameters |
 |---|---|
 | A resource's create form | `resource` |
 | A record's edit form | `resource`, `record` |
@@ -42,9 +40,9 @@ The contract's `UploadTarget` names the form or the modal that the file belongs 
 | A schema page's header action's modal | `page`, `action` |
 | A record page's form | `page`, its path on the record, as `products/12/shelf` |
 
-`resource` and `page` are paths under the panel, `record` is a route key as text and `action` an action's name. A footer action's modal names the action after the one it opens from, as `publish.schedule-post`. The home dashboard's `page` is empty.
+`resource` and `page` are paths under the panel, `record` is a route key as text and `action` an action's name. A footer action's modal names the action after the one it opens from, as `publish.schedule-post`. The home dashboard's `page` is empty. `UploadRequest` is the target with its `field`.
 
-The server checks the target as it checks the form or the action: the user must be allowed to open it and to change the field. A refusal is a `403`, and a missing record, page or field a `404`. `UploadRequest` is the target with its `field`.
+The server checks the target as it checks the form or the action, before it reads the body: the user must be allowed to open it and to change the field. A refusal is a `403`, and a missing record, page or field a `404`, so a user who may not change the field never sends the file.
 
 ## Token response
 
@@ -69,7 +67,7 @@ Those are record attributes illustrating the allowed value forms. A single-file 
 
 ## Limits and refusals
 
-The declared field supplies file types, size limits, file-count limits, transformations and storage options. The server enforces the field's rules and upload authorization; browser restrictions are feedback. Upload quota checks and request limits can refuse the request before a form saves. A successful upload doesn't imply that the later record write passes authorization or validation.
+The declared field supplies file types, size limits, file-count limits, transformations and storage options. The server enforces the field's rules and upload authorization; browser restrictions are feedback. The throttle and the target's authorization refuse a request before its body is read, and the request's size limit as it arrives. The quota and the field's rules refuse it once the file has arrived. A successful upload doesn't imply that the later record write passes authorization or validation.
 
 A file that breaks the field's rules is a `422` with its messages under `errors.file`. Show the first one in the upload control, which core's `uploadError` returns. Handle `403` and throttling without discarding unrelated form values. See [File uploads](../rust/forms/file-upload.md) for declarations and storage choices.
 

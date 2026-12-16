@@ -12,86 +12,88 @@ prerequisites:
 filament: Panel configuration
 ---
 
-`*halogen.Panel[U]` registers one application area, typed by its user model and named by its ID.
+A [panel](index.md) is a Laravel for Go package. `*halogen.Panel[U]` registers one application area, typed by its user model `U` and named by its ID.
 
 ## Registration
 
-The minimum declaration chooses an admission rule and a renderer:
+Shop's minimum `Panel()` returns a `*halogen.Panel[models.User]`. It takes the admission ability from `policies.ViewPanel` and the renderer from `halogenhq.dev/halogen/react`.
 
 ::include[../../../go/examples/shop/docs/panels/configuration/admin/panel.go#panels/configuration/1]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables below give each setter's default before your application changes it. Setters add registrations unless their description says they replace a value, and a setter of a length of time takes a `time.Duration`. Full signatures are in [the Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel).
+List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables give each setter's default before your builder changes it. A setter adds registrations unless its description says it replaces a value, and a setter of a length of time takes a `time.Duration`. See the [Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel) for signatures.
 
 ## Identity and destinations
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
-| `NewPanel(id, access)` | Required ID and ability | [Panel admission](../users-and-access/panel-access.md); the ID names the path, the routes and the root view, [several panels](multiple-panels.md) |
-| `Path` | `/<id>` | Mount path |
-| `Domain` | Every host | Restrict the host |
-| `Renderer` | None | Select the renderer; required to serve its pages |
-| `Resources` | Empty | Register resources, in the navigation's order |
-| `Pages` | Empty | Register schema pages, each a value configured for this panel |
-| `CustomPages` | Empty | Register [custom pages](../pages/custom-pages.md) |
-| `Dashboards` | None | Set the [home dashboard](../widgets/dashboards.md), at the empty slug, and the others |
-| `HomeURL`, `HomeURLFunc` | No override | Literal or per-user home destination |
-| `Profile` | None | Add the [account page](../users-and-access/profile.md) |
+| `NewPanel(id, access)` | Required | The ID, which names the path, the routes and the root view, and the [admission ability](../users-and-access/panel-access.md). See [several panels](multiple-panels.md). |
+| `Path`, `Domain` | `/<id>`, every host | Mount path and optional host |
+| `Renderer` | None | Renderer required for browser pages |
+| `AuthorizeFunc` | No hooks | [Answers to policy checks](../users-and-access/policies.md) ahead of the policies |
+| `Resources` | Empty | [Resources](../resources/index.md), in the navigation's order |
+| `ResourcesFunc` | No functions | Actions and columns added to every resource at boot |
+| `Pages` | Empty | [Schema pages](../pages/schema-pages.md), each a value configured for this panel |
+| `CustomPages` | Empty | [Custom pages](../pages/custom-pages.md) |
+| `Dashboards` | None | The [home dashboard](../widgets/dashboards.md), at the empty slug, and the others |
+| `Widgets` | None | Home dashboard widgets, after its own |
+| `HomeURL`, `HomeURLFunc` | No override | Fixed or per-user home destination |
+| `Profile` | None | [Account page](../users-and-access/profile.md) |
 
-A dashboard and a home URL cannot both own the panel home. Duplicate and reserved slugs fail boot. IDs and derived labels follow the contract's naming rule; a resource's slug is pluralized from its model's name.
+Choose one owner for the panel root: a home dashboard conflicts with a home URL. The boot also rejects duplicate and reserved slugs. IDs and derived labels follow the contract's naming rule, and a resource's slug is pluralized from its model's name.
 
 ## Requests and writes
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
-| `Middleware`, `AuthMiddleware` | No application middleware | [Request boundaries](middleware.md) |
-| `Routes`, `AuthenticatedRoutes` | No application routes | Guest or authenticated endpoints at the panel root |
-| `OnBoot` | No functions | Run after the boot check and the plugins' boots; an error stops the start |
-| `DatabaseTransactions` | Off | Wrap the resources' creates, saves and deletes in transactions |
-| `ResourceCreatePageRedirect` | `halogen.RedirectPageEdit` | Destination after creating |
-| `ResourceEditPageRedirect` | `halogen.RedirectPageEdit` | Destination after saving |
-| `UnsavedChangesAlerts` | Off | Ask before leaving a dirty form |
-| `FormDefaults` | `halogen.NewFormDefaults()` | [Common field settings](../forms/field-basics.md) |
-| `WithoutHistoryEncryption` | History encrypted | Permit unencrypted browser history |
+| `Middleware`, `AuthMiddleware` | No additions | [Base and authenticated layers](middleware.md) |
+| `Routes`, `AuthenticatedRoutes` | No additions | Guest and protected endpoints at the root |
+| `OnBoot` | No functions | Work after the boot check and the plugins' boots; an error stops the start |
+| `DatabaseTransactions` | Off | [Transactions for writes](../concepts/writes.md): each create, save and delete with its hooks and write events |
+| `ResourceCreatePageRedirect`, `ResourceEditPageRedirect` | `halogen.RedirectPageEdit` for both | Destinations after creation and editing |
+| `UnsavedChangesAlerts` | Off | Warn before leaving a changed form |
+| `FormDefaults` | `halogen.NewFormDefaults()` | [Field defaults](../forms/field-basics.md) |
+| `WithoutHistoryEncryption` | History encrypted | Allow plain browser history |
 | `ContentSecurityPolicy` | The panel's own sources | [Sources to allow](../deployment/csp.md) in a directive, beside the calls before |
 | `ContentSecurityPolicyReportTo`, `ContentSecurityPolicyReportToPanel` | No reports | [Where browsers report violations](../deployment/csp.md#collect-violation-reports) |
 | `ContentSecurityPolicyReportOnly` | Policy enforced | [Report violations without blocking them](../deployment/csp.md#roll-out-a-stricter-policy) |
 | `SessionLock`, `SessionLockWait` | 10 seconds each | Hold and wait for the lock that runs [one write of a session at a time](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) |
 | `WithoutSessionLock` | Lock on | Let a session's writes overlap |
 | `SSR` | Off | [Render the pages on the server](../deployment/server-rendering.md), with a Node process beside the binary |
-| `ReadinessRoute` | Off | Doctor-backed `{path}/ready`, limited to six requests a minute |
+| `ReadinessRoute` | Off | `{path}/ready` with the doctor's checks, six requests a minute |
 | `ErrorNotification` | Catalog wording | [Status-specific feedback](errors.md) |
-| `WithoutErrorNotifications` | Error toasts on | Delegate failure presentation |
+| `WithoutErrorNotifications` | Error toasts on | Leave failures to your own code |
 
-Set transactions and post-save destinations together when applying write defaults:
+Set transactions and the destinations after a save together:
 
 ::include[../../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
 
-A save that sends its record's version, a write that links records through a belongs-to-many field, and a create or save with file fields run in a transaction whatever the panel sets. An error or a rejected write rolls back when a transaction surrounds it; external side effects are not database writes.
+A save that sends its record's version runs in a transaction whatever the panel sets, and so does a create or save that links records through a belongs-to-many field or writes file fields. An error or a rejected write rolls back when a transaction surrounds it. A side effect outside the database doesn't.
 
 ## Files
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
 | `FilesDisk` | Application default | Private disk for pending uploads and generated files |
-| `AllowPublicFilesDisk` | Public disks refused | Opt into externally downloadable storage |
-| `MaxPendingUploadBytes` | No aggregate byte cap | Limit one user's unclaimed uploads |
+| `AllowPublicFilesDisk` | Public disks refused | Externally downloadable storage |
+| `MaxPendingUploadBytes` | No total cap | One user's unclaimed uploads within their day |
 | `ExportsRetention` | Seven days | Positive retention for export and import files |
 
 ::include[../../../go/examples/shop/docs/panels/configuration/files/panel.go#panels/configuration/3]{meta='title="admin/panel.go"'}
 
-Each file field also enforces its own size limit. The panel prunes its files every hour on the application's schedule, and `halogen:prune` at once. [Store uploads and generated files](../deployment/files.md) covers storage visibility and expired downloads.
+Each file field enforces its own size limit too. The panel prunes its files every hour on the application's schedule, and `halogen:prune` prunes them at once. [Store uploads and generated files](../deployment/files.md) covers storage visibility and expired downloads.
 
 ## Account flows
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
-| `Login` | Built-in login | A page whose components show above the login fields |
-| `WithoutLogin` | Login on | Use the application's login, the route named `login` |
+| `Login` | Built-in login | A [login page](../users-and-access/customize-auth-pages.md) whose form lays out the login, the password and **Remember me** with your components |
+| `WithoutLogin` | Login on | The application's login, the route named `login` |
 | `LoginField` | `email` | The user's attribute that they log in with |
 | `LoginRouteSlug` | `login` | Login path segment |
-| `LoginRateLimit` | Five failures a minute per IP | [Credential throttling](../users-and-access/login.md) |
-| `Timebox` | 500 milliseconds | [Make every login attempt and reset request take as long](../users-and-access/login.md#make-every-attempt-take-as-long) |
-| `PasswordReset`, `PasswordResetPages` | Off | [Recovery links](../users-and-access/password-reset.md) |
+| `LoginRateLimit` | Five failures a minute per IP | [Credential throttling](../users-and-access/login.md#limit-failed-logins) |
+| `Timebox` | 500 milliseconds | [Every login attempt and reset request takes as long](../users-and-access/login.md#make-every-attempt-take-as-long) |
+| `PasswordReset` | Off | [Recovery links](../users-and-access/password-reset.md) |
+| `PasswordResetPages` | Built-in pages | Your own request and reset pages |
 | `RequestPasswordResetRouteSlug` | `forgot-password` | Request form segment |
 | `ResetPasswordRouteSlug` | `reset-password` | Reset form segment |
 | `Registration` | Off | [Guest sign-up](../users-and-access/registration.md) |
@@ -103,23 +105,23 @@ Each file field also enforces its own size limit. The panel prunes its files eve
 | `PasswordConfirmation` | Three hours | [Recent identity confirmation](../users-and-access/password-confirmation.md) |
 | `Impersonation` | Off | [Act as another user](../users-and-access/impersonation.md) |
 | `GuestAccess` | Off | [Public read policies](../users-and-access/guest-access.md) |
-| `WithoutRevealablePasswords` | Reveal controls on | Hide account-form password reveals |
+| `WithoutRevealablePasswords` | Reveal controls on | Hide the account forms' password reveals |
 
-Each feature checks what it needs of the user type at boot, such as `auth.MustVerifyEmail` and `mail.Recipient` for email verification. Multi-factor authentication requires a profile. Panels with tenants refuse guest access. Account slugs must be valid segments distinct from panel destinations.
+Each feature checks what it needs of the user type at boot, such as `auth.MustVerifyEmail` and `mail.Recipient` for email verification. Multi-factor authentication requires a profile. Panels with tenants refuse guest access. Account slugs must be valid segments, distinct from the panel's destinations.
 
 ## Navigation and appearance
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
 | `NavigationGroups`, `NavigationItems` | Automatic resource and page items | [Groups and links](navigation.md) |
-| `NavigationFunc` | Automatic navigation | Build a member's navigation |
-| `TopNavigation` | Sidebar | Place links in the top bar |
+| `NavigationFunc` | Automatic navigation | Each user's navigation |
+| `TopNavigation` | Sidebar | Links in the top bar |
 | `WithoutNavigation`, `WithoutTopbar` | Both shown | Remove one shell region |
 | `Sidebar` | 16rem; 3rem collapsed; `schema.ScreenSizeLG` threshold | [Dimensions and collapse](layout.md) |
-| `SubNavigationPosition` | `schema.SubNavigationPositionStart` | Cluster and record-page items |
+| `SubNavigationPosition` | `schema.SubNavigationPositionStart` | Cluster and record-page links |
 | `WithoutBreadcrumbs` | Trails on | [Breadcrumbs](breadcrumbs.md) |
 | `UserMenuItems` | No application items | [Account menu groups](user-menu.md) |
-| `UserNameFunc`, `UserAvatarFunc` | The `name` and `avatar_url` attributes | Resolve displayed identity |
+| `UserNameFunc`, `UserAvatarFunc` | The `name` and `avatar_url` attributes | The user's shown name and avatar |
 | `UserMenuPosition`, `WithoutUserMenu` | Top bar; shown | Place or omit the menu |
 | `MaxContentWidth` | `schema.Width7XL`, 80rem | Normal page limit |
 | `SimplePageMaxContentWidth` | `schema.WidthSM`, 24rem | Account-card limit |
@@ -139,27 +141,27 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 
 ## Language and formatting
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
 | `Locale` | `en` | [Interface language](languages.md) |
-| `LocaleFunc` | Fixed locale | Resolve language from the request and the user |
-| `Locales`, `OnLocaleChanged` | No choice | Offer languages in the user menu and save a member's choice |
-| `Translations` | English catalog | Register interface overrides |
-| `Catalog` | No application catalogs | Check application labels |
+| `LocaleFunc` | Fixed locale | Language from the request and the user |
+| `Locales`, `OnLocaleChanged` | No choice | Languages in the user menu, and where a member's choice is saved |
+| `Translations` | English catalog | Interface overrides |
+| `Catalog` | No application catalogs | Application labels, checked at boot |
 | `Timezone` | UTC | [IANA zone](time-zones.md) |
-| `TimezoneFunc` | Fixed zone | Resolve the user's preference |
+| `TimezoneFunc` | Fixed zone | The user's preference |
 | `FormattingLocale` | Request language | Number and date conventions |
-| `FormattingLocaleFunc` | Fixed locale, then language | Resolve formatting per request |
+| `FormattingLocaleFunc` | Fixed locale, then language | Formatting per request |
 
 ## Tenants
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
 | `Tenant[T]` | No tenants | [Model and membership](../tenancy/set-up.md) |
 | `TenantSlugAttribute` | Model route key | Path binding column |
 | `TenantRoutePrefix` | None | Segment before the tenant key |
 | `TenantDomain` | Path routing | [Host pattern](../tenancy/domains.md) |
-| `TenantMiddleware` | None | Run after identification |
+| `TenantMiddleware` | None | Middleware after identification |
 | `TenantMenuItems` | No application items | [Tenant commands](../tenancy/tenant-pages.md) |
 | `WithoutTenantSwitcher`, `WithoutTenantMenu` | Both shown | Omit the list or the whole menu |
 | `TenantRegistration`, `TenantProfile` | None | Tenant lifecycle pages |
@@ -167,18 +169,18 @@ Each feature checks what it needs of the user type at boot, such as `auth.MustVe
 | `TenantBillingRouteSlug` | `billing` | Billing endpoint segment |
 | `RequiresTenantSubscription` | Off | Gate tenant requests |
 
-Every model-backed resource in a tenant panel declares [ownership](../tenancy/ownership.md) or sharing. Host routing cannot combine with `TenantSlugAttribute` or `TenantRoutePrefix`.
+Every model-backed resource in a tenant panel declares [ownership](../tenancy/ownership.md) or sharing. Host routing can't combine with `TenantSlugAttribute` or `TenantRoutePrefix`.
 
 ## Registered features and extensions
 
-| Setter | Default | Purpose and guide |
+| Setter | Default | What you set |
 |---|---|---|
 | `DatabaseNotifications` | Off | [Notification store](../notifications/database.md) |
 | `DatabaseNotificationsPollingInterval` | 30 seconds | Bell refresh |
 | `WithoutDatabaseNotificationsPolling` | Polling on | Turn off bell polling |
 | `DatabaseNotificationsPosition` | `schema.DatabaseNotificationsPositionTopbar` | Bell placement |
 | `NotificationsPosition` | Bottom end | Toast placement |
-| `ActivityLog`, `ActivityLogPage` | Off | Activity storage and access |
+| `ActivityLog`, `ActivityLogPage` | Off | [Activity storage](../resources/activity-log.md) and the Activity page's ability |
 | `ActivityLogRetention` | Forever | Age beyond which `halogen:prune` removes entries |
 | `Discussions`, `DiscussionMail` | Off | [Discussion storage](../realtime/discussions.md) and its mail |
 | `SavedViews` | Off | [Remembered list views](../tables/saved-views.md) |
@@ -187,21 +189,20 @@ Every model-backed resource in a tenant panel declares [ownership](../tenancy/ow
 | `Broadcasting` | Off | [Write broadcasts](../realtime/set-up.md) |
 | `GlobalSearchDebounce` | 500 milliseconds | [Search delay](command-palette.md) |
 | `GlobalSearchKeyBindings` | `mod+k` | Palette bindings |
-| `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add searches of your own |
+| `WithoutGlobalSearch`, `GlobalSearchProviders` | Record search on; no providers | Remove record search, or add [searches of your own](../resources/global-search.md#search-your-own-sources) |
+| `WithoutSplitGlobalSearchTerms` | Each word matches | Match the whole phrase in every resource |
 | `AccessTokens`, `OAuth` | Off | [Client grants](../integrations/access.md) and the [authorization server](../integrations/oauth.md) |
 | `MCP`, `API`, `WithoutUI` | Browser pages only | Serve the MCP server or an [HTTP API](../integrations/http-api.md), with or without pages |
 | `AssetModules`, `Stylesheet`, `Theme`, `ThemePreset` | No application assets | [Assets](../extending/asset-modules.md) and [themes](../extending/themes.md) |
 | `RenderHooks` | No application hooks | [Render hooks](../extending/render-hooks.md) |
-| `Widgets` | No panel widgets | Widgets of the home dashboard, after its own |
 | `Plugins` | No plugins | [Packaged extensions](../plugins/build.md) |
-| `ResourcesFunc`, `AuthorizeFunc` | None | Add actions and columns to every resource, and answer policy checks ahead of the policies |
 
 ## Boot failures
 
-Boot checks report conflicting routes, incomplete registrations, invalid locale and appearance settings, and incompatible feature combinations before the panel accepts requests, every problem at once, joined in the error that `laravel.New` returns. [Diagnose a failed boot](../reference/boot-errors.md) organizes their diagnostics. Use `halogentest.AssertPanelBoots` in an application test and keep browser checks for visible behavior.
+The boot reports conflicting routes, incomplete registrations, invalid locale and appearance settings, and feature combinations that don't fit, before the panel accepts requests. It reports every problem at once, joined in the error that `laravel.New` returns. [Diagnose a failed boot](../reference/boot-errors.md) organizes the messages. Use `halogentest.AssertPanelBoots` in an application test, and keep browser checks for visible behavior.
 
 ## See also
 
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
 - How-to: [Add panel middleware](middleware.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- Testing: [Smoke tests](../testing/smoke-tests.md)

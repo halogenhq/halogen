@@ -33,4 +33,14 @@ type Supplier struct {
 	Products []Product `json:"products,omitzero" model:"belongs_to_many"`
 }
 
+// Supply is the row of product_supplier that links a supplier to a product
+// it delivers.
+type Supply struct {
+	// Preferred is whether the shop orders the product from this supplier
+	// first.
+	Preferred bool `json:"preferred"`
+	// LeadTimeDays is how many days the supplier's deliveries take.
+	LeadTimeDays *int32 `json:"lead_time_days"`
+}
+
 //#endregion resources/relation-managers/4

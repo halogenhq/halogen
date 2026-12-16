@@ -12,7 +12,7 @@ prerequisites:
 filament: JsField
 ---
 
-Declare Shop's stock stepper once and draw it as a custom element, which any renderer hosts through the [element contract](../../shared/element-contract.md). Start with the [extension points](index.md); Shared's [Build a custom element](../../shared/custom-elements.md) writes the element itself.
+Declare Shop's stock stepper once and draw it as a custom element, which any renderer hosts through the [element contract](../../shared/element-contract.md). Start with the [extension points](index.md). Shared's [Build a custom element](../../shared/custom-elements.md) writes the element itself.
 
 ## Generate the declaration
 
@@ -24,11 +24,11 @@ laravel make:halogen-component StockStepper --element
 
 ## Declare typed props
 
-An element's declaration is the custom kind's constructor, as a renderer's component's is:
+An element's declaration is the custom kind's constructor, as a renderer's [custom component](custom-components.md) is:
 
 ::include[../../../go/examples/shop/docs/extending/custom-elements/admin/stock_stepper.go#extending/custom-elements/2]{meta='title="admin/stock_stepper.go"'}
 
-The declaration names the component, not its HTML tag, and its props are data that travel with the field. The field's pointer, `&p.Stock`, binds it to the column it writes, Shop's stock, an `int`. Place it in the resource's form as `StockStepper(&p.Stock)`: the values it writes pass the resource's validation and the field's authorization.
+The declaration names the component, not its HTML tag, and its props are data that travel with the field. The field's pointer, `&p.Stock`, binds it to the column it writes, Shop's stock, an `int`. Place it in the resource's form as `StockStepper(&p.Stock)`, as [Bind the field to a column](custom-components.md#bind-the-field-to-a-column) shows. The values it writes pass the resource's validation and the field's authorization.
 
 ## Describe the props contract
 
@@ -57,7 +57,7 @@ Generate the frontend's types from it, `StockStepperProps` and, through `--unrea
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
-The Go props and the schema describe the same JSON, the props' `json` tags its property names. `halogentest.AssertCustomProps` checks the props that a page gives the component against the schema, and the schema stays the contract when another backend serves the same element.
+The Go props and the schema describe the same JSON, and the props' `json` tags give its property names. `halogentest.AssertCustomProps` checks the props that a page gives the component against the schema. The schema stays the contract when another backend serves the same element.
 
 ## Register the module on the panel
 
@@ -65,23 +65,26 @@ An element's module targets `halogen.CustomElements{}` rather than a renderer:
 
 ::include[../../../go/examples/shop/docs/extending/custom-elements/admin/panel.go#extending/custom-elements/5]{meta='title="admin/panel.go"'}
 
-The listed name matches the constructor's component and the module's registration, which maps it to the element's tag, lowercase with a hyphen, `app-stock-stepper` as the generator writes it. Shared's [element contract](../../shared/element-contract.md) gives each kind's properties, its events, its focus and its disabled state.
+The listed name matches the constructor's component and the module's registration. The registration maps the name to the element's tag, lowercase with a hyphen, `app-stock-stepper` as the generator writes it. Shared's [element contract](../../shared/element-contract.md) gives each kind's properties, its events, its focus and its disabled state.
 
-An element of plain JavaScript can be served from `public` without a bundler. One written in TypeScript or with dependencies is built, and every file the build emits is deployed with its entry, with core's and the registry's imports kept external as the [asset module contract](../../shared/asset-module-contract.md) says.
+Serve an element of plain JavaScript from `public` with no bundler. Build one written in TypeScript or with dependencies, and deploy every file the build emits with its entry. Keep core's and the registry's imports external, as the [asset module contract](../../shared/asset-module-contract.md) says.
 
 ## Share an element beyond a field
 
-A column, an entry, a widget's content, a render hook and a page can be elements too: `--column`, `--entry`, `--widget` and `--hook` beside `--element` write each, as `table.NewCustomColumn`, `entries.NewCustomEntry`, `widgets.NewCustom` and a render hook's component, and `make:halogen-page --custom --element` writes a page. A filter, `table.NewCustomFilter`, and a layout, `form.NewCustomLayout`, name their component the same way. The module lists the components under `Components` and the pages under `Pages`.
+A column, an entry, a widget's content, a render hook and a page can be elements too. `--column`, `--entry`, `--widget` and `--hook` beside `--element` write each, as `table.NewCustomColumn`, `entries.NewCustomEntry`, `widgets.NewCustom` and a render hook's component, and `make:halogen-page --custom --element` writes a page. The module lists the components under `Components` and the pages under `Pages`.
 
-A [plugin](../plugins/build.md) ships the declarations and their elements together: its embedded module targets `halogen.CustomElements{}` and declares the schema version its elements implement.
+A [filter](custom-components.md#add-a-filter), `table.NewCustomFilter`, sends `halogen-change` as a field does. Its value is the typed input that the filter's `QueryFunc` receives. A [layout](custom-components.md#add-a-layout), `form.NewCustomLayout`, receives its children in its light DOM. Give each child a `<slot>` in the shadow root, so the panel draws the fields with their labels and theme.
+
+A [plugin](../plugins/build.md) ships the declarations and their elements together: its embedded module targets `halogen.CustomElements{}` and states the schema version its elements implement.
 
 ## Test the integration
 
-Check the Go props against their schema and boot the configured panel with `halogentest.AssertPanelBoots`. The browser's [frontend conformance](../../shared/frontend-conformance.md) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
+Check the Go props against their schema with `halogentest.AssertCustomProps`, and boot the configured panel with `halogentest.AssertPanelBoots`. The browser's [frontend conformance](../../shared/frontend-conformance.md) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
 
 ## See also
 
 - How-to: [Build a custom element](../../shared/custom-elements.md)
+- How-to: [Integrate custom fields, columns and entries](custom-components.md)
 - Reference: [Register and serve asset modules](asset-modules.md)
-- How-to: [Build a plugin](../plugins/build.md)
-- How-to: [Insert content with render hooks](render-hooks.md)
+- How-to: [Package and publish a plugin](../plugins/publish.md)
+- Testing: [Test server extensions and stores](../testing/extensions.md)

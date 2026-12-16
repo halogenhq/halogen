@@ -27,8 +27,7 @@ func TestAnAdminAddsAPhotoToAProduct(t *testing.T) {
 	}
 
 	uploaded := admin.WithHeader("Accept", "application/json").
-		Upload("/admin/uploads",
-			url.Values{"resource": {"products"}, "field": {"images"}, "record": {product.Slug}},
+		Upload("/admin/uploads?"+url.Values{"resource": {"products"}, "field": {"images"}, "record": {product.Slug}}.Encode(), nil,
 			webtest.FakeImage("file", "aria.png", 800, 800)).
 		AssertOK()
 	token := uploaded.JSON[map[string]string]()["token"]
