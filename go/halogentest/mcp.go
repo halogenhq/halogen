@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/ai"
@@ -20,12 +19,12 @@ import (
 
 const mcpProtocol = "2026-07-28"
 
-// MCP is a client of a panel's MCP server for a test, which calls it as a
-// user would from an AI client. Its first request creates a personal access
-// token of the user's, with read over every resource unless Scopes and Only
-// say otherwise, or uses the one that Token hands it, such as an OAuth access
-// token. Each request sends MCP 2026-07-28's headers and _meta, and declares
-// form elicitation unless Capabilities declares otherwise.
+// MCP is a client of a panel's MCP server for a test, which calls it as a user
+// would from an AI client. Its first request creates a personal access token
+// of the user's, called MCP client, with read over every resource unless
+// Scopes and Only say otherwise, or uses the one that Token hands it, such as
+// an OAuth access token. Each request sends MCP 2026-07-28's headers and
+// _meta, and declares form elicitation unless Capabilities declares otherwise.
 //
 //	mcp := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Scopes(ai.ScopeRead, ai.ScopeActions)
 //	mcp.Tools().AssertListed("list-records", "run-action")
@@ -42,8 +41,11 @@ type MCP struct {
 // /admin/forge/mcp for a tenant's, of the panel whose ID is panel, which acts
 // as user.
 func NewMCP(t testing.TB, client *laraveltest.Client, panel, endpoint string, user auth.Authenticatable) *MCP {
+	api := NewAPI(t, client, panel, endpoint, user)
+	api.name = "MCP client"
+
 	return &MCP{
-		api:          NewAPI(t, client, panel, endpoint, user),
+		api:          api,
 		capabilities: map[string]any{"elicitation": map[string]any{"form": map[string]any{}}},
 	}
 }
@@ -411,18 +413,18 @@ func (r *MCPToolResult) RequestState() string {
 	return state
 }
 
-// AssertTaskStarted asserts that the call started a task, whose run of the
-// action named action of the resource whose slug is slug fake recorded, and
-// returns the task's ID.
-func (r *MCPToolResult) AssertTaskStarted(fake *queuetest.Fake, slug, action string) string {
+// AssertTaskStarted asserts that the call started a task, which follows a
+// queued run of an action, and returns the task's ID. GetTask and CancelTask
+// find it where the queue keeps its batches, such as in the database, and
+// AssertActionQueued reads the run from a fake, which keeps none.
+func (r *MCPToolResult) AssertTaskStarted() string {
 	r.t.Helper()
 	r.MCPResponse.AssertOK()
 	result := r.Result()
-	if result["resultType"] != "task" || result["status"] != "working" {
+	id, _ := result["taskId"].(string)
+	if result["resultType"] != "task" || result["status"] != "working" || id == "" {
 		r.t.Fatalf("halogentest: expected a task that started, got %s", r.Body)
 	}
-	AssertActionQueued(r.t, fake, slug, action)
-	id, _ := result["taskId"].(string)
 
 	return id
 }
