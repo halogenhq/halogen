@@ -1,7 +1,7 @@
 use serde_json::{Map, Value};
 
 use super::ActionDefinition;
-use crate::entries::{Infolist, InfolistSpec};
+use crate::entries::{Infolist, InfolistAccess, InfolistSpec};
 use crate::i18n::Label;
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, SlideOverPosition};
@@ -58,6 +58,20 @@ impl RecordModal {
 
     pub(super) fn content_schema(&self) -> Option<schema::Infolist> {
         self.content.as_ref().map(InfolistSpec::to_schema)
+    }
+
+    pub(super) async fn content_access<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+    ) -> laravel::Result<Option<InfolistAccess>> {
+        match &self.content {
+            Some(content) => Ok(Some(content.access(Some(user)).await?)),
+            None => Ok(None),
+        }
+    }
+
+    pub(super) fn content_schema_for(&self, access: &InfolistAccess) -> Option<schema::Infolist> {
+        self.content.as_ref().map(|content| content.to_schema_for(access))
     }
 
     pub(super) async fn apply<U: Send + Sync + 'static>(

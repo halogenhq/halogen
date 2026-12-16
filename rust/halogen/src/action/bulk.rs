@@ -985,6 +985,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     async fn access(&self, user: &R::User) -> laravel::Result<ModalAccess> {
         Ok(ModalAccess {
             form: self.runner.modal_access(user).await?,
+            content: None,
             footers: Vec::new(),
         })
     }

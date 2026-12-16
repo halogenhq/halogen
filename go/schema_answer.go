@@ -58,10 +58,11 @@ type tableView struct {
 // A userTable is a table as its viewer sees it, which every read of its records shares.
 type userTable struct {
 	// Without the columns that VisibleFor withholds from the viewer.
-	list     *bind.Table
-	hidden   []string
-	withheld bind.Withheld
-	readOnly bool
+	list      *bind.Table
+	hidden    []string
+	withheld  bind.Withheld
+	expansion bind.InfolistAccess
+	readOnly  bool
 	// The schema as the table was bound, without what the viewer doesn't see. Its words are no request's.
 	settings schema.Table
 }
@@ -74,6 +75,11 @@ var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*use
 	}
 	seen := &userTable{list: list, hidden: hidden, withheld: list.Withheld(hidden)}
 	seen.settings = seen.withheld.Table(view.table.Schema)
+	if expansion := view.table.Expansion; expansion != nil {
+		if seen.expansion, err = bind.ResolveInfolistAccess(ctx, expansion); err != nil {
+			return nil, err
+		}
+	}
 	if view.guest {
 		seen.settings = accountflows.GuestSchema(schema.Resource{Table: seen.settings}).Table
 		return seen, nil
@@ -175,15 +181,17 @@ type schemaAnswer struct {
 	Guest            bool                `json:"guest,omitzero"`
 	ReadOnly         bool                `json:"readOnly,omitzero"`
 	// Whether the policy's Reorder denies the order to the user.
-	Unordered      bool               `json:"unordered,omitzero"`
-	Withheld       bind.Withheld      `json:"withheld"`
-	Table          bind.AdjustedTable `json:"table,omitempty"`
-	RecordActions  []actionAnswer     `json:"recordActions,omitempty"`
-	ToolbarActions []actionAnswer     `json:"toolbarActions,omitempty"`
-	Added          shownAdditions     `json:"added"`
-	ExportLabels   []string           `json:"exportLabels,omitempty"`
-	ImportLabels   []string           `json:"importLabels,omitempty"`
-	Form           formAnswer         `json:"form"`
+	Unordered      bool                `json:"unordered,omitzero"`
+	Withheld       bind.Withheld       `json:"withheld"`
+	Table          bind.AdjustedTable  `json:"table,omitempty"`
+	Expansion      bind.InfolistAccess `json:"expansion,omitzero"`
+	Infolist       bind.InfolistAccess `json:"infolist,omitzero"`
+	RecordActions  []actionAnswer      `json:"recordActions,omitempty"`
+	ToolbarActions []actionAnswer      `json:"toolbarActions,omitempty"`
+	Added          shownAdditions      `json:"added"`
+	ExportLabels   []string            `json:"exportLabels,omitempty"`
+	ImportLabels   []string            `json:"importLabels,omitempty"`
+	Form           formAnswer          `json:"form"`
 
 	declaration declaration
 	revision    string
@@ -222,8 +230,13 @@ var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (
 	answer := &schemaAnswer{
 		Slug: d.schema.Slug, Breadcrumbs: d.schema.Breadcrumbs, Locale: view.locale,
 		ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel,
-		Guest: view.guest, ReadOnly: table.readOnly, Withheld: table.withheld,
+		Guest: view.guest, ReadOnly: table.readOnly, Withheld: table.withheld, Expansion: table.expansion,
 		declaration: d, revision: view.resource.schemaRevision(),
+	}
+	if infolist := view.resource.entries.infolist; infolist != nil {
+		if answer.Infolist, err = bind.ResolveInfolistAccess(ctx, infolist); err != nil {
+			return nil, err
+		}
 	}
 	answer.built = sync.OnceValues(func() (schema.Resource, error) { return d.build(answer) })
 	if answer.Table, err = bind.ResolveTable(ctx, d.tableAdjustments); err != nil {
@@ -276,7 +289,12 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	if table, err = answer.Table.Table(table); err != nil {
 		return schema.Resource{}, err
 	}
-	declared.Table = answer.Withheld.Table(table)
+	if declared.Table, err = shownExpansion(answer.Withheld.Table(table), answer.Expansion); err != nil {
+		return schema.Resource{}, err
+	}
+	if declared.Infolist, err = d.infolistFor(answer.Infolist); err != nil {
+		return schema.Resource{}, err
+	}
 	if answer.Guest {
 		return accountflows.GuestSchema(declared), nil
 	}
@@ -295,6 +313,25 @@ func (d declaration) build(answer *schemaAnswer) (schema.Resource, error) {
 	declared.Form, err = answer.Form.form(declared.Form)
 
 	return declared, err
+}
+
+func (d declaration) infolistFor(access bind.InfolistAccess) (*schema.Infolist, error) {
+	if d.schema.Infolist == nil {
+		return nil, nil
+	}
+	shown, err := access.Infolist(*d.schema.Infolist)
+
+	return &shown, err
+}
+
+func shownExpansion(table schema.Table, access bind.InfolistAccess) (schema.Table, error) {
+	if table.Expansion == nil {
+		return table, nil
+	}
+	expansion, err := access.Infolist(*table.Expansion)
+	table.Expansion = &expansion
+
+	return table, err
 }
 
 // A formAnswer is what a request decides of a resource's form.
@@ -420,8 +457,12 @@ func schemaProp(ctx context.Context, live *panelBroadcasting, resource *resource
 		if err != nil {
 			return nil, err
 		}
-		// A record that shows every entry has the list's schema, which the browser keeps.
-		if reflect.DeepEqual(changes.Infolist, answer.declaration.schema.Infolist) {
+		listed, err := answer.declaration.infolistFor(answer.Infolist)
+		if err != nil {
+			return nil, err
+		}
+		// A record that shows what every record shows has the list's schema, which the browser keeps.
+		if reflect.DeepEqual(changes.Infolist, listed) {
 			changes.Infolist = nil
 		}
 		key, err := schemaKey(live, answer, changes)

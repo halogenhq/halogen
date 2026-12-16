@@ -1,0 +1,22 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A related record that allows none of its manager's bulk actions can't be selected, so the manager's table leaves it out of its bulk actions: a writer's Posts tab has no toolbar actions, so An Pham's posts, as an admin reads them on their record, have none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "posts" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:posts": {
+                        "records": { "data": { "$contains": [{ "title": "Rust 1.92 in practice", "$etc": true }] }, "$etc": true },
+                        "bulkActions": {},
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

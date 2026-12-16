@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An error page keeps the panel's shell: a viewer is refused a post's edit page, whose sidebar then loads The Forge's badges as any page's does, a title that doesn't exist has no badge, and a page that the panel doesn't have is the panel's own 404.",
+    "description": "An error page keeps the panel's shell: a viewer is refused a post's edit page, whose sidebar shows The Forge, its badges and the user's other titles as any page's does, a title that doesn't exist has neither a menu nor a badge, and a page that the panel doesn't have is the panel's own 404.",
     "persona": "viewer",
     "steps": [
         {
@@ -8,7 +8,23 @@
             "response": {
                 "status": 403,
                 "component": "Halogen/Error",
-                "props": { "error": { "status": 403, "message": "$any" }, "$etc": true }
+                "props": {
+                    "error": { "status": 403, "message": "$any" },
+                    "panel": { "tenant": { "name": "The Forge", "menu": "$any", "$etc": true }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/edit",
+                "partial": { "component": "Halogen/Error", "only": ["tenants"] }
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "tenants": [{ "name": "The Anvil", "$etc": true }], "$etc": true }
             }
         },
         {
@@ -31,7 +47,11 @@
             "response": {
                 "status": 404,
                 "component": "Halogen/Error",
-                "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
+                "props": {
+                    "error": { "status": 404, "message": "$any" },
+                    "panel": { "tenant": null, "$etc": true },
+                    "$etc": true
+                }
             }
         },
         {

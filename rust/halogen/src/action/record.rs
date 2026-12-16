@@ -249,6 +249,7 @@ impl<R: ModelResource> RecordAction<R> {
             };
             let mut access = ModalAccess {
                 form: runner.modal_access(user).await?,
+                content: self.record_modal.content_access(user).await?,
                 footers: Vec::new(),
             };
             for footer in runner.footers() {
@@ -262,6 +263,9 @@ impl<R: ModelResource> RecordAction<R> {
         let mut schema = self.localized_schema();
         if let Kind::Run(runner, _) = &self.kind {
             schema.schema = runner.modal_with(&access.form);
+            if let Some(content) = &access.content {
+                schema.modal_content = self.record_modal.content_schema_for(content);
+            }
             let footers = runner.footers().into_iter().zip(&access.footers);
             for (footer, (action, access)) in schema.extra_footer_actions.iter_mut().zip(footers) {
                 *footer = action.schema_with(access);

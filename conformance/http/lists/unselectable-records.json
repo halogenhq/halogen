@@ -1,0 +1,15 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A record that allows none of its list's bulk actions can't be selected, so the list leaves it out of its bulk actions: a viewer, who may list the tags but delete none, finds the Rust tag with none.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "search": "rust" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": 1, "name": "Rust", "$etc": true }], "$etc": true }, "bulkActions": {}, "$etc": true }
+            }
+        }
+    ]
+}

@@ -186,17 +186,7 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 	if err != nil {
 		return development.PageSchema{}, err
 	}
-	changes := schemaChanges{Crumb: pg.clusterCrumb(req)}
-	if page == "view" {
-		infolist, err := resource.infolistFor(req)
-		if err != nil {
-			return development.PageSchema{}, err
-		}
-		if infolist != nil {
-			changes = schemaChanges{Infolist: infolist}
-		}
-	}
-	if shown.Schema, err = answer.changed(changes); err != nil {
+	if shown.Schema, err = answer.changed(schemaChanges{Crumb: pg.clusterCrumb(req)}); err != nil {
 		return development.PageSchema{}, err
 	}
 	p.broadcasting.liveTable(&shown.Schema.Table)
@@ -302,32 +292,6 @@ func forEveryone(adjustments []bind.Adjustment) []bind.Adjustment {
 	}
 
 	return adjustments
-}
-
-// The View page's infolist for the user on ctx, before its record hides any of it.
-func (r *resource) infolistFor(ctx context.Context) (*schema.Infolist, error) {
-	infolist := r.entries.infolist
-	if infolist == nil {
-		return nil, nil
-	}
-	adjusted, err := bind.Adjust(ctx, infolist.Adjustments, schema.Form{Columns: infolist.Schema.Columns, Components: infolist.Schema.Components})
-	if err != nil {
-		return nil, err
-	}
-	hidden := map[string]bool{}
-	for _, entry := range infolist.Entries {
-		if entry.VisibleFor == nil {
-			continue
-		}
-		visible, err := entry.VisibleFor.Allows(ctx)
-		if err != nil {
-			return nil, err
-		}
-		hidden[entry.Name] = !visible
-	}
-	components, err := bind.ShownComponents(adjusted.Components, hidden, nil)
-
-	return &schema.Infolist{Columns: infolist.Schema.Columns, Components: components}, err
 }
 
 func (r *resource) componentAbilities() []development.ComponentAbility {

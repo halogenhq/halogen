@@ -14,6 +14,7 @@ use super::relationships::Relationships;
 use super::result::ActionResult;
 use super::{Action, Footer};
 use crate::PanelUser;
+use crate::entries::InfolistAccess;
 use crate::form::input::stop_precognition_after_step;
 use crate::form::state::live_fields_problem;
 use crate::form::{
@@ -201,11 +202,13 @@ pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
     }
 }
 
-/// What one user may do in the modal of an action: with its fields, and in the modals of its footer
-/// actions, in their order.
+/// What one user may see and do in the modal of an action: its fields, the entries of a record action's
+/// content, and the modals of its footer actions, in their order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub(super) struct ModalAccess {
     pub(super) form: FieldAccess,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) content: Option<InfolistAccess>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) footers: Vec<Self>,
 }
