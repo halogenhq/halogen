@@ -37,6 +37,8 @@ pub mod contract;
 #[cfg(test)]
 mod corpus;
 mod custom;
+#[cfg(test)]
+mod defaults;
 mod discussion;
 mod expr;
 mod filter;
