@@ -16,8 +16,10 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -152,13 +154,12 @@ func (c *connecting) tokens(scope string) issued {
 // assertAccepted fails the test unless the MCP server lets a call with bearer in, or refuses it.
 func assertAccepted(t testing.TB, app *laraveltest.Client, bearer string, want bool) {
 	t.Helper()
-	answer := app.NewBrowser().WithToken(bearer).PostJSON("/admin/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-	if accepted := answer.Status != http.StatusUnauthorized; accepted != want {
-		t.Errorf("the MCP server answers the call with %d, want it accepted: %t", answer.Status, want)
+	answer := halogentest.NewMCP(t, app, "admin", "/admin/mcp", nil).Token(bearer).Call("tools/list", nil)
+	if want {
+		answer.AssertOK()
+		return
 	}
-	if !want {
-		answer.AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
-	}
+	answer.AssertUnauthorized().AssertHeaderContains("WWW-Authenticate", `error="invalid_token"`)
 }
 
 func TestAClientWithoutAWorkingCredentialGetsTheChallengeNeverTheLogin(t *testing.T) {
@@ -612,4 +613,17 @@ func TestPruneDeletesTheCodesAndTokensThatEndedMoreThanADayAgo(t *testing.T) {
 	client.AssertDatabaseCount("halogen_oauth_tokens", 1)
 	// The access token expired an hour in, and its refresh token still works.
 	claude.refresh(kept.RefreshToken).AssertOK()
+}
+
+func TestAConnectedClientsCallsCarryItsRegisteredName(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleModerator)
+	tokens := claude.tokens("read")
+	events := eventtest.New(client)
+
+	// A moderator's role reads no staff list, whichever client asks.
+	clientOf(t, client, claude.user).Token(tokens.AccessToken).Tool("list-records", map[string]any{"resource": "staff"}).AssertToolError("forbidden")
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
+		return e.Actor == fmt.Sprint(claude.user.ID) && e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "Claude"
+	})
 }
