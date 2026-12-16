@@ -78,6 +78,9 @@ const (
 	LevelMasterclass Level = "masterclass"
 )
 
+// Levels are the levels from the most open to the most demanding.
+var Levels = []Level{LevelOpen, LevelBeginner, LevelIntermediate, LevelAdvanced, LevelMasterclass}
+
 // Label is how the meetup's page names the level.
 func (l Level) Label() string {
 	switch l {
