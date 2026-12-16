@@ -51,7 +51,7 @@
     {
       "page": "resources/definition",
       "phase": "P70",
-      "reason": "a resource's replaced save and delete (Rust's save_record and delete_record) and its hooks' extra form input need T70.45"
+      "reason": "its hooks list a resource's HTTP API access (T70.51) and its lenses, which wait on Rust's (T70.27)"
     },
     {
       "page": "resources/exports",
@@ -67,11 +67,6 @@
       "page": "resources/lenses",
       "phase": "P70",
       "reason": "the resource has no lens declaration or lens query (T70.27)"
-    },
-    {
-      "page": "resources/relation-managers",
-      "phase": "P70",
-      "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, and picking from the related table, which waits on P9 and T70.41 ports"
     },
     {
       "page": "tables/column-basics",

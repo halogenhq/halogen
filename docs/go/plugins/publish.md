@@ -185,7 +185,7 @@ The output includes the utilities your files use and reads the panel's token val
 
 ## Ship the bundle in the module [#ship-the-bundle-in-the-crate]
 
-Commit the built files in the plugin repository. The Go module proxy serves what the release's tag holds under `go/`, and an application builds nothing. Check the list for source, `dist/`, `resources/` and, for a plugin with tables, `migrations/`.
+Commit the built files in the plugin repository. The Go module proxy serves the files that git tracks under `go/` at the release's tag, and an application builds nothing, so a file that isn't committed, or that `.gitignore` leaves out, never reaches it. Check the list for source, `dist/`, `resources/` and, for a plugin with tables, `migrations/`.
 
 ```shell
 git ls-files go
@@ -237,13 +237,13 @@ The generated workflows run on pull requests, pushes to `main` and a weekly sche
 |---|---|
 | `lint` | Formatting, `go vet`, golangci-lint and the Go vulnerability database with `govulncheck` |
 | `test` | Feature and conformance tests across the database matrix |
-| `bundle` | Rebuilt renderer output or element tests |
+| `bundle` | Renderer output rebuilt and compared with what git tracks of `go/dist`, which is what the module's zip holds, or element tests |
 | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor` | Workflow permissions and injection risks |
 
 The matrix runs SQLite in memory and a service container for PostgreSQL 19. With migrations it adds MySQL 9.7 and MariaDB 12.3, and each job selects its own image and `DATABASE_URL`.
 
-For compiled CSS, add the stylesheet build to `bundle`. Run `git diff --exit-code -- ../go/dist` after the build so stale output fails CI. The workflows pin actions by commit and Dependabot proposes updates.
+For compiled CSS, add the stylesheet build to `bundle` before its check, which then fails on a stylesheet that isn't committed as the build writes it. The workflows pin actions by commit and Dependabot proposes updates.
 
 `compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes the Halogen version that `go.mod` requires, then each tagged release after it that is compatible and not retracted. Before Halogen's first tag, the required version is the only one. On each version the check boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home.
 

@@ -150,6 +150,16 @@ func (m *RelationManager) Link(browser *webtest.Client, name string, keys ...any
 	return browser.From(m.PageURL()).PostJSON(m.url("/actions/"+url.PathEscape(name)), map[string]any{"records": keyTexts(keys)})
 }
 
+// AttachWith runs the header action attach on the records whose keys are
+// keys, as its modal does, with input as the values of its join-row fields.
+func (m *RelationManager) AttachWith(browser *webtest.Client, input map[string]any, keys ...any) *webtest.Response {
+	body := map[string]any{}
+	maps.Copy(body, input)
+	body["records"] = keyTexts(keys)
+
+	return browser.From(m.PageURL()).PostJSON(m.url("/actions/attach"), body)
+}
+
 // Linkable fetches the records that the header action named name may link,
 // whose title contains search, as its modal's select options.
 func (m *RelationManager) Linkable(browser *webtest.Client, name, search string) *webtest.Response {
