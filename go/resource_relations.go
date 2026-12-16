@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -48,7 +49,7 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if err != nil {
 		return web.Fail(err)
 	}
-	owner, err := wireRecord(mp.owner)
+	owner, err := wire.Record(mp.owner)
 	if err != nil {
 		return web.Fail(err)
 	}

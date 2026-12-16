@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -248,30 +249,27 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 	return b, nil
 }
 
-// Row returns the attributes of record, a pointer to a struct of the
-// model's type, that the list shows, from attributes, the record as the
-// browser receives it: those of columns, the related records' columns that
-// it loaded, its counts and aggregates, which a field that omits its zero
-// value leaves out of attributes for a relationship with no records, and
-// its computed columns, null for a value that doesn't encode.
-func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []string) schema.ResourceRecord {
-	row := schema.ResourceRecord{}
-	for _, column := range columns {
-		if value, ok := attributes[column]; ok {
-			row[column] = value
-		}
-	}
+// Row adds to row, the attributes of record's own columns that the list
+// shows, what the list computes of record, a pointer to a struct of the
+// model's type: the related records' columns that it loaded, its counts and
+// aggregates, which a field that omits its zero value leaves out of the
+// record's JSON for a relationship with no records, and its computed
+// columns, null for a value that doesn't encode.
+func (t *Table) Row(writer *wire.Writer, record any, row schema.ResourceRecord) error {
 	for name, column := range t.Related {
-		var related map[string]jsontext.Value
-		if value, ok := attributes[column.Relation]; ok && json.Unmarshal(value, &related) == nil && related[column.Column] != nil {
-			row[name] = related[column.Column]
-			continue
+		value, err := writer.Related(record, column.Relation, column.Column)
+		if err != nil {
+			return err
 		}
-		row[name] = jsontext.Value("null")
+		row[name] = value
 	}
 	for _, aggregate := range t.Aggregates {
 		name := aggregate.Field.Column
-		if value, ok := attributes[name]; ok {
+		value, err := writer.Attribute(record, name)
+		if err != nil {
+			return err
+		}
+		if value != nil {
 			row[name] = value
 			continue
 		}
@@ -313,7 +311,7 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 	}
 	t.RenderRow(row)
 
-	return row
+	return nil
 }
 
 // CellIcons returns the icons that the columns' functions give the cells of
@@ -376,4 +374,10 @@ func PageRecords(paginator json.Marshaler) (schema.Records, []schema.ResourceRec
 	}
 
 	return records, records.Cursor.Data, nil
+}
+
+// BlankRow stands for a record in the paginator that PageRecords reads, so
+// that the page's records are written once, from the columns that it shows.
+func BlankRow[M any](M) schema.ResourceRecord {
+	return nil
 }

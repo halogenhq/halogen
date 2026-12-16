@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -478,7 +479,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 	}
 	var stored schema.ResourceRecord
 	if record != nil {
-		if stored, err = wireRecord(record); err != nil {
+		if stored, err = wire.Record(record); err != nil {
 			return written{}, err
 		}
 	}
@@ -520,7 +521,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 		return written{}, &web.InputError{Fields: invalid}
 	}
 
-	wire := validate.Wire(fields, operation)
+	target := validate.Wire(fields, operation)
 	var rules []validation.FieldRules
 	var inputs, defaulted, listed []int
 	var validated []bind.Input
@@ -557,12 +558,12 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 			}
 			own = append(own, rules...)
 		}
-		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
+		rules = append(rules, validate.Field{Ptr: target.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
 		if sent || operation == schema.OperationCreate {
 			inputs = append(inputs, i)
 		}
 	}
-	if err := validate.Items(req, fields, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
+	if err := validate.Items(req, fields, listed, target, operation, req.ValidateInto(target.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.
@@ -583,14 +584,14 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 		return written{}, err
 	}
 	for _, i := range defaulted {
-		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
+		if err := json.Unmarshal(defaults[i], target.Elem().Field(i).Addr().Interface()); err != nil {
 			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, fields[i].Field.Column, err)
 		}
 		inputs = append(inputs, i)
 	}
 	result := written{scratch: reflect.ValueOf(new(M))}
 	for _, i := range inputs {
-		field, value := fields[i], wire.Elem().Field(i)
+		field, value := fields[i], target.Elem().Field(i)
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
 		switch {
 		case field.CurrentPassword:
@@ -1001,11 +1002,11 @@ func (r *Resource[M, U]) changes(before, after *M, written written) ([]FieldChan
 	old := schema.ResourceRecord{}
 	if before != nil {
 		var err error
-		if old, err = wireRecord(before); err != nil {
+		if old, err = wire.Record(before); err != nil {
 			return nil, err
 		}
 	}
-	current, err := wireRecord(after)
+	current, err := wire.Record(after)
 	if err != nil {
 		return nil, err
 	}

@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -68,7 +69,15 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 		t.Errorf("the computed column sorts by %v", bound.SortBy["shout"])
 	}
 
-	row := bound.Row(&newsroom{Name: "Desk"}, schema.ResourceRecord{"name": []byte(`"Desk"`), "stories_exists": []byte("true")}, []string{"name"})
+	record := &newsroom{Name: "Desk", StoriesExists: new(true)}
+	writer := wire.NewWriter(reflect.TypeFor[newsroom]())
+	row, err := writer.Attributes(record, []string{"name"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bound.Row(writer, record, row); err != nil {
+		t.Fatal(err)
+	}
 	got, err := json.Marshal(row, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)

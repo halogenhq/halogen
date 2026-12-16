@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -623,11 +624,10 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	if r.titleColumn == "" {
 		return "", nil
 	}
-	stored, err := wireRecord(record)
+	value, err := wire.NewWriter(reflect.TypeFor[M]()).Attribute(record, r.titleColumn)
 	if err != nil {
 		return "", err
 	}
-	value := stored[r.titleColumn]
 	var title string
 	if json.Unmarshal(value, &title) == nil {
 		return title, nil
@@ -1175,7 +1175,7 @@ func (r *Resource[M, U]) formLock(ctx context.Context, record any) (*formLock, e
 	if err != nil {
 		return nil, err
 	}
-	stored, err := wireRecord(record)
+	stored, err := wire.Record(record)
 	if err != nil {
 		return nil, err
 	}
@@ -1299,28 +1299,35 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple, simple.Items()
+		paginator, items = simple.Map(bind.BlankRow[M]), simple.Items()
 	case r.list.Cursor:
 		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items, scroll = cursor.WithQueryString(), cursor.Items(), cursor.ScrollMetadata()
+		paginator, items, scroll = cursor.WithQueryString().Map(bind.BlankRow[M]), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
 		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple.WithQueryString(), simple.Items()
+		paginator, items = simple.WithQueryString().Map(bind.BlankRow[M]), simple.Items()
 	default:
 		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items = counted.WithQueryString(), counted.Items()
+		paginator, items = counted.WithQueryString().Map(bind.BlankRow[M]), counted.Items()
 	}
-	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
+	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
+		return recordList{}, err
+	}
+	rows := make([]any, len(items))
+	for i := range items {
+		rows[i] = &items[i]
+	}
+	records, err := rowWriter{model: reflect.TypeFor[M](), list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, rows)
 
 	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
@@ -1404,31 +1411,6 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 	}
 
 	return bind.Narrow(ctx, builder, table.list, query)
-}
-
-func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator json.Marshaler, items []M) (schema.Records, []any, error) {
-	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
-		return schema.Records{}, nil, err
-	}
-	records, data, err := bind.PageRecords(paginator)
-	if err != nil {
-		return schema.Records{}, nil, err
-	}
-	for i, record := range data {
-		if err := toWire(record); err != nil {
-			return schema.Records{}, nil, err
-		}
-		data[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
-		if err := r.addTitle(data[i], &items[i]); err != nil {
-			return schema.Records{}, nil, err
-		}
-	}
-	rows := make([]any, len(items))
-	for i := range items {
-		rows[i] = &items[i]
-	}
-
-	return records, rows, nil
 }
 
 func project(record schema.ResourceRecord, columns []string) schema.ResourceRecord {
@@ -1524,18 +1506,18 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 	return attributes, nil
 }
 
-func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) error {
+func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record any) error {
 	if r.titleFunc == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(r.titleFunc(record))
+	encoded, err := json.Marshal(r.titleFunc(record.(*M)))
 	attributes[schema.RecordTitle] = encoded
 
 	return err
 }
 
 func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
-	all, err := wireRecord(record)
+	all, err := wire.Record(record)
 	if err != nil {
 		return nil, err
 	}

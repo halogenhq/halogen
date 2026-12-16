@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -220,7 +221,7 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
-	attributes, err := wireRecord(record)
+	attributes, err := wire.Record(record)
 	if err != nil {
 		return states, err
 	}

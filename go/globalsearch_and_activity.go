@@ -20,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -382,7 +383,7 @@ func snapshotOf(res anyResource, record any) actionSnapshot {
 	s.id, s.err = res.recordKeyOf(record)
 	if s.err == nil {
 		s.fields = res.activityFields()
-		s.before, s.err = wireRecord(record)
+		s.before, s.err = wire.Record(record)
 	}
 	return s
 }
@@ -394,7 +395,7 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 	var after schema.ResourceRecord
 	if record != nil {
 		var err error
-		after, err = wireRecord(record)
+		after, err = wire.Record(record)
 		if err != nil {
 			return nil, err
 		}

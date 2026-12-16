@@ -420,36 +420,3 @@ func sameJSON(a, b jsontext.Value) bool {
 
 	return reflect.DeepEqual(left, right)
 }
-
-// RelatedValues returns, of attributes, a record's JSON with its loaded
-// relationships, the values of column of the records that relation relates
-// to it: a list for a relationship to many, and null when it relates none.
-func RelatedValues(attributes map[string]jsontext.Value, relation, column string) jsontext.Value {
-	related, ok := attributes[relation]
-	if !ok {
-		return jsontext.Value("null")
-	}
-	switch related.Kind() {
-	case '{':
-		var record map[string]jsontext.Value
-		if json.Unmarshal(related, &record) == nil && record[column] != nil {
-			return record[column]
-		}
-	case '[':
-		var records []map[string]jsontext.Value
-		if json.Unmarshal(related, &records) != nil {
-			break
-		}
-		values := make([]jsontext.Value, 0, len(records))
-		for _, record := range records {
-			if value, ok := record[column]; ok {
-				values = append(values, value)
-			}
-		}
-		if encoded, err := json.Marshal(values); err == nil {
-			return encoded
-		}
-	}
-
-	return jsontext.Value("null")
-}
