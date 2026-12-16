@@ -254,7 +254,7 @@ Each has a `COMPONENT` and typed `Props`. The props' JSON Schema is written besi
 - The boot refuses a component that no module of the panel lists. In the browser, one that fails to load says so in its place, and the panel goes on.
 - A host module takes UI SDK through `@halogenhq/react`. An import of its own would bring a second instance.
 
-`halogen-frontend` has the registry and the elements' contract, and `writing-laravel-rust-packages` the asset modules. A rich editor's plugin declares its elements and marks in `RichEditorPlugin`, and registers its extensions with `registerHalogenEditorExtensions`.
+`halogen-frontend` has the registry and the elements' contract, and `writing-laravel-rust-packages` the asset modules. A rich editor's extension declares its elements and marks in `RichEditorExtension`, and registers its TipTap extensions with `registerHalogenEditorExtensions`.
 
 ## The Forge
 

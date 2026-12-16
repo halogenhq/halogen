@@ -151,21 +151,21 @@ func TestARendererReplacesBlocksAndMergeTags(t *testing.T) {
 	}
 }
 
-func TestAPluginsElementsNodesAndMarksStayInTheContent(t *testing.T) {
-	callouts := Plugin{
+func TestAnExtensionsElementsNodesAndMarksStayInTheContent(t *testing.T) {
+	callouts := Extension{
 		Name:     "callouts",
 		Elements: map[string][]string{"aside": {"data-tone"}},
 		Nodes:    map[string][]string{"callout": {"tone"}},
 		Marks:    map[string][]string{"spoiler": {"reveal"}},
 	}
-	rules := &Rules{Plugins: []Plugin{callouts}}
+	rules := &Rules{Extensions: []Extension{callouts}}
 
 	html := SanitizeHTML(`<aside data-tone="warning" onclick="steal()">Mind the gap</aside><marquee>gone</marquee>`, rules)
 	if want := `<aside data-tone="warning">Mind the gap</aside>gone`; html != want {
 		t.Errorf("the HTML keeps %q, not %q", html, want)
 	}
 	if html := SanitizeHTML(`<aside data-tone="warning">Mind the gap</aside>`, nil); strings.Contains(html, "aside") {
-		t.Errorf("an editor without the plugin keeps %q", html)
+		t.Errorf("an editor without the extension keeps %q", html)
 	}
 
 	document := SanitizeDocument(map[string]any{"type": "doc", "content": []any{

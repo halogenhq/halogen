@@ -55,9 +55,9 @@ pub struct RichEditor {
     /// The colors that the text color tool offers, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub text_colors: Vec<TextColor>,
-    /// The names of the plugins whose TipTap extensions the editor loads from the registry.
+    /// The names that the editor's TipTap extensions are registered under, which it loads from the registry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub plugins: Vec<String>,
+    pub extensions: Vec<String>,
     /// The custom blocks that the user inserts, in the order the custom blocks tool lists them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_blocks: Vec<RichEditorBlock>,
@@ -385,7 +385,7 @@ mod tests {
             "resizableImages",
             "linkProtocols",
             "textColors",
-            "plugins",
+            "extensions",
             "customBlocks",
             "mentions",
             "mergeTags",
@@ -420,7 +420,7 @@ mod tests {
                 color: "#0369a1".into(),
                 dark_color: "#7dd3fc".into(),
             }],
-            plugins: vec!["callout".into()],
+            extensions: vec!["callout".into()],
             ..RichEditor::default()
         }));
         assert_eq!(

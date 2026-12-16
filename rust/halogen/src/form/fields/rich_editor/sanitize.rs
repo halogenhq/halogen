@@ -510,8 +510,8 @@ fn sanitize_node(node: &Value, depth: usize, rules: &Rules) -> Option<Value> {
         }
         kind if BLOCKS.contains(&kind) => {}
         kind => {
-            let allowed = Rules::plugin_attributes(&rules.nodes, kind)?;
-            attrs = plugin_attrs(node.get("attrs"), allowed);
+            let allowed = Rules::extension_attributes(&rules.nodes, kind)?;
+            attrs = extension_attrs(node.get("attrs"), allowed);
         }
     }
     let mut node_clean = Map::from_iter([("type".to_owned(), Value::String(kind.to_owned()))]);
@@ -558,8 +558,8 @@ fn sanitize_mark(mark: &Value, rules: &Rules) -> Option<Value> {
                 .then(|| json!({ "type": "textColor", "attrs": { "data-color": color } }))
         }
         kind => {
-            let allowed = Rules::plugin_attributes(&rules.marks, kind)?;
-            let attrs = plugin_attrs(attrs, allowed);
+            let allowed = Rules::extension_attributes(&rules.marks, kind)?;
+            let attrs = extension_attrs(attrs, allowed);
             Some(if attrs.is_empty() {
                 json!({ "type": kind })
             } else {
@@ -569,7 +569,7 @@ fn sanitize_mark(mark: &Value, rules: &Rules) -> Option<Value> {
     }
 }
 
-fn plugin_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
+fn extension_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
     allowed
         .iter()
         .filter_map(|name| {

@@ -128,25 +128,25 @@ pub(crate) enum ContentFormat {
     Markdown,
 }
 
-/// A plugin of rich editors: TipTap extensions, which the renderer loads from the registry under the
-/// plugin's `NAME`, and the HTML elements and JSON nodes and marks that they write, with the
-/// attributes of each, which the sanitizer of an editor with the plugin keeps. A host's asset module
-/// registers the extensions with `registerHalogenEditorExtensions(NAME, load)` of
+/// An extension of rich editors: TipTap extensions, which the renderer loads from the registry under
+/// `NAME`, and the HTML elements and JSON nodes and marks that they write, with the attributes of
+/// each, which the sanitizer of an editor with the extension keeps. A host's asset module registers
+/// the TipTap extensions with `registerHalogenEditorExtensions(NAME, load)` of
 /// `@halogenhq/core/registry`, whose module imports `@tiptap/core` as the panel's import map shares it.
 ///
 /// ```ignore
 /// struct Callouts;
 ///
-/// impl RichEditorPlugin for Callouts {
+/// impl RichEditorExtension for Callouts {
 ///     const NAME: &'static str = "callouts";
 ///     const ELEMENTS: &'static [(&'static str, &'static [&'static str])] = &[("aside", &["data-tone"])];
 ///     const NODES: &'static [(&'static str, &'static [&'static str])] = &[("callout", &["tone"])];
 /// }
 ///
-/// RichEditor::new(Post::content).plugin::<Callouts>()
+/// RichEditor::new(Post::content).extension::<Callouts>()
 /// ```
-pub trait RichEditorPlugin: 'static {
-    /// The name that the plugin's extensions are registered under.
+pub trait RichEditorExtension: 'static {
+    /// The name that the TipTap extensions are registered under.
     const NAME: &'static str;
     /// The HTML elements that the extensions write, each with the attributes it keeps. A URL
     /// attribute, such as `href`, keeps only the URLs that the editor's links take.
@@ -202,10 +202,10 @@ impl Rules {
         }
     }
 
-    pub(crate) fn add_plugin<P: RichEditorPlugin>(&mut self) {
-        self.elements.push(P::ELEMENTS);
-        self.nodes.push(P::NODES);
-        self.marks.push(P::MARKS);
+    pub(crate) fn add_extension<E: RichEditorExtension>(&mut self) {
+        self.elements.push(E::ELEMENTS);
+        self.nodes.push(E::NODES);
+        self.marks.push(E::MARKS);
     }
 
     #[track_caller]
@@ -241,7 +241,7 @@ impl Rules {
         }
     }
 
-    fn plugin_attributes(allowed: &[Allowed], name: &str) -> Option<&'static [&'static str]> {
+    fn extension_attributes(allowed: &[Allowed], name: &str) -> Option<&'static [&'static str]> {
         allowed
             .iter()
             .flat_map(|allowed| allowed.iter())
@@ -555,8 +555,8 @@ fn css_color(color: &'static str) -> &'static str {
 ///
 /// The toolbar stays at the top of the view while the editor is in it, and the tools that don't fit
 /// its width move into an overflow menu at its end. The text color tool offers
-/// [`TextColor::defaults`] unless [`text_colors`](Self::text_colors) sets others, and a plugin adds
-/// TipTap extensions with the elements that the sanitizer then keeps (see [`RichEditorPlugin`]).
+/// [`TextColor::defaults`] unless [`text_colors`](Self::text_colors) sets others, and an extension adds
+/// TipTap extensions with the elements that the sanitizer then keeps (see [`RichEditorExtension`]).
 ///
 /// A [custom block](Self::custom_block) is a typed block with a form, which the content stores with
 /// its config, and which the server previews in the editor and renders with
@@ -584,7 +584,7 @@ struct RichEditorSpec {
     min_height: Option<Cow<'static, str>>,
     max_height: Option<Cow<'static, str>>,
     resizable_images: bool,
-    plugins: Vec<&'static str>,
+    extensions: Vec<&'static str>,
     merge_tags: Vec<(String, String)>,
     rules: Arc<RwLock<Rules>>,
 }
@@ -658,7 +658,7 @@ impl<M, V> RichEditor<M, V> {
                 min_height: None,
                 max_height: None,
                 resizable_images: false,
-                plugins: Vec::new(),
+                extensions: Vec::new(),
                 merge_tags: Vec::new(),
                 rules,
             },
@@ -763,11 +763,11 @@ impl<M, V> RichEditor<M, V> {
         self
     }
 
-    /// Adds the plugin `P`'s TipTap extensions, whose elements, nodes and marks the content keeps.
-    pub fn plugin<P: RichEditorPlugin>(mut self) -> Self {
-        if !self.spec.plugins.contains(&P::NAME) {
-            self.spec.plugins.push(P::NAME);
-            self.spec.rules_mut().add_plugin::<P>();
+    /// Adds the TipTap extensions of `E`, whose elements, nodes and marks the content keeps.
+    pub fn extension<E: RichEditorExtension>(mut self) -> Self {
+        if !self.spec.extensions.contains(&E::NAME) {
+            self.spec.extensions.push(E::NAME);
+            self.spec.rules_mut().add_extension::<E>();
         }
         self
     }
@@ -930,7 +930,7 @@ impl RichEditorSpec {
                 .schemes
                 .clone(),
             text_colors: self.colors().iter().map(TextColor::to_schema).collect(),
-            plugins: self.plugins.iter().map(|name| (*name).to_owned()).collect(),
+            extensions: self.extensions.iter().map(|name| (*name).to_owned()).collect(),
             custom_blocks: self
                 .rules
                 .read()

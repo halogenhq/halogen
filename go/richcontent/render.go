@@ -23,12 +23,12 @@ import (
 // MergeTagsFunc, or else {{ name }}; and a mention shows as the editor shows
 // it, @ and its label.
 type Renderer struct {
-	rules    *Rules
-	colors   []*TextColor
-	blocks   []Block
-	plugins  []Plugin
-	schemes  []string
-	mergeTag func(name string) (string, bool)
+	rules      *Rules
+	colors     []*TextColor
+	blocks     []Block
+	extensions []Extension
+	schemes    []string
+	mergeTag   func(name string) (string, bool)
 }
 
 // NewRenderer returns a renderer that keeps the default text colors, every
@@ -44,10 +44,10 @@ func (r *Renderer) CustomBlock(block Block) *Renderer {
 	return r
 }
 
-// Plugin keeps the elements, nodes and marks of plugin, as the editor that
-// wrote the content does.
-func (r *Renderer) Plugin(plugin Plugin) *Renderer {
-	r.plugins = append(r.plugins, plugin)
+// Extension keeps the elements, nodes and marks of extension, as the editor
+// that wrote the content does.
+func (r *Renderer) Extension(extension Extension) *Renderer {
+	r.extensions = append(r.extensions, extension)
 
 	return r
 }
@@ -83,7 +83,7 @@ func (r *Renderer) rulesOf() *Rules {
 		for i, color := range r.colors {
 			names[i] = color.name
 		}
-		r.rules = &Rules{Colors: names, Schemes: r.schemes, Blocks: r.blocks, Plugins: r.plugins, Mentions: true, EveryMergeTag: true}
+		r.rules = &Rules{Colors: names, Schemes: r.schemes, Blocks: r.blocks, Extensions: r.extensions, Mentions: true, EveryMergeTag: true}
 	}
 
 	return r.rules

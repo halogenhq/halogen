@@ -323,7 +323,7 @@ pub mod merge_tags {
     //#endregion forms/rich-editor/13
 }
 
-pub mod plugin {
+pub mod extension {
     //#region forms/rich-editor/14
     use halogen::form::*;
 
@@ -332,7 +332,7 @@ pub mod plugin {
     /// Boxed notes in a description, such as "Ships in two weeks".
     pub struct Callouts;
 
-    impl RichEditorPlugin for Callouts {
+    impl RichEditorExtension for Callouts {
         const NAME: &'static str = "callouts";
         const ELEMENTS: &'static [(&'static str, &'static [&'static str])] =
             &[("aside", &["data-tone"])];
@@ -340,7 +340,7 @@ pub mod plugin {
             &[("callout", &["tone"])];
     }
     fn form(form: Form<Product>) -> Form<Product> {
-        form.components((RichEditor::new(Product::description).plugin::<Callouts>(),))
+        form.components((RichEditor::new(Product::description).extension::<Callouts>(),))
     }
     //#endregion forms/rich-editor/14
 }

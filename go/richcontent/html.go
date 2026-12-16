@@ -59,8 +59,8 @@ func (r *Rules) policyOf() *bluemonday.Policy {
 			p.AllowAttrs("data-color").Matching(oneOf(r.Colors)).OnElements("span")
 		}
 		p.AllowAttrs(nodeAttributes...).OnElements("div", "span")
-		for _, plugin := range r.Plugins {
-			for element, attributes := range plugin.Elements {
+		for _, extension := range r.Extensions {
+			for element, attributes := range extension.Elements {
 				p.AllowElements(element)
 				if len(attributes) > 0 {
 					p.AllowAttrs(attributes...).OnElements(element)
