@@ -72,6 +72,8 @@ import (
 	notificationoptions "shop/docs/notifications/reference/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
+	listpageactions "shop/docs/resources/list-page/actions"
+	listpagetabs "shop/docs/resources/list-page/tabs"
 	simpleresources "shop/docs/resources/simple-resources/admin"
 	softdeletes "shop/docs/resources/soft-deletes/admin"
 	viewpage "shop/docs/resources/view-page/admin"
@@ -328,6 +330,8 @@ var pageScenes = map[string]pageScene{
 	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
 	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
 	"resources/index/2":            {func() resource { return resources.Customers() }, "customers", ""},
+	"resources/list-page/1":        {func() resource { return listpageactions.Orders() }, "orders", ""},
+	"resources/list-page/3":        {func() resource { return listpagetabs.Orders() }, "orders", ""},
 	"resources/simple-resources/1": {func() resource { return simpleresources.Categories() }, "categories", ""},
 	"resources/soft-deletes/3":     {func() resource { return softdeletes.Customers() }, "customers", ""},
 	"resources/view-page/1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
