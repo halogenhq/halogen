@@ -48,7 +48,19 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
 
     async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let url = laravel::config().section::<PartnerFeedConfig>().url.clone();
-        let articles: Vec<FeedArticle> = client::get(&url).ensure_successful().await?.json()?;
+        let feed = client::get(&url)
+            .ensure_successful()
+            .await
+            .and_then(|response| response.json::<Vec<FeedArticle>>());
+        let articles = match feed {
+            Ok(articles) => articles,
+            Err(error) => {
+                laravel::report(error);
+                return Ok(ActionResult::danger(
+                    "The partners' feed doesn't answer. Try again later.",
+                ));
+            }
+        };
         // The partner syndicates to the title whose posts the editor syncs.
         let publication = halogen::tenancy::key::<Publication>()?;
         // A filed article is locked as it's read, so that an editor's save waits for the sync's.

@@ -240,7 +240,7 @@ func events(ctx context.Context) error {
 			CountryCode: p.countryCode,
 			PostalCode:  &p.postalCode,
 			Phone:       &p.phone,
-			Website:     new("https://theforge.example/venues/" + strings.ReplaceAll(strings.ToLower(p.city), " ", "-")),
+			Website:     new("https://example.com/venues/" + strings.ReplaceAll(strings.ToLower(p.city), " ", "-")),
 			Capacity:    p.capacity,
 			Amenities:   db.NewJSON(p.amenities),
 			Details:     db.NewJSON(p.details),
@@ -316,7 +316,7 @@ func createMeetup(ctx context.Context, index int, e event, venueIDs []int64) err
 		CreatedAt:            at(ctx, min(e.days, 0)-45, 2, 0),
 	}
 	if online {
-		meetup.StreamURL = new("https://stream.theforge.example/live/admin-panels")
+		meetup.StreamURL = new("https://example.com/?live=admin-panels")
 		meetup.StreamKey = new("live_forge_2f9c41")
 	} else {
 		meetup.VenueID = &venueIDs[e.venue]

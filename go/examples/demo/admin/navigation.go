@@ -44,7 +44,7 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 			Sort(1).
 			VisibleFor(policies.CreatePost),
 		navigation.NewItem[models.User]("Analytics").
-			URL("https://analytics.theforge.example").
+			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).
 			Group(deskAdministration).
@@ -57,7 +57,7 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 func userMenuLinks() []*navigation.MenuItem[models.User] {
 	return []*navigation.MenuItem[models.User]{
 		navigation.NewMenuItem[models.User]("Style guide").
-			URL("https://theforge.example/style-guide").
+			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
 			VisibleFor(policies.ViewStyleGuide),
