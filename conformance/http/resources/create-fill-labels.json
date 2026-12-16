@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A create page that its URL fills starts its relationship select on that record and sends its label, so a moderator's new comment shows the post's title rather than its key. Anyone can write the URL, so The Anvil's post, which The Forge's select never offers, gets no label.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/create", "query": { "fill[post_id]": "8" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": { "$contains": [{ "name": "post_id", "default": 8, "$etc": true }] },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "optionLabels": { "post_id": "Accessible forms in practice" },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments/create", "query": { "fill[post_id]": "61" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": { "optionLabels": {}, "$etc": true }
+            }
+        }
+    ]
+}
