@@ -75,8 +75,13 @@ mod tell_impersonation_from_login {
     use laravel::testing::prelude::*;
     use users_and_access::impersonation::enable_action_feature::{TeamResource, panel};
 
+    // Laravel discovers the listeners of `app` alone, and this one lives in the test crate.
     fn with_team() -> Application {
-        app::testing::create_with(panel())
+        app::testing::configure(app::configure_with(panel()))
+            .with_events(|events, _| {
+                events.discover(env!("CARGO_CRATE_NAME"));
+            })
+            .create()
     }
 
     #[laravel::test(app = with_team)]
