@@ -27,7 +27,7 @@ Enable the `reverb` feature alongside your application's database driver. This a
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-laravel-rust = { version = "0.3", features = ["database-postgres", "reverb"] }
+laravel-rust = { version = "0.4", features = ["database-postgres", "reverb"] }
 ```
 
 Set the broadcast connection and give the application and local Reverb server matching credentials.
@@ -71,7 +71,7 @@ The browser requests authorization at `POST {panel}/broadcasting/auth` through t
 
 Record channels use primary keys even when the URL uses an order number. A dot or unsupported character in the key prevents a record channel.
 
-Strip the panel path's outer slashes and replace inner slashes with semicolons. Domain-bound panels include their domain too. See [Broadcast wire data](../../shared/broadcasts.md) for exact names and payloads.
+Strip the panel path's outer slashes and replace inner slashes with semicolons. Domain-bound panels include their domain too. [Channels, events and broadcast payloads](../../shared/broadcasts.md) gives the exact names and payloads.
 
 ## Broadcast under tenants
 
@@ -91,7 +91,7 @@ If a list never offers **Refresh**, check the queue worker, public key and Rever
 
 ## See also
 
-- How-to: [Keep data live](live-data.md)
-- How-to: [Show other editors](presence.md)
+- How-to: [Keep lists, records and widgets live](live-data.md)
+- How-to: [Show who else is editing](presence.md)
 - Explanation: [The life of a write](../concepts/writes.md)
-- Testing: [Test events and notifications](../testing/events-and-notifications.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

@@ -13,7 +13,7 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 - `auth.Session[models.User]{}` is appended to `m.Web` in `bootstrap/app.go`. Register one session middleware for one `User` type, and represent roles (like admin) on `User` and check them in policies rather than adding extra guards.
 - Retrieve the signed-in user with `models.CurrentUser(r)` (which returns `nil` for guests). Protect route groups with auth middleware—don't hand-roll session checks inside handlers.
 - Name core auth routes (such as `.Name("login")`) so guest redirects, password resets, and email verification links resolve to the right URLs.
-- Apply rate limiting to login, password reset, and verification endpoints.
+- When `authentication.md` includes `auth.AttemptThrottled`, use `auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerMinute(5))`. Return `web.Fail(err)` on failure. Laravel counts attempts by login and IP and clears the count on success. Otherwise follow the installed rate limiting guide. Limit reset and verification requests separately.
 
 ## Authorization & Policies
 

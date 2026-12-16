@@ -20,6 +20,8 @@ Consult `<docs>/validation.md` and `<docs>/requests.md` (locate via `.agents/ski
 - Use `failed, err := validation.Validate(ctx, &input)` when validating a struct outside an HTTP request (such as in an action, job, or command). Validation failures come back in `failed` (`validation.Errors`); `err` only reports a rule that could not run.
 - Keep one-off custom rules inline with `rule.Func(...)` or in the handler package; place reusable rules in `rules/`.
 
+Protect this route with authentication middleware before reading `models.CurrentUser(r).ID`.
+
 ```go
 package posts
 
@@ -55,6 +57,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("posts.show", "post", post.ID)
+	return web.RedirectRoute("posts.show", &post)
 }
 ```

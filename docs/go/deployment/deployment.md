@@ -1,6 +1,6 @@
 ---
 title: Deploy a panel
-description: Build the binary, configure production access, hold traffic at the load balancer and admit it after release checks.
+description: Build the binary, configure production access, hold traffic at the load balancer, admit it after release checks and run on Laravel Cloud.
 type: how-to
 related:
   - deployment/index
@@ -22,13 +22,13 @@ GOOS=linux GOARCH=amd64 go build -o shop .
 
 ## Put the files beside it
 
-Ship the application's `public` and `storage` directories with the binary. Start the binary from the directory that holds them, or set `APP_BASE_PATH`. The embedded panel assets need no publishing command.
+Ship the application's `public` and `storage` directories with the binary. Start the binary from the directory that holds them, or set `APP_BASE_PATH`. The embedded assets need no publishing command.
 
-The panel compares the renderer's schema version with the server's and doesn't boot when they differ. Every server and worker reads uploads and generated files from the [storage](files.md) they share.
+The panel compares the renderer's schema version with the server's, and doesn't boot when they differ. Every server and worker reads uploads and generated files from the [storage](files.md) that they share.
 
 ## Set the production environment
 
-The framework reads production values from `.env` or the host's environment. The access rule that `halogen:install` writes admits users only in the `local` and `testing` environments, so replace it with [your own rule](../users-and-access/panel-access.md) of who belongs in the panel.
+The framework reads production values from `.env` or from the host's environment. The access rule that `halogen:install` writes admits users only in the `local` and `testing` environments, so replace it with [your own rule](../users-and-access/panel-access.md) of who belongs in the panel.
 
 Keep one `APP_KEY` across releases and instances, use a shared cache and a queue that workers read, and set the public HTTPS URL before the queue sends links. Keep debug output off: in debug mode, a server error's page shows the error's message.
 
@@ -51,7 +51,7 @@ SESSION_DRIVER=database
 | `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. |
 | `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
-| `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session lock. The default, `memory`, keeps each of them inside one process. |
+| `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session locks. The default, `memory`, keeps each of them inside one process. |
 | `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and takes no lock. The doctor flags it outside development. |
 | `SESSION_LIFETIME` | The minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
 | `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
@@ -121,7 +121,7 @@ Run the release from the application's directory, or set `APP_BASE_PATH`. Hold t
 
 For a panel that renders on the server, run `./shop halogen:ssr` next and restart its Node process.
 
-Once the doctor passes, start the release binary and admit traffic.
+Once the doctor passes, start the release's binary and admit traffic:
 
 ```shell
 ./shop
@@ -139,6 +139,32 @@ Keep the workers and the scheduler under process management. The queue carries m
 
 `Panel.Domain` keeps a panel to one host. Panels on different domains may share a path, `/` included. A panel's ID scopes its activity, its channels and where its generated files live. After you move a panel's host or path, its earlier export links answer `404`.
 
+## Deploy to Laravel Cloud
+
+[Laravel Cloud's Laravel Go guide](https://laravel.com/cloud/docs/deploy-guides/laravel-go) builds the frontend and a binary named `app`, runs the migrations in the deploy commands and starts `./app`. It sets `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` for each environment, and points its startup and readiness checks at `/up`. Its default build commands build the panel as well, since the renderer's package embeds the bundle, and each build must finish within 15 minutes.
+
+Unless the application lists proxies of its own, Laravel trusts the proxy that calls it on Cloud: leave the proxy networks out there, and keep the host list. A panel needs these choices beside Cloud's:
+
+| What | On Laravel Cloud |
+|---|---|
+| Cache | Attach a Valkey cache, which sets `CACHE_STORE=redis`, or set `CACHE_STORE=database`. Without either, each instance caches in its own memory, and the session locks, the throttles, the upload quotas and the prune's lock hold on one instance alone. |
+| Sessions | Set `SESSION_DRIVER` to `database`, or to `redis` beside a Valkey cache. |
+| Files | Attach a private bucket as the environment's default disk, which the panel's files disk follows, and a public bucket named `public` for the files that fields publish. An instance's own disk is reset with each deploy and isn't shared. |
+| Queue | Attach a managed queue, which sets `QUEUE_CONNECTION=cloud`, or add a queue worker, which runs `./app queue:work database`. |
+| Scheduler | Turn on the **Scheduler** toggle of the App cluster or of a worker cluster, so that each panel's hourly prune runs. |
+| Broadcasting | Attach a Reverb cluster, which sets `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables. |
+
+Cloud runs the deploy commands before the release goes live, while the previous release still serves, so Cloud holds the traffic that a load balancer holds elsewhere. Put the strict inspection after the migrations:
+
+```shell
+./app migrate --force
+./app halogen:doctor --strict
+```
+
+To keep a release from taking traffic until its database and storage pass the doctor's checks, point the readiness check of the environment's health checks at the panel's readiness route, such as `/admin/ready`. Cloud runs the check every 30 seconds by default, and stops sending traffic to an instance that fails it. A release whose new instances never pass leaves the previous release serving.
+
+For pages rendered on the server, turn on **Use Inertia SSR** in the App cluster. Cloud then runs the SSR server beside the binary and sets `INERTIA_SSR=true`. In the build commands, build your own pages with `npm run build:ssr` in place of `npm run build`, and add `./app halogen:ssr` after the binary's build. Have your own entry hand the panel's pages to `halogen.js`, as [Share the process with your own pages](server-rendering.md#share-the-process-with-your-own-pages) shows. Cloud keeps what the build commands write, and drops what the deploy commands write.
+
 ## Troubleshooting
 
 | Symptom | Check first |
@@ -150,6 +176,7 @@ Keep the workers and the scheduler under process management. The queue carries m
 | Toasts say that a request waited too long | A write of the same session that runs past the lock's wait, or a slow cache store |
 | A toast disappears when two tabs save at once | The `cookie` session driver, or the `memory` cache store across several servers |
 | Users are logged out while a page is open | `SESSION_LIFETIME`, which [polls and typing in a form don't extend](#run-one-write-of-a-session-at-a-time) |
+| Uploads vanish after a deploy on Laravel Cloud | A bucket as the environment's default disk |
 
 ## See also
 

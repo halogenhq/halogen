@@ -30,7 +30,7 @@ The default set is `xlsx`, `generators` and `passkeys`. `search` goes in the dep
 [dependencies]
 halogen = { version = "0.4", features = ["search"] }
 halogen-react = "0.4"
-laravel-rust = { version = "0.3", features = ["database-postgres"] }
+laravel-rust = { version = "0.4", features = ["database-postgres"] }
 
 [dev-dependencies]
 halogen = { version = "0.4", features = ["contract-checks", "testing"] }
