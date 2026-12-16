@@ -1,5 +1,6 @@
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::{Json, col};
@@ -14,6 +15,9 @@ use serde_json::Value;
 
 use crate::resource::BoxFuture;
 use crate::tenancy::ownership::owner_of;
+
+// The types that a builder's setters check, which its value doesn't hold.
+pub(crate) type Marker<T> = PhantomData<fn() -> T>;
 
 /// A typed column of the model `M`, such as `Post::title`.
 #[diagnostic::on_unimplemented(

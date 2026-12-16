@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use super::select::labelled;
 use crate::form::{Field, FormValue, List, field};
-use crate::model_column::{Boolean, ModelColumn};
+use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
 /// A choice among options shown as buttons, each with its own color and icon, bound to a column of
@@ -27,7 +27,7 @@ use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, Se
 /// ```
 pub struct ToggleButtons<M, V, Tip = Untipped> {
     spec: ToggleButtonsSpec,
-    model: PhantomData<fn() -> (M, V, Tip)>,
+    model: Marker<(M, V, Tip)>,
 }
 
 struct ToggleButtonsSpec {

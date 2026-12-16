@@ -194,8 +194,7 @@ impl<M> std::fmt::Debug for Infolist<M> {
     }
 }
 
-/// What one user may see of an infolist, on one record or on every record, as
-/// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries and layouts that their
+/// What one user may see of an infolist, on one record or on every record: the entries and layouts that their
 /// `visible_for` and `visible_with` hide, with the entries of those layouts, and on a record, the
 /// entries' suffix actions and the sections' header actions with their states.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

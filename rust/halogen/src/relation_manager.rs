@@ -913,7 +913,7 @@ pub async fn validate_join_row<U: Send + Sync + 'static>(
 }
 
 /// What keeps `form`, `manager`'s `join_row_form`, from filling the rows of the join row `row` that
-/// the attach writes through `columns`, those that the form's body names: what [`Form::check`] and
+/// the attach writes through `columns`, those that the form's body names: what a form's check and
 /// an action's modal refuse, a field of another column, a `unique` field, which the join table's
 /// index decides, a relationship select, whose records no resource of the join row scopes, and a
 /// select that loads its options or a file field, which the attach modal doesn't serve.

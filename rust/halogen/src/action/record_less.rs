@@ -211,8 +211,8 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
-    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
-    /// (see [`Input::json_schema`]). `None` for an action that doesn't run at its resource's or its
+    /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the
+    /// action's input's own without a modal (see [`Input::json_schema`]). `None` for an action that doesn't run at its resource's or its
     /// page's endpoint: the list's `export` and `import`, and a URL action.
     ///
     /// # Errors

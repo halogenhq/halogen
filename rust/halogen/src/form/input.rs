@@ -630,7 +630,7 @@ impl FormInput {
     /// The fields' expressions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
     /// its value in `record`, the JSON of the record being edited. A field that the page shows
-    /// disabled or read-only, that `user` may not see or change (see [`Form::access`]), or that a
+    /// disabled or read-only, that `user` may not see or change, or that an
     /// expression hides or disables, submits nothing: it is neither validated nor written, whatever
     /// the input holds, and the other fields' expressions read it as `null`. `required_when`
     /// requires a value. A blank

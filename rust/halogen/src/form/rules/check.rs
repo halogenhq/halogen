@@ -78,7 +78,7 @@ impl FormSpec {
     }
 }
 
-/// A form that [`Form::check`] rejects.
+/// Why a resource can't use its form, which the panel reports as it boots.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SchemaError {

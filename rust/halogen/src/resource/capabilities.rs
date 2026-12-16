@@ -336,8 +336,8 @@ pub trait ResourceSchema<U>: Send + Sync {
     }
 
     /// What `user` may do with the fields of the form: without those that `visible_for` hides from
-    /// them, and with those that `editable_for` keeps them from changing read-only (see
-    /// [`Form::access`](crate::form::Form::access)). A request asks the policies once.
+    /// them, and with those that `editable_for` keeps them from changing read-only. A request asks the
+    /// policies once.
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
 
     /// What `user` may do with the fields of the create page's form, as
@@ -488,7 +488,7 @@ pub trait ResourceReads<U>: Send + Sync {
 
     /// The summaries of the table's columns over every record that the query's search, filters and tab match,
     /// for `user` or a guest, in one query: `None` when no column that they see summarizes its values, with
-    /// `withheld` left out as [`Table::withholding`](crate::table::Table::withholding) leaves them.
+    /// the columns of `withheld`, and their searches, left out.
     fn summaries<'a>(
         &'a self,
         user: Option<&'a U>,

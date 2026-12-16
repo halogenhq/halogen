@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::form::{FileVisibility, List};
 use crate::i18n::Label;
-use crate::model_column::{FilePath, ModelColumn};
+use crate::model_column::{FilePath, Marker, ModelColumn};
 use crate::resource::Abilities;
 use crate::schema;
 use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column, option_text};
@@ -27,7 +27,7 @@ use crate::table::{Column, ColumnSpec, TableColumn, TableSpec, column, option_te
 /// ```
 pub struct ImageColumn<M, V, A = Undescribed> {
     spec: ImageColumnSpec,
-    model: PhantomData<fn() -> (M, V, A)>,
+    model: Marker<(M, V, A)>,
 }
 
 struct ImageColumnSpec {

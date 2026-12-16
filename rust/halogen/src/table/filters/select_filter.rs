@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
 use crate::i18n::Label;
-use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
+use crate::model_column::{HasQuery, HasRelation, Marker, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
 use crate::schema;
@@ -29,7 +29,7 @@ pub const EMPTY_OPTION: &str = "__empty";
 /// ```
 pub struct SelectFilter<M, V = (), R = ()> {
     spec: SelectFilterSpec,
-    model: PhantomData<fn() -> (M, V, R)>,
+    model: Marker<(M, V, R)>,
 }
 
 struct SelectFilterSpec {

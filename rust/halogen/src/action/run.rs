@@ -340,7 +340,7 @@ pub(super) async fn validate_with_files<I: Input, U: Send + Sync + 'static>(
 
 #[track_caller]
 pub(super) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str) {
-    if form.is_some_and(|form| has_uploads(form)) {
+    if form.is_some_and(has_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }
 }

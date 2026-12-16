@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 use crate::form::rules::text_rules;
 use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
+use crate::model_column::{Marker, ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
 
 /// A single-line input, bound to a text, password hash, number, `Decimal` or IP address column (see
@@ -31,7 +31,7 @@ use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInp
 /// [`revealable`](TextInput::revealable) needs.
 pub struct TextInput<M, V, S = Unmasked> {
     spec: TextInputSpec,
-    model: PhantomData<fn() -> (M, V, S)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct TextInputSpec {

@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::{EntryBase, EntrySpec, entry, entry_component};
 use crate::form::{FileStorage, FileVisibility, List};
 use crate::i18n::Label;
-use crate::model_column::{FilePath, ModelColumn};
+use crate::model_column::{FilePath, Marker, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema;
 use crate::table::{Described, Undescribed};
@@ -26,7 +26,7 @@ use crate::table::{Described, Undescribed};
 /// ```
 pub struct ImageEntry<M, V, A = Undescribed> {
     spec: ImageEntrySpec,
-    model: PhantomData<fn() -> (M, V, A)>,
+    model: Marker<(M, V, A)>,
 }
 
 struct ImageEntrySpec {

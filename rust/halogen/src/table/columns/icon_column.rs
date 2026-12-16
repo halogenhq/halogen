@@ -4,7 +4,7 @@ use laravel::db::Json;
 use serde::Serialize;
 
 use super::CellStates;
-use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
+use crate::model_column::{Boolean, HasRelation, Marker, ModelColumn, RelationSource, RelationValue};
 use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 use crate::table::{Aggregated, Column, ColumnSpec, Joined, Stored, TableColumn, column};
@@ -29,7 +29,7 @@ use crate::table::{Aggregated, Column, ColumnSpec, Joined, Stored, TableColumn, 
 /// ```
 pub struct IconColumn<M, V, S = Stored> {
     spec: IconColumnSpec,
-    model: PhantomData<fn() -> (M, V, S)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct IconColumnSpec {

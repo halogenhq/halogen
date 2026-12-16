@@ -287,7 +287,7 @@ pub(crate) struct Relation {
 }
 
 /// What `#[halogen::resource]` writes the items of a has-many repeater with (see
-/// [`Repeater::has_many`]), which [`Form::has_many`] finds by the field's path.
+/// [`Repeater::has_many`]), which the form finds by the field's path.
 #[derive(Debug, Clone)]
 pub struct HasMany {
     pub(super) relation: Relation,

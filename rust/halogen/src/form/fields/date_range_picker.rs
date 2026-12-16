@@ -9,7 +9,7 @@ use crate::form::{
     Expression, Field, FieldAccess, FormComponent, FormComponentSpec, FormValue, Operation, RuleKind, hide_within,
 };
 use crate::i18n::Label;
-use crate::model_column::{DateTime, ModelColumn};
+use crate::model_column::{DateTime, Marker, ModelColumn};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 macro_rules! both {
@@ -38,7 +38,7 @@ macro_rules! both {
 /// ```
 pub struct DateRangePicker<M, S, E> {
     spec: DateRangePickerSpec,
-    model: PhantomData<fn() -> (M, S, E)>,
+    model: Marker<(M, S, E)>,
 }
 
 struct DateRangePickerSpec {

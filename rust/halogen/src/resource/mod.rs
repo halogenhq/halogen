@@ -706,8 +706,7 @@ pub struct IndexRecords {
     /// What each record action is on each record of the page, by route key and then by action
     /// name. A record that hides an action has no state for it.
     pub record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
-    /// The drawings of the icons that the records' cells and record actions name, as
-    /// [`Table::record_icon_nodes`](crate::table::Table::record_icon_nodes) reads them.
+    /// The drawings of the icons that the records' cells and record actions name.
     pub record_icon_nodes: schema::IconNodes,
     /// The names of the bulk actions that each record of the page allows, by route key. Only a
     /// record that allows one can be selected.
@@ -835,7 +834,7 @@ pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
 
 /// The attributes that the edit and View pages receive of the record: its route key, its title, and
 /// the form's fields other than passwords, whose inputs start blank. The form's entries add their own
-/// values to it (see [`Form::entry_states`](crate::form::Form::entry_states)). The View page of a
+/// values to it. The View page of a
 /// resource with an infolist receives only its route key, its title and the infolist's entries.
 pub fn edit_attributes(schema: &schema::Resource) -> Vec<String> {
     let mut fields = Vec::new();

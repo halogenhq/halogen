@@ -13,7 +13,7 @@ use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List};
 use crate::i18n::Label;
 use crate::model_column::{
-    DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
+    DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
 };
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
@@ -58,7 +58,7 @@ use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, Tabl
 /// loads each page's related records, or their aggregate, with one more query.
 pub struct TextColumn<M, V, S = Stored> {
     spec: TextColumnSpec,
-    model: PhantomData<fn() -> (M, V, S)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct TextColumnSpec {

@@ -2,7 +2,7 @@ use super::{Frame, LayoutChild, LayoutSpec, layout};
 use crate::form::IntoComponents;
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
-/// A [`Group`] with a legend, in a border: it lays out its components in as many of two columns as
+/// A [`Group`](crate::form::Group) with a legend, in a border: it lays out its components in as many of two columns as
 /// keep 14rem each in its container, unless [`columns`](Self::columns) sets them.
 ///
 /// ```ignore

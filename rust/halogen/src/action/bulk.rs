@@ -1008,8 +1008,8 @@ impl<R: ModelResource> BulkRecordAction<R> {
     }
 
     /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
-    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
-    /// (see [`Input::json_schema`]).
+    /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the
+    /// action's input's own without a modal (see [`Input::json_schema`]).
     ///
     /// # Errors
     ///

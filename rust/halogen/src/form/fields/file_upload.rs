@@ -1301,12 +1301,7 @@ fn keep_unwritten<'a>(
                         let item = written.get(index).and_then(Value::as_object);
                         let writes = |name: &str| item.is_some_and(|item| item.contains_key(name));
                         if let Some(item) = item {
-                            let nested = kind
-                                .form
-                                .fields()
-                                .into_iter()
-                                .filter(|field| writes(field.name()))
-                                .collect();
+                            let nested = kind.form.fields().filter(|field| writes(field.name())).collect();
                             let nested_path = format!("{path}{}.", list.name());
                             keep_unwritten(nested, stored, item, &carried[index], &nested_path, kept).await?;
                         }
@@ -1370,12 +1365,7 @@ fn settle_items<'a>(
                         .field(field, &field_path, &error_key, item, &stored, kept)
                         .await?;
                 }
-                let nested = kind
-                    .form
-                    .fields()
-                    .into_iter()
-                    .filter(|field| field.items().is_some())
-                    .collect();
+                let nested = kind.form.fields().filter(|field| field.items().is_some()).collect();
                 settle_items(settling, nested, item, &kind_path, &format!("{item_key}."), held, kept).await?;
             }
         }

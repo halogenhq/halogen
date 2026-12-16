@@ -129,7 +129,7 @@ impl Caps {
     }
 }
 
-/// Why an import can't run, which [`ImportAction::check`] finds as the panel boots, such as a column
+/// Why an import can't run, which the panel reports as it boots, such as a column
 /// that the resource's form has no field for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckImportError(String);

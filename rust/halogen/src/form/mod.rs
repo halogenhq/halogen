@@ -232,7 +232,7 @@ impl<M: 'static> Form<M> {
     }
 }
 
-/// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that
+/// What one user may do with a form's fields: the fields that
 /// `visible_for` hides from them, their own or a layout's, and those that `editable_for` keeps them
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also

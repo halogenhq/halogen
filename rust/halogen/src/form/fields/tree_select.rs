@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::select::Select;
 use crate::Resource;
 use crate::form::{Field, FormValue, field};
-use crate::model_column::{HasKey, HasQuery, KeyOf, ModelColumn, Searchable};
+use crate::model_column::{HasKey, HasQuery, KeyOf, Marker, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema;
 
@@ -23,7 +23,7 @@ const TREE_OPTIONS_LIMIT: u64 = 1000;
 /// ```
 pub struct TreeSelect<M, V, R> {
     pub(super) spec: TreeSelectSpec,
-    model: PhantomData<fn() -> (M, V, R)>,
+    model: Marker<(M, V, R)>,
 }
 
 pub(super) struct TreeSelectSpec {

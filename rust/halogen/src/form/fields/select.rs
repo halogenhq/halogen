@@ -18,7 +18,7 @@ use crate::form::{
     located,
 };
 use crate::i18n::Label;
-use crate::model_column::{Boolean, ModelColumn};
+use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
 use crate::schema::{self, OptionGroup, SelectOption, SelectPosition};
@@ -41,7 +41,7 @@ use crate::table::option_text;
 /// ```
 pub struct Select<M, V, R = ()> {
     pub(super) spec: SelectSpec,
-    model: PhantomData<fn() -> (M, V, R)>,
+    model: Marker<(M, V, R)>,
 }
 
 pub(super) struct SelectSpec {

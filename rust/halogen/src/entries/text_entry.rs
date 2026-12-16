@@ -11,7 +11,7 @@ use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, for
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List};
 use crate::i18n::Label;
-use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationValue, Text};
+use crate::model_column::{DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationValue, Text};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
@@ -43,7 +43,7 @@ use crate::table::{Aggregated, Computed, Counted, Related, Stored};
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
 pub struct TextEntry<M, V, S = Stored> {
     spec: TextEntrySpec,
-    model: PhantomData<fn() -> (M, V, S)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct TextEntrySpec {
