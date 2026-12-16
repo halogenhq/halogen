@@ -5,7 +5,6 @@
 // other scenarios' map tiles have, turns the browser's cache off. `trace.config.ts` runs it.
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { backend } from './backend';
 import { records, sessionFile } from './support';
 import { interact, observe, open, rounds, type Interaction, type PageLoad } from './trace';
 import { budgets, type Counts } from './trace-budgets';
@@ -37,12 +36,11 @@ for (const name of Object.keys(pages) as PageName[]) {
             const timed = await free.newPage();
             const { counts, ...report } = await open(timed, path, ready(timed));
             await timed.close();
-            const { kB, ...budget } = budgets[name][load];
             loads.push({
                 page: name,
                 load,
                 counts: { ...counted.counts, ...counts },
-                budget: { ...budget, kB: kB[backend.name] },
+                budget: budgets[name][load],
                 ...report,
                 rounds: counted.turns,
             });

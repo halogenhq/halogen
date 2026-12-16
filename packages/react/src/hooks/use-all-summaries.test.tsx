@@ -24,6 +24,7 @@ const every: ColumnSummaries = { fee: { sum: 900 } };
 const drafts: ColumnSummaries = { fee: { sum: 200 } };
 
 const reload = vi.spyOn(router, 'reload');
+const asked = () => reload.mock.lastCall![0] as Reload;
 const remember = vi.spyOn(router, 'remember');
 const restore = vi.spyOn(router, 'restore');
 
@@ -45,7 +46,7 @@ const list = (initialProps: Given) =>
 const filtered = { ...query, filters: { stage: 'draft' } };
 const succeed = () =>
     act(() => {
-        void (reload.mock.lastCall?.[0] as Reload).onSuccess?.({} as never);
+        void asked().onSuccess?.({} as never);
     });
 
 describe('useAllSummaries', () => {
@@ -64,7 +65,7 @@ describe('useAllSummaries', () => {
         rerender({ values: every, query: filtered });
         expect(result.current).toBeUndefined();
         expect(reload).toHaveBeenCalledTimes(1);
-        expect(reload.mock.lastCall?.[0]?.only).toEqual(['allSummaries']);
+        expect(asked().only).toEqual(['allSummaries']);
         rerender({ values: drafts, query: filtered });
         succeed();
         expect(result.current).toBe(drafts);
@@ -78,7 +79,7 @@ describe('useAllSummaries', () => {
         rerender({ values: every, query: { ...query, search: 'ru' } });
         expect(reload).toHaveBeenCalledTimes(1);
         const cancel = vi.fn();
-        (reload.mock.lastCall?.[0] as Reload).onCancelToken?.({ cancel });
+        asked().onCancelToken?.({ cancel });
         rerender({ values: every, query: { ...query, search: 'rust' } });
         expect(cancel).toHaveBeenCalledTimes(1);
         expect(reload).toHaveBeenCalledTimes(2);
