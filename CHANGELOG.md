@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `PanelColumn::placeholder` in Rust and `PanelColumn.Placeholder` in Go show a text in the cells of an added column that have no value.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
