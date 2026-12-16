@@ -465,12 +465,20 @@ func (r *MCPToolResult) AssertUntrusted(text string) *MCPToolResult {
 	return r
 }
 
-// Structured returns the result's structuredContent.
-func (r *MCPToolResult) Structured() map[string]any {
+// Structured returns the result's structuredContent as a T, such as a struct
+// of what the test reads of a page of records.
+func (r *MCPToolResult) Structured[T any]() T {
 	r.t.Helper()
-	structured, _ := r.Result()["structuredContent"].(map[string]any)
+	var answer struct {
+		Result struct {
+			Structured *T `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(r.Body), &answer); err != nil || answer.Result.Structured == nil {
+		r.t.Fatalf("halogentest: expected a structuredContent of %T, got %s: %v", *new(T), r.Body, err)
+	}
 
-	return structured
+	return *answer.Result.Structured
 }
 
 // Text returns the result's text, and fails the test when it has none.
