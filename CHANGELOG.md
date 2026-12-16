@@ -32,6 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
+- A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
+- The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.
 
 ### Changed
 
@@ -90,6 +92,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
+- **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
+- **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
+- Go: starting or stopping an impersonation dispatches no `auth.LoggedIn`, since nobody logged in.
+- A request for a reset link that the panel refuses dispatches no `PasswordResetLinkSent`.
 
 ### Fixed
 
@@ -110,6 +116,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
+- The limits of a login, a sign-up and a reset count the spellings of one login together. `ána@example.com` had a limit of its own, though a database can match it to `ana@example.com`.
+- A password confirmation counts against its limits before it's checked, where parallel requests got more tries than the limit allows.
+- Go: the panel's remember cookie lasts as long as `RememberFor` on the application's `auth.Session` says, where it always lasted 400 days.
 
 ## [0.4.0] - 2026-12-16
 
