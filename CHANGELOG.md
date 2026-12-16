@@ -75,6 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
 - `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
 
+- Go: a `TextInputColumn` edits a `uuid.UUID` and a `netip.Addr`.
 
 ### Changed
 
