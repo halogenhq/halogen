@@ -163,8 +163,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
-- The limits of a login, a sign-up and a reset count the spellings of one login together. `ána@example.com` had a limit of its own, though a database can match it to `ana@example.com`.
+- The limits of a login, a sign-up and a reset count the spellings of one login together: another case, accents, fullwidth letters and characters that don't show. `ána@example.com` had a limit of its own, though a database can match it to `ana@example.com`.
 - A password confirmation counts against its limits before it's checked, where parallel requests got more tries than the limit allows.
+- Rust: a request that waits too long for a lock keeps its page under a toast. A user who hadn't confirmed their password lately went to the confirmation page instead, and one who was confirming it lost the page to return to.
 - Go: the panel's remember cookie lasts as long as `RememberFor` on the application's `auth.Session` says, where it always lasted 400 days.
 - A toast, a bulk or queued run's reason and a failed import row tell an error's public message, as Laravel words it: what the error's author wrote for the user, without the context that a developer added for the log. So do Rust's HTTP API and MCP server.
 - Rust: the HTTP API and the MCP server tell a server's failure as Laravel does, with its message under `APP_DEBUG` or when it was raised for the user. In production the API gives no `detail` and the MCP server `Server Error`, where it said `The tool failed.`

@@ -19,6 +19,8 @@ pub(crate) const CONFIRMED: &str = "halogen.password_confirmed";
 
 const RECENT: &str = "halogen.password_confirmation.recent";
 
+const REQUIRED: &str = "halogen.password_confirmation.required";
+
 const RESUME: &str = "halogen.password_confirmation.resume";
 
 #[derive(Serialize, Deserialize)]
@@ -79,10 +81,17 @@ pub(crate) async fn require<U: Send + Sync + 'static>(
         };
         context::add_hidden(RESUME, resume);
     }
-    Err(laravel::abort_with(
-        423,
-        panel.trans("auth.password_confirmation.required", &[]),
-    ))
+    Err(refuse(&panel))
+}
+
+pub(crate) fn refuse<U>(panel: &AnyPanel<U>) -> laravel::Error {
+    context::add_hidden(REQUIRED, true);
+    laravel::abort_with(423, panel.trans("auth.password_confirmation.required", &[]))
+}
+
+// A lock that stays taken answers `423` too, and no confirmation frees it.
+pub(crate) fn is_required() -> bool {
+    context::get_hidden::<bool>(REQUIRED) == Some(true)
 }
 
 pub(crate) fn return_to<U: PanelUser>(panel: &AnyPanel<U>, referer: Option<&str>) -> String {
