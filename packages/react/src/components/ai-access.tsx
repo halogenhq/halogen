@@ -47,6 +47,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { body } from '@/lib/body';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -189,7 +190,7 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                 </ul>
             )}
             {state.newToken && (
-                <ResponsiveDialog open={creating} onOpenChange={setCreating} container={document.body}>
+                <ResponsiveDialog open={creating} onOpenChange={setCreating} container={body}>
                     <ResponsiveDialogContent>
                         {creating && (
                             <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
@@ -298,7 +299,7 @@ function Item(props: { icon: ReactNode; title: string; badge?: string; lines: st
 function Revoke(props: { open: boolean; onClose: () => void; title: string; description: string; url: string | null }) {
     const t = useTranslator();
     return (
-        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={document.body}>
+        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()} container={body}>
             <AlertDialogContent data-halogen-modal="" className="modal">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{props.title}</AlertDialogTitle>

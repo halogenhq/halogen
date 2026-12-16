@@ -2,6 +2,7 @@ import { describeMissing, registeredElement } from '@halogenhq/core/registry';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { hostComponent } from '@/lib/registry';
@@ -14,8 +15,10 @@ type Props<P> = {
 };
 
 // A component (`registerHalogenComponent`) or a custom element (`registerHalogenElement`), or a notice when no asset
-// module registers it or its code fails to load.
+// module registers it or its code fails to load. The server runs no asset module, so the browser draws all of them, and
+// the server's page holds `fallback` in their place.
 export function HostComponent<P extends object>({ name, props, fallback = null }: Props<P>) {
+    if (!useIsHydrated()) return fallback;
     if (registeredElement(name)) {
         return (
             <Suspense fallback={fallback}>

@@ -55,7 +55,11 @@ function updateAppearance(appearance: Appearance) {
 }
 
 export function useAppearance() {
-    const appearance = useSyncExternalStore(subscribe, () => current);
+    const appearance = useSyncExternalStore(
+        subscribe,
+        () => current,
+        () => 'system' as const,
+    );
 
     return { appearance, updateAppearance };
 }

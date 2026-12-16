@@ -74,6 +74,7 @@ Review each requirement before a release takes traffic and after a change to the
 | Content sources | Allow the origins your content needs with `ContentSecurityPolicy` and a `halogen.Directive` constant. | The sources are validated as the panel boots; the browser reports at run time. |
 | CSP reports | Send the violations somewhere with `ContentSecurityPolicyReportToPanel` or `ContentSecurityPolicyReportTo`, and try a change of the policy under `ContentSecurityPolicyReportOnly`. | Follow [Configure Content Security Policy](csp.md). |
 | Realtime | Configure reachable Reverb credentials and run its broadcast worker. | Follow [Run realtime in production](realtime.md). Without a configuration the panel polls; a configured server that can't be reached needs repair. |
+| Server rendering | For a panel that calls `SSR`, set `INERTIA_SSR=true`, run `halogen:ssr` with each release and restart its Node process, whose port stays off the public network. | The doctor reports files of another build. Follow [Render pages on the server](server-rendering.md). |
 
 ## The release
 

@@ -65,7 +65,7 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	}
 	page.IconNodes = icons.Prop(page.Form, page.SocialProviders)
 
-	return inertia.RenderPage(page)
+	return pages.RenderInBrowser(r, page)
 }
 
 func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {

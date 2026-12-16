@@ -4,7 +4,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 use super::AnyPanel;
 use crate::PanelUser;
 use crate::boot::short_name;
-use crate::console::{PanelDoctor, PanelFiles};
+use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
 use crate::discussions::notifications::PanelDiscussions;
 use crate::panel_id::PanelKey;
 use crate::plugin::InstalledPlugin;
@@ -36,6 +36,7 @@ struct Mounted {
     doctor: PanelDoctor,
     discussions: Option<PanelDiscussions>,
     openapi: Option<OpenApiDocument>,
+    ssr: Arc<dyn Fn() -> Option<PanelSsr> + Send + Sync>,
 }
 
 pub(crate) type OpenApiDocument = Arc<dyn Fn() -> laravel::Result<String> + Send + Sync>;
@@ -79,6 +80,10 @@ impl Panels {
                 Arc::new(move || Ok(serde_json::to_string_pretty(&crate::api::openapi::document(&panel)?)?))
                     as OpenApiDocument
             }),
+            ssr: {
+                let panel = Arc::clone(&panel);
+                Arc::new(move || panel.server_rendering())
+            },
             plugins: panel.installed_plugins.clone(),
             panel,
         });
@@ -104,6 +109,11 @@ impl Panels {
             .iter()
             .filter_map(|panel| Some((panel.key.id, Arc::clone(panel.openapi.as_ref()?))))
             .collect()
+    }
+
+    pub(crate) fn ssr(&self) -> Vec<PanelSsr> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels.iter().filter_map(|panel| (panel.ssr)()).collect()
     }
 
     pub(crate) fn discussions(&self, name: &str) -> Option<PanelDiscussions> {

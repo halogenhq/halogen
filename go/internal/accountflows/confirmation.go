@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
-	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -146,7 +145,7 @@ func (a *Accounts[U]) showConfirmation(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.RenderPage(props)
+	return pages.RenderInBrowser(r, props)
 }
 
 func (a *Accounts[U]) resend(r *web.Request) *web.Response {

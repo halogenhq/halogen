@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
@@ -333,7 +332,7 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		}
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
-	return inertia.RenderPage(props)
+	return pages.RenderInBrowser(r, props)
 }
 
 func (p *Panel[U]) factorChallenge(r *web.Request, user *U) accounts.Challenge[U] {

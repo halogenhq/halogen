@@ -264,4 +264,7 @@ pub fn panel() -> Panel<User> {
         // The deploy sends traffic to a release once its tables, its disk and its queue pass the
         // checks of `halogen:doctor`.
         .readiness_route()
+        // An editor opens the posts from a link many times a day, so a deploy that sets `INERTIA_SSR` sends the rows
+        // with the page.
+        .ssr()
 }

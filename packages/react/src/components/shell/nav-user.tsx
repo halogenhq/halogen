@@ -29,6 +29,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
@@ -132,7 +133,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                     align="end"
                     // WebKit lays an open menu out as an item of the top bar's row of actions, which keeps its width
                     // after the menu closes, so the topbar's menu renders outside the row.
-                    container={placement === 'topbar' ? document.body : undefined}
+                    container={placement === 'topbar' ? body : undefined}
                 >
                     {placement === 'topbar' && (
                         <>

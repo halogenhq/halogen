@@ -12,7 +12,8 @@
         <link rel="stylesheet" href="{{.}}">
         {{- end}}
         {{.Data.branding}}
-        {{- if $shell.Kind}}
+        {{- /* The markup that the server rendered stands where the shell would. */}}
+        {{- if and $shell.Kind (not .SSR)}}
         {{- /*
             The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
             the page already holds, with placeholders where the page will be, at the places the app draws them: the
@@ -70,7 +71,8 @@
     </head>
     <body class="h-full antialiased">
         {{.Body}}
-        {{- if eq $shell.Kind "app"}}
+        {{- if .SSR}}
+        {{- else if eq $shell.Kind "app"}}
         <div data-halogen-shell="app" data-breakpoint="{{$shell.Breakpoint}}" {{if $shell.Collapsed}}data-collapsed{{end}} aria-hidden="true" style="{{with $shell.Width}}--shell-width: {{.}};{{end}}{{with $shell.CollapsedWidth}}--shell-width-collapsed: {{.}};{{end}}">
             {{- if $shell.WithNavigation}}
             <div class="sidebar">

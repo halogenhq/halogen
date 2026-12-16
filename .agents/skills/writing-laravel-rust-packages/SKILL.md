@@ -210,17 +210,17 @@ State that the code after a middleware reads goes in the hidden context (`larave
 
 `HandleInertiaRequests` (`http/middleware/handle_inertia_requests.rs`) is the panel's own `inertia::Middleware`:
 
-- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the preload of the page's messages, the first page's preloads, `app.js` and the other pages' prefetches. The shell draws the navigation's icons from the `iconNodes` of its groups, and leaves a place where only the renderer or the host's module has the drawing.
+- **`root_view`** renders `resources/views/app.html`. Its head holds, in this order, the import map and the asset modules' preloads, `fonts.css`, the page's stylesheets, the branding's nonced `<style>`, the shell's first paint, the preload of the page's messages, the first page's preloads, `app.js` and the other pages' prefetches. The shell draws the navigation's icons from the `iconNodes` of its groups, and leaves a place where only the renderer or the host's module has the drawing. A page that the server rendered, as `RootPage::ssr()` tells, has its own markup and no shell.
 - **`version`** is `AnyPanel::asset_version`, which folds the content hashes of `app.js`, `fonts.css`, the stylesheet or the host's theme, the asset modules, the theme presets and the extra stylesheets. Never leave it `None`, whose default is the host's Vite hash.
 - **`share`** runs on every request, partial reloads included, ahead of the route's own middleware. What depends on the route's tenant or handler is a closure that resolves as the page renders.
   - `panel` is the typed `schema::Panel` and `auth.user` the typed `schema::PanelUser`, never the model as it serializes. `panel.catalog_url` names the messages of the request's locale.
   - Only a user whom the panel admits gets the user's data. `panel_access` runs the access rule once per request, for `share` and `Authenticate` alike.
-- **`configure`** encrypts the history unless `without_history_encryption()`, and the logout clears it.
+- **`configure`** encrypts the history unless `without_history_encryption()`, and the logout clears it. It also turns the framework's SSR gateway off for a panel without `Panel::ssr`, so that `INERTIA_SSR`, which is the application's, sends only the panels that ask for it.
 - **`error_page`** is `Halogen/Error`.
 
 ### Typed pages
 
-Every handler renders a `halogen_schema::PageComponent` with a type of `halogen_schema::props`, which `contract/v1/pages.schema.json` describes. A new page brings its variant, its props type, its definition in the contract and the renderer's file under `PAGES`. Call `.without_ssr()` on every `inertia::render`, since SSR belongs to the host.
+Every handler renders a `halogen_schema::PageComponent` with a type of `halogen_schema::props`, which `contract/v1/pages.schema.json` describes. A new page brings its variant, its props type, its definition in the contract and the renderer's file under `PAGES`. Every page goes to the SSR server of a panel with `Panel::ssr`, so call `.without_ssr()` on a page that the server never renders: a guest page, the error page and a custom page.
 
 - **Headings.** A resource's page sends `heading`, the parts that the resource's hooks word for the user. A record's title travels with it under `schema::RECORD_TITLE`, `$title`.
 - **Icons.** A prop that names icons carries their drawings, as `contract/README.md` says. `icon_nodes::of(&value)` (`icon_nodes.rs`) finds a value's by the contract's names of properties, and `icon_nodes::prop(..)` makes the page's `iconNodes`, which a partial reload that leaves it out never collects. A prop that loads by itself fills a map of its own. `recordIconNodes` reads only the columns whose closures may name an icon and the states of the record actions.

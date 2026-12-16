@@ -11,7 +11,7 @@ import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { Suspense } from '@/components/suspense';
+import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/ui/button';
@@ -204,9 +204,9 @@ const Body = memo(function Body({ widget, prop, data }: { widget: Widget; prop: 
             return <StatsOverviewWidget data={data as StatsOverview} />;
         case 'ChartWidget':
             return (
-                <Suspense fallback={<Loading widget={widget} />}>
+                <BrowserSuspense fallback={<Loading widget={widget} />}>
                     <ChartWidget data={data as Chart} name={widget.name} prop={prop} heading={widget.heading} />
-                </Suspense>
+                </BrowserSuspense>
             );
         case 'TableWidget':
             return (

@@ -144,6 +144,21 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **Deferred props** have a skeleton of their size. `WhenShown` loads a widget or a relation manager in view, once, after a write in flight.
 - **A simple resource's modal** is the prop `recordModal`, which a partial reload with `RECORD_MODAL_VISIT` asks for, so that the list stays. An action's modal, a row's expansion and a record's preview are JSON under the record's URL instead.
 
+## Rendering on the server
+
+`src/ssr.ts` renders the panel's pages for `Panel::ssr`. `vite.ssr.config.ts` builds it into `dist/panel/ssr.js`, one file with every package in it, which Node runs alone. `app.tsx` and `ssr.ts` share `lib/panel-app.tsx`, so the browser takes over the tree that the server drew.
+
+- **No DOM in a render.** A component reads `window`, `document` and storage in an effect or a handler only, and a module reads none of them as it loads. `pageAddress()` and `resolveUrl(url)` of core stand for `window.location`, and `lib/body.ts` is the container of a popup.
+- **What only the browser knows** comes after hydration: `useBrowserState(rendered, read)` for a kept state, `useIsHydrated()` for anything else, both in `hooks/use-hydrated.ts`, and a server snapshot for `useSyncExternalStore`. The server draws at the width of a desk.
+- **What only the browser draws**, as an editor, a chart or a host's component, goes in `BrowserSuspense` with a fallback of its size. Add its module to `browserOnly` of `vite.ssr.config.ts`, which keeps its packages out of the file.
+- **A lazy part** needs nothing more than `lazyExport`, whose export names stay unique. The server loads them all as it starts, and its answer names those that it drew. `loadPage` waits for their code before React hydrates: a part without its code loses what the user does there.
+- **The page's content is inert** until it has hydrated. The navigation isn't, since its links work as links.
+- **A text that follows the clock**, such as "3 minutes ago", has `suppressHydrationWarning` on its element.
+- **One process serves every user.** Nothing of a page stays in a module but what is the same for all: the catalogs by URL and the icons' drawings by name.
+- **The log** names a failed page's component and the place in the code, never the error's message, which can quote a prop.
+
+`ssr.test.tsx` builds the file, renders each case of the corpus and each kind of page with it in a Node process of its own, and hydrates the markup in jsdom without a difference. A new kind of page joins `PAGES` in `ssr.ts` and the test's list.
+
 ## Requests
 
 The server saves the session for a write, a whole page and a visit that the user starts on the page, such as a filter's. The page's own reads go out side by side, take no toast and don't extend the session: polls, deferred props, live updates, JSON, uploads, channel authorizations.
@@ -214,7 +229,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 ## The bundle
 
-`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. `writing-laravel-rust-packages` describes what the crate does with each.
+`packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-laravel-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
 - **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. A list takes `panel`, `lists` and `table` beyond `base`, and Create, Edit and View `form`, `panel` and `record`.
@@ -245,7 +260,8 @@ A part that loads on use joins the map of its kind, so that one import serves bo
 | What | Where its limit is | Who measures it |
 |---|---|---|
 | The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
-| The round trips, requests and bytes of a page of The Forge, cold and repeated | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
+| `ssr.js`, as "Server" | The same file, with the same command | The `frontend` job |
+| The round trips, requests and bytes of a page of The Forge, cold and repeated, and how soon the content of one that the server renders shows | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
 | What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
 - A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.

@@ -33,4 +33,6 @@ export default [
     page('Create', '288 kB', 'Resources/Create'),
     page('Edit', '288 kB', 'Resources/Edit'),
     page('View', '288 kB', 'Resources/View'),
+    // Read by the Node process of a host that turns server-side rendering on, and by no browser.
+    { name: 'Server', limit: '700 kB', path: `${BUNDLE}/ssr.js` },
 ];

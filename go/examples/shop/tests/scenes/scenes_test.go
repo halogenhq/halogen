@@ -443,7 +443,10 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 				at += "/edit"
 			}
 			page := client.ActingAs(&admin).Get(at).AssertOK()
-			compare(t, "resource", page.Prop[any]("resource"), scene.Resource)
+			resource := page.Prop[map[string]any]("resource")
+			// The preview names its icons, and its frame loads their drawings.
+			delete(resource, "iconNodes")
+			compare(t, "resource", resource, scene.Resource)
 			compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
 		})
 	}

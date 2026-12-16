@@ -8,7 +8,7 @@ use crate::boot::short_name;
 use crate::http::routes;
 use crate::panel_id::{PanelId, PanelKey};
 use crate::plugin::Target;
-use crate::renderer::{PanelRenderer, Renderer};
+use crate::renderer::{PanelRenderer, Renderer, SSR};
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Names the panel by the ID type `W`, as Filament's `id('write')`: the container holds it as
@@ -143,6 +143,14 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         None if !panel.has_ui => {}
         Some(renderer) => {
             problems.extend(renderer.problems());
+            if panel.http.ssr && renderer.ssr().is_none() {
+                problems.push(format!(
+                    "the renderer `{}` ({})'s bundle has no `{SSR}`, which `ssr()` renders the pages with: update the \
+                     renderer, or drop `ssr()`",
+                    renderer.id(),
+                    renderer.name(),
+                ));
+            }
             for module in panel.assets.modules.iter().filter(|module| module.plugin.is_none()) {
                 if let Target::Renderer { id, name } = module.target
                     && id != renderer.id()

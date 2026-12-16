@@ -64,9 +64,7 @@ async fn home_page<U: PanelUser, I: PanelId>(
             None => Props::new(),
         },
     };
-    Ok(inertia::render(PageComponent::Dashboard, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::Dashboard, props).into_response())
 }
 
 pub(crate) async fn page<D: Dashboard, I: PanelId>(
@@ -79,7 +77,7 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
     let props = dashboard
         .props(&panel, &user, request.uri().query().unwrap_or_default())
         .await?;
-    Ok(inertia::render(PageComponent::Dashboard, props).without_ssr())
+    Ok(inertia::render(PageComponent::Dashboard, props))
 }
 
 pub(crate) async fn options<D: Dashboard, I: PanelId>(

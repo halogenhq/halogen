@@ -54,6 +54,14 @@ the renderer `react` (React)'s bundle has no `app.css`: build it, and embed the 
 
 Build the renderer and embed its complete output, including styles, script, fonts, manifest, `version.json` and shared entries.
 
+### A renderer that can't render on the server
+
+```text
+the renderer `react` (React)'s bundle has no `ssr.js`, which `ssr()` renders the pages with: update the renderer, or drop `ssr()`
+```
+
+Update to a release of the renderer that has the file. Without `ssr()` the panel paints its shell and [the browser draws the page](../deployment/server-rendering.md).
+
 ### An asset module for another renderer
 
 ```text

@@ -55,7 +55,7 @@ func TestASnapshotRedactsOnlyTheDefaultsThatDefaultFuncGives(t *testing.T) {
 		]},
 		"table": {"filters": [{"name": "user_id", "default": "60"}]}
 	}`)
-	got, err := redactDefaultFuncs(schema, []string{"user_id"})
+	got, err := declaredSchema(schema, []string{"user_id"})
 	if err != nil {
 		t.Fatal(err)
 	}

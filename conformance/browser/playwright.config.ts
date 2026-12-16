@@ -20,6 +20,9 @@ const server = process.env.BASE_URL;
 // On `localhost` rather than an IP address, which WebAuthn refuses as a passkey's relying party: the panel's relying
 // party is the host the browser is on.
 export const baseURL = (index: number) => server ?? `http://localhost:${port + index}`;
+// The Forge again, on the port after the renderers', with the run's own Node process to render its panel's pages
+// (`INERTIA_SSR`), for `server-rendering.spec.ts` and the trace. It serves the same seed, so the saved sessions hold.
+export const ssrURL = server ? '' : `http://localhost:${port + renderers.length}`;
 // The `log` mailer writes the emails, and so the links that `auth-pages.spec.ts` follows, to the server's stderr.
 process.env.SERVER_LOG ??= join(tmpdir(), `halogen-browser-${port}.log`);
 const forge = backend.console;
@@ -66,7 +69,8 @@ function database(): string {
     return url;
 }
 
-// The Reverb server, and a Forge for each renderer on a fresh seed, unless BASE_URL names one that already runs.
+// The Reverb server, a Forge for each renderer on a fresh seed, and the one whose pages its server renders, unless
+// BASE_URL names one that already runs. Playwright starts them in this order, each once the one before answers.
 export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = server
     ? []
     : [
@@ -101,6 +105,27 @@ export const servers: Extract<PlaywrightTestConfig['webServer'], unknown[]> = se
               },
               timeout: 180_000,
           })),
+          {
+              command: `"${forge}" halogen:ssr && exec "${process.execPath}" bootstrap/ssr/app.js`,
+              cwd: backend.app,
+              url: 'http://127.0.0.1:13714/health',
+              env: { DATABASE_URL: database(), PATH: '/usr/bin:/bin' },
+              timeout: 60_000,
+          },
+          {
+              command: `exec "${forge}" serve --port ${port + renderers.length}`,
+              cwd: backend.app,
+              url: `${ssrURL}/admin/login`,
+              env: {
+                  ...reverb,
+                  APP_URL: ssrURL,
+                  DATABASE_URL: database(),
+                  INERTIA_SSR: 'true',
+                  QUEUE_CONNECTION: 'sync',
+                  PATH: '/usr/bin:/bin',
+              },
+              timeout: 60_000,
+          },
       ];
 
 // A renderer's projects leave out the other renderers' tags and the scenarios that the backend doesn't serve yet.
@@ -125,9 +150,10 @@ export default defineConfig<RendererOptions>({
     expect: { toHaveScreenshot: { threshold: 0.05 } },
     // Each renderer's setup, which logs the seeded staff in once and saves their sessions, under `.auth/`; then its
     // screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium, apart from the
-    // trace, which `trace.config.ts` runs on a seed of its own; then the layout scenarios in the image's WebKit; and
-    // last the login throttle's scenario, the setup's teardown, which leaves the address over its limit. A selected
-    // project, as a shard's, runs the setup and its teardown with it.
+    // trace, which `trace.config.ts` runs on a seed of its own; then the scenarios of the pages that the server
+    // renders, on their own Forge; then the layout scenarios in the image's WebKit; and last the login throttle's
+    // scenario, the setup's teardown, which leaves the address over its limit. A selected project, as a shard's, runs
+    // the setup and its teardown with it.
     projects: [
         ...renderers.flatMap((renderer, index) => [
             {
@@ -164,11 +190,20 @@ export default defineConfig<RendererOptions>({
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
-            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts', 'trace.spec.ts'],
+            testIgnore: ['visual.spec.ts', 'login-throttle.spec.ts', 'server-rendering.spec.ts', 'trace.spec.ts'],
             dependencies: [`${renderer}-setup`],
             grepInvert: excluded(renderer),
             use: { renderer, baseURL: baseURL(index) },
         })),
+        ...(ssrURL
+            ? renderers.map((renderer, index) => ({
+                  name: `${renderer}-ssr-chromium`,
+                  testMatch: 'server-rendering.spec.ts',
+                  dependencies: [`${renderer}-setup`],
+                  grepInvert: excluded(renderer),
+                  use: { renderer, ssrURL, baseURL: baseURL(index) },
+              }))
+            : []),
         ...renderers.map((renderer, index) => ({
             name: `${renderer}-webkit`,
             testMatch: webkitLayout,

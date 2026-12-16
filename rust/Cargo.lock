@@ -1964,6 +1964,7 @@ dependencies = [
  "hex",
  "icu_locale_core",
  "imagesize",
+ "inertia-laravel-rust",
  "jsonschema",
  "jsonwebtoken",
  "laravel-rust",

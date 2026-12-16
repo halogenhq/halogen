@@ -18,7 +18,7 @@ Build the application, deploy runtime files and set production secrets. Hold tra
 
 ## Why it works this way
 
-The renderer's Go package embeds its bundle, and a plugin's module its asset modules, so ordinary panel releases need no frontend build. Application-owned themes and custom component modules have their own builds. Workers share durable private storage and cache with the server so jobs and one-use links work across instances. This deployment boundary differs from an application that rebuilds its renderer in every project.
+The renderer's Go package embeds its bundle, and a plugin's module its asset modules, so ordinary panel releases need no frontend build and no Node process. A panel that [renders its pages on the server](server-rendering.md) asks for that process itself. Application-owned themes and custom component modules have their own builds. Workers share durable private storage and cache with the server so jobs and one-use links work across instances. This deployment boundary differs from an application that rebuilds its renderer in every project.
 
 ## Guides
 
@@ -27,6 +27,7 @@ The renderer's Go package embeds its bundle, and a plugin's module its asset mod
 - [Run workers, scheduling and pruning](workers.md)
 - [Store uploads and generated files](files.md)
 - [Run realtime in production](realtime.md)
+- [Render pages on the server](server-rendering.md)
 - [Trace requests and audit security](observability.md)
 - [Configure Content Security Policy](csp.md)
 
