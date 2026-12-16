@@ -322,6 +322,9 @@ type Table struct {
 	// Computed are the columns whose values a function computes from each
 	// record.
 	Computed []Computed
+	// Labels, when set, are the words that a relation manager's table names
+	// its records with.
+	Labels *TableLabels
 	// JoinRows are a relation manager's columns of the join row that links
 	// each record to the manager's owner, which the manager reads for each
 	// page.
@@ -767,6 +770,15 @@ type Computed struct {
 	// Lazy is whether the list's page holds the column's values apart from
 	// its rows, which it asks for as they show.
 	Lazy bool
+}
+
+// TableLabels are the words that a relation manager's table names one
+// record and several with, in place of the related resource's: each the
+// words as they read at boot and, for a catalog's label, the label that each
+// request reads.
+type TableLabels struct {
+	Model, Plural       string
+	ModelKey, PluralKey *i18n.Label
 }
 
 // JoinRowColumn is a column of a belongs-to-many relationship's join row,

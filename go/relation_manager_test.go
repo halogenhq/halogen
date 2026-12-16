@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -358,6 +359,28 @@ func TestAPanelRefusesASortableJoinRowColumn(t *testing.T) {
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(lent), books()))
 	if want := "the due column shows a column of the join row loan, which the list neither sorts nor searches by: leave Sortable and Searchable off"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAResourceRefusesAManagersModelLabelOnItsOwnTable(t *testing.T) {
+	err := hooks(books().Table(func(b *book) *table.Table {
+		return table.New(table.NewTextColumn(&b.Title)).ModelLabel("volume")
+	})).Boot()
+	if want := "its table's ModelLabel and PluralModelLabel name a relation manager's records: name the resource's with its own ModelLabel and PluralModelLabel"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a resource's table with a model label boots with %v", err)
+	}
+}
+
+func TestAPanelRefusesAManagersTranslatedModelLabelWithoutItsPlural(t *testing.T) {
+	words := i18n.NewCatalog("library", "loan").Messages("en", []byte(`{"loan": "loan"}`))
+	lent := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Lent }).
+		Table(func(b *book) *table.Table {
+			return table.New(table.NewTextColumn(&b.Title)).ModelLabel(words.Label("loan"))
+		})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(lent), books()))
+	if want := "the table's ModelLabel from a catalog derives no plural: give PluralModelLabel too"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

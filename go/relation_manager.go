@@ -811,18 +811,9 @@ func (m *relationManager) boot(related *resource) error {
 	if _, ok := m.bound[related]; ok {
 		return nil
 	}
-	labels := related.labels
-	for _, item := range m.headerSet {
-		// A Create whose definition sets no label says "New <model label>",
-		// in the request's locale.
-		if item.Action.Builtin == bind.BuiltinCreate && item.Action.LabelKey != "" {
-			item.Action.LabelKey, item.Action.LabelFunc = "", func(ctx context.Context) string {
-				return translate(ctx, "resources.actions.new", map[string]string{"label": labels.In(ctx).ModelLabel})
-			}
-		}
-	}
 	inner := *m.declared
 	inner.labels, inner.activitySource = related.labels, related
+	inner.pluralSet, inner.navigationSet = related.pluralSet, related.navigationSet
 	inner.policy, inner.trash = related.policy, related.trash
 	inner.query, inner.parentKeys = related.query, related.parentKeys
 	inner.owner, inner.shared = related.owner, related.shared
@@ -843,6 +834,16 @@ func (m *relationManager) boot(related *resource) error {
 	}
 	if err := errors.Join(problems...); err != nil {
 		return err
+	}
+	labels := inner.labels
+	for _, item := range m.headerSet {
+		// A Create whose definition sets no label says "New <model label>",
+		// in the request's locale.
+		if item.Action.Builtin == bind.BuiltinCreate && item.Action.LabelKey != "" {
+			item.Action.LabelKey, item.Action.LabelFunc = "", func(ctx context.Context) string {
+				return translate(ctx, "resources.actions.new", map[string]string{"label": labels.In(ctx).ModelLabel})
+			}
+		}
 	}
 	m.bound[related] = &inner
 

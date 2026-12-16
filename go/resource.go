@@ -995,6 +995,14 @@ func (r *resource) bootProblems() []error {
 	} else {
 		tableBound = true
 	}
+	if table.Labels != nil {
+		if r.managed {
+			// A manager has no navigation of its own to label.
+			r.labels, r.pluralSet, r.navigationSet = r.labels.over(*table.Labels), true, true
+		} else {
+			problems = append(problems, errors.New("its table's ModelLabel and PluralModelLabel name a relation manager's records: name the resource's with its own ModelLabel and PluralModelLabel"))
+		}
+	}
 	r.columnRules = map[string][]rulesFunc{}
 	for _, extra := range r.rules {
 		field, err := extra.field(probe)
