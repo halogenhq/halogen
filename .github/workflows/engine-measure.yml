@@ -1,0 +1,135 @@
+name: engine-measure
+
+# T74.20's proof: what compiling Halogen's generic code costs a host, at this commit and at the steps before it, one after the other on one machine.
+# It runs when this file changes. The lane's last commit deletes it.
+on:
+  push:
+    branches: [phase/p74-go-engine]
+    paths: [.github/workflows/engine-measure.yml]
+
+permissions: {}
+
+concurrency:
+  group: engine-measure-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Step 1.
+  BEFORE: d44e3e7a3
+  # Step 2.
+  BETWEEN: ce1226903
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          check-latest: true
+          cache: false
+      - name: Write the measuring script
+        run: |
+          cat > /tmp/measure.sh <<'SH'
+          set -eu
+          export GOCACHE=/tmp/go-cache
+          rm -rf /tmp/measure && mkdir -p /tmp/measure/nm
+          cd go/examples/shop
+          go mod download
+          # What a host doesn't write.
+          go build $(go list -deps ./... | grep -v '^shop')
+          /usr/bin/time -f '%e s elapsed, %U s user, %M kB' -o /tmp/measure/time.txt go build -debug-actiongraph=/tmp/measure/graph.json ./...
+          for package in shop/admin shop/docs/resources/authorization/admin shop/bootstrap; do
+            name="${package//\//-}"
+            # The compiler's flags are part of the package's action, so each round compiles it again.
+            for round in 1 2 3; do
+              go build -gcflags="$package=-bench=/tmp/measure/$name.$round.bench" -debug-actiongraph="/tmp/measure/$name.$round.json" "$package"
+            done
+          done
+          go list -export -f '{{.ImportPath}} {{.Export}}' ./... > /tmp/measure/exports.txt
+          xargs -P 4 -L 1 sh -c 'go tool nm -size "$1" > "/tmp/measure/nm/$(echo "$0" | tr / -)" 2>/dev/null || true' < /tmp/measure/exports.txt
+          python3 /tmp/report.py
+          rm -rf "$GOCACHE"
+          SH
+          cat > /tmp/report.py <<'PY'
+          import glob, json, os, re, collections
+          out = open(os.environ['GITHUB_STEP_SUMMARY'], 'a')
+          def say(line=''):
+              print(line); print(line, file=out)
+          say('## ' + os.environ['SIDE'])
+          say('`go build ./...` of Shop: ' + open('/tmp/measure/time.txt').read().strip())
+          graph = json.load(open('/tmp/measure/graph.json'))
+          builds = [a for a in graph if a.get('Mode') == 'build' and a.get('CmdReal') and a.get('Package', '').startswith('shop')]
+          say(f"{len(builds)} packages compiled, {sum(a['CmdUser'] + a['CmdSys'] for a in builds) / 1e9:.0f} s of CPU, {sum(a['CmdReal'] for a in builds) / 1e9:.0f} s of compile time in all")
+          say('\n| Package | Compile, s | CPU, s |\n|---|--:|--:|')
+          for a in sorted(builds, key=lambda a: -a['CmdReal'])[:12]:
+              say(f"| {a['Package']} | {a['CmdReal'] / 1e9:.1f} | {(a['CmdUser'] + a['CmdSys']) / 1e9:.1f} |")
+          say('\n| Package alone | Compile, s | CPU, s |\n|---|--:|--:|')
+          for name in ('shop/admin', 'shop/docs/resources/authorization/admin', 'shop/bootstrap'):
+              rounds = []
+              for n in (1, 2, 3):
+                  for a in json.load(open(f"/tmp/measure/{name.replace('/', '-')}.{n}.json")):
+                      if a.get('Mode') == 'build' and a.get('Package') == name and a.get('CmdReal'):
+                          rounds.append((a['CmdReal'] / 1e9, (a['CmdUser'] + a['CmdSys']) / 1e9))
+              say(f"| {name} | {' '.join(f'{r:.1f}' for r, _ in rounds)} | {' '.join(f'{c:.1f}' for _, c in rounds)} |")
+          generic = re.compile(r'^(?:type:\.eq\.)?([\w./~-]+?)\.\(?\*?(\w+)\[')
+          def symbols(path):
+              for line in open(path, errors='replace'):
+                  m = re.match(r'\s*[0-9a-f]*\s+(\d+)\s+([A-Za-z])\s+(.*)$', line)
+                  if m:
+                      yield int(m[1]), m[2], m[3]
+          panels = 0
+          everything = collections.Counter()
+          for path in glob.glob('/tmp/measure/nm/*'):
+              found = False
+              for size, kind, name in symbols(path):
+                  if kind in 'Tt':
+                      everything['functions'] += 1; everything['bytes'] += size
+                  if 'halogenhq.dev/halogen.(*Panel[' in name and kind in 'Tt':
+                      found = True
+              panels += found
+          say(f"\n{panels} of {len(glob.glob('/tmp/measure/nm/*'))} packages compile methods of `halogen.Panel`; all of Shop's packages hold {everything['functions']:,} functions, {everything['bytes'] / 1e6:.1f} MB")
+          for name in ('shop/admin', 'shop/docs/resources/authorization/admin', 'shop/bootstrap'):
+              groups, total = collections.defaultdict(lambda: [0, 0]), [0, 0]
+              for size, kind, symbol in symbols('/tmp/measure/nm/' + name.replace('/', '-')):
+                  if kind not in 'Tt':
+                      continue
+                  m = generic.match(symbol)
+                  key = f'{m[1]}.{m[2]}' if m else re.split(r'[.(]', symbol.rsplit('/', 1)[-1])[0] + ' (not generic)'
+                  for g in (groups[key], total):
+                      g[0] += 1; g[1] += size
+              say(f"\n### Functions of {name}: {total[0]:,}, {total[1] / 1e6:.2f} MB\n\n| Receiver | Functions | kB |\n|---|--:|--:|")
+              for key, (count, size) in sorted(groups.items(), key=lambda g: -g[1][1])[:25]:
+                  say(f'| {key} | {count:,} | {size / 1e3:.0f} |')
+          for name in ('shop/admin', 'shop/docs/resources/authorization/admin'):
+              say(f'\n<details><summary>Phases of {name}</summary>\n\n```text')
+              say(open(f"/tmp/measure/{name.replace('/', '-')}.3.bench").read())
+              say('```\n\n</details>')
+          PY
+          lscpu | grep 'Model name' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Measure this commit
+        run: bash /tmp/measure.sh
+        env:
+          SIDE: after
+      - name: Measure step 2
+        run: |
+          rm -r go && git checkout -q "$BETWEEN" -- go
+          bash /tmp/measure.sh
+        env:
+          SIDE: step 2
+      - name: Measure step 1
+        run: |
+          rm -r go && git checkout -q "$BEFORE" -- go
+          bash /tmp/measure.sh
+        env:
+          SIDE: step 1
