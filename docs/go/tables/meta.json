@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "---Guides---",
+    "search",
     "sort",
     "pagination",
     "tabs",
