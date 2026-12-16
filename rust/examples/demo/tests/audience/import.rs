@@ -378,7 +378,7 @@ async fn stopped_import(
         .await?;
     let run = app
         .run_import_workflow::<SubscriberResource>(user.clone(), import.clone())
-        .claim(&import.batch_token(0))
+        .claim(import.batch_token(0))
         .with_step("dispatch batch 0", BATCH)
         .await;
     app.travel(11.minutes());
