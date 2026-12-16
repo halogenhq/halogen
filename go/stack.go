@@ -164,7 +164,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 		if !errors.Is(cause, middleware.ErrCSRFTokenMismatch) {
 			return res
 		}
-		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" && !p.errorNotifications.disabled {
+		if r.Header.Get("X-Inertia") != "" && !r.IsAttemptingPrecognition() && !p.errorNotifications.disabled {
 			NewNotification(p.trans(r, "errors.expired", nil)).Status(schema.StatusDanger).send(r)
 
 			return web.Back()

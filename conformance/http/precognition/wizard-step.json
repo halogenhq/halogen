@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A wizard's step is validated alone, as \"Next\" asks: a story without its title answers 422 with the errors of the step's blocks, without those of the fields of the other steps, and a filled one 204. Neither answer sets a cookie, and no issue is written.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues",
+                "headers": { "precognition": "true", "precognition-validate-only": "sections" },
+                "json": {
+                    "subject": "",
+                    "sections": [
+                        { "type": "heading", "data": { "content": "This week" } },
+                        { "type": "story", "data": { "title": "", "summary": "What happened, in two lines.", "url": "https://theforge.example/posts/1" } }
+                    ]
+                }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null, "set-cookie": null },
+                "json": { "message": "$any", "errors": { "sections.1.data.title": ["The title field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues",
+                "headers": { "precognition": "true", "precognition-validate-only": "sections" },
+                "json": {
+                    "subject": "",
+                    "sections": [
+                        { "type": "heading", "data": { "content": "This week" } },
+                        { "type": "story", "data": { "title": "Rust 1.92 lands", "summary": "What happened, in two lines.", "url": "https://theforge.example/posts/1" } }
+                    ]
+                }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true", "set-cookie": null } }
+        }
+    ]
+}

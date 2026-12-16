@@ -404,8 +404,7 @@ func (c *CustomPage[U]) navigationBadge(ctx context.Context, base string) (strin
 func (c *CustomPage[U]) routes(p *Panel[U], route *routing.Router) {
 	route.Prefix("/" + c.slug).Name(dotted(c.slug) + ".").Group(func(route *routing.Router) {
 		route.Get("/", func(r *web.Request) *web.Response { return c.show(p, r) }).Name("show")
-		route.Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).
-			Name("actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+		precognitive(route).Post("/actions/{action}", func(r *web.Request) *web.Response { return c.runAction(p, r) }).Name("actions")
 		if len(c.handlers) > 0 {
 			route.Post("/{handler}", func(r *web.Request) *web.Response { return c.handle(p, r) }).Name("handlers")
 		}

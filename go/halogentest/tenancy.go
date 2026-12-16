@@ -388,7 +388,7 @@ func (k *tenantKit[M, U, T]) writes(record otherRecord) {
 	update := k.route("update", "record", record.key)
 	k.expect(k.browser.From(index).WithoutRedirects().PatchJSON(update, record.forged), "update", refused)
 	k.unchanged(record, "update")
-	k.expect(k.browser.From(index).WithoutRedirects().WithHeader("Precognition", "true").PatchJSON(update, record.forged), "Precognition update", refused)
+	k.expect(k.browser.From(index).WithoutRedirects().WithPrecognition().PatchJSON(update, record.forged), "Precognition update", refused)
 	k.unchanged(record, "Precognition update")
 	deleted := k.browser.From(index).WithoutRedirects().PostJSON(k.route("actions", "record", record.key, "action", "delete"), map[string]any{})
 	k.expect(deleted, "Delete action", refused)

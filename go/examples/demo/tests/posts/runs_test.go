@@ -23,22 +23,19 @@ import (
 
 func TestAPrecognitiveRunValidatesTheModalAndRunsNothing(t *testing.T) {
 	client := tests.New(t)
-	editor := tests.As(t, client, models.RoleEditor).
-		WithHeader("Precognition", "true")
+	editor := tests.As(t, client, models.RoleEditor).WithPrecognition()
 
 	editor.PostJSON("/admin/forge/posts/5/actions/delete", map[string]any{}).
-		AssertNoContent().
-		AssertHeader("Precognition-Success", "true")
+		AssertSuccessfulPrecognition()
 	client.Find[models.Post](5)
 
 	editor.PostJSON("/admin/forge/posts/5/actions/publish?version=0", map[string]any{}).
-		AssertNoContent().
-		AssertHeader("Precognition-Success", "true")
+		AssertSuccessfulPrecognition()
 	editor.PostJSON("/admin/forge/posts/5/actions/publish?version=0", map[string]any{"published_at": "2018-01-01T00:00:00Z"}).
 		AssertUnprocessable().
 		AssertInvalid("published_at")
 	editor.PostJSON("/admin/forge/posts/bulk-actions/publish-selected", map[string]any{"keys": []string{"4"}, "input": map[string]any{}}).
-		AssertNoContent()
+		AssertSuccessfulPrecognition()
 	if client.Find[models.Post](5).Published || client.Find[models.Post](4).Published {
 		t.Fatal("a precognitive run published a post")
 	}

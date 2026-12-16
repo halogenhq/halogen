@@ -562,7 +562,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 			inputs = append(inputs, i)
 		}
 	}
-	if err := validate.Items(req, fields, listed, wire, operation, req.ValidateInto(wire.Interface(), rules...)); err != nil {
+	if err := validate.Items(req, fields, listed, wire, operation, validate.Into(req, wire.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.

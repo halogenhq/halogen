@@ -204,8 +204,7 @@ func (p *Panel[U]) otherTenants(ctx context.Context, user *U, switchPath string)
 }
 
 func (p *Panel[U]) tenantMenuRoute(route *routing.Router) {
-	route.Post("/tenant-menu/actions/{action}", p.runTenantMenuAction).Name("tenant-menu.actions").
-		Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+	precognitive(route).Post("/tenant-menu/actions/{action}", p.runTenantMenuAction).Name("tenant-menu.actions")
 }
 
 func (p *Panel[U]) runTenantMenuAction(r *web.Request) *web.Response {

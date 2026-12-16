@@ -162,7 +162,7 @@ func chosenRule(ctx context.Context, field bind.Input) (validation.Rule, error) 
 
 func check(r *web.Request, member string, wire reflect.Value, submitted map[string]any, rules []validation.FieldRules) error {
 	if member == "" {
-		return r.ValidateInto(wire.Interface(), rules...)
+		return Into(r, wire.Interface(), rules...)
 	}
 	// The member is bound and validated on its own, so that a rule over
 	// another field reads the member's field, not the body's.
@@ -187,6 +187,24 @@ func check(r *web.Request, member string, wire reflect.Value, submitted map[stri
 	}
 
 	return nil
+}
+
+// Into validates the request's body into target, as r.ValidateInto does. A
+// Precognition request whose rules pass returns nil too, where the framework
+// would end it: a form's items, its dependent options and its step's hook
+// are checked after its rules.
+func Into(r *web.Request, target any, rules ...validation.FieldRules) error {
+	err := r.ValidateInto(target, rules...)
+	if passed(err) {
+		return nil
+	}
+
+	return err
+}
+
+// The framework's signal is unexported, and web.Fail answers it alone with a response that failed for no cause.
+func passed(err error) bool {
+	return err != nil && web.Fail(err).Cause() == nil
 }
 
 func withoutMember(err error, member string) error {

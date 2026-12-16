@@ -111,15 +111,13 @@ func TestAPrecognitiveRunChecksTheModalsRelationshipSelect(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
 	}))
-	editor := tests.As(t, client, models.RoleEditor).
-		WithHeader("Precognition", "true")
+	editor := tests.As(t, client, models.RoleEditor).WithPrecognition()
 
 	editor.PostJSON("/filing/forge/posts/5/actions/file-under", map[string]any{"category_id": 8}).
 		AssertUnprocessable().
 		AssertInvalid("category_id")
 	editor.PostJSON("/filing/forge/posts/5/actions/file-under", map[string]any{"category_id": 4}).
-		AssertNoContent().
-		AssertHeader("Precognition-Success", "true")
+		AssertSuccessfulPrecognition()
 }
 
 func TestAModalsRelationshipSelectNeedsTheFormsSelectAndTheRelatedResource(t *testing.T) {
