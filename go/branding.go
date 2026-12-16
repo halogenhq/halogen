@@ -69,7 +69,7 @@ func (p *Panel[U]) Manifest() *Panel[U] {
 
 // ThemeColor sets the color of the browser's chrome around the panel, such
 // as a phone's status bar, in light and dark mode:
-// halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b"), the page's own.
+// halogen.NewThemeColor("#fafaf9").Dark("#10110f"), the page's own.
 func (p *Panel[U]) ThemeColor(color *ThemeColor) *Panel[U] {
 	p.engine.checks.sets("ThemeColor")
 	p.engine.look.themeColor = color
@@ -497,10 +497,10 @@ func (l *panelLook) appearance(r *web.Request) (schema.ThemeMode, bool) {
 }
 
 func (l *panelLook) sidebarSchema(r *web.Request) schema.Sidebar {
-	if l.sidebar == nil {
-		return schema.Sidebar{}
+	var sidebar schema.Sidebar
+	if l.sidebar != nil {
+		sidebar = l.sidebar.schema
 	}
-	sidebar := l.sidebar.schema
 	// The browser writes the cookie, false once the user collapses the
 	// sidebar.
 	if cookie, err := r.Cookie(sidebarCookie); err == nil && cookie.Value == "false" && sidebar.Collapsible != schema.SidebarCollapsibleNone {

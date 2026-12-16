@@ -159,7 +159,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
             profile,
             {
                 "label": "Style guide",
-                "url": "https://theforge.example/style-guide",
+                "url": "/style-guide",
                 "openUrlInNewTab": true,
                 "icon": "book-open",
             },
@@ -172,6 +172,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
     .equals("panel.userMenu.groups.1.0.action.requiresConfirmation", true)
     .equals("auth.user.name", "An Pham (Author)")
     .equals("auth.user.avatarUrl", serde_json::Value::Null);
+    app.get("/style-guide").await.assert_ok().assert_see("House style");
     Ok(())
 }
 
@@ -429,7 +430,7 @@ async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) 
         "{html}"
     );
     assert!(
-        html.contains(r##"<meta name="theme-color" content="#0c0d0b" data-light="#fafaf9" data-dark="#0c0d0b">"##),
+        html.contains(r##"<meta name="theme-color" content="#10110f" data-light="#fafaf9" data-dark="#10110f">"##),
         "the dark page's chrome is dark: {html}"
     );
     assert!(

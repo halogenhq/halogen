@@ -25,7 +25,7 @@ func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen
 func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
 		return panel.Favicon("/favicon.ico").TouchIcon("/apple-touch-icon.png").Manifest().
-			ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b")).
+			ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#10110f")).
 			Colors(halogen.NewColors().Primary("#1447e6")).
 			Font(halogen.NewFont("Lexend").URL("/fonts/lexend.css"))
 	})
@@ -34,7 +34,7 @@ func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 		`<link rel="icon" href="/favicon.ico">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
-		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#0c0d0b">`,
+		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#10110f">`,
 		`<link rel="stylesheet" href="/fonts/lexend.css">`,
 		`:root{--font-sans:&#34;Lexend&#34;`,
 		`--primary:#`,
@@ -45,7 +45,7 @@ func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 	}
 	client.SetCookie("appearance", "dark")
 	dark := client.Get("/admin/login").AssertOK()
-	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#0c0d0b"`) {
+	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#10110f"`) {
 		t.Errorf("the user's dark choice doesn't paint the page dark:\n%s", dark.Body)
 	}
 	if dark.Header.Get("Accept-CH") != "Sec-CH-Prefers-Color-Scheme" {
@@ -92,6 +92,12 @@ func TestTheSidebarCollapsesAsItsCookieSays(t *testing.T) {
 	client.SetCookie("sidebar_state", "false")
 	if body := client.Get("/admin/login").Body; !strings.Contains(body, `"sidebar":{"breakpoint":"md","collapsible":"offcanvas","isCollapsed":true,"width":"18rem"}`) {
 		t.Errorf("the sidebar isn't collapsed as its cookie says:\n%s", body)
+	}
+
+	client = brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel })
+	client.SetCookie("sidebar_state", "false")
+	if body := client.Get("/admin/login").Body; !strings.Contains(body, `"sidebar":{"isCollapsed":true}`) {
+		t.Errorf("the sidebar that the panel doesn't set isn't collapsed as its cookie says:\n%s", body)
 	}
 }
 

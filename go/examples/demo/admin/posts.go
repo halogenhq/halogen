@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -244,10 +245,10 @@ func Posts() *Resource[models.Post] {
 		Infolist(postInfolist).
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
-				table.NewTextColumn(&p.ID).Label("ID").Sortable(),
-				table.NewTextColumn(&p.Title).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
-				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
-				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
+				table.NewTextColumn(&p.ID).Label("ID").Sortable().Toggleable(),
+				table.NewTextColumn(&p.Title).Description(&p.Excerpt).Weight(schema.FontWeightSemibold).IconFunc(pinned).Sortable().Searchable().CardTitle(),
+				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS).Toggleable(),
+				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).Toggleable().CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
 				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
@@ -263,7 +264,7 @@ func Posts() *Resource[models.Post] {
 				table.NewCheckboxColumn(&p.CommentsEnabled).Label("Comments open"),
 				// Covers are landscape, as the website crops them.
 				table.NewImageColumn(&p.Cover).Alt("Cover").Disk("local").ImageWidth(48).ImageHeight(32),
-				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
+				table.NewTextColumn(&p.CreatedAt).DateTime().Label("Created").Sortable().Toggleable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
 				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
@@ -318,6 +319,7 @@ func Posts() *Resource[models.Post] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
+				SearchPlaceholder("Search text, author, slug or ID").
 				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
@@ -505,8 +507,7 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Icon(schema.IconSend).
-		Color(schema.ColorSuccess).
+	return d.Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(post *models.Post) string {
 			return "Readers see “" + post.Title + "” on the website."
@@ -865,7 +866,8 @@ func (SyncPartnerFeed) Authorize(ctx context.Context, user *models.User) error {
 func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
 	articles, err := httpclient.GetJSON[[]feedArticle](ctx, services.From(ctx).PartnerFeedURL)
 	if err != nil {
-		return nil, err
+		laravel.Report(ctx, err)
+		return action.Danger("The partners' feed doesn't answer. Try again later."), nil
 	}
 	publication, _ := tenancy.Key[int64](ctx)
 	var filed, updated int

@@ -293,7 +293,7 @@ mod tests {
         let dark = tokens(&sheets, &preset.colors, Mode::Dark, Density::Compact);
         assert_eq!(dark["--primary"], "#7c3aed");
         assert_eq!(
-            dark["--background"], "#0c0d0b",
+            dark["--background"], "#10110f",
             "a token that the theme leaves as it is"
         );
         assert_eq!(
@@ -321,7 +321,7 @@ mod tests {
         );
         assert!(
             problems.contains(
-                &"`--muted-foreground` on `--background` is 2.31:1 in light mode, under 4.5:1 (comfortable and compact)"
+                &"`--muted-foreground` on `--background` is 2.33:1 in light mode, under 4.5:1 (comfortable and compact)"
                     .to_owned()
             ),
             "{problems:#?}"

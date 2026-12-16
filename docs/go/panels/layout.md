@@ -46,7 +46,7 @@ Schema pages, record pages and registered custom pages also take `MaxContentWidt
 
 ## Set how the sidebar collapses
 
-`halogen.NewSidebar()` starts at 16rem and collapses to a 3rem rail. Change those with `Width` and `CollapsedWidth`. Supply CSS lengths. An empty string stops registration with `the sidebar's width "" isn't a CSS length: give one such as 18rem or 280px`.
+`halogen.NewSidebar()` starts at 16rem, with the page beside it as a sheet, and collapses to a 3rem rail with a 0.5rem margin on each side. Change those with `Width` and `CollapsedWidth`. Supply CSS lengths. An empty string stops registration with `the sidebar's width "" isn't a CSS length: give one such as 18rem or 280px`.
 
 Use `FullyCollapsible` to hide the rail or `WithoutCollapsing` to keep the desktop sidebar open. Below `Breakpoint` the sidebar opens over the content in either case. The window thresholds are `schema.ScreenSizeSM` (40rem), `ScreenSizeMD` (48rem), `ScreenSizeLG` (64rem, the default) and `ScreenSizeXL` (80rem). The React renderer docks the sidebar at 48rem or wider even with the smallest setting.
 

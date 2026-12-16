@@ -385,13 +385,7 @@ func (p *panel) paletteOptions() *schema.GlobalSearch {
 	if p.palette.disabled {
 		return nil
 	}
-	searched := len(p.palette.providers) > 0
-	for _, resource := range p.resources {
-		if _, enabled := resource.globalSearchOrder(); enabled {
-			searched = true
-		}
-	}
-	if !searched {
+	if len(p.palette.providers) == 0 && len(p.searched()) == 0 {
 		return nil
 	}
 	delay := 500 * time.Millisecond
@@ -423,6 +417,20 @@ func (p *panel) globalSearch(r *web.Request) *web.Response {
 	return web.JSON(groups).WithHeader("Cache-Control", "no-store")
 }
 
+// The resources that the global search reads: a clone beside its resource shows the same records again.
+func (p *panel) searched() []*resource {
+	var searched []*resource
+	seen := make(map[*resource]bool)
+	for _, resource := range p.resources {
+		if _, enabled := resource.globalSearchOrder(); enabled && !seen[resource.registered()] {
+			seen[resource.registered()] = true
+			searched = append(searched, resource)
+		}
+	}
+
+	return searched
+}
+
 func (p *panel) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
 	type target struct {
 		search *resource
@@ -430,10 +438,9 @@ func (p *panel) searchGroups(ctx context.Context, text string) ([]GlobalSearchGr
 		labels Labels
 	}
 	var targets []target
-	for _, resource := range p.resources {
-		if order, enabled := resource.globalSearchOrder(); enabled {
-			targets = append(targets, target{resource, order, resource.Labels()})
-		}
+	for _, resource := range p.searched() {
+		order, _ := resource.globalSearchOrder()
+		targets = append(targets, target{resource, order, resource.Labels()})
 	}
 	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)

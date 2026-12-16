@@ -490,7 +490,7 @@ func post(
 		p.Fee = new(1_500_000 + int64(index%3)*500_000)
 	}
 	if index%15 == 7 {
-		p.CanonicalURL = new("https://blog.example.org/" + models.Slug(title))
+		p.CanonicalURL = new("https://example.org/" + models.Slug(title))
 	}
 
 	return p

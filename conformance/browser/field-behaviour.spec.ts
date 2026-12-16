@@ -50,7 +50,7 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     const canonical = page.getByLabel('Canonical URL', { exact: true });
     await expect(canonical, 'the canonical URL is disabled').toBeDisabled();
     await expect(canonical, 'it shows where the post first ran').toHaveValue(
-        'https://blog.example.org/accessible-forms-in-practice',
+        'https://example.org/accessible-forms-in-practice',
     );
     await expect(page.getByText('Set on import'), 'its hint shows beside its label').toHaveCount(1);
     await expect(canonical, 'its hint describes it').toHaveAttribute('aria-describedby', /canonical_url-hint/);

@@ -139,7 +139,6 @@ type SendIssue struct{}
 // section, which has nothing to read yet, from going out.
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
 	return d.Label("Send").
-		Icon(schema.IconSend).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(issue *models.Issue) string {
 			return fmt.Sprintf("Every subscribed reader receives #%d now.", issue.Number)

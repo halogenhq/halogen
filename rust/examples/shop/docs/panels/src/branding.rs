@@ -17,7 +17,7 @@ pub mod name_identify_panel {
             .brand_logo_collapsed("/logo-mark.svg")
             .favicon("/favicon.svg")
             .touch_icon("/apple-touch-icon.png")
-            .theme_color(ThemeColor::new("#fafaf9").dark("#0c0d0b"))
+            .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
             .manifest()
             .colors(Colors::new().primary("#3654d5"))
     }

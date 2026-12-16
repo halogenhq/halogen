@@ -12,29 +12,39 @@ export { expect };
 
 // What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
 // control.
-const FAILED_LOAD = /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
+const FAILED_LOAD =
+    /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
 
 /**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
  * fails on any of them, apart from those it allows as the ones it causes. WebKit cancels the loads of a page that a
- * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load that
- * follows a cancelled one on its page within a second is that, and not the panel's.
+ * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load of a
+ * page whose next document is on its way, or that follows a cancelled one on its page within a second, is that, and
+ * not the panel's.
  */
 class BrowserErrors {
     readonly messages: string[] = [];
     private readonly allowed: RegExp[] = [];
     private readonly watched = new WeakSet<BrowserContext>();
     private readonly cancelled = new WeakMap<Page, number>();
+    private readonly leaving = new WeakSet<Page>();
 
     watch(context: BrowserContext) {
         if (this.watched.has(context)) return;
         this.watched.add(context);
         const report = (page: Page | null, message: string) => {
-            const left = page && Date.now() - (this.cancelled.get(page) ?? -Infinity) < 1_000;
+            const left =
+                page && (this.leaving.has(page) || Date.now() - (this.cancelled.get(page) ?? -Infinity) < 1_000);
             if (!(left && FAILED_LOAD.test(message))) this.messages.push(message);
         };
         if (context.browser()?.browserType().name() === 'webkit') {
             const watchPage = (page: Page) => {
+                page.on('request', (request) => {
+                    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.leaving.add(page);
+                });
+                page.on('framenavigated', (frame) => {
+                    if (frame === page.mainFrame()) this.leaving.delete(page);
+                });
                 page.on('requestfailed', (request) => {
                     if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
                 });
@@ -339,8 +349,7 @@ export const columnIndex = (table: Locator, label: string) =>
  * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table
  * has a columns layout.
  */
-export const cards = (page: Page, name: string) =>
-    page.getByRole('list', { name, exact: true }).getByRole('listitem');
+export const cards = (page: Page, name: string) => page.getByRole('list', { name, exact: true }).getByRole('listitem');
 
 // The seed gives each of the first three published posts, post 1 among them, an old link: its own with `-first-look`.
 export const redirectsNotice = (page: Page, withOldLinks = true) =>

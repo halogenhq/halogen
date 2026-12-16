@@ -59,6 +59,9 @@ func Panel() *halogen.Panel[models.User] {
 		Path(Path).
 		Renderer(renderer).
 		Favicon("/favicon.ico").
+		// A staff writer works in both panels, and tells the portal by its
+		// blue.
+		Colors(halogen.NewColors().Primary("#1447e6")).
 		WithoutLogin().
 		Registration(accounts.NewRegistration(signUpForm, registerContributor)).
 		EmailVerification().

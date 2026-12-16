@@ -44,7 +44,7 @@ func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 			Sort(1).
 			VisibleFor(policies.CreatePost),
 		navigation.NewItem("Analytics").
-			URL("https://analytics.theforge.example").
+			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).
 			Group(deskAdministration).
@@ -57,7 +57,7 @@ func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
 func userMenuLinks() []*navigation.MenuItem {
 	return []*navigation.MenuItem{
 		navigation.NewMenuItem("Style guide").
-			URL("https://theforge.example/style-guide").
+			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
 			VisibleFor(policies.ViewStyleGuide),
