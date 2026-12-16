@@ -78,10 +78,33 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     let export_finished = format_ident!("{resource}ExportFinished");
     let items = exchange.export.as_ref().map(|_| {
         quote! {
-            /// The pages of the records whose keys are `keys`, in that order, among `matching`'s:
-            /// those of a queued export's job, which its plan froze, with their aggregates without the
-            /// related records in `trash`. A record that left `matching` since, as one deleted, out of
-            /// the user's scope or of the export's filters now, is left out.
+            /// The pages of the first `row_cap` of `matching`'s records in `sort`'s order, with the
+            /// relations of the `shown` columns: one query sorts them and reads their keys, and each
+            /// page then loads its records by key.
+            fn sorted_pages(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                sort: Sort,
+                row_cap: u64,
+                shown: ::std::vec::Vec<::std::string::String>,
+                slug: ::std::string::String,
+            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
+                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
+                    let keys = in_order(::core::clone::Clone::clone(&matching), &sort)
+                        .limit(row_cap)
+                        .select_column(qualified(<ResourceModel as ::laravel::model::Model>::META.key.name()));
+                    let keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> =
+                        ::halogen::macro_support::Trace::new(&slug, "export").query(keys.get()).await?;
+                    let mut pages = frozen_pages(matching, keys, (shown, sort.trash), slug);
+                    while let ::core::option::Option::Some(page) = ::laravel::stream::TryStreamExt::try_next(&mut pages).await? {
+                        yield page;
+                    }
+                })
+            }
+
+            /// The pages of the records whose keys are `keys`, in that order, among `matching`'s, with
+            /// their aggregates without the related records in `trash`. A record that left `matching`
+            /// since, as one deleted, out of the user's scope or of the export's filters now, is left
+            /// out.
             fn frozen_pages(
                 matching: ::laravel::db::Builder<ResourceModel>,
                 keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key>,
@@ -256,13 +279,11 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let query = &request.query;
                     let rows = trace.query(::core::clone::Clone::clone(&matching).count()).await?;
                     // Pages rather than a cursor, which reads no relation and holds its connection
-                    // until it ends, so that the relation columns load with each page; each after the
-                    // last record of the one before it, rather than at an offset that reads every
-                    // record before it again.
+                    // until it ends, so that the relation columns load with each page.
                     let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
                     let slug = ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self));
                     let sort = Sort::of(&table, query, related_trash(::core::option::Option::Some(user)).await?)?;
-                    let pages = keyset_pages(matching, sort, names, slug);
+                    let pages = sorted_pages(matching, sort, action.row_cap(), names, slug);
                     let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {

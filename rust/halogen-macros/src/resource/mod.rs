@@ -503,7 +503,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         ),
         write_helpers(&columns),
         queries(declaration),
-        sorting(&index_names, &index_row_of, &relations.sort_values, resource, user),
+        sorting(&index_names, &index_row_of, resource, user),
         rows(resource, &mode.row_states, user),
         record_writes,
         change_items(&columns),
