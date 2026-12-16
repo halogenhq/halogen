@@ -501,6 +501,70 @@ func TestARelationFollowsItsForeignKeyAndItsTitle(t *testing.T) {
 	}
 }
 
+func TestWhatShowsARelationshipLeavesAClientsTableWithItsKeptOutForeignKey(t *testing.T) {
+	probe, s := bind.NewProbe[story]()
+	bound, err := table.New(
+		table.NewTextColumn(&s.Title).Sortable().Searchable(),
+		table.NewRelationshipTextColumn(&s.Writer, "name").Sortable().Searchable(),
+		table.NewComputedTextColumn("byline", func(s *story) string { return fmt.Sprint(s.WriterID) }).SortableBy(&s.Title),
+	).
+		Searchable(table.NewRelatedSearch(&s.Writer, "name")).
+		Filters(
+			table.NewRelationshipSelectFilter(&s.Writer, "name"),
+			table.NewQueryBuilder().Constraints(table.NewTextConstraint(&s.Title), table.NewRelationshipConstraint(&s.Writer)),
+		).
+		DefaultGroup(table.NewRelationshipGroup(&s.Writer, "name")).
+		BindTable(probe, "title")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		keptOut []any
+		want    []string
+	}{
+		"its foreign key": {[]any{&s.WriterID}, []string{"title"}},
+		"itself":          {[]any{&s.Writer}, []string{"title"}},
+		// A function may read the kept-out column, so what it computes leaves with any.
+		"another column": {[]any{&s.Fee}, []string{"title", "writer__name"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept, err := probe.KeptOut(test.keptOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			list, withheld, err := bound.ForClient(t.Context(), kept)
+			if err != nil {
+				t.Fatal(err)
+			}
+			declared := list.Withheld(withheld).Table(bound.Schema)
+			var columns []string
+			for _, column := range declared.Columns {
+				var name string
+				if err := json.Unmarshal(column.Props["name"], &name); err != nil {
+					t.Fatal(err)
+				}
+				columns = append(columns, name)
+			}
+			if !slices.Equal(columns, test.want) || !slices.Equal(list.Sortable, test.want) || len(list.Computed) != 0 {
+				t.Errorf("a client reads %v, sorts by %v and reads %d computed columns, want %v", columns, list.Sortable, len(list.Computed), test.want)
+			}
+			shows := slices.Contains(test.want, "writer__name")
+			if (len(list.SearchRelated) > 0) != shows || (len(list.Related) > 0) != shows {
+				t.Errorf("a client searches %v and reads %v", list.SearchRelated, list.Related)
+			}
+			if (len(list.Groups) > 0) != shows || (declared.DefaultGroup != nil) != shows {
+				t.Errorf("a client groups by %v, at first by %v", list.Groups, declared.DefaultGroup)
+			}
+			if filters := len(list.Filters); (filters == 2) != shows {
+				t.Errorf("a client filters by %d filters", filters)
+			}
+			if constraints := string(declared.Filters[len(declared.Filters)-1].Props["constraints"]); strings.Contains(constraints, `"writer"`) != shows {
+				t.Errorf("a client's query builder offers %s", constraints)
+			}
+		})
+	}
+}
+
 func admins() auth.Ability[member] {
 	return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
 }

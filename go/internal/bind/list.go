@@ -226,6 +226,11 @@ type RelatedColumn struct {
 	Exact bool
 }
 
+// Name returns the name of the column that shows c, such as author__name.
+func (c RelatedColumn) Name() string {
+	return c.Relation + "__" + c.Column
+}
+
 // A relationship to the list's own model reads its own rows through the alias.
 const relatedAlias = "halogen_related"
 

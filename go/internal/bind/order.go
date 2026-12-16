@@ -172,7 +172,7 @@ const (
 func (c RelatedColumn) join() *orderJoin {
 	return &orderJoin{
 		sub:    db.Table(c.Table).Select(c.Key+" as "+relatedKey, c.Column+" as "+relatedValue),
-		alias:  c.Relation + "__" + c.Column,
+		alias:  c.Name(),
 		key:    relatedKey,
 		column: c.Owner + "." + c.ForeignKey,
 	}

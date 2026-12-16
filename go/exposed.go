@@ -21,6 +21,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -44,41 +45,74 @@ func (e exposed) pages() *resourcePages {
 	return (&resourcePages{panel: e.panel, resource: e.resource}).reading()
 }
 
-type withoutFieldsKey struct{}
+type keptOutKey struct{}
 
-type withheldColumns struct {
-	slug, columns string
+type keptOutOf struct {
+	slug string
+	kept *bind.KeptOut
 }
 
-// within narrows the resource's table on the request by the columns that the exposure keeps out, so that no search,
-// filter, sort, group or summary reaches them.
+// within narrows the resource's table on the request by what the exposure keeps out, so that no search, filter, sort,
+// group or summary reaches it.
 func (e exposed) within(r *web.Request) *web.Request {
-	excluded := e.exposure().ExcludedFields
-	if len(excluded) == 0 {
+	kept := e.exposure().KeptOut
+	if kept == nil {
 		return r
 	}
-	columns := strings.Join(slices.Sorted(slices.Values(excluded)), ",")
 
-	return r.WithContext(context.WithValue(r.Context(), withoutFieldsKey{}, withheldColumns{e.resource.labels.Slug, columns}))
+	return r.WithContext(context.WithValue(r.Context(), keptOutKey{}, keptOutOf{e.resource.labels.Slug, kept}))
 }
 
-func (r *resource) withoutFields(ctx context.Context) string {
-	withheld, ok := ctx.Value(withoutFieldsKey{}).(withheldColumns)
-	if !ok || withheld.slug != r.labels.Slug {
-		return ""
+func (r *resource) keptOut(ctx context.Context) *bind.KeptOut {
+	if of, ok := ctx.Value(keptOutKey{}).(keptOutOf); ok && of.slug == r.labels.Slug {
+		return of.kept
 	}
 
-	return withheld.columns
+	return nil
 }
 
-// A program reads none of the members that the pages keep for themselves, such as $title, nor a column that the
-// exposure keeps out.
+// A program reads none of the members that the pages keep for themselves, such as $title, nor what the exposure keeps
+// out.
 func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 	maps.DeleteFunc(record, func(name string, _ jsontext.Value) bool {
-		return strings.HasPrefix(name, "$") || e.exposure().Excludes(name)
+		return strings.HasPrefix(name, "$") || e.exposure().KeptOut.Holds(name)
 	})
 
 	return record
+}
+
+// uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
+// a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
+// page starts with it before any hook, or what an entry shows of the record's relationships.
+func (e exposed) uncomputed(record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
+	if e.exposure().KeptOut == nil {
+		return values, nil
+	}
+	own, err := e.resource.editAttributes(record)
+	if err != nil {
+		return nil, err
+	}
+	whole, err := wire.Record(record)
+	if err != nil {
+		return nil, err
+	}
+	related := e.resource.entries.form
+	if infolist := e.resource.entries.infolist; infolist != nil {
+		related = infolist.Entries
+	}
+	related = slices.DeleteFunc(slices.Clone(related), func(entry bind.Entry) bool { return len(entry.Relations) == 0 && entry.Aggregate == nil })
+	kept := schema.ResourceRecord{}
+	for name, value := range values {
+		if slices.ContainsFunc(related, func(entry bind.Entry) bool { return entry.Name == name }) {
+			kept[name] = value
+		} else if value, ok := own[name]; ok {
+			kept[name] = value
+		} else if value, ok := whole[name]; ok {
+			kept[name] = value
+		}
+	}
+
+	return kept, nil
 }
 
 // listQuery checks a program's query string against the list as the user sees it, where the pages' own drop what they
@@ -295,8 +329,9 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		attributes, err = e.represented(r, record)
 	} else {
 		var view schema.RecordView
-		view, err = pg.recordViewOf(r, record)
-		attributes = view.Record
+		if view, err = pg.recordViewOf(r, record); err == nil {
+			attributes, err = e.uncomputed(record, view.Record)
+		}
 	}
 	if err != nil {
 		return exposedRecord{}, err
