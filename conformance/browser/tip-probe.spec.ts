@@ -10,7 +10,7 @@ for (const type of [webkit, chromium]) {
             const browser = await type.launch();
             const context = await browser.newContext({
                 baseURL,
-                storageState: sessionFile(renderer, 'moderator'),
+                storageState: sessionFile('moderator'),
                 viewport: { width: 1440, height: 900 },
             });
             const page = await context.newPage();
@@ -61,7 +61,7 @@ test.describe('webkit', () => {
             const browser = await webkit.launch();
             const context = await browser.newContext({
                 baseURL,
-                storageState: sessionFile(renderer, 'admin'),
+                storageState: sessionFile('admin'),
                 viewport: { width, height: 900 },
                 hasTouch: width < 800,
             });
