@@ -54,7 +54,7 @@ use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::{Badge, PanelUser, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
@@ -198,12 +198,7 @@ pub fn page_keys(page: &Value, route_key: &str) -> Vec<String> {
 /// `join_rows`, which holds them by route key, to the records of `page`, whose route key is the
 /// attribute `route_key`, rendered as the columns show them. A record without a join row shows
 /// none.
-pub fn add_join_rows<M: 'static>(
-    page: &mut Value,
-    route_key: &str,
-    table: &Table<M>,
-    join_rows: &BTreeMap<String, Value>,
-) {
+pub fn add_join_rows(page: &mut Value, route_key: &str, table: &TableSpec, join_rows: &BTreeMap<String, Value>) {
     let Some(records) = page.get_mut("data").and_then(Value::as_array_mut) else {
         return;
     };
@@ -1497,12 +1492,13 @@ mod tests {
 
     #[test]
     fn each_record_of_a_page_takes_the_rendered_columns_of_its_join_row_that_the_user_sees() {
-        use crate::table::{IconColumn, TextColumn};
+        use crate::table::{IconColumn, Table, TextColumn};
 
         let table = Table::<Tag>::new().columns((
             IconColumn::join_row(Beat::lead_editor).boolean(),
             TextColumn::join_row(Beat::notes).markdown().visible_for(read_notes),
         ));
+        let table = TableSpec::from(table);
         let page = || {
             serde_json::json!({
                 "data": [{ "slug": "news", "name": "News" }, { "slug": "tutorials", "name": "Tutorials" }],

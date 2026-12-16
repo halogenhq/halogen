@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::form::FormSpec;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
-use crate::table::Table;
+use crate::table::TableSpec;
 
 /// Whose a resource's records are in a panel with tenants, as `#[halogen::resource]` declares it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,12 +173,12 @@ pub fn owner_of<M: 'static, C: 'static, B: 'static>(tenant: Option<&str>) -> Opt
 /// never lets a user choose; a resource owned through a parent that no `#[belongs_to]` relation
 /// reaches, when `owning` is empty; and a unique field of a resource owned through a parent, whose
 /// table holds no tenant to scope the check by.
-pub fn tenant_problems<M: 'static>(
+pub fn tenant_problems(
     resource: &str,
     ownership: TenantOwnership,
     owning: &[&str],
     form: &FormSpec,
-    table: &Table<M>,
+    table: &TableSpec,
 ) -> Vec<String> {
     let TenantOwnership::Owned { by, .. } = ownership else {
         return Vec::new();
@@ -336,7 +336,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, TextInput};
     use crate::model_column::fixtures::Post;
-    use crate::table::{SelectFilter, TextColumn, ToggleColumn};
+    use crate::table::{SelectFilter, Table, TextColumn, ToggleColumn};
 
     struct Publication;
     struct Team;
@@ -427,13 +427,14 @@ mod tests {
     fn nothing_writes_or_filters_the_ownership_column() {
         // `title` stands for the ownership column.
         let form = Form::<Post>::new().components((TextInput::new(Post::BODY), TextInput::new(Post::TITLE)));
-        let table = Table::<Post>::new()
+        let table: TableSpec = Table::<Post>::new()
             .columns((
                 TextColumn::new(Post::BODY).searchable(),
                 TextColumn::new(Post::TITLE).searchable(),
                 ToggleColumn::new(Post::PUBLISHED),
             ))
-            .filters([SelectFilter::new(Post::TITLE).options([("forge", "The Forge")])]);
+            .filters([SelectFilter::new(Post::TITLE).options([("forge", "The Forge")])])
+            .into();
         let problems = tenant_problems(
             "PostResource",
             owned_by(Ownership::Column("title")),
@@ -455,7 +456,7 @@ mod tests {
     fn a_record_owned_through_its_parent_checks_nothing_unique_and_needs_a_belongs_to_relation() {
         // `title` stands for the parent's foreign key, which the form writes.
         let form = Form::<Post>::new().components((TextInput::new(Post::BODY).unique(), TextInput::new(Post::TITLE)));
-        let table = Table::<Post>::new();
+        let table: TableSpec = Table::<Post>::new().into();
         let problems = tenant_problems("CommentResource", through_post(), &["title"], &form.spec, &table);
         assert_eq!(
             problems.len(),

@@ -235,7 +235,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 /// tab select, or of those, the selected ones.
                 async fn exported(
                     &self,
-                    table: &::halogen::table::Table<#model>,
+                    table: &::halogen::macro_support::TableSpec,
                     request: &::halogen::export::ExportRequest,
                     user: &#user,
                     scope: Scope<'_>,

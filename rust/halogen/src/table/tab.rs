@@ -21,6 +21,12 @@ use crate::table::Constraint;
 /// ])
 /// ```
 pub struct Tab<M> {
+    pub(super) spec: TabSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+#[derive(Clone)]
+pub(super) struct TabSpec {
     name: &'static str,
     label: Option<Label>,
     icon: Option<Icon>,
@@ -28,15 +34,14 @@ pub struct Tab<M> {
     closure: Option<QueryClosure>,
     badge_count: bool,
     badge_color: Option<Color>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Tab<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Tab")
-            .field("name", &self.name)
-            .field("badge_count", &self.badge_count)
+            .field("name", &self.spec.name)
+            .field("badge_count", &self.spec.badge_count)
             .finish_non_exhaustive()
     }
 }
@@ -64,26 +69,28 @@ impl<M> Tab<M> {
     /// The tab that `tab=name` opens. Its label defaults to the name, as in "Published".
     pub fn new(name: &'static str) -> Self {
         Self {
-            name,
-            label: None,
-            icon: None,
-            constraints: Vec::new(),
-            closure: None,
-            badge_count: false,
-            badge_color: None,
+            spec: TabSpec {
+                name,
+                label: None,
+                icon: None,
+                constraints: Vec::new(),
+                closure: None,
+                badge_count: false,
+                badge_color: None,
+            },
             model: PhantomData,
         }
     }
 
     /// The tab's text, as words or a key of the application's [`Catalog`](crate::i18n::Catalog).
     pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.label = Some(label.into());
+        self.spec.label = Some(label.into());
         self
     }
 
     /// The icon before the tab's text.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+        self.spec.icon = Some(icon);
         self
     }
 
@@ -104,7 +111,7 @@ impl<M> Tab<M> {
             Ok(value) => Constraint::Equals(column.name(), value),
             Err(error) => panic!("a tab's filter value must serialize to JSON: {error}"),
         };
-        self.constraints.push(constraint);
+        self.spec.constraints.push(constraint);
         self
     }
 
@@ -126,7 +133,7 @@ impl<M> Tab<M> {
             serde_json::to_value(value)
                 .unwrap_or_else(|error| panic!("a tab's constraint value must serialize to JSON: {error}"))
         };
-        self.constraints.push(match is {
+        self.spec.constraints.push(match is {
             Is::Null => Constraint::IsNull(name),
             Is::NotNull => Constraint::IsNotNull(name),
             Is::Above(value) => Constraint::Gt(name, json(value)),
@@ -141,16 +148,40 @@ impl<M> Tab<M> {
     /// Shows how many records the tab keeps beside its label: every counted tab in one deferred query,
     /// however the table pages.
     pub fn badge_count(mut self) -> Self {
-        self.badge_count = true;
+        self.spec.badge_count = true;
         self
     }
 
     /// The color of the tab's badge, gray without one, as a queue that needs attention in warning.
     pub fn badge_color(mut self, color: Color) -> Self {
-        self.badge_color = Some(color);
+        self.spec.badge_color = Some(color);
         self
     }
+}
 
+impl<M: HasQuery> Tab<M> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user, beside the
+    /// tab's columns' constraints, for a condition that no column holds, such as one on the time of
+    /// the request, as Filament's `modifyQueryUsing` does.
+    ///
+    /// ```ignore
+    /// Tab::new("scheduled").query_with(|query, _user: &User| query.filter(Post::published_at.gt(Timestamp::now())))
+    /// ```
+    ///
+    /// A guest's list runs none: the tab keeps no record for a guest.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
+    {
+        self.spec.closure = Some(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
+            query(builder, user)
+        }));
+        self
+    }
+}
+
+impl TabSpec {
     /// The tab's value in the `tab` query string.
     pub fn name(&self) -> &'static str {
         self.name
@@ -179,38 +210,10 @@ impl<M> Tab<M> {
     }
 }
 
-impl<M: HasQuery> Tab<M> {
-    /// Keeps the records that `query` keeps of the model's query for the panel's user, beside the
-    /// tab's columns' constraints, for a condition that no column holds, such as one on the time of
-    /// the request, as Filament's `modifyQueryUsing` does.
-    ///
-    /// ```ignore
-    /// Tab::new("scheduled").query_with(|query, _user: &User| query.filter(Post::published_at.gt(Timestamp::now())))
-    /// ```
-    ///
-    /// A guest's list runs none: the tab keeps no record for a guest.
-    pub fn query_with<U, F>(mut self, query: F) -> Self
-    where
-        U: Send + Sync + 'static,
-        F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
-    {
-        self.closure = Some(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
-            query(builder, user)
-        }));
-        self
-    }
-}
-
 impl<M> Clone for Tab<M> {
     fn clone(&self) -> Self {
         Self {
-            name: self.name,
-            label: self.label.clone(),
-            icon: self.icon,
-            constraints: self.constraints.clone(),
-            closure: self.closure.clone(),
-            badge_count: self.badge_count,
-            badge_color: self.badge_color,
+            spec: self.spec.clone(),
             model: PhantomData,
         }
     }
@@ -231,17 +234,17 @@ mod tests {
             .filter(Post::FEATURED, None)
             .badge_count();
         assert_eq!(
-            tab.constraints(),
+            tab.spec.constraints(),
             [
                 Constraint::Equals("published", json!(false)),
                 Constraint::IsNull("featured")
             ]
         );
         assert_eq!(
-            serde_json::to_value(tab.to_schema()).unwrap(),
+            serde_json::to_value(tab.spec.to_schema()).unwrap(),
             json!({ "name": "scheduled", "label": "Scheduled", "icon": "clock", "badgeCount": true })
         );
-        let all = serde_json::to_value(Tab::<Post>::new("all").label("Everything").to_schema()).unwrap();
+        let all = serde_json::to_value(Tab::<Post>::new("all").label("Everything").spec.to_schema()).unwrap();
         assert_eq!(all, json!({ "name": "all", "label": "Everything" }));
     }
 
@@ -253,14 +256,14 @@ mod tests {
             .constraint(Post::TITLE, Is::OneOf(vec!["a".to_owned(), "b".to_owned()]))
             .badge_color(Color::Warning);
         assert_eq!(
-            tab.constraints(),
+            tab.spec.constraints(),
             [
                 Constraint::IsNull("published_at"),
                 Constraint::Gte("views", json!(10)),
                 Constraint::In("title", vec![json!("a"), json!("b")]),
             ]
         );
-        assert_eq!(tab.to_schema().badge_color, Some(Color::Warning));
+        assert_eq!(tab.spec.to_schema().badge_color, Some(Color::Warning));
     }
 
     #[test]
@@ -272,7 +275,7 @@ mod tests {
                     query.push(format!("scheduled for {user}"));
                     query
                 });
-        let constraints = tab.constraints();
+        let constraints = tab.spec.constraints();
         let [columns, Constraint::Query(callback)] = &constraints[..] else {
             panic!("the tab's closure comes after its columns");
         };
@@ -282,6 +285,6 @@ mod tests {
             callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
             ["scheduled for ann"]
         );
-        assert!(tab.closure().is_some() && Tab::<Post>::new("all").closure().is_none());
+        assert!(tab.spec.closure().is_some() && Tab::<Post>::new("all").spec.closure().is_none());
     }
 }

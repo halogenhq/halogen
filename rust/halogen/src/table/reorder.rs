@@ -1,8 +1,8 @@
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
-use super::Table;
 use super::sort::{DefaultLevel, SortDirection};
+use super::{Table, TableSpec};
 use crate::{ModelColumn, Position};
 
 /// Checks the route keys of a reorder, `keys`, before any record is read, with laravel-rust's rules:
@@ -56,7 +56,7 @@ impl<M: 'static> Table<M> {
         C: ModelColumn<M>,
         C::Value: Position,
     {
-        self.reorder = Some(column.name());
+        self.spec.reorder = Some(column.name());
         self
     }
 
@@ -64,17 +64,19 @@ impl<M: 'static> Table<M> {
     /// top holds the most, as a column that new records join at the top does. They run from 1 up,
     /// `SortDirection::Asc`, by default.
     pub fn reorder_direction(mut self, direction: SortDirection) -> Self {
-        self.reorder_direction = Some(direction);
+        self.spec.reorder_direction = Some(direction);
         self
     }
+}
 
-    /// Whether the user may put the records in order (see [`reorderable`](Self::reorderable)).
+impl TableSpec {
+    /// Whether the user may put the records in order (see `reorderable`).
     pub fn is_reorderable(&self) -> bool {
         self.reorder.is_some()
     }
 
     /// The column that keeps the table's order, and its direction, or none for a table that isn't
-    /// [`reorderable`](Self::reorderable).
+    /// `reorderable`.
     pub fn reorder_column(&self) -> Option<ReorderColumn> {
         self.reorder.map(|column| ReorderColumn {
             column,
@@ -142,16 +144,17 @@ mod tests {
 
     #[test]
     fn a_reorderable_table_on_one_page_sorted_by_its_positions_boots() {
-        assert!(reorderable().reorder_problems("PostResource").is_empty());
+        assert!(reorderable().spec.reorder_problems("PostResource").is_empty());
         let descending = reorderable()
             .default_sort(Post::VIEWS, SortDirection::Desc)
             .reorder_direction(SortDirection::Desc);
-        assert!(descending.reorder_problems("PostResource").is_empty());
+        assert!(descending.spec.reorder_problems("PostResource").is_empty());
         assert!(
             Table::<Post>::new()
                 .client_side()
                 .default_sort(Post::VIEWS, SortDirection::Asc)
                 .reorderable(Post::VIEWS)
+                .spec
                 .reorder_problems("PostResource")
                 .is_empty()
         );
@@ -163,7 +166,7 @@ mod tests {
             .default_sort(Post::VIEWS, SortDirection::Asc)
             .reorderable(Post::VIEWS);
         assert_eq!(
-            paged.reorder_problems("PostResource"),
+            paged.spec.reorder_problems("PostResource"),
             [
                 "PostResource puts every one of its records in order, which one page shows: add `without_pagination()` \
               or `client_side()` to the table"
@@ -172,7 +175,7 @@ mod tests {
 
         let grouped = reorderable().groups([Group::new(Post::PUBLISHED)]);
         assert_eq!(
-            grouped.reorder_problems("PostResource"),
+            grouped.spec.reorder_problems("PostResource"),
             [
                 "PostResource can't group its records and keep them in the order of `views`: remove `groups(..)` \
               or `reorderable(..)`"
@@ -184,24 +187,24 @@ mod tests {
         let against = reorderable().reorder_direction(SortDirection::Desc);
         for table in [unsorted, sorted_otherwise] {
             assert_eq!(
-                table.reorder_problems("PostResource"),
+                table.spec.reorder_problems("PostResource"),
                 [
                     "PostResource keeps its order in `views`, so it lists its records by it: set \
                   `default_sort(..::views, SortDirection::Asc)` alone as the table's default sort"
                 ]
             );
         }
-        assert!(against.reorder_problems("PostResource")[0].contains("SortDirection::Desc"));
+        assert!(against.spec.reorder_problems("PostResource")[0].contains("SortDirection::Desc"));
     }
 
     #[test]
     fn a_direction_without_a_position_column_orders_nothing() {
         let table = Table::<Post>::new().reorder_direction(SortDirection::Desc);
         assert_eq!(
-            table.reorder_problems("PostResource"),
+            table.spec.reorder_problems("PostResource"),
             ["PostResource's `reorder_direction(..)` orders nothing: add `reorderable(..)` to the table"]
         );
-        assert!(Table::<Post>::new().reorder_problems("PostResource").is_empty());
+        assert!(Table::<Post>::new().spec.reorder_problems("PostResource").is_empty());
     }
 
     #[test]

@@ -228,17 +228,17 @@ pub(super) fn global_search(
         /// that the engine matches is one of `columns`.
         async fn global_searched(
             builder: ::laravel::db::Builder<ResourceModel>,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
             global: &::halogen::global_search::GlobalSearch<ResourceModel>,
             columns: &[::halogen::global_search::GlobalSearchColumn],
             search: &str,
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
             use ::halogen::table::SearchMode;
-            let mode = ::halogen::macro_support::search_mode(&table);
+            let mode = ::halogen::macro_support::search_mode(table);
             // The engine matches a term in every text field of the model's index, so the search asks it
             // only when each of those is a column that the user may search, and otherwise searches the
             // columns.
-            let engine_fields = ::halogen::macro_support::engine_text_fields(table);
+            let engine_fields = ::halogen::macro_support::engine_text_fields::<ResourceModel>(table);
             let engine_covers = !engine_fields.is_empty()
                 && engine_fields.iter().all(|field| {
                     columns
@@ -280,9 +280,9 @@ pub(super) fn global_search(
                         .fold(builder, |builder, conditions| builder.filter(::laravel::db::any(conditions))),
                 );
             };
-            let indexed = ::halogen::macro_support::full_text_match(table, &index, &terms)?;
+            let indexed = ::halogen::macro_support::full_text_match::<ResourceModel>(table, &index, &terms)?;
             let builder = builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere));
-            ::core::result::Result::Ok(match ::halogen::macro_support::relevance(table, &index, search)? {
+            ::core::result::Result::Ok(match ::halogen::macro_support::relevance::<ResourceModel>(table, &index, search)? {
                 ::core::option::Option::Some(relevance) => {
                     ::halogen::macro_support::ranked(builder, &relevance, relevance.direction)
                 }

@@ -6,6 +6,7 @@ use crate::action::Input;
 use crate::entries::InfolistComponent;
 use crate::form::{FormComponent, HostLayout, Operation};
 use crate::model_column::fixtures::Post;
+use crate::resource::ErasedRecord;
 use crate::schema;
 use crate::table::TableColumn;
 
@@ -66,7 +67,9 @@ fn a_custom_field_is_a_field_of_its_column_with_its_props() {
 #[test]
 fn a_custom_columns_cells_and_a_custom_entry_carry_their_props() {
     let column = <Picker as CustomColumn>::new(Post::TITLE, PickerProps { zoom: 3 }).sortable();
-    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
     assert_eq!(
         (
             &schema["component"],
@@ -119,7 +122,9 @@ fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
         .tooltip("Where it is")
         .description(Post::BODY)
         .description_with(|_: &Post| Some("Hà Nội".to_owned()));
-    let schema = serde_json::to_value(TableColumn::<Post>::to_schema(&column)).unwrap();
+    let column: Box<dyn TableColumn<Post>> = Box::new(column);
+    let column = column.into_spec();
+    let schema = serde_json::to_value(column.to_schema()).unwrap();
     assert_eq!(
         (
             &schema["searchable"],
@@ -136,8 +141,8 @@ fn a_custom_column_searches_aligns_and_describes_as_a_text_column_does() {
             &json!("body")
         )
     );
-    assert_eq!(TableColumn::<Post>::column(&column).description(), Some("body"));
-    let cell = TableColumn::<Post>::cell_state(&column, &Post).unwrap();
+    assert_eq!(column.column().description(), Some("body"));
+    let cell = column.cell_state(&ErasedRecord::new("posts", &Post)).unwrap();
     assert_eq!(cell.description.as_deref(), Some("Hà Nội"));
     assert_eq!(cell.tooltip, None);
 }

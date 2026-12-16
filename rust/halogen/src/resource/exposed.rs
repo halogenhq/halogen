@@ -206,7 +206,7 @@ pub struct FoundRecord {
 pub async fn exposed_schema<R: ModelResource>(
     form: &FormSpec,
     access: &FieldAccess,
-    table: &UserTable<R::Model>,
+    table: &UserTable,
     actions: ExposedActions<'_, R>,
     user: &R::User,
     exposure: &Exposure,

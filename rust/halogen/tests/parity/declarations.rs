@@ -47,8 +47,8 @@ use halogen::widgets::{
     ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue, Widgets,
 };
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions, HasRelation, Icon,
-    ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions,
+    HasRelation, Icon, ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;

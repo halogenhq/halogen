@@ -38,7 +38,9 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     let form = built("form", quote!(::halogen::form::Form), true)?
         .map(|form| quote!(::halogen::macro_support::FormSpec::from(#form)))
         .expect("`form` is required");
-    let table = built("table", quote!(::halogen::table::Table), true)?.expect("`table` is required");
+    let table = built("table", quote!(::halogen::table::Table), true)?
+        .map(|table| quote!(::halogen::macro_support::TableSpec::from(#table)))
+        .expect("`table` is required");
     let optional = |value: Option<TokenStream>| match value {
         Some(value) => quote!(::core::option::Option::Some(#value)),
         None => quote!(::core::option::Option::None),

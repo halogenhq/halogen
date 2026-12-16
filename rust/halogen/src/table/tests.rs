@@ -4,6 +4,7 @@ use serde_json::{Map, json};
 
 use super::*;
 use crate::action::ActionName;
+use crate::entries::tests::record;
 use crate::form::OPTIONS_LIMIT;
 use crate::model_column::fixtures::{Post, User};
 use crate::resource::{PageHeaders, TableQuery};
@@ -33,6 +34,7 @@ fn relation_model_labels_are_independent_of_the_tab_title() {
     let table = Table::<Post>::new().model_label("story").plural_model_label("stories");
     let labels = table
         .clone()
+        .spec
         .relation_labels(crate::resource::Labels::new("Post"))
         .navigation_label("By this author");
     assert_eq!(labels.model_label.text(), "story");
@@ -61,11 +63,11 @@ fn query_filters_are_shown_and_constrain_through_their_closure() {
                 }),
             SelectFilter::new(Post::TITLE).options([("a", "A"), ("b", "B")]),
         ));
-    assert_eq!(table.query_filters(), ["rating"]);
-    assert!(table.has_query_callbacks());
+    assert_eq!(table.spec.query_filters(), ["rating"]);
+    assert!(table.spec.has_query_callbacks());
     assert_eq!(names(&table.to_schema().filters), [json!("rating"), json!("title")]);
     let values = BTreeMap::from([("rating", FilterValue::from("1")), ("title", ["a", "b"].into())]);
-    let constraints = table.constraints(None, &values);
+    let constraints = table.spec.constraints(None, &values);
     assert_eq!(queried(&constraints[0]), ["rated by ann"]);
     assert_eq!(constraints[1], Constraint::In("title", vec![json!("a"), json!("b")]));
 }
@@ -76,9 +78,10 @@ fn a_table_searches_through_its_closure() {
         query.push(format!("{user} searches {search}"));
         query
     });
-    assert!(table.has_search_callback() && table.searchable_columns().is_empty());
+    assert!(table.spec.has_search_callback() && table.spec.searchable_columns().is_empty());
     assert!(table.to_schema().searchable);
     let callback = table
+        .spec
         .search_callback("rust")
         .expect("the table searches through its closure");
     assert_eq!(callback.owner(), "search");
@@ -86,7 +89,7 @@ fn a_table_searches_through_its_closure() {
         callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
         ["ann searches rust"]
     );
-    assert!(Table::<Post>::new().search_callback("rust").is_none());
+    assert!(Table::<Post>::new().spec.search_callback("rust").is_none());
 }
 
 #[test]
@@ -99,7 +102,7 @@ fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
         ))
         .default_sort_by([Sort::named("next", SortDirection::Asc)]);
     assert_eq!(
-        table.list_problems("Posts"),
+        table.spec.list_problems("Posts"),
         [
             "Posts's `mine` filter keeps every record: give it its query with `query_with`",
             "Posts's `has_comments` filter keeps every record: give it its query with `query_with`",
@@ -109,7 +112,7 @@ fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
     let given = Table::<Post>::new()
         .filters((QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),))
         .default_sort_by([Sort::named("next", SortDirection::Asc).query_with(|query: Vec<String>, _| query)]);
-    assert!(given.list_problems("Posts").is_empty());
+    assert!(given.spec.list_problems("Posts").is_empty());
 }
 
 #[test]
@@ -155,7 +158,7 @@ fn a_filters_popover_is_as_wide_as_the_columns_it_sets_need() {
 fn a_card_takes_the_record_title_unless_the_columns_take_their_places() {
     let cards = |table: schema::Table| -> Vec<_> { table.columns.iter().map(|column| column.card).collect() };
     assert_eq!(
-        cards(table().to_titled_schema(Some("title"))),
+        cards(table().spec.to_titled_schema(Some("title"))),
         [
             None,
             Some(CardRole::Title),
@@ -172,7 +175,7 @@ fn a_card_takes_the_record_title_unless_the_columns_take_their_places() {
         TextColumn::new(Post::ID),
     ));
     assert_eq!(
-        cards(placed.to_titled_schema(Some("title"))),
+        cards(placed.spec.to_titled_schema(Some("title"))),
         [
             Some(CardRole::Title),
             Some(CardRole::Description),
@@ -214,8 +217,8 @@ fn columns_and_filters_serialize() {
 #[test]
 fn sorting_and_searching_are_whitelisted() {
     let table = table();
-    assert_eq!(table.sortable_columns(), ["id", "title", "created_at"]);
-    assert_eq!(table.searchable_columns(), ["title", "body"]);
+    assert_eq!(table.spec.sortable_columns(), ["id", "title", "created_at"]);
+    assert_eq!(table.spec.searchable_columns(), ["title", "body"]);
     assert_eq!(
         table
             .filters
@@ -229,11 +232,11 @@ fn sorting_and_searching_are_whitelisted() {
 #[test]
 fn the_table_searches_its_searchable_columns_and_those_it_adds() {
     let table = table().searchable((Post::ID, Post::TITLE)).searchable([Post::VIEWS]);
-    assert_eq!(table.searchable_columns(), ["title", "body", "id", "views"]);
+    assert_eq!(table.spec.searchable_columns(), ["title", "body", "id", "views"]);
     assert!(table.to_schema().searchable);
 
     let unsearchable = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
-    assert!(unsearchable.searchable_columns().is_empty());
+    assert!(unsearchable.spec.searchable_columns().is_empty());
     let schema = serde_json::to_value(unsearchable.to_schema()).unwrap();
     assert!(schema.get("searchable").is_none(), "no search box: {schema}");
 }
@@ -258,26 +261,29 @@ fn the_search_names_its_labels_only_where_the_columns_cant() {
 #[test]
 fn an_added_search_column_that_the_table_withholds_isnt_searched() {
     let table = rated().searchable((Post::RATING, Post::ID));
-    assert_eq!(table.searchable_columns(), ["title", "id"]);
-    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(table.spec.searchable_columns(), ["title", "id"]);
+    let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.searchable_columns(), ["title", "rating", "id"]);
 }
 
 #[test]
 fn a_search_splits_into_words_unless_told_not_to() {
     let table = table();
-    assert_eq!(table.search_terms("  rust   release\t"), ["rust", "release"]);
-    assert_eq!(table.search_terms(r#""rust release" notes"#), ["rust release", "notes"]);
-    assert_eq!(table.search_terms(r#""" "#), Vec::<String>::new());
-    assert_eq!(table.search_terms("   "), Vec::<String>::new());
+    assert_eq!(table.spec.search_terms("  rust   release\t"), ["rust", "release"]);
+    assert_eq!(
+        table.spec.search_terms(r#""rust release" notes"#),
+        ["rust release", "notes"]
+    );
+    assert_eq!(table.spec.search_terms(r#""" "#), Vec::<String>::new());
+    assert_eq!(table.spec.search_terms("   "), Vec::<String>::new());
     let many = vec!["w"; MAX_SEARCH_TERMS + 1].join(" ");
-    assert_eq!(table.search_terms(&many), std::slice::from_ref(&many));
+    assert_eq!(table.spec.search_terms(&many), std::slice::from_ref(&many));
     let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
-    assert_eq!(table.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
+    assert_eq!(table.spec.search_terms(&long)[0].len(), MAX_SEARCH_LENGTH);
 
     let whole = table.without_split_search_terms();
-    assert_eq!(whole.search_terms(" rust  release "), ["rust  release"]);
-    assert_eq!(whole.search_terms(" "), Vec::<String>::new());
+    assert_eq!(whole.spec.search_terms(" rust  release "), ["rust  release"]);
+    assert_eq!(whole.spec.search_terms(" "), Vec::<String>::new());
 }
 
 #[test]
@@ -289,7 +295,7 @@ fn filter_values_become_constraints() {
         ("unknown", "1"),
     ]);
     assert_eq!(
-        table().constraints(None, values),
+        table().spec.constraints(None, values),
         [
             Constraint::Equals("published", json!(true)),
             Constraint::IsNull("published_at"),
@@ -297,10 +303,10 @@ fn filter_values_become_constraints() {
         ]
     );
     assert_eq!(
-        table().constraints(None, on([("scheduled", "1")])),
+        table().spec.constraints(None, on([("scheduled", "1")])),
         [Constraint::IsNotNull("published_at")]
     );
-    assert!(table().constraints(None, on([("scheduled", "maybe")])).is_empty());
+    assert!(table().spec.constraints(None, on([("scheduled", "maybe")])).is_empty());
 }
 
 #[test]
@@ -310,10 +316,12 @@ fn relationship_filters_get_their_options() {
         SelectFilter::new(Post::ID).options([(1, "One")]),
         TernaryFilter::new(Post::PUBLISHED),
     ));
-    assert!(table.loads_relationship_options("user"));
-    assert!(!table.loads_relationship_options("category"));
+    assert!(table.spec.loads_relationship_options("user"));
+    assert!(!table.spec.loads_relationship_options("category"));
     let mut schema = table.to_schema();
-    table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
+    table
+        .spec
+        .fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
     let schema = serde_json::to_value(schema).unwrap();
     assert_eq!(schema["filters"][0]["options"], json!({ "7": "Ann" }));
     assert!(schema["filters"][0].get("searchable").is_none());
@@ -330,7 +338,7 @@ fn a_relationship_filter_of_more_records_than_it_loads_searches_them() {
     let table = Table::<Post>::new().filters((SelectFilter::relationship(Post::user, User::NAME),));
     let mut schema = table.to_schema();
     let options = (0..=OPTIONS_LIMIT).map(|key| option(&key.to_string(), "Ann")).collect();
-    table.fill_relationship_options(&mut schema, "user", options);
+    table.spec.fill_relationship_options(&mut schema, "user", options);
     let filter = &schema.filters[0].props;
     assert_eq!(
         filter["options"].as_object().map(Map::len),
@@ -343,7 +351,7 @@ fn a_relationship_filter_of_more_records_than_it_loads_searches_them() {
 fn a_default_sort_sorts_a_query_that_asks_for_none() {
     let scheduled = table().default_sort(Post::PUBLISHED_AT, SortDirection::Desc);
     assert_eq!(
-        scheduled.sortable_columns(),
+        scheduled.spec.sortable_columns(),
         ["id", "title", "created_at", "published_at"]
     );
     let schema = scheduled.to_schema();
@@ -358,7 +366,7 @@ fn a_default_sort_sorts_a_query_that_asks_for_none() {
     assert_eq!(sort_param(&query.sort), "title");
 
     let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
-    assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
+    assert_eq!(sorted.spec.sortable_columns(), ["id", "title", "created_at"]);
     let query = TableQuery::parse("").apply_defaults(&sorted.to_schema(), "");
     assert_eq!(sort_param(&query.sort), "title");
     assert!(
@@ -371,16 +379,20 @@ fn a_default_sort_sorts_a_query_that_asks_for_none() {
 
 #[test]
 fn rows_link_to_their_page_unless_the_table_says_otherwise() {
-    assert_eq!(table().record_url_of(&Post), RecordUrl::Page);
-    assert_eq!(table().without_record_url().record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(table().spec.record_url_of(&record(&Post)), RecordUrl::Page);
+    assert_eq!(
+        table().without_record_url().spec.record_url_of(&record(&Post)),
+        RecordUrl::Disabled
+    );
     assert_eq!(
         table()
             .record_url_with(|_| "/blog/hello".to_owned())
-            .record_url_of(&Post),
+            .spec
+            .record_url_of(&record(&Post)),
         RecordUrl::Url("/blog/hello".into())
     );
     assert_eq!(
-        table().record_url_with(|_| None).record_url_of(&Post),
+        table().record_url_with(|_| None).spec.record_url_of(&record(&Post)),
         RecordUrl::Disabled
     );
 }
@@ -389,11 +401,15 @@ fn rows_link_to_their_page_unless_the_table_says_otherwise() {
 fn a_record_url_links_only_when_it_is_safe() {
     for url in ["/blog/1", "https://example.com", "mailto:a@b.c"] {
         let table = table().record_url_with(move |_| url.to_owned());
-        assert_eq!(table.record_url_of(&Post), RecordUrl::Url(url.to_owned()), "{url}");
+        assert_eq!(
+            table.spec.record_url_of(&record(&Post)),
+            RecordUrl::Url(url.to_owned()),
+            "{url}"
+        );
     }
     for url in ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x"] {
         let table = table().record_url_with(move |_| url.to_owned());
-        assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled, "{url}");
+        assert_eq!(table.spec.record_url_of(&record(&Post)), RecordUrl::Disabled, "{url}");
     }
 }
 
@@ -407,11 +423,11 @@ fn create_another_is_on_unless_turned_off() {
 fn a_nullable_bool_is_filtered_on_its_value() {
     let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
     assert_eq!(
-        table.constraints(None, on([("featured", "1")])),
+        table.spec.constraints(None, on([("featured", "1")])),
         [Constraint::Equals("featured", json!(true))]
     );
     assert_eq!(
-        table.constraints(None, on([("featured", "0")])),
+        table.spec.constraints(None, on([("featured", "0")])),
         [Constraint::Equals("featured", json!(false))]
     );
 }
@@ -464,7 +480,7 @@ fn view_title(_viewer: Option<&Viewer>) -> bool {
 #[test]
 fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
     let table = rated().columns((TextColumn::new(Post::BODY).visible_for(view_title),));
-    let guest = ready(table.for_user(None::<&Viewer>)).unwrap();
+    let guest = ready(table.spec.for_user(None::<&Viewer>)).unwrap();
     assert!(
         guest.is_withheld("rating"),
         "an ability that takes `&Viewer` denies a guest"
@@ -474,7 +490,7 @@ fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
         "one that takes `Option<&Viewer>` runs for a guest"
     );
     assert!(guest.is_read_only() && guest.to_schema().read_only);
-    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert!(!admin.is_read_only());
 }
 
@@ -489,13 +505,13 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
         .search_mode(SearchMode::FullText);
     crate::macro_support::index_full_text(&mut table, |name| name != "id");
 
-    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.full_text_columns(), Some(&["title", "body"][..]));
     assert!(admin.orders_by_relevance(Some("rust")));
     assert_eq!(admin.to_schema().search_mode, SearchMode::FullText);
 
     // MySQL has no index over the title alone, and a match in the body would tell what it holds.
-    let writer = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    let writer = ready(table.spec.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     assert_eq!(writer.searchable_columns(), ["title", "id"]);
     assert_eq!(writer.full_text_columns(), None);
     assert!(!writer.orders_by_relevance(Some("rust")));
@@ -507,8 +523,8 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
 fn a_column_shows_only_to_the_users_its_ability_allows() {
     let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
     for table in [
-        rated(),
-        ready(rated().for_user(Some(&Viewer { is_admin: false }))).unwrap(),
+        TableSpec::from(rated()),
+        ready(rated().spec.for_user(Some(&Viewer { is_admin: false }))).unwrap(),
     ] {
         let schema = table.to_schema();
         assert_eq!(names(&schema.columns), [json!("title")]);
@@ -524,7 +540,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
         assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
     }
 
-    let table = ready(rated().for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    let table = ready(rated().spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     let schema = table.to_schema();
     assert_eq!(names(&schema.columns), [json!("title"), json!("rating")]);
     assert_eq!(schema.columns[1].props["numeric"], json!({ "currency": "EUR" }));
@@ -545,11 +561,11 @@ fn a_column_that_another_column_shows_isnt_withheld() {
             TextColumn::new(Post::BODY).limit(20),
         ))
         .filters([TernaryFilter::new(Post::BODY)]);
-    assert!(!table.is_withheld("body"));
+    assert!(!table.spec.is_withheld("body"));
     assert_eq!(names(&table.to_schema().columns), [json!("body")]);
-    assert!(table.searchable_columns().is_empty());
+    assert!(table.spec.searchable_columns().is_empty());
     assert_eq!(
-        table.constraints(None, on([("body", "1")])),
+        table.spec.constraints(None, on([("body", "1")])),
         [Constraint::IsNotNull("body")]
     );
 }
@@ -567,6 +583,7 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
         ))
         .default_sort(Post::BODY, SortDirection::Desc)
         .filters([TernaryFilter::new(Post::BODY), TernaryFilter::new(Post::RATING)])
+        .spec
         .withholding(&["body"]);
     assert!(table.is_withheld("body"));
     assert_eq!(names(&table.to_schema().columns), [json!("rating")]);
@@ -586,14 +603,17 @@ fn computed_columns_compute_their_states_and_sort_by_their_columns() {
         TextColumn::computed("score", |_: &Post| 3).visible_for(view_rating),
     ));
     assert_eq!(
-        table.computed_states(&Post, LazyStates::Inline),
+        table.spec.computed_states(&record(&Post), LazyStates::Inline),
         Map::from_iter([("headline".to_owned(), json!("Hello"))])
     );
-    assert_eq!(table.sortable_columns(), ["headline"]);
-    assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
-    assert_eq!(table.sort_columns("title"), None);
-    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
-    assert_eq!(admin.computed_states(&Post, LazyStates::Inline)["score"], json!(3));
+    assert_eq!(table.spec.sortable_columns(), ["headline"]);
+    assert_eq!(table.spec.sort_columns("headline"), Some(vec!["title", "body"]));
+    assert_eq!(table.spec.sort_columns("title"), None);
+    let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    assert_eq!(
+        admin.computed_states(&record(&Post), LazyStates::Inline)["score"],
+        json!(3)
+    );
 }
 
 #[test]
@@ -604,13 +624,16 @@ fn a_list_leaves_a_lazy_columns_value_out_of_its_rows_until_its_page_asks_for_it
     ));
     let headline = Map::from_iter([("headline".to_owned(), json!("Hello"))]);
     let views = Map::from_iter([("views".to_owned(), json!(1280))]);
-    assert!(table.has_lazy_columns());
-    assert_eq!(table.computed_states(&Post, LazyStates::Deferred), headline);
-    assert_eq!(table.computed_states(&Post, LazyStates::Loaded), headline);
-    assert_eq!(table.lazy_states(&Post), views);
+    assert!(table.spec.has_lazy_columns());
+    assert_eq!(
+        table.spec.computed_states(&record(&Post), LazyStates::Deferred),
+        headline
+    );
+    assert_eq!(table.spec.computed_states(&record(&Post), LazyStates::Loaded), headline);
+    assert_eq!(table.spec.lazy_states(&record(&Post)), views);
     let mut inline = headline;
     inline.extend(views);
-    assert_eq!(table.computed_states(&Post, LazyStates::Inline), inline);
+    assert_eq!(table.spec.computed_states(&record(&Post), LazyStates::Inline), inline);
     let schema = table.to_schema();
     assert_eq!(schema.columns[1].props["lazy"], json!(true));
     assert!(schema.columns[0].props.get("lazy").is_none());
@@ -628,7 +651,7 @@ fn a_lazy_columns_value_comes_rendered_as_its_rows_would() {
         .html()
         .lazy(),
     ));
-    let states = table.lazy_states(&Post);
+    let states = table.spec.lazy_states(&record(&Post));
     assert_eq!(states["summary"], json!("<strong>Bold</strong> "));
     assert_eq!(states["note"], json!("<p>Hi</p>"));
 }
@@ -643,7 +666,7 @@ fn rows_carry_their_cells_states_and_rendered_values() {
         ))
         .record_actions_position(RecordActionsPosition::BeforeCells);
     assert_eq!(
-        table.computed_states(&Post, LazyStates::Inline),
+        table.spec.computed_states(&record(&Post), LazyStates::Inline),
         Map::from_iter([(
             schema::CELL_STATES.to_owned(),
             json!({ "title": { "tooltip": "Pinned" } })
@@ -655,14 +678,14 @@ fn rows_carry_their_cells_states_and_rendered_values() {
     );
 
     let mut records = json!({ "data": [{ "title": "*Hi*", "body": "*Hi*" }], "total": 1 });
-    table.render_values(&mut records);
+    table.spec.render_values(&mut records);
     assert_eq!(records["data"][0], json!({ "title": "*Hi*", "body": "<em>Hi</em>" }));
 }
 
 #[test]
 #[should_panic(expected = "checks another user")]
 fn visibility_is_checked_for_the_panels_user_type() {
-    let _ = ready(rated().for_user(Some(&"guest")));
+    let _ = ready(rated().spec.for_user(Some(&"guest")));
 }
 
 fn tabbed() -> Table<Post> {
@@ -676,19 +699,19 @@ fn tabbed() -> Table<Post> {
 fn the_open_tab_constrains_the_list_and_the_first_is_open_without_one() {
     let table = tabbed();
     let published = || Constraint::Equals("published", json!(true));
-    assert_eq!(table.constraints(Some("published"), on([])), [published()]);
-    assert!(table.constraints(Some("all"), on([])).is_empty());
-    assert!(table.constraints(Some("unknown"), on([])).is_empty());
+    assert_eq!(table.spec.constraints(Some("published"), on([])), [published()]);
+    assert!(table.spec.constraints(Some("all"), on([])).is_empty());
+    assert!(table.spec.constraints(Some("unknown"), on([])).is_empty());
     assert_eq!(
-        table.constraints(Some("published"), on([("title", "Hello")])),
+        table.spec.constraints(Some("published"), on([("title", "Hello")])),
         [Constraint::Equals("title", json!("Hello")), published()]
     );
     let first = Table::<Post>::new().tabs([
         Tab::new("published").filter(Post::PUBLISHED, true),
         Tab::new("drafts").filter(Post::PUBLISHED, false),
     ]);
-    assert_eq!(first.constraints(None, on([])), [published()]);
-    assert_eq!(first.constraints(Some("unknown"), on([])), [published()]);
+    assert_eq!(first.spec.constraints(None, on([])), [published()]);
+    assert_eq!(first.spec.constraints(Some("unknown"), on([])), [published()]);
 }
 
 #[test]
@@ -699,7 +722,7 @@ fn a_tab_queries_through_its_closure_after_the_filters() {
             query.push(format!("posts of {user}"));
             query
         })]);
-    let constraints = table.constraints(None, on([("featured", "1")]));
+    let constraints = table.spec.constraints(None, on([("featured", "1")]));
     assert_eq!(constraints[0], Constraint::Equals("featured", json!(true)));
     assert_eq!(queried(&constraints[1]), ["posts of ann"]);
 }
@@ -738,7 +761,7 @@ fn a_filter_may_be_named_tab_and_reads_filter_tab() {
     assert_eq!(query.filters["tab"], "1".into());
     assert_eq!(query.tab.as_deref(), Some("published"));
     assert_eq!(
-        table.constraints(query.tab.as_deref(), &query.filters),
+        table.spec.constraints(query.tab.as_deref(), &query.filters),
         [
             Constraint::Equals("featured", json!(true)),
             Constraint::Equals("published", json!(true))
@@ -828,9 +851,9 @@ fn a_polling_toggle_needs_a_poll() {
         serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
         json!(true)
     );
-    assert!(toggled.list_problems("Comments").is_empty());
+    assert!(toggled.spec.list_problems("Comments").is_empty());
     assert_eq!(
-        table().polling_toggle().list_problems("Comments"),
+        table().polling_toggle().spec.list_problems("Comments"),
         ["Comments's `polling_toggle()` toggles nothing: add `poll(..)` to the table"]
     );
 }
@@ -853,7 +876,7 @@ fn selection_persistence_density_and_column_manager_are_in_the_schema_and_surviv
         .density(TableDensity::Comfortable)
         .column_manager_layout(ColumnManagerLayout::Modal)
         .column_manager_columns(2);
-    let checked = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    let checked = ready(table.spec.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     let schema = serde_json::to_value(checked.to_schema()).unwrap();
     assert_eq!(schema["selectable"], json!(true));
     assert_eq!(schema["withoutQueryPersistence"], json!(true));
@@ -873,9 +896,11 @@ fn a_searchable_relationship_filter_loads_its_options_only_when_it_preloads_them
             .searchable()
             .preload(),
     ));
-    assert!(!table.loads_relationship_options("other"));
+    assert!(!table.spec.loads_relationship_options("other"));
     let mut schema = table.to_schema();
-    table.fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
+    table
+        .spec
+        .fill_relationship_options(&mut schema, "user", vec![option("7", "Ann")]);
     assert!(!schema.filters[0].props.contains_key("options"));
     assert_eq!(schema.filters[1].props["options"], json!({ "7": "Ann" }));
 }
@@ -936,7 +961,7 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
                 .alignment(Alignment::Start)
                 .wrap_header(),
         );
-    let editor = ready(table.for_user(Some(&Viewer { is_admin: true })))
+    let editor = ready(table.spec.for_user(Some(&Viewer { is_admin: true })))
         .unwrap()
         .to_schema();
     assert_eq!(editor.columns_layout.len(), 2);
@@ -944,7 +969,7 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
         serde_json::to_value(&editor.column_groups).unwrap(),
         json!([{ "label": "Scores", "columns": ["views"], "alignment": "start", "wrapHeader": true }])
     );
-    let reader = ready(table.for_user(Some(&Viewer { is_admin: false })))
+    let reader = ready(table.spec.for_user(Some(&Viewer { is_admin: false })))
         .unwrap()
         .to_schema();
     assert_eq!(
@@ -962,13 +987,13 @@ fn a_table_is_read_only_for_the_users_its_ability_allows() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::TITLE),))
         .read_only_for(|viewer: &Viewer| !viewer.is_admin);
-    assert!(table.is_read_only(), "unchecked, a table that may be read-only is");
-    let reader = ready(table.for_user(Some(&Viewer { is_admin: false }))).unwrap();
+    assert!(table.spec.is_read_only(), "unchecked, a table that may be read-only is");
+    let reader = ready(table.spec.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     assert!(reader.is_read_only());
     assert!(reader.to_schema().read_only);
-    let admin = ready(table.for_user(Some(&Viewer { is_admin: true }))).unwrap();
+    let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert!(!admin.is_read_only());
-    assert!(!Table::<Post>::new().is_read_only());
+    assert!(!Table::<Post>::new().spec.is_read_only());
 }
 
 #[test]
@@ -983,9 +1008,9 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         .heading("Posts")
         .description("Every post")
         .without_stacked_on_mobile();
-    assert_eq!(table.record_url_of(&Post), RecordUrl::Disabled);
+    assert_eq!(table.spec.record_url_of(&record(&Post)), RecordUrl::Disabled);
     assert_eq!(
-        table.computed_states(&Post, LazyStates::Inline)[schema::RECORD_COLOR],
+        table.spec.computed_states(&record(&Post), LazyStates::Inline)[schema::RECORD_COLOR],
         json!("danger")
     );
     let schema = serde_json::to_value(table.to_schema()).unwrap();
@@ -1001,7 +1026,7 @@ fn rows_that_do_something_else_on_a_click_lead_nowhere_and_carry_their_color() {
         assert_eq!(schema[key], value, "{key}");
     }
     let page = Table::<Post>::new().record_click(RecordClick::Page);
-    assert_eq!(page.record_url_of(&Post), RecordUrl::Page);
+    assert_eq!(page.spec.record_url_of(&record(&Post)), RecordUrl::Page);
 }
 
 #[test]
@@ -1048,7 +1073,7 @@ fn the_filters_schema_describes_each_filter_a_client_may_send() {
         QueryFilter::new("mine"),
         QueryBuilder::new(),
     ));
-    let schema = table.filters_json_schema();
+    let schema = table.spec.filters_json_schema();
     let properties = schema.get("properties").and_then(Value::as_object).unwrap();
     assert_eq!(
         properties.keys().collect::<Vec<_>>(),

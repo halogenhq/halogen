@@ -1,4 +1,4 @@
-use super::{SortTarget, Table};
+use super::{SortTarget, Table, TableSpec};
 use crate::schema;
 
 /// The page sizes that the per-page selector offers unless [`Table::paginated`] sets others. The
@@ -72,7 +72,7 @@ impl<M: 'static> Table<M> {
     /// large table stay fast. A page fetches one record more than it shows, to tell whether
     /// another page follows.
     pub fn simple_paginate(mut self) -> Self {
-        self.pagination.mode = PaginationMode::Simple;
+        self.spec.pagination.mode = PaginationMode::Simple;
         self
     }
 
@@ -83,7 +83,7 @@ impl<M: 'static> Table<M> {
     /// only make columns that never hold NULL sortable, and group only by such a column, in its
     /// own order.
     pub fn cursor_paginate(mut self) -> Self {
-        self.pagination.mode = PaginationMode::Cursor;
+        self.spec.pagination.mode = PaginationMode::Cursor;
         self
     }
 
@@ -93,7 +93,7 @@ impl<M: 'static> Table<M> {
     /// the sort or the tab starts again from the first page. A table that another page embeds, such
     /// as a relation manager's, pages with previous and next instead.
     pub fn infinite_scroll(mut self) -> Self {
-        self.pagination.mode = PaginationMode::Infinite;
+        self.spec.pagination.mode = PaginationMode::Infinite;
         self
     }
 
@@ -102,8 +102,8 @@ impl<M: 'static> Table<M> {
     /// [`max_selectable_records`](Self::max_selectable_records), so that the list stays bounded
     /// (D12): when more records match, previous and next page past them.
     pub fn without_pagination(mut self) -> Self {
-        self.pagination.paginated = false;
-        self.pagination.mode = PaginationMode::Simple;
+        self.spec.pagination.paginated = false;
+        self.spec.pagination.mode = PaginationMode::Simple;
         self
     }
 
@@ -118,25 +118,8 @@ impl<M: 'static> Table<M> {
     /// `max_selectable_records` above the row cap, [`MAX_CLIENT_SIDE_RECORDS`].
     pub fn client_side(self) -> Self {
         let mut table = self.without_pagination();
-        table.pagination.client_side = true;
+        table.spec.pagination.client_side = true;
         table
-    }
-
-    /// Whether the browser sorts and searches the table's records (see
-    /// [`client_side`](Self::client_side)).
-    pub fn is_client_side(&self) -> bool {
-        self.pagination.client_side
-    }
-
-    /// Whether the table shows its records over pages, rather than on one
-    /// ([`without_pagination`](Self::without_pagination)).
-    pub fn is_paginated(&self) -> bool {
-        self.pagination.paginated
-    }
-
-    /// How the table pages its records.
-    pub fn pagination_mode(&self) -> PaginationMode {
-        self.pagination.mode
     }
 
     /// Sets the page sizes that the per-page selector offers, which are the only ones a request may
@@ -157,7 +140,7 @@ impl<M: 'static> Table<M> {
             }
         }
         assert!(!sizes.is_empty(), "`paginated` needs at least one page size");
-        self.pagination.options = sizes;
+        self.spec.pagination.options = sizes;
         self
     }
 
@@ -165,7 +148,7 @@ impl<M: 'static> Table<M> {
     /// [`max_selectable_records`](Self::max_selectable_records), rather than of every record, which
     /// keeps the page bounded (D12). Past that many records, the pages go on.
     pub fn all_pagination_page_option(mut self) -> Self {
-        self.pagination.all_option = true;
+        self.spec.pagination.all_option = true;
         self
     }
 
@@ -173,7 +156,7 @@ impl<M: 'static> Table<M> {
     /// It must be one of the [`paginated`](Self::paginated) sizes; otherwise the first of them is
     /// the default.
     pub fn default_pagination_page_option(mut self, size: u64) -> Self {
-        self.pagination.default_option = Some(size);
+        self.spec.pagination.default_option = Some(size);
         self
     }
 
@@ -181,8 +164,43 @@ impl<M: 'static> Table<M> {
     /// many pages. A list that pages without a total has no last page, and links to the first one
     /// alone.
     pub fn extreme_pagination_links(mut self) -> Self {
-        self.pagination.extreme_links = true;
+        self.spec.pagination.extreme_links = true;
         self
+    }
+
+    /// Sets the most records that a bulk action runs on, [`MAX_SELECTABLE_RECORDS`] unless set. The
+    /// list offers to select every matching record only when they are no more, and no page is
+    /// larger.
+    pub fn max_selectable_records(mut self, count: u64) -> Self {
+        self.spec.pagination.max_selectable_records = count;
+        self
+    }
+
+    /// Leaves out the offer to select every matching record, so that a selection holds the rows of
+    /// the pages the user selected. A bulk action still runs on at most
+    /// [`max_selectable_records`](Self::max_selectable_records).
+    pub fn select_current_page_only(mut self) -> Self {
+        self.spec.pagination.select_current_page_only = true;
+        self
+    }
+}
+
+impl TableSpec {
+    /// Whether the browser sorts and searches the table's records (see
+    /// `client_side`).
+    pub fn is_client_side(&self) -> bool {
+        self.pagination.client_side
+    }
+
+    /// Whether the table shows its records over pages, rather than on one
+    /// (`without_pagination`).
+    pub fn is_paginated(&self) -> bool {
+        self.pagination.paginated
+    }
+
+    /// How the table pages its records.
+    pub fn pagination_mode(&self) -> PaginationMode {
+        self.pagination.mode
     }
 
     /// The page sizes that the per-page selector offers, with "All"'s last when the table offers it.
@@ -214,22 +232,6 @@ impl<M: 'static> Table<M> {
         requested
             .filter(|size| self.pagination_page_options().contains(size))
             .unwrap_or_else(|| self.default_per_page())
-    }
-
-    /// Sets the most records that a bulk action runs on, [`MAX_SELECTABLE_RECORDS`] unless set. The
-    /// list offers to select every matching record only when they are no more, and no page is
-    /// larger.
-    pub fn max_selectable_records(mut self, count: u64) -> Self {
-        self.pagination.max_selectable_records = count;
-        self
-    }
-
-    /// Leaves out the offer to select every matching record, so that a selection holds the rows of
-    /// the pages the user selected. A bulk action still runs on at most
-    /// [`max_selectable_records`](Self::max_selectable_records).
-    pub fn select_current_page_only(mut self) -> Self {
-        self.pagination.select_current_page_only = true;
-        self
     }
 
     pub(super) fn pagination_problems(&self, owner: &str) -> Vec<String> {
@@ -322,17 +324,17 @@ mod tests {
 
     #[test]
     fn tables_page_by_number_unless_another_mode_is_chosen() {
-        assert_eq!(Table::<Post>::new().pagination_mode(), PaginationMode::Default);
+        assert_eq!(Table::<Post>::new().spec.pagination_mode(), PaginationMode::Default);
         assert_eq!(
-            Table::<Post>::new().simple_paginate().pagination_mode(),
+            Table::<Post>::new().simple_paginate().spec.pagination_mode(),
             PaginationMode::Simple
         );
         assert_eq!(
-            Table::<Post>::new().cursor_paginate().pagination_mode(),
+            Table::<Post>::new().cursor_paginate().spec.pagination_mode(),
             PaginationMode::Cursor
         );
         assert_eq!(
-            Table::<Post>::new().infinite_scroll().pagination_mode(),
+            Table::<Post>::new().infinite_scroll().spec.pagination_mode(),
             PaginationMode::Infinite
         );
         assert!(PaginationMode::Infinite.is_cursor() && PaginationMode::Cursor.is_cursor());
@@ -342,26 +344,26 @@ mod tests {
     #[test]
     fn a_page_size_the_table_doesnt_offer_gets_the_default() {
         let table = Table::<Post>::new();
-        assert_eq!(table.pagination_page_options(), PER_PAGE_OPTIONS);
-        assert_eq!(table.per_page(None), 10);
-        assert_eq!(table.per_page(Some(25)), 25);
-        assert_eq!(table.per_page(Some(100)), 100);
+        assert_eq!(table.spec.pagination_page_options(), PER_PAGE_OPTIONS);
+        assert_eq!(table.spec.per_page(None), 10);
+        assert_eq!(table.spec.per_page(Some(25)), 25);
+        assert_eq!(table.spec.per_page(Some(100)), 100);
         for unlisted in [7, 0, 500, MAX_SELECTABLE_RECORDS] {
-            assert_eq!(table.per_page(Some(unlisted)), 10, "{unlisted}");
+            assert_eq!(table.spec.per_page(Some(unlisted)), 10, "{unlisted}");
         }
 
         let table = Table::<Post>::new()
             .paginated([10, 25, 50, 25])
             .default_pagination_page_option(25);
-        assert_eq!(table.pagination_page_options(), [10, 25, 50]);
-        assert_eq!(table.per_page(None), 25);
-        assert_eq!(table.per_page(Some(100)), 25);
-        assert_eq!(table.per_page(Some(50)), 50);
+        assert_eq!(table.spec.pagination_page_options(), [10, 25, 50]);
+        assert_eq!(table.spec.per_page(None), 25);
+        assert_eq!(table.spec.per_page(Some(100)), 25);
+        assert_eq!(table.spec.per_page(Some(50)), 50);
 
         let unlisted_default = Table::<Post>::new()
             .paginated([5, 15])
             .default_pagination_page_option(25);
-        assert_eq!(unlisted_default.per_page(None), 5);
+        assert_eq!(unlisted_default.spec.per_page(None), 5);
     }
 
     #[test]
@@ -370,19 +372,19 @@ mod tests {
             .paginated([25, 50])
             .all_pagination_page_option()
             .max_selectable_records(400);
-        assert_eq!(table.pagination_page_options(), [25, 50, 400]);
-        assert_eq!(table.per_page(Some(400)), 400);
-        assert_eq!(table.per_page(Some(1000)), 25);
-        assert!(table.pagination_problems("Subscribers").is_empty());
+        assert_eq!(table.spec.pagination_page_options(), [25, 50, 400]);
+        assert_eq!(table.spec.per_page(Some(400)), 400);
+        assert_eq!(table.spec.per_page(Some(1000)), 25);
+        assert!(table.spec.pagination_problems("Subscribers").is_empty());
     }
 
     #[test]
     fn a_table_on_one_page_reads_up_to_the_selection_cap() {
         let table = Table::<Post>::new().without_pagination().max_selectable_records(200);
-        assert!(!table.is_paginated());
-        assert_eq!(table.pagination_mode(), PaginationMode::Simple);
-        assert_eq!(table.per_page(Some(10)), 200);
-        assert_eq!(table.per_page(None), 200);
+        assert!(!table.spec.is_paginated());
+        assert_eq!(table.spec.pagination_mode(), PaginationMode::Simple);
+        assert_eq!(table.spec.per_page(Some(10)), 200);
+        assert_eq!(table.spec.per_page(None), 200);
     }
 
     #[test]
@@ -390,6 +392,7 @@ mod tests {
         let problems = Table::<Post>::new()
             .paginated([10, 500])
             .max_selectable_records(250)
+            .spec
             .pagination_problems("Posts");
         assert_eq!(
             problems,
@@ -401,6 +404,7 @@ mod tests {
         assert!(
             Table::<Post>::new()
                 .paginated([10, 500])
+                .spec
                 .pagination_problems("Posts")
                 .is_empty()
         );
@@ -411,6 +415,7 @@ mod tests {
         let problems = Table::<Post>::new()
             .without_pagination()
             .infinite_scroll()
+            .spec
             .pagination_problems("Comments");
         assert_eq!(
             problems,
@@ -426,6 +431,7 @@ mod tests {
         let problems = Table::<Post>::new()
             .lazy_loaded()
             .infinite_scroll()
+            .spec
             .pagination_problems("Subscribers");
         assert_eq!(
             problems,
@@ -437,6 +443,7 @@ mod tests {
         assert!(
             Table::<Post>::new()
                 .lazy_loaded()
+                .spec
                 .pagination_problems("Subscribers")
                 .is_empty()
         );
@@ -447,14 +454,15 @@ mod tests {
         let table = Table::<Post>::new()
             .columns((TextColumn::new(Post::TITLE).sortable().searchable(),))
             .client_side();
-        assert!(table.is_client_side() && !table.is_paginated());
-        assert!(table.pagination_problems("Categories").is_empty());
+        assert!(table.spec.is_client_side() && !table.spec.is_paginated());
+        assert!(table.spec.pagination_problems("Categories").is_empty());
 
         let problems = Table::<Post>::new()
             .columns((TextColumn::new(Post::TITLE).sortable(),))
             .searchable([Post::BODY])
             .max_selectable_records(5000)
             .client_side()
+            .spec
             .pagination_problems("Categories");
         assert_eq!(
             problems,

@@ -17,6 +17,7 @@ pub(crate) mod saved_view;
 pub(crate) mod search;
 pub(crate) mod sort;
 mod source;
+pub(crate) mod spec;
 mod summaries;
 mod tab;
 #[cfg(test)]
@@ -40,7 +41,7 @@ pub use filter::{
     MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
 };
 pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
-pub use filters::custom::{FilterForm, HostFilter, Indicator};
+pub use filters::custom::{HostFilter, Indicator};
 pub use filters::date_filter::DateFilter;
 pub use filters::query_builder::{
     BooleanConstraint, BuilderConstraint, DateConstraint, DateOperator, IntoConstraints, MAX_DEPTH, MAX_RULES,
@@ -59,7 +60,10 @@ pub use query::LazyStates;
 pub use reorder::ReorderColumn;
 pub use search::{IntoSearchColumns, MAX_ENGINE_RESULTS, MAX_RELATED_MATCHES, SearchColumn, SearchMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
+pub(crate) use source::SourceOffer;
 pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
+pub(crate) use spec::{ColumnSpec, FilterSpec, TableSpec};
+pub use spec::{RecordUrl, TableAccess};
 pub use summaries::{Average, Count, IntoSummarizers, Range, RangeValues, Ranged, Sum, Summarizer, Summary};
 pub use tab::{Is, Tab};
 
@@ -80,23 +84,12 @@ pub const MAX_SEARCH_LENGTH: usize = 1000;
 /// can't expand into an unbounded number of conditions.
 pub const MAX_SEARCH_TERMS: usize = 50;
 
-use std::any::Any;
-use std::sync::Arc;
-use std::time::Duration;
-
-use serde::Serialize;
-use serde_json::Value;
+use std::marker::PhantomData;
 
 pub(crate) use self::to_schema::action_problems;
-use crate::broadcast::LiveEvent;
-use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::form::tuples;
 use crate::i18n::Label;
-use crate::resource::{DeclarationId, RecordOptions};
 use crate::schema;
-use crate::schema::{Color, ColumnLayout, Icon};
-use pagination::Pagination;
-use sort::DefaultLevel;
 
 /// A column of a `Table<M>`.
 #[diagnostic::on_unimplemented(
@@ -106,56 +99,8 @@ use sort::DefaultLevel;
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait TableColumn<M>: Send + Sync + 'static {
-    /// The column's schema.
-    fn to_schema(&self) -> schema::Column;
-
-    /// The props every column has.
-    fn column(&self) -> &Column;
-
-    /// The props every column has, to change.
-    fn column_mut(&mut self) -> &mut Column;
-
-    /// The value that the column computes from `record`, which a computed column shows rather than
-    /// one of the record's attributes.
-    fn state(&self, _record: &M) -> Option<Value> {
-        None
-    }
-
-    /// What the column's closures, such as `tooltip_with`, give the cell of `record`.
-    fn cell_state(&self, _record: &M) -> Option<schema::CellState> {
-        None
-    }
-
-    /// Whether a closure of the column, such as `icon_with`, gives its cells an icon, whose drawing the
-    /// list then sends beside its records.
-    fn has_cell_icons(&self) -> bool {
-        false
-    }
-
-    /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
-    /// column's text as sanitized HTML.
-    fn render_value(&self, _value: &mut Value) {}
-
-    /// The summaries of the column's values that the table's footer and group rows show.
-    fn summaries(&self) -> &[Summary] {
-        &[]
-    }
-
-    /// Whether the list computes the column's value apart from its rows, once the table shows.
-    fn is_lazy(&self) -> bool {
-        false
-    }
-
-    /// The related records that a relationship select column offers, none for any other column.
-    fn relationship(&self) -> Option<&crate::resource::RecordOptions> {
-        None
-    }
-
-    /// The values of a [`loaded`](TextColumn::loaded) column for `records`, in their order, which
-    /// one call reads for them all; none for any other column.
-    fn load(&self, _records: &[&M]) -> Option<crate::resource::BoxFuture<'static, Vec<Value>>> {
-        None
-    }
+    /// The column without its model, as the panel reads it.
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec>;
 }
 
 /// A filter of a `Table<M>`.
@@ -165,123 +110,19 @@ pub trait TableColumn<M>: Send + Sync + 'static {
     note = "a table's filters take its own model's columns, as in `TernaryFilter::new(Post::published)` in a `Table<Post>`"
 )]
 pub trait TableFilter<M>: Send + Sync + 'static {
-    /// The filter's schema.
-    fn to_schema(&self) -> schema::Filter;
-
-    /// The props every filter has.
-    fn filter(&self) -> &Filter;
-
-    /// What the query-string value asks of the list query, or `None` to ignore a value the filter
-    /// doesn't understand.
-    fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
-
-    /// What the filter asks of the list query while the query string sets no value of it: nothing,
-    /// unless its `query_with` also runs on either choice, as a ternary filter's does.
-    fn blank_constraint(&self) -> Option<Constraint> {
-        None
-    }
-
-    /// The form that collects the filter's value, which validates it before the list reads it: a
-    /// custom [`QueryFilter`]'s. None by default.
-    fn form(&self) -> Option<&dyn FilterForm> {
-        None
-    }
-
-    /// The filter without what it offers on the model columns that `withheld` names, which the
-    /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
-    /// constraints, so that its rules can't probe their values.
-    fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
-        None
-    }
-
-    /// The related records that a relationship filter offers, and how it labels them. None by
-    /// default.
-    fn record_options(&self) -> Option<&RecordOptions> {
-        None
-    }
-
-    /// The JSON Schema 2020-12 of the filter's value, which a client that lists the records without
-    /// the panel's pages, such as an MCP client, sends as JSON, and [`FilterValue::from_json`]
-    /// reads: any text by default, and `false`, which no value passes, for a value that JSON Schema
-    /// doesn't describe.
-    fn json_schema(&self) -> schemars::Schema {
-        crate::form::json_schema::schema(serde_json::json!({ "type": "string" }))
-    }
+    /// The filter without its model, as the panel reads it.
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec>;
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
-    fn to_schema(&self) -> schema::Column {
-        (**self).to_schema()
-    }
-
-    fn column(&self) -> &Column {
-        (**self).column()
-    }
-
-    fn column_mut(&mut self) -> &mut Column {
-        (**self).column_mut()
-    }
-
-    fn state(&self, record: &M) -> Option<Value> {
-        (**self).state(record)
-    }
-
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
-        (**self).cell_state(record)
-    }
-
-    fn has_cell_icons(&self) -> bool {
-        (**self).has_cell_icons()
-    }
-
-    fn render_value(&self, value: &mut Value) {
-        (**self).render_value(value);
-    }
-
-    fn summaries(&self) -> &[Summary] {
-        (**self).summaries()
-    }
-
-    fn is_lazy(&self) -> bool {
-        (**self).is_lazy()
-    }
-
-    fn relationship(&self) -> Option<&crate::resource::RecordOptions> {
-        (**self).relationship()
-    }
-
-    fn load(&self, records: &[&M]) -> Option<crate::resource::BoxFuture<'static, Vec<Value>>> {
-        (**self).load(records)
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        (*self).into_spec()
     }
 }
 
 impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
-    fn to_schema(&self) -> schema::Filter {
-        (**self).to_schema()
-    }
-
-    fn filter(&self) -> &Filter {
-        (**self).filter()
-    }
-
-    fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
-        (**self).constraint(value)
-    }
-
-    fn blank_constraint(&self) -> Option<Constraint> {
-        (**self).blank_constraint()
-    }
-
-    fn form(&self) -> Option<&dyn FilterForm> {
-        (**self).form()
-    }
-
-    fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
-        (**self).without_columns(withheld)
-    }
-
-    fn json_schema(&self) -> schemars::Schema {
-        (**self).json_schema()
+    fn into_spec(self: Box<Self>) -> Box<dyn FilterSpec> {
+        (*self).into_spec()
     }
 }
 
@@ -299,7 +140,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 ///
 /// A column that is [`hidden`](TextColumn::hidden), or whose `visible_for` ability the user fails, is
 /// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
-/// on its column, unless another column shows that column. Until [`for_user`](Self::for_user)
+/// on its column, unless another column shows that column. Until `for_user`
 /// checks them for a user, every column with a `visible_for` is withheld.
 ///
 /// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
@@ -307,325 +148,56 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// where each word matches one of those columns, unless
 /// [`without_split_search_terms`](Self::without_split_search_terms) searches for it as a whole.
 pub struct Table<M> {
-    pub(crate) id: DeclarationId,
-    model_label: Option<Label>,
-    plural_model_label: Option<Label>,
-    columns: Vec<Arc<dyn TableColumn<M>>>,
-    withheld: Vec<&'static str>,
-    visibility_checked: bool,
-    relation_keys: Vec<RelationKey>,
-    searched_columns: Vec<&'static str>,
-    full_text_index: Vec<&'static str>,
-    pub(crate) split_search_terms: bool,
-    search_callback: Option<callback::QueryClosure>,
-    pub(crate) search_mode: SearchMode,
-    search_engine: Option<Arc<dyn Any + Send + Sync>>,
-    search_language: Option<&'static str>,
-    search_vector: bool,
-    search_placeholder: Option<Label>,
-    search_debounce: Option<Duration>,
-    search_on_blur: bool,
-    filters: Vec<Arc<dyn TableFilter<M>>>,
-    filters_layout: Option<FiltersLayout>,
-    filters_form_columns: Option<Responsive<u8>>,
-    filters_form: FiltersForm,
-    tabs: Vec<Tab<M>>,
-    default_tab: Option<&'static str>,
-    pagination: Pagination,
-    default_sort: Vec<DefaultLevel>,
-    reorder: Option<&'static str>,
-    reorder_direction: Option<SortDirection>,
-    groups: Vec<GroupSpec>,
-    default_group: Option<&'static str>,
-    record_url: RowLink<M>,
-    create_another: bool,
-    empty_state: EmptyState,
-    poll: Option<Duration>,
-    poll_toggle: bool,
-    live_auto: bool,
-    live_events: Vec<LiveEvent>,
-    selectable: bool,
-    without_query_persistence: bool,
-    lazy_loaded: bool,
-    pub(crate) without_saved_views: bool,
-    density: Option<TableDensity>,
-    column_manager_layout: Option<ColumnManagerLayout>,
-    column_manager_columns: Option<u8>,
-    record_actions_position: Option<RecordActionsPosition>,
-    layout: Vec<ColumnLayout>,
-    content_grid: Option<Responsive<u8>>,
-    column_groups: Vec<schema::ColumnGroup>,
-    heading: Option<Label>,
-    description: Option<Label>,
-    striped: bool,
-    column_borders: bool,
-    without_stacked_on_mobile: bool,
-    read_only: ReadOnly,
-    record_click: Option<RecordClick>,
-    open_record_url_in_new_tab: bool,
-    record_color: Option<ArcRecordColor<M>>,
-    expansion: Option<Arc<InfolistSpec>>,
-    expansion_access: Option<InfolistAccess>,
-    expand_single: bool,
+    spec: TableSpec,
+    model: PhantomData<fn() -> M>,
 }
 
-impl<M> std::fmt::Debug for Table<M> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Table")
-            .field("visibility_checked", &self.visibility_checked)
-            .field("split_search_terms", &self.split_search_terms)
-            .field("search_callback", &self.search_callback)
-            .field("search_language", &self.search_language)
-            .field("search_vector", &self.search_vector)
-            .field("search_on_blur", &self.search_on_blur)
-            .field("default_tab", &self.default_tab)
-            .field("default_group", &self.default_group)
-            .field("create_another", &self.create_another)
-            .field("poll_toggle", &self.poll_toggle)
-            .field("live_auto", &self.live_auto)
-            .field("live_events", &self.live_events)
-            .field("selectable", &self.selectable)
-            .field("without_query_persistence", &self.without_query_persistence)
-            .field("lazy_loaded", &self.lazy_loaded)
-            .field("without_saved_views", &self.without_saved_views)
-            .field("heading", &self.heading)
-            .field("description", &self.description)
-            .field("striped", &self.striped)
-            .field("column_borders", &self.column_borders)
-            .field("without_stacked_on_mobile", &self.without_stacked_on_mobile)
-            .field("open_record_url_in_new_tab", &self.open_record_url_in_new_tab)
-            .field("expand_single", &self.expand_single)
-            .finish_non_exhaustive()
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-struct EmptyState {
-    heading: Option<Label>,
-    description: Option<Label>,
-    icon: Option<Icon>,
-    actions: Vec<&'static str>,
-    component: Option<schema::EmptyStateComponent>,
-}
-
-type ArcRecordColor<M> = Arc<dyn Fn(&M) -> Option<Color> + Send + Sync>;
-
-#[derive(Clone)]
-enum ReadOnly {
-    Never,
-    When(Arc<dyn Any + Send + Sync>),
-    Checked(bool),
-}
-
-/// Where a row of the list leads, which [`Table::record_url_of`] tells.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RecordUrl {
-    /// The record's edit page, or its View page when the user may view but not update it.
-    Page,
-    /// The URL that [`Table::record_url_with`] gives the record.
-    Url(String),
-    /// Nowhere: the row isn't a link.
-    Disabled,
-}
-
-/// What one user, or a guest, may see of a table, as [`Table::access`] finds it: everything that the
-/// table depends on beside what it declares.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct TableAccess {
-    // The positions of the columns that the user may not see.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    hidden: Vec<usize>,
-    read_only: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    expansion: Option<InfolistAccess>,
-}
-
-impl TableAccess {
-    /// Whether the table offers the user no action and no way to change its records.
-    pub fn is_read_only(&self) -> bool {
-        self.read_only
-    }
-}
-
-type ArcRecordUrl<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
-
-enum RowLink<M> {
-    Page,
-    Custom(ArcRecordUrl<M>),
-    Disabled,
-}
-
-impl<M> Clone for RowLink<M> {
-    fn clone(&self) -> Self {
-        match self {
-            Self::Page => Self::Page,
-            Self::Custom(url) => Self::Custom(Arc::clone(url)),
-            Self::Disabled => Self::Disabled,
-        }
-    }
-}
-
-impl<M: 'static> Table<M> {
-    /// Names one record in a relation manager's table.
-    pub fn model_label(mut self, label: impl Into<Label>) -> Self {
-        self.model_label = Some(label.into());
-        self
-    }
-
-    /// Names several records in a relation manager's table.
-    pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
-        self.plural_model_label = Some(label.into());
-        self
-    }
-
-    #[doc(hidden)]
-    pub fn relation_labels(&self, mut labels: crate::resource::Labels) -> crate::resource::Labels {
-        if let Some(label) = &self.model_label {
-            assert!(
-                label.words().is_some() || self.plural_model_label.is_some(),
-                "give `plural_model_label` too for a translated model label"
-            );
-            labels = labels.model_label(label.clone());
-        }
-        if let Some(label) = &self.plural_model_label {
-            labels = labels.plural_model_label(label.clone());
-        }
-        labels
-    }
-
-    /// A table with no columns.
-    pub fn new() -> Self {
-        Self {
-            id: DeclarationId::new(),
-            model_label: None,
-            plural_model_label: None,
-            columns: Vec::new(),
-            withheld: Vec::new(),
-            visibility_checked: false,
-            relation_keys: Vec::new(),
-            searched_columns: Vec::new(),
-            full_text_index: Vec::new(),
-            split_search_terms: true,
-            search_callback: None,
-            search_mode: SearchMode::Contains,
-            search_engine: None,
-            search_language: None,
-            search_vector: false,
-            search_placeholder: None,
-            search_debounce: None,
-            search_on_blur: false,
-            filters: Vec::new(),
-            filters_layout: None,
-            filters_form_columns: None,
-            filters_form: FiltersForm::default(),
-            tabs: Vec::new(),
-            default_tab: None,
-            pagination: Pagination::default(),
-            default_sort: Vec::new(),
-            reorder: None,
-            reorder_direction: None,
-            groups: Vec::new(),
-            default_group: None,
-            record_url: RowLink::Page,
-            create_another: true,
-            empty_state: EmptyState::default(),
-            poll: None,
-            poll_toggle: false,
-            live_auto: false,
-            live_events: Vec::new(),
-            selectable: false,
-            without_query_persistence: false,
-            lazy_loaded: false,
-            without_saved_views: false,
-            density: None,
-            column_manager_layout: None,
-            column_manager_columns: None,
-            record_actions_position: None,
-            layout: Vec::new(),
-            content_grid: None,
-            column_groups: Vec::new(),
-            heading: None,
-            description: None,
-            striped: false,
-            column_borders: false,
-            without_stacked_on_mobile: false,
-            read_only: ReadOnly::Never,
-            record_click: None,
-            open_record_url_in_new_tab: false,
-            record_color: None,
-            expansion: None,
-            expansion_access: None,
-            expand_single: false,
-        }
+impl<M> From<Table<M>> for TableSpec {
+    fn from(table: Table<M>) -> Self {
+        table.spec
     }
 }
 
 impl<M> Clone for Table<M> {
     fn clone(&self) -> Self {
         Self {
-            // The copy may change before a user sees it.
-            id: DeclarationId::new(),
-            model_label: self.model_label.clone(),
-            plural_model_label: self.plural_model_label.clone(),
-            columns: self.columns.clone(),
-            withheld: self.withheld.clone(),
-            visibility_checked: self.visibility_checked,
-            relation_keys: self.relation_keys.clone(),
-            searched_columns: self.searched_columns.clone(),
-            full_text_index: self.full_text_index.clone(),
-            split_search_terms: self.split_search_terms,
-            search_callback: self.search_callback.clone(),
-            search_mode: self.search_mode,
-            search_engine: self.search_engine.clone(),
-            search_language: self.search_language,
-            search_vector: self.search_vector,
-            search_placeholder: self.search_placeholder.clone(),
-            search_debounce: self.search_debounce,
-            search_on_blur: self.search_on_blur,
-            filters: self.filters.clone(),
-            filters_layout: self.filters_layout,
-            filters_form_columns: self.filters_form_columns,
-            filters_form: self.filters_form.clone(),
-            tabs: self.tabs.clone(),
-            default_tab: self.default_tab,
-            pagination: self.pagination.clone(),
-            default_sort: self.default_sort.clone(),
-            reorder: self.reorder,
-            reorder_direction: self.reorder_direction,
-            groups: self.groups.clone(),
-            default_group: self.default_group,
-            record_url: self.record_url.clone(),
-            create_another: self.create_another,
-            empty_state: self.empty_state.clone(),
-            poll: self.poll,
-            poll_toggle: self.poll_toggle,
-            live_auto: self.live_auto,
-            live_events: self.live_events.clone(),
-            selectable: self.selectable,
-            without_query_persistence: self.without_query_persistence,
-            lazy_loaded: self.lazy_loaded,
-            without_saved_views: self.without_saved_views,
-            density: self.density,
-            column_manager_layout: self.column_manager_layout,
-            column_manager_columns: self.column_manager_columns,
-            record_actions_position: self.record_actions_position,
-            layout: self.layout.clone(),
-            content_grid: self.content_grid,
-            column_groups: self.column_groups.clone(),
-            heading: self.heading.clone(),
-            description: self.description.clone(),
-            striped: self.striped,
-            column_borders: self.column_borders,
-            without_stacked_on_mobile: self.without_stacked_on_mobile,
-            read_only: self.read_only.clone(),
-            record_click: self.record_click,
-            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
-            record_color: self.record_color.clone(),
-            expansion: self.expansion.clone(),
-            expansion_access: self.expansion_access.clone(),
-            expand_single: self.expand_single,
+            spec: self.spec.clone(),
+            model: PhantomData,
         }
+    }
+}
+
+impl<M> std::fmt::Debug for Table<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("Table").field(&self.spec).finish()
+    }
+}
+
+impl<M: 'static> Table<M> {
+    /// Names one record in a relation manager's table.
+    pub fn model_label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.model_label = Some(label.into());
+        self
+    }
+
+    /// Names several records in a relation manager's table.
+    pub fn plural_model_label(mut self, label: impl Into<Label>) -> Self {
+        self.spec.plural_model_label = Some(label.into());
+        self
+    }
+
+    /// A table with no columns.
+    pub fn new() -> Self {
+        Self {
+            spec: TableSpec::default(),
+            model: PhantomData,
+        }
+    }
+
+    /// The table's schema, whose cards take their default places without the record's title: the
+    /// first text column that isn't a badge heads them.
+    pub fn to_schema(&self) -> schema::Table {
+        self.spec.to_schema()
     }
 }
 
@@ -647,8 +219,8 @@ impl<M: 'static> Default for Table<M> {
     note = "an `ImageColumn` is a column once `alt(..)` describes its images or `decorative()` says they need no description"
 )]
 pub trait IntoColumns<M> {
-    /// The columns, boxed.
-    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>>;
+    /// The columns, without their model.
+    fn into_columns(self) -> Vec<Box<dyn ColumnSpec>>;
 }
 
 /// Filters that [`Table::filters`] accepts: a tuple of up to 32 filters, or an array or `Vec` of one
@@ -660,53 +232,49 @@ pub trait IntoColumns<M> {
     note = "a tuple holds up to 32 filters: call `.filters(..)` again with the rest"
 )]
 pub trait IntoFilters<M> {
-    /// The filters, boxed.
-    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>>;
+    /// The filters, without their model.
+    fn into_filters(self) -> Vec<Box<dyn FilterSpec>>;
 }
 
 impl<M: 'static, C: TableColumn<M>, const N: usize> IntoColumns<M> for [C; N] {
-    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
+    fn into_columns(self) -> Vec<Box<dyn ColumnSpec>> {
         Vec::from(self).into_columns()
     }
 }
 
 impl<M: 'static, C: TableColumn<M>> IntoColumns<M> for Vec<C> {
-    fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
-        self.into_iter()
-            .map(|column| Box::new(column) as Box<dyn TableColumn<M>>)
-            .collect()
+    fn into_columns(self) -> Vec<Box<dyn ColumnSpec>> {
+        self.into_iter().map(|column| Box::new(column).into_spec()).collect()
     }
 }
 
 impl<M: 'static, F: TableFilter<M>, const N: usize> IntoFilters<M> for [F; N] {
-    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
+    fn into_filters(self) -> Vec<Box<dyn FilterSpec>> {
         Vec::from(self).into_filters()
     }
 }
 
 impl<M: 'static, F: TableFilter<M>> IntoFilters<M> for Vec<F> {
-    fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
-        self.into_iter()
-            .map(|filter| Box::new(filter) as Box<dyn TableFilter<M>>)
-            .collect()
+    fn into_filters(self) -> Vec<Box<dyn FilterSpec>> {
+        self.into_iter().map(|filter| Box::new(filter).into_spec()).collect()
     }
 }
 
 macro_rules! tuple_lists {
     ($($c:ident),+) => {
         impl<M: 'static, $($c: TableColumn<M>),+> IntoColumns<M> for ($($c,)+) {
-            fn into_columns(self) -> Vec<Box<dyn TableColumn<M>>> {
+            fn into_columns(self) -> Vec<Box<dyn ColumnSpec>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
-                vec![$(Box::new($c)),+]
+                vec![$(Box::new($c).into_spec()),+]
             }
         }
 
         impl<M: 'static, $($c: TableFilter<M>),+> IntoFilters<M> for ($($c,)+) {
-            fn into_filters(self) -> Vec<Box<dyn TableFilter<M>>> {
+            fn into_filters(self) -> Vec<Box<dyn FilterSpec>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
-                vec![$(Box::new($c)),+]
+                vec![$(Box::new($c).into_spec()),+]
             }
         }
     };

@@ -1,0 +1,421 @@
+use std::any::Any;
+use std::sync::Arc;
+use std::time::Duration;
+
+use schemars::Schema;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::callback::QueryClosure;
+use super::filters::custom::FilterInput;
+use super::pagination::Pagination;
+use super::sort::DefaultLevel;
+use super::tab::TabSpec;
+use super::{
+    Column, ColumnManagerLayout, Constraint, Filter, FilterValue, FiltersForm, FiltersLayout, GroupSpec,
+    RecordActionsPosition, RecordClick, RelationKey, Responsive, SearchMode, SortDirection, Summary, TableDensity,
+};
+use crate::broadcast::LiveEvent;
+use crate::entries::{InfolistAccess, InfolistSpec};
+use crate::i18n::Label;
+use crate::resource::{BoxFuture, DeclarationId, ErasedRecord, Labels, RecordFn, RecordOptions};
+use crate::schema::{self, Color, ColumnLayout, Icon};
+
+/// What the panel reads of a column of a table.
+pub trait ColumnSpec: Send + Sync + 'static {
+    /// The column's schema.
+    fn to_schema(&self) -> schema::Column;
+
+    /// The props every column has.
+    fn column(&self) -> &Column;
+
+    /// The props every column has, to change.
+    fn column_mut(&mut self) -> &mut Column;
+
+    /// The value that the column computes from `record`, which a computed column shows rather than
+    /// one of the record's attributes.
+    fn state(&self, _record: &ErasedRecord<'_>) -> Option<Value> {
+        None
+    }
+
+    /// What the column's closures, such as `tooltip_with`, give the cell of `record`.
+    fn cell_state(&self, _record: &ErasedRecord<'_>) -> Option<schema::CellState> {
+        None
+    }
+
+    /// Whether a closure of the column, such as `icon_with`, gives its cells an icon, whose drawing the
+    /// list then sends beside its records.
+    fn has_cell_icons(&self) -> bool {
+        false
+    }
+
+    /// Renders `value`, the record's value of the column, as the row carries it, such as a Markdown
+    /// column's text as sanitized HTML.
+    fn render_value(&self, _value: &mut Value) {}
+
+    /// The summaries of the column's values that the table's footer and group rows show.
+    fn summaries(&self) -> &[Summary] {
+        &[]
+    }
+
+    /// Whether the list computes the column's value apart from its rows, once the table shows.
+    fn is_lazy(&self) -> bool {
+        false
+    }
+
+    /// The related records that a relationship select column offers, none for any other column.
+    fn relationship(&self) -> Option<&RecordOptions> {
+        None
+    }
+
+    /// The values of a [`loaded`](TextColumn::loaded) column for `records`, in their order, which
+    /// one call reads for them all; none for any other column.
+    fn load(&self, _records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
+        None
+    }
+}
+
+/// What the panel reads of a filter of a table.
+pub trait FilterSpec: Send + Sync + 'static {
+    /// The filter's schema.
+    fn to_schema(&self) -> schema::Filter;
+
+    /// The props every filter has.
+    fn filter(&self) -> &Filter;
+
+    /// What the query-string value asks of the list query, or `None` to ignore a value the filter
+    /// doesn't understand.
+    fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
+
+    /// What the filter asks of the list query while the query string sets no value of it: nothing,
+    /// unless its `query_with` also runs on either choice, as a ternary filter's does.
+    fn blank_constraint(&self) -> Option<Constraint> {
+        None
+    }
+
+    /// What reads the filter's value as its typed input, and validates it before the list reads it: a
+    /// custom filter's. None by default.
+    fn input(&self) -> Option<&FilterInput> {
+        None
+    }
+
+    /// The filter without what it offers on the model columns that `withheld` names, which the
+    /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
+    /// constraints, so that its rules can't probe their values.
+    fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn FilterSpec>> {
+        None
+    }
+
+    /// The related records that a relationship filter offers, and how it labels them. None by
+    /// default.
+    fn record_options(&self) -> Option<&RecordOptions> {
+        None
+    }
+
+    /// The JSON Schema 2020-12 of the filter's value, which a client that lists the records without
+    /// the panel's pages, such as an MCP client, sends as JSON, and [`FilterValue::from_json`]
+    /// reads: any text by default, and `false`, which no value passes, for a value that JSON Schema
+    /// doesn't describe.
+    fn json_schema(&self) -> Schema {
+        crate::form::json_schema::schema(serde_json::json!({ "type": "string" }))
+    }
+}
+
+/// What the panel reads of a table.
+pub struct TableSpec {
+    pub(crate) id: DeclarationId,
+    pub(super) model_label: Option<Label>,
+    pub(super) plural_model_label: Option<Label>,
+    pub(super) columns: Vec<Arc<dyn ColumnSpec>>,
+    pub(super) withheld: Vec<&'static str>,
+    pub(super) visibility_checked: bool,
+    pub(super) relation_keys: Vec<RelationKey>,
+    pub(super) searched_columns: Vec<&'static str>,
+    pub(super) full_text_index: Vec<&'static str>,
+    pub(crate) split_search_terms: bool,
+    pub(super) search_callback: Option<QueryClosure>,
+    pub(crate) search_mode: SearchMode,
+    pub(super) search_engine: Option<Arc<dyn Any + Send + Sync>>,
+    pub(super) search_language: Option<&'static str>,
+    pub(super) search_vector: bool,
+    pub(super) search_placeholder: Option<Label>,
+    pub(super) search_debounce: Option<Duration>,
+    pub(super) search_on_blur: bool,
+    pub(super) filters: Vec<Arc<dyn FilterSpec>>,
+    pub(super) filters_layout: Option<FiltersLayout>,
+    pub(super) filters_form_columns: Option<Responsive<u8>>,
+    pub(super) filters_form: FiltersForm,
+    pub(super) tabs: Vec<TabSpec>,
+    pub(super) default_tab: Option<&'static str>,
+    pub(super) pagination: Pagination,
+    pub(super) default_sort: Vec<DefaultLevel>,
+    pub(super) reorder: Option<&'static str>,
+    pub(super) reorder_direction: Option<SortDirection>,
+    pub(super) groups: Vec<GroupSpec>,
+    pub(super) default_group: Option<&'static str>,
+    pub(super) record_url: RowLink,
+    pub(super) create_another: bool,
+    pub(super) empty_state: EmptyState,
+    pub(super) poll: Option<Duration>,
+    pub(super) poll_toggle: bool,
+    pub(super) live_auto: bool,
+    pub(super) live_events: Vec<LiveEvent>,
+    pub(super) selectable: bool,
+    pub(super) without_query_persistence: bool,
+    pub(super) lazy_loaded: bool,
+    pub(crate) without_saved_views: bool,
+    pub(super) density: Option<TableDensity>,
+    pub(super) column_manager_layout: Option<ColumnManagerLayout>,
+    pub(super) column_manager_columns: Option<u8>,
+    pub(super) record_actions_position: Option<RecordActionsPosition>,
+    pub(super) layout: Vec<ColumnLayout>,
+    pub(super) content_grid: Option<Responsive<u8>>,
+    pub(super) column_groups: Vec<schema::ColumnGroup>,
+    pub(super) heading: Option<Label>,
+    pub(super) description: Option<Label>,
+    pub(super) striped: bool,
+    pub(super) column_borders: bool,
+    pub(super) without_stacked_on_mobile: bool,
+    pub(super) read_only: ReadOnly,
+    pub(super) record_click: Option<RecordClick>,
+    pub(super) open_record_url_in_new_tab: bool,
+    pub(super) record_color: Option<RecordFn<Option<Color>>>,
+    pub(super) expansion: Option<Arc<InfolistSpec>>,
+    pub(super) expansion_access: Option<InfolistAccess>,
+    pub(super) expand_single: bool,
+}
+
+impl Default for TableSpec {
+    fn default() -> Self {
+        Self {
+            id: DeclarationId::new(),
+            model_label: None,
+            plural_model_label: None,
+            columns: Vec::new(),
+            withheld: Vec::new(),
+            visibility_checked: false,
+            relation_keys: Vec::new(),
+            searched_columns: Vec::new(),
+            full_text_index: Vec::new(),
+            split_search_terms: true,
+            search_callback: None,
+            search_mode: SearchMode::Contains,
+            search_engine: None,
+            search_language: None,
+            search_vector: false,
+            search_placeholder: None,
+            search_debounce: None,
+            search_on_blur: false,
+            filters: Vec::new(),
+            filters_layout: None,
+            filters_form_columns: None,
+            filters_form: FiltersForm::default(),
+            tabs: Vec::new(),
+            default_tab: None,
+            pagination: Pagination::default(),
+            default_sort: Vec::new(),
+            reorder: None,
+            reorder_direction: None,
+            groups: Vec::new(),
+            default_group: None,
+            record_url: RowLink::Page,
+            create_another: true,
+            empty_state: EmptyState::default(),
+            poll: None,
+            poll_toggle: false,
+            live_auto: false,
+            live_events: Vec::new(),
+            selectable: false,
+            without_query_persistence: false,
+            lazy_loaded: false,
+            without_saved_views: false,
+            density: None,
+            column_manager_layout: None,
+            column_manager_columns: None,
+            record_actions_position: None,
+            layout: Vec::new(),
+            content_grid: None,
+            column_groups: Vec::new(),
+            heading: None,
+            description: None,
+            striped: false,
+            column_borders: false,
+            without_stacked_on_mobile: false,
+            read_only: ReadOnly::Never,
+            record_click: None,
+            open_record_url_in_new_tab: false,
+            record_color: None,
+            expansion: None,
+            expansion_access: None,
+            expand_single: false,
+        }
+    }
+}
+
+impl Clone for TableSpec {
+    fn clone(&self) -> Self {
+        Self {
+            // The copy may change before a user sees it.
+            id: DeclarationId::new(),
+            model_label: self.model_label.clone(),
+            plural_model_label: self.plural_model_label.clone(),
+            columns: self.columns.clone(),
+            withheld: self.withheld.clone(),
+            visibility_checked: self.visibility_checked,
+            relation_keys: self.relation_keys.clone(),
+            searched_columns: self.searched_columns.clone(),
+            full_text_index: self.full_text_index.clone(),
+            split_search_terms: self.split_search_terms,
+            search_callback: self.search_callback.clone(),
+            search_mode: self.search_mode,
+            search_engine: self.search_engine.clone(),
+            search_language: self.search_language,
+            search_vector: self.search_vector,
+            search_placeholder: self.search_placeholder.clone(),
+            search_debounce: self.search_debounce,
+            search_on_blur: self.search_on_blur,
+            filters: self.filters.clone(),
+            filters_layout: self.filters_layout,
+            filters_form_columns: self.filters_form_columns,
+            filters_form: self.filters_form.clone(),
+            tabs: self.tabs.clone(),
+            default_tab: self.default_tab,
+            pagination: self.pagination.clone(),
+            default_sort: self.default_sort.clone(),
+            reorder: self.reorder,
+            reorder_direction: self.reorder_direction,
+            groups: self.groups.clone(),
+            default_group: self.default_group,
+            record_url: self.record_url.clone(),
+            create_another: self.create_another,
+            empty_state: self.empty_state.clone(),
+            poll: self.poll,
+            poll_toggle: self.poll_toggle,
+            live_auto: self.live_auto,
+            live_events: self.live_events.clone(),
+            selectable: self.selectable,
+            without_query_persistence: self.without_query_persistence,
+            lazy_loaded: self.lazy_loaded,
+            without_saved_views: self.without_saved_views,
+            density: self.density,
+            column_manager_layout: self.column_manager_layout,
+            column_manager_columns: self.column_manager_columns,
+            record_actions_position: self.record_actions_position,
+            layout: self.layout.clone(),
+            content_grid: self.content_grid,
+            column_groups: self.column_groups.clone(),
+            heading: self.heading.clone(),
+            description: self.description.clone(),
+            striped: self.striped,
+            column_borders: self.column_borders,
+            without_stacked_on_mobile: self.without_stacked_on_mobile,
+            read_only: self.read_only.clone(),
+            record_click: self.record_click,
+            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
+            record_color: self.record_color.clone(),
+            expansion: self.expansion.clone(),
+            expansion_access: self.expansion_access.clone(),
+            expand_single: self.expand_single,
+        }
+    }
+}
+
+impl std::fmt::Debug for TableSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TableSpec")
+            .field("visibility_checked", &self.visibility_checked)
+            .field("split_search_terms", &self.split_search_terms)
+            .field("search_callback", &self.search_callback)
+            .field("search_language", &self.search_language)
+            .field("search_vector", &self.search_vector)
+            .field("search_on_blur", &self.search_on_blur)
+            .field("default_tab", &self.default_tab)
+            .field("default_group", &self.default_group)
+            .field("create_another", &self.create_another)
+            .field("poll_toggle", &self.poll_toggle)
+            .field("live_auto", &self.live_auto)
+            .field("live_events", &self.live_events)
+            .field("selectable", &self.selectable)
+            .field("without_query_persistence", &self.without_query_persistence)
+            .field("lazy_loaded", &self.lazy_loaded)
+            .field("without_saved_views", &self.without_saved_views)
+            .field("heading", &self.heading)
+            .field("description", &self.description)
+            .field("striped", &self.striped)
+            .field("column_borders", &self.column_borders)
+            .field("without_stacked_on_mobile", &self.without_stacked_on_mobile)
+            .field("open_record_url_in_new_tab", &self.open_record_url_in_new_tab)
+            .field("expand_single", &self.expand_single)
+            .finish_non_exhaustive()
+    }
+}
+
+impl TableSpec {
+    pub fn relation_labels(&self, mut labels: Labels) -> Labels {
+        if let Some(label) = &self.model_label {
+            assert!(
+                label.words().is_some() || self.plural_model_label.is_some(),
+                "give `plural_model_label` too for a translated model label"
+            );
+            labels = labels.model_label(label.clone());
+        }
+        if let Some(label) = &self.plural_model_label {
+            labels = labels.plural_model_label(label.clone());
+        }
+        labels
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub(super) struct EmptyState {
+    pub(super) heading: Option<Label>,
+    pub(super) description: Option<Label>,
+    pub(super) icon: Option<Icon>,
+    pub(super) actions: Vec<&'static str>,
+    pub(super) component: Option<schema::EmptyStateComponent>,
+}
+
+#[derive(Clone)]
+pub(super) enum ReadOnly {
+    Never,
+    When(Arc<dyn Any + Send + Sync>),
+    Checked(bool),
+}
+
+/// What one user, or a guest, may see of a table, as `TableSpec::access` finds it: everything that the
+/// table depends on beside what it declares.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TableAccess {
+    // The positions of the columns that the user may not see.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) hidden: Vec<usize>,
+    pub(super) read_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) expansion: Option<InfolistAccess>,
+}
+
+impl TableAccess {
+    /// Whether the table offers the user no action and no way to change its records.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+}
+
+/// Where a row of the list leads, as `TableSpec::record_url_of` tells.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecordUrl {
+    /// The record's edit page, or its View page when the user may view but not update it.
+    Page,
+    /// The URL that [`Table::record_url_with`](super::Table::record_url_with) gives the record.
+    Url(String),
+    /// Nowhere: the row isn't a link.
+    Disabled,
+}
+
+#[derive(Clone)]
+pub(super) enum RowLink {
+    Page,
+    Custom(RecordFn<Option<String>>),
+    Disabled,
+}

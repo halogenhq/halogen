@@ -608,7 +608,7 @@ fn expansion(
         pub struct #resource {
             form: ::halogen::macro_support::FormSpec,
             infolist: ::core::option::Option<::halogen::macro_support::InfolistSpec>,
-            table: ::halogen::table::Table<#model>,
+            table: ::halogen::macro_support::TableSpec,
             export: ::core::option::Option<::halogen::export::ExportAction<#model>>,
             import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
             labels: ::halogen::macro_support::Labels,

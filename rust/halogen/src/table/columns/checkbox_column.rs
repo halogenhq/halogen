@@ -1,9 +1,10 @@
 use std::marker::PhantomData;
 
-use super::{DisabledFn, editable, editable_cell_state};
+use super::{editable, editable_cell_state};
 use crate::model_column::{Boolean, ModelColumn};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema;
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Column, ColumnSpec, TableColumn, column};
 
 /// A checkbox in each row that writes the record's boolean column as it is checked, through the
 /// resource's form field of the same name, as a [`ToggleColumn`](crate::table::ToggleColumn) does. A
@@ -13,10 +14,14 @@ use crate::table::{Column, TableColumn, column};
 /// CheckboxColumn::new(Post::pinned)
 /// ```
 pub struct CheckboxColumn<M, V> {
+    spec: CheckboxColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct CheckboxColumnSpec {
     column: Column,
     builtin: schema::CheckboxColumn,
-    disabled: Option<DisabledFn<M>>,
-    model: PhantomData<fn() -> (M, V)>,
+    disabled: Option<RecordFn<bool>>,
 }
 
 impl<M, V> std::fmt::Debug for CheckboxColumn<M, V> {
@@ -31,9 +36,11 @@ impl<M, V: Boolean> CheckboxColumn<M, V> {
         let mut header = Column::new(column.name());
         header.set_editable();
         Self {
-            column: header,
-            builtin: schema::CheckboxColumn::default(),
-            disabled: None,
+            spec: CheckboxColumnSpec {
+                column: header,
+                builtin: schema::CheckboxColumn::default(),
+                disabled: None,
+            },
             model: PhantomData,
         }
     }
@@ -42,7 +49,7 @@ impl<M, V: Boolean> CheckboxColumn<M, V> {
 impl<M, V> CheckboxColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 }
@@ -50,7 +57,7 @@ impl<M, V> CheckboxColumn<M, V> {
 column!(CheckboxColumn<V>);
 editable!(CheckboxColumn);
 
-impl<M: 'static, V: 'static> TableColumn<M> for CheckboxColumn<M, V> {
+impl ColumnSpec for CheckboxColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::CheckboxColumn {
             column: self.column.base(),
@@ -67,8 +74,14 @@ impl<M: 'static, V: 'static> TableColumn<M> for CheckboxColumn<M, V> {
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
+    }
+}
+
+impl<M: 'static, V: 'static> TableColumn<M> for CheckboxColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
     }
 }
 
@@ -82,8 +95,8 @@ mod tests {
     #[test]
     fn a_checkbox_writes_its_boolean_column() {
         let published = CheckboxColumn::new(Post::PUBLISHED).sortable();
-        assert!(published.column().is_editable());
-        let schema = serde_json::to_value(published.to_schema()).unwrap();
+        assert!(published.spec.column().is_editable());
+        let schema = serde_json::to_value(published.spec.to_schema()).unwrap();
         assert_eq!(schema["component"], json!("CheckboxColumn"));
         assert_eq!(schema["sortable"], json!(true));
         assert!(schema.get("withoutOptimistic").is_none());

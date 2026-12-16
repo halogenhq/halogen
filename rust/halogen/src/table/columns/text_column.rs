@@ -15,12 +15,12 @@ use crate::i18n::Label;
 use crate::model_column::{
     DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
 };
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Alignment, CellState, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, TextSize, ValueColor,
     ValueLabel,
 };
-use crate::table::{Collation, Column, IntoSummarizers, Summary, TableColumn, column};
+use crate::table::{Collation, Column, ColumnSpec, IntoSummarizers, Summary, TableColumn, column};
 
 /// Shows a column's value as text, or as a badge. `V` is the column's value type, which decides
 /// whether the column is searchable, what its [`colors`](Self::colors) and [`labels`](Self::labels)
@@ -57,16 +57,19 @@ use crate::table::{Collation, Column, IntoSummarizers, Summary, TableColumn, col
 /// `comments_count`, `comments_exists`, `comments_sum_votes` and `comments_avg_votes`. The list
 /// loads each page's related records, or their aggregate, with one more query.
 pub struct TextColumn<M, V, S = Stored> {
+    spec: TextColumnSpec,
+    model: PhantomData<fn() -> (M, V, S)>,
+}
+
+struct TextColumnSpec {
     column: Column,
     builtin: schema::TextColumn,
     words: Words,
-    state: Option<State<M>>,
-    loader: Option<Loader<M>>,
-    cells: CellStates<M>,
+    state: Option<RecordFn<Value>>,
+    loader: Option<Loader>,
+    cells: CellStates,
     rendering: Option<Rendering>,
     summaries: Vec<Summary>,
-    model: PhantomData<fn() -> M>,
-    value: PhantomData<fn() -> (V, S)>,
 }
 
 impl<M, V, S> std::fmt::Debug for TextColumn<M, V, S> {
@@ -119,9 +122,7 @@ pub enum Aggregated {}
 #[derive(Debug)]
 pub enum Joined {}
 
-type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
-
-type Loader<M> = Box<dyn Fn(&[&M]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
+type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
     /// A column of text that shows `column`, headed by the column's name unless `label` sets another.
@@ -141,21 +142,21 @@ impl<M, V> TextColumn<M, V> {
     #[track_caller]
     pub fn summarize(mut self, summaries: impl IntoSummarizers<V>) -> Self {
         for summary in summaries.into_summaries() {
-            if self.summaries.iter().any(|known| known.kind() == summary.kind()) {
+            if self.spec.summaries.iter().any(|known| known.kind() == summary.kind()) {
                 panic!(
                     "the `{}` column summarizes its values with two {} summaries",
-                    self.column.name(),
+                    self.spec.column.name(),
                     summary.kind().as_str()
                 );
             }
-            self.summaries.push(summary);
+            self.spec.summaries.push(summary);
         }
         self
     }
 
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -165,7 +166,7 @@ impl<M, V> TextColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
@@ -175,7 +176,7 @@ impl<M, V> TextColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_search_folded(false);
+        self.spec.column.set_search_folded(false);
         self
     }
 
@@ -186,7 +187,7 @@ impl<M, V> TextColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable_individually();
+        self.spec.column.set_searchable_individually();
         self
     }
 
@@ -195,7 +196,7 @@ impl<M, V> TextColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_without_global_search();
+        self.spec.column.set_without_global_search();
         self
     }
 
@@ -205,7 +206,7 @@ impl<M, V> TextColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_collation(collation);
+        self.spec.column.set_collation(collation);
         self
     }
 }
@@ -215,12 +216,13 @@ impl<M, V> TextColumn<M, V, Computed> {
     /// label. Name it apart from the table's other columns and the model's attributes.
     pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
     where
+        M: 'static,
         V: Serialize,
     {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
         Self::of(
             Column::computed(name),
-            Some(Box::new(move |record| {
+            Some(RecordFn::new(move |record: &M| {
                 serde_json::to_value(state(record)).unwrap_or(Value::Null)
             })),
         )
@@ -229,7 +231,8 @@ impl<M, V> TextColumn<M, V, Computed> {
     /// Lets users sort the table by this column, which orders the records by `columns`, the model
     /// columns it is computed from, in turn. Call it again to add columns of another type.
     pub fn sortable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
-        self.column
+        self.spec
+            .column
             .add_sort_columns(columns.into_iter().map(|column| column.name()));
         self
     }
@@ -238,7 +241,8 @@ impl<M, V> TextColumn<M, V, Computed> {
     /// computed from, as in a name computed from `first_name` and `last_name`. Call it again to add
     /// columns of another type.
     pub fn searchable_by<C: ModelColumn<M>>(mut self, columns: impl IntoIterator<Item = C>) -> Self {
-        self.column
+        self.spec
+            .column
             .add_search_columns(columns.into_iter().map(|column| column.name()));
         self
     }
@@ -246,13 +250,13 @@ impl<M, V> TextColumn<M, V, Computed> {
     /// Gives the column a search of its own under its header, `search_columns[name]=..`, in the
     /// columns that [`searchable_by`](Self::searchable_by) names.
     pub fn searchable_individually(mut self) -> Self {
-        self.column.set_searchable_individually();
+        self.spec.column.set_searchable_individually();
         self
     }
 
     /// Leaves the column out of the table's search, which a column searched on its own may not need.
     pub fn without_global_search(mut self) -> Self {
-        self.column.set_without_global_search();
+        self.spec.column.set_without_global_search();
         self
     }
 
@@ -260,7 +264,7 @@ impl<M, V> TextColumn<M, V, Computed> {
     /// rows, as for a value that is slow to compute. The cell shows a placeholder until then. A
     /// relation manager's and a table widget's rows carry the value.
     pub fn lazy(mut self) -> Self {
-        self.builtin.lazy = true;
+        self.spec.builtin.lazy = true;
         self
     }
 }
@@ -285,9 +289,9 @@ impl<M, V> TextColumn<M, V, Loaded> {
         Fut: Future<Output = laravel::Result<HashMap<K, V>>> + Send + 'static,
     {
         let mut column = Self::of(Column::computed(name), None);
-        column.builtin.lazy = true;
-        column.loader = Some(Box::new(move |records: &[&M]| {
-            let keys: Vec<K> = records.iter().map(|record| key(record)).collect();
+        column.spec.builtin.lazy = true;
+        column.spec.loader = Some(Box::new(move |records: &[ErasedRecord<'_>]| {
+            let keys: Vec<K> = records.iter().map(|record| key(record.typed())).collect();
             let loading = load(keys.clone());
             Box::pin(async move {
                 let values = loading.await?;
@@ -331,7 +335,7 @@ impl<M, V> TextColumn<M, V, Related> {
     /// Lets users sort the table by this column, which joins the related table. The relation must
     /// be a `#[belongs_to]` one, whose foreign key the record holds, which the panel checks at boot.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -341,7 +345,7 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
@@ -350,7 +354,7 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        self.column.set_search_folded(false);
+        self.spec.column.set_search_folded(false);
         self
     }
 
@@ -360,7 +364,7 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        self.column.set_collation(collation);
+        self.spec.column.set_collation(collation);
         self
     }
 
@@ -371,7 +375,7 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        self.column.set_searchable_individually();
+        self.spec.column.set_searchable_individually();
         self
     }
 
@@ -380,7 +384,7 @@ impl<M, V> TextColumn<M, V, Related> {
     where
         V: Searchable,
     {
-        self.column.set_without_global_search();
+        self.spec.column.set_without_global_search();
         self
     }
 }
@@ -399,7 +403,7 @@ impl<M> TextColumn<M, i64, Counted> {
     /// Lets users sort the table by this column. A cursor-paginated table can't sort by a count,
     /// which the panel checks at boot.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 }
@@ -450,43 +454,44 @@ impl<M, V, S> TextColumn<M, V, S> {
         Self::of(Column::relation(RelationSource::of::<R>(value)), None)
     }
 
-    fn of(column: Column, state: Option<State<M>>) -> Self {
+    fn of(column: Column, state: Option<RecordFn<Value>>) -> Self {
         Self {
-            column,
-            builtin: schema::TextColumn::default(),
-            words: Words::default(),
-            state,
-            loader: None,
-            cells: CellStates::default(),
-            rendering: None,
-            summaries: Vec::new(),
+            spec: TextColumnSpec {
+                column,
+                builtin: schema::TextColumn::default(),
+                words: Words::default(),
+                state,
+                loader: None,
+                cells: CellStates::default(),
+                rendering: None,
+                summaries: Vec::new(),
+            },
             model: PhantomData,
-            value: PhantomData,
         }
     }
 
     /// Cuts the text after `characters` characters and shows the rest on hover.
     pub fn limit(mut self, characters: u32) -> Self {
-        self.builtin.limit = Some(characters);
+        self.spec.builtin.limit = Some(characters);
         self
     }
 
     /// Adds a button that copies the value to the clipboard.
     pub fn copyable(mut self) -> Self {
-        self.builtin.copyable = true;
+        self.spec.builtin.copyable = true;
         self
     }
 
     /// Shows the value as a badge, gray unless [`color`](Self::color) or [`colors`](Self::colors)
     /// says otherwise.
     pub fn badge(mut self) -> Self {
-        self.builtin.badge = true;
+        self.spec.builtin.badge = true;
         self
     }
 
     /// The color of the values that [`colors`](Self::colors) doesn't name.
     pub fn color(mut self, color: Color) -> Self {
-        self.builtin.color = Some(color);
+        self.spec.builtin.color = Some(color);
         self
     }
 
@@ -502,9 +507,9 @@ impl<M, V, S> TextColumn<M, V, S> {
         V: Serialize,
     {
         for (value, color) in colors {
-            let value = self.column.value(value.into());
-            self.builtin.colors.retain(|entry| entry.value != value);
-            self.builtin.colors.push(ValueColor { value, color });
+            let value = self.spec.column.value(value.into());
+            self.spec.builtin.colors.retain(|entry| entry.value != value);
+            self.spec.builtin.colors.push(ValueColor { value, color });
         }
         self
     }
@@ -522,9 +527,9 @@ impl<M, V, S> TextColumn<M, V, S> {
         V: Serialize,
     {
         for (value, label) in labels {
-            let value = self.column.value(value.into());
-            self.builtin.labels.retain(|entry| entry.value != value);
-            self.builtin.labels.push(ValueLabel {
+            let value = self.spec.column.value(value.into());
+            self.spec.builtin.labels.retain(|entry| entry.value != value);
+            self.spec.builtin.labels.push(ValueLabel {
                 value,
                 label: label.into(),
             });
@@ -567,7 +572,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     fn format(mut self, format: DateFormat) -> Self {
-        self.builtin.format = Some(format);
+        self.spec.builtin.format = Some(format);
         self
     }
 
@@ -577,7 +582,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Numeric,
     {
-        self.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
+        self.spec.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
         self
     }
 
@@ -596,27 +601,27 @@ impl<M, V, S> TextColumn<M, V, S> {
         assert!(
             crate::i18n::is_currency(currency),
             "the currency of the `{}` column is an ISO 4217 code, such as \"EUR\", not {currency:?}",
-            self.column.name(),
+            self.spec.column.name(),
         );
-        self.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self.spec.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
         self
     }
 
     /// Shows `prefix` before the value, such as a currency sign.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.words.prefix = Some(prefix.into());
+        self.spec.words.prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after the value, such as a unit.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.words.suffix = Some(suffix.into());
+        self.spec.words.suffix = Some(suffix.into());
         self
     }
 
     /// Shows `placeholder`, muted, when the record has no value.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
-        self.words.placeholder = Some(placeholder.into());
+        self.spec.words.placeholder = Some(placeholder.into());
         self
     }
 
@@ -630,26 +635,26 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Serialize,
     {
-        self.builtin.default = Some(self.column.value(value.into()));
+        self.spec.builtin.default = Some(self.spec.column.value(value.into()));
         self
     }
 
     /// Shows the record's value of `column` below the value, smaller and muted.
     pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
-        self.column.set_description(column.name());
-        self.builtin.description = Some(column.name().into());
+        self.spec.column.set_description(column.name());
+        self.spec.builtin.description = Some(column.name().into());
         self
     }
 
     /// Shows `icon` before the value.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.builtin.icon = Some(icon);
+        self.spec.builtin.icon = Some(icon);
         self
     }
 
     /// Wraps long text onto more lines, rather than keeping it on one.
     pub fn wrap(mut self) -> Self {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 
@@ -661,7 +666,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     #[track_caller]
     pub fn line_clamp(mut self, lines: u8) -> Self {
         assert!(lines > 0, "line_clamp needs at least one line");
-        self.builtin.line_clamp = Some(lines);
+        self.spec.builtin.line_clamp = Some(lines);
         self.wrap()
     }
 
@@ -670,7 +675,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: List,
     {
-        self.builtin.list = true;
+        self.spec.builtin.list = true;
         self
     }
 
@@ -679,7 +684,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: List,
     {
-        self.builtin.limit_list = Some(items);
+        self.spec.builtin.limit_list = Some(items);
         self
     }
 
@@ -688,20 +693,20 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// that doesn't offer it does what a click on its row does. `A` must be one of the resource's
     /// `record_actions`, which the panel checks as it boots.
     pub fn action<A: ActionName>(mut self) -> Self {
-        self.builtin.action = Some(A::NAME.to_owned());
+        self.spec.builtin.action = Some(A::NAME.to_owned());
         self
     }
 
     /// Leaves a click on the cell alone, rather than doing what a click on its row does, for a cell
     /// whose text the user selects or copies.
     pub fn without_click(mut self) -> Self {
-        self.builtin.without_click = true;
+        self.spec.builtin.without_click = true;
         self
     }
 
     /// Shows `tooltip` on hover or focus of each cell.
     pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
-        self.words.tooltip = Some(tooltip.into());
+        self.spec.words.tooltip = Some(tooltip.into());
         self
     }
 
@@ -709,8 +714,11 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// `None`, in place of [`tooltip`](Self::tooltip)'s, as in
     /// `tooltip_with(|comment: &Comment| Some(comment.author_email.clone()))`. The list runs it on
     /// the server, for each row.
-    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
-        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.tooltip = Some(RecordFn::new(move |record: &M| tooltip(record).into()));
         self
     }
 
@@ -718,14 +726,17 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// in `url_with(|post: &Post| StaffResource::url(ResourcePage::View(&post.user_id)).ok())`. The
     /// list runs it on the server, for each row. A URL into the panel opens as a visit of the panel,
     /// and any other in place of it, unless [`open_url_in_new_tab`](Self::open_url_in_new_tab).
-    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.cells.url = Some(Box::new(url));
+    pub fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.url = Some(RecordFn::new(url));
         self
     }
 
     /// Opens the URL of [`url_with`](Self::url_with) in a new tab.
     pub fn open_url_in_new_tab(mut self) -> Self {
-        self.builtin.open_url_in_new_tab = true;
+        self.spec.builtin.open_url_in_new_tab = true;
         self
     }
 
@@ -733,16 +744,22 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// [`colors`](Self::colors) and [`color`](Self::color), as in
     /// `color_with(|meetup: &Meetup| meetup.is_full().then_some(Color::Danger))`. The list runs it on
     /// the server, for each row.
-    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self {
-        self.cells.color = Some(Box::new(color));
+    pub fn color_with(mut self, color: impl Fn(&M) -> Option<Color> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.color = Some(RecordFn::new(color));
         self
     }
 
     /// Shows the icon that `icon` gives each record before its value, in place of
     /// [`icon`](Self::icon)'s, as in `icon_with(|post: &Post| post.featured.then_some(Icon::Pin))`.
     /// The list runs it on the server, for each row.
-    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self {
-        self.cells.icon = Some(Box::new(icon));
+    pub fn icon_with(mut self, icon: impl Fn(&M) -> Option<Icon> + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.icon = Some(RecordFn::new(icon));
         self
     }
 
@@ -752,8 +769,11 @@ impl<M, V, S> TextColumn<M, V, S> {
     pub fn description_with<R: Into<Option<String>>>(
         mut self,
         description: impl Fn(&M) -> R + Send + Sync + 'static,
-    ) -> Self {
-        self.cells.description = Some(Box::new(move |record| description(record).into()));
+    ) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.description = Some(RecordFn::new(move |record: &M| description(record).into()));
         self
     }
 
@@ -763,8 +783,8 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Text,
     {
-        self.rendering = Some(Rendering::Markdown);
-        self.builtin.html = true;
+        self.spec.rendering = Some(Rendering::Markdown);
+        self.spec.builtin.html = true;
         self
     }
 
@@ -774,34 +794,34 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Text,
     {
-        self.rendering = Some(Rendering::Html);
-        self.builtin.html = true;
+        self.spec.rendering = Some(Rendering::Html);
+        self.spec.builtin.html = true;
         self
     }
 
     /// Cuts the text after `words` words and shows the rest on hover.
     pub fn words(mut self, words: u32) -> Self {
-        self.builtin.words = Some(words);
+        self.spec.builtin.words = Some(words);
         self
     }
 
     /// Sets the size of the text, as in `TextSize::Large`. It is the table's own small size by
     /// default.
     pub fn size(mut self, size: TextSize) -> Self {
-        self.builtin.size = Some(size);
+        self.spec.builtin.size = Some(size);
         self
     }
 
     /// Sets the weight of the text, as in `FontWeight::Bold`.
     pub fn weight(mut self, weight: FontWeight) -> Self {
-        self.builtin.weight = Some(weight);
+        self.spec.builtin.weight = Some(weight);
         self
     }
 
     /// Sets the font of the text to one of the panel's three, as in `FontFamily::Mono` for codes
     /// and paths.
     pub fn font_family(mut self, family: FontFamily) -> Self {
-        self.builtin.font_family = Some(family);
+        self.spec.builtin.font_family = Some(family);
         self
     }
 
@@ -811,7 +831,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: DateTime,
     {
-        self.builtin.date_style = Some(style);
+        self.spec.builtin.date_style = Some(style);
         self
     }
 
@@ -821,7 +841,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: DateTime,
     {
-        self.builtin.time_style = Some(style);
+        self.spec.builtin.time_style = Some(style);
         self
     }
 
@@ -861,7 +881,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     fn tooltip_format(mut self, format: DateFormat) -> Self {
-        self.builtin.date_tooltip = Some(format);
+        self.spec.builtin.date_tooltip = Some(format);
         self
     }
 
@@ -880,12 +900,12 @@ impl<M, V, S> TextColumn<M, V, S> {
         assert!(
             !V::WITHOUT_TIMEZONE,
             "the `{}` column holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
-            self.column.name(),
+            self.spec.column.name(),
         );
         if let Err(error) = TimeZone::get(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
-        self.builtin.timezone = Some(zone.to_owned());
+        self.spec.builtin.timezone = Some(zone.to_owned());
         self
     }
 
@@ -894,7 +914,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: List,
     {
-        self.builtin.bulleted = true;
+        self.spec.builtin.bulleted = true;
         self
     }
 
@@ -904,7 +924,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: List,
     {
-        self.builtin.expandable_limited_list = true;
+        self.spec.builtin.expandable_limited_list = true;
         self
     }
 
@@ -914,7 +934,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Text,
     {
-        self.builtin.separator = Some(separator.into());
+        self.spec.builtin.separator = Some(separator.into());
         self
     }
 
@@ -929,8 +949,12 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Numeric,
     {
-        assert!(divisor > 0, "the `{}` column can't divide by 0", self.column.name());
-        self.builtin.numeric.get_or_insert_default().divide_by = Some(divisor);
+        assert!(
+            divisor > 0,
+            "the `{}` column can't divide by 0",
+            self.spec.column.name()
+        );
+        self.spec.builtin.numeric.get_or_insert_default().divide_by = Some(divisor);
         self
     }
 
@@ -947,9 +971,9 @@ impl<M, V, S> TextColumn<M, V, S> {
         V: Numeric,
     {
         if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the locale of the `{}` column: {problem}", self.column.name());
+            panic!("the locale of the `{}` column: {problem}", self.spec.column.name());
         }
-        self.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        self.spec.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
         self
     }
 
@@ -959,10 +983,12 @@ impl<M, V, S> TextColumn<M, V, S> {
     where
         V: Numeric,
     {
-        self.builtin.numeric.get_or_insert_default().compact = true;
+        self.spec.builtin.numeric.get_or_insert_default().compact = true;
         self
     }
+}
 
+impl TextColumnSpec {
     fn to_builtin(&self) -> schema::TextColumn {
         let mut column = self.column.clone();
         if self.builtin.numeric.is_some() {
@@ -982,7 +1008,7 @@ impl<M, V, S> TextColumn<M, V, S> {
 
 column!(TextColumn<V, S>);
 
-impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> {
+impl ColumnSpec for TextColumnSpec {
     fn to_schema(&self) -> schema::Column {
         self.to_builtin().into()
     }
@@ -995,11 +1021,11 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
         &mut self.column
     }
 
-    fn state(&self, record: &M) -> Option<Value> {
-        self.state.as_ref().map(|state| state(record))
+    fn state(&self, record: &ErasedRecord<'_>) -> Option<Value> {
+        self.state.as_ref().map(|state| state.call(record))
     }
 
-    fn cell_state(&self, record: &M) -> Option<CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         self.cells.of(record)
     }
 
@@ -1015,7 +1041,7 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
         self.builtin.lazy
     }
 
-    fn load(&self, records: &[&M]) -> Option<BoxFuture<'static, Vec<Value>>> {
+    fn load(&self, records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
         self.loader.as_ref().map(|load| load(records))
     }
 
@@ -1029,19 +1055,26 @@ impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> 
     }
 }
 
+impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for TextColumn<M, V, S> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
     use super::*;
     use crate::HasOptions;
+    use crate::entries::tests::record;
     use crate::model_column::fixtures::{Comment, Post, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
     use crate::table::{RelationKey, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -1185,7 +1218,7 @@ mod tests {
         let status = TextColumn::<Article, _>::new("status")
             .labels(Status::options())
             .default(Status::Draft);
-        let status = serde_json::to_value(status.to_schema()).unwrap();
+        let status = serde_json::to_value(status.spec.to_schema()).unwrap();
         assert_eq!(
             status["labels"],
             json!([
@@ -1241,20 +1274,20 @@ mod tests {
     #[test]
     fn a_computed_column_computes_its_value_and_sorts_by_its_columns() {
         let column = TextColumn::computed("headline", |_: &Post| "Hello").label("Headline");
-        assert_eq!(column.state(&Post), Some(json!("Hello")));
-        assert!(!column.column().is_sortable());
+        assert_eq!(column.spec.state(&record(&Post)), Some(json!("Hello")));
+        assert!(!column.spec.column().is_sortable());
         assert_eq!(schema(column)["name"], json!("headline"));
 
         let column = TextColumn::computed("headline", |_: &Post| 1)
             .sortable_by([Post::TITLE])
             .sortable_by([Post::ID]);
-        assert!(column.column().is_sortable());
-        assert_eq!(column.column().sort_columns(), ["title", "id"]);
+        assert!(column.spec.column().is_sortable());
+        assert_eq!(column.spec.column().sort_columns(), ["title", "id"]);
         assert_eq!(
-            TextColumn::new(Post::TITLE).sortable().column().sort_columns(),
+            TextColumn::new(Post::TITLE).sortable().spec.column().sort_columns(),
             ["title"]
         );
-        assert_eq!(TextColumn::new(Post::TITLE).state(&Post), None);
+        assert_eq!(TextColumn::new(Post::TITLE).spec.state(&record(&Post)), None);
     }
 
     fn relation_keys() -> [RelationKey; 5] {
@@ -1298,8 +1331,8 @@ mod tests {
                 (json!("comments_avg_rating"), json!("Comments avg rating")),
             ]
         );
-        assert_eq!(table.searchable_columns(), ["title", "user__name"]);
-        assert_eq!(table.sortable_columns(), ["user__name", "comments_count"]);
+        assert_eq!(table.spec.searchable_columns(), ["title", "user__name"]);
+        assert_eq!(table.spec.sortable_columns(), ["user__name", "comments_count"]);
         assert_eq!(schema["columns"][4]["alignment"], json!("end"));
     }
 
@@ -1308,7 +1341,7 @@ mod tests {
         let keys = [RelationKey::new(Post::user, RelationValue::Count, "user_count")];
         let table = Table::with_relation_keys(keys).columns((TextColumn::count(Post::user),));
         assert_eq!(
-            table.iter_columns().map(Column::name).collect::<Vec<_>>(),
+            table.spec.iter_columns().map(Column::name).collect::<Vec<_>>(),
             ["user_count"]
         );
     }
@@ -1332,9 +1365,14 @@ mod tests {
 
     #[test]
     fn only_computed_columns_are_computed() {
-        assert!(TextColumn::computed("headline", |_: &Post| 1).column().is_computed());
-        assert!(!TextColumn::new(Post::TITLE).column().is_computed());
-        assert!(!TextColumn::count(Post::comments).column().is_computed());
+        assert!(
+            TextColumn::computed("headline", |_: &Post| 1)
+                .spec
+                .column()
+                .is_computed()
+        );
+        assert!(!TextColumn::new(Post::TITLE).spec.column().is_computed());
+        assert!(!TextColumn::count(Post::comments).spec.column().is_computed());
     }
 
     #[test]
@@ -1344,7 +1382,7 @@ mod tests {
         assert_eq!(column.join_row_type(), Some(std::any::TypeId::of::<Reading>()));
         assert_eq!(column.name(), "since");
         assert!(!column.is_computed() && !column.is_sortable() && !column.is_searchable());
-        assert_eq!(TextColumn::new(Post::TITLE).column().join_row_type(), None);
+        assert_eq!(TextColumn::new(Post::TITLE).spec.column().join_row_type(), None);
     }
 
     #[test]
@@ -1435,16 +1473,16 @@ mod tests {
         let markdown = TextColumn::new(Post::BODY).markdown();
         assert_eq!(schema(TextColumn::new(Post::BODY).markdown())["html"], json!(true));
         let mut value = json!("**Bold** <script>alert(1)</script>");
-        markdown.render_value(&mut value);
+        markdown.spec.render_value(&mut value);
         assert_eq!(value, json!("<strong>Bold</strong> "));
 
         let html = TextColumn::new(Post::BODY).html();
         let mut value = json!("<p onclick=\"steal()\">Hi</p><script>alert(1)</script>");
-        html.render_value(&mut value);
+        html.spec.render_value(&mut value);
         assert_eq!(value, json!("<p>Hi</p>"));
 
         let mut value = json!("**Bold**");
-        TextColumn::new(Post::BODY).render_value(&mut value);
+        TextColumn::new(Post::BODY).spec.render_value(&mut value);
         assert_eq!(value, json!("**Bold**"));
     }
 
@@ -1456,13 +1494,14 @@ mod tests {
             .icon_with(|_: &Post| None)
             .description_with(|_: &Post| "Read 3 times".to_owned());
         assert_eq!(
-            serde_json::to_value(column.cell_state(&Post)).unwrap(),
+            serde_json::to_value(column.spec.cell_state(&record(&Post))).unwrap(),
             json!({ "tooltip": "Pinned", "color": "warning", "description": "Read 3 times" })
         );
         assert!(
             TextColumn::new(Post::TITLE)
                 .icon_with(|_: &Post| None)
-                .cell_state(&Post)
+                .spec
+                .cell_state(&record(&Post))
                 .is_none()
         );
     }
@@ -1492,15 +1531,19 @@ mod tests {
                 },
             ),
         ));
-        assert!(table.has_lazy_columns());
-        let states = table.loaded_states(&[&Post, &Post]).await.expect("the values");
+        assert!(table.spec.has_lazy_columns());
+        let states = table
+            .spec
+            .loaded_states(&[record(&Post), record(&Post)])
+            .await
+            .expect("the values");
         assert_eq!(
             states.into_iter().map(Value::Object).collect::<Vec<_>>(),
             [json!({ "views": 120 }), json!({ "views": null })]
         );
         assert_eq!(calls.load(Ordering::SeqCst), 1, "one call reads the page");
         assert_eq!(
-            table.lazy_states(&Post),
+            table.spec.lazy_states(&record(&Post)),
             serde_json::Map::new(),
             "no record computes its own"
         );

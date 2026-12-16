@@ -8,7 +8,7 @@ use laravel::model::Model;
 use crate::model_database::quote_column;
 use crate::resource::TableQuery;
 use crate::resource::order::{collation_name, nulls_key};
-use crate::table::{Constraint, SortTarget, Table};
+use crate::table::{Constraint, SortTarget, TableSpec};
 
 /// The default order of a list, and the indexes of its table that may hold it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +50,7 @@ struct Index {
 /// Fails when the database's catalog can't be read.
 pub async fn default_order<M: Model>(
     connection: &Connection,
-    table: &Table<M>,
+    table: &TableSpec,
     deleted_at: Option<&'static str>,
     is_nullable: fn(&str) -> bool,
     is_text: fn(&str) -> bool,
@@ -88,7 +88,7 @@ pub async fn default_order<M: Model>(
 /// The terms of `table`'s order for `query`, as a list emits them, each with its column, and the key
 /// last in the direction of the term before it.
 fn terms<M: 'static>(
-    table: &Table<M>,
+    table: &TableSpec,
     query: &TableQuery,
     driver: Driver,
     key: &'static str,
@@ -322,13 +322,15 @@ async fn indexes(connection: &Connection, table: &str) -> laravel::Result<Vec<In
 mod tests {
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::{Nulls, Sort, SortDirection, TextColumn};
+    use crate::table::{Nulls, Sort, SortDirection, Table, TextColumn};
 
     const ENGINES: [Driver; 4] = [Driver::Postgres, Driver::MySql, Driver::MariaDb, Driver::Sqlite];
 
     /// The list of posts by title, then the newest body first, whose body may be missing.
     fn order(driver: Driver, indexes: Vec<Index>) -> DefaultOrder {
-        let table = Table::<Post>::new().default_sort_by([Sort::asc(Post::TITLE), Sort::desc(Post::BODY)]);
+        let table: TableSpec = Table::<Post>::new()
+            .default_sort_by([Sort::asc(Post::TITLE), Sort::desc(Post::BODY)])
+            .into();
         let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
         let terms = terms(&table, &query, driver, "id", |name| name == "body", |_| false);
         DefaultOrder {
@@ -429,7 +431,7 @@ mod tests {
     #[test]
     fn only_postgres_needs_the_key_in_an_index() {
         let by_title = |driver| {
-            let table = Table::<Post>::new().default_sort_by([Sort::asc(Post::TITLE)]);
+            let table: TableSpec = Table::<Post>::new().default_sort_by([Sort::asc(Post::TITLE)]).into();
             let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
             DefaultOrder {
                 terms: terms(&table, &query, driver, "id", |_| false, |_| false)
@@ -458,9 +460,10 @@ mod tests {
 
     #[test]
     fn mariadb_is_asked_for_no_index_on_an_expression() {
-        let table = Table::<Post>::new()
+        let table: TableSpec = Table::<Post>::new()
             .columns([TextColumn::new(Post::BODY).sortable().sort_nulls(Nulls::Last)])
-            .default_sort_by([Sort::asc(Post::BODY)]);
+            .default_sort_by([Sort::asc(Post::BODY)])
+            .into();
         let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
         for (driver, expected) in [
             (Driver::Postgres, Some("body, id")),
@@ -483,7 +486,7 @@ mod tests {
     fn the_keys_own_order_and_a_closures_need_no_index() {
         let by_key = Table::<Post>::new();
         let by_closure = Table::<Post>::new().default_sort_by([Sort::named("newest", SortDirection::Asc)]);
-        for table in [by_key, by_closure] {
+        for table in [by_key, by_closure].map(TableSpec::from) {
             let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
             let terms = terms(&table, &query, Driver::Postgres, "id", |_| false, |_| false);
             assert_eq!(terms, None);

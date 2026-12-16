@@ -8,9 +8,10 @@ use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, HostLayout, LayoutChild, field};
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Custom};
 use crate::table::columns::CellStates;
-use crate::table::{Column, HostFilter, TableColumn, column};
+use crate::table::{Column, ColumnSpec, HostFilter, TableColumn, column};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives the field's props with `Props` as `component.props`, and
@@ -103,12 +104,14 @@ pub trait CustomColumn: 'static {
         C::Value: HoldsValue<Self::Value>,
     {
         HostColumn {
-            column: Column::new(column.name()),
-            component: component_name(Self::COMPONENT),
-            props: props_value(props),
-            tooltip: None,
-            description: None,
-            cells: CellStates::default(),
+            spec: HostColumnSpec {
+                column: Column::new(column.name()),
+                component: component_name(Self::COMPONENT),
+                props: props_value(props),
+                tooltip: None,
+                description: None,
+                cells: CellStates::default(),
+            },
             model: PhantomData,
         }
     }
@@ -299,20 +302,24 @@ field!(HostField<V>, HostFieldSpec);
 
 /// The column that [`CustomColumn::new`] makes, of a column of `M` whose type is `V`.
 pub struct HostColumn<M, V> {
+    spec: HostColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct HostColumnSpec {
     column: Column,
     component: &'static str,
     props: Value,
     tooltip: Option<Label>,
     description: Option<&'static str>,
-    cells: CellStates<M>,
-    model: PhantomData<fn() -> (M, V)>,
+    cells: CellStates,
 }
 
 impl<M, V> std::fmt::Debug for HostColumn<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("HostColumn")
-            .field("component", &self.component)
+            .field("component", &self.spec.component)
             .finish_non_exhaustive()
     }
 }
@@ -320,7 +327,7 @@ impl<M, V> std::fmt::Debug for HostColumn<M, V> {
 impl<M, V> HostColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -330,7 +337,7 @@ impl<M, V> HostColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
@@ -340,7 +347,7 @@ impl<M, V> HostColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_search_folded(false);
+        self.spec.column.set_search_folded(false);
         self
     }
 
@@ -350,7 +357,7 @@ impl<M, V> HostColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable_individually();
+        self.spec.column.set_searchable_individually();
         self
     }
 
@@ -359,27 +366,30 @@ impl<M, V> HostColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_without_global_search();
+        self.spec.column.set_without_global_search();
         self
     }
 
     /// Shows `tooltip` on hover or focus of each cell, around the component.
     pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
-        self.tooltip = Some(tooltip.into());
+        self.spec.tooltip = Some(tooltip.into());
         self
     }
 
     /// Shows the text that `tooltip` gives each record on hover or focus of its cell, or none for
     /// `None`, in place of [`tooltip`](Self::tooltip)'s. The list runs it on the server, for each row.
-    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self {
-        self.cells.tooltip = Some(Box::new(move |record| tooltip(record).into()));
+    pub fn tooltip_with<R: Into<Option<String>>>(mut self, tooltip: impl Fn(&M) -> R + Send + Sync + 'static) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.tooltip = Some(RecordFn::new(move |record: &M| tooltip(record).into()));
         self
     }
 
     /// Shows the record's value of `column` below the component, smaller and muted.
     pub fn description<C: ModelColumn<M>>(mut self, column: C) -> Self {
-        self.column.set_description(column.name());
-        self.description = Some(column.name());
+        self.spec.column.set_description(column.name());
+        self.spec.description = Some(column.name());
         self
     }
 
@@ -389,15 +399,18 @@ impl<M, V> HostColumn<M, V> {
     pub fn description_with<R: Into<Option<String>>>(
         mut self,
         description: impl Fn(&M) -> R + Send + Sync + 'static,
-    ) -> Self {
-        self.cells.description = Some(Box::new(move |record| description(record).into()));
+    ) -> Self
+    where
+        M: 'static,
+    {
+        self.spec.cells.description = Some(RecordFn::new(move |record: &M| description(record).into()));
         self
     }
 }
 
 column!(HostColumn<V>);
 
-impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
+impl ColumnSpec for HostColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::CustomColumn {
             component: self.component.into(),
@@ -418,8 +431,14 @@ impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         self.cells.of(record)
+    }
+}
+
+impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
     }
 }
 

@@ -175,7 +175,9 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 if let ::core::result::Result::Err(error) = form.check(&required()) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
-                let mut table = <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
+                let mut table = ::halogen::macro_support::TableSpec::from(
+                    <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])),
+                );
                 ::halogen::macro_support::index_full_text(&mut table, is_text_column);
                 #relation_checks
                 #tenancy_boot

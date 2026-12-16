@@ -12,7 +12,7 @@ use crate::form::field::FieldAbility;
 use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::model_column::{HasKey, table_rows};
 use crate::resource::{BoxFuture, ExposedActions, ModelResource, parse_key, without_required};
-use crate::table::Table;
+use crate::table::TableSpec;
 use crate::{PolicyAbility, schema};
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -96,7 +96,7 @@ pub struct JsonSchemas {
 /// its form, table, infolist and action lists.
 pub fn resource_declaration<R: ModelResource>(
     form: &FormSpec,
-    table: &Table<R::Model>,
+    table: &TableSpec,
     infolist: Option<&InfolistSpec>,
     actions: ExposedActions<'_, R>,
     title: Option<&str>,

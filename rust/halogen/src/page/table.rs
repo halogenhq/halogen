@@ -8,7 +8,7 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::scoped_query;
 use crate::resource::{BoxFuture, Labels, TableQuery};
 use crate::schema::{self, Version};
-use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
+use crate::table::{Row, SourceOffer, SourceQuery, Table, TableSource, TableSpec};
 use crate::widgets::{TableDefaults, TableWidget, can_list, table_page};
 use crate::{ModelResource, PanelUser};
 
@@ -42,12 +42,12 @@ impl<U: PanelUser> PageTable<U> {
 
     /// The rows that `source` reads for the user, in `table`. The panel refuses to boot when the
     /// table sorts, searches or filters in a way that the source doesn't offer (see
-    /// [`source_problems`]). Its rows have no record pages or actions.
+    /// [`source_problems`](crate::table::source_problems)). Its rows have no record pages or actions.
     pub fn source<S: TableSource<U>>(source: S, table: Table<S::Row>) -> Self {
         Self {
             content: TableContent::Source(Box::new(Sourced {
                 source,
-                table,
+                table: table.into(),
                 user: PhantomData,
             })),
         }
@@ -101,13 +101,13 @@ trait SourceTable<U>: Send + Sync {
 
 struct Sourced<U, S: TableSource<U>> {
     source: S,
-    table: Table<S::Row>,
+    table: TableSpec,
     user: PhantomData<fn(&U)>,
 }
 
 impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
     fn problems(&self, owner: &str) -> Vec<String> {
-        source_problems::<U, S>(owner, &self.table)
+        SourceOffer::of::<U, S>().problems(owner, &self.table)
     }
 
     /// The page of rows that the query asks for, as a table widget's data: a numbered page when the
@@ -116,7 +116,7 @@ impl<U: PanelUser, S: TableSource<U>> SourceTable<U> for Sourced<U, S> {
         Box::pin(async move {
             let table = self.table.to_schema();
             let query = TableQuery::parse(query_string).apply_defaults(&table, query_string);
-            let asked = SourceQuery::new(&self.table, &query);
+            let asked = SourceQuery::new(&self.table, <S::Row as Row>::KEY, &query);
             let page = self.source.records(&asked, user).await?;
             let full = page.rows.len() as u64 >= asked.per_page;
             let rows = page

@@ -15,7 +15,8 @@ use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
 use crate::table::{
-    Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
+    Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TableSpec,
+    TextColumn,
 };
 use crate::tenancy::route_params_in;
 use crate::{Admin, PanelId, PanelUser, Resource};
@@ -57,7 +58,7 @@ pub(crate) async fn table<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
     user: &U,
-) -> laravel::Result<Table<ActivityRow>> {
+) -> laravel::Result<TableSpec> {
     let resources = listed(panel, user).await?;
     let mut actors = Vec::new();
     for actor in store.actors(&panel.path).await? {
@@ -118,7 +119,8 @@ pub(crate) async fn table<U: PanelUser>(
         ))
         .search_placeholder(panel.trans("activity.search", &[]))
         .empty_state_heading(panel.trans("activity.empty", &[]))
-        .paginated([25, 50, 100]))
+        .paginated([25, 50, 100])
+        .into())
 }
 
 async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {

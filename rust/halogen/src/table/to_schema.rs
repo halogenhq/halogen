@@ -2,14 +2,14 @@ use serde_json::Value;
 
 use super::group::GroupSpec;
 use super::sort::DefaultLevel;
-use super::tab::Tab;
-use super::{DEFAULT_FILTERS_COLUMNS, Table};
+use super::tab::TabSpec;
+use super::{DEFAULT_FILTERS_COLUMNS, TableSpec};
 use crate::i18n::Label;
 use crate::resource::PageHeaders;
 use crate::schema;
 use crate::schema::{ActionItem, Columns, ContainerSize, FiltersLayout, Responsive, Width};
 
-impl<M: 'static> Table<M> {
+impl TableSpec {
     /// The table's schema, whose cards take their default places without the record's title: the
     /// first text column that isn't a badge heads them.
     pub fn to_schema(&self) -> schema::Table {
@@ -56,7 +56,7 @@ impl<M: 'static> Table<M> {
                 column_manager_layout: self.column_manager_layout,
                 column_manager_columns: self.column_manager_columns,
                 record_actions_position: self.record_actions_position,
-                tabs: self.tabs.iter().map(Tab::to_schema).collect(),
+                tabs: self.tabs.iter().map(TabSpec::to_schema).collect(),
                 filters_layout: layout,
                 filters_form_columns: self
                     .filters_form_columns

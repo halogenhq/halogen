@@ -8,6 +8,7 @@ pub(super) mod text_input_column;
 pub(super) mod toggle_column;
 
 use crate::form::Field;
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, Operation};
 
 const EDITABLE: [&str; 4] = ["ToggleColumn", "CheckboxColumn", "SelectColumn", "TextInputColumn"];
@@ -41,17 +42,15 @@ pub(crate) fn editable_problems(name: &str, table: &schema::Table, fields: &[&Fi
         .collect()
 }
 
-pub(crate) type DisabledFn<M> = Box<dyn Fn(&M) -> bool + Send + Sync>;
-
-pub(crate) fn editable_cell_state<M>(disabled: Option<&DisabledFn<M>>, record: &M) -> Option<CellState> {
-    disabled.filter(|disabled| disabled(record)).map(|_| CellState {
+pub(crate) fn editable_cell_state(disabled: Option<&RecordFn<bool>>, record: &ErasedRecord<'_>) -> Option<CellState> {
+    disabled.filter(|disabled| disabled.call(record)).map(|_| CellState {
         disabled: true,
         ..CellState::default()
     })
 }
 
-// The type must be `$ty<M, V>`, with a `disabled: Option<DisabledFn<M>>` member and a `builtin` member whose schema has
-// `without_optimistic`.
+// The type must be `$ty<M, V>`, whose `spec` has a `disabled: Option<RecordFn<bool>>` member and a `builtin` member whose
+// schema has `without_optimistic`.
 macro_rules! editable {
     ($ty:ident) => {
         impl<M, V> $ty<M, V> {
@@ -59,14 +58,17 @@ macro_rules! editable {
             /// the record's value, and refuses a write of that cell with a `403`, as in
             /// `disabled_with(|comment: &Comment| comment.deleted_at.is_some())`. The closure runs on
             /// the server, over each row the list reads and over the record that a write reaches.
-            pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-                self.disabled = Some(Box::new(disabled));
+            pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self
+            where
+                M: 'static,
+            {
+                self.spec.disabled = Some($crate::resource::RecordFn::new(disabled));
                 self
             }
 
             /// Shows the new value only once the server saved it, rather than at once.
             pub fn without_optimistic(mut self) -> Self {
-                self.builtin.without_optimistic = true;
+                self.spec.builtin.without_optimistic = true;
                 self
             }
         }
@@ -88,43 +90,30 @@ fn written_cell() -> Option<String> {
 
 /// Refuses with a `403` the write of a cell that `table` shows read-only for `record`, when the
 /// current request writes one.
-pub fn check_written_cell<M: 'static>(table: &super::Table<M>, record: &M) -> laravel::Result<()> {
+pub fn check_written_cell(table: &super::TableSpec, record: &ErasedRecord<'_>) -> laravel::Result<()> {
     match written_cell() {
         Some(name) if table.is_cell_disabled(&name, record) => Err(laravel::abort(403)),
         _ => Ok(()),
     }
 }
 
-type CellFn<M, T> = Box<dyn Fn(&M) -> Option<T> + Send + Sync>;
-
-pub(crate) struct CellStates<M> {
-    pub(crate) tooltip: Option<CellFn<M, String>>,
-    pub(crate) color: Option<CellFn<M, Color>>,
-    pub(crate) icon: Option<CellFn<M, Icon>>,
-    pub(crate) description: Option<CellFn<M, String>>,
-    pub(crate) url: Option<CellFn<M, String>>,
+#[derive(Default)]
+pub(crate) struct CellStates {
+    pub(crate) tooltip: Option<RecordFn<Option<String>>>,
+    pub(crate) color: Option<RecordFn<Option<Color>>>,
+    pub(crate) icon: Option<RecordFn<Option<Icon>>>,
+    pub(crate) description: Option<RecordFn<Option<String>>>,
+    pub(crate) url: Option<RecordFn<Option<String>>>,
 }
 
-impl<M> Default for CellStates<M> {
-    fn default() -> Self {
-        Self {
-            tooltip: None,
-            color: None,
-            icon: None,
-            description: None,
-            url: None,
-        }
-    }
-}
-
-impl<M> CellStates<M> {
-    pub(crate) fn of(&self, record: &M) -> Option<CellState> {
+impl CellStates {
+    pub(crate) fn of(&self, record: &ErasedRecord<'_>) -> Option<CellState> {
         let state = CellState {
-            tooltip: self.tooltip.as_ref().and_then(|cell| cell(record)),
-            color: self.color.as_ref().and_then(|cell| cell(record)),
-            icon: self.icon.as_ref().and_then(|cell| cell(record)),
-            description: self.description.as_ref().and_then(|cell| cell(record)),
-            url: self.url.as_ref().and_then(|cell| cell(record)),
+            tooltip: self.tooltip.as_ref().and_then(|cell| cell.call(record)),
+            color: self.color.as_ref().and_then(|cell| cell.call(record)),
+            icon: self.icon.as_ref().and_then(|cell| cell.call(record)),
+            description: self.description.as_ref().and_then(|cell| cell.call(record)),
+            url: self.url.as_ref().and_then(|cell| cell.call(record)),
             ..CellState::default()
         };
         (!state.is_empty()).then_some(state)
@@ -138,6 +127,7 @@ impl<M> CellStates<M> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::entries::tests::record;
     use crate::form::{Form, TextInput, Toggle};
     use crate::model_column::fixtures::Post;
     use crate::table::{Table, TextInputColumn, ToggleColumn};
@@ -189,21 +179,21 @@ mod tests {
             TextInputColumn::new(Post::TITLE).disabled_with(|_: &Post| false),
             TextInputColumn::new(Post::VIEWS),
         ));
-        assert!(table.is_cell_disabled("published", &Post));
-        assert!(!table.is_cell_disabled("title", &Post));
-        assert!(!table.is_cell_disabled("views", &Post));
-        assert!(!table.is_cell_disabled("body", &Post));
-        let disabled: DisabledFn<Post> = Box::new(|_| true);
+        assert!(table.spec.is_cell_disabled("published", &record(&Post)));
+        assert!(!table.spec.is_cell_disabled("title", &record(&Post)));
+        assert!(!table.spec.is_cell_disabled("views", &record(&Post)));
+        assert!(!table.spec.is_cell_disabled("body", &record(&Post)));
+        let disabled = RecordFn::new(|_: &Post| true);
         assert_eq!(
-            serde_json::to_value(editable_cell_state(Some(&disabled), &Post)).unwrap(),
+            serde_json::to_value(editable_cell_state(Some(&disabled), &record(&Post))).unwrap(),
             serde_json::json!({ "disabled": true })
         );
-        assert_eq!(editable_cell_state(None, &Post), None);
+        assert_eq!(editable_cell_state(None, &record(&Post)), None);
     }
 
     #[test]
     fn a_write_that_names_no_cell_refuses_nothing() {
         let table = Table::<Post>::new().columns((ToggleColumn::new(Post::PUBLISHED).disabled_with(|_: &Post| true),));
-        assert!(check_written_cell(&table, &Post).is_ok());
+        assert!(check_written_cell(&table.spec, &record(&Post)).is_ok());
     }
 }

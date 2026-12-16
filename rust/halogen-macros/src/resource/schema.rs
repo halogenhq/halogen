@@ -31,7 +31,7 @@ pub(super) fn resource_schema(
         /// The schema of the resource's table as `table` is, with its import and export, and no action.
         fn resource_table(
             resource: &#resource,
-            table: &::halogen::table::Table<ResourceModel>,
+            table: &::halogen::macro_support::TableSpec,
         ) -> ::halogen::schema::Table {
             ::halogen::schema::Table {
                 importer: resource.import.as_ref().map(|import| import.importer().to_schema(&resource.form)),

@@ -26,6 +26,7 @@ mod queued;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
+use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -38,6 +39,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use bulk::ExportBulkAction;
+use column::Column;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 #[cfg(feature = "xlsx")]
 pub use format::Xlsx;
@@ -47,9 +49,9 @@ pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
 use crate::PanelUser;
 use crate::model_column::RelationKey;
-use crate::resource::TableQuery;
+use crate::resource::{ErasedRecord, TableQuery};
 use crate::schema;
-use crate::table::Table;
+use crate::table::TableSpec;
 
 /// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 50_000;
@@ -98,7 +100,7 @@ pub struct ExportRequest {
 /// sees them and those that [`ExportColumn`]s add, and a header row. Every cell of a CSV file that a
 /// spreadsheet would run as a formula starts with a single quote, unless its column opts out (D12).
 pub struct ExportAction<M> {
-    columns: Vec<ExportColumn<M>>,
+    columns: Vec<Column>,
     relation_keys: Vec<RelationKey>,
     max_rows: u64,
     timeout: Duration,
@@ -133,6 +135,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
             formats: vec![Arc::new(Csv)],
             file_disk: None,
             is_selected: true,
+            model: PhantomData,
         }
     }
 
@@ -154,8 +157,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// `#[halogen::resource]`'s, or its `export()` doesn't write the relation as a path.
     #[track_caller]
     pub fn columns(mut self, columns: impl IntoExportColumns<M>) -> Self {
-        for mut column in columns.into_export_columns() {
-            column.column.name_relation(&self.relation_keys);
+        for ExportColumn { mut column, .. } in columns.into_export_columns() {
+            column.name_relation(&self.relation_keys);
             self.columns.push(column);
         }
         self
@@ -260,7 +263,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     }
 
     /// Every column that the export may write from `table`, the table that the user sees.
-    pub fn sheet(&self, table: &Table<M>) -> Sheet<M> {
+    pub fn sheet(&self, table: &TableSpec) -> Sheet {
         Sheet::new(table, &self.columns, self.is_selected)
     }
 
@@ -272,7 +275,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     }
 
     /// The export as the dialog of a user who sees `table` offers it.
-    pub fn to_schema(&self, table: &Table<M>) -> schema::Exporter {
+    pub fn to_schema(&self, table: &TableSpec) -> schema::Exporter {
         schema::Exporter {
             columns: self.sheet(table).to_schema(),
             formats: self.formats.iter().map(|format| format.id().to_owned()).collect(),
@@ -289,9 +292,9 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// that the action doesn't offer are a `422`.
     pub async fn choose<U: PanelUser>(
         &self,
-        table: &Table<M>,
+        table: &TableSpec,
         request: &ExportRequest,
-    ) -> laravel::Result<(Sheet<M>, Arc<dyn ExportFormat>)> {
+    ) -> laravel::Result<(Sheet, Arc<dyn ExportFormat>)> {
         let panel = crate::panel::current::<U>().await?;
         let chosen = match &request.format {
             None => self.formats.first(),
@@ -323,7 +326,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
     /// each record's JSON with the values of those relation columns. `#[halogen::resource]` calls it.
     pub fn prepare<F>(
         &self,
-        (sheet, format): (Sheet<M>, Arc<dyn ExportFormat>),
+        (sheet, format): (Sheet, Arc<dyn ExportFormat>),
         rows: u64,
         request: ExportRequest,
         mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
@@ -351,7 +354,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
                 page.truncate(usize::try_from(max_rows - written).unwrap_or(usize::MAX));
                 written += page.len() as u64;
                 for model in &page {
-                    yield sheet.cells(model, &record(model)?);
+                    let cells = sheet.cells(&ErasedRecord::new("", model), &record(model)?);
+                    yield cells;
                 }
             }
         };
@@ -472,10 +476,10 @@ mod tests {
 
     use super::*;
     use crate::model_column::fixtures::Post;
-    use crate::table::TextColumn;
+    use crate::table::{Table, TextColumn};
     use crate::testing::FakeExportFormat;
 
-    fn prepare(action: &ExportAction<Post>, table: &Table<Post>, rows: u64) -> Export {
+    fn prepare(action: &ExportAction<Post>, table: &TableSpec, rows: u64) -> Export {
         action.prepare(
             (action.sheet(table), Arc::new(Csv)),
             rows,
@@ -488,7 +492,7 @@ mod tests {
     #[test]
     fn an_export_that_runs_out_of_time_fails_after_its_header() {
         let action = ExportAction::<Post>::new().timeout(Duration::ZERO);
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let mut body = prepare(&action, &table, 1).body;
         let mut context = Context::from_waker(Waker::noop());
         match body.as_mut().poll_next(&mut context) {
@@ -504,7 +508,7 @@ mod tests {
     #[test]
     fn an_export_above_its_row_cap_is_queued() {
         let action = ExportAction::<Post>::new().max_rows(2);
-        let table = Table::<Post>::new();
+        let table: TableSpec = Table::<Post>::new().into();
         assert!(!prepare(&action, &table, 2).is_above_row_cap());
         assert!(!prepare(&action, &table, 2).is_queued());
         assert!(prepare(&action, &table, 3).is_above_row_cap());
@@ -515,7 +519,7 @@ mod tests {
     #[test]
     #[cfg(feature = "xlsx")]
     fn a_queued_export_or_one_that_offers_xlsx_may_queue_whatever_its_size() {
-        let table = Table::<Post>::new();
+        let table: TableSpec = Table::<Post>::new().into();
         let queued = ExportAction::<Post>::new().queued();
         assert!(queued.can_queue() && prepare(&queued, &table, 1).is_queued());
         let xlsx = ExportAction::<Post>::new().formats((Csv, Xlsx));
@@ -535,7 +539,7 @@ mod tests {
     #[test]
     #[cfg(feature = "xlsx")]
     fn the_dialog_offers_the_formats_in_their_order_once_each() {
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let action = ExportAction::<Post>::new()
             .formats((Xlsx, Csv, Xlsx))
             .without_default_selection();
@@ -548,7 +552,7 @@ mod tests {
 
     #[test]
     fn the_dialog_names_a_plugins_format_that_the_renderer_doesnt() {
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let action = ExportAction::<Post>::new().formats((Csv, FakeExportFormat::new("json-lines", "jsonl")));
         let schema = serde_json::to_value(action.to_schema(&table)).unwrap();
         assert_eq!(schema["formats"], json!(["csv", "json-lines"]));
@@ -565,7 +569,7 @@ mod tests {
     async fn an_export_in_a_plugins_format_downloads_its_file() -> laravel::Result<()> {
         let format = FakeExportFormat::new("json-lines", "jsonl");
         let action = ExportAction::<Post>::new().formats((Csv, format.clone()));
-        let table = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),));
+        let table: TableSpec = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).into();
         let chosen = || (action.sheet(&table), Arc::clone(&action.formats[1]));
         let export = |chosen| {
             action.prepare(

@@ -2,11 +2,12 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use super::{DisabledFn, editable, editable_cell_state};
+use super::{editable, editable_cell_state};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Numeric, Searchable, Text, TextInputValue};
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Color, Icon, InputMode, TextInputType};
-use crate::table::{Column, TableColumn, column};
+use crate::table::{Column, ColumnSpec, TableColumn, column};
 
 /// A single-line input in each row that writes the record's column as the input is left or Enter
 /// is pressed, through the resource's form field of the same name, whose rules check the value:
@@ -18,13 +19,17 @@ use crate::table::{Column, TableColumn, column};
 /// TextInputColumn::new(Product::price).step(0.01).prefix("$")
 /// ```
 pub struct TextInputColumn<M, V> {
+    spec: TextInputColumnSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct TextInputColumnSpec {
     column: Column,
     builtin: schema::TextInputColumn,
     placeholder: Option<Label>,
     prefix: Option<Label>,
     suffix: Option<Label>,
-    disabled: Option<DisabledFn<M>>,
-    model: PhantomData<fn() -> (M, V)>,
+    disabled: Option<RecordFn<bool>>,
 }
 
 impl<M, V> std::fmt::Debug for TextInputColumn<M, V> {
@@ -39,17 +44,19 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
         let mut header = Column::new(column.name());
         header.set_editable();
         Self {
-            column: header,
-            builtin: schema::TextInputColumn {
-                input_type: (V::NUMBER && !V::DECIMAL).then_some(TextInputType::Number),
-                input_mode: V::DECIMAL.then_some(InputMode::Decimal),
-                nullable: V::NULLABLE,
-                ..schema::TextInputColumn::default()
+            spec: TextInputColumnSpec {
+                column: header,
+                builtin: schema::TextInputColumn {
+                    input_type: (V::NUMBER && !V::DECIMAL).then_some(TextInputType::Number),
+                    input_mode: V::DECIMAL.then_some(InputMode::Decimal),
+                    nullable: V::NULLABLE,
+                    ..schema::TextInputColumn::default()
+                },
+                placeholder: None,
+                prefix: None,
+                suffix: None,
+                disabled: None,
             },
-            placeholder: None,
-            prefix: None,
-            suffix: None,
-            disabled: None,
             model: PhantomData,
         }
     }
@@ -58,7 +65,7 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
 impl<M, V> TextInputColumn<M, V> {
     /// Lets users sort the table by this column.
     pub fn sortable(mut self) -> Self {
-        self.column.set_sortable();
+        self.spec.column.set_sortable();
         self
     }
 
@@ -67,7 +74,7 @@ impl<M, V> TextInputColumn<M, V> {
     where
         V: Searchable,
     {
-        self.column.set_searchable();
+        self.spec.column.set_searchable();
         self
     }
 
@@ -76,13 +83,13 @@ impl<M, V> TextInputColumn<M, V> {
     where
         V: Text,
     {
-        self.builtin.input_type = Some(TextInputType::Email);
+        self.spec.builtin.input_type = Some(TextInputType::Email);
         self
     }
 
     /// Shows the keyboard of `mode`, such as `InputMode::Tel` for a phone number.
     pub fn input_mode(mut self, mode: InputMode) -> Self {
-        self.builtin.input_mode = Some(mode);
+        self.spec.builtin.input_mode = Some(mode);
         self
     }
 
@@ -91,7 +98,7 @@ impl<M, V> TextInputColumn<M, V> {
     where
         V: Numeric,
     {
-        self.builtin.step = match step.into() {
+        self.spec.builtin.step = match step.into() {
             Value::Number(number) => Some(number),
             _ => None,
         };
@@ -100,43 +107,43 @@ impl<M, V> TextInputColumn<M, V> {
 
     /// Shows `placeholder` while the input is empty.
     pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
-        self.placeholder = Some(placeholder.into());
+        self.spec.placeholder = Some(placeholder.into());
         self
     }
 
     /// Shows text before the input, such as a currency's sign. It isn't part of the value.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.prefix = Some(prefix.into());
+        self.spec.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the input, such as a unit. It isn't part of the value.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.suffix = Some(suffix.into());
+        self.spec.suffix = Some(suffix.into());
         self
     }
 
     /// Shows `icon` before the input, after the prefix.
     pub fn prefix_icon(mut self, icon: Icon) -> Self {
-        self.builtin.prefix_icon = Some(icon);
+        self.spec.builtin.prefix_icon = Some(icon);
         self
     }
 
     /// Shows `icon` after the input, before the suffix.
     pub fn suffix_icon(mut self, icon: Icon) -> Self {
-        self.builtin.suffix_icon = Some(icon);
+        self.spec.builtin.suffix_icon = Some(icon);
         self
     }
 
     /// Colors the prefix icon.
     pub fn prefix_icon_color(mut self, color: Color) -> Self {
-        self.builtin.prefix_icon_color = Some(color);
+        self.spec.builtin.prefix_icon_color = Some(color);
         self
     }
 
     /// Colors the suffix icon.
     pub fn suffix_icon_color(mut self, color: Color) -> Self {
-        self.builtin.suffix_icon_color = Some(color);
+        self.spec.builtin.suffix_icon_color = Some(color);
         self
     }
 }
@@ -144,7 +151,7 @@ impl<M, V> TextInputColumn<M, V> {
 column!(TextInputColumn<V>);
 editable!(TextInputColumn);
 
-impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
+impl ColumnSpec for TextInputColumnSpec {
     fn to_schema(&self) -> schema::Column {
         schema::TextInputColumn {
             column: self.column.base(),
@@ -164,8 +171,14 @@ impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
         &mut self.column
     }
 
-    fn cell_state(&self, record: &M) -> Option<schema::CellState> {
+    fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
+    }
+}
+
+impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
+    fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
+        Box::new(self.spec)
     }
 }
 
@@ -177,7 +190,7 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(column: TextInputColumn<Post, V>) -> Value {
-        serde_json::to_value(column.to_schema()).unwrap()
+        serde_json::to_value(column.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -187,7 +200,7 @@ mod tests {
             .prefix("#")
             .suffix_icon(Icon::Eye)
             .suffix_icon_color(Color::Gray);
-        assert!(views.column().is_editable());
+        assert!(views.spec.column().is_editable());
         let views = schema(views);
         assert_eq!(views["component"], json!("TextInputColumn"));
         assert_eq!(views["type"], json!("number"));
