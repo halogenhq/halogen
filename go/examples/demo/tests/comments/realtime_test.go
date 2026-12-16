@@ -65,10 +65,11 @@ func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {
 	client := tests.New(t, reverb)
 	moderator := tests.As(t, client, models.RoleModerator)
 
-	// The queue scrolls infinitely, so its tabs' counts are live, and the
-	// event tells it to reload its rows.
+	// The queue scrolls infinitely, so its tabs' and Pending's counts are
+	// live, and the event tells it to reload its rows.
 	page := moderator.Get(queue).AssertOK()
 	assertFollowsComments(t, page, "tabCounts")
+	assertFollowsComments(t, page, "actionBadges")
 	// A live list reloads on its channels rather than on a timer, as a live
 	// widget does.
 	page.AssertPropMissing("resource.table.pollingInterval").AssertPropMissing("resource.table.pollingToggle")

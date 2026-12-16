@@ -22,10 +22,10 @@ export const RECORD_PROPS = [
 ];
 
 // What a reload of the list under the same query brings, as after a write or a poll.
-export const LIST_PROPS = [...RECORD_PROPS, 'tabCounts', 'allSummaries'];
+export const LIST_PROPS = [...RECORD_PROPS, 'tabCounts', 'actionBadges', 'allSummaries'];
 
 // What a cell's write reloads on a list that scrolls infinitely: the written row alone, which the server reads as the
-// redirect's `row` names it and the page matches by route key, and the tabs' counts.
+// redirect's `row` names it and the page matches by route key, with the counts of the tabs and of the header's actions.
 export const ROW_PROPS = [
     'records',
     'can',
@@ -35,6 +35,7 @@ export const ROW_PROPS = [
     'recordVersions',
     'recordIconNodes',
     'tabCounts',
+    'actionBadges',
 ];
 
 // An empty value turns a default group off.

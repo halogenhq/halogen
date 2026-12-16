@@ -304,6 +304,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Ok(Some(state))
     }
 
+    pub(super) fn has_count_badge(&self) -> bool {
+        self.count_badge.is_some()
+    }
+
     pub(super) fn badge_of(&self, user: &U) -> Option<Arc<ReadBadge>>
     where
         U: Clone,

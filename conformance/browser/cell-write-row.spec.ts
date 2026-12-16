@@ -36,7 +36,7 @@ test("a status cell's write reloads the comment's row alone, in its place", asyn
     await page.getByRole('option', { name: 'Approved', exact: true }).click();
     const reloaded = await reload;
     const only = (await reloaded.request().allHeaders())['x-inertia-partial-data']?.split(',') ?? [];
-    expect(only, "the reload asks for the row's props").toEqual(expect.arrayContaining(['records', 'recordVersions']));
+    expect(only, "the reload asks for the row's props").toEqual(expect.arrayContaining(['records', 'recordVersions', 'tabCounts', 'actionBadges']));
     expect(only, "the reload leaves the list's other props").not.toContain('groups');
 
     await expect(row, 'the row shows the saved status in its place').toContainText('Approved');
