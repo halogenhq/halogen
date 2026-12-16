@@ -117,7 +117,7 @@ func (pg *resourcePages) boundTo(manager relationManaging, related anyResource, 
 	}
 
 	// The manager binds a copy of the panel's resource of R, of its users.
-	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound.(anyResource), manager: manager}, owner: owner}, nil
+	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager}, owner: owner}, nil
 }
 
 // A manager's table is an optional prop, unless it is eager or the URL opens its tab.

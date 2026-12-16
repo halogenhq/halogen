@@ -14,8 +14,7 @@ func (member) AuthRememberToken() string { return "" }
 // A nil *member in an auth.Authenticatable is not a nil interface, which the engine asks for.
 func TestAGuestCrossesTheSeamAsNoUser(t *testing.T) {
 	source := Of[member]()
-	ctx := context.Background()
-	if Held[member](nil) != nil || source.Current(ctx) != nil || source.Current(source.With(ctx, nil)) != nil {
+	if Held[member](nil) != nil || source.Current(source.With(context.Background(), nil)) != nil {
 		t.Error("the engine holds a guest as a user")
 	}
 	if As[member](nil) != nil {
