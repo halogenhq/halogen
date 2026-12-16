@@ -221,7 +221,7 @@
             "additionalProperties": false
         },
         "RecordsChanged": {
-            "description": "The event `RecordsChanged` of a write of a resource's record, on the resource's channel and the record's: the IDs of the record and of the user who wrote it alone, which each browser reloads under its user's policy.",
+            "description": "The event `RecordsChanged` of a write of a resource's records, on the resource's channel and each record's: the IDs of the records and of the user who wrote them alone, which each browser reloads under its user's policy. A single write tells of its record at once; a run on many records, a chunk of an import or a reorder tells of up to a hundred records in each event, each record once, and a record that it deleted as deleted alone.",
             "type": "object",
             "properties": {
                 "panel": {
@@ -239,22 +239,26 @@
                     "type": "string",
                     "description": "The resource's slug."
                 },
-                "key": {
-                    "$ref": "./records.schema.json#/$defs/RecordKey"
+                "keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordKey"
+                    },
+                    "description": "The primary keys of the records, from one to a hundred."
                 },
                 "actor": {
                     "$ref": "./records.schema.json#/$defs/RecordKey"
                 },
                 "deleted": {
                     "type": "boolean",
-                    "description": "Whether the write deleted the record."
+                    "description": "Whether the write deleted the records."
                 }
             },
             "required": [
                 "panel",
                 "tenant",
                 "resource",
-                "key",
+                "keys",
                 "actor",
                 "deleted"
             ],

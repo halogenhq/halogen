@@ -237,7 +237,9 @@ func (j queuedRunChunk[U]) Handle(ctx context.Context) error {
 	if err != nil {
 		return jobError(err)
 	}
-	outcomes, err := pg.runQueued(req, &j.Run)
+	run, tell := gather(req)
+	defer tell()
+	outcomes, err := pg.runQueued(req.WithContext(run), &j.Run)
 	if err != nil {
 		return jobError(err)
 	}

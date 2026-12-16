@@ -341,7 +341,9 @@ func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.Run
 	if err != nil {
 		return err
 	}
-	if err := resource.importChunk(ctx, p, im, chunk); err != nil {
+	written, tell := gather(ctx)
+	defer tell()
+	if err := resource.importChunk(written, p, im, chunk); err != nil {
 		return err
 	}
 	// After the chunk's result, which marks it done, so that a chunk that

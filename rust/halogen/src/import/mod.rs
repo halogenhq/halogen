@@ -45,6 +45,7 @@ pub use column::ImportColumn;
 use laravel::workflow::RunId;
 pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, RECORD_LOCK_SECONDS, record_lock};
 
+use crate::broadcast::gathered;
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::i18n::Label;
@@ -651,27 +652,30 @@ impl QueuedImport {
         let lines = first..first + rows.len() as u64;
         let written = imports.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        for (line, row) in lines.clone().zip(rows) {
-            if written.contains(&line) {
-                continue;
+        gathered(Box::pin(async {
+            for (line, row) in lines.clone().zip(rows) {
+                if written.contains(&line) {
+                    continue;
+                }
+                let row = Row {
+                    headers: &self.headers,
+                    mapping: &self.mapping,
+                    cells: &row,
+                };
+                let imported = ImportedRow { import: &self.id, line };
+                let written = crate::macro_support::boxed(|| {
+                    write_row(&panel, resource, importer, &related, user, &row, Some(imported))
+                })
+                .await;
+                if let Err(error) = written {
+                    failures.push(Failure {
+                        error: reason(&panel, &error),
+                        row: row.cells.to_vec(),
+                    });
+                }
             }
-            let row = Row {
-                headers: &self.headers,
-                mapping: &self.mapping,
-                cells: &row,
-            };
-            let imported = ImportedRow { import: &self.id, line };
-            let written = crate::macro_support::boxed(|| {
-                write_row(&panel, resource, importer, &related, user, &row, Some(imported))
-            })
-            .await;
-            if let Err(error) = written {
-                failures.push(Failure {
-                    error: reason(&panel, &error),
-                    row: row.cells.to_vec(),
-                });
-            }
-        }
+        }))
+        .await;
         disk.put(&self.failures_path(chunk), serde_json::to_vec(&failures)?)
             .await?;
         // After the failures' file, which marks the chunk done, so that a chunk that runs again after

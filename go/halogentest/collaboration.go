@@ -121,7 +121,8 @@ func written(fake *broadcasttest.Fake, slug string, key any) []broadcasttest.Bro
 	var found []broadcasttest.Broadcast
 	for _, sent := range fake.Named("RecordsChanged") {
 		payload := sent.Payload()
-		if payload["resource"] == slug && keyString(payload["key"]) == keyString(key) {
+		keys, _ := payload["keys"].([]any)
+		if payload["resource"] == slug && slices.ContainsFunc(keys, func(changed any) bool { return keyString(changed) == keyString(key) }) {
 			found = append(found, sent)
 		}
 	}

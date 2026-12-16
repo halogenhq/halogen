@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
+use crate::broadcast::gathered;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -310,17 +311,10 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let keys = &run.keys;
     let outcomes = match &run.kind {
         QueuedKind::Bulk => {
-            let mut outcome = resource
-                .actions()
-                .run_bulk_action(
-                    user,
-                    &run.action,
-                    keys,
-                    run.versions.clone(),
-                    run.input.clone(),
-                    &related,
-                )
-                .await?;
+            let (versions, input) = (run.versions.clone(), run.input.clone());
+            let actions = resource.actions();
+            let mut outcome =
+                gathered(actions.run_bulk_action(user, &run.action, keys, versions, input, &related)).await?;
             Outcomes {
                 records: outcome.to_schema(),
                 toast: outcome
