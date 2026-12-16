@@ -368,7 +368,7 @@ A test of the application runs the shared cases of `conformance/http`. `RunEach`
 | [`ActAsFirst[U](t, ctx, column)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ActAsFirst) | Signs a persona in as the user with the lowest key whose `column` holds it, past the multi-factor challenge |
 | [`Run(t, client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCase.Run), [`Check(client, actAs)`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#HTTPCase.Check) | Runs one case and fails at its first difference, or returns that difference as an error |
 
-Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, `$absent` a key that isn't there, and `{ "$contains": [..] }` a list that holds an item for each of its own. A step's response accepts a difference on purpose in its `go` field, with a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
+Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, `$absent` a key that isn't there, and `{ "$contains": [..] }` a list that holds an item for each of its own. `{ "$capture": "token" }` in a JSON body keeps a text, which a later step sends as `{token}` in a header. A step's response accepts a difference on purpose in its `go` field, with a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
 
 ## The development server
 

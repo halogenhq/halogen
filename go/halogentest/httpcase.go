@@ -240,7 +240,7 @@ func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
-	last, renderer := &page{}, ""
+	last, renderer, captured := &page{}, "", map[string]string{}
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -253,7 +253,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			// Again at each step, since a login reads its user as the steps before it left them.
 			browser = actAs(browser, persona)
 		}
-		request, err := step.Request.build(root, last, renderer)
+		request, err := step.Request.build(root, last, renderer, captured)
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
@@ -265,7 +265,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
-		problems, shown := expected.check(&step.Request, response)
+		problems, shown := expected.check(&step.Request, response, captured)
 		if len(problems) > 0 {
 			return fmt.Errorf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
 		}
@@ -369,7 +369,7 @@ func text(value any) string {
 // Every language serves the bundle of the renderer that draws a page at the same path.
 var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
 
-func (r *request) build(root string, last *page, renderer string) (*http.Request, error) {
+func (r *request) build(root string, last *page, renderer string, captured map[string]string) (*http.Request, error) {
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
@@ -460,6 +460,9 @@ func (r *request) build(root string, last *page, renderer string) (*http.Request
 		}
 	}
 	for name, value := range r.Headers {
+		for kept, text := range captured {
+			value = strings.ReplaceAll(value, "{"+kept+"}", text)
+		}
 		request.Header.Set(name, value)
 	}
 
@@ -526,7 +529,7 @@ type page struct {
 // The Inertia client finds the script by its data-page attribute.
 var pageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
 
-func (e expected) check(r *request, response *webtest.Response) ([]string, *page) {
+func (e expected) check(r *request, response *webtest.Response, captured map[string]string) ([]string, *page) {
 	var problems []string
 	if response.Status != e.Status {
 		if location := response.Header.Get("Location"); location != "" {
@@ -568,6 +571,7 @@ func (e expected) check(r *request, response *webtest.Response) ([]string, *page
 			problems = append(problems, fmt.Sprintf("the body isn't JSON: %s", response.Body))
 		} else {
 			match(want, body, "json", &problems)
+			capture(want, body, captured)
 		}
 	}
 	isPage := response.Header.Get("X-Inertia") == "true" || e.Component != nil
