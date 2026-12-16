@@ -36,12 +36,22 @@ export function usePinnedOffsets(table: TableRef, key: string) {
             // any is written, and a column that is in its place writes nothing.
             for (const [name, offset] of moved) box.style.setProperty(name, `${offset}px`);
         };
-        const observer = new ResizeObserver(measure);
+        // In the next frame: in WebKit an offset can change the table's height, an error inside the observer's own callback.
+        let frame = 0;
+        const observer = new ResizeObserver(() => {
+            frame ||= requestAnimationFrame(() => {
+                frame = 0;
+                measure();
+            });
+        });
         observer.observe(box);
         if (box.firstElementChild) observer.observe(box.firstElementChild);
         for (const head of box.querySelectorAll('thead th[data-pinned]')) observer.observe(head);
         measure();
-        return () => observer.disconnect();
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+        };
     }, [table, key]);
 }
 

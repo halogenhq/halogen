@@ -338,7 +338,7 @@ func (p *panel) actionUploadField(r *web.Request, resource *resource, sent uploa
 		}
 		action = found
 	}
-	if err := pg.offers(r, action, record); err != nil {
+	if err := pg.shows(r, action, record); err != nil {
 		return bind.Input{}, err
 	}
 

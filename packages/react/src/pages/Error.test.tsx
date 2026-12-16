@@ -48,6 +48,10 @@ describe('the error page', () => {
             { id: 2, name: 'Bao' },
         );
         expect(screen.getByRole('link', { name: 'Go to My drafts' }).getAttribute('href')).toBe('/write/forge/drafts');
+        cleanup();
+        // Outside a tenant the user has no home yet.
+        renderError({ path: '/write', homeUrl: null }, { id: 2, name: 'Bao' });
+        expect(screen.getByRole('link', { name: 'Go to The Forge' }).getAttribute('href')).toBe('/write');
     });
 
     it("says a member's message under the panel's title, with only the ways on in the page", () => {

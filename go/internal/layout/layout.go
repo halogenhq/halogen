@@ -30,6 +30,8 @@ type Shell struct {
 	Locale    string
 	Direction string
 	BrandName string
+	// Tenant is the name in the tenant menu, or "" in a panel without one.
+	Tenant string
 	// Groups are the navigation's groups, the first holding the dashboard
 	// and the items without a group.
 	Groups []Group
@@ -97,6 +99,9 @@ func Of(component string, props map[string]any, words func(key string) string) S
 		return painted
 	}
 	painted.BrandName = panel.BrandName
+	if tenant, ok := panel.Tenant.Value(); ok && tenant.Menu != nil {
+		painted.Tenant = tenant.Name
+	}
 	painted.WithNavigation = !optional.Value(panel.TopNavigation) && !optional.Value(panel.WithoutNavigation)
 	painted.WithTopbar = !optional.Value(panel.WithoutTopbar)
 	if panel.Sidebar.Breakpoint != "" {

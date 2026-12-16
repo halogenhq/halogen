@@ -4,10 +4,17 @@ import { Suspense } from '@/components/suspense';
 import { lazyExport, loadParts } from '@/lib/lazy';
 import { isHalogenPage, pages } from '@/lib/pages';
 
-// `name` is such as `Halogen/Resources/Index`.
+const loaded = new Map<string, ComponentType>();
+
+// `name` is such as `Halogen/Resources/Index`. A page that has loaded comes without another `import()`, which the
+// browser answers in a later task: the answer of a reload that lands before it would take the place of a visit that
+// changes the page's URL or props, as Inertia keeps the last page that it is given.
 export async function halogenPage(name: string): Promise<ComponentType> {
+    const made = loaded.get(name);
+    if (made) return made;
     if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
     const page: { default: ComponentType<never> } = await pages[name]();
+    loaded.set(name, page.default as ComponentType);
     return page.default as ComponentType;
 }
 

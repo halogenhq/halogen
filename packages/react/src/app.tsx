@@ -33,6 +33,7 @@ function layoutOf(name: string, page?: Page<SharedPageProps>): 'app' | 'auth' | 
 }
 
 let errorLayout: PageLayout[0] | undefined;
+let host: typeof import('@/lib/host-page') | undefined;
 
 // Words a failed visit's toast.
 let current: Partial<SharedProps> = {};
@@ -101,7 +102,9 @@ void createInertiaApp({
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
                 ? loadPage(name)
-                : Promise.all([modules, import('@/lib/host-page')]).then(([, host]) => host.hostPage(name)),
+                : Promise.all([modules, host ?? import('@/lib/host-page')]).then(([, module]) =>
+                      (host = module).hostPage(name),
+                  ),
             name === 'Halogen/Error' && layout
                 ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))
                 : null,
