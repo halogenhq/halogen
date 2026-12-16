@@ -11,54 +11,54 @@ prerequisites:
   - resources
 ---
 
-Build links from the resource and the action types so panel paths, route keys and modal destinations stay aligned with the declaration.
-
-[Resources](index.md) explains page kinds. The helpers below read a record's route key and encode it as one path segment.
+Use a resource's URL helpers to link to its [pages](index.md) and actions. Halogen reads the [panel's path and the resource's slug](labels-and-urls.md), and encodes each record's route key as one path segment.
 
 ## Link to record pages
 
-Call the resource's URL helper with the request's context and the record:
+`AboutOrder` passes the order to `EditURL` and adds the link to a notification, which marks itself read when the user follows **Open the order**.
 
 ::include[../../../go/examples/shop/docs/resources/linking/admin/order_notifications.go#resources/linking/1]{meta='title="admin/order_notifications.go"'}
 
-| Method | Destination |
+| Method | Opens |
 |---|---|
-| `IndexURL(ctx)` | List. |
-| `CreateURL(ctx, fill...)` | Creation form. |
-| `EditURL(ctx, record)` | Edit. |
-| `ViewURL(ctx, record)` | Read-only record page. |
+| `IndexURL(ctx)` | The resource's list |
+| `CreateURL(ctx, fill...)` | An empty creation form |
+| `EditURL(ctx, record)` | The editable record |
+| `ViewURL(ctx, record)` | The read-only record |
 
-Each helper takes the record, a `*M`, and reads its route key itself: a product's URLs name it by its slug, which `RouteKeyName` gives, so no key of the wrong kind reaches the URL. `EditURL` on a resource that `WithoutEditPage` leaves without one returns an error.
+Each helper takes the record, a `*M`, and reads its route key itself: a product's URLs name it by its slug, so no key of the wrong kind reaches the URL. `EditURL` on a resource that `WithoutEditPage` leaves without one returns an error.
 
-Shop's links take `orders`, the value that the panel's `Resources` holds. A resource that a function builds afresh gives the same URLs: each helper boots it as the panel does, so its cluster, its parent and its form's fields are the registered resource's. A URL built outside a panel's request returns an error, since the request's context names the panel. A valid URL still needs policy and scope checks when visited.
+Shop's links take `orders`, the value that the panel's `Resources` holds. A resource that a function builds afresh gives the same URLs, since each helper boots it as the panel does, with the registered resource's cluster, parent and form fields. A URL built outside a panel's request returns an error, since the request's context names the panel. Visiting the link still checks scope and policy.
 
 ## Retain panel and tenant context
 
-The helpers target the panel of the request on `ctx`, under its tenant. Each has an `In` form that takes another panel, `IndexURLIn`, `CreateURLIn`, `EditURLIn` and `ViewURLIn`:
+The helpers target the panel of the request on `ctx`, under its tenant. Each has an `In` form that takes another panel: `IndexURLIn`, `CreateURLIn`, `EditURLIn` and `ViewURLIn`.
 
 ::include[../../../go/examples/shop/docs/resources/linking/admin/links.go#resources/linking/3]{meta='title="admin/links.go"'}
 
-Tenant-aware URLs use that panel's tenant context, including domains. A panel with tenants answers its pages under a tenant alone, so a link to it from another panel's request returns an error; build it from a request of that panel, or enter a tenant with the panel's `InTenant` in a command or a job.
+The target panel supplies the tenant's path or domain. A panel with tenants answers its pages under a tenant alone, so a link to it from another panel's request returns an error. Build it from a request of that panel, or enter a tenant with the panel's `InTenant` in a command or a job.
 
-Clusters add their prefix. Simple resources turn Create and Edit destinations into modal query URLs, `?create=1` and `?edit={key}`. A nested resource's helpers route through its parent record. Prefer those helpers over string concatenation.
+Clusters contribute their prefix. [Simple resources](simple-resources.md) turn Create and Edit into the list's modal URLs, `?create=1` and `?edit={key}`. A [nested resource](nested-resources.md)'s helpers route through its parent record, and a [record page](record-pages.md) uses the record it belongs to. Prefer the helpers to string concatenation.
 
 ## Open an action modal
 
-Build the action's destination with its type, as `ActionURL[A]` names it:
+For an email about an order awaiting shipment, pass the `MarkAsShipped` type to `ActionURL`.
 
 ::include[../../../go/examples/shop/docs/resources/linking/mail/to_ship.go#resources/linking/4]{meta='title="mail/to_ship.go"'}
 
-The link opens the list with the action's modal on the record; it doesn't itself run a server write. The list checks the action's authorization and the resource's scope as the modal opens. `A` is one of the resource's record actions, in its rows or a record page's header, and an action it doesn't list returns an error. `RunURL[A]` gives the endpoint that runs the action on the record without a modal, which a notification action's `RunURL` posts to, and returns an error for an action that collects input; use it when running the action at once is intended.
+Following the link opens the list with the action's modal on the record, and runs nothing until the user submits it. The list checks the action's authorization and the resource's scope as the modal opens. `A` is one of the resource's record actions, in its rows or a record page's header, and an action that it doesn't list returns an error.
+
+`RunURL[A]` gives the endpoint that runs the action on the record without a modal, which a notification action's `RunURL` posts to. It returns an error for an action that collects input, so keep it for an action that runs at once.
 
 ## Prefill creation
 
-Supply initial form values through `CreateURL`'s functions, which set fields of the record with `FormData.Set`:
+Start an order from a customer with `CreateURL`. Its function sets `CustomerID` with `FormData.Set`.
 
 ::include[../../../go/examples/shop/docs/resources/linking/admin/links.go#resources/linking/5]{meta='title="admin/links.go"'}
 
-The URL carries them as `fill[customer_id]`. A value of a field that a create doesn't write from the request, or that the user may not change, is left out. Prefilled values remain input subject to form validation and server ownership rules. They don't grant access or replace trusted server defaults. Share only values appropriate for URL visibility.
+The URL carries the value as `fill[customer_id]`. A value of a field that a create doesn't write from the request, or that the user may not change, is left out. A prefilled value stays input: the server validates it and supplies ownership, and it grants no access. Prefill only values that you can expose in a URL.
 
-Test links against the configured panel and tenant, including simple-resource modal destinations. `ActionURL` and `RunURL` name the action as its modal and its endpoint do: the definition's `Name`, or else its type's name in kebab case. Renaming the type changes a derived name, so give an action whose links are bookmarked a `Name` of its own.
+Test the links in the intended panel and tenant, including a simple resource's modal URLs. `ActionURL` and `RunURL` name the action as its modal and its endpoint do: the definition's `Name`, or else its type's name in kebab case. Renaming the type changes a derived name, so give an action whose links are bookmarked a `Name` of its own.
 
 ## See also
 

@@ -28,7 +28,7 @@ Pass `RecordSubNavigation` a `panels.NewSubNavigation`, and add `StockPage()` af
 | `Edit()` | The policy's `Update` |
 | `Page(page)` | View access to the record and the page's `VisibleFor` |
 | `Relation(manager)` | View access to the record, the manager's `VisibleFunc` and the related resource's `ViewAny` |
-| `Resource(nested)` | View access to the record and the nested resource's `ViewAny` |
+| `Resource(nested)` | View access to the record and the [nested resource](nested-resources.md)'s `ViewAny` |
 
 Halogen leaves out the items that the user is denied. A direct visit checks [authorization](../concepts/authorization.md) too, and a denial is a `403`.
 
@@ -40,14 +40,14 @@ Halogen leaves out the items that the user is denied. A direct visit checks [aut
 |---|---|
 | `Form(func(*D) *form.Form)` | The form and its layout, over a probe of `D` |
 | `MountFunc(ctx, user, record)` | The starting data, or `nil` to start from the fields' defaults |
-| `SubmitFunc(ctx, user, record, data)` | Write the validated values and return the toast, or `nil` for "Saved." |
+| `SubmitFunc(ctx, user, record, data)` | Write the validated values and return the toast, or `nil` for **Saved.** |
 | `SubmitFor(func(*M) auth.Ability)` | Who saves, the policy's `Update` by default |
 | `VisibleFor(func(*M) auth.Ability)` | Who opens the page, beside the record's View access |
 | `HeadingFunc(user, record, data)` | The heading, the title unless set |
 
 Without `SubmitFunc`, the page shows its form read-only and its save route answers `404`. A save that `SubmitFor` denies leaves the form read-only under the denial's reason. A save carries the record's version for [conflict resolution](stale-saves.md), and [live validation](../forms/validation.md#validate-a-field-as-the-user-leaves-it) sends a Precognition request that writes nothing.
 
-The title gives the slug and the navigation label, and `Slug`, `NavigationLabel`, `NavigationIcon`, `MaxContentWidth` and `SubmitLabel` set others. The resource owns the page's registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no setter for. The page's form has no table and never sends its state, so the panel refuses to boot when it holds a `Unique`, a server form action or an `AfterStateUpdated`.
+The title gives the slug and the navigation label, and `Slug`, `NavigationLabel`, `NavigationIcon`, `MaxContentWidth` and `SubmitLabel` set others. The resource owns the page's registration and its navigation. A record page has no table, widgets, header actions, subheading or badge, which `RecordPage` has no setter for. Its form has no table and never sends its state, so the panel refuses to boot when the form holds a `Unique`, a server form action or an `AfterStateUpdated`, as [the resource boot errors](../reference/boot-resources.md#a-record-pages-form-that-sends-no-state) show.
 
 ## Choose related records, check unique values and upload files
 
@@ -55,9 +55,9 @@ For a second task on a product, register `ShelfPage()` with `Page`. Its `Shelf` 
 
 ::include[../../../go/examples/shop/docs/resources/record-pages/shelf/shelf.go#resources/record-pages/2]{meta='title="admin/shelf.go"'}
 
-The select's `Relationship` asks `GET /admin/products/{product}/shelf/fields/category_id/options`. Search sends `?search=` and dependent options send `?parent=`. The categories resource gives the scope and checks `ViewAny`, and the user picks an offered category or keeps the current one. Without a categories resource on the panel, or for a user whom its `ViewAny` denies, the route answers `403`.
+The [select](../forms/select.md)'s `Relationship` asks `GET /admin/products/{product}/shelf/fields/category_id/options`. Search sends `?search=` and [dependent options](../forms/dependent-options.md) send `?parent=`. The categories resource gives the scope and checks `ViewAny`, and the user picks an offered category or keeps the current one. Without a categories resource on the panel, or for a user whom its `ViewAny` denies, the route answers `403`.
 
-The page loads with the current category's name, unless the categories' `ViewAny` denies the user. The options route checks the page's abilities and its save's. A hidden or locked field is a `403`, as is any field of a page that the user may only read, and an unknown field is a `404`. The SKU's check, `UniqueIn`, names the products' column, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
+The page loads with the current category's name, unless the categories' `ViewAny` denies the user. The options route checks the page's abilities and its save's. A hidden or locked field is a `403`, as is any field of a page that the user may only read, and an unknown field is a `404`. The SKU's [`UniqueIn`](../forms/validation-rules.md#database-checks) names the products' column, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
 
 The [upload](../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The token belongs to that page and field, and the save keeps the file in `manuals` on the public disk.
 
@@ -79,7 +79,7 @@ Put the panel's sub-navigation above the content with `SubNavigationPosition`.
 
 ## Check routes and access
 
-The panel refuses to boot with an item listed twice, a record page whose slug a record's own path takes, such as `edit`, and a nested resource that doesn't nest under the record's:
+The panel refuses to boot with an item listed twice, a record page whose slug is one of a record's [own segments](labels-and-urls.md#avoid-the-panels-own-paths), such as `edit`, and a nested resource that doesn't nest under the record's:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its sub-navigation lists stock twice
@@ -91,6 +91,6 @@ Test a record out of scope apart from one in scope whose page's `VisibleFor` den
 ## See also
 
 - How-to: [Link to pages and actions](linking.md)
-- How-to: [Integrate a custom page](../pages/custom-pages.md)
-- How-to: [Validate input](../forms/validation.md)
+- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- Reference: [Validation rules](../forms/validation-rules.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
