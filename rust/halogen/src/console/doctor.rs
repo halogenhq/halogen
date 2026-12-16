@@ -441,7 +441,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Ok(false) => findings.push(
                 "The database has no table of notifications, which the bell reads: run its migration.".to_owned(),
             ),
-            Err(error) => findings.push(format!("The table of notifications can't be read: {error}")),
+            Err(error) => findings.push(failed("The table of notifications can't be read", &error)),
         }
     }
     if let Some(tokens) = &panel.ai.access_tokens {
@@ -451,7 +451,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no table of personal access tokens, which the MCP server checks: run its migration."
                     .to_owned(),
             ),
-            Err(error) => findings.push(format!("The table of personal access tokens can't be read: {error}")),
+            Err(error) => findings.push(failed("The table of personal access tokens can't be read", &error)),
         }
     }
     if let Some(store) = &panel.features.saved_views {
@@ -461,7 +461,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no table of saved views, which the lists' Views menus read: run its migration."
                     .to_owned(),
             ),
-            Err(error) => findings.push(format!("The table of saved views can't be read: {error}")),
+            Err(error) => findings.push(failed("The table of saved views can't be read", &error)),
         }
     }
     if let Some(log) = &panel.features.activity_log {
@@ -471,7 +471,7 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no activity log table, which the panel records its writes in: run its migration."
                     .to_owned(),
             ),
-            Err(error) => findings.push(format!("The activity log's table can't be read: {error}")),
+            Err(error) => findings.push(failed("The activity log's table can't be read", &error)),
         }
     }
     if let Some(discussions) = &panel.features.discussions {
@@ -481,17 +481,24 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no table of discussion messages, which the discussions keep: run its migration."
                     .to_owned(),
             ),
-            Err(error) => findings.push(format!("The table of discussion messages can't be read: {error}")),
+            Err(error) => findings.push(failed("The table of discussion messages can't be read", &error)),
         }
     }
     findings.extend(import_findings(panel).await);
     if let Err(error) = probe(panel.files.disk.as_deref()).await {
-        findings.push(format!(
-            "The panel's files disk `{}` can't be written to: {error}",
-            panel.files.disk.as_deref().unwrap_or(&config.filesystems.default)
+        let disk = panel.files.disk.as_deref().unwrap_or(&config.filesystems.default);
+        findings.push(failed(
+            &format!("The panel's files disk `{disk}` can't be written to"),
+            &error,
         ));
     }
     findings
+}
+
+// The error may hold a credential or a host, so the log alone tells it: a report travels to an issue or an agent.
+fn failed(what: &str, error: &laravel::Error) -> String {
+    tracing::warn!(%error, "{what}");
+    format!("{what}: the application's log has the error.")
 }
 
 /// The tables that the panel's imports need and the database lacks: the `imported_rows` table on
@@ -512,7 +519,7 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no imported_rows table, which {import} records its written rows in: run \
                  `halogen:install --imports` and migrate."
             )),
-            Err(error) => findings.push(format!("The imported_rows table can't be read: {error}")),
+            Err(error) => findings.push(failed("The imported_rows table can't be read", &error)),
         }
     }
     if checked.is_empty() {
@@ -529,7 +536,7 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let connection = match connection {
         Ok(connection) => connection,
         Err(error) => {
-            findings.push(format!("The workflow tables can't be read: {error}"));
+            findings.push(failed("The workflow tables can't be read", &error));
             return findings;
         }
     };
@@ -547,7 +554,7 @@ async fn import_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 "The database has no `{table}` table, which the imports' workflow runs in: run `halogen:install \
                  --imports` and migrate."
             )),
-            Err(error) => findings.push(format!("The `{table}` table can't be read: {error}")),
+            Err(error) => findings.push(failed(&format!("The `{table}` table can't be read"), &error)),
         }
     }
     findings
@@ -623,28 +630,17 @@ pub(crate) async fn doctor(
     json: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let mut reports = Vec::new();
-    for (id, doctor) in panels.doctors() {
-        reports.push(PanelReport {
-            id,
-            report: (doctor.0)().await?,
-        });
-    }
-    let count = reports.iter().map(|panel| panel.report.count()).sum::<usize>();
+    let checkups = checkups(&panels).await?;
     if json {
-        let output = JsonReport {
-            panels: &reports,
-            problems: count,
-        };
-        console.line(serde_json::to_string_pretty(&output)?);
+        console.line(serde_json::to_string_pretty(&checkups)?);
     } else {
-        print(console, &reports);
-        match count {
+        print(console, &checkups.panels);
+        match checkups.problems {
             0 => console.success("No problems found."),
-            _ => console.warn(format!("{count} problems found.")),
+            count => console.warn(format!("{count} problems found.")),
         }
     }
-    Ok(u8::from(strict && count > 0))
+    Ok(u8::from(strict && checkups.problems > 0))
 }
 
 #[derive(Serialize)]
@@ -657,9 +653,23 @@ struct PanelReport {
 /// What `halogen:doctor --json` prints: each panel's report, and how many problems they have
 /// together.
 #[derive(Serialize)]
-struct JsonReport<'a> {
-    panels: &'a [PanelReport],
+pub(crate) struct Checkups {
+    panels: Vec<PanelReport>,
     problems: usize,
+}
+
+pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
+    let mut reports = Vec::new();
+    for (id, doctor) in panels.doctors() {
+        reports.push(PanelReport {
+            id,
+            report: (doctor.0)().await?,
+        });
+    }
+    Ok(Checkups {
+        problems: reports.iter().map(|panel| panel.report.count()).sum(),
+        panels: reports,
+    })
 }
 
 /// Prints each panel's report for a person: its problems, its plugins, and each resource's
