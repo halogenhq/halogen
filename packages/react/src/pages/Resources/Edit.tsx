@@ -28,6 +28,7 @@ export default function Edit({
     record,
     optionLabels,
     fileUrls,
+    downloadUrls,
     entryUrls,
     formActions,
     relationManagers,
@@ -43,6 +44,7 @@ export default function Edit({
             record={record}
             optionLabels={optionLabels}
             fileUrls={fileUrls}
+            downloadUrls={downloadUrls}
             entryUrls={entryUrls}
             formActions={formActions}
         />

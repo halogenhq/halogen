@@ -28,12 +28,12 @@
 | T75.4 | **Go on 0.4.** See the notes | M | L1 | done |
 | T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | done |
 | T75.6 | **Accounts.** Resets by email in both editions, a login key that ignores accents, a confirmation that counts before it verifies, Laravel's own events beside Halogen's, remembered logins in the trail, the panel's own social callback, the host's remember lifetime. See the notes | M | L2 | done |
-| T75.7 | **A write and its files end together.** SQLite's own write lock, a save whose listener fails after the commit, and copies deleted when an outer transaction rolls back, in both editions | M | L2 | todo |
-| T75.8 | **Downloads that download, under their name.** `downloadUrls` beside `fileUrls` in the contract, signed with the name, and an export's file through `disk.download` | M | L2 | todo |
-| T75.9 | **Exports, links and logs read once.** The streamed export's keys in one read, one query less per synced relation, attaches that can't race, the activity log by `ChunkByIDDesc`, `LoadMissing` on the View page, and the two queries per row that the research found | M | L2 | todo |
+| T75.7 | **A write and its files end together.** SQLite's own write lock, a save whose listener fails after the commit, and copies deleted when an outer transaction rolls back, in both editions | M | L2 | done |
+| T75.8 | **Downloads that download, under their name.** `downloadUrls` beside `fileUrls` in the contract, signed with the name, and an export's file through `disk.download` | M | L2 | done |
+| T75.9 | **Exports, links and logs read once.** The streamed export's keys in one read, one query less per synced relation, attaches that can't race, the activity log by `ChunkByIDDesc`, `LoadMissing` on the View page, and the two queries per row that the research found | M | L2 | done |
 | T75.10 | **Packages register themselves.** `app.builder` and a plugin's own `ServiceProvider` in Rust. In Go one `laravel.Builder` registry, a panel that brings its renderer and stores, and `console.New`. See the notes | L | L2 | todo |
 | T75.11 | **Queued work tells once and can be tried again.** `RecordsChanged` with `keys`, a failed import resumed from the panel, a prune that runs once, and one export per click. See the notes | L | L2 | todo |
-| T75.12 | **Ties round away from zero,** as Laravel and the databases do, in both editions' averages | S | L2 | todo |
+| T75.12 | **Ties round away from zero,** as Laravel and the databases do, in both editions' averages | S | L2 | done |
 | T75.13 | **The Forge and Shop in Laravel 0.4's own words:** `model.Model` in every Go model, inferred relations, `client.Find`, `throttle` on the site's login, one listener for both logins, a plugin with its provider, meetups by distance (U48) | M | L3 | todo |
 | T75.14 | **Docs and skills.** The 0.4 upgrade guide of each edition, compatibility, the support policy, Laravel Cloud, the pages that each task names, and the frameworks' own skills from their skeletons | L | L3 | todo |
 | T75.15 | **0.4.0.** The full matrix on the tags, one changelog section, and the release that the maintainer approves | S | L3 | todo |

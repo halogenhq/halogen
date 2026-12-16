@@ -118,6 +118,19 @@
             }
         },
         {
+            "field": "downloadUrls",
+            "state": "absent"
+        },
+        {
+            "field": "downloadUrls",
+            "state": "null"
+        },
+        {
+            "field": "downloadUrls",
+            "state": "value",
+            "value": {}
+        },
+        {
             "field": "fileUrls",
             "state": "absent"
         },

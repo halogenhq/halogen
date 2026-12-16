@@ -20,7 +20,7 @@ pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, pol
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
-pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
+pub use crate::model_database::{connection, is_null, quote_column, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::conditions::{
@@ -36,7 +36,7 @@ pub use crate::resource::order::{collation_name, nulls_key};
 pub use crate::resource::pages::replicated;
 pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
-pub use crate::resource::writes::{SaveTransactions, database_transactions};
+pub use crate::resource::writes::{SaveTransactions, database_transactions, linked_change, takes_files};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
@@ -84,6 +84,18 @@ where
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
 pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))
+}
+
+/// Dispatches `event`, one of a write's, as [`dispatch`] does. Outside a transaction the write is saved already, so a
+/// listener's failure is reported, as [`transaction`] reports one that comes after its commit.
+pub fn dispatch_write<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
+    boxed(async || match dispatch(event).await {
+        Err(error) if laravel::db::observe_transaction().is_none() => {
+            laravel::report(error);
+            Ok(())
+        }
+        dispatched => dispatched,
+    })
 }
 
 /// Awaits `dispatch`. The `sync` queue runs the job inside it, so there it takes a task of its own, whose

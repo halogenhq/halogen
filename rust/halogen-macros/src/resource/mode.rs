@@ -436,8 +436,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan` on
         /// `slug`, the resource's path, which a nested resource's names under its parent record,
         /// with what the action changed in the form's columns, keeping the version that the run left
-        /// the record at for an undoable run's undo. The files that the run stored settle once the
-        /// run's transaction commits, as a save's do.
+        /// the record at for an undoable run's undo. The files that the run stored settle as a
+        /// save's do.
         async fn run_record_action(
             resource: &#resource,
             slug: &str,
@@ -472,7 +472,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                 let key = key_value(record)?;
                 ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
-                ::halogen::macro_support::dispatch(::halogen::events::ActionRan {
+                ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
                     panel,
                     resource: ::std::string::String::from(slug),
                     key,
@@ -484,7 +484,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 .await
             }
             .await;
-            settle(files, ran.is_ok()).await?;
+            files.settle(&ran).await;
             ran.map(|()| result)
         }
 

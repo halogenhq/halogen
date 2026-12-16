@@ -118,7 +118,7 @@ func (l *Log[U]) Index(r *web.Request, p halogen.ActivityPanel[U]) *web.Response
 		return web.Fail(err)
 	}
 	query := bind.ParseQuery(r.URL.RawQuery, &list)
-	q := db.Table(l.table).WhereEq("panel", p.Path).OrderByDesc("id")
+	q := db.Table(l.table).WhereEq("panel", p.Path)
 	if query.Search != nil {
 		q = q.WhereEq("record_key", *query.Search)
 	}
@@ -186,9 +186,8 @@ func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, 
 	links := schema.RecordURLs{}
 	skip := (number - 1) * size
 	current := tenant(r)
-	const chunkSize = 100
-	for full := false; !full; {
-		chunk, err := q.Limit(chunkSize).Get[Entry](r)
+read:
+	for chunk, err := range q.ChunkByIDDesc[Entry](r, 100, "id") {
 		if err != nil {
 			return schema.Records{}, nil, err
 		}
@@ -225,8 +224,7 @@ func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, 
 				// A visible entry after the page's: NewSimple reads that
 				// another page follows from the row past the page.
 				rows = append(rows, nil)
-				full = true
-				break
+				break read
 			}
 			entry, err := entryFor(r, page.panel, stored, pr, page.actors, sizes)
 			if err != nil {
@@ -252,10 +250,6 @@ func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, 
 			rows = append(rows, row)
 			links[entry.ID] = link
 		}
-		if len(chunk) < chunkSize {
-			break
-		}
-		q = q.WhereLt("id", chunk[len(chunk)-1].ID)
 	}
 	at := r.Page(int(size))
 	at.Number = int(number)

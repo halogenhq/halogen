@@ -383,7 +383,12 @@ function resourcePageProps(scene: ResourcePageScene): Record<string, unknown> {
     const actionStates = Object.fromEntries(actionsOf(headerActions).map((action) => [action.name, {}]));
     const formActions = props?.formActions ?? {};
     const shared = { resource, headerActions, actionStates, headerWidgets: [], footerWidgets: [], subNavigation: [] };
-    const record = { optionLabels: props?.optionLabels ?? {}, fileUrls: {}, entryUrls: props?.entryUrls ?? {} };
+    const record = {
+        optionLabels: props?.optionLabels ?? {},
+        fileUrls: {},
+        downloadUrls: {},
+        entryUrls: props?.entryUrls ?? {},
+    };
     switch (scene.resourcePage) {
         case 'index': {
             const list = listProps({ resource, records: scene.records ?? [], props });

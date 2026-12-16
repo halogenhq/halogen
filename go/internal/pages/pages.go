@@ -138,6 +138,7 @@ type PagesShow struct {
 	AIAccess                  schema.Nullable[schema.AIAccessState]                  `json:"aiAccess,omitzero"`
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`
 	Discussion                *inertia.Prop                                          `json:"discussion,omitzero"`
+	DownloadURLs              schema.FileURLs                                        `json:"downloadUrls"`
 	EntryURLs                 map[string]string                                      `json:"entryUrls"`
 	FileURLs                  schema.FileURLs                                        `json:"fileUrls"`
 	FooterWidgets             []schema.Widget                                        `json:"footerWidgets"`

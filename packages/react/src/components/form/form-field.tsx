@@ -45,9 +45,9 @@ import { useFormField, useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
-// `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` holds
-// the record's files, by field path.
-export type FormFiles = { target: UploadTarget; urls?: FileUrls };
+// `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
+// the record's files and `downloadUrls` download them, by field path.
+export type FormFiles = { target: UploadTarget; urls?: FileUrls; downloadUrls?: FileUrls };
 
 // The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {
@@ -356,6 +356,7 @@ function FileUploadControl({
             target={files?.target}
             path={path}
             urls={files?.urls?.[path]}
+            downloadUrls={files?.downloadUrls?.[path]}
             names={names}
             trackUpload={store.trackUpload}
         />

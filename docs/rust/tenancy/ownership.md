@@ -58,7 +58,7 @@ Set `tenant_ownership_relationship = Supplier::stores` to share suppliers with a
 
 The belongs-to-many relation must target `Store`. Its pivot can hold only the two keys. Rust rejects another target or extra pivot data.
 
-Creation attaches the selected store. Use application code or an authorized action to add another membership. Requests from stores outside the relation can't find the supplier.
+Creation attaches the selected store. A [`create_record`](../resources/replacing-writes.md) that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Use application code or an authorized action to add another membership. Requests from stores outside the relation can't find the supplier.
 
 ## Keep values unique within a tenant
 

@@ -70,6 +70,13 @@ func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 	if want := map[string]string{"slides/intro.pdf": "Intro.pdf", path: "Async Rust.pdf"}; !maps.Equal(saved.SlideNames.V, want) {
 		t.Errorf("the decks' names are %v", saved.SlideNames.V)
 	}
+
+	// The disk keeps the deck under a random name, and its download has the
+	// speaker's.
+	edit := organiser.Get("/admin/forge/meetups/" + itoa(rust.ID) + "/edit").AssertOK()
+	link := func(prop string) string { return edit.Prop[map[string]map[string]string](prop)["slides"][path] }
+	client.Get(link("downloadUrls")).AssertOK().AssertDownload("Async Rust.pdf").AssertHeader("Content-Type", "application/pdf")
+	client.Get(link("fileUrls")).AssertOK().AssertHeaderContains("Content-Disposition", "inline")
 }
 
 func TestAnActionsUploadServesThatActionAlone(t *testing.T) {

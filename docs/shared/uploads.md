@@ -75,7 +75,7 @@ A file that breaks the field's rules is a `422` with its messages under `errors.
 
 ## Existing files
 
-Edit and View props carry `fileUrls` by field and stored path. Use those URLs for previews, including expiring signed private-file URLs. Submit the stored path, not the preview URL. A renderer can refresh expired preview data without changing the saved record.
+Edit and View props carry `fileUrls` by field and stored path. Use those URLs for previews, including expiring signed private-file URLs. Submit the stored path, not the preview URL. A `downloadable` field's files also have `downloadUrls`, signed links that download each file under its original name, which the field's download control opens; a file without one offers no download. A renderer can refresh expired preview and download URLs without changing the saved record.
 
 ## See also
 

@@ -31,8 +31,8 @@ type BulkSelection struct {
 // route key. A record without any can't be selected.
 type BulkActionNames map[string][]string
 
-// FileURLs is the URLs of the files that a record's file fields hold, by field and then by path,
-// which the edit and View pages preview them with. A private file's URL is signed, and expires.
+// FileURLs is URLs of the files that a record's file fields hold, by field and then by path, which
+// preview or download them. A signed URL expires.
 type FileURLs map[string]map[string]string
 
 // RecordAbilities is what the user may do to each record of a table's page, by route key.

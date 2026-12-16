@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
@@ -435,10 +436,11 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page.MaxContentWidth = pg.maxContentWidth
 	props := pages.PagesShow{
-		Page:      page,
-		EntryURLs: map[string]string{},
-		FileURLs:  schema.FileURLs{},
-		IsProfile: p.profile == PanelPage[U](pg),
+		Page:         page,
+		EntryURLs:    map[string]string{},
+		FileURLs:     schema.FileURLs{},
+		DownloadURLs: schema.FileURLs{},
+		IsProfile:    p.profile == PanelPage[U](pg),
 	}
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
@@ -452,6 +454,9 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
+			return web.Fail(err)
+		}
+		if props.DownloadURLs, err = upload.DownloadURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
 		if pg.versions != nil && page.Submit != nil {
@@ -604,10 +609,11 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
 		notification, err = pg.submit(r, auth.User[U](r), input)
-		return settled.Settle(r, err)
+		settled.Settle(r, err)
+		return err
 	}
 	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
-		err = upload.InWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
+		err = db.Transaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
 	}

@@ -62,7 +62,7 @@ pub(crate) fn bulk_items(
             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
             let key = key_value(record)?;
             ::halogen::macro_support::keep_undo_version(slug, &key, || #version)?;
-            ::halogen::macro_support::dispatch(::halogen::events::BulkActionRan {
+            ::halogen::macro_support::dispatch_write(::halogen::events::BulkActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
                 key,

@@ -157,15 +157,18 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
             if let Some((field, keys)) = selected {
                 values.insert(field.to_owned(), keys);
             }
-            let ran = match A::Input::decode(values) {
-                Ok(input) => A::handle(record, user, input).await,
-                Err(error) => Err(error),
-            };
-            match ran {
-                Ok(result) => Ok((result, files)),
+            let input = match A::Input::decode(values) {
+                Ok(input) => input,
                 Err(error) => {
                     files.discard().await;
-                    Err(error)
+                    return Err(error);
+                }
+            };
+            match A::handle(record, user, input).await {
+                Ok(result) => Ok((result, files)),
+                failed => {
+                    files.settle(&failed).await;
+                    failed.map(|result| (result, StoredFiles::default()))
                 }
             }
         })

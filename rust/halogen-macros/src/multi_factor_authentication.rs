@@ -122,7 +122,6 @@ fn find() -> TokenStream {
     }
 }
 
-// SQLite drops `FOR UPDATE`, so Halogen's `transaction` takes the write lock first (U24).
 fn locked(write: TokenStream) -> TokenStream {
     quote! {
         ::halogen::macro_support::transaction::<Self, _>(true, async || {

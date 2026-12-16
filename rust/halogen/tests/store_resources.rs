@@ -600,7 +600,7 @@ async fn a_form_without_the_version_check_keeps_its_own_version_field(app: Appli
 }
 
 #[laravel::test(app = create)]
-async fn a_save_that_the_store_holds_keeps_its_files_when_a_listener_fails_after(app: Application) {
+async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application) {
     let local = storage::fake("local").unwrap();
     hold(&app, &["cover.jpg"]).await;
     let uploaded = app
@@ -623,8 +623,10 @@ async fn a_save_that_the_store_holds_keeps_its_files_when_a_listener_fails_after
         )
         .acting_as(&EDITOR)
         .with_cookies_from(&uploaded)
+        .follow_redirects()
         .await
-        .assert_redirect();
+        .assert_halogen()
+        .assert_notified(Status::Success, "Image saved");
 
     let library = app.resolve::<Library>().await;
     let original = library.images.lock().unwrap()[0].original.clone();
