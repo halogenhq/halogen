@@ -250,7 +250,7 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
         unreachable!("the relation columns' values are an object");
     };
     assert_eq!(
-        Value::Object(halogen::macro_support::attributes_of(&record, &names, relations).unwrap()),
+        Value::Object(halogen::macro_support::attributes_of(&record, names, relations).unwrap()),
         json!({
             "id": 1,
             "title": "Hello",
