@@ -1,0 +1,38 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A guest opens a password reset link that doesn't work, such as one that was replaced: the page names the address that the link was for and offers a new link, and its form is refused on the email.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/reset-password/replaced", "query": { "email": "author@example.com" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/ResetPassword",
+                "props": {
+                    "url": "http://localhost/admin/reset-password",
+                    "token": "replaced",
+                    "email": "author@example.com",
+                    "isExpired": true,
+                    "requestPasswordResetUrl": "http://localhost/admin/forgot-password",
+                    "form": "$any",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/reset-password",
+                "json": {
+                    "token": "replaced",
+                    "email": "author@example.com",
+                    "password": "new-password",
+                    "password_confirmation": "new-password"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "email": ["This password reset link is invalid or has expired."] } }
+            }
+        }
+    ]
+}
