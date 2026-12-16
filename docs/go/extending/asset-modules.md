@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A `halogen.AssetModule` binds a browser entry, and the components it registers, to the panel that serves it. The boot compares the components it lists with what the panel renders. The shared [asset-module contract](../../shared/asset-module-contract.md) defines the registry's loaders and what the browser runs.
+A `halogen.AssetModule` binds a browser entry, and the [custom components](custom-components.md) it registers, to the panel that serves it. The boot compares the components it lists with what the panel renders. The shared [asset-module contract](../../shared/asset-module-contract.md) defines the registry's loaders and what the browser runs.
 
 ## Constructors and options
 
@@ -147,6 +147,7 @@ The build empties `public/build/halogen-extensions/`, a directory of its own, an
 
 ## See also
 
+- How-to: [Integrate custom fields, columns and entries](custom-components.md)
 - How-to: [Integrate custom elements](custom-elements.md)
 - How-to: [Build a plugin](../plugins/build.md)
 - Reference: [Plugin registration and lifecycle](../plugins/reference.md)

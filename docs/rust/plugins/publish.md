@@ -34,7 +34,8 @@ The package and its release files are in `packages/halogen-maintenance-banner`.
 | `resources/js/halogen/` | JSON Schema for the notice props with `--element` |
 | `tests/plugin.rs` | Conformance and application tests |
 | `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE` | Installation, compatibility, release history and license terms |
-| `.github/workflows/` and `.github/dependabot.yml` | Checks, release workflow and dependency updates |
+| `stylelint.config.mjs` | The rule that refuses a literal color |
+| `.github/workflows/` and `.github/dependabot.yml` | Checks, the directory's compatibility check, the release workflow and dependency updates |
 | `package.json` | Private frontend build or test scripts |
 
 For a plugin that stores records, include `--migration`. This command generates a separate Link Checker crate.
@@ -51,7 +52,7 @@ laravel make:halogen-plugin LinkChecker --crate --element --migration
 | `Cargo.toml` | Packages the migrations and build script and adds the MySQL driver for tests |
 | `.github/workflows/ci.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
 
-For local development, follow the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you omitted `--repository`. Put the crate at the root of its own repository to run the generated workflows.
+For local development, run the printed `cargo add --path` command and register `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()`. Set `repository` in the manifest if you left out `--repository`. Put the crate at the root of its own repository to run the generated workflows.
 
 ## Lay out the crate
 
@@ -87,7 +88,7 @@ Use the crate name with a leading `halogen-` removed for both `ID` and the embed
 
 Follow Semantic Versioning and record releases in `CHANGELOG.md`. Keep `ID` stable. Set `VERSION` to `Some(env!("CARGO_PKG_VERSION"))` so `halogen:doctor` can identify the installed release.
 
-The browser files implement a particular schema version. Write that integer in `SCHEMA` and in each module's `schema` call. A mismatch stops startup.
+The browser files implement one schema version. Write that integer in `SCHEMA` and in each module's `schema` call. A mismatch stops startup.
 
 ```text
 the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
