@@ -22,13 +22,14 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
     scoped_query,
 };
+use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
-use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
+use crate::{ActionResult, Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
 // The badges are one deferred prop, so that counting doesn't hold up the visit (D33).
@@ -36,7 +37,7 @@ pub(super) async fn manager_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    key: &str,
+    owner: &ReadRecord,
     query_string: &str,
     page: Operation,
 ) -> laravel::Result<(Vec<RelationManagerTab>, Props)> {
@@ -60,14 +61,8 @@ pub(super) async fn manager_props<U: PanelUser>(
         if !related.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() {
-            let owner = resource
-                .authorization()
-                .owner(user, ResourcePage::of_record(page, key))
-                .await?;
-            if !manager.bind(owner, &**related)?.is_visible() {
-                continue;
-            }
+        if manager.has_visibility() && !manager.bind(owner.record(), &**related)?.is_visible() {
+            continue;
         }
         combined |= registered.is_combined_with_form_tabs();
         let name = manager.relationship();
@@ -79,27 +74,22 @@ pub(super) async fn manager_props<U: PanelUser>(
         let eager = registered.is_eager()
             || open.as_deref() == Some(name)
             || group.is_some_and(|group| open.as_deref() == Some(group.name.as_str()));
-        let (panel, user, resource, registered) =
-            (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
-        let (key, query_string) = (key.to_owned(), query_string.to_owned());
+        let (panel, user, owner, registered) = (panel.clone(), user.clone(), owner.clone(), registered.clone());
+        let query_string = query_string.to_owned();
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
-            let owner = resource
-                .authorization()
-                .owner(&user, ResourcePage::of_record(page, &key))
-                .await?;
             let related = crate::relation_manager::related_for(&panel, &user, manager.related_model()).await?;
-            let bound = manager.bind(owner, related)?;
+            let bound = manager.bind(owner.record(), related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
         let table = if eager { table } else { table.optional() };
         props.insert(prop_name(name), table);
     }
     if !badged.is_empty() {
-        let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+        let (panel, user, owner) = (panel.clone(), user.clone(), owner.clone());
         props.insert(
             "relationManagerBadges",
-            inertia::defer(async move || badges(&panel, &user, &*resource, &key, page, &badged).await),
+            inertia::defer(async move || badges(&panel, &user, &owner, &badged).await),
         );
     }
     if combined {
@@ -111,20 +101,14 @@ pub(super) async fn manager_props<U: PanelUser>(
 async fn badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &dyn Resource<U>,
-    key: &str,
-    page: Operation,
+    owner: &ReadRecord,
     managers: &[RelationManager<U>],
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
     for registered in managers {
         let manager = registered.manager();
-        let owner = resource
-            .authorization()
-            .owner(user, ResourcePage::of_record(page, key))
-            .await?;
         let related = crate::relation_manager::related_for(panel, user, manager.related_model()).await?;
-        if let Some(badge) = manager.bind(owner, related)?.badge().await? {
+        if let Some(badge) = manager.bind(owner.record(), related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
         }
     }

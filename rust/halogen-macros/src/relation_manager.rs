@@ -884,12 +884,12 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
             fn bind<'a>(
                 &'a self,
-                owner: ::halogen::ErasedRecord<'static>,
+                owner: &::halogen::ErasedRecord<'_>,
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
                     manager: self,
-                    owner: owner.downcast()?,
+                    owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
                     related,
                 }))
             }
@@ -1258,6 +1258,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         form_record_actions: quote! {
             let _ = user;
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key,
                 record,
                 entry_urls,

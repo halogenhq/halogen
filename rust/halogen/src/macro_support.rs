@@ -24,7 +24,7 @@ pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::conditions::{
     FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
 };
-pub use crate::resource::decisions::{decided, reading};
+pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::finders::{
     find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
     route_key, route_key_of, route_keys, select_options,

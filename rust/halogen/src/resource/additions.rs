@@ -420,12 +420,14 @@ impl<U: Send + Sync + 'static> Added<U> {
         .await
     }
 
-    async fn with_record_header(&self, user: &U, key: &str, mut record: FormRecord) -> laravel::Result<FormRecord> {
+    async fn with_record_header(&self, user: &U, mut record: FormRecord) -> laravel::Result<FormRecord> {
+        let read = record.model.clone();
         for action in self.placed(is_record_header) {
             let Placement::RecordHeader(ability) = action.placement else {
                 continue;
             };
-            let access = self.record_access(user, key, ability, false).await?;
+            let access = self.inner.authorization().access(user, read.record(), ability);
+            let access = read.reading(Some(user), access).await?;
             if let Some(state) = action.page_state(access) {
                 record.header_actions.push(action.schema_for(user).await?.into());
                 record.action_states.insert(action.name().to_owned(), state);
@@ -788,7 +790,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         Box::pin(async move {
             let record = self.inner.reads().view_record(user, key, related).await?;
             match user {
-                Some(user) => self.with_record_header(user, key, record).await,
+                Some(user) => self.with_record_header(user, record).await,
                 None => Ok(record),
             }
         })
@@ -797,7 +799,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
         Box::pin(async move {
             let record = self.inner.reads().edit_record(user, key).await?;
-            self.with_record_header(user, key, record).await
+            self.with_record_header(user, record).await
         })
     }
 

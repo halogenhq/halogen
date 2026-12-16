@@ -1130,10 +1130,9 @@ pub trait ResourceTenancy: Send + Sync {
 
 /// A resource's records' timelines in the panel's activity log, which records the resource's writes.
 pub trait ResourceActivityLog<U>: Send + Sync {
-    /// The primary key, as the activity log keeps it, of the record whose route key is `key`, when
-    /// the policy's `view_activity`, or else its `view`, lets `user` see the record's timeline. None
-    /// when it doesn't, or when no record of the user's scope has the key.
-    fn activity_subject<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
+    /// The primary key of `record`, as the activity log keeps it, when the policy's `view_activity`,
+    /// or else its `view`, lets `user` see the record's timeline. None when it doesn't.
+    fn activity_subject<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
 
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
@@ -1146,4 +1145,12 @@ pub trait ResourceDiscussions<U>: Send + Sync {
     /// policy's `view` lets them read it, with what else the policy lets them do there. None when
     /// they may not read it.
     fn discussion<'a>(&'a self, user: &'a U, key: DiscussionKey<'a>) -> BoxFuture<'a, Option<RecordDiscussion>>;
+
+    /// The discussion of `record`, a record of the user's scope, as [`discussion`](Self::discussion) of
+    /// its key is.
+    fn discussion_of<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<RecordDiscussion>>;
 }

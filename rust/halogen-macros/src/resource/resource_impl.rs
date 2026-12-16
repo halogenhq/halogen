@@ -249,7 +249,7 @@ const CAPABILITIES: [Capability; 13] = [
         &["activity_subject", "activity_reach"],
     )
     .optional(),
-    Capability::of("discussions", "ResourceDiscussions", &["discussion"]).optional(),
+    Capability::of("discussions", "ResourceDiscussions", &["discussion", "discussion_of"]).optional(),
 ];
 
 const RESOURCE_METHODS: [&str; 1] = ["nest"];
@@ -934,16 +934,21 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let infolist = self.infolist.as_ref();
                 let mut model = trace.query(find_viewed(user, key, scope, infolist, ::core::option::Option::None, related)).await?;
-                trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
+                let mut decisions = ::halogen::macro_support::Decisions::default();
+                let view = allows(scope, user, &model, ::halogen::RecordAbility::View);
+                trace.authorize(decisions.reading(user, &model, view)).await?.authorize()?;
                 if let ::core::option::Option::Some(infolist) = infolist {
                     load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                 }
+                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                let record = ::halogen::ErasedRecord::owned(slug, model);
+                let read = ::halogen::macro_support::ReadRecord::with_decisions(record, decisions);
                 match user {
                     ::core::option::Option::Some(user) => {
-                        let record = form_record(self, user, &model, ::halogen::form::Operation::View, true);
-                        ::halogen::macro_support::reading(::core::option::Option::Some(user), &model, record).await
+                        let record = form_record(self, user, &read, ::halogen::form::Operation::View, true);
+                        read.reading(::core::option::Option::Some(user), record).await
                     }
-                    ::core::option::Option::None => guest_record(self, &model).await,
+                    ::core::option::Option::None => guest_record(self, &read).await,
                 }
             })
         }
@@ -1015,10 +1020,13 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "edit");
                 let model = trace.query(find(user, key, scope)).await?;
-                ::halogen::macro_support::reading(::core::option::Option::Some(user), &model, async {
-                    trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                    let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
-                    form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
+                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                let read = ::halogen::macro_support::ReadRecord::new(::halogen::ErasedRecord::owned(slug, model));
+                let model = read.record().downcast_ref::<ResourceModel>()?;
+                read.reading(::core::option::Option::Some(user), async {
+                    trace.authorize(allows(scope, user, model, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                    let can_view = trace.authorize(allows(scope, user, model, ::halogen::RecordAbility::View)).await?.allowed();
+                    form_record(self, user, &read, ::halogen::form::Operation::Edit, can_view).await
                 })
                 .await
             })

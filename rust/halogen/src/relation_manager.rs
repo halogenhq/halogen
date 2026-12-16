@@ -128,11 +128,11 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
 
     /// The manager of `owner`'s related records, which `related`, the related model's resource,
     /// scopes and authorizes. `owner` is the owner's record, which its resource found and authorized
-    /// (see [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner)). A record of another
-    /// model is a `500`.
+    /// (see [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner)), and which the
+    /// manager copies. A record of another model is a `500`.
     fn bind<'a>(
         &'a self,
-        owner: ErasedRecord<'static>,
+        owner: &ErasedRecord<'_>,
         related: &'a dyn Resource<U>,
     ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>>;
 }
@@ -327,7 +327,7 @@ pub(crate) async fn bind_on<'a, U: PanelUser>(
         .owner(user, ResourcePage::of_record(page, key))
         .await?;
     let related = related_for(panel, user, manager.related_model()).await?;
-    let bound = manager.bind(owner, related)?;
+    let bound = manager.bind(&owner, related)?;
     if !bound.is_visible() {
         return Err(laravel::abort(404));
     }
@@ -1340,7 +1340,7 @@ mod tests {
 
         fn bind<'a>(
             &'a self,
-            _: ErasedRecord<'static>,
+            _: &ErasedRecord<'_>,
             _: &'a dyn Resource<()>,
         ) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))

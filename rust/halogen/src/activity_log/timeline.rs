@@ -14,6 +14,7 @@ use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::FieldAccess;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
+use crate::resource::decisions::ReadRecord;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -61,13 +62,14 @@ pub(crate) async fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    route_key: &str,
+    owner: &ReadRecord,
     props: Props,
 ) -> laravel::Result<Props> {
     let (Some(log), Some(timeline)) = (panel.features.activity_log.as_ref(), resource.activity_log()) else {
         return Ok(props);
     };
-    let Some(key) = timeline.activity_subject(user, route_key).await? else {
+    let subject = timeline.activity_subject(user, owner.record());
+    let Some(key) = owner.reading(Some(user), subject).await? else {
         return Ok(props);
     };
     let url = match &log.page {

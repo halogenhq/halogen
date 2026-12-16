@@ -48,10 +48,11 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         async fn form_record(
             resource: &#resource,
             user: &#user,
-            model: &ResourceModel,
+            read: &::halogen::macro_support::ReadRecord,
             operation: ::halogen::form::Operation,
             can_view: bool,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
+            let model = read.record().downcast_ref::<ResourceModel>()?;
             let attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
@@ -105,8 +106,9 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         /// the record, and no action, since a guest runs none.
         async fn guest_record(
             resource: &#resource,
-            model: &ResourceModel,
+            read: &::halogen::macro_support::ReadRecord,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
+            let model = read.record().downcast_ref::<ResourceModel>()?;
             let infolist = resource.infolist.as_ref().ok_or_else(|| ::laravel::abort(403))?;
             let attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
@@ -125,6 +127,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key: attributes
                     .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
                     .cloned()

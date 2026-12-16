@@ -40,6 +40,7 @@ pub use self::capabilities::{
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
+use self::decisions::ReadRecord;
 pub use self::exposed::{
     ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
 };
@@ -728,8 +729,11 @@ pub struct IndexRecords {
 
 /// The record of the edit or View page, which [`ResourceReads::edit_record`] and
 /// [`ResourceReads::view_record`] return.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct FormRecord {
+    /// The record that `record` projects, with what the policies said of it as it was read, which the
+    /// page's relation managers, sub-navigation and heading read too.
+    pub model: ReadRecord,
     /// The record's primary key, as the write events carry it, which names its broadcast channel
     /// whatever its route key.
     pub key: Value,

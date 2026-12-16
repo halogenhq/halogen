@@ -26,7 +26,7 @@ use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_access, 
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::attributes::{attribute_of, attributes_of};
-use crate::resource::decisions::reading;
+use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
@@ -385,10 +385,11 @@ impl<R: StoreResource> StoreParts<R> {
         &self,
         user: &R::User,
         store: &R::Store,
-        record: &R::Model,
+        read: &ReadRecord,
         operation: Operation,
         can_view: bool,
     ) -> laravel::Result<FormRecord> {
+        let record = read.record().downcast_ref::<R::Model>()?;
         let schema = self.schema();
         let attributes = match to_json(record)? {
             Value::Object(attributes) => attributes,
@@ -440,6 +441,7 @@ impl<R: StoreResource> StoreParts<R> {
             actions.set_version(&mut action_states, version);
         }
         Ok(FormRecord {
+            model: read.clone(),
             key: key_value(record)?,
             record: shown,
             entry_urls: entries.urls,
@@ -1122,12 +1124,14 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            reading(Some(user), &record, async {
+            let read = ReadRecord::new(ErasedRecord::owned(self.slug(), record));
+            let record = read.record().downcast_ref::<R::Model>()?;
+            read.reading(Some(user), async {
                 trace
-                    .authorize(R::check(user, &record, RecordAbility::View))
+                    .authorize(R::check(user, record, RecordAbility::View))
                     .await?
                     .authorize()?;
-                parts.form_record(user, &store, &record, Operation::View, true).await
+                parts.form_record(user, &store, &read, Operation::View, true).await
             })
             .await
         })
@@ -1186,19 +1190,19 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "edit");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            reading(Some(user), &record, async {
+            let read = ReadRecord::new(ErasedRecord::owned(self.slug(), record));
+            let record = read.record().downcast_ref::<R::Model>()?;
+            read.reading(Some(user), async {
                 trace
-                    .authorize(R::check(user, &record, RecordAbility::Update))
+                    .authorize(R::check(user, record, RecordAbility::Update))
                     .await?
                     .authorize()?;
                 let can_view = parts.declaration.pages.view
                     && trace
-                        .authorize(R::check(user, &record, RecordAbility::View))
+                        .authorize(R::check(user, record, RecordAbility::View))
                         .await?
                         .allowed();
-                parts
-                    .form_record(user, &store, &record, Operation::Edit, can_view)
-                    .await
+                parts.form_record(user, &store, &read, Operation::Edit, can_view).await
             })
             .await
         })
@@ -1629,16 +1633,17 @@ impl<R: StoreResource> ResourceTenancy for R {
 
 impl<R: StoreResource> ResourceActivityLog<R::User> for R {
     /// The record's key, when the policy's `view` lets `user` see its timeline.
-    fn activity_subject<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
+    fn activity_subject<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<String>> {
         Box::pin(async move {
-            let store = laravel::resolve::<R::Store>().await?;
-            let Some(record) = store.find(key, user).await? else {
-                return Ok(None);
-            };
-            if !R::check(user, &record, RecordAbility::View).await?.allowed() {
+            let record = record.downcast_ref::<R::Model>()?;
+            if !R::check(user, record, RecordAbility::View).await?.allowed() {
                 return Ok(None);
             }
-            Ok(Some(key_text(&key_value(&record)?)))
+            Ok(Some(key_text(&key_value(record)?)))
         })
     }
 

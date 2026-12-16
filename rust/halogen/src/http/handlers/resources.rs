@@ -22,6 +22,7 @@ use crate::icon_nodes;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
+use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
     FormRecord, IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, RecordLessPage, RecordOptions, SavedRecord,
@@ -880,6 +881,7 @@ async fn record_page<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let FormRecord {
+        model: owner,
         key: record_key,
         mut record,
         entry_urls,
@@ -932,12 +934,12 @@ async fn record_page<U: PanelUser>(
         inertia::null()
     };
     if operation == Operation::Edit {
-        let form_actions = form_action_runs::states(&**resource, user, operation, Some(key)).await?;
+        let form_actions = form_action_runs::states(&**resource, user, operation, Some(owner.record())).await?;
         nodes.extend(icon_nodes::of(&form_actions));
         props = props.with("formActions", form_actions);
     }
     let query_string = request.uri().query().unwrap_or_default();
-    let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
+    let (tabs, managers) = manager_props(panel, user, resource, &owner, query_string, page).await?;
     nodes.extend(icon_nodes::of(&tabs));
     let location = match page {
         Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
@@ -958,8 +960,8 @@ async fn record_page<U: PanelUser>(
             props = props.with("subNavigationBadges", badges);
         }
         let (items, named) = (
-            record_sub_navigation(panel, user, resource, key, page),
-            record_sub_navigation(panel, user, resource, key, page),
+            record_sub_navigation(panel, user, resource, &owner, key, page),
+            record_sub_navigation(panel, user, resource, &owner, key, page),
         );
         props = props.with(
             "subNavigation",
@@ -968,16 +970,10 @@ async fn record_page<U: PanelUser>(
         icon_nodes::prop(nodes, async move { named.await.map(|items| icon_nodes::of(&*items)) })
     };
     if resource.navigation().has_record_headings() {
-        let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
+        let (user, resource, owner) = (user.clone(), Arc::clone(resource), owner.clone());
         let heading = inertia::lazy(async move || {
-            let owner = resource
-                .authorization()
-                .owner(&user, ResourcePage::of_record(page, &key))
-                .await?;
-            resource
-                .navigation()
-                .page_heading(&user, ResourcePage::of_record(page, &owner))
-                .await
+            let page = ResourcePage::of_record(page, owner.record());
+            resource.navigation().page_heading(&user, page).await
         });
         props = props.with("heading", heading);
     }
@@ -995,10 +991,10 @@ async fn record_page<U: PanelUser>(
         _ => inertia::Prop::value(record),
     };
     if operation == Operation::View {
-        props = crate::activity_log::timeline::record_props(panel, user, resource, key, props).await?;
-        props = crate::ai::account::record_props(panel, user, resource, key, props);
+        props = crate::activity_log::timeline::record_props(panel, user, resource, &owner, props).await?;
+        props = crate::ai::account::record_props(panel, user, resource, &owner, key, props);
     }
-    props = crate::discussions::context::record_props(panel, user, resource, key, props).await?;
+    props = crate::discussions::context::record_props(panel, user, &**resource, &owner, props).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
@@ -1019,24 +1015,26 @@ fn record_sub_navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
+    owner: &ReadRecord,
     key: &str,
     page: Operation,
 ) -> impl Future<Output = laravel::Result<Arc<Vec<schema::SubNavigationItem>>>> + Send + 'static {
     memo::once(
         (resource.identity().slug().to_owned(), key.to_owned()),
-        (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned()),
-        move |(panel, user, resource, key)| async move {
-            let owner = resource
-                .authorization()
-                .owner(&user, ResourcePage::of_record(page, &key))
-                .await?;
+        (
+            panel.clone(),
+            user.clone(),
+            Arc::clone(resource),
+            owner.clone(),
+            key.to_owned(),
+        ),
+        move |(panel, user, resource, owner, key)| async move {
             let active = match page {
                 Operation::View => ActivePage::View,
                 _ => ActivePage::Edit,
             };
-            sub_navigation(&panel, &user, &*resource, &owner, &key, active)
-                .await
-                .map(Arc::new)
+            let items = sub_navigation(&panel, &user, &*resource, owner.record(), &key, active);
+            owner.reading(Some(&user), items).await.map(Arc::new)
         },
     )
 }

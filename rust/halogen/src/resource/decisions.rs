@@ -1,9 +1,10 @@
 use std::any::TypeId;
 use std::cell::RefCell;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use laravel::auth::Access;
 
-use super::RecordAbility;
+use super::{ErasedRecord, RecordAbility};
 
 tokio::task_local! {
     static READING: Reading;
@@ -16,6 +17,7 @@ struct Reading {
     decisions: RefCell<Vec<Decision>>,
 }
 
+#[derive(Debug, Clone)]
 struct Decision {
     resource: TypeId,
     ability: RecordAbility,
@@ -26,12 +28,86 @@ struct Decision {
 /// that record: what the user may do to it, its actions' states and the bulk actions that take it read the
 /// same answers (see [`decided`]). The answers end with `read`, so a write that follows asks again.
 pub async fn reading<U, M, T>(user: Option<&U>, record: &M, read: impl Future<Output = T>) -> T {
-    let reading = Reading {
-        user: user.map(address),
-        record: address(record),
-        decisions: RefCell::default(),
-    };
-    READING.scope(reading, read).await
+    Decisions::default().reading(user, record, read).await
+}
+
+/// As [`reading`], of a record whose type the caller doesn't know.
+pub(crate) async fn reading_erased<U, T>(user: &U, record: &ErasedRecord<'_>, read: impl Future<Output = T>) -> T {
+    Decisions::default()
+        .reading_at(Some(address(user)), record.address(), read)
+        .await
+}
+
+/// What the policies said of a record to a user as it was read, which another reading of the same record for the
+/// same user starts from.
+#[derive(Debug, Clone, Default)]
+pub struct Decisions(Vec<Decision>);
+
+impl Decisions {
+    /// Runs `read` as [`reading`] does, with these answers, and keeps those that it adds.
+    pub async fn reading<U, M, T>(&mut self, user: Option<&U>, record: &M, read: impl Future<Output = T>) -> T {
+        self.reading_at(user.map(address), address(record), read).await
+    }
+
+    async fn reading_at<T>(&mut self, user: Option<usize>, record: usize, read: impl Future<Output = T>) -> T {
+        let reading = Reading {
+            user,
+            record,
+            decisions: RefCell::new(std::mem::take(&mut self.0)),
+        };
+        let read = async {
+            let read = read.await;
+            self.0 = READING.with(|reading| reading.decisions.take());
+            read
+        };
+        READING.scope(reading, read).await
+    }
+}
+
+/// The record that a page read for a user, with what the policies said of it meanwhile. The page's relation
+/// managers, sub-navigation and heading take both from here, in place of finding the record and asking again.
+#[derive(Debug, Clone)]
+pub struct ReadRecord(Arc<Read>);
+
+#[derive(Debug)]
+struct Read {
+    record: ErasedRecord<'static>,
+    decisions: Mutex<Decisions>,
+}
+
+impl ReadRecord {
+    /// `record`, of which no policy said anything yet.
+    pub fn new(record: ErasedRecord<'static>) -> Self {
+        Self::with_decisions(record, Decisions::default())
+    }
+
+    /// `record`, of which the policies said `decisions` to the user whom it was read for.
+    pub fn with_decisions(record: ErasedRecord<'static>, decisions: Decisions) -> Self {
+        Self(Arc::new(Read {
+            record,
+            decisions: Mutex::new(decisions),
+        }))
+    }
+
+    /// The record.
+    pub fn record(&self) -> &ErasedRecord<'static> {
+        &self.0.record
+    }
+
+    /// Runs `read` as [`reading`] does, for the user whom the record was read for, with what the policies said
+    /// of it already.
+    pub async fn reading<U, T>(&self, user: Option<&U>, read: impl Future<Output = T>) -> T {
+        let mut decisions = self.decisions().clone();
+        let read = decisions
+            .reading_at(user.map(address), self.0.record.address(), read)
+            .await;
+        *self.decisions() = decisions;
+        read
+    }
+
+    fn decisions(&self) -> MutexGuard<'_, Decisions> {
+        self.0.decisions.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// What the policy of the resource `R` says of `ability` on `record` for `user`, or a guest when `user` is
@@ -159,5 +235,30 @@ mod tests {
             assert!(decided.unwrap().allowed());
         })
         .await;
+    }
+
+    #[tokio::test]
+    async fn a_page_s_other_props_read_what_the_policy_said_as_the_page_read_the_record() {
+        let desk = Desk {
+            asked: AtomicUsize::new(0),
+        };
+        let ann = "Ann";
+        let post = Post { is_locked: false };
+        let mut decisions = Decisions::default();
+        let view = desk.decide::<Posts>(Some(&ann), &post, RecordAbility::View);
+        assert!(decisions.reading(Some(&ann), &post, view).await);
+        assert_eq!(desk.asked(), 1);
+
+        let read = ReadRecord::with_decisions(ErasedRecord::owned("posts", post), decisions);
+        let post = read.record().downcast_ref::<Post>().unwrap();
+        // The props run later, each with a copy of the user.
+        for ann in [ann, ann] {
+            read.reading(Some(&ann), async {
+                assert!(desk.decide::<Posts>(Some(&ann), post, RecordAbility::View).await);
+                assert!(desk.decide::<Posts>(Some(&ann), post, RecordAbility::Update).await);
+            })
+            .await;
+        }
+        assert_eq!(desk.asked(), 1, "the update alone, once");
     }
 }

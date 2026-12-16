@@ -359,18 +359,28 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                 let ::core::option::Option::Some(model) = model else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
+                let record = ::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model);
+                ::halogen::ResourceDiscussions::<#user>::discussion_of(self, user, &record).await
+            })
+        }
+
+        fn discussion_of<'a>(
+            &'a self,
+            user: &'a #user,
+            record: &'a ::halogen::ErasedRecord<'a>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::discussions::RecordDiscussion>> {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                let model = record.downcast_ref::<ResourceModel>()?;
                 let ::core::option::Option::Some((can_view, can_post, can_moderate)) =
-                    discussion_access(scope, user, &model).await?
+                    discussion_access(scope, user, model).await?
                 else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::discussions::RecordDiscussion {
-                    key: ::halogen::activity_log::key_text(&key_value(&model)?),
-                    route_key: route_key_of(&model)?,
-                    title: ::halogen::ResourceIdentity::<#user>::record_title(
-                        self,
-                        &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model),
-                    )?,
+                    key: ::halogen::activity_log::key_text(&key_value(model)?),
+                    route_key: route_key_of(model)?,
+                    title: ::halogen::ResourceIdentity::<#user>::record_title(self, record)?,
                     can_view,
                     can_post,
                     can_moderate,

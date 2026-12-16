@@ -564,6 +564,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key,
                 record,
                 entry_urls,

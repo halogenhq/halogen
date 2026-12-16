@@ -85,7 +85,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
 - A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
 - A list encodes only the columns that it shows, and reads a record's version from its column, where it encoded each record whole.
-- A list asks the policy once about each record and ability. The record's abilities and the states of its actions each asked.
+- A page asks the policy once about each record and ability, and a record's page reads its record once. The record's abilities, the states of its actions, its sub-navigation, its relation managers and its discussion each asked.
+- **Breaking:** `FormRecord::model` in Rust is the record that the page read. `ManagesRelation::bind` borrows the owner's record, `ResourceActivityLog::activity_subject` takes the record in place of its key, and `ResourceDiscussions` has `discussion_of`.
 - Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
 - The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
 - A record of a Rust store that isn't a JSON object fails the list, where its row was empty.

@@ -670,18 +670,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     pub(crate) async fn read(&self, key: &str) -> laravel::Result<ExposedRecord> {
-        let owner = self
-            .resource
-            .authorization()
-            .owner(self.user, ResourcePage::View(key))
-            .await?;
-        let version = self.resource.reads().record_version(&owner)?;
         let entries = self.panel.entry_resources(self.resource);
         let record = self
             .resource
             .reads()
             .view_record(Some(self.user), key, &entries)
             .await?;
+        let owner = record.model.record();
+        let version = self.resource.reads().record_version(owner)?;
         let declared = self.resource.schema().declared();
         let labels = match (self.interface.labels_values(), &record.infolist) {
             (false, _) => Map::new(),
@@ -698,7 +694,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let projected = match self.exposure().represent(&owner).transpose()? {
+        let projected = match self.exposure().represent(owner).transpose()? {
             Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
             None => record.record,
         };
@@ -712,13 +708,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.resource.identity().record_title(&owner).ok();
+        let title = self.resource.identity().record_title(owner).ok();
         let key = attributes
             .get(&declared.record_route_key_name)
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
         let attributes = shaped(attributes, self.exposure().excluded_fields(), &labels);
-        let related = self.related(&owner).await?;
+        let related = self.related(owner).await?;
         Ok(ExposedRecord {
             key,
             title,
