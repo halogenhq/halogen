@@ -919,6 +919,10 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().can_choose(user, options, keys)
     }
 
+    fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        self.inner.reads().record_links(user, keys)
+    }
+
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
         self.inner.reads().tree_node(parent, key)
     }

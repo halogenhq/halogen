@@ -1,5 +1,5 @@
 use std::any::type_name;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, Builder, Expr};
 use laravel::model::Model;
@@ -11,8 +11,9 @@ use super::query::ModelQuery;
 use crate::form::input::to_wire;
 use crate::macro_support::boxed;
 use crate::resource::attributes::attribute_of;
-use crate::resource::{BoxFuture, ErasedRecord, parse_key};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, parse_key};
 use crate::table::option_text;
+use crate::{PanelUser, ResourcePage};
 
 // The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that doesn't
 // parse, or that no record of the viewer's scope has, is a `404`.
@@ -49,6 +50,48 @@ pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) 
         };
         let record = engine.scoped().filter(model.key_column().eq(key)).first(engine.slug());
         record.await?.map(|record| model.route_key_of(&record)).transpose()
+    })
+}
+
+/// For each of `keys`, JSON values of the model's key, the URL of the page of its record that the viewer
+/// may open: its View page when `declares_view` and the policy's `view` allows the record, or else its edit
+/// page when `update` does. None for a record outside the viewer's scope, which one `in (..)` query reads.
+pub fn record_links<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    declares_view: bool,
+    simple: bool,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<Option<String>>> {
+    Box::pin(async move {
+        let (model, slug) = (engine.model(), engine.slug());
+        let mut wanted = HashSet::new();
+        let wanted: Vec<Expr> = keys
+            .iter()
+            .filter(|key| model.key_text(key).is_some_and(|key| wanted.insert(key)))
+            .filter_map(|key| model.decode_key(key))
+            .collect();
+        let mut links = HashMap::new();
+        if !wanted.is_empty() {
+            let records = engine.scoped().filter(model.key_column().is_in(wanted)).get().await?;
+            for record in records.iter(slug) {
+                let opens_view = declares_view && engine.allows(&record, RecordAbility::View).await?.allowed();
+                let route_key = model.route_key_of(&record)?;
+                let page = if opens_view {
+                    ResourcePage::View(route_key.as_str())
+                } else if engine.allows(&record, RecordAbility::Update).await?.allowed() {
+                    ResourcePage::Edit(route_key.as_str())
+                } else {
+                    continue;
+                };
+                if let Some(key) = model.key_text(&model.key_of(&record)?) {
+                    links.insert(key, crate::resource_url::current_url::<U, str>(page, slug, simple)?);
+                }
+            }
+        }
+        Ok(keys
+            .iter()
+            .map(|key| links.get(&model.key_text(key)?).cloned())
+            .collect())
     })
 }
 

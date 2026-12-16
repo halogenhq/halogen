@@ -1,0 +1,134 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A relationship column's cell links to its related record's page when the persona may open it: the posts' authors link an editor to their staff pages, from the posts list and from a colleague's Reviews, and a moderator, whom the staff's policy refuses both the View and the edit page, gets the same names with no link.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "query": { "sort": "id" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 1,
+                                    "user__name": "An Pham",
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3" }, "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 2,
+                                    "user__name": "Bao Le",
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/4" }, "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 3,
+                                    "user__name": "Minh Nguyen",
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/2" }, "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 4,
+                                    "user__name": "Linh Tran",
+                                    "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/1" }, "$etc": true },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/edit",
+                "query": { "relation": "reviewed_posts" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:reviewed_posts": {
+                        "records": {
+                            "data": {
+                                "$contains": [
+                                    {
+                                        "id": 1,
+                                        "user__name": "An Pham",
+                                        "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/3" }, "$etc": true },
+                                        "$etc": true
+                                    },
+                                    {
+                                        "id": 4,
+                                        "user__name": "Linh Tran",
+                                        "$cells": { "user__name": { "url": "http://localhost/admin/forge/staff/1" }, "$etc": true },
+                                        "$etc": true
+                                    }
+                                ]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts",
+                "persona": "moderator",
+                "query": { "sort": "id" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "id": 1,
+                                    "user__name": "An Pham",
+                                    "$cells": { "user__name": "$absent", "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 2,
+                                    "user__name": "Bao Le",
+                                    "$cells": { "user__name": "$absent", "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 3,
+                                    "user__name": "Minh Nguyen",
+                                    "$cells": { "user__name": "$absent", "$etc": true },
+                                    "$etc": true
+                                },
+                                {
+                                    "id": 4,
+                                    "user__name": "Linh Tran",
+                                    "$cells": { "user__name": "$absent", "$etc": true },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

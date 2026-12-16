@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"encoding/json/v2"
 	"maps"
 	"net/http"
 	"net/url"
@@ -118,17 +117,7 @@ func (pg *resourcePages) labelCells(r *web.Request, records schema.Records) erro
 			if !ok {
 				continue
 			}
-			states := map[string]schema.CellState{}
-			if raw := row[schema.CellStates]; len(raw) > 0 {
-				if err := json.Unmarshal(raw, &states); err != nil {
-					return err
-				}
-			}
-			state := states[name]
-			state.Label = &label
-			states[name] = state
-			row[schema.CellStates], err = json.Marshal(states)
-			if err != nil {
+			if err := withCell(row, name, func(cell *schema.CellState) { cell.Label = &label }); err != nil {
 				return err
 			}
 		}

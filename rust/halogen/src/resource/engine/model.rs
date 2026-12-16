@@ -479,6 +479,18 @@ impl ModelFacts {
         Some((shown, self.relation(shown.relation)?, shown.column.as_ref()?))
     }
 
+    // The key of the record that the relation column `name` relates to `record`, or `null`: the foreign key that a
+    // `#[belongs_to]` relation's record holds, whether the relation loaded or not, or else the loaded record's.
+    pub(crate) fn related_key(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
+        let Some(shown) = self.table_column(name) else {
+            return Ok(Value::Null);
+        };
+        match self.foreign_key(shown.relation) {
+            Some(foreign_key) => self.attribute(record, foreign_key.name),
+            None => shown.related_key(record),
+        }
+    }
+
     pub(crate) fn table_column(&self, name: &str) -> Option<&RelationColumn> {
         self.relation_columns
             .iter()

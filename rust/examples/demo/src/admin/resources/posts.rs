@@ -603,6 +603,7 @@ impl halogen::ResourceHooks for PostResource {
                     .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
+                    .url_to_related()
                     .sortable()
                     .searchable()
                     .card_meta(),

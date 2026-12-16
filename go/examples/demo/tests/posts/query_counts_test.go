@@ -144,6 +144,23 @@ func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
 	}
 }
 
+func TestTheAuthorsAreLinkedWithTheSameQueriesHoweverManyPostsThePageHolds(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	editor := tests.As(t, client, models.RoleEditor)
+	editor.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	authors := func(page string) []string {
+		editor.Get("/admin/forge/posts?sort=id&per_page="+page).AssertOK().
+			AssertProp("records.data.0.$cells.user__name.url", "http://localhost/admin/forge/staff/3")
+		return slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") })
+	}
+	if few, many := authors("10"), authors("50"); len(few) != len(many) {
+		t.Errorf("a page of 10 posts reads the staff %d times, and one of 50 %d times: %q", len(few), len(many), many)
+	}
+}
+
 // The authors join the posts once, whatever the title holds, and the page's posts are then read by their keys.
 func TestASortByTheAuthorJoinsTheAuthors(t *testing.T) {
 	log, listen := listening()

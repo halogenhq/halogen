@@ -1,0 +1,164 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The page of record that the user on ctx may open: its View page, or else its edit page, or "" for none.
+func (r *resource) openURL(ctx context.Context, record any) (string, error) {
+	verb := "edit"
+	if r.policy.view != nil && !r.simple {
+		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
+		if err != nil {
+			return "", err
+		}
+		if allowed {
+			verb = "show"
+		}
+	}
+	if verb == "edit" {
+		if r.withoutEdit {
+			return "", nil
+		}
+		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
+			return "", err
+		}
+	}
+	key, err := r.routeKeyOf(record)
+	if err != nil {
+		return "", err
+	}
+
+	return pageURL(ctx, r, verb, key)
+}
+
+// The URLs of the pages of records that the user on ctx may open, by key, for those that the resource's query reaches.
+func (r *resource) openURLs(ctx context.Context, records []any) (map[string]string, error) {
+	keys := map[string]any{}
+	for _, record := range records {
+		key, err := r.recordKeyOf(record)
+		if err != nil {
+			return nil, err
+		}
+		keys[fmt.Sprint(key)] = key
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	reached, err := r.includingTrash(ctx).WhereIn(r.keyColumn, slices.Collect(maps.Values(keys))).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	locations := map[string]string{}
+	for _, record := range reached {
+		key, err := r.recordKeyOf(record)
+		if err != nil {
+			return nil, err
+		}
+		location, err := r.openURL(ctx, record)
+		if err != nil {
+			return nil, err
+		}
+		if location != "" {
+			locations[fmt.Sprint(key)] = location
+		}
+	}
+
+	return locations, nil
+}
+
+// A nested resource's pages need a parent record that the cell doesn't name.
+func (p *panel) linkedResourceOf(model reflect.Type) (*resource, bool) {
+	for _, resource := range p.resources {
+		if resource.modelType() == model && !resource.isNested() && !resource.isStored() {
+			return resource, true
+		}
+	}
+
+	return nil, false
+}
+
+func (pg *resourcePages) linkCells(r *web.Request, listing recordList) error {
+	if len(pg.resource.list.RelatedLinks) == 0 || pg.panel.accounts.IsGuestRead(r) {
+		return nil
+	}
+	table, err := pg.resource.tableFor(r)
+	if err != nil {
+		return err
+	}
+	rows := recordRows(listing.Records)
+	if len(rows) != len(listing.Rows) {
+		return nil
+	}
+	for _, link := range table.list.RelatedLinks {
+		related, ok := pg.panel.linkedResourceOf(link.Model)
+		if !ok {
+			continue
+		}
+		shown := map[int]any{}
+		for i, record := range listing.Rows {
+			if one := link.Related(record); one != nil && queryText(rows[i][link.Name]) != "" {
+				shown[i] = one
+			}
+		}
+		locations, err := related.openURLs(r, slices.Collect(maps.Values(shown)))
+		if err != nil {
+			return err
+		}
+		for i, one := range shown {
+			key, err := related.recordKeyOf(one)
+			if err != nil {
+				return err
+			}
+			location, ok := locations[fmt.Sprint(key)]
+			if !ok {
+				continue
+			}
+			if err := withCell(rows[i], link.Name, func(cell *schema.CellState) { cell.URL = &location }); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func withCell(row schema.ResourceRecord, column string, change func(cell *schema.CellState)) error {
+	cells := map[string]schema.CellState{}
+	if raw := row[schema.CellStates]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &cells); err != nil {
+			return err
+		}
+	}
+	cell := cells[column]
+	change(&cell)
+	cells[column] = cell
+	encoded, err := json.Marshal(cells)
+	if err != nil {
+		return err
+	}
+	row[schema.CellStates] = encoded
+
+	return nil
+}
+
+func (p *panel) linkProblems(owner string, links []bind.RelatedLink) []error {
+	var problems []error
+	for _, link := range links {
+		if _, ok := p.linkedResourceOf(link.Model); !ok {
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s column can't link to its related record: the panel has no resource of %s, or only one nested under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop URLToRelated", owner, link.Name, link.Model))
+		}
+	}
+
+	return problems
+}

@@ -303,7 +303,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author"),
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review.

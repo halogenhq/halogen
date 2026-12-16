@@ -70,6 +70,20 @@ OrderResource's `number` column runs `mark-as-shipped` on a click, which isn't a
 
 Register the clicked action in `record_actions`, or remove the column's action.
 
+### A cell that can't link to its related record
+
+```text
+OrderResource can't link `items__quantity` to its related record: `items` relates several records. Link a column of a relation to one record, or drop `url_to_related()`
+```
+
+A cell opens one page, so [`url_to_related`](../tables/column-basics.md#url_to_related) takes a relation to one record, such as `Order::customer`. That record's page comes from the model's resource, which the panel needs outside any parent:
+
+```text
+the `orders` resource can't link `customer__name` to its related record: the panel has no resource for its model, or only one nested under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop `url_to_related()`
+```
+
+Register `CustomerResource` in the panel, or link the cell with [`url_with`](../tables/column-basics.md#url_with).
+
 ### An empty-state action absent from the header
 
 ```text
