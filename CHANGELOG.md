@@ -73,7 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
 - `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
-- `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
+- `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs. Go's `StoreResource` takes `MCP` and `API`.
 
 ### Changed
 
@@ -322,6 +322,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `tasks/get` reports each record's outcome once a queued action's run ends, where it gave the jobs' counts alone.
 - Rust: a list of a resource with `ApiAccess::representation` reads its page's records in one query, where it read one record a row.
 - Rust: a resource with `without_fields` gives the MCP server and the HTTP API no value that its own closures compute, which could read a kept-out column: computed columns and entries leave their results, a title comes from the `record_title_attribute` or the route key in place of `record_title`, in a list, a read, a confirmation and the global search, whose details go too, and a run's outcomes, queued or not, carry none.
+- A resource that keeps a foreign key from the MCP server or the HTTP API keeps its relationship from them too: the related record, its columns, entries and aggregates, and the searches, filters, sorts and groups over them. With `user_id` kept out, a client still read and searched `user__name`.
+- Rust: a resource with `without_fields` gives its clients the infolist's entries of the relationships that stay, which any kept-out field took out.
+- Go: a resource with `WithoutFields` gives the HTTP API no value that its own functions compute, which could read a kept-out column: computed columns and entries leave its answers, and a run's outcomes, queued or not, carry no title.
+- Go: an unlink through the HTTP API tells no title of a related record, which its own resource may keep from the API.
 - Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
 
 ## [0.4.0] - 2026-12-16
