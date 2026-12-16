@@ -1,4 +1,5 @@
 use halogen::Icon;
+use halogen::api::ApiAccess;
 use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 
@@ -49,5 +50,11 @@ impl halogen::StoreHooks for MediaResource {
             ))
             .default_sort(MediaFile::modified_at, SortDirection::Desc)
             .paginated([25, 50])
+    }
+
+    /// The newsletter's layout script, on an editor's personal access token, asks for each image that it
+    /// places by name, since an editor may have renamed or deleted it.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
     }
 }

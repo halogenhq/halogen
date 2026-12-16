@@ -16,6 +16,12 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 	switch want := want.(type) {
 	case map[string]any:
+		if _, ok := want["$capture"]; ok {
+			if _, isText := actual.(string); !isText {
+				break
+			}
+			return
+		}
 		if items, ok := want["$contains"].([]any); ok {
 			list, isList := actual.([]any)
 			if !isList {
@@ -68,6 +74,28 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 	if !reflect.DeepEqual(want, actual) {
 		*problems = append(*problems, fmt.Sprintf("%s is %s, not %s", at, encode(actual), encode(want)))
+	}
+}
+
+// capture keeps the texts that want names with $capture.
+func capture(want, actual any, captured map[string]string) {
+	switch want := want.(type) {
+	case map[string]any:
+		if name, ok := want["$capture"].(string); ok {
+			if text, isText := actual.(string); isText {
+				captured[name] = text
+			}
+			return
+		}
+		object, _ := actual.(map[string]any)
+		for key, value := range want {
+			capture(value, object[key], captured)
+		}
+	case []any:
+		list, _ := actual.([]any)
+		for i := range min(len(want), len(list)) {
+			capture(want[i], list[i], captured)
+		}
 	}
 }
 
