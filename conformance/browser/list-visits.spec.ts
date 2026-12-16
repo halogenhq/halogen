@@ -27,13 +27,13 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await signIn(page, 'admin');
     await openDashboard(page);
 
-    // The navigation carries its icons' drawings: the Newsroom's shows instead of its items' own.
-    const newsroom = navigation(page).getByRole('button', { name: 'Newsroom', exact: true });
-    await expect(newsroom.getByRole('img', { includeHidden: true }).first()).toHaveClass(/lucide-newspaper/);
+    // The navigation carries its icons' drawings.
+    const posts = navigation(page).getByRole('link', { name: 'Posts', exact: true });
+    await expect(posts.getByRole('img', { includeHidden: true })).toHaveClass(/lucide-newspaper/);
     await page.waitForLoadState('networkidle');
     expect(
         scripts.filter((path) => /\/(newspaper|dynamic)-[\w-]{8}\.js$/.test(path)),
-        "neither the Newsroom icon's chunk nor the map of every icon loads",
+        'neither a chunk of its icon nor the map of every icon loads',
     ).toEqual([]);
 
     // A search keystroke reloads only the records, their groups, abilities, URLs, actions, versions and icons, the
