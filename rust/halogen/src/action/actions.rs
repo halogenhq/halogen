@@ -9,7 +9,6 @@ use super::badges::ActionBadges;
 use super::group::{ActionGroup, ActionGroupSpec};
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
-use super::relationships::Relationships;
 use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
@@ -307,7 +306,7 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
 
     /// What the modal of the action named `name` shows of `record` to `user`, which the modal reads
     /// as it opens: the input its fields start from, with the labels of
-    /// the records that its relationship selects choose, its heading and description, and its
+    /// the choices that its selects make there, its heading and description, and its
     /// content's entries. `attributes` is the record as its model serializes it.
     ///
     /// A footer action, named after its parent as `publish.schedule-post`, starts from what its
@@ -323,19 +322,31 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         attributes: &Value,
         name: &str,
         input: Option<Map<String, Value>>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<schema::ActionModal> {
         let action = self.offered(user, record, name).await?;
         let fill = match name.rsplit_once('.') {
             Some((parent, footer)) => {
                 let input = input.unwrap_or_default();
                 let parent = self.find(parent)?;
-                Some(parent.footer_fill(footer, user, record, input, relationships).await?)
+                Some(parent.footer_fill(footer, user, record, input).await?)
             }
             None => None,
         };
         let attributes = attributes.as_object().cloned().unwrap_or_default();
-        action.modal(user, record, &attributes, fill, relationships).await
+        action.modal(user, record, &attributes, fill).await
+    }
+
+    /// The forms of the actions' modals, their footer actions' included, by the action's name.
+    pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let mut forms = Vec::new();
+        for action in self.actions() {
+            action.modal_forms(&mut forms);
+        }
+        forms.extend(
+            self.record_less()
+                .filter_map(|action| Some((action.name(), action.form()?))),
+        );
+        forms
     }
 
     /// The form of the modal of the action named `name`, which a request about the modal's fields

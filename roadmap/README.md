@@ -213,7 +213,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [R5](phases/r5-clean-tree-sweep.md) | Clean-tree sweep: dead, redundant, incorrect or superseded code, deps and docs (D36) | M2 | R1 | done |
 | [S5](phases/s5-typed-relations-spike.md) | Typed relations spike: decides the relationship form (D21) | M2 | R2 | done |
 | [P6](phases/p6-more-fields.md) | Remaining fields and layout | M3, M6 | P5, R4 | done |
-| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | in progress |
+| [P7](phases/p7-reactivity.md) | Field conditions, dependent options | M3, M6 | P5, R4 (T7.3) | done |
 | [P8](phases/p8-actions.md) | Typed actions, modals, bulk actions, built-in actions | M3, M6 | P7, R2, P22 | review |
 | [P9](phases/p9-relation-managers.md) | Relation managers, attach/detach | M3, M6 | P8, P22 | in progress |
 | [P10](phases/p10-test-helpers.md) | Test helpers | M3, M6 | P5, R3 | review |

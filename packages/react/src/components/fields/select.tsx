@@ -25,10 +25,10 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-// `optionsUrl` is the resource's URL, under which a relationship or dependent select loads its options. `optionLabel`
-// names the records that the value starts with, which the edit page preloads. `parentValue` is the value that a
-// dependent select's options depend on, or the list of those that its `optionsFrom` names. `recordKey` goes with the
-// searches of a relationship select that ignores the record being edited.
+// `optionsUrl` is the URL of the form's owner, such as a resource or an action, under which a relationship or dependent
+// select loads its options. `optionLabel` names the records that the value starts with, which the edit page preloads.
+// `parentValue` is the value that a dependent select's options depend on, or the list of those that its `optionsFrom`
+// names. `recordKey` goes with the searches of a relationship select that ignores the record being edited.
 type Props = FieldProps<Select> & {
     // The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
     // path such as `sections.story.post_id`, which every item shares.

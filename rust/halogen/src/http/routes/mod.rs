@@ -19,7 +19,7 @@ use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, locales, manifest, modal_form_states, multi_factor_challenge, multi_factor_provider_actions,
+    imports, locales, manifest, modal_forms, multi_factor_challenge, multi_factor_provider_actions,
     multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations,
     passwords, protected_resource, recovery_codes, relation_managers, relation_pages, reorderings,
     resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
@@ -128,9 +128,15 @@ fn page_modal_routes<P: PanelPage, I: PanelId>(route: &mut Router, path: &str) {
     route
         .post(
             &format!("{path}/actions/{{action}}/form-state"),
-            modal_form_states::page_actions::store::<P, I>,
+            modal_forms::page_actions::store::<P, I>,
         )
         .middleware(precognition::throttle())
+        .without_middleware::<WriteSession>();
+    route
+        .get(
+            &format!("{path}/actions/{{action}}/fields/{{field}}/options"),
+            modal_forms::page_actions::index::<P, I>,
+        )
         .without_middleware::<WriteSession>();
 }
 
@@ -581,9 +587,15 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 route
                                     .post(
                                         "/tenant-menu/actions/{action}/form-state",
-                                        modal_form_states::tenant_menu_actions::store::<U, I>,
+                                        modal_forms::tenant_menu_actions::store::<U, I>,
                                     )
                                     .middleware(precognition::throttle())
+                                    .without_middleware::<WriteSession>();
+                                route
+                                    .get(
+                                        "/tenant-menu/actions/{action}/fields/{field}/options",
+                                        modal_forms::tenant_menu_actions::index::<U, I>,
+                                    )
                                     .without_middleware::<WriteSession>();
                                 if let Some(billing) = &tenancy.billing {
                                     route.get(billing, crate::tenancy::show_billing::<U, I>);
@@ -616,9 +628,15 @@ fn account_routes<U: PanelUser, I: PanelId>(
     route
         .post(
             "/user-menu/actions/{action}/form-state",
-            modal_form_states::user_menu_actions::store::<U, I>,
+            modal_forms::user_menu_actions::store::<U, I>,
         )
         .middleware(precognition::throttle())
+        .without_middleware::<WriteSession>();
+    route
+        .get(
+            "/user-menu/actions/{action}/fields/{field}/options",
+            modal_forms::user_menu_actions::index::<U, I>,
+        )
         .without_middleware::<WriteSession>();
     if has_profile {
         route.put("/password", passwords::update::<U, I>);
@@ -841,9 +859,15 @@ impl MultiFactorRoutes {
                 route
                     .post(
                         &format!("{base}/{{provider}}/actions/{{action}}/form-state"),
-                        modal_form_states::multi_factor_provider_actions::store::<U, I>,
+                        modal_forms::multi_factor_provider_actions::store::<U, I>,
                     )
                     .middleware(precognition::throttle())
+                    .without_middleware::<WriteSession>();
+                route
+                    .get(
+                        &format!("{base}/{{provider}}/actions/{{action}}/fields/{{field}}/options"),
+                        modal_forms::multi_factor_provider_actions::index::<U, I>,
+                    )
                     .without_middleware::<WriteSession>();
             });
         }
@@ -944,15 +968,23 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         route
             .post(
                 "/{resource}/actions/{action}/form-state",
-                modal_form_states::resource_actions::store::<U, I>,
+                modal_forms::resource_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/actions/{action}/fields/{field}/options",
+            modal_forms::resource_actions::index::<U, I>,
+        );
         route
             .post(
                 "/{resource}/bulk-actions/{action}/form-state",
-                modal_form_states::bulk_actions::store::<U, I>,
+                modal_forms::bulk_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/bulk-actions/{action}/fields/{field}/options",
+            modal_forms::bulk_actions::index::<U, I>,
+        );
         route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
         route.get(
             "/{resource}/fields/{field}/option-form/{key}",
@@ -1051,9 +1083,13 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route
             .post(
                 "/{resource}/{key}/actions/{action}/form-state",
-                modal_form_states::record_actions::store::<U, I>,
+                modal_forms::record_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/actions/{action}/fields/{field}/options",
+            modal_forms::record_actions::index::<U, I>,
+        );
         route.get(
             "/{resource}/{key}/fields/{field}/collaboration",
             collaboration::sync::show::<U, I>,
@@ -1079,15 +1115,23 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route
             .post(
                 "/{resource}/{key}/relations/{relation}/{related}/actions/{action}/form-state",
-                modal_form_states::relation_manager_actions::store::<U, I>,
+                modal_forms::relation_manager_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/relations/{relation}/{related}/actions/{action}/fields/{field}/options",
+            modal_forms::relation_manager_actions::index::<U, I>,
+        );
         route
             .post(
                 "/{resource}/{key}/relations/{relation}/bulk-actions/{action}/form-state",
-                modal_form_states::relation_manager_bulk_actions::store::<U, I>,
+                modal_forms::relation_manager_bulk_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
+        route.get(
+            "/{resource}/{key}/relations/{relation}/bulk-actions/{action}/fields/{field}/options",
+            modal_forms::relation_manager_bulk_actions::index::<U, I>,
+        );
         route.get(
             "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
             relation_managers::links::index::<U, I>,

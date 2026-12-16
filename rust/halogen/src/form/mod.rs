@@ -79,7 +79,6 @@ pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
 pub use layouts::wizard::{Step, Wizard};
 pub(crate) use layouts::{LayoutChild, Shown, hide_within};
-pub(crate) use rules::attribute;
 pub use rules::resource::{Rule, Rules};
 pub use rules::{RuleKind, SchemaError};
 pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_schema};

@@ -7,10 +7,9 @@ use serde::{Deserialize, Serialize};
 use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, User};
 
-/// Hands a post over to another writer, chosen among the staff that the post form's author select
-/// offers, at most five times a minute for each post. Its modal opens on the post's current author.
-/// The new author finds it in their notifications, and handing a post to the writer who already has
-/// it is refused.
+/// Hands a post over to another writer, chosen among the staff, at most five times a minute for each
+/// post. Its modal opens on the post's current author. The new author finds it in their
+/// notifications, and handing a post to the writer who already has it is refused.
 #[derive(Action)]
 pub struct ChangeAuthor;
 

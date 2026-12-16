@@ -4,10 +4,10 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use super::field_options::{FieldOptions, parent, query_value};
 use super::relation_managers::manager_page;
 use super::resources::{self, list_answer, schema_prop};
 use crate::form::Operation;
+use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::http::partial;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
@@ -109,11 +109,8 @@ pub(crate) async fn options<U: PanelUser, I: PanelId>(
         return super::field_options::options(&panel, &user, &nested, &field, &request).await;
     };
     let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
-    let search = query_value(&request, "search");
-    let options = record_page
-        .options(&panel, &user, &owner, &field, search.as_deref(), parent(&request))
-        .await?;
-    Ok(Json(FieldOptions::List(options)))
+    let query = OptionsQuery::of(&request);
+    Ok(Json(record_page.options(&panel, &user, &owner, &field, query).await?))
 }
 
 pub(crate) fn find_record_page<'r, U>(

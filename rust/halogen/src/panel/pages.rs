@@ -6,10 +6,13 @@ use serde_json::{Map, Value};
 
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
+use crate::action::AnyPanelAction;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::form::FormSpec;
+use crate::form::options::related_models;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
@@ -79,10 +82,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
     /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
     /// action. Assistive technology names a control by its label, so a control without one can't be
-    /// told apart. And when a relationship select of an action's modal has none of the same column
-    /// and title in the form, whose records it chooses among; when its slug is another resource's or
-    /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
-    /// would shadow it; and when building it found a problem, such as a form field it can't save.
+    /// told apart. And when a relationship select of an action's modal relates to a model that the
+    /// panel has no resource of; when its slug is another resource's or a page's, or one of the
+    /// panel's own paths, such as `login` or `verify-email`, whose routes would shadow it; and when
+    /// building it found a problem, such as a form field it can't save.
     ///
     /// A resource that joins a [`Cluster`](crate::Cluster) brings the cluster along: its item in the
     /// navigation, its page at its path, which leads to its first member that the user may open, and
@@ -467,6 +470,27 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 .to_owned(),
         );
     }
+    let own = panel.actions.iter().map(|action| &**action);
+    problems.extend(unrelated_panel_modals(panel, "the panel", own));
+    problems.extend(unrelated_panel_modals(
+        panel,
+        "the user menu",
+        panel.user_menu_actions(),
+    ));
+    problems.extend(unrelated_panel_modals(
+        panel,
+        "the tenant menu",
+        panel.tenant_menu_actions(),
+    ));
+    for hosted in panel
+        .auth
+        .multi_factor_authentication
+        .iter()
+        .flat_map(|factors| &factors.hosted)
+    {
+        let owner = format!("the multi-factor provider `{}`", hosted.provider.id());
+        problems.extend(unrelated_panel_modals(panel, &owner, hosted.actions.iter()));
+    }
     for page in &panel.pages {
         for (field, model) in page.related_models() {
             if panel.resource_of(model).is_none() {
@@ -477,6 +501,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
         }
+        problems.extend(unrelated_modals(
+            panel,
+            &format!("the `{}` page", page.slug()),
+            &page.modal_forms(),
+        ));
         if page
             .table_model()
             .is_some_and(|model| panel.resource_of(model).is_none())
@@ -524,6 +553,8 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
         }
+        let owner = format!("the `{}` resource", resource.identity().slug());
+        problems.extend(unrelated_modals(panel, &owner, &resource.actions().modal_forms()));
         for field in resource.schema().form_fields() {
             let Some(options) = field.relationship() else {
                 continue;
@@ -556,15 +587,41 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                     manager.relationship(),
                 ));
             }
+            let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
+            problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
             for (column, model) in manager.related_links() {
                 if panel.unnested_resource_of(model).is_none() {
-                    let owner = format!(
-                        "the `{}` resource's relation manager of `{}`",
-                        resource.identity().slug(),
-                        manager.relationship(),
-                    );
                     problems.push(unlinked(&owner, column));
                 }
+            }
+        }
+    }
+    problems
+}
+
+fn unrelated_panel_modals<'a, U: PanelUser>(
+    panel: &AnyPanel<U>,
+    owner: &str,
+    actions: impl Iterator<Item = &'a AnyPanelAction<U>>,
+) -> Vec<String> {
+    let forms: Vec<_> = actions.filter_map(AnyPanelAction::modal_form).collect();
+    unrelated_modals(panel, owner, &forms)
+}
+
+fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&str, &FormSpec)]) -> Vec<String> {
+    let mut problems: Vec<String> = Vec::new();
+    for (action, form) in forms {
+        for (field, model) in related_models(form) {
+            if panel.resource_of(model).is_some() {
+                continue;
+            }
+            let problem = format!(
+                "{owner}'s action `{action}` relates its `{field}` to a model that the panel has no resource for: add \
+                 that model's resource, whose query scope and policy bound the records it offers"
+            );
+            // An action in several places is one problem.
+            if !problems.contains(&problem) {
+                problems.push(problem);
             }
         }
     }

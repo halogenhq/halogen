@@ -54,7 +54,7 @@ Create Mai and Sam with `create!`. As staff, search for `mai` on the order form'
 
 The value is Mai's ID as a string. The label is her name. Both the related resource's scope and the tenant narrow the choices.
 
-Send `record` for Edit. For dependent options use `parent` or repeated `parent[]`. Resolve selected labels with `values[]`. Table filters use `filter_options::<R>(name)`, by the filter's declared name. Expect `403` for a hidden or uneditable field and `404` for one without options.
+Send `record` for Edit. For dependent options use `parent` or repeated `parent[]`. Resolve selected labels with `values[]`. Table filters use `filter_options::<R>(name)`, by the filter's declared name. A select of an action's modal uses `action_options::<R, A>(key, field)`, `resource_action_options`, `bulk_action_options` or `page_action_options`, by a key of the action's input, under the access that the run needs. Expect `403` for a hidden or uneditable field and `404` for one without options.
 
 A select with [`table_select`](../forms/relationship-select.md#table_select) answers its table to `select_table::<R>(field)`, which `search`, `filter` and `sort` narrow as a list's. `assert_select_table()` reads the page's records and the option of each.
 

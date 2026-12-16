@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 
-use super::field_options::query_value;
 use crate::form::Field;
+use crate::form::options::OptionsQuery;
 use crate::panel::AnyPanel;
 use crate::relation_manager::bind;
 use crate::resource::Narrowing;
@@ -44,7 +44,7 @@ async fn of_field<U: PanelUser>(
         .find_map(Field::relationship)
         .cloned()
         .ok_or_else(|| laravel::abort(404))?;
-    options.set_except(query_value(request, "record").as_deref());
+    options.set_except(OptionsQuery::of(request).record.as_deref());
     let query = request.uri().query().unwrap_or_default();
     Ok(Json(
         select_table(panel, user, related, Narrowing::of_choices(options), query).await?,

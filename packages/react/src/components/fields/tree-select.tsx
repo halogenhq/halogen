@@ -13,7 +13,7 @@ import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-// `optionsUrl` is the resource's URL, under which the tree loads its records. `recordKey` goes with the load of a tree
+// `optionsUrl` is the URL of the form's owner, under which the tree loads its records. `recordKey` goes with the load of a tree
 // that ignores the record being edited.
 type Props = FieldProps<TreeSelect> & {
     optionsUrl: string;

@@ -13,10 +13,10 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
-use super::field_options::query_value;
 use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
+use crate::form::options::OptionsQuery;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -125,11 +125,7 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let (action, input) = query.into_parts()?;
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-    let related = panel.related_resources(&*manager);
-    let modal = manager
-        .actions()
-        .action_modal(&user, &record, &action, input, &related)
-        .await?;
+    let modal = manager.actions().action_modal(&user, &record, &action, input).await?;
     Ok(super::uncached(modal))
 }
 
@@ -473,12 +469,11 @@ pub(crate) mod bulk_actions {
         input: ValidRequest<BulkActionRun>,
     ) -> laravel::Result<Response> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let related = panel.related_resources(&*manager);
         let (run, request) = input.into_parts();
         if Precognition::current().is_some() {
             let validated = manager
                 .actions()
-                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input, &related)
+                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input)
                 .await;
             return precognition::respond(validated);
         }
@@ -509,7 +504,7 @@ pub(crate) mod bulk_actions {
             // As a resource's: a run on no record validates the input and counts the run.
             manager
                 .actions()
-                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone(), &related)
+                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone())
                 .await?;
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
                 .managed(key, relation);
@@ -517,7 +512,7 @@ pub(crate) mod bulk_actions {
             return queued_response(&panel, &definition.label, request.header("referer"));
         }
         let actions = manager.actions();
-        let outcome = gathered(actions.run_bulk_action(&user, &action, &keys, versions, run.input, &related)).await?;
+        let outcome = gathered(actions.run_bulk_action(&user, &action, &keys, versions, run.input)).await?;
         let undo = match undoing(&panel, &*manager) {
             Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
             None => None,
@@ -635,6 +630,13 @@ pub(crate) mod form_states {
     }
 }
 
+fn query_value(request: &Request, name: &str) -> Option<String> {
+    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
 pub(crate) mod field_options {
     use super::*;
 
@@ -657,7 +659,7 @@ pub(crate) mod field_options {
         {
             return match manager
                 .reads()
-                .dependent_options(&field, crate::http::handlers::field_options::parent(&request))
+                .dependent_options(&field, OptionsQuery::of(&request).parent)
                 .await?
             {
                 Some(options) => Ok(Json(options)),

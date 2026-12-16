@@ -1,7 +1,7 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
-//! that the panel has, nullable cursor sorts, a lazily loaded list that scrolls
-//! infinitely, a modal relationship select that the form doesn't have, a rule on a column that the
+//! that the panel has, nullable cursor sorts, a lazily loaded list that scrolls infinitely, a modal's
+//! relationship select of a model that the panel has no resource for, a rule on a column that the
 //! form doesn't have, a relationship select of a column that no relation holds its key in, links to
 //! one of several related records and to a record that the panel has no resource for, two actions of
 //! one page on one key binding, actions placed where they can't run, and a component that no asset
@@ -175,7 +175,7 @@ impl halogen::ResourceHooks for PaidPostResource {
     }
 }
 
-/// Assigns a category to a staff member, whose select the category form doesn't have.
+/// Assigns a category to a staff member, whose model this panel has no resource of.
 #[derive(Action)]
 pub struct AssignCategory;
 
@@ -257,14 +257,14 @@ fn every_misuse_fails_the_boot_in_one_report() {
          `Select::relationship(Post::user_id, User::name)`
 - PaidPostResource can't link `tags__handle` to its related record: `tags` relates several records. Link a column \
          of a relation to one record, or drop `url_to_related()`
-- AssignedCategoryResource's form has no relationship select of the same column and title as the action \
-         `assign-category`'s `user_id`: an action's relationship select chooses among the records that the form's does
 - UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 - the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for its model, \
          or only one nested under a parent record. Add the model's resource, whose policy decides the page that the \
          cell opens, or drop `url_to_related()`
 - the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
-         resource, whose query scope and policy bound the records it offers and writes"
+         resource, whose query scope and policy bound the records it offers and writes
+- the `assigned-categories` resource's action `assign-category` relates its `user_id` to a model that the panel has \
+         no resource for: add that model's resource, whose query scope and policy bound the records it offers"
     );
 }
 

@@ -81,6 +81,25 @@ pub struct ResourceParts<U> {
     pub facts: ResourceFacts,
 }
 
+impl<U: Send + Sync + 'static> ResourceParts<U> {
+    /// The forms of the modals of the actions that it places, their footer actions' included, by the
+    /// action's name.
+    pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let mut forms = self.toolbar_actions.modal_forms();
+        for actions in [
+            &self.record_actions,
+            &self.index_actions,
+            &self.create_actions,
+            &self.edit_actions,
+            &self.view_actions,
+            &self.hidden_actions,
+        ] {
+            forms.extend(actions.modal_forms());
+        }
+        forms
+    }
+}
+
 /// The facts of a resource's declaration that its arguments and its model give.
 #[derive(Debug, Clone)]
 pub struct ResourceFacts {

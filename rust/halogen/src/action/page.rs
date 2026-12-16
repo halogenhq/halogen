@@ -11,10 +11,9 @@ use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
-    ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
-    shows_in,
+    ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
 };
-use crate::form::FormSpec;
+use crate::form::{FormSpec, UploadTarget};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
 use crate::resource::exposed::{ActionTarget, ExposedAction};
@@ -98,7 +97,7 @@ impl<P: PanelPage> PageActions<P> {
     ///
     /// When the page has an action of the same name, when `A` takes the name of a built-in action, or
     /// when the action's modal can't be submitted: its fields' conditions read one another in a
-    /// cycle, or a field is `unique`, or a relationship select, which needs a resource of its records.
+    /// cycle, or a field is `unique`.
     pub fn add<A: PageAction<P>>(self) -> Self {
         self.add_with::<A>(|definition| definition)
     }
@@ -193,9 +192,16 @@ impl<P: PanelPage> PageActions<P> {
         let action = self.find(name)?;
         action.authorize(user).await?;
         action.throttle(user, &format!("page:{}", P::SLUG)).await?;
-        action
-            .run(user, input, &Relationships::for_page_action(path, name))
-            .await
+        let uploads = UploadTarget::PageAction(path.to_owned(), name.to_owned());
+        action.run(user, input, Some(&uploads)).await
+    }
+
+    pub(crate) fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.shown()
+            .into_iter()
+            .flat_map(Entry::actions)
+            .filter_map(|action| Some((action.name(), action.form()?)))
+            .collect()
     }
 
     pub(crate) async fn form(&self, user: &P::User, name: &str) -> laravel::Result<&FormSpec> {
@@ -410,18 +416,6 @@ fn typed<A: PageAction<P>, P: PanelPage>(
     assert_not_builtin(TypeId::of::<A>(), A::NAME);
     let definition = configure(A::definition(ActionDefinition::new()));
     let action = RecordLessAction::defined(A::NAME, type_name::<A>(), definition.spec);
-    if let Some(field) = action
-        .form()
-        .into_iter()
-        .flat_map(FormSpec::fields)
-        .find(|field| field.relationship().is_some())
-    {
-        panic!(
-            "the action `{}` can't show the relationship select `{}`: a page has no resource of its records",
-            A::NAME,
-            field.name(),
-        );
-    }
     action.with_runner(Box::new(Typed::<A, P>(PhantomData)))
 }
 

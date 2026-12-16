@@ -472,6 +472,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         related_models(&self.form)
     }
 
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.actions.modal_forms()
+    }
+
     fn table_model(&self) -> Option<TypeId> {
         P::table().and_then(|table| table.model())
     }

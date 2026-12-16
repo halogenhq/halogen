@@ -26,7 +26,7 @@ pub use self::table::PageTable;
 pub(crate) use self::table::TABLE;
 use crate::PanelUser;
 use crate::cluster::ClusterInfo;
-use crate::form::FileRules;
+use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
 use crate::model_database::transaction_on;
 use crate::navigation::{Badge, NavigationParent};
@@ -175,6 +175,11 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
+    // The forms of the header actions' modals, by the action's name.
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
         Vec::new()
     }
 

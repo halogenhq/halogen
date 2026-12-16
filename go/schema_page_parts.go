@@ -151,6 +151,7 @@ func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	}
 	precognitive(route).Post(path+"/actions/{action}", run).Name(name + ".actions")
 	reading(route).Post(path+"/actions/{action}/form-state", modalState(run)).Name(name + ".actions.form-state")
+	reading(route).Get(path+"/actions/{action}/fields/{field}/options", modalOptions(run)).Name(name + ".actions.fields.options")
 	if pg.submit == nil {
 		return
 	}
@@ -250,18 +251,7 @@ func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
 		if operation == schema.OperationView || !reach.isShown(owner) || !reach.isWritable(owner) {
 			return web.Abort(http.StatusForbidden)
 		}
-		query := optionsQueryOf(r)
-		if input.Related != nil {
-			pages := &resourcePages{panel: p}
-			if query.Related, err = pages.related(r, input.Related); err != nil {
-				return web.Fail(err)
-			}
-		}
-		options, err := input.Options(r, boundQuery(r, query))
-		if err != nil {
-			return web.Fail(err)
-		}
-		return web.JSON(nonNil(options))
+		return p.selectOptions(r, input)
 	}
 
 	return web.Abort(http.StatusNotFound)

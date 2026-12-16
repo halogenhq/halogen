@@ -351,6 +351,7 @@ func (d *dashboard) routes(route *routing.Router, panel *panel) {
 	run := func(r *web.Request) *web.Response { return d.runAction(r, panel) }
 	precognitive(route).Post(d.path()+"/actions/{action}", run).Name(name + "actions")
 	reading(route).Post(d.path()+"/actions/{action}/form-state", modalState(run)).Name(name + "actions.form-state")
+	reading(route).Get(d.path()+"/actions/{action}/fields/{field}/options", modalOptions(run)).Name(name + "actions.fields.options")
 }
 
 func (d *dashboard) authorize(ctx context.Context) error {
@@ -594,42 +595,8 @@ func (d *dashboard) options(r *web.Request, panel *panel) *web.Response {
 	if err := d.authorize(r); err != nil {
 		return web.Fail(err)
 	}
-	field := r.PathValue("field")
-	index := slices.IndexFunc(d.form.Inputs, func(input bind.Input) bool {
-		return input.Field.Column == field && input.Options != nil
-	})
-	if index < 0 {
-		return web.Abort(http.StatusNotFound)
-	}
-	input := d.form.Inputs[index]
-	access, err := bind.ResolveAccess(r, d.form.Inputs)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if access.IsHidden(field) || access.IsLocked(field) {
-		return web.Abort(http.StatusForbidden)
-	}
-	query := optionsQueryOf(r)
-	if input.Related != nil {
-		related, ok := panel.resourceOf(input.Related)
-		if !ok {
-			return web.Abort(http.StatusNotFound)
-		}
-		allowed, err := isAllowed(related.authorizeViewAny(r))
-		if err != nil {
-			return web.Fail(err)
-		}
-		if !allowed {
-			return web.Abort(http.StatusForbidden)
-		}
-		query.Related = related
-	}
-	found, err := input.Options(r, boundQuery(r, query))
-	if err != nil {
-		return web.Fail(err)
-	}
 
-	return web.JSON(nonNil(found))
+	return panel.formOptions(r, d.form.Inputs)
 }
 
 func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {

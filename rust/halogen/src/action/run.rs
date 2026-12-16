@@ -1,4 +1,5 @@
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::rate_limit;
@@ -9,15 +10,18 @@ use serde_json::{Map, Value};
 use super::Action;
 use super::definition::RateLimit;
 use super::input::Input;
-use super::relationships::Relationships;
 use super::result::ActionResult;
 use crate::PanelUser;
 use crate::entries::InfolistAccess;
-use crate::form::input::stop_precognition_after_step;
-use crate::form::{Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files};
+use crate::form::input::{check_relationships, stop_precognition_after_step};
+use crate::form::options::{form_option_labels, related_models, related_resources};
+use crate::form::{
+    Field, FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, has_uploads, store_files,
+};
 use crate::http::precognition::Precognition;
+use crate::panel::{self, AnyPanel};
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions};
-use crate::schema;
+use crate::schema::{self, props::OptionLabels};
 
 // What a record action's type does, which the engine runs on the record and the valid input it found.
 pub(super) trait Runner<U>: Send + Sync {
@@ -164,7 +168,6 @@ pub(super) async fn validated<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
-    relationships: &Relationships<'_, U>,
 ) -> laravel::Result<Map<String, Value>> {
     let Some(form) = form else {
         Precognition::stop()?;
@@ -179,21 +182,50 @@ pub(super) async fn validated<U: Send + Sync + 'static>(
         form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
     )?;
-    Precognition::asked(relationships.check(user, &form.to_schema().components, &values).await)?;
+    // The input is no record, so no choice passes for being one that the record holds already.
+    let keys = ItemKeys::default();
+    Precognition::asked(
+        form.check_dependent_options(Operation::Create, &values, &keys, None)
+            .await,
+    )?;
+    Precognition::asked(form.check_search_results(Operation::Create, &values, None).await)?;
+    if let Some(panel) = relating_panel::<U>(form).await? {
+        check_relationships(form, user, &values, &related_resources(&panel, form), None, None).await?;
+    }
     stop_precognition_after_step(form, Operation::Create, user, &values).await?;
     Ok(values)
 }
 
+// The panel whose resources bound the records that the modal's relationship selects choose, when it has some.
+async fn relating_panel<U: Send + Sync + 'static>(form: &FormSpec) -> laravel::Result<Option<Arc<AnyPanel<U>>>> {
+    if related_models(form).is_empty() {
+        return Ok(None);
+    }
+    panel::current::<U>().await.map(Some)
+}
+
+pub(super) async fn option_labels<U: Send + Sync + 'static>(
+    form: Option<&FormSpec>,
+    user: &U,
+    values: &Map<String, Value>,
+) -> laravel::Result<OptionLabels> {
+    let Some(form) = form else {
+        return Ok(OptionLabels::default());
+    };
+    let panel = relating_panel::<U>(form).await?;
+    form_option_labels(panel.as_deref(), user, form, values).await
+}
+
 // A run that takes no uploads fails here: its files can't be ones that the user uploaded.
-async fn store_modal_files<U: 'static>(
+async fn store_modal_files(
     form: Option<&FormSpec>,
     values: &mut Map<String, Value>,
-    relationships: &Relationships<'_, U>,
+    uploads: Option<&UploadTarget>,
 ) -> laravel::Result<StoredFiles> {
     let Some(form) = form.filter(|form| has_uploads(form)) else {
         return Ok(StoredFiles::default());
     };
-    let target = relationships.upload_target().ok_or_else(|| {
+    let target = uploads.ok_or_else(|| {
         laravel::Error::msg("this action's modal uploads files, which only a resource's or a page's actions take")
     })?;
     store_files(form, target, values, None, None, &ItemKeys::default()).await
@@ -203,10 +235,10 @@ pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
-    relationships: &Relationships<'_, U>,
+    uploads: Option<&UploadTarget>,
 ) -> laravel::Result<(Map<String, Value>, StoredFiles)> {
-    let mut values = validated(form, user, input, relationships).await?;
-    let files = store_modal_files(form, &mut values, relationships).await?;
+    let mut values = validated(form, user, input).await?;
+    let files = store_modal_files(form, &mut values, uploads).await?;
     Ok((values, files))
 }
 
@@ -229,7 +261,7 @@ pub(super) async fn throttle<U: PanelUser>(
     let (path, actor, _) = crate::macro_support::written_by(user)?;
     let key = format!("halogen.action:{path}|{scope}|{actor}");
     let Some(notification) = &rate_limit.notification else {
-        let panel = crate::panel::current::<U>().await?;
+        let panel = panel::current::<U>().await?;
         return crate::http::throttle(&panel, &key, rate_limit.limit).await;
     };
     let Err(too_many) = rate_limit::attempt(&key, rate_limit.limit).await? else {

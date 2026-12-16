@@ -15,7 +15,7 @@ use halogen_schema::props::{
 };
 use halogen_schema::{
     BuiltinColumn, BuiltinComponent, BuiltinFilter, Dashboard, DiscussionMessageWrite, Form, Infolist, Operation,
-    OptionForm, Panel, RecordPage, Resource, RunStatus, Widget,
+    OptionForm, Panel, Resource, Widget,
 };
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
@@ -281,8 +281,6 @@ fn presence_round_trip(name: &str) -> Read {
         "BuiltinFilter" => round_trip::<BuiltinFilter>,
         "SavedViewWrite" => round_trip::<SavedViewWrite>,
         "DiscussionMessageWrite" => round_trip::<DiscussionMessageWrite>,
-        "RecordPage" => round_trip::<RecordPage>,
-        "RunStatus" => round_trip::<RunStatus>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

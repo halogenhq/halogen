@@ -11023,11 +11023,9 @@ export interface ActionModal {
      */
     iconNodes?: IconNodes;
     /**
-     * The labels of the related records that the fill's relationship selects choose, by field.
+     * The labels of the choices that the modal's selects start with.
      */
-    optionLabels?: {
-        [k: string]: unknown;
-    };
+    optionLabels?: OptionLabels;
 }
 /**
  * What a record's entries show: their values, and the URLs that those with one link to, by entry

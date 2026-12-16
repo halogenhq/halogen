@@ -937,6 +937,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ])
             }
 
+            fn modal_forms(&self) -> ::std::vec::Vec<(&str, &::halogen::macro_support::FormSpec)> {
+                self.parts.modal_forms()
+            }
+
             fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
                 ::halogen::macro_support::related_links(&self.parts.table, self.parts.model)
             }
