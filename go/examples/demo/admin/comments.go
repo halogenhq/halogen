@@ -51,9 +51,9 @@ func Comments() *Resource[models.Comment] {
 		}).
 		// A moderator clears the pending queue with an AI client, approving
 		// and flagging comments a page at a time, and deleting the spam once
-		// they confirm.
-		MCP(func(*models.Comment) *mcp.Access {
-			return mcp.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
+		// they confirm. A reader's email stays with the moderators.
+		MCP(func(c *models.Comment) *mcp.Access {
+			return mcp.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]().WithoutFields(&c.AuthorEmail)
 		}).
 		// A moderator's hourly script, on her personal access token, approves
 		// the pending comments of trusted readers in one call and flags the
