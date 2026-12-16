@@ -335,7 +335,7 @@ Keep the panel-specific decisions on the plugin value. Move what the package reg
 | `FilamentAsset::register` and `AlpineComponent::make` | Embed an asset module with custom elements or renderer components. |
 | `Css::make` | Compile `@halogenhq/core/plugin.css` and list the result in `Stylesheets`. |
 | `PanelsRenderHook::SIDEBAR_NAV_END` | `NewRenderHook(schema.RenderHookSidebarNavEnd, component)` in `RenderHooks` |
-| `viteTheme` | `ThemePreset` with a theme module, which embeds its compiled CSS. |
+| `viteTheme` | `ThemePreset` with a [theme module](../extending/themes.md), which embeds its compiled CSS. |
 | `configure.php` | `make:halogen-plugin --module` |
 | Plugin directory | Submit the package listing to Halogen's plugin directory. |
 

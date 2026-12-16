@@ -56,6 +56,19 @@ func SourceProblem(directive, source string) string {
 	return ""
 }
 
+// Allows reports whether one of the sources that the host added to directive
+// allows url, a URL with an origin or a data: URL.
+func Allows(added map[string][]string, directive, url string) bool {
+	scheme, _, _ := strings.Cut(url, ":")
+
+	return slices.ContainsFunc(added[directive], func(source string) bool {
+		source = strings.TrimRight(source, "/")
+		rest, isUnder := strings.CutPrefix(url, source)
+
+		return source == "*" || strings.EqualFold(source, scheme+":") || isUnder && (rest == "" || strings.ContainsRune("/?#", rune(rest[0])))
+	})
+}
+
 // Header returns the header's value with the request's nonce, the sources
 // that the host added by their directive, and the URL that the reports go
 // to, if any.

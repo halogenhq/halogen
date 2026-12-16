@@ -1,8 +1,8 @@
 // Package testhook is what halogentest reads of a panel beyond its public
 // API: what it reads of a resource, what reaches a resource's records under
-// another tenant, one row of an import written as its job writes it, and
-// what the panel holds of its plugins. The root package sets the functions
-// as it loads.
+// another tenant, one row of an import written as its job writes it, what
+// the panel holds of its plugins, and a theme's stylesheets. The root
+// package sets the functions as it loads.
 package testhook
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -69,6 +70,21 @@ type ComponentProps struct {
 	Props jsontext.Value
 }
 
+// Theme is what halogentest.AssertThemeConforms reads of a theme.
+type Theme struct {
+	ID string
+	// Contract is the version of the theme contract that the theme targets.
+	Contract int
+	// Problems are what keeps a panel with the default Content Security
+	// Policy from drawing the theme.
+	Problems []string
+	// Stylesheets are its theme.css and those that it imports, each after
+	// the ones that it imports itself.
+	Stylesheets []*stylesheet.Sheet
+	// Light and Dark are the tokens of the theme's Colors in each mode.
+	Light, Dark []stylesheet.Declaration
+}
+
 // Resource is what halogentest reads of a resource beyond its public API.
 type Resource struct {
 	// Boot resolves the resource's form and table over its model, once,
@@ -117,4 +133,6 @@ var (
 	// its plugins, in the order they were added, once its check has bound
 	// their resources.
 	InstalledPlugins func(panel any) []InstalledPlugin
+	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
+	ThemeOf func(theme any) Theme
 )

@@ -1,0 +1,13 @@
+:root {
+    --radius: 0.75rem;
+}
+
+.dark {
+    --ring: #ddd6fe;
+}
+
+@media (pointer: fine) {
+    [data-halogen-density='compact'] {
+        --row-h: 2.25rem;
+    }
+}
