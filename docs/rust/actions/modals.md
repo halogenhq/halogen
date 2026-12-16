@@ -29,7 +29,7 @@ You can use layouts, [expressions](../forms/expressions.md), [live hooks](../for
 
 A [dependent](../forms/dependent-options.md), searched or relationship select asks the action itself for its options, so the modal of any action can hold one, on a page or in the user menu too. Only a user who may run the action gets them. The run refuses a value that the select doesn't offer. A bulk action's select loads before any record is checked, so it needs `view_any` alone.
 
-An input struct has no table for database uniqueness rules. Form actions need the unsaved resource form, so they can't run inside the modal. Bulk and user menu actions can't upload files.
+An input struct has no table for database uniqueness rules. Form actions need the unsaved resource form, so they can't run inside the modal. A select in it searches its options alone: the boot refuses `create_option_form`, `edit_option_form` and `table_select`, which a resource's form can have. Bulk and user menu actions can't upload files.
 
 ## Shape the modal
 
