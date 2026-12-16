@@ -9,11 +9,12 @@ use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
 use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, assert_write_event};
+use laravel::db::{self, Driver};
 use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{db, event, task};
+use laravel::{event, task};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -152,18 +153,27 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
         .tenant(&forge)
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
+    // SQLite locks no row, and writes on one connection at a time.
+    let connection = db::default_connection()?;
+    if connection.driver() == Driver::Sqlite {
+        return Ok(());
+    }
     // Another editor's attach, on a connection of its own as on a server, locks the tag, which this one finds unlinked
     // and waits for, and links it first. Its wait leaves this request, in a debug build, the time to reach the lock.
-    let (locked, outside) = (Notify::new(), db::default_connection()?.outside_transaction());
-    let theirs = outside.transaction(async |_| {
-        Tag::query()
-            .filter(Tag::id.eq(rust.id))
-            .lock_for_update()
-            .first_or_fail()
+    let (locked, outside) = (Notify::new(), connection.outside_transaction());
+    let (post_id, tag_id) = (post.id, rust.id);
+    let theirs = outside.transaction(async |tx| {
+        db::query!(tx, "SELECT id FROM tags WHERE id = {tag_id} FOR UPDATE")
+            .select_one()
             .await?;
         locked.notify_one();
         task::sleep(2.seconds()).await;
-        post.tags().attach([&rust]).await?;
+        db::query!(
+            tx,
+            "INSERT INTO post_tag (post_id, tag_id) VALUES ({post_id}, {tag_id})"
+        )
+        .insert()
+        .await?;
         Ok(())
     });
     let mine = async {
