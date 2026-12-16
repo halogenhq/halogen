@@ -6,9 +6,12 @@
 package fulltext
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"go.laravel.com/db"
 )
 
 // MaxEngineResults is the most keys that a search engine's search reads.
@@ -58,6 +61,43 @@ func MySQL(terms []string) string {
 	}
 
 	return strings.Join(phrases, " ")
+}
+
+// Score returns the SQL of the score that a row of PostgreSQL, MySQL or
+// MariaDB has for a search of its columns, higher the more relevant, whose
+// one value is the text that [Postgres] or [MySQL] returns. The language is
+// PostgreSQL's text search configuration, or "" for english.
+func Score(d db.Dialect, columns []string, language string) string {
+	texts := make([]string, len(columns))
+	for i, column := range columns {
+		texts[i] = d.Quote(column)
+	}
+	if d != db.Postgres {
+		return "match (" + strings.Join(texts, ", ") + ") against (? in boolean mode)"
+	}
+	configuration := "'" + cmp.Or(language, "english") + "'"
+	for i, text := range texts {
+		texts[i] = "to_tsvector(" + configuration + ", coalesce(" + text + ", ''))"
+	}
+
+	return "ts_rank(" + strings.Join(texts, " || ") + ", websearch_to_tsquery(" + configuration + ", ?))"
+}
+
+// The language binds as text, which only PostgreSQL turns into a configuration.
+const vectorQuery = "websearch_to_tsquery(cast(cast(? as text) as regconfig), ?)"
+
+// VectorMatch returns the SQL of the condition that a row of the model table
+// table matches a search in its search_vector column, a stored tsvector of
+// PostgreSQL, whose two values are the text search configuration and the
+// text that [Postgres] returns.
+func VectorMatch(d db.Dialect, table string) string {
+	return d.Quote(table+".search_vector") + " @@ " + vectorQuery
+}
+
+// VectorScore returns the SQL of the score that such a row has, with the
+// values of [VectorMatch].
+func VectorScore(d db.Dialect, table string) string {
+	return "ts_rank(" + d.Quote(table+".search_vector") + ", " + vectorQuery + ")"
 }
 
 // FTS5 returns the search's terms as an FTS5 query in columns of the FTS5

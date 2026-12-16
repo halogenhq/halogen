@@ -18,8 +18,11 @@ export const RECORD_PROPS = [
     'recordIconNodes',
     'filterIndicators',
     'searchCapped',
-    'summaries',
+    'pageSummaries',
 ];
+
+// What a reload of the list under the same query brings, as after a write or a poll.
+export const LIST_PROPS = [...RECORD_PROPS, 'tabCounts', 'allSummaries'];
 
 // What a cell's write reloads on a list that scrolls infinitely: the written row alone, which the server reads as the
 // redirect's `row` names it and the page matches by route key, and the tabs' counts.

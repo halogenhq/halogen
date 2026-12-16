@@ -66,6 +66,12 @@ The record key breaks ties in the direction of the final level. This keeps equal
 
 [Cursor pagination](pagination.md#page-by-cursor) requires non-null stored sort and group values. Counts, named sorts and full-text relevance can't supply that order. [Browser tables](client-side.md) compare loaded column values.
 
+## Index the default order
+
+A large list reads each page in order from an index that holds the whole default order: the columns that every query compares with one value, such as the tenant's, then each level in its direction, then the key. Any part that the index lacks is sorted, over every record that the list matches. The customers above need an index on `country, name, id`.
+
+A level that can be null follows the engine's own order of nulls where it has one, so its index differs by engine. [Databases](../reference/databases.md#sorting) lists them, and [`halogen:doctor`](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) names the index that a large list lacks.
+
 ## Troubleshooting
 
 ### A sort by a column does nothing

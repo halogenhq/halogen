@@ -139,7 +139,7 @@ pub(super) fn sorting(
             let per_page = narrowing.limit().unwrap_or_else(|| narrowing.per_page(table.per_page(query.per_page)));
             let keep_query = narrowing.should_keep_query_string();
             let mut scroll = ::core::option::Option::None;
-            let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
+            let (mut records, (mut groups, sampled), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
                     let page = ::halogen::macro_support::simple_page(&builder, per_page, ::core::option::Option::None).await?;
                     let groups = record_groups(table, &query, page.items())?;
@@ -184,15 +184,17 @@ pub(super) fn sorting(
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
             };
-            let summaries = if narrowing.should_summarize() && table.has_summaries() {
-                let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
-                    paged.then(|| can.keys().map(::std::string::String::as_str).collect());
-                ::core::option::Option::Some(
-                    summaries(table, &query, &matching, page_keys, groups.as_mut(), group_values).await?,
-                )
-            } else {
-                ::core::option::Option::None
-            };
+            let mut page_summaries = ::core::option::Option::None;
+            if narrowing.should_summarize() && table.has_summaries() {
+                if paged {
+                    let keys: ::std::vec::Vec<::std::string::String> = can.keys().cloned().collect();
+                    let on_page = with_keys(::core::clone::Clone::clone(&matching), &keys);
+                    page_summaries = ::core::option::Option::Some(table.summarize(on_page).await?);
+                }
+                if let ::core::option::Option::Some(groups) = &mut groups {
+                    summarize_groups(table, &query, matching, groups, &sampled).await?;
+                }
+            }
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
             ::halogen::macro_support::label_related_cells(table, user, &mut records).await?;
@@ -206,7 +208,7 @@ pub(super) fn sorting(
                 bulk_actions,
                 record_versions,
                 groups,
-                summaries,
+                page_summaries,
                 lazy_states: (loads_lazy_states && table.has_lazy_columns()).then_some(lazy_states),
                 filter_indicators: table.filter_indicators(&query.filters),
                 scroll,
@@ -266,15 +268,16 @@ pub(super) fn sorting(
 
         /// The groups of a page's `records` when `query` groups them: each run of records with one
         /// value of the group's column, or for a group by a related record, of its foreign key,
-        /// titled by the related record's column, where it starts on the page and how many it holds,
-        /// with the value of each.
+        /// titled by the related record's column, where it starts on the page and how many it holds.
+        /// With each comes the key of its first record, and whether it is the group of the records
+        /// without a value.
         fn record_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
             records: &[ResourceModel],
         ) -> ::laravel::Result<(
             ::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
-            ::std::vec::Vec<Value>,
+            ::std::vec::Vec<(Value, bool)>,
         )> {
             let ::core::option::Option::Some(group) = table.group_order(query) else {
                 return ::core::result::Result::Ok((::core::option::Option::None, ::std::vec::Vec::new()));
@@ -294,40 +297,24 @@ pub(super) fn sorting(
                     })
                 })
                 .collect::<::laravel::Result<::std::vec::Vec<(Value, Value)>>>()?;
-            let groups = table.record_groups(query, ::core::clone::Clone::clone(&values));
-            let firsts = groups
+            let groups = table.record_groups(query, values);
+            let sampled = groups
                 .iter()
                 .flatten()
-                .map(|group| values[group.start as usize].0.clone())
-                .collect();
-            ::core::result::Result::Ok((groups, firsts))
+                .map(|group| ::core::result::Result::Ok((key_value(&records[group.start as usize])?, group.key.is_none())))
+                .collect::<::laravel::Result<::std::vec::Vec<(Value, bool)>>>()?;
+            ::core::result::Result::Ok((groups, sampled))
         }
 
-        /// The summaries of the table's columns over the `matching` records, over the page's,
-        /// whose route keys `page_keys` lists when the page is one of several, and over the
-        /// matching records of each of `groups`, whose values `group_values` holds, which they
-        /// carry. A group whose value doesn't bind as its column's type has no summaries.
-        async fn summaries(
+        /// Gives each of `groups` the summaries of its records among the `matching` ones, the groups told
+        /// apart by `sampled` as `record_groups` gives it.
+        async fn summarize_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
-            matching: &::laravel::db::Builder<ResourceModel>,
-            page_keys: ::core::option::Option<::std::vec::Vec<&str>>,
-            groups: ::core::option::Option<&mut ::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
-            group_values: ::std::vec::Vec<Value>,
-        ) -> ::laravel::Result<::halogen::schema::props::TableSummaries> {
-            let all = table.summarize(::core::clone::Clone::clone(matching)).await?;
-            let page = match page_keys {
-                ::core::option::Option::Some(keys) => {
-                    let keys: ::std::vec::Vec<RouteKey> = keys
-                        .into_iter()
-                        .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key)))
-                        .collect();
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    let on_page = ::core::clone::Clone::clone(matching).filter(column(route_key_name).is_in(keys));
-                    ::core::option::Option::Some(table.summarize(on_page).await?)
-                }
-                ::core::option::Option::None => ::core::option::Option::None,
-            };
+            matching: ::laravel::db::Builder<ResourceModel>,
+            groups: &mut [::halogen::schema::props::RecordGroup],
+            sampled: &[(Value, bool)],
+        ) -> ::laravel::Result<()> {
             // A group by a related record holds the records of one foreign key.
             let group_column = table.summarized_group(query).and_then(|name| {
                 match table.group_order(query).and_then(|group| group.relation) {
@@ -335,29 +322,17 @@ pub(super) fn sorting(
                     ::core::option::Option::None => ::core::option::Option::Some(name),
                 }
             });
-            if let (::core::option::Option::Some(groups), ::core::option::Option::Some(group_column)) = (groups, group_column)
-            {
-                let values = ::laravel::task::map(group_values, 4, |value| async move {
-                    let condition = match value {
-                        Value::Null => ::core::option::Option::Some(column(group_column).is_null()),
-                        value => literal(group_column, value).map(|value| column(group_column).eq(value)),
-                    };
-                    match condition {
-                        ::core::option::Option::Some(condition) => {
-                            table.summarize(::core::clone::Clone::clone(matching).filter(condition)).await
-                        }
-                        ::core::option::Option::None => ::core::result::Result::Ok(::core::default::Default::default()),
-                    }
-                })
-                .await?;
-                for (group, values) in groups.iter_mut().zip(values) {
-                    group.summaries = values
-                        .into_iter()
-                        .map(|(name, kinds)| (name, Value::Object(kinds.into_iter().collect())))
-                        .collect();
-                }
+            let ::core::option::Option::Some(group_column) = group_column else {
+                return ::core::result::Result::Ok(());
+            };
+            let summaries = table.summarize_groups(matching, group_column, sampled).await?;
+            for (group, summaries) in groups.iter_mut().zip(summaries) {
+                group.summaries = summaries
+                    .into_iter()
+                    .map(|(name, kinds)| (name, Value::Object(kinds.into_iter().collect())))
+                    .collect();
             }
-            ::core::result::Result::Ok(::halogen::schema::props::TableSummaries { page, all })
+            ::core::result::Result::Ok(())
         }
 
         /// `builder`'s records in `sort`'s order. A function rather than a method of `Sort`, so that a
@@ -370,7 +345,7 @@ pub(super) fn sorting(
                 builder = match &level.by {
                     By::Column => order(builder, &level.name, level.direction, level.ordering, &sort.trash),
                     By::Query(callback) => callback.apply(builder, level.direction),
-                    By::Relevance(relevance) => ranked(builder, relevance, level.direction),
+                    By::Relevance(relevance) => ::halogen::macro_support::ranked(builder, relevance, level.direction),
                     By::Labels(values) => {
                         // The records of the first label first, each label's a run of its own.
                         let values: ::std::vec::Vec<&Value> = match level.direction {
@@ -407,10 +382,11 @@ pub(super) fn sorting(
         }
 
         /// The order of a table's group and sort: the group's labels and column, and a group by a
-        /// related record's foreign key, then each level of the sort, by its columns or its named sort's closure, in its own direction and beyond
-        /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
-        /// that every record has one place in the order and pages neither repeat nor skip records
-        /// that sort alike. A count leaves out the related records in `trash`.
+        /// related record's foreign key, then a full-text search's relevance, then each level of the
+        /// sort, by its columns or its named sort's closure, in its own direction and beyond it as its
+        /// `ordering` says, then the key unless a level holds it. The key breaks ties, so that every
+        /// record has one place in the order and pages neither repeat nor skip records that sort
+        /// alike. A count leaves out the related records in `trash`.
         #[derive(Clone)]
         struct Sort {
             levels: ::std::vec::Vec<Level>,
@@ -437,7 +413,7 @@ pub(super) fn sorting(
             /// group's labels.
             Labels(::std::vec::Vec<Value>),
             /// How relevant each record is to a full-text search, as `relevance` gives it.
-            Relevance(Relevance),
+            Relevance(::halogen::macro_support::Relevance),
         }
 
         impl Sort {
@@ -492,20 +468,24 @@ pub(super) fn sorting(
                         });
                     }
                 }
-                // A full-text search orders what it finds by relevance, while the list asks for no sort.
+                // A full-text search orders what its index finds by relevance while the list asks for no
+                // sort, and the table's default sort orders the records found elsewhere.
+                let mut sort = ::std::borrow::Cow::Borrowed(&query.sort);
                 if let ::core::option::Option::Some(search) = &query.search
                     && query.sort.is_empty()
                     && table.orders_by_relevance(::core::option::Option::Some(search))
-                    && let ::core::option::Option::Some(relevance) = relevance(table, search)?
                 {
-                    levels.push(Level {
-                        name: ::std::string::String::from("relevance"),
-                        direction: relevance.direction,
-                        ordering: ::core::option::Option::None,
-                        by: By::Relevance(relevance),
-                    });
+                    sort = ::std::borrow::Cow::Owned(table.default_sort_levels());
+                    if let ::core::option::Option::Some(relevance) = relevance(table, search)? {
+                        levels.push(Level {
+                            name: ::std::string::String::from("relevance"),
+                            direction: relevance.direction,
+                            ordering: ::core::option::Option::None,
+                            by: By::Relevance(relevance),
+                        });
+                    }
                 }
-                for level in &query.sort {
+                for level in sort.iter() {
                     match table.sort_target(&level.name) {
                         ::core::option::Option::Some(::halogen::table::SortTarget::Columns(names)) => {
                             for name in names {
@@ -531,7 +511,11 @@ pub(super) fn sorting(
                     }
                 }
                 if !column_level(&levels, key) {
-                    let last = levels.last().map_or(Direction::Asc, |level| level.direction);
+                    // An engine's scores run in a direction of their own.
+                    let last = levels
+                        .iter()
+                        .rfind(|level| !matches!(level.by, By::Relevance(_)))
+                        .map_or(Direction::Asc, |level| level.direction);
                     levels.push(Level {
                         name: key.into(),
                         direction: last,
@@ -716,17 +700,11 @@ pub(super) fn sorting(
             direction: ::laravel::db::Direction,
             ordering: ::core::option::Option<Ordering>,
         ) -> ::laravel::db::Builder<ResourceModel> {
-            use ::halogen::table::Nulls;
-            use ::laravel::db::Direction;
-            // Postgres puts NULLs last going up and first going down, and MySQL, MariaDB and
-            // SQLite the other way round, so the records without a value are ordered apart
-            // first, until the query builder orders NULLs itself (U22).
-            let builder = match ordering.filter(|_| is_nullable(name)) {
-                ::core::option::Option::Some(Ordering { nulls, .. }) => {
-                    let first = match nulls {
-                        Nulls::First => Direction::Desc,
-                        Nulls::Last => Direction::Asc,
-                    };
+            let missing = ordering
+                .filter(|_| is_nullable(name))
+                .and_then(|ordering| ::halogen::macro_support::nulls_key(ordering.driver, direction, ordering.nulls));
+            let builder = match missing {
+                ::core::option::Option::Some(first) => {
                     builder.order_by(::laravel::db::expr(target.clone().is_null()).order(first))
                 }
                 ::core::option::Option::None => builder,
@@ -737,20 +715,14 @@ pub(super) fn sorting(
         /// `column`, the table column `name` as the query names it, as a sort compares it: text in
         /// the collation that `ordering` asks for (D41), and without an `ordering`, the column alone.
         fn collated(column: &str, name: &str, ordering: ::core::option::Option<Ordering>) -> ::laravel::db::Expr {
-            use ::halogen::table::Collation;
-            use ::laravel::db::{Driver, col};
             let ::core::option::Option::Some(Ordering { collation, driver, .. }) = ordering else {
-                return col(column);
+                return ::laravel::db::col(column);
             };
-            let collate = match (collation, driver) {
-                (Collation::CaseInsensitive, Driver::Sqlite) => "nocase",
-                (Collation::Binary, Driver::Postgres) => "\"C\"",
-                (Collation::Binary, Driver::MySql | Driver::MariaDb) => "utf8mb4_bin",
-                _ => "",
+            let ::core::option::Option::Some(collate) = ::halogen::macro_support::collation_name(driver, collation)
+                .filter(|_| is_text(name))
+            else {
+                return ::laravel::db::col(column);
             };
-            if collate.is_empty() || !is_text(name) {
-                return col(column);
-            }
             let quoted = quote_column(driver, column);
             ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
         }

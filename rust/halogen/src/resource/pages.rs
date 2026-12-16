@@ -67,6 +67,13 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
     query
 }
 
+pub(crate) fn summarizes(table: &schema::Table) -> bool {
+    table
+        .columns
+        .iter()
+        .any(|column| column.props.contains_key("summarizers"))
+}
+
 // Without a relationship filter's options, which are records rather than what the user may see.
 pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,

@@ -158,29 +158,27 @@
                 }
             ],
             "props": {
-                "summaries": {
-                    "page": {
-                        "fee": {
-                            "sum": 1250.5,
-                            "average": 1250.5
-                        },
-                        "reading_time": {
-                            "range": {
-                                "min": 7,
-                                "max": 7
-                            }
-                        }
+                "pageSummaries": {
+                    "fee": {
+                        "sum": 1250.5,
+                        "average": 1250.5
                     },
-                    "all": {
-                        "fee": {
-                            "sum": 3750.5,
-                            "average": 1875.25
-                        },
-                        "reading_time": {
-                            "range": {
-                                "min": 7,
-                                "max": 12
-                            }
+                    "reading_time": {
+                        "range": {
+                            "min": 7,
+                            "max": 7
+                        }
+                    }
+                },
+                "allSummaries": {
+                    "fee": {
+                        "sum": 3750.5,
+                        "average": 1875.25
+                    },
+                    "reading_time": {
+                        "range": {
+                            "min": 7,
+                            "max": 12
                         }
                     }
                 }
@@ -340,11 +338,9 @@
                         }
                     }
                 ],
-                "summaries": {
-                    "all": {
-                        "fee": {
-                            "sum": 1250.5
-                        }
+                "allSummaries": {
+                    "fee": {
+                        "sum": 1250.5
                     }
                 }
             }

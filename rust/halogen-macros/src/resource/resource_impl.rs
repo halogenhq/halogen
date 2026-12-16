@@ -732,26 +732,50 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             })
         }
 
-        fn count<'a>(
+        fn tab_counts<'a>(
             &'a self,
             user: ::core::option::Option<&'a #user>,
-            query: ::halogen::macro_support::TableQuery,
-        ) -> ::halogen::macro_support::BoxFuture<'a, u64> {
+            tabs: ::std::vec::Vec<::std::string::String>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::collections::BTreeMap<::std::string::String, u64>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let table = self.table.for_user(user).await?;
-                let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
-                let (matching, _) = filtered(&table, &query, user, scope).await?;
-                // A table with a count limit counts one record past it, which tells that more match.
-                match table.counts_up_to() {
-                    ::core::option::Option::Some(limit) => {
-                        let first = matching.limit(limit + 1);
-                        trace.query(connection()?.table(::laravel::db::sub(first, "counted")).count()).await
-                    }
-                    ::core::option::Option::None => trace.query(matching.count()).await,
+                let mut kept = ::std::vec::Vec::with_capacity(tabs.len());
+                for tab in &tabs {
+                    let query = ::halogen::macro_support::TableQuery {
+                        tab: ::core::option::Option::Some(::core::clone::Clone::clone(tab)),
+                        ..::core::default::Default::default()
+                    };
+                    kept.push(filtered(&table, &query, user, scope).await?.0);
                 }
+                let counts = trace.query(::halogen::macro_support::counts(kept, table.counts_up_to())).await?;
+                ::core::result::Result::Ok(tabs.into_iter().zip(counts).collect())
+            })
+        }
+
+        fn summaries<'a>(
+            &'a self,
+            user: ::core::option::Option<&'a #user>,
+            query: ::halogen::macro_support::TableQuery,
+            withheld: ::std::vec::Vec<&'static str>,
+        ) -> ::halogen::macro_support::BoxFuture<
+            'a,
+            ::core::option::Option<::halogen::schema::props::ColumnSummaries>,
+        > {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
+                #authorize_view_any
+                let table = self.table.for_user(user).await?.withholding(&withheld);
+                if !table.has_summaries() {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
+                let (matching, _) = filtered(&table, &client_query(&table, query), user, scope).await?;
+                let summaries = trace.query(table.summarize(matching)).await?;
+                ::core::result::Result::Ok(::core::option::Option::Some(summaries))
             })
         }
 
@@ -1070,83 +1094,6 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 #access
             })
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::args::Args;
-    use crate::resource::Context;
-    use crate::resource::mode::resource_mode;
-
-    fn post_resource_impl() -> String {
-        let none = quote!();
-        let value = quote!(::core::default::Default::default());
-        let user: syn::Path = syn::parse_quote!(User);
-        let args = Args::parse(quote!(model = Post, policy = PostPolicy)).unwrap();
-        let context = Context {
-            resource: &quote::format_ident!("PostResource"),
-            model: &args.model,
-            user: &user,
-            labels: &value,
-            database_transactions: &value,
-            navigation_icon: &value,
-            replaced_delete: None,
-        };
-        let mode = resource_mode(&args, &context, &none);
-        let navigation = Navigation {
-            icon: value.clone(),
-            group: value.clone(),
-            sort: value.clone(),
-            parent: value.clone(),
-            active_icon: value.clone(),
-            should_register: true,
-            badge: value.clone(),
-        };
-        let parts = ResourceImpl {
-            user: &user,
-            mode: &mode,
-            navigation: &navigation,
-            simple_and_cluster: &none,
-            tenancy_methods: &none,
-            relationship_types: &[],
-            link_types: &[],
-            child_types: &[],
-            title_column: &value,
-            filter_relationship_options: &none,
-            capabilities: &quote!(
-                fn export_file_disk(&self) -> Option<&str> {
-                    None
-                }
-            ),
-            create_action_write: &value,
-            page_methods: &none,
-        };
-        resource_impl(
-            &parts,
-            &quote!(PostResource),
-            &quote!("posts"),
-            &value,
-            &quote!(
-                fn is_simple(&self) -> bool {
-                    true
-                }
-            ),
-        )
-        .to_string()
-    }
-
-    #[test]
-    fn a_tab_count_reads_one_record_past_the_count_limit_and_no_further() {
-        let code = post_resource_impl();
-        for expected in [
-            "match table . counts_up_to () { :: core :: option :: Option :: Some (limit) => { let first = matching . limit (limit + 1) ;",
-            "trace . query (connection () ? . table (:: laravel :: db :: sub (first , \"counted\")) . count ()) . await",
-            ":: core :: option :: Option :: None => trace . query (matching . count ()) . await",
-        ] {
-            assert!(code.contains(expected), "{expected} in {code}");
         }
     }
 }

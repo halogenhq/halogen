@@ -34,7 +34,7 @@ use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
-use crate::schema::{self, BuiltinActionName, Icon, Version, Width};
+use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
@@ -496,7 +496,7 @@ impl<R: StoreResource> StoreParts<R> {
             bulk_actions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
             groups: None,
-            summaries: None,
+            page_summaries: None,
             lazy_states: None,
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,
@@ -959,30 +959,51 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         })
     }
 
-    /// The number of records that the query matches: the store's total, or else every key counted.
-    fn count<'a>(&'a self, user: Option<&'a R::User>, query: TableQuery) -> BoxFuture<'a, u64> {
+    /// The store answers one query at a time: with its total, or else with every key, counted.
+    fn tab_counts<'a>(&'a self, user: Option<&'a R::User>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
         Box::pin(async move {
             let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
             let table = parts.table().for_user(Some(user)).await?;
-            let query = crate::macro_support::validate_filters(&table, client_query(&table, query)).await?;
             let store = laravel::resolve::<R::Store>().await?;
-            let mut asked = SourceQuery::new(&table, &query);
-            (asked.page, asked.per_page) = (1, 1);
-            if let Some(total) = store.records(&asked, user).await?.total {
-                return Ok(total);
+            let mut counts = BTreeMap::new();
+            for tab in tabs {
+                let query = TableQuery {
+                    tab: Some(tab.clone()),
+                    ..TableQuery::default()
+                };
+                let mut asked = SourceQuery::new(&table, &query);
+                (asked.page, asked.per_page) = (1, 1);
+                let count = match store.records(&asked, user).await?.total {
+                    Some(total) => total,
+                    None => {
+                        let mut count = 0;
+                        parts
+                            .each_key(user, &store, &query, |_| {
+                                count += 1;
+                                true
+                            })
+                            .await?;
+                        count
+                    }
+                };
+                counts.insert(tab, count);
             }
-            let mut count = 0;
-            parts
-                .each_key(user, &store, &query, |_| {
-                    count += 1;
-                    true
-                })
-                .await?;
-            Ok(count)
+            Ok(counts)
         })
+    }
+
+    /// A store's table summarizes no column, which its boot checks refuse.
+    fn summaries<'a>(
+        &'a self,
+        user: Option<&'a R::User>,
+        query: TableQuery,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        let _ = (user, query, withheld);
+        Box::pin(async { Ok(None) })
     }
 
     fn matching_keys<'a>(

@@ -130,126 +130,31 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
             }
             let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) =
                 columns.iter().partition(|name| is_text_column(name) && table.is_search_folded(name));
-            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                ::halogen::macro_support::full_text_match(table, &texts, &terms)?.into_iter().collect();
-            if !others.is_empty() {
-                let mut each_term = ::std::vec::Vec::new();
-                for term in &terms {
-                    let mut conditions = ::std::vec::Vec::new();
-                    for name in &others {
-                        conditions.extend(search_condition(name, term, table.is_search_folded(name), SearchMode::Contains).await?);
-                    }
-                    each_term.push(::laravel::db::any(conditions));
+            let mut elsewhere = ::std::vec::Vec::with_capacity(terms.len());
+            for term in &terms {
+                let mut conditions = ::std::vec::Vec::new();
+                for name in &others {
+                    conditions.extend(search_condition(name, term, table.is_search_folded(name), SearchMode::Contains).await?);
                 }
-                branches.push(::laravel::db::all(each_term));
+                elsewhere.push(conditions);
             }
-            ::core::result::Result::Ok(builder.filter(::laravel::db::any(branches)))
+            let indexed = ::halogen::macro_support::full_text_match(table, &texts, &terms)?;
+            ::core::result::Result::Ok(builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere)))
         }
 
         /// How a full-text search of `search` in the table's folded text columns ranks the
-        /// records it finds, as `relevance_in` gives it.
+        /// records it finds.
         fn relevance(
             table: &::halogen::table::Table<ResourceModel>,
             search: &str,
-        ) -> ::laravel::Result<::core::option::Option<Relevance>> {
+        ) -> ::laravel::Result<::core::option::Option<::halogen::macro_support::Relevance>> {
             let texts: ::std::vec::Vec<&str> = table
                 .searchable_columns()
                 .into_iter()
                 .filter(|name| is_text_column(name) && table.is_search_folded(name))
                 .collect();
-            relevance_in(table, &texts, search)
+            ::halogen::macro_support::relevance(table, &texts, search)
         }
-
-        /// How a full-text search of `search` in the text columns `texts` ranks the records it
-        /// finds. `None` when there is no word to rank by.
-        fn relevance_in(
-            table: &::halogen::table::Table<ResourceModel>,
-            texts: &[&str],
-            search: &str,
-        ) -> ::laravel::Result<::core::option::Option<Relevance>> {
-            use ::laravel::db::{AssertSqlSafe, Direction, Driver, col, raw};
-            let terms = table.search_terms(search);
-            if texts.is_empty() || terms.is_empty() {
-                return ::core::result::Result::Ok(::core::option::Option::None);
-            }
-            let connection = connection()?;
-            let driver = connection.driver();
-            let meta = <ResourceModel as ::laravel::model::Model>::META;
-            if driver != Driver::Sqlite {
-                let relevance = ::halogen::macro_support::full_text_search(table, texts, &terms, driver).map(|search| Relevance {
-                    scored: connection
-                        .table(meta.table)
-                        .select((
-                            col(qualified(meta.key.name())).alias(RANKED_KEY),
-                            search.relevance().alias(RANKED_SCORE),
-                        ))
-                        .filter(search),
-                    direction: Direction::Desc,
-                });
-                return ::core::result::Result::Ok(relevance);
-            }
-            let words = ::halogen::macro_support::fts5_query(texts, &terms);
-            if words.is_empty() {
-                return ::core::result::Result::Ok(::core::option::Option::None);
-            }
-            let fts = ::halogen::macro_support::fts_table(meta.table);
-            let matches = raw!(AssertSqlSafe(::std::format!(
-                "{} match {}",
-                quote_column(driver, &fts),
-                connection.escape(words.as_str())?.as_str(),
-            )));
-            ::core::result::Result::Ok(::core::option::Option::Some(Relevance {
-                // Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the
-                // page's join (rule 4 of its query flattener), which would run the match once per
-                // record: 62 s at 1M posts, where the scores it materializes take 0.15 s.
-                scored: connection
-                    .table(fts)
-                    .select((raw!("rowid").alias(RANKED_KEY), raw!("rank").alias(RANKED_SCORE)))
-                    .filter(matches)
-                    .distinct(),
-                direction: Direction::Asc,
-            }))
-        }
-
-        /// How a full-text search ranks the records it finds: by the score that its index gives
-        /// each row it matches, `db::search`'s relevance on Postgres, MySQL and MariaDB, higher the
-        /// more relevant, and FTS5's rank on SQLite, lower the more relevant.
-        #[derive(Clone)]
-        struct Relevance {
-            /// The keys and the scores of the table's rows that the index matches, under every
-            /// tenant: the join keeps the records' own.
-            scored: ::laravel::db::Builder,
-            /// The direction that puts the most relevant records first.
-            direction: ::laravel::db::Direction,
-        }
-
-        /// `builder`'s records, those that `relevance`'s index finds first, the most relevant first,
-        /// then the others, such as the records that a search finds through an author's name. The
-        /// scores join the records by key, so that the database ranks the rows that the index finds
-        /// and no other. A function rather than a method of `Relevance`, so that a struct that
-        /// isn't a model stays one error.
-        fn ranked(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            relevance: &Relevance,
-            direction: ::laravel::db::Direction,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            use ::laravel::db::{Direction, col, expr, sub};
-            let key = qualified(<ResourceModel as ::laravel::model::Model>::META.key.name());
-            let score = col(::std::format!("{RANKED}.{RANKED_SCORE}"));
-            builder
-                .left_join(
-                    sub(::core::clone::Clone::clone(&relevance.scored), RANKED),
-                    col(::std::format!("{RANKED}.{RANKED_KEY}")).eq(col(key)),
-                )
-                .order_by(expr(score.clone().is_null()).order(Direction::Asc))
-                .order_by(score.order(direction))
-        }
-
-        /// The names that a full-text search's scores join its records under, which no model's
-        /// column takes.
-        const RANKED: &str = "halogen_ranked";
-        const RANKED_KEY: &str = "halogen_ranked_key";
-        const RANKED_SCORE: &str = "halogen_ranked_score";
     }
 }
 

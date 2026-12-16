@@ -6,6 +6,7 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
+pub(crate) mod order;
 pub(crate) mod pages;
 pub(crate) mod query;
 mod record;
@@ -49,7 +50,7 @@ use crate::i18n::Label;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::schema;
 use crate::schema::names;
-use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
+use crate::schema::props::{ColumnSummaries, RecordGroup, SortLevel};
 use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, read_filter_key};
 
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
@@ -645,8 +646,8 @@ impl Narrowing {
         self
     }
 
-    /// Whether the list reads its columns' summaries: a table widget shows none, a client only when it
-    /// asks for them, a page that asks for the lazy columns' values alone reads nothing else, and
+    /// Whether the list reads the summaries of its page and groups: a table widget shows none, a client only
+    /// when it asks for them, a page that asks for the lazy columns' values alone reads nothing else, and
     /// neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
         !self.of_widget
@@ -703,8 +704,9 @@ pub struct IndexRecords {
     /// The groups of the page's records, in order, when the query groups them, with their
     /// summaries when the table's columns have any.
     pub groups: Option<Vec<RecordGroup>>,
-    /// The summaries of the table's columns, when they have any.
-    pub summaries: Option<TableSummaries>,
+    /// The summaries of the table's columns over the page's records, when they have any and the page is one of
+    /// several.
+    pub page_summaries: Option<ColumnSummaries>,
     /// The values of the table's lazy columns, by route key and then by column name, when the list's
     /// page asked for them and the table has lazy columns.
     pub lazy_states: Option<BTreeMap<String, Map<String, Value>>>,

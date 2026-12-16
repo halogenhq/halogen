@@ -87,7 +87,7 @@ A column that opts out of folding can't use that folded index, and other databas
 
 ### Full-text matching [#fulltext]
 
-For words and phrases in products' names and descriptions, `SearchMode::FullText` finds the most relevant records first, unless the user chooses a sort. Each column's own box keeps matching substrings, and the boot refuses relevance with cursor or infinite paging.
+For words and phrases in products' names and descriptions, `SearchMode::FullText` lists the most relevant records first, unless the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. Each column's own box keeps matching substrings, and the boot refuses relevance with cursor or infinite paging.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/10]
 
@@ -96,6 +96,14 @@ Index the same columns in the same order, with the index that the migration choo
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
 PostgreSQL searches with `websearch_to_tsquery` in the index's language, `english` by default. MySQL and MariaDB match `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word. SQLite searches `products_fts`, whose triggers keep it current and whose rebuild includes the existing products.
+
+PostgreSQL's index finds the words, but ranking a record parses its text again, which a search with many matches in long text spends most of its time on. `Table::search_vector` reads the parsed words from the table's `search_vector` column instead, and changes nothing on other databases.
+
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/stored-vector]
+
+A migration adds that column in place of the full-text index. PostgreSQL rewrites the table once to fill it and keeps it current on each save. Name every column that the list searches in full, in the search's language, and leave `search_vector` out of the model.
+
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/stored-vector-migration]{meta='title="database/migrations/2026_12_16_000001_store_products_search_vector.rs"'}
 
 When `visible_for` withholds an indexed column, the schema reports `Contains` to that user, whose search looks in the other columns in the default order, so that a match in the hidden column tells nothing of its contents.
 

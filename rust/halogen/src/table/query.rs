@@ -94,6 +94,16 @@ impl<M: 'static> Table<M> {
             .filter(|level| level.named || !self.is_withheld(level.name))
     }
 
+    /// The levels of the table's default sort, for the user who sees the table.
+    pub fn default_sort_levels(&self) -> Vec<SortLevel> {
+        self.shown_default_sort()
+            .map(|level| SortLevel {
+                name: level.name.to_owned(),
+                descending: level.direction.is_descending(),
+            })
+            .collect()
+    }
+
     /// The columns a search looks in: those of the searchable columns, then those that
     /// [`searchable`](Self::searchable) adds, but the withheld ones. A table that searches
     /// [`search_with`](Self::search_with) a closure looks in none.

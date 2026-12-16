@@ -22,7 +22,7 @@ use crate::icon_nodes;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
-use crate::resource::pages::{applied, saved_toast, saved_url, visible_schema, with_form, without_actions};
+use crate::resource::pages::{applied, saved_toast, saved_url, summarizes, visible_schema, with_form, without_actions};
 use crate::resource::{
     FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, SavedRecord, TableQuery, Update,
 };
@@ -86,7 +86,7 @@ pub(super) async fn list<U: PanelUser>(
         inertia::null()
     } else {
         let (resource, user) = (Arc::clone(&resource), user.clone());
-        inertia::defer(async move || tab_counts(&*resource, Some(&user), counted).await)
+        inertia::defer(async move || resource.reads().tab_counts(Some(&user), counted).await)
     };
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
@@ -125,6 +125,7 @@ pub(super) async fn list<U: PanelUser>(
     } else {
         Vec::new()
     };
+    let summarized = summarizes(&schema.table);
     let after_page = loaded_after_page(schema.table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
@@ -162,7 +163,16 @@ pub(super) async fn list<U: PanelUser>(
             },
             recordIconNodes => row_prop(|page| json(&page.record_icon_nodes)),
             groups => row_prop(|page| json(&page.groups)),
-            summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
+            pageSummaries => if summarized {
+                after_page(live(records_prop(page, |page| json(&page.page_summaries)), &listeners))
+            } else {
+                inertia::null()
+            },
+            allSummaries => if summarized {
+                live(all_summaries_prop(Some(&user), &resource, &query), &listeners)
+            } else {
+                inertia::null()
+            },
             lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
             query => after_page(inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, Some(&user), &query, row));
@@ -217,10 +227,11 @@ async fn guest_list<U: PanelUser>(
         inertia::null()
     } else {
         let resource = Arc::clone(&resource);
-        inertia::defer(async move || tab_counts(&*resource, None, counted).await)
+        inertia::defer(async move || resource.reads().tab_counts(None, counted).await)
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
+    let summarized = summarizes(&schema.table);
     let after_page = loaded_after_page(schema.table.lazy_loaded);
     let props = props! {
         resource => schema_prop,
@@ -237,7 +248,16 @@ async fn guest_list<U: PanelUser>(
         recordVersions => inertia::null(),
         recordIconNodes => after_page(records_prop(page, |page| json(&page.record_icon_nodes))),
         groups => after_page(records_prop(page, |page| json(&page.groups))),
-        summaries => after_page(records_prop(page, |page| json(&page.summaries))),
+        pageSummaries => if summarized {
+            after_page(records_prop(page, |page| json(&page.page_summaries)))
+        } else {
+            inertia::null()
+        },
+        allSummaries => if summarized {
+            all_summaries_prop(None, &resource, &query)
+        } else {
+            inertia::null()
+        },
         lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
         query => after_page(inertia::lazy({
             let (query, page) = (query.clone(), records(&resource, None, &query, None));
@@ -376,6 +396,12 @@ fn records_prop<U: PanelUser, T: Serialize + Send + 'static>(
 ) -> Prop {
     let page = records(resource, user, query, row);
     inertia::lazy(async move || page.await.map(|page| pick(&page)))
+}
+
+// A request of its own, so that neither the rows nor the tabs' counts wait for an aggregate of every matching record.
+fn all_summaries_prop<U: PanelUser>(user: Option<&U>, resource: &Arc<dyn Resource<U>>, query: &TableQuery) -> Prop {
+    let (user, resource, query) = (user.cloned(), Arc::clone(resource), query.clone());
+    inertia::defer(async move || resource.reads().summaries(user.as_ref(), query, Vec::new()).await).group("summaries")
 }
 
 // A list that scrolls infinitely appends rows past the page that its URL names.
@@ -554,22 +580,6 @@ fn record_modal_prop<U: PanelUser>(
     } else {
         inertia::optional(modal)
     }
-}
-
-async fn tab_counts<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    user: Option<&U>,
-    tabs: Vec<String>,
-) -> laravel::Result<BTreeMap<String, u64>> {
-    let mut counts = BTreeMap::new();
-    for tab in tabs {
-        let query = TableQuery {
-            tab: Some(tab.clone()),
-            ..TableQuery::default()
-        };
-        counts.insert(tab, resource.reads().count(user, query).await?);
-    }
-    Ok(counts)
 }
 
 pub(crate) async fn create<U: PanelUser, I: PanelId>(

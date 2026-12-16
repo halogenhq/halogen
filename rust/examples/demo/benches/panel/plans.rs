@@ -302,7 +302,6 @@ async fn sqlite(statement: &Statement) -> laravel::Result<Vec<String>> {
 /// migrations gave them.
 pub struct Indexes {
     full_text: String,
-    author: String,
     trigrams: Vec<String>,
 }
 
@@ -344,12 +343,15 @@ impl Indexes {
             )));
         }
         Ok(Some(Self {
-            full_text: one("posts", "to_tsvector")?,
-            author: one("posts", "(user_id")?,
+            full_text: one("posts", "(search_vector)")?,
             trigrams,
         }))
     }
 }
+
+/// The index of the order that the posts list opens in, and the one of its published posts, on every engine.
+const POSTS_ORDER: &str = "posts_publication_id_stage_published_at_id_index";
+const PUBLISHED_ORDER: &str = "posts_publication_id_published_stage_published_at_id_index";
 
 /// What a case's plan must show: the plan of the statement that `reads` names and that holds `holds`, with every node
 /// of `shows` and none of `lacks`.
@@ -387,8 +389,10 @@ impl Reads {
     }
 }
 
-/// What the plan of the case `name` must show on `engine` at `rows` rows. A search's page and count read every match,
-/// as the posts' relevance does, so their plans start from the indexes. The subscribers' page, in their key's order,
+/// What the plan of the case `name` must show on `engine` at `rows` rows. The posts list reads its pages in order from
+/// an index, with no sort. A search's page and count read every match,
+/// as the posts' relevance does, so their plans start from the indexes. An author's posts are a set of keys of their
+/// own beside those of the text, never the two indexes' rows read together. The subscribers' page, in their key's order,
 /// may walk the key until it holds a page of matches, so their count, which reads them all up to its limit, is the one
 /// that must use the trigram indexes, and only once the table is large: PostgreSQL plans a small one by its status's
 /// B-tree index.
@@ -404,15 +408,25 @@ fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> O
         ("postgres", "posts: search an author", Some(indexes)) => Some(Expected {
             reads: Reads::Page("posts"),
             holds: "websearch_to_tsquery",
-            shows: vec!["BitmapOr".to_owned(), scan(&indexes.full_text), scan(&indexes.author)],
-            lacks: vec!["Seq Scan on posts"],
+            shows: vec![scan(&indexes.full_text)],
+            lacks: vec!["BitmapOr"],
         }),
-        ("postgres", "posts: last page", Some(_)) => Some(Expected {
-            reads: Reads::Page("posts"),
-            holds: "order by",
-            shows: vec!["Index Scan Backward".to_owned()],
-            lacks: vec![],
-        }),
+        (_, "posts: list" | "posts: last page" | "posts: filter", _) => {
+            let index = if name == "posts: filter" {
+                PUBLISHED_ORDER
+            } else {
+                POSTS_ORDER
+            };
+            Some(Expected {
+                reads: Reads::Page("posts"),
+                holds: "order by",
+                shows: vec![match engine {
+                    "sqlite" => format!("INDEX {index}"),
+                    _ => format!("using {index}"),
+                }],
+                lacks: vec!["Sort", "Sort:", "filesort", "USE TEMP B-TREE FOR ORDER BY"],
+            })
+        }
         ("postgres", "subscribers: search", Some(indexes)) if rows >= 100_000 => Some(Expected {
             reads: Reads::Count("subscribers"),
             holds: "ilike",

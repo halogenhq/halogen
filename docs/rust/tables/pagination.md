@@ -26,7 +26,9 @@ The standard sizes are 10, 25, 50 and 100. The first size is the default unless 
 
 ## Choose how the list counts
 
-A numbered list runs an exact count alongside the records query. Links can carry `total` to reuse it. Halogen recounts near the end or when the returned rows contradict that total. Remembered queries omit it. For late pages Halogen can read backward to shorten the offset.
+A numbered list counts its matches exactly, beside the first page's records. A link to another page carries the list's `total`, so that page reads its records alone. Remembered queries omit it.
+
+The list reads the pages of its second half from the end, which keeps the last pages as fast as the first. It counts again for those, and when the rows contradict the total. An order by a count, a closure, a group's labels or a search's relevance reads from the start alone.
 
 To bound that work, cap the count. To skip it, choose simple or cursor pages.
 

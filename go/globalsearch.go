@@ -235,22 +235,24 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
 	}
 	match := searched.Searched()
-	q, _, err := bind.Search(ctx, r.scoped(ctx), match, terms)
+	scoped := r.scoped(ctx)
+	found, _, err := bind.Search(ctx, scoped, match, terms)
 	if err != nil {
 		return nil, err
 	}
-	if match.Mode == schema.SearchModeFullText {
-		q = bind.Relevance(ctx, q, match, terms)
-	}
-	q = r.underParents(ctx, q)
-	if s.modify != nil {
-		q = q.Scope(func(b *model.Builder[M]) *model.Builder[M] { return s.modify(b, text) })
+	found, scores := bind.Relevance(ctx, found, match, terms)
+	narrow := func(b *model.Builder[M]) *model.Builder[M] {
+		b = r.underParents(ctx, b)
+		if s.modify == nil {
+			return b
+		}
+		return b.Scope(func(b *model.Builder[M]) *model.Builder[M] { return s.modify(b, text) })
 	}
 	limit := 10
 	if s.limit != nil {
 		limit = *s.limit
 	}
-	records, err := q.Limit(limit).Get(ctx)
+	records, err := bind.Ranked(ctx, narrow(scoped), narrow(found), scores, r.keyColumn, 0, limit)
 	if err != nil {
 		return nil, err
 	}

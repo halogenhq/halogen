@@ -187,10 +187,12 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
-    page.equals(
-        "summaries",
-        json!({ "page": { "fee": { "sum": 3_600 } }, "all": { "fee": { "sum": 6_800 } } }),
-    );
+    page.equals("pageSummaries", json!({ "fee": { "sum": 3_600 } }))
+        .missing("allSummaries")
+        .deferred("summaries", &["allSummaries"]);
+    page.reload_only(&["allSummaries"])
+        .await
+        .equals("allSummaries", json!({ "fee": { "sum": 6_800 } }));
     // The ready stage goes on to the next page, and its total counts each of its posts.
     page.equals(
         "groups",
@@ -200,6 +202,38 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
             { "key": "ready", "title": "Ready", "start": 9, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
         ]),
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_unfiled_posts_have_a_total_of_their_own_beside_each_sections(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    for (title, category, fee) in [
+        ("Filed", Some(news.id), 100),
+        ("Breaking", Some(news.id), 200),
+        ("Unfiled", None, 400),
+    ] {
+        create!(Post::factory() { user: &admin, title: title, category_id: category, fee: fee })
+            .recycle(&forge)
+            .await?;
+    }
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .query([("group", "category__name")])
+        .index::<PostResource>()
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
+    page.equals("groups.0.summaries", json!({ "fee": { "sum": 300 } }))
+        .equals("groups.1.key", Value::Null)
+        .equals("groups.1.summaries", json!({ "fee": { "sum": 400 } }));
     Ok(())
 }
 

@@ -21,6 +21,7 @@ use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
+use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::table::{FilterValue, PaginationMode, Table};
 use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
@@ -343,8 +344,8 @@ pub(crate) struct ListRequest {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposedRecords {
     pub(crate) page: Value,
-    pub(crate) groups: Option<Vec<crate::schema::props::RecordGroup>>,
-    pub(crate) summaries: Option<crate::schema::props::TableSummaries>,
+    pub(crate) groups: Option<Vec<RecordGroup>>,
+    pub(crate) summaries: Option<TableSummaries>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -484,6 +485,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .reads()
             .index(Some(self.user), query.clone(), narrowing)
             .await?;
+        let summaries = if summaries {
+            self.summaries(query.clone(), index.page_summaries).await?
+        } else {
+            None
+        };
         let declared = self.resource.schema().declared();
         let labels = column_labels(&declared.table);
         let rows = index
@@ -519,18 +525,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .map(|query| self.cursor(query))
             .transpose()?;
         let groups = index.groups.map(serde_json::to_value).transpose()?;
-        let summaries = if summaries {
-            index.summaries.map(serde_json::to_value).transpose()?
-        } else {
-            None
-        };
         Ok(ExposedPage {
             rows,
             count,
             is_count_capped,
             next,
             groups,
-            summaries,
+            summaries: summaries.map(serde_json::to_value).transpose()?,
         })
     }
 
@@ -543,7 +544,16 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let excluded = self.exposure().excluded_fields();
         let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
-        let index = self.resource.reads().index(Some(self.user), query, narrowing).await?;
+        let index = self
+            .resource
+            .reads()
+            .index(Some(self.user), query.clone(), narrowing)
+            .await?;
+        let summaries = if summaries {
+            self.summaries(query, index.page_summaries).await?
+        } else {
+            None
+        };
         let withheld = match self.exposure().representation {
             Some(_) => self.withheld().await?,
             None => BTreeSet::new(),
@@ -570,8 +580,22 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(ExposedRecords {
             page: records,
             groups: index.groups,
-            summaries: index.summaries.filter(|_| summaries),
+            summaries,
         })
+    }
+
+    async fn summaries(
+        &self,
+        query: TableQuery,
+        page: Option<ColumnSummaries>,
+    ) -> laravel::Result<Option<TableSummaries>> {
+        let withheld = self.exposure().excluded_fields().to_vec();
+        let all = self
+            .resource
+            .reads()
+            .summaries(Some(self.user), query, withheld)
+            .await?;
+        Ok(all.map(|all| TableSummaries { page, all }))
     }
 
     async fn represented(&self, key: &str) -> laravel::Result<Option<Value>> {

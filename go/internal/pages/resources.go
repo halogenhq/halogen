@@ -56,6 +56,7 @@ func (ResourcesEdit) Component() string { return string(schema.PageComponentReso
 // Halogen/Resources/Index, whose widgets' data are keyed props.
 type ResourcesIndex struct {
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates"`
+	AllSummaries        *inertia.Prop                       `json:"allSummaries,omitzero"`
 	BulkActions         *inertia.Prop                       `json:"bulkActions,omitzero"`
 	Can                 *inertia.Prop                       `json:"can,omitzero"`
 	CanCreate           *inertia.Prop                       `json:"canCreate,omitzero"`
@@ -68,6 +69,7 @@ type ResourcesIndex struct {
 	Heading             *schema.PageHeading                 `json:"heading,omitzero"`
 	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
 	LazyStates          *inertia.Prop                       `json:"lazyStates,omitzero"`
+	PageSummaries       *inertia.Prop                       `json:"pageSummaries,omitzero"`
 	Query               *inertia.Prop                       `json:"query,omitzero"`
 	RecordActions       *inertia.Prop                       `json:"recordActions,omitzero"`
 	RecordIconNodes     *inertia.Prop                       `json:"recordIconNodes,omitzero"`
@@ -81,7 +83,6 @@ type ResourcesIndex struct {
 	Simple              *bool                               `json:"simple,omitzero"`
 	SubNavigation       []schema.SubNavigationItem          `json:"subNavigation,omitzero"`
 	SubNavigationBadges *inertia.Prop                       `json:"subNavigationBadges,omitzero"`
-	Summaries           *inertia.Prop                       `json:"summaries,omitzero"`
 	TabCounts           *inertia.Prop                       `json:"tabCounts,omitzero"`
 }
 

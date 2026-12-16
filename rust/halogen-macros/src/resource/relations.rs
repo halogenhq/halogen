@@ -290,14 +290,19 @@ pub(super) fn relations(
                 ));
                 search_keys.push(key.clone());
                 // Joined under the column's name, so that a relation to the model's own table, or
-                // two relations to one table, don't clash.
+                // two relations to one table, don't clash, and without the related record's other
+                // columns, which a raw condition on the list could otherwise name.
                 joins.push(quote_spanned!(span=>
                     if name == #key {
                         let related = <#model as ::laravel::model::Model>::META;
                         let foreign = foreign_key(#relation_name).map_or("", |field| field.name);
+                        let values = ::laravel::db::table(related.table).select((
+                            ::laravel::db::col(related.key.name()).alias("halogen_related_key"),
+                            ::laravel::model::Column::name(&#model::#column),
+                        ));
                         return builder.left_join(
-                            ::std::format!("{} as {}", related.table, #key),
-                            ::laravel::db::col(::std::format!("{}.{}", #key, related.key.name())).eq(column(foreign)),
+                            ::laravel::db::sub(values, #key),
+                            ::laravel::db::col(::std::format!("{}.halogen_related_key", #key)).eq(column(foreign)),
                         );
                     }
                 ));
@@ -412,7 +417,7 @@ pub(super) fn relations(
                     mode: ::halogen::table::SearchMode,
                 ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
                     let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
-                    related_matches(self.0, &self.2, relation, matches).await.map(::core::option::Option::Some)
+                    related_matches(self.0, &self.2, relation, matches).await
                 }
             }
 
@@ -427,7 +432,7 @@ pub(super) fn relations(
                     mode: ::halogen::table::SearchMode,
                 ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
                     let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
-                    related_matches(self.0, &self.2, relation, matches).await.map(::core::option::Option::Some)
+                    related_matches(self.0, &self.2, relation, matches).await
                 }
             }
 
@@ -453,17 +458,17 @@ pub(super) fn relations(
                 }
             }
 
-            /// The records whose related record through `relation` meets `matches`. Through a
-            /// `#[belongs_to]` relation, the related records' keys come first, so that the foreign
-            /// key's index finds the records, beside the search's other columns, as `fk in (keys)`;
-            /// past `MAX_RELATED_MATCHES` of them, and through any other relation, a subquery finds
-            /// the records.
+            /// The records whose related record through `relation` meets `matches`, or `None` when
+            /// no related record does. Through a `#[belongs_to]` relation, the related records' keys
+            /// come first, so that the foreign key's index finds the records, beside the search's
+            /// other columns, as `fk in (keys)`; past `MAX_RELATED_MATCHES` of them, and through any
+            /// other relation, a subquery finds the records.
             async fn related_matches<R: ::laravel::model::Relation<ResourceModel>, N: ::laravel::model::Model>(
                 relation: R,
                 related: &::laravel::db::Builder<N>,
                 name: &str,
                 matches: ::laravel::db::Condition,
-            ) -> ::laravel::Result<::laravel::db::Condition> {
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
                 let max = ::halogen::table::MAX_RELATED_MATCHES;
                 if let ::core::option::Option::Some(foreign) = foreign_key(name) {
                     let keys: ::std::vec::Vec<N::Key> = ::core::clone::Clone::clone(related)
@@ -472,10 +477,10 @@ pub(super) fn relations(
                         .pluck(<N as ::laravel::model::Model>::META.key)
                         .await?;
                     if keys.len() as u64 <= max {
-                        return ::core::result::Result::Ok(column(foreign.name).is_in(keys));
+                        return ::core::result::Result::Ok((!keys.is_empty()).then(|| column(foreign.name).is_in(keys)));
                     }
                 }
-                ::core::result::Result::Ok(::laravel::model::Relation::exists_where(relation, matches))
+                ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(relation, matches)))
             }
         }
     });

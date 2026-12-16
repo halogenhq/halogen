@@ -33,7 +33,9 @@ Install `unaccent` in each database where lists search text with accent folding.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
 
-For trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) shows both setups.
+For trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the same expression the query uses, `immutable_unaccent(column)`, with a GIN index and `gin_trgm_ops`. For full-text search, match the index's text search configuration to `Table.SearchLanguage`, which defaults to `english`.
+
+A full-text index finds the words, but ranking a record parses its text again. `Table.SearchVector` reads the parsed words from the table's `search_vector` column, a stored generated `tsvector` over the columns that the list searches, with a GIN index. Leave the column out of the model. The Forge's [search migration](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/database/migrations/search.go) sets up the trigram indexes and the vector.
 
 ### MySQL and MariaDB
 
@@ -79,6 +81,17 @@ Missing values sort last in either direction. Use `SortNulls(table.NullsFirst)` 
 Pass `OrderTable` to the orders resource's `Table` method. Sort by **Shipped at** to keep unshipped orders at the top. Sort by **Number** for binary order.
 
 ::include[../../../go/examples/shop/docs/reference/databases/admin/orders.go#reference/databases/2]{meta='title="admin/orders.go"'}
+
+An index holds missing values at the end where its engine sorts them: PostgreSQL puts them last going up and first going down, and the other engines the other way round. A sort that wants them there orders by the column alone. One that wants them at the other end says so with `nulls first` or `nulls last` on PostgreSQL and SQLite, and orders first by whether the value is missing on MySQL and MariaDB. These index parts hold each sort of a nullable column.
+
+| Sort | PostgreSQL | MySQL | MariaDB and SQLite |
+|---|---|---|---|
+| Descending, nulls last | `shipped_at desc nulls last` | `shipped_at desc` | `shipped_at desc` |
+| Ascending, nulls last | `shipped_at` | `(shipped_at is null), shipped_at` | SQLite reads `shipped_at` when it's the first level. MariaDB has none, since it indexes no expression |
+| Ascending, nulls first | `shipped_at nulls first` | `shipped_at` | `shipped_at` |
+| Descending, nulls first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | SQLite reads `shipped_at desc` when it's the first level. MariaDB has none |
+
+End the index with the key in the direction of the last level. MySQL, MariaDB and SQLite end every index with the key already, going up, which serves a last level that goes up too. An index also serves the reverse of the order it holds.
 
 A cursor needs a value for each sort key. Keep numbered pagination for a sortable nullable column such as `ShippedAt`.
 

@@ -8,7 +8,6 @@ import type {
     Resource,
     ResourceRecord,
     TableLayout,
-    TableSummaries,
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
@@ -45,6 +44,7 @@ import {
 } from '@/components/table/data-table-cells';
 import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
+import type { FooterSummaries } from '@/components/table/data-table-summary';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { SortableInstructions } from '@/components/fields/sortable';
@@ -126,7 +126,7 @@ type Props = {
     };
     isCollapsed: (group: RecordGroup | null) => boolean;
     empty: ReactNode;
-    summaries?: TableSummaries | null;
+    summaries?: FooterSummaries | null;
     // Where the rows send their order as they move: `{panel}/{resource}`.
     reordering?: { base: string };
 };

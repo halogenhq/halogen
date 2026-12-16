@@ -49,13 +49,15 @@ Use `Label` to tell the reader what the value measures. `Locale` fixes the forma
 
 ## How the values are counted
 
-Halogen asks the database for all the aggregates of a given set of rows in one query. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
+Halogen reads all the aggregates of the rows in view in one query and those of all their groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. Null values contribute to none of them. With no values, count and sum return zero. The average and the endpoints of a range are null.
 
 An integer sum outside the safe integer range of a JavaScript number travels as text. Floating-point sums and averages travel as numbers. A range keeps the column's value type at both ends.
 
 ## Summaries of the page and of all records
 
-The last footer row covers every match after the resource scope, [filters](filter-basics.md), search and [tab](tabs.md) apply. If a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.
+The last footer row covers every match after the resource scope, [filters](filter-basics.md), search and [tab](tabs.md) apply. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.
+
+If a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.
 
 ## Summaries of each group
 
@@ -67,7 +69,7 @@ A summary follows its column's visibility. If `VisibleFor` withholds a column, H
 
 ## Testing
 
-Read the page with the same filter the team uses. On Shop's orders list, compare `summaries.all.number.count` with the total that passes the filter. On a list with several pages, compare `summaries.page.number.count` with the number of rows in view. For `?group=status`, check the first group's title and `groups.0.summaries.number.count` together.
+Read the page with the same filter the team uses. The summaries of every match are a deferred prop: on Shop's orders list, call `ReloadOnly("allSummaries")` on the response and compare `allSummaries.number.count` with the total that passes the filter. On a list with several pages, compare `pageSummaries.number.count` in the first response with the number of rows in view. For `?group=status`, check the first group's title and `groups.0.summaries.number.count` together.
 
 ## See also
 

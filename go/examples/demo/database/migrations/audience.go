@@ -3,11 +3,12 @@ package migrations
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/schema"
 )
 
 func createSubscribersTable(ctx context.Context) error {
-	return schema.Create(ctx, "subscribers", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "subscribers", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("publication_id").Constrained().CascadeOnDelete()
 		table.String("email")
@@ -26,10 +27,22 @@ func createSubscribersTable(ctx context.Context) error {
 		// the list's other sorts and filters.
 		table.Index("publication_id", "status", "created_at")
 		table.Index("publication_id", "created_at")
-		table.Index("publication_id", "first_name")
 		table.Index("publication_id", "last_name")
 		table.Index("publication_id", "confirmed_at")
 	})
+	if err != nil {
+		return err
+	}
+
+	// The sort by name, which ignores case: in the column's own collation
+	// except on SQLite.
+	firstName := "first_name"
+	if db.From(ctx).Dialect() == db.SQLite {
+		firstName += " COLLATE NOCASE"
+	}
+
+	return exec(ctx, "CREATE INDEX subscribers_publication_id_first_name_id_index "+
+		"ON subscribers (publication_id, "+firstName+", id)")
 }
 
 func createIssuesTable(ctx context.Context) error {

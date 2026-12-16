@@ -540,7 +540,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 
 | Feature | Place and why | Rust | Go | Docs |
 |---|---|---|---|---|
-| Tabs with icons and counts | The comments' moderation queue, and the posts that nobody took on or that the site will publish by itself. Cases `lists/tab-counts` and `lists/tab-query`. | `tabs`, `Tab::constraint`, `Tab::query_with`, `badge_count`; `tests/comments/queue.rs`, `tests/posts/table.rs` | `table.NewTab`, `Constraint`, `BadgeCount`; `tests/posts/query_counts_test.go` | [Add tabs to a list](../../../docs/rust/tables/tabs.md) |
+| Tabs with icons and counts | The comments' moderation queue, and the posts that nobody took on or that the site will publish by itself. Cases `lists/tab-counts` and `lists/tab-query`. | `tabs`, `Tab::constraint`, `Tab::query_with`, `badge_count`; `tests/comments/queue.rs`, `tests/posts/table.rs`, `tests/posts/query_counts.rs` | `table.NewTab`, `Constraint`, `BadgeCount`; `tests/posts/query_counts_test.go` | [Add tabs to a list](../../../docs/rust/tables/tabs.md) |
 | Default sorts, on one column or two | The newest comments first, and the posts by stage and then date, as the newsroom works. Case `lists/sort-and-pages`. | `default_sort`, `default_sort_by`; `tests/posts/table.rs` | `DefaultSort`, `DefaultSortBy`; `tests/posts/list_test.go` | [Sort a table](../../../docs/rust/tables/sort.md) |
 | A sort that no column holds | The meetups by their next occurrence, then the cancelled ones, then the past. | `Sort::named(..).query_with(..)`; `tests/events/list.rs` | T70.42 | [Sort a table](../../../docs/rust/tables/sort.md) |
 | Missing values last, or first, and text in either case | A draft without a date comes after the published posts both ways, and unscheduled issues lead. | `sort_nulls(Nulls::First)`; `tests/posts/table.rs` | Nulls last: `tests/posts/list_test.go`. T70.42 for the issues | [Sort a table](../../../docs/rust/tables/sort.md) |
@@ -557,7 +557,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A search box of its own on a column | Support looks a reader up by the address that a bounce names, or by a name. | `searchable_individually`; `tests/audience/subscribers.rs` | `SearchableIndividually`; `tests/audience/search_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
 | A phrase searched whole | Moderators paste in a spam phrase word for word. | `without_split_search_terms()`; `tests/comments/queue.rs` | `WithoutSplitSearchTerms` in `admin/comments.go` | [Search a table](../../../docs/rust/tables/search.md) |
 | Case and accents folded | "pho" finds "Phở", and "huong tran" finds Trần Hương. SQLite folds ASCII case alone in Rust. | `database/migrations`, the `unaccent` extension; `tests/posts/table.rs` | `tests/audience/subscribers_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
-| A full-text search, the most relevant first | An article among years of posts by its words, "releases" finding "Release notes". | `search_mode(SearchMode::FullText)`, `search_language`; `tests/posts/table.rs` | `SearchMode(table.SearchModeFullText)`, `SearchLanguage` in `admin/posts.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
+| A full-text search, the most relevant first | An article among years of posts by its words, "releases" finding "Release notes". | `search_mode(SearchMode::FullText)`, `search_language`, `search_vector`; `tests/posts/table.rs` | `SearchMode(schema.SearchModeFullText)`, `SearchLanguage`, `SearchVector` in `admin/posts.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | A trigram search | Support finds a reader among a million by part of an address. | `search_mode(SearchMode::Trigram)`; `tests/audience/subscribers.rs` | `SearchMode(table.SearchModeTrigram)`; `tests/audience/search_test.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | A search and a sort that keep case and accents | Two old links that differ by case stay two. The Redirects plugin. | `without_search_folding`, `sort_collation(Collation::Binary)`; `tests/posts/redirects.rs` | `WithoutSearchFolding`, `SortCollation(table.CollationBinary)`; `tests/panel/plugins_test.go` | [Search a table](../../../docs/rust/tables/search.md) |
 
@@ -565,7 +565,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 
 | Feature | Place and why | Rust | Go | Docs |
 |---|---|---|---|---|
-| Numbered pages | An editor sees how many posts a search finds, and the next page opens at its first post. Case `lists/per-page`. | The default; `tests/posts/table.rs` | The default; `tests/posts/list_test.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
+| Numbered pages | An editor sees how many posts a search finds, and the next page opens at its first post without counting again. Cases `lists/per-page` and `lists/reused-total`. | The default; `tests/posts/table.rs` | The default; `tests/posts/list_test.go`, `tests/posts/query_counts_test.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
 | Page sizes of the list's own | The audience's lists run long: 25, 50 or 100 readers a page. | `paginated([25, 50, 100])`, `default_pagination_page_option`; `tests/audience/subscribers.rs` | `Paginated` in `admin/subscribers.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
 | A count that stops at a limit | The team searches a million readers rather than reading them through. | `count_limit(10_000)`; `tests/audience/subscribers.rs` | `CountLimit`; `tests/audience/search_test.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | Links to the first and last pages | Support jumps to the first readers who signed up. | `extreme_pagination_links`; `tests/audience/subscribers.rs` | T70.42 | [Paginate and count](../../../docs/rust/tables/pagination.md) |
@@ -630,22 +630,23 @@ A queued export starts with a job that checks the user's access, their place on 
 
 ### Indexes
 
-The migrations of both editions write the same indexes, in `database/migrations`. Every foreign key has one: MySQL and MariaDB create it with the constraint, and the migrations add it for PostgreSQL and SQLite. Index names follow `{table}_{columns}_index`.
+The migrations of both editions write the same indexes, in `database/migrations`. Every foreign key has one: MySQL and MariaDB create it with the constraint, and the migrations add it for PostgreSQL and SQLite. Index names follow `{table}_{columns}_index`. The indexes that hold a list's whole order are written for each engine, since PostgreSQL puts the rows without a value first going down and the others put them last; `halogen:doctor` names the one that a large list lacks.
 
 | Index | What reads it |
 |---|---|
-| `posts`: `publication_id` followed by `created_at`, `id`, `title`, `stage`, `published_at` and `updated_at` | A title's posts in each order that the list sorts them |
+| `posts`: `publication_id, stage, published_at, id` and `publication_id, published, stage, published_at, id` | The order that the posts list opens in, of every post and of the published ones, with no sort |
+| `posts`: `publication_id` followed by `created_at`, `id`, `title`, `published_at` and `updated_at` | A title's posts in each order that the list sorts them |
 | `posts`: `user_id, published`, `reviewer_id`, `category_id`, `subcategory_id`, `cover`, `published_at`, `published, published_at`, `slug` | A writer's drafts, a reviewer's queue, the list's filters, the Calendar, the weekly chart, the fees and the slug's check |
 | `categories`: `publication_id, position`, `publication_id, name`, `parent_id`, and the unique `publication_id, slug` | The website's menu, the sort by name, a section's subsections and a section's address |
 | `tags`: the unique `publication_id, name` and `publication_id, handle`; `post_tag`: `tag_id`; `category_user`: `user_id` | A title's own tags, a tag's posts and a colleague's beats |
 | `issues`: `publication_id` followed by `send_at` and `sent_at`, and the unique `publication_id, number` | The newsletter's calendar and its numbers |
-| `subscribers`: `publication_id` followed by `status, created_at`, `created_at`, `first_name`, `last_name` and `confirmed_at`, and the unique `publication_id, email` | The audience desk's filters and sorts, and one subscription for each reader of a title |
-| `comments`: `post_id`, `status, created_at`, `created_at`, `deleted_at` | A post's count, the queue's tabs and the trash |
+| `subscribers`: `publication_id` followed by `status, created_at`, `created_at`, `last_name`, `confirmed_at` and the name's order (`first_name, email, id`, or `first_name, id` in Go), and the unique `publication_id, email` | The audience desk's filters and sorts, and one subscription for each reader of a title |
+| `comments`: `post_id`, `created_at`, `deleted_at`, and `status, created_at, id` with each comment's post | A post's count, the trash, and the queue's tabs and their counts, which read no comment itself |
 | `meetups`: `venue_id`, `title`, `starts_at`; `agenda_items`: `meetup_id, position`; `venues`: `name`, `city`, `capacity` | The events desk's lists, and a programme in its order |
 | `users`: `name`, `email_verified_at`; `notifications`: `user_id, created_at, id` and `user_id, read_at` | The staff list, and the bell's pages and count |
 | The activity log: `panel, resource, record_key, created_at`, `user_id, created_at` and `batch` | A record's timeline, a colleague's trail and a bulk run's entries |
 | `redirects`: `to_path`, `post_id`, `created_at` | The address that a link leads to, a post's old links, and the Redirects list |
-| The full-text index of the posts' title, slug, excerpt and text, `posts_fts` on SQLite | The posts' search |
+| The full-text index of the posts' title, slug, excerpt and text: `posts.search_vector` on PostgreSQL, `posts_fts` on SQLite | The posts' search |
 | The trigram indexes of the subscribers' address and names, on PostgreSQL | The audience desk's searches |
 
 ### Entries (View pages)

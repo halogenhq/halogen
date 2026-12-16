@@ -140,6 +140,7 @@ type Table struct {
 	infiniteScroll bool
 	wholeSearch    bool
 	searchOnBlur   bool
+	searchVector   bool
 	searchQuery    *bind.Narrowing
 	recordColor    func(record any) schema.Color
 	colorModel     reflect.Type
@@ -494,7 +495,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	pageSizes := cmpOr(t.pageSizes, defaultPageSizes)
 	cursor := t.pages == pagingCursor
 	table := bind.Table{WholeSearch: t.wholeSearch, Model: probe.Type(), Cursor: cursor, Simple: t.pages == pagingSimple}
-	table.Nullable, table.Text = bind.Columns(probe.Type())
+	table.Nullable, table.Text, table.Enums = bind.Columns(probe.Type())
 	problems := slices.Clone(t.problems)
 	var columns []bound
 	var hidden []string

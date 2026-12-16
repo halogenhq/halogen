@@ -91,7 +91,7 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 }
 
 // BadgeCount shows how many records the tab keeps beside its label, which
-// the list counts after the page loads, one count per counted tab.
+// the list counts after the page loads, every counted tab in one query.
 func (t *Tab) BadgeCount() *Tab {
 	t.badgeCount = true
 

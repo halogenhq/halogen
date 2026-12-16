@@ -1,6 +1,7 @@
 import type {
     ActionItem,
     AiAccessState,
+    ColumnSummaries,
     Dashboard,
     Form,
     Infolist,
@@ -19,7 +20,6 @@ import type {
     ResourcesIndexProps,
     SavedViews,
     TableQuery,
-    TableSummaries,
     ValidationErrors,
     Widget,
     Width
@@ -154,9 +154,13 @@ export interface SceneProps {
      */
     groups?: RecordGroup[];
     /**
-     * The summaries of the columns that summarize their values.
+     * The summaries of the page's records, when they aren't all that match.
      */
-    summaries?: TableSummaries;
+    pageSummaries?: ColumnSummaries;
+    /**
+     * The summaries of all the records that match.
+     */
+    allSummaries?: ColumnSummaries;
     /**
      * The values of the table's lazy columns, by the route key of each record and then by column name.
      */

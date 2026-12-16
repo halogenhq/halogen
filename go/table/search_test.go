@@ -16,7 +16,7 @@ func TestAFullTextSearchReadsTheFoldedTextColumnsOfTheIndex(t *testing.T) {
 		table.NewTextColumn(&p.Name).Searchable(),
 		table.NewTextColumn(&p.SKU).Searchable().WithoutSearchFolding(),
 		table.NewTextColumn(&p.Stock).Searchable(),
-	).Searchable(&p.Price).SearchMode(schema.SearchModeFullText).SearchLanguage("english_unaccent").BindTable(probe, "")
+	).Searchable(&p.Price).SearchMode(schema.SearchModeFullText).SearchLanguage("english_unaccent").SearchVector().BindTable(probe, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestAFullTextSearchReadsTheFoldedTextColumnsOfTheIndex(t *testing.T) {
 	if !slices.Equal(bound.FullText, []string{"name", "price"}) {
 		t.Errorf("the full-text index covers %v", bound.FullText)
 	}
-	if searched := bound.Searched(); searched.Mode != schema.SearchModeFullText || searched.Table != "products" || searched.Key != "id" {
+	if searched := bound.Searched(); searched.Mode != schema.SearchModeFullText || !searched.Vector || searched.Table != "products" || searched.Key != "id" {
 		t.Errorf("the search is %+v", searched)
 	}
 }

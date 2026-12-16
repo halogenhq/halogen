@@ -115,6 +115,10 @@ type Inspection struct {
 	Sorted []string
 	// Searched are the model's columns that the list searches.
 	Searched []string
+	// OrderIndex is the index that the order the list opens in lacks, such as
+	// "stage, published_at desc, id desc", or "" when the table has one or
+	// none can hold it.
+	OrderIndex string
 	// Counted is whether each page of the list counts the records.
 	Counted bool
 	// WholeRecords is whether the pages receive every column of a record,
@@ -215,6 +219,10 @@ func (i Inspection) Findings() []string {
 	// A search for a part of a value reads every row whatever the column's
 	// B-tree index, which matters only once the table is large.
 	if i.Rows >= LargeTable {
+		// An order that an index holds in part still sorts the rows that tie on what it holds.
+		if i.OrderIndex != "" {
+			findings = append(findings, fmt.Sprintf("`%s` holds %d rows with no index in the list's default order, so each page sorts the rows it matches: index `(%s)`.", name, i.Rows, i.OrderIndex))
+		}
 		for _, column := range i.Searched {
 			findings = append(findings, fmt.Sprintf("`%s.%s` is searched in %d rows, each of which a search reads: give it a trigram or full-text index.", name, column, i.Rows))
 		}

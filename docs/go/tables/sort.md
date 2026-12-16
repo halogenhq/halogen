@@ -62,6 +62,12 @@ Use `SortCollation(table.CollationBinary)` for identifiers whose character order
 
 The record key breaks ties in the final level's direction. This keeps equal values in one order across pages, though concurrent writes can move records. Cursor paging requires stored sort and group values that hold no null, and refuses at boot a sort by a count, a related record's column or a named sort. Tables that sort in the browser compare the displayed column values.
 
+## Index the default order
+
+A large list reads each page in order from an index that holds the whole default order: the columns that every query compares with one value, such as the tenant's, then each level in its direction, then the key. Any part that the index lacks is sorted, over every record that the list matches. The customers above need an index on `country, name, id`.
+
+A level that can be null follows the engine's own order of nulls where it has one, so its index differs by engine. [Databases](../reference/databases.md#sorting) lists them, and [`halogen:doctor`](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) names the index that a large list lacks.
+
 ## Troubleshooting
 
 ### A sort by a column does nothing

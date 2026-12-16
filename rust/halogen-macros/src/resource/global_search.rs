@@ -260,7 +260,7 @@ pub(super) fn global_search(
                 SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
                 mode => mode,
             };
-            let mut each_term = ::std::vec::Vec::new();
+            let mut elsewhere = ::std::vec::Vec::with_capacity(terms.len());
             for term in &terms {
                 let mut conditions = ::std::vec::Vec::new();
                 for name in &others {
@@ -270,19 +270,21 @@ pub(super) fn global_search(
                     let key = ::std::format!("{}__{}", column.relation().unwrap_or_default(), column.name());
                     conditions.extend(global_relation_condition(column, term, table.is_search_folded(&key), term_mode)?);
                 }
-                each_term.push(::laravel::db::any(conditions));
+                elsewhere.push(conditions);
             }
             let ::core::option::Option::Some(index) = index else {
-                return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
+                return ::core::result::Result::Ok(
+                    elsewhere
+                        .into_iter()
+                        .fold(builder, |builder, conditions| builder.filter(::laravel::db::any(conditions))),
+                );
             };
-            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                ::halogen::macro_support::full_text_match(table, &index, &terms)?.into_iter().collect();
-            if !others.is_empty() || !related.is_empty() {
-                branches.push(::laravel::db::all(each_term));
-            }
-            let builder = builder.filter(::laravel::db::any(branches));
-            ::core::result::Result::Ok(match relevance_in(table, &index, search)? {
-                ::core::option::Option::Some(relevance) => ranked(builder, &relevance, relevance.direction),
+            let indexed = ::halogen::macro_support::full_text_match(table, &index, &terms)?;
+            let builder = builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere));
+            ::core::result::Result::Ok(match ::halogen::macro_support::relevance(table, &index, search)? {
+                ::core::option::Option::Some(relevance) => {
+                    ::halogen::macro_support::ranked(builder, &relevance, relevance.direction)
+                }
                 ::core::option::Option::None => builder,
             })
         }

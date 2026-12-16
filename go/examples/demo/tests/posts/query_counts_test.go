@@ -79,6 +79,21 @@ func postsList(t *testing.T) (*queryLog, *webtest.Response) {
 	return log, list
 }
 
+func TestAVisitThatCarriesTheTotalCountsNothing(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	editor := tests.As(t, client, models.RoleEditor)
+	editor.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	editor.Get("/admin/forge/posts?page=2").AssertOK().AssertProp("records.total", 60)
+	counted := log.take()
+	editor.Get("/admin/forge/posts?page=2&total=60").AssertOK().AssertProp("records.total", 60)
+	if carried := log.take(); len(carried) != len(counted)-1 {
+		t.Errorf("the page ran %d queries with the total, and %d without: %q", len(carried), len(counted), carried)
+	}
+}
+
 func TestTheBellCountsOnlyTheUnreadNotifications(t *testing.T) {
 	log, list := postsList(t)
 	list.ReloadOnly("unreadDatabaseNotificationsCount").AssertProp("unreadDatabaseNotificationsCount", 0)
@@ -99,4 +114,29 @@ func TestTheWeeklyChartCountsOnlyItsPosts(t *testing.T) {
 	// The chart stacks its weeks by section, so it reads the sections, and
 	// then their posts.
 	log.assertRead(t, "categories", "posts")
+}
+
+func TestTheTabsBadgesAreCountedInOneQuery(t *testing.T) {
+	log, list := postsList(t)
+	list.ReloadOnly("tabCounts").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Has("tabCounts.needs_review").Has("tabCounts.scheduled").Etc()
+	})
+	if counted := log.take(); len(counted) != 1 {
+		t.Errorf("the two tabs' badges ran %d queries: %q", len(counted), counted)
+	}
+}
+
+func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	admin := tests.As(t, client, models.RoleAdmin)
+	admin.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	admin.Get("/admin/forge/posts?per_page=50").AssertOK().AssertProp("groups", nil)
+	plain := log.take()
+	admin.Get("/admin/forge/posts?per_page=50&group=stage").AssertOK().AssertProp("groups.2.key", "in_review")
+	if grouped := log.take(); len(grouped) != len(plain)+1 {
+		t.Errorf("the grouped page ran %d queries, and %d without groups: %q", len(grouped), len(plain), grouped)
+	}
 }

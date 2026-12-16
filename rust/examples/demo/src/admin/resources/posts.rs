@@ -788,6 +788,7 @@ impl halogen::ResourceHooks for PostResource {
             .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
             .search_mode(SearchMode::FullText)
             .search_language("english_unaccent")
+            .search_vector()
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2)

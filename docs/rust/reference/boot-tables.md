@@ -126,6 +126,14 @@ ProductResource orders what its full-text search finds by relevance, which `curs
 
 Choose numbered pages for relevance order, or replace full-text relevance with a cursor-compatible order.
 
+### A search vector outside a full-text search
+
+```text
+ProductResource reads its search vector in a full-text search alone: add `search_mode(SearchMode::FullText)`, or remove `search_vector()`
+```
+
+Search in full through [the stored vector](../tables/search.md#fulltext), or drop the setter from a list that matches substrings.
+
 ### An editable column without its form field
 
 ```text

@@ -28,7 +28,9 @@ Pass `OrdersTable` to the orders resource's `Table`. The list opens with 50 orde
 
 ## Choose how the list counts
 
-Numbered pages use Laravel's paginator to count the matches and load the requested page. An exact total lets the user jump to the end or select every match within the [selection limit](../actions/bulk-actions.md#how-a-bulk-run-goes).
+A numbered list counts its matches exactly, beside the first page's records. An exact total lets the user jump to the end or select every match within the [selection limit](../actions/bulk-actions.md#how-a-bulk-run-goes). A link to another page carries the list's `total`, so that page reads its records alone.
+
+The list reads the pages of its second half from the end, which keeps the last pages as fast as the first. It counts again for those, and when the rows contradict the total. An order by a count, a function, a group's labels or a search's relevance reads from the start alone.
 
 For a large customer list, decide how much precision helps. A cap preserves exact counts for narrow searches. Simple and cursor pages skip the total query.
 

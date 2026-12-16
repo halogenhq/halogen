@@ -78,7 +78,7 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 	if len(choices.Search) > 0 {
 		searched.Columns = choices.Search
 	}
-	_, text := Columns(t)
+	_, text, _ := Columns(t)
 	for _, column := range searched.Columns {
 		if !columns[column] {
 			return Records{}, fmt.Errorf("%s has no %s column to search its records by", t, column)

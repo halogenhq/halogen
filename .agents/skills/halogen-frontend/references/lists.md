@@ -77,7 +77,8 @@ A table mounts one of each, however many rows it has. The rows hold the triggers
 ## The query
 
 - `listParams` writes the query string: `search`, `search_columns`, `sort`, `group`, `tab`, `page` or `cursor`, `per_page` and `filter[..]`. An empty `filter[]` or `group=` means that the user cleared a default.
-- A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query.
+- A visit keeps the state and the scroll, replaces the history entry and asks for `RECORD_PROPS` with the props that read the query. A reload under the same query, as after a poll, asks for `LIST_PROPS`.
+- `tabCounts` and `allSummaries` load after the page. `useAllSummaries` asks for the summaries again after the rows of another search, filter or tab, and the footer holds their room with skeletons until they come.
 - An embedded table keeps its query under its namespace, and reloads its own prop.
 - The URL comes first, then the user's default view, then the query that the browser remembers.
 - **The remembered query** is in core's `remembered-query.ts`, by user, tenant and path. `PanelLink` and the command palette put it in the link (`rememberedUrl`), so the click and the prefetch ask for the list as the user left it. A list that opens on a default view of the user's remembers none.

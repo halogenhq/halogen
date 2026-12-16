@@ -589,10 +589,15 @@
                     "tsType": "RecordGroup[]",
                     "description": "The groups of the page's records, in order."
                 },
-                "summaries": {
-                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/summaries",
-                    "tsType": "TableSummaries",
-                    "description": "The summaries of the columns that summarize their values."
+                "pageSummaries": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/pageSummaries",
+                    "tsType": "ColumnSummaries",
+                    "description": "The summaries of the page's records, when they aren't all that match."
+                },
+                "allSummaries": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/allSummaries",
+                    "tsType": "ColumnSummaries",
+                    "description": "The summaries of all the records that match."
                 },
                 "lazyStates": {
                     "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/lazyStates",

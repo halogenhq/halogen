@@ -14,7 +14,7 @@ import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal
 import {
     awaitingLazyStates,
     LAZY,
-    RECORD_PROPS,
+    LIST_PROPS,
     withAskedLazyStates,
     withLazyStates,
     type LazyStateRows,
@@ -31,6 +31,7 @@ import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
+import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
@@ -56,7 +57,8 @@ export default function Index({
     bulkActions,
     recordVersions,
     groups,
-    summaries,
+    pageSummaries,
+    allSummaries,
     lazyStates,
     query,
     filterIndicators,
@@ -93,7 +95,7 @@ export default function Index({
                 : undefined,
         [simple, url, schema],
     );
-    const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
+    const saved = [...LIST_PROPS, ...widgetProps];
     const table = records && can && query && (
         <RecordsTable
             resource={resource}
@@ -107,7 +109,8 @@ export default function Index({
             headerActions={headerActions}
             query={query}
             groups={groups}
-            summaries={summaries}
+            pageSummaries={pageSummaries}
+            allSummaries={allSummaries}
             filterIndicators={filterIndicators}
             tabCounts={tabCounts}
             searchCapped={searchCapped}
@@ -164,13 +167,15 @@ function useRecordModalStart(form?: Form) {
     }, [form]);
 }
 
+type RecordsTableProps = Omit<ComponentProps<typeof DataTable>, 'summaries'> &
+    Pick<Props, 'lazyStates' | 'pageSummaries' | 'allSummaries'>;
+
 // The lazy columns' values arrive after the rows, asked for by the route keys of the rows that wait for them.
-function RecordsTable({
-    lazyStates,
-    ...props
-}: ComponentProps<typeof DataTable> & { lazyStates: Props['lazyStates'] }) {
-    const { resource, records } = props;
+function RecordsTable({ lazyStates, pageSummaries, allSummaries, ...props }: RecordsTableProps) {
+    const { resource, records, query } = props;
     const routeKey = resource.recordRouteKeyName;
+    const all = useAllSummaries(allSummaries, query, !!resource.table.clientSide);
+    const summaries = useMemo(() => (all === null ? null : { page: pageSummaries, all }), [pageSummaries, all]);
     const [asked, setAsked] = useState<LazyStateRows>(NO_ROWS);
     const rows = useMemo(
         () => withLazyStates(records, lazyStates, routeKey, asked),
@@ -193,7 +198,7 @@ function RecordsTable({
                     }
                 />
             )}
-            <DataTable {...props} records={rows} />
+            <DataTable {...props} records={rows} summaries={summaries} />
         </div>
     );
 }

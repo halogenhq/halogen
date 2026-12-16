@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{Driver, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -21,9 +21,23 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // sorts and filters.
             table.index(["publication_id", "status", "created_at"]);
             table.index(["publication_id", "created_at"]);
-            table.index(["publication_id", "first_name"]);
             table.index(["publication_id", "last_name"]);
             table.index(["publication_id", "confirmed_at"]);
         })
-        .await
+        .await?;
+
+    // The sort by name, which ignores case: in the columns' own collation except on SQLite.
+    tx.query(match tx.driver() {
+        Driver::Sqlite => {
+            "CREATE INDEX subscribers_publication_id_first_name_email_id_index \
+             ON subscribers (publication_id, first_name COLLATE NOCASE, email COLLATE NOCASE, id)"
+        }
+        _ => {
+            "CREATE INDEX subscribers_publication_id_first_name_email_id_index \
+             ON subscribers (publication_id, first_name, email, id)"
+        }
+    })
+    .statement()
+    .await
+    .map(drop)
 }

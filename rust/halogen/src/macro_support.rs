@@ -14,6 +14,7 @@ pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actio
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
+pub use crate::console::list_order::{ListOrder, list_order};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
@@ -26,9 +27,10 @@ pub use crate::resource::finders::{
     find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
     route_key, route_keys, select_options,
 };
-pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::list::{ListOrder, counts, cursor_page, numbered_page, simple_page};
+pub use crate::resource::order::{collation_name, nulls_key};
 pub use crate::resource::pages::replicated;
-pub use crate::resource::query::{full_text_match, full_text_search};
+pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
@@ -43,9 +45,7 @@ pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
-pub use crate::table::search::{
-    engine_searched, engine_text_fields, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query,
-};
+pub use crate::table::search::{engine_searched, engine_text_fields};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 

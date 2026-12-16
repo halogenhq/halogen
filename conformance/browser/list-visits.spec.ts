@@ -36,17 +36,21 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     ).toEqual([]);
 
     // A search keystroke reloads only the records, their groups, abilities, URLs, actions, versions and icons, the
-    // filters' indicators, whether the search stopped at its cap, the columns' summaries (the fees' sum, a74be58ed), the
-    // query, and the header widget, which all follow the list's search.
+    // filters' indicators, whether the search stopped at its cap, the sum of the page's fees, the query, and the header
+    // widget, which all follow the list's search. The sum of every match's fees follows in a request of its own.
     await page.goto('/admin/forge/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
+    const summed = page.waitForRequest(
+        (request) =>
+            request.url().includes('search=') && request.headers()['x-inertia-partial-data'] === 'allSummaries',
+    );
     await page.getByLabel('Search').fill('a');
     const request = await searched;
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
     expect(headers['x-inertia-partial-data'], 'the search asks for the table and the widget alone').toBe(
-        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,recordIconNodes,filterIndicators,searchCapped,summaries,query,widget:posts-per-week',
+        'records,groups,can,recordUrls,recordActions,bulkActions,recordVersions,recordIconNodes,filterIndicators,searchCapped,pageSummaries,query,widget:posts-per-week',
     );
     const { props } = await (await request.response())!.json();
     expect(Object.keys(props), 'the search response holds the records and the query').toEqual(
@@ -54,6 +58,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     );
     expect(props, 'the search response leaves out the schema').not.toHaveProperty('resource');
     expect(props, 'the search response leaves out canCreate').not.toHaveProperty('canCreate');
+    await summed;
 
     // A save invalidates the list that the sidebar prefetched before it.
     await page.goto('/admin/forge/posts');

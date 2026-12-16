@@ -1689,8 +1689,8 @@ type TextColumn struct {
 	WithoutClick *bool `json:"withoutClick,omitzero"`
 }
 
-// Summarizer is a summary of a TextColumn's values, whose value the list page's summaries carry
-// under its Kind, for the page, for all the matching records and for each group.
+// Summarizer is a summary of a TextColumn's values, whose value a list's summaries carry under its
+// Kind, for the page, for all the matching records and for each group.
 type Summarizer struct {
 	// Kind is what the summary computes, which also names its value.
 	Kind SummaryKind `json:"kind"`

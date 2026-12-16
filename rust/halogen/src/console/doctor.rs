@@ -19,6 +19,7 @@ use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
+use super::list_order::ListOrder;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
@@ -52,6 +53,8 @@ pub struct Inspection {
     pub columns: Vec<DatabaseColumn>,
     /// The table's indexes, with its primary key.
     pub indexes: Vec<DatabaseIndex>,
+    /// The order that the list opens in, or none when no index can hold it.
+    pub default_order: Option<ListOrder>,
     /// The columns of each of the table's foreign keys.
     pub foreign_keys: Vec<Vec<String>>,
     /// How many rows the table holds.
@@ -204,6 +207,16 @@ impl Inspection {
                     scope.join("`, `")
                 ),
             });
+        }
+        // An order that an index holds in part still sorts the rows that tie on what it holds.
+        if self.rows >= LARGE_TABLE
+            && let Some(order) = &self.default_order
+            && let Some(index) = order.missing_index(&scope)
+        {
+            findings.push(format!(
+                "`{name}` holds {} rows with no index in the list's default order, so each page sorts the rows it matches: index `({index})`.",
+                self.rows
+            ));
         }
         // A search for a part of a value reads every row whatever the column's B-tree index, which
         // matters only once the table is large.
@@ -738,6 +751,7 @@ mod tests {
                 index(&["user_id", "title"], false),
                 index(&["title"], false),
             ],
+            default_order: None,
             foreign_keys: vec![vec!["user_id".to_owned()]],
             rows: 10,
             pagination: PaginationMode::Default,

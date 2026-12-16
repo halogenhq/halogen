@@ -227,6 +227,41 @@ pub mod fulltext_2 {
     //#endregion tables/search/11
 }
 
+pub mod stored_vector {
+    use crate::models::Product;
+    use halogen::table::{SearchMode, Table};
+    fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/search/stored-vector
+        table
+            .searchable((Product::name, Product::description))
+            .search_mode(SearchMode::FullText)
+            .search_language("english")
+            .search_vector()
+        //#endregion tables/search/stored-vector
+    }
+}
+
+pub mod stored_vector_migration {
+    //#region tables/search/stored-vector-migration
+    use laravel::db::{Driver, Transaction};
+
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+        if tx.driver() != Driver::Postgres {
+            return Ok(());
+        }
+        for statement in [
+            "ALTER TABLE products ADD COLUMN search_vector tsvector GENERATED ALWAYS AS (\
+             to_tsvector('english', coalesce(name, '')) \
+             || to_tsvector('english', coalesce(description, ''))) STORED",
+            "CREATE INDEX products_search_vector ON products USING gin (search_vector)",
+        ] {
+            tx.query(statement).statement().await?;
+        }
+        Ok(())
+    }
+    //#endregion tables/search/stored-vector-migration
+}
+
 pub mod search_through_a_closure {
     //#region tables/search/13
     use halogen::form::{Form, TextInput};

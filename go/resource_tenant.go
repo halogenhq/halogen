@@ -165,7 +165,12 @@ func (r *Resource[M, U]) tenantScope(builder *model.Builder[M], key any) *model.
 	case owner == nil:
 		return builder
 	case owner.by == ownedByParent && r.parentKeys != nil:
-		return builder.WhereIn(owner.relation.ForeignKey, r.parentKeys(key))
+		table, parents := bind.TableOf(reflect.TypeFor[M]()), bind.TableOf(owner.relation.Related)
+		if table == parents {
+			return builder.WhereIn(owner.relation.ForeignKey, r.parentKeys(key))
+		}
+		// SQLite lists every key of an in before the first record, where an exists looks up each record's parent.
+		return builder.WhereExists(r.parentKeys(key).WhereColumn(parents+"."+owner.relation.OwnerKey, "=", table+"."+owner.relation.ForeignKey))
 	case owner.by == ownedByParent:
 		// The panel's boot refuses a parent that no resource owns, so only a
 		// resource outside a panel gets here, and it reaches nothing.

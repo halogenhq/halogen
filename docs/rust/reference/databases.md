@@ -61,7 +61,7 @@ Use write-ahead logging for reads during writes. For [full-text search](../table
 
 ## Sorting
 
-Text ordering has its own collation. Nulls sort last in both directions by default. Halogen uses native placement where possible and a null-order expression elsewhere.
+Text ordering has its own collation. Nulls sort last in both directions by default.
 
 | Engine | Default `Collation::CaseInsensitive` | `Collation::Binary` |
 |---|---|---|
@@ -74,6 +74,17 @@ This `OrderResource` requires the number on its form. Its table imports `Collati
 ::include[../../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Sorting by number uses binary order. Searching the number also preserves case because the column disables folding. Sorting by shipment time puts unshipped orders first.
+
+An index holds nulls at the end where its engine sorts them: PostgreSQL puts them last going up and first going down, and the other engines the other way round. A sort that wants them there orders by the column alone. One that wants them at the other end orders first by whether the value is missing. These index parts hold each sort of a nullable column.
+
+| Sort | PostgreSQL | MySQL and SQLite | MariaDB |
+|---|---|---|---|
+| Descending, nulls last | `(shipped_at is null), shipped_at desc` | `shipped_at desc` | `shipped_at desc` |
+| Ascending, nulls last | `shipped_at` | `(shipped_at is null), shipped_at` | None, since it indexes no expression |
+| Ascending, nulls first | `(shipped_at is null) desc, shipped_at` | `shipped_at` | `shipped_at` |
+| Descending, nulls first | `shipped_at desc` | `(shipped_at is null) desc, shipped_at desc` | None |
+
+End the index with the key in the direction of the last level. MySQL, MariaDB and SQLite end every index with the key already, going up, which serves a last level that goes up too. An index also serves the reverse of the order it holds.
 
 ## Concurrent saves
 

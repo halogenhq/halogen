@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{Driver, Transaction};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -46,7 +46,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["publication_id", "created_at"]);
             table.index(["publication_id", "id"]);
             table.index(["publication_id", "title"]);
-            table.index(["publication_id", "stage"]);
             table.index(["publication_id", "published_at"]);
             table.index(["publication_id", "updated_at"]);
             // A writer's posts and drafts.
@@ -63,5 +62,27 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["published_at"]);
             table.index(["published", "published_at"]);
         })
-        .await
+        .await?;
+
+    // The order that the posts list opens in, of every post and of the published ones: by stage, the
+    // latest first and the posts without a date last. Postgres puts those first going down, so its
+    // list orders them apart, as its indexes do.
+    let indexes = match tx.driver() {
+        Driver::Postgres => [
+            "CREATE INDEX posts_publication_id_stage_published_at_id_index \
+             ON posts (publication_id, stage, (published_at IS NULL), published_at DESC, id DESC)",
+            "CREATE INDEX posts_publication_id_published_stage_published_at_id_index \
+             ON posts (publication_id, published, stage, (published_at IS NULL), published_at DESC, id DESC)",
+        ],
+        _ => [
+            "CREATE INDEX posts_publication_id_stage_published_at_id_index \
+             ON posts (publication_id, stage, published_at DESC, id DESC)",
+            "CREATE INDEX posts_publication_id_published_stage_published_at_id_index \
+             ON posts (publication_id, published, stage, published_at DESC, id DESC)",
+        ],
+    };
+    for index in indexes {
+        tx.query(index).statement().await?;
+    }
+    Ok(())
 }

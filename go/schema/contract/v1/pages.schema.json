@@ -2543,6 +2543,17 @@
                             "description": "What each action of the header and the table's toolbar that runs on no record is for the\nuser, by name.",
                             "type": "object"
                         },
+                        "allSummaries": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ColumnSummaries"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The summaries of all the records that the list's search, filters and tab match, which load after\nthe page: none for a table without any."
+                        },
                         "bulkActions": {
                             "anyOf": [
                                 {
@@ -2626,6 +2637,17 @@
                                 "object",
                                 "null"
                             ]
+                        },
+                        "pageSummaries": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/ColumnSummaries"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The summaries of the page's records, for the columns that summarize their values: none for a table\nwithout any, and for a list with one page or one that scrolls on without pages."
                         },
                         "query": {
                             "$ref": "./query.schema.json#/$defs/TableQuery",
@@ -2719,17 +2741,6 @@
                             },
                             "description": "The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested\nresource's parent record's are those of the resources nested under that record, and the cluster's\nthose of its members. None when no item has a badge.",
                             "type": "object"
-                        },
-                        "summaries": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./records.schema.json#/$defs/TableSummaries"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "The summaries of the columns that summarize their values: none for a table without any."
                         },
                         "tabCounts": {
                             "additionalProperties": {

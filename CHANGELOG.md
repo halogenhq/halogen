@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `changeField` and `leaveField`, what a control runs as the user changes it and leaves it.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
+- `Table::search_vector` in Rust and `Table.SearchVector` in Go match and rank a full-text search on PostgreSQL by a stored `tsvector` column that the application's migration adds.
+- `halogen:doctor` names the index that the default order of a list of 100,000 rows or more lacks.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
 - An HTTP case's `keepsOnceProps` sends the once props of its last page, and `"$absent"` stands for a key that isn't there.
 - A response carries the drawing of each Lucide icon that it names, as `iconNodes` beside the names and `recordIconNodes` beside a page of records, so a page shows its icons in its first render and the painted shell shows the navigation's. The browser fetched a file for each icon, after Lucide's map of them all.
@@ -57,6 +59,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
 - A table's rows share one tooltip, one popover for the reasons of their disabled actions, and one menu for each group of their actions, where each trigger had its own.
 - A table registers the shortcut of a row action once, where each row did.
+- A full-text search reads the index and each column or relationship beside it apart, as a union of keys, and ranks in both editions only what the index finds. Go reads a page's keys first, and then its records.
+- What a full-text search finds outside its index follows in the table's default sort, where it followed by key alone.
+- Go: a numbered list counts beside its first page's records, shows the `total` that a visit to another page carries instead of counting again, and reads the pages of its second half from the end.
+- Go: a page past the last shows the last page.
+- Go: a list whose records belong to a tenant through a parent looks up each record's parent, where SQLite listed every parent's key first.
+- One query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
+- One query sums every group of a page, in place of one for each.
+- The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
+- A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 
 ### Fixed
 
@@ -67,6 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A field with live validation in a repeater's item or a builder's block is validated with the save, where leaving it asked the server about the form's own field of the same name.
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
+- Go: a grouped list keeps its groups together while a full-text search ranks it.
 
 ## [0.4.0] - 2026-12-16
 

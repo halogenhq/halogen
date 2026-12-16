@@ -48,7 +48,7 @@ func TestTheTeamSharesAnOrderQueueGroupedByStatus(t *testing.T) {
 	orders.SaveView(t, colleague.From(list), view).AssertForbidden()
 	queue := colleague.Get(list + "?" + shared.State.Query).AssertOK()
 	queue.AssertProp("groups.0.title", "Pending")
-	queue.AssertProp("summaries.all.number.count", 320)
+	queue.ReloadOnly("allSummaries").AssertProp("allSummaries.number.count", 320)
 	pending, err := model.Query[models.Order]().WhereEq("status", models.OrderStatusPending).Count(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -84,9 +84,9 @@ func TestTheOrderItemFooterCountsUnitsAcrossPages(t *testing.T) {
 	for _, item := range items {
 		units += int64(item.Quantity)
 	}
-	page := client.ActingAs(&admin).Get("/admin/order-items").AssertOK()
-	page.AssertProp("summaries.all.quantity.sum", units)
-	page.AssertProp("summaries.all.quantity.average", float64(units)/float64(len(items)))
+	footer := client.ActingAs(&admin).Get("/admin/order-items").AssertOK().ReloadOnly("allSummaries")
+	footer.AssertProp("allSummaries.quantity.sum", units)
+	footer.AssertProp("allSummaries.quantity.average", float64(units)/float64(len(items)))
 }
 
 func TestTheStoresMenuOpensWithATopLevelCategory(t *testing.T) {

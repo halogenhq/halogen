@@ -280,6 +280,10 @@ func (s *suite) deleteReadersAfter(b *testing.B, last int64) int64 {
 
 func (s *suite) posts() {
 	s.visit("posts: list", s.admin, postsURL)
+	// The fees of every post, which the list asks for after its page.
+	s.visit("posts: summaries", s.admin.
+		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
+		WithHeader("X-Inertia-Partial-Data", "allSummaries"), postsURL)
 	s.visit("posts: search", s.admin, postsURL+"?search=kubernetes")
 	s.visit("posts: search an author", s.admin, postsURL+"?search=linh+tran")
 	// A reader's dish, searched as an editor types it, without its accents, which the full-text index folds. No seeded

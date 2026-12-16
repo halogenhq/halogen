@@ -22,7 +22,7 @@ use crate::form::{Field, FieldAccess, FileRules};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
 use crate::relation_manager::RelationManager;
-use crate::schema;
+use crate::schema::{self, props::ColumnSummaries};
 use crate::widgets::WidgetConfiguration;
 
 /// The values of a [`PanelColumn`] for the records of one page of a list: an `async fn` or an async
@@ -711,8 +711,17 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         })
     }
 
-    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64> {
-        self.inner.reads().count(user, query)
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
+        self.inner.reads().tab_counts(user, tabs)
+    }
+
+    fn summaries<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        query: TableQuery,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        self.inner.reads().summaries(user, query, withheld)
     }
 
     fn matching_keys<'a>(

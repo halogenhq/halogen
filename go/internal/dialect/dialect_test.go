@@ -65,12 +65,14 @@ func TestATrigramSearchFoldsThroughTheIndexedFunctionOnPostgreSQLAlone(t *testin
 	}
 }
 
-func TestTheNullsKeyPutsTheRecordsWithoutAValueLastOrFirst(t *testing.T) {
-	if got, want := dialect.NullsKey(db.MySQL, "posts.published_at", false), "case when `posts`.`published_at` is null then 1 else 0 end"; got != want {
-		t.Errorf("nulls last: %s, not %s", got, want)
-	}
-	if got, want := dialect.NullsKey(db.Postgres, "issues.sends", true), `case when "issues"."sends" is null then 0 else 1 end`; got != want {
-		t.Errorf("nulls first: %s, not %s", got, want)
+func TestEachEngineHasAnEndOfItsOwnForTheRowsWithoutAValue(t *testing.T) {
+	for d, places := range map[db.Dialect]bool{db.Postgres: true, db.SQLite: true, db.MySQL: false, db.MariaDB: false} {
+		if up, down := dialect.NullsFirst(d, false), dialect.NullsFirst(d, true); up != (d != db.Postgres) || down != (d == db.Postgres) {
+			t.Errorf("%s puts them first going up %v, and going down %v", d, up, down)
+		}
+		if dialect.PlacesNulls(d) != places {
+			t.Errorf("%s takes nulls first and nulls last: %v", d, !places)
+		}
 	}
 }
 

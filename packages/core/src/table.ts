@@ -29,6 +29,7 @@ export {
 export {
     type ListParams,
     RECORD_PROPS,
+    LIST_PROPS,
     ROW_PROPS,
     GROUP,
     LIST_SEARCH,

@@ -26,7 +26,7 @@ The open tab narrows the list together with the search and the filters. A name i
 
 ## Count each tab's records
 
-`BadgeCount` shows how many records the tab keeps beside its label, and `BadgeColor` replaces the badge's gray. The list counts them after the page loads, one query per counted tab, apart from the page that the list shows. Each count keeps to the resource's scope, its `QueryFunc` included, and to the tab's own conditions, whatever the search and the filters.
+`BadgeCount` shows how many records the tab keeps beside its label, and `BadgeColor` replaces the badge's gray. The list counts them after the page loads, every counted tab in one query. Each count keeps to the resource's scope, its `QueryFunc` included, and to the tab's own conditions, whatever the search and the filters.
 
 ## Keep records by a condition
 

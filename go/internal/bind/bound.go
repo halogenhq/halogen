@@ -241,6 +241,9 @@ type Table struct {
 	// SearchLanguage is PostgreSQL's text search configuration of a
 	// full-text search, or "" for english.
 	SearchLanguage string
+	// SearchVector is whether a full-text search on PostgreSQL reads the
+	// table's search_vector column.
+	SearchVector bool
 	// FullText are the searchable text columns that the search folds, which
 	// the model's full-text index covers, as a user who sees every column
 	// searches them.
@@ -282,6 +285,9 @@ type Table struct {
 	// Text are the model's columns of text, whose sorts compare them in a
 	// collation.
 	Text []string
+	// Enums are those of Text whose type is the application's own, such as
+	// a status, whose sorts compare the values as the database stores them.
+	Enums []string
 	// NullsFirst are the columns whose sorts put the records without a
 	// value first.
 	NullsFirst []string
@@ -347,7 +353,7 @@ type LiveEvent struct {
 // index only over all the columns that it covers, and a match in the
 // withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Vector: t.SearchVector, Table: TableOf(t.Model)}
 	searched.Key, _ = KeyColumn(t.Model)
 	if t.SearchMode == schema.SearchModeFullText {
 		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {
@@ -369,8 +375,9 @@ func (t *Table) OrdersByRelevance(query schema.TableQuery) bool {
 }
 
 // Columns returns the columns of the model t that may hold NULL, its
-// pointer fields, and those of text, whose fields hold strings, in order.
-func Columns(t reflect.Type) (nullable, text []string) {
+// pointer fields, those of text, whose fields hold strings, and those of
+// text whose type is the application's own, such as an enum, in order.
+func Columns(t reflect.Type) (nullable, text, enums []string) {
 	for _, field := range db.Fields(t) {
 		typ := t.FieldByIndex(field.Index).Type
 		if typ.Kind() == reflect.Pointer {
@@ -379,10 +386,13 @@ func Columns(t reflect.Type) (nullable, text []string) {
 		}
 		if typ.Kind() == reflect.String {
 			text = append(text, field.Column)
+			if typ != reflect.TypeFor[string]() {
+				enums = append(enums, field.Column)
+			}
 		}
 	}
 
-	return nullable, text
+	return nullable, text, enums
 }
 
 // For returns the table as the user on ctx sees it, with the names of the
@@ -431,6 +441,17 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 			if err := f.WithoutColumns(f, withheld); err != nil {
 				return nil, nil, err
 			}
+		}
+	}
+	narrowed.Schema.DefaultSort, narrowed.Schema.DefaultSortThen = nil, nil
+	for _, level := range t.defaultSort() {
+		sort := schema.DefaultSort{Column: level.Name, Descending: level.Descending}
+		switch {
+		case out(level.Name):
+		case narrowed.Schema.DefaultSort == nil:
+			narrowed.Schema.DefaultSort = &sort
+		default:
+			narrowed.Schema.DefaultSortThen = append(narrowed.Schema.DefaultSortThen, sort)
 		}
 	}
 	narrowed.Counts = maps.Clone(t.Counts)

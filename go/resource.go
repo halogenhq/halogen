@@ -1316,7 +1316,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
 	filtered := r.aggregateQueries(req, list.Aggregates)
-	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
+	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
 	}
@@ -1332,25 +1332,27 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	switch {
 	case limit > 0:
 		page.Number, page.Size = 1, limit
-		simple, err := builder.SimplePaginate(req, page)
+		found, err := listing.Get(req, 0, limit+1)
 		if err != nil {
 			return recordList{}, err
 		}
+		simple := pagination.NewSimple(found, page)
 		paginator, items = simple, simple.Items()
 	case r.list.Cursor:
-		cursor, err := r.cursorPage(req, builder, page, query)
+		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
 		if err != nil {
 			return recordList{}, err
 		}
 		paginator, items, scroll = cursor.WithQueryString(), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
-		simple, err := builder.SimplePaginate(req, page)
+		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
 		}
+		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.WithQueryString(), simple.Items()
 	default:
-		counted, err := r.paginate(req, builder, page)
+		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
@@ -1358,32 +1360,26 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
 
-	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
-// Past the CountLimit, the total is the records known to exist, the page's and one more when another follows.
-func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M], page pagination.Page) (*pagination.Paginator[M], error) {
-	limit := r.list.CountLimit
-	if limit == 0 {
-		return builder.Paginate(ctx, page)
-	}
-	counted, err := builder.Limit(limit + 1).Count(ctx)
+func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page, counted *int64) (*pagination.Paginator[M], error) {
+	var items []M
+	number, total, err := bind.NumberedPage{
+		Number: page.Number, Size: page.Size, Total: counted,
+		CountLimit: r.list.CountLimit, Reverses: listing.Reverses(), Count: listing.Count,
+		Read: func(ctx context.Context, window bind.Window) (int, error) {
+			var err error
+			items, err = listing.Window(ctx, window)
+			return len(items), err
+		},
+	}.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	size := max(page.Size, 1)
-	offset := page.Offset()
-	items, err := builder.Offset(offset).Limit(size + 1).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	total := counted
-	if counted > limit {
-		total = max(limit+1, offset+len(items))
-	}
-	items = items[:min(len(items), size)]
+	page.Number = number
 
-	return pagination.New(items, total, page), nil
+	return pagination.New(items[:min(len(items), page.Size)], total, page), nil
 }
 
 func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
@@ -1406,10 +1402,12 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 }
 
 func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error) {
-	counts := map[string]int64{}
 	if r.records != nil {
-		return counts, nil
+		return map[string]int64{}, nil
 	}
+	var names []string
+	var kept []*db.Query
+	key := bind.TableOf(reflect.TypeFor[M]()) + "." + r.keyColumn
 	for _, tab := range r.list.Tabs {
 		if !tab.BadgeCount {
 			continue
@@ -1418,17 +1416,19 @@ func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error
 		if err != nil {
 			return nil, err
 		}
-		if limit := r.list.CountLimit; limit > 0 {
-			builder = builder.Limit(limit + 1)
-		}
-		count, err := builder.Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		counts[tab.Name] = int64(count)
+		names = append(names, tab.Name)
+		kept = append(kept, builder.Reorder().Select(key))
+	}
+	counts, err := bind.Counts(ctx, kept, r.list.CountLimit)
+	if err != nil {
+		return nil, err
+	}
+	byTab := make(map[string]int64, len(names))
+	for i, name := range names {
+		byTab[name] = counts[i]
 	}
 
-	return counts, nil
+	return byTab, nil
 }
 
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
