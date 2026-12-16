@@ -7,13 +7,11 @@ test.describe('webkit', () => {
     for (const width of [1440]) {
         test(`what an observer leaves undelivered at ${width} px`, async ({ baseURL }) => {
             test.setTimeout(400_000);
-            const browser = await webkit.launch();
             const observe = () => {
                 const log: string[] = ((window as never as { observed: string[] }).observed = []);
-                const name = (element: Element) => {
+                const name = ({ target: element, contentRect: { width, height } }: ResizeObserverEntry) => {
                     let depth = 0;
                     for (let at: Element | null = element; at; at = at.parentElement) depth += 1;
-                    const { width, height } = element.getBoundingClientRect();
                     return `${element.tagName}[${element.getAttribute('data-slot') ?? element.className.toString().slice(0, 50)}]@${depth} ${width.toFixed(2)}x${height.toFixed(2)}`;
                 };
                 const Native = window.ResizeObserver;
@@ -23,9 +21,8 @@ test.describe('webkit', () => {
                         const id = (count += 1);
                         const from = (new Error().stack ?? '').split('\n').slice(1, 4).join(' < ').replaceAll(location.origin, '');
                         super((entries, observer) => {
-                            log.push(`${performance.now().toFixed(1)} #${id} ${entries.map((entry) => name(entry.target)).join(' | ').slice(0, 600)} {${from.slice(0, 200)}}`);
+                            log.push(`${performance.now().toFixed(1)} #${id} ${entries.map(name).join(' | ').slice(0, 600)} {${from.slice(0, 200)}}`);
                             callback(entries, observer);
-                            log.push(`   after #${id} ${entries.map((entry) => name(entry.target)).join(' | ').slice(0, 600)}`);
                         });
                     }
                 };
@@ -33,9 +30,11 @@ test.describe('webkit', () => {
             };
             let found = 0;
             for (let run = 0; run < 60 && found < 4; run += 1) {
-                // Each in a context of its own, whose cache is empty.
+                // Each in a browser of its own, as the first scenario of a worker.
+                const browser = await webkit.launch();
                 const context = await browser.newContext({
                     baseURL,
+                    bypassCSP: true,
                     storageState: sessionFile('admin'),
                     viewport: { width, height: 900 },
                     hasTouch: width < 800,
@@ -54,10 +53,9 @@ test.describe('webkit', () => {
                     found += 1;
                     console.log(`RUN ${run} at ${width}\n${log.slice(Math.max(0, at - 24), at + 24).join('\n')}`);
                 }
-                await context.close();
+                await browser.close();
             }
             console.log(`FOUND ${found} at ${width}`);
-            await browser.close();
         });
     }
 });
