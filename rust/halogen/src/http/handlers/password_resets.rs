@@ -1,4 +1,4 @@
-use laravel::auth::{Passwords, ResetPasswordEmail};
+use laravel::auth::{Authenticatable, Passwords, ResetPasswordEmail};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::mail::{self, Address};
