@@ -29,6 +29,8 @@ jobs:
         run: npm test
 
   rust:
+    needs: frontend
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -52,8 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
-        working-directory: .
+      - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
@@ -62,9 +63,9 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
+      - run: cargo nextest run -p halogen-schema -p halogen --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() }}
-        run: cargo nextest run -p halogen-demo --test audience --test staff --test events --cargo-profile ci --locked --no-fail-fast
+        run: cargo nextest run -p halogen-demo --cargo-profile ci --locked --no-fail-fast
 
   rust-lint:
     runs-on: ubuntu-latest
@@ -86,6 +87,8 @@ jobs:
       - run: cargo clippy -p halogen -p halogen-macros -p halogen-demo --all-targets --locked --keep-going -- -D warnings
 
   go:
+    needs: frontend
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -94,11 +97,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
-          cp packages/core/lang/en.json go/lang/en.json
-          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+      - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
-      - run: go test ./tests/events ./tests/audience ./tests/staff
+      - run: go test ./...
         working-directory: go/examples/demo
         env:
           DATABASE_URL: 'sqlite::memory:'
@@ -106,7 +107,7 @@ jobs:
         run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
         working-directory: go/examples/demo
       - if: ${{ !cancelled() }}
-        run: go test . ./halogentest/... ./schema
+        run: go test ./...
         working-directory: go
       - if: ${{ !cancelled() }}
         run: go tool -modfile=tools/go.mod golangci-lint run ./...
