@@ -1,6 +1,6 @@
 name: database-images
 
-# Copies the database images of CI's services from Docker Hub to ghcr.io/halogenhq each week, since the full matrix
+# Copies the database images of CI's services from Docker Hub to ghcr.io/halogenhq/ci each week, since the full matrix
 # starts some fifty services at once, which Amazon's public registry refuses without a login. A failed copy leaves the
 # last one in place.
 
@@ -35,6 +35,6 @@ jobs:
       # Every platform, since the browser suite runs on arm64.
       - run: >-
           skopeo copy --all --retry-times 3
-          "docker://docker.io/library/$IMAGE" "docker://ghcr.io/$GITHUB_REPOSITORY_OWNER/$IMAGE"
+          "docker://docker.io/library/$IMAGE" "docker://ghcr.io/$GITHUB_REPOSITORY_OWNER/ci/$IMAGE"
         env:
           IMAGE: ${{ matrix.image }}
