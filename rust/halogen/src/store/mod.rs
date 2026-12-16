@@ -156,7 +156,8 @@ pub(crate) struct StoreUse {
     pub create: bool,
     /// It has an Edit page, or an edit action.
     pub edit: bool,
-    /// It has a delete action, on a record or in bulk.
+    /// It has a delete action, on a record or in bulk, other than one whose `delete_with` replaces the
+    /// store's delete.
     pub delete: bool,
     /// It has another record action or bulk action, which runs on a record that the store finds.
     pub actions: bool,
