@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -126,10 +127,52 @@ func Issues() *Resource[models.Issue] {
 				table.NewTextColumn(&i.SentAt).Label("Sent").DateTime().Sortable(),
 			)
 		}).
-		RecordActions(action.NewEditAction(), action.NewDeleteAction()).
+		RecordActions(action.NewRecordAction(SendTestIssue{}), action.NewEditAction(), action.NewDeleteAction()).
 		// The editor reads the issue through on its View page, and sends it
 		// from there.
-		ViewHeaderActions(action.NewRecordAction(SendIssue{}), action.NewEditAction())
+		ViewHeaderActions(action.NewRecordAction(SendTestIssue{}), action.NewRecordAction(SendIssue{}), action.NewEditAction())
+}
+
+// SendTestIssue sends an issue to the editor's own address, to read it as
+// the subscribers will, its note greeting the editor. An issue without a
+// section has nothing to read yet.
+type SendTestIssue struct{}
+
+// Definition shows it as a button, disabled for an issue without a section.
+func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
+	return d.Label("Send test").
+		Button().
+		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
+}
+
+// Authorize lets the editors, who write the newsletter, send a test.
+func (SendTestIssue) Authorize(ctx context.Context, user *models.User, issue *models.Issue) error {
+	return policies.SendTestIssue(issue)(ctx, user)
+}
+
+// Handle mails the issue to the editor at once, under a subject that marks
+// it a test.
+func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *models.User, _ struct{}) (*action.Result, error) {
+	var firstName string
+	if names := strings.Fields(user.Name); len(names) > 0 {
+		firstName = names[0]
+	}
+	email, err := issueEmail(ctx, issue, func(tag models.SubscriberTag) string {
+		if tag == models.SubscriberTagFirstName {
+			return firstName
+		}
+
+		return user.Email
+	})
+	if err != nil {
+		return nil, err
+	}
+	email.Subject = "[Test] " + issue.Subject
+	if err := mail.To(user).Send(ctx, email); err != nil {
+		return nil, err
+	}
+
+	return action.Success(fmt.Sprintf("Test sent to %s.", user.Email)), nil
 }
 
 // SendIssue sends an issue to every subscribed reader of its title, from
@@ -184,7 +227,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	for _, reader := range readers {
-		email, err := issueEmail(ctx, issue, &reader)
+		email, err := issueEmail(ctx, issue, reader.MergeTag)
 		if err != nil {
 			return nil, err
 		}
@@ -202,17 +245,19 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 // IssueEmail is an issue as a reader receives it: the editor's note, its
 // merge tags filled in for the reader, then each section.
 type IssueEmail struct {
-	Issue *models.Issue
-	Intro template.HTML
+	Issue   *models.Issue
+	Subject string
+	Intro   template.HTML
 }
 
 // Build returns the issue's message.
 func (m IssueEmail) Build() mail.Message {
-	return mail.Message{Subject: m.Issue.Subject, View: "mails.issue", Data: m}
+	return mail.Message{Subject: m.Subject, View: "mails.issue", Data: m}
 }
 
-func issueEmail(ctx context.Context, issue *models.Issue, reader *models.Subscriber) (IssueEmail, error) {
-	email := IssueEmail{Issue: issue}
+// value gives each merge tag of the note for the email's reader.
+func issueEmail(ctx context.Context, issue *models.Issue, value func(models.SubscriberTag) string) (IssueEmail, error) {
+	email := IssueEmail{Issue: issue, Subject: issue.Subject}
 	if issue.Intro == nil {
 		return email, nil
 	}
@@ -220,7 +265,7 @@ func issueEmail(ctx context.Context, issue *models.Issue, reader *models.Subscri
 		MergeTagsFunc(func(name string) (string, bool) {
 			switch tag := models.SubscriberTag(name); tag {
 			case models.SubscriberTagFirstName, models.SubscriberTagEmail:
-				return reader.MergeTag(tag), true
+				return value(tag), true
 			}
 			return "", false
 		}).
