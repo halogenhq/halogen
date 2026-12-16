@@ -175,21 +175,24 @@ impl<U> Clone for MenuItem<U> {
 }
 
 impl<U: PanelUser> AnyPanel<U> {
-    pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
+    pub(crate) fn user_menu_actions(&self) -> impl Iterator<Item = &MenuAction<U>> {
         self.navigation
             .user_menu_groups
             .iter()
             .flatten()
             .filter_map(MenuItem::menu_action)
-            .find(|action| action.name() == name)
+    }
+
+    pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
+        self.user_menu_actions().find(|action| action.name() == name)
+    }
+
+    pub(crate) fn tenant_menu_actions(&self) -> impl Iterator<Item = &MenuAction<U>> {
+        self.tenancy.menu_items.iter().filter_map(MenuItem::menu_action)
     }
 
     pub(crate) fn tenant_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
-        self.tenancy
-            .menu_items
-            .iter()
-            .filter_map(MenuItem::menu_action)
-            .find(|action| action.name() == name)
+        self.tenant_menu_actions().find(|action| action.name() == name)
     }
 }
 

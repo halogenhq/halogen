@@ -42,7 +42,7 @@ A relationship select loads its options from `GET {resource}/fields/{field}/opti
 
 ::include[../../../go/examples/shop/docs/testing/forms/tests/orders_test.go#testing/forms/2]{meta='title="tests/orders_test.go"'}
 
-A table's relationship filter loads its options from `GET {resource}/filters/{filter}/options`, and resolves chosen records' labels from repeated `values[]`. A hidden field, or one that the user may not change, answers `403`, and a field that loads no options `404`.
+A table's relationship filter loads its options from `GET {resource}/filters/{filter}/options`, and resolves chosen records' labels from repeated `values[]`. A select of an action's modal loads them from `{action's URL}/fields/{field}/options`, under the access that the run needs. A hidden field, or one that the user may not change, answers `403`, and a field that loads no options `404`.
 
 ## Create and edit the related record in place
 

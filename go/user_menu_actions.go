@@ -89,6 +89,7 @@ func (s *panelShell) menuAction(name string) (*bind.Action, bool) {
 // It returns the route that runs an action.
 func (p *panel) userMenuRoutes(route *routing.Router) *routing.Route {
 	reading(route).Post("/user-menu/actions/{action}/form-state", modalState(p.runUserMenuAction))
+	reading(route).Get("/user-menu/actions/{action}/fields/{field}/options", modalOptions(p.runUserMenuAction))
 
 	return precognitive(route).Post("/user-menu/actions/{action}", p.runUserMenuAction)
 }

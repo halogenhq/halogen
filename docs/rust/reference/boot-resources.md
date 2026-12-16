@@ -141,13 +141,13 @@ the `products` resource's `category_id` creates a record through a form that the
 
 A create option form, from `create_option_form_with`, saves through the related resource's create. Give that form only fields of the related resource's own form, and every field that a create of its model needs. The message names each field it lacks or can't save.
 
-### An action's select has no matching form select
+### An action's select of a model without a resource
 
 ```text
-ProductResource's form has no relationship select of the same column and title as the action `change-category`'s `category_id`: an action's relationship select chooses among the records that the form's does
+the `products` resource's action `change-category` relates its `category_id` to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-Add a relationship select to the resource's form with the same foreign key and the same title column as the action's select.
+Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the user menu, the tenant menu or a multi-factor provider.
 
 ### A relationship select over a column no relation holds
 

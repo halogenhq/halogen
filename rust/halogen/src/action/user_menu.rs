@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::definition::{self, Words};
 use super::record_less::Runner;
 use super::run::{assert_no_uploads, check_modal, modal_for, throttle, validated};
-use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
+use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
 use crate::PanelUser;
 use crate::form::FormSpec;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
@@ -79,18 +79,6 @@ impl<U: PanelUser> MenuAction<U> {
         let definition = A::definition(ActionDefinition::new()).spec;
         check_modal(A::NAME, definition.form.as_ref());
         assert_no_uploads(A::NAME, definition.form.as_ref(), "the user menu's actions");
-        if let Some(field) = definition
-            .form
-            .iter()
-            .flat_map(FormSpec::fields)
-            .find(|field| field.relationship().is_some())
-        {
-            panic!(
-                "the action `{}` can't show the relationship select `{}`: the user menu has no resource of its records",
-                A::NAME,
-                field.name(),
-            );
-        }
         assert!(
             !definition.requires_version,
             "the action `{}` runs on no record, so it has no record's version to require",
@@ -152,6 +140,10 @@ impl<U: PanelUser> MenuAction<U> {
         self.runner.authorize(user).await?.authorize()
     }
 
+    pub(crate) fn modal_form(&self) -> Option<(&str, &FormSpec)> {
+        Some((self.name(), self.form.as_ref()?))
+    }
+
     pub(crate) async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
         self.authorize(user).await?;
         self.form.as_ref().ok_or_else(|| laravel::abort(404))
@@ -161,7 +153,7 @@ impl<U: PanelUser> MenuAction<U> {
         self.authorize(user).await?;
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
-        let values = validated(self.form.as_ref(), user, input, &Relationships::none()).await?;
+        let values = validated(self.form.as_ref(), user, input).await?;
         self.runner.run(user, values)?.await
     }
 

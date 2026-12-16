@@ -351,9 +351,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// mix field types. The input is validated by the fields' rules, as a create form's.
     ///
     /// A relationship select, such as `Select::relationship(ChangeAuthorInput::user_id, User::name)`,
-    /// chooses among the records that the resource's form offers on the column of the same name and
-    /// title, so that the related resource's query scope and policy bound both alike. The panel
-    /// fails to boot when the form has no such select.
+    /// chooses among the records that the related model's resource offers the user, as the select's
+    /// own [`query_with`](crate::form::Select::query_with) narrows them, whatever the resource's form
+    /// has. The panel fails to boot without a resource of that model.
     ///
     /// # Panics
     ///

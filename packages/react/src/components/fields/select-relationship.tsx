@@ -154,7 +154,7 @@ export function RelationshipMultiple({
 
 // The server filters the records, so the combobox keeps every one it gets. Its first load waits until it opens, or with
 // `preload` until it shows. The endpoint sends a page at a time with the total, and the next page loads as the list
-// reaches its last option; a page's own form, whose endpoint sends one list, loads no more.
+// reaches its last option. One that sends a plain list has no more.
 export function useRelatedSearch(
     { url, preload, params, debounce }: Pick<Related, 'url' | 'preload' | 'params' | 'debounce'>,
     initial: SelectOption[],

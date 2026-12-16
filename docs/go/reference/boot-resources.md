@@ -180,29 +180,13 @@ the tags select chooses several records, whose EditOptionForm can't tell which t
 the category_id select's CreateOptionFormWith builds a form of models.Product, but the select chooses records of models.Category: take a *Category
 ```
 
-### An action's select has no matching form select
+### An action's select of a model without a resource
 
 ```text
-halogen: the admin panel's products resource: its form has no relationship select of the same column and title as the change-category action's category_id: an action's relationship select chooses among the records that the form's does
+halogen: the admin panel's products resource: the change-category action's category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-Add a relationship select to the resource's form with the same column and the same title column as the action's select. The action's select takes its policy and its scope from the related resource, which the panel must have:
-
-```text
-halogen: the admin panel's products resource's change-category action's category_id select: the panel has no resource of Category, whose policy and scope bound the records it chooses: register one
-```
-
-A modal asks the resource's form for the options that the server finds, with `OptionsFunc` or `SearchResultsFunc`, so the form needs a select at the same path, over the same parents:
-
-```text
-halogen: the admin panel's customers resource: its form has no select of the same path and parents as the move action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options
-```
-
-A relation manager's action asks the manager's own form, and the message names the manager. An action of a page or of the user menu has no form to ask, so it lists its choices with `Options`:
-
-```text
-the move-store action can't show the select city, whose options the server finds: a page has no form that answers for it: list the choices with Options
-```
+Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the user menu, the tenant menu or a multi-factor provider.
 
 ### A relationship select over a column no relation holds
 

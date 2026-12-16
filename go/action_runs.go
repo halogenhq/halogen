@@ -10,7 +10,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,15 +23,12 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
-	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -1465,175 +1461,5 @@ func (pg *resourcePages) prepare(r *web.Request, action *bind.Action) (any, erro
 		return nil, err
 	}
 
-	return pg.withSelection(r, action, input, checkChosen(r, pg.resource, action.Inputs, input))
-}
-
-// checkChosen refuses a record that the form's select of the same column wouldn't offer the user.
-func checkChosen(r *web.Request, resource *resource, inputs []bind.Input, input any) error {
-	values := reflect.ValueOf(input)
-	for values.Kind() == reflect.Pointer && !values.IsNil() {
-		values = values.Elem()
-	}
-	var fields []reflect.StructField
-	var chosen []reflect.Value
-	var selects []bind.Input
-	for _, field := range inputs {
-		if field.Related == nil || field.Exists == nil || values.Kind() != reflect.Struct {
-			continue
-		}
-		value := values.FieldByIndex(field.Field.Index)
-		if value.Kind() == reflect.Pointer {
-			if value.IsNil() {
-				continue
-			}
-			value = value.Elem()
-		}
-		if value.IsZero() {
-			continue
-		}
-		fields = append(fields, reflect.StructField{Name: "F" + strconv.Itoa(len(fields)), Type: value.Type(), Tag: reflect.StructTag(`json:"` + field.Field.Column + `"`)})
-		chosen, selects = append(chosen, value), append(selects, field)
-	}
-	if len(selects) == 0 {
-		return nil
-	}
-	var form []bind.Input
-	// A page's action runs through pages of no resource.
-	if resource != nil {
-		form = resource.formInputs()
-	}
-	panel, _ := r.Context().Value(panelKey{}).(*panel)
-	scratch := reflect.New(reflect.StructOf(fields))
-	rules := make([]validation.FieldRules, len(selects))
-	for i, field := range selects {
-		scratch.Elem().Field(i).Set(chosen[i])
-		choice := choiceRule{keys: keysOf(chosen[i])}
-		if offered, ok := formSelect(form, field); ok && panel != nil {
-			choice.related, choice.offered = panel.resourceOf(field.Related)
-			choice.holds = offered.Holds
-		}
-		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.MessagesIn(r)), Label: field.AttributeIn(r)}
-	}
-	failed, err := validation.Validator{}.Validate(r.Context(), validation.Input{Target: scratch.Interface(), Fields: rules})
-	switch {
-	case err != nil:
-		return err
-	case len(failed) > 0:
-		return &web.InputError{Fields: failed}
-	}
-
-	return nil
-}
-
-func keysOf(value reflect.Value) []any {
-	if value.Kind() != reflect.Slice {
-		return []any{value.Interface()}
-	}
-	var keys []any
-	for i := range value.Len() {
-		if key := value.Index(i).Interface(); !slices.Contains(keys, key) {
-			keys = append(keys, key)
-		}
-	}
-
-	return keys
-}
-
-func formSelect(form []bind.Input, field bind.Input) (bind.Input, bool) {
-	for _, input := range form {
-		if input.Field.Column == field.Field.Column && input.Related == field.Related && input.Exists != nil && input.Link == nil {
-			return input, true
-		}
-	}
-
-	return bind.Input{}, false
-}
-
-type choiceRule struct {
-	keys    []any
-	related *resource
-	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
-	offered bool
-}
-
-// Validate fails with the exists rule's message on a record that the user
-// may not choose.
-func (c choiceRule) Validate(ctx context.Context, _ validation.Field) error {
-	allowed := c.offered
-	if allowed {
-		var err error
-		if allowed, err = reaches(ctx, c.related, c.holds, c.keys); err != nil {
-			return err
-		}
-	}
-	if !allowed {
-		return &validation.Failure{Rule: "exists"}
-	}
-
-	return nil
-}
-
-// Implicit runs the rule whatever the value: its keys are the modal's own.
-func (choiceRule) Implicit() bool {
-	return true
-}
-
-// A record that the user may not choose has no label.
-func (pg *resourcePages) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
-	panel, inPanel := r.Context().Value(panelKey{}).(*panel)
-	if pg.resource == nil || !inPanel {
-		return nil, nil
-	}
-	labels := map[string]jsontext.Value{}
-	for _, field := range action.Inputs {
-		filled, ok := fill[field.Field.Column]
-		if field.Related == nil || !ok || string(filled) == "null" {
-			continue
-		}
-		offered, ok := formSelect(pg.resource.formInputs(), field)
-		related, has := panel.resourceOf(field.Related)
-		if !ok || !has || offered.OptionLabels == nil {
-			continue
-		}
-		many := filled.Kind() == '['
-		var items []jsontext.Value
-		if !many {
-			items = []jsontext.Value{filled}
-		} else if err := json.Unmarshal(filled, &items); err != nil {
-			continue
-		}
-		var options []schema.SelectOption
-		for _, item := range items {
-			key := reflect.New(field.WireType())
-			if err := json.Unmarshal(item, key.Interface()); err != nil {
-				continue
-			}
-			reached, err := reaches(r, related, offered.Holds, keysOf(key.Elem()))
-			if err != nil {
-				return nil, err
-			}
-			if !reached {
-				continue
-			}
-			found, err := offered.OptionLabels(r, []string{fmt.Sprint(key.Elem().Interface())})
-			if err != nil {
-				return nil, err
-			}
-			options = append(options, found...)
-		}
-		var label any = options
-		if !many {
-			if len(options) == 0 {
-				continue
-			}
-			label = options[0].Label
-		}
-		encoded, err := json.Marshal(label)
-		if err != nil {
-			return nil, err
-		}
-		labels[field.Field.Column] = encoded
-	}
-
-	return labels, nil
+	return pg.withSelection(r, action, input)
 }

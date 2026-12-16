@@ -194,6 +194,10 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	live.Patch("/{record}", handle((*resourcePages).update)).Name("update")
 	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")
 	part.Post("/{record}/actions/{action}/form-state", modalState(handle((*resourcePages).action))).Name("actions.form-state")
+	part.Get("/{record}/actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).action))).Name("actions.fields.options")
+	// A nested resource's /{parent}/{child}/fields/{field}/options is as specific otherwise.
+	part.Where("actions", routing.In("actions", "bulk-actions")).Where("fields", routing.In("fields")).Where("options", routing.In("options")).
+		Get("/{actions}/{action}/{fields}/{field}/{options}", handle((*resourcePages).recordLessModalOptions)).Name("record-less-actions.fields.options")
 	if pages.resource.isNested() {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
@@ -220,6 +224,8 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		// As specific as a row's action otherwise.
 		part.Where("bulk", routing.In("bulk-actions")).Where("form", routing.In(formStateSegment)).
 			Post("/{bulk}/{action}/{form}", modalState(handle((*resourcePages).relationBulkAction))).Name("bulk-actions.form-state")
+		part.Get("/{related}/actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).relationAction))).Name("actions.fields.options")
+		part.Get("/bulk-actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).relationBulkAction))).Name("bulk-actions.fields.options")
 		route.Post("/actions/{action}", handle((*resourcePages).relationLink)).Name("links")
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")

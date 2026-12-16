@@ -93,7 +93,6 @@ mod panel_wide;
 pub(crate) mod queued;
 mod record;
 mod record_less;
-mod relationships;
 mod restore;
 mod result;
 mod run;
@@ -135,8 +134,6 @@ pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, Que
 pub(crate) use self::record::version_text;
 pub use self::record::{ActionState, RecordAction};
 pub use self::record_less::{RecordLessAction, ResourceAction};
-pub use self::relationships::Relationships;
-pub(crate) use self::relationships::unrelated_selects;
 pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub(crate) use self::result::start_download;
 pub use self::result::{ActionResult, ActionStep};

@@ -89,14 +89,10 @@ func NewPageAction[U, I any](action Page[U, I]) *PageAction[U, I] {
 }
 
 // BindAction binds the action over its page, whose target names its user
-// alone. A page has no form that finds a select's options, so its modal may
-// show none of a relationship, of OptionsFunc or of SearchResultsFunc.
+// alone.
 func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
-	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
+	bound, _, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
-		return bind.ActionItem{}, err
-	}
-	if err := unansweredSelect(bound.Schema.Name, "a page", inputs); err != nil {
 		return bind.ActionItem{}, err
 	}
 	a.trigger.apply(&bound.Schema, "")
@@ -104,20 +100,6 @@ func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem
 	a.modal.apply(bound)
 
 	return bind.ActionItem{Action: bound}, nil
-}
-
-// The browser asks the form of the action's resource for a select's options, and owner has none.
-func unansweredSelect(name, owner string, inputs []bind.Input) error {
-	for path, input := range bind.FieldsOf(inputs, "") {
-		switch {
-		case input.Related != nil:
-			return fmt.Errorf("the %s action can't show the relationship select %s: %s has no resource of its records", name, path, owner)
-		case input.Options != nil:
-			return fmt.Errorf("the %s action can't show the select %s, whose options the server finds: %s has no form that answers for it: list the choices with Options", name, path, owner)
-		}
-	}
-
-	return nil
 }
 
 type recordLess[U, I any] interface {

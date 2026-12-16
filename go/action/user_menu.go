@@ -44,15 +44,11 @@ func NewUserMenuAction[U, I any](action UserMenu[U, I]) *UserMenuAction[U, I] {
 }
 
 // BindMenuAction binds the action for the user menu, whose target names
-// its user alone. The menu has no form that finds a select's options, and
-// no endpoint for uploads, so its modal may show neither a file field nor a
-// select of a relationship, of OptionsFunc or of SearchResultsFunc.
+// its user alone. The menu has no endpoint for uploads, so its modal may
+// show no file field.
 func (a *UserMenuAction[U, I]) BindMenuAction(target bind.ActionTarget) (*bind.Action, error) {
 	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
-		return nil, err
-	}
-	if err := unansweredSelect(bound.Schema.Name, "the user menu", inputs); err != nil {
 		return nil, err
 	}
 	for _, input := range inputs {

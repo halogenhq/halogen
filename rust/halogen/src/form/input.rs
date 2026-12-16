@@ -761,86 +761,7 @@ impl FormInput {
         record: Option<&Map<String, Value>>,
         except: Option<&str>,
     ) -> laravel::Result<()> {
-        let mut errors = InvalidInput::new();
-        for field in form.fields() {
-            let name = field.name();
-            let (Some(options), Some((_, resource)), Some(value)) = (
-                field.relationship(),
-                related.iter().find(|(column, _)| *column == name),
-                self.values.get(name).filter(|value| !value.is_null()),
-            ) else {
-                continue;
-            };
-            let mut options = options.clone();
-            options.set_except(except);
-            let stored = record.and_then(|record| record.get(name));
-            let allowed = match value {
-                Value::Array(_) => match attached(value, stored) {
-                    Some(keys) if keys.is_empty() => true,
-                    Some(keys) if resource.authorization().can_view_any(Some(user)).await? => {
-                        resource.reads().can_choose(user, &options, &keys).await?
-                    }
-                    _ => false,
-                },
-                value => {
-                    let current = stored.and_then(option_text);
-                    current.is_some_and(|current| option_text(value) == Some(current))
-                        || (resource.authorization().can_view_any(Some(user)).await?
-                            && resource
-                                .reads()
-                                .record_options_for(user, &options, std::slice::from_ref(value))
-                                .await?
-                                .iter()
-                                .all(Option::is_some)
-                            && !nests_under(*resource, &options, value).await?)
-                }
-            };
-            if !allowed {
-                add_invalid_choice(&mut errors, form, name);
-            }
-        }
-        let held = record
-            .map(|record| item_fields(form.fields(), record))
-            .unwrap_or_default();
-        for item in item_fields(form.fields(), &self.values) {
-            let name = item.field.name();
-            let (Some(options), Some(value)) = (
-                item.field.relationship(),
-                item.values.get(name).filter(|value| !value.is_null()),
-            ) else {
-                continue;
-            };
-            let kept = held.iter().any(|stored| {
-                stored.path == item.path
-                    && stored.values.get(name).and_then(option_text).is_some()
-                    && stored.values.get(name).and_then(option_text) == option_text(value)
-            });
-            if kept {
-                continue;
-            }
-            let resource = related
-                .iter()
-                .map(|(_, resource)| *resource)
-                .find(|resource| options.model() == Some(resource.identity().model()));
-            let allowed = match resource {
-                Some(resource) => {
-                    resource.authorization().can_view_any(Some(user)).await?
-                        && resource
-                            .reads()
-                            .record_options_for(user, options, std::slice::from_ref(value))
-                            .await?
-                            .iter()
-                            .all(Option::is_some)
-                }
-                None => false,
-            };
-            if !allowed {
-                let label = item.field.field_rules().attribute(&item.field.label());
-                let key = format!("{}.{name}", item.item);
-                errors.add(key, format!("The selected {label} is invalid."));
-            }
-        }
-        Precognition::asked(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
+        check_relationships(form, user, &self.values, related, record, except).await
     }
 
     /// Stops the save of a Precognition request once its input is valid, before anything is written
@@ -1025,6 +946,97 @@ fn mutate_dehydrated(
         }
     }
     Ok(())
+}
+
+// The check of `FormInput::check_relationships`, which an action's modal runs on its input too.
+pub(crate) async fn check_relationships<U: Sync + 'static>(
+    form: &FormSpec,
+    user: &U,
+    values: &Map<String, Value>,
+    related: &[(&str, &dyn Resource<U>)],
+    record: Option<&Map<String, Value>>,
+    except: Option<&str>,
+) -> laravel::Result<()> {
+    let mut errors = InvalidInput::new();
+    for field in form.fields() {
+        let name = field.name();
+        let (Some(options), Some((_, resource)), Some(value)) = (
+            field.relationship(),
+            related.iter().find(|(column, _)| *column == name),
+            values.get(name).filter(|value| !value.is_null()),
+        ) else {
+            continue;
+        };
+        let mut options = options.clone();
+        options.set_except(except);
+        let stored = record.and_then(|record| record.get(name));
+        let allowed = match value {
+            Value::Array(_) => match attached(value, stored) {
+                Some(keys) if keys.is_empty() => true,
+                Some(keys) if resource.authorization().can_view_any(Some(user)).await? => {
+                    resource.reads().can_choose(user, &options, &keys).await?
+                }
+                _ => false,
+            },
+            value => {
+                let current = stored.and_then(option_text);
+                current.is_some_and(|current| option_text(value) == Some(current))
+                    || (resource.authorization().can_view_any(Some(user)).await?
+                        && resource
+                            .reads()
+                            .record_options_for(user, &options, std::slice::from_ref(value))
+                            .await?
+                            .iter()
+                            .all(Option::is_some)
+                        && !nests_under(*resource, &options, value).await?)
+            }
+        };
+        if !allowed {
+            add_invalid_choice(&mut errors, form, name);
+        }
+    }
+    let held = record
+        .map(|record| item_fields(form.fields(), record))
+        .unwrap_or_default();
+    for item in item_fields(form.fields(), values) {
+        let name = item.field.name();
+        let (Some(options), Some(value)) = (
+            item.field.relationship(),
+            item.values.get(name).filter(|value| !value.is_null()),
+        ) else {
+            continue;
+        };
+        let kept = held.iter().any(|stored| {
+            stored.path == item.path
+                && stored.values.get(name).and_then(option_text).is_some()
+                && stored.values.get(name).and_then(option_text) == option_text(value)
+        });
+        if kept {
+            continue;
+        }
+        let resource = related
+            .iter()
+            .map(|(_, resource)| *resource)
+            .find(|resource| options.model() == Some(resource.identity().model()));
+        let allowed = match resource {
+            Some(resource) => {
+                resource.authorization().can_view_any(Some(user)).await?
+                    && resource
+                        .reads()
+                        .record_options_for(user, options, std::slice::from_ref(value))
+                        .await?
+                        .iter()
+                        .all(Option::is_some)
+            }
+            None => false,
+        };
+        if !allowed {
+            let label = item.field.field_rules().attribute(&item.field.label());
+            let key = format!("{}.{name}", item.item);
+            errors.add(key, format!("The selected {label} is invalid."));
+        }
+    }
+    Precognition::asked(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
 }
 
 pub(crate) async fn stop_precognition_after_step<U: Send + Sync + 'static>(

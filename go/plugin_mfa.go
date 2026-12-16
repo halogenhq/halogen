@@ -148,6 +148,7 @@ func (p *panel) factorManagement(challenged *routing.Router) {
 		path := factorPath + "/" + provider.ID() + "/actions/{action}"
 		precognitive(changes).Post(path, p.runFactorAction(provider.ID()))
 		reading(challenged).Post(path+"/form-state", modalState(p.runFactorAction(provider.ID())))
+		reading(challenged).Get(path+"/fields/{field}/options", modalOptions(p.runFactorAction(provider.ID())))
 	}
 }
 

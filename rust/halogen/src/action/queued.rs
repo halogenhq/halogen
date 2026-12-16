@@ -323,8 +323,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
         QueuedKind::Bulk => {
             let (versions, input) = (run.versions.clone(), run.input.clone());
             let actions = resource.actions();
-            let mut outcome =
-                gathered(actions.run_bulk_action(user, &run.action, keys, versions, input, &related)).await?;
+            let mut outcome = gathered(actions.run_bulk_action(user, &run.action, keys, versions, input)).await?;
             Outcomes {
                 records: outcome.to_schema(),
                 toast: outcome

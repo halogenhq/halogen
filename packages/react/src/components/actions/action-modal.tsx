@@ -15,8 +15,7 @@ export type ActionModalProps = {
     url: string;
     // The action's name, as the modal reads its record and uploads under it: a footer action's after its parent's.
     name: string;
-    // The resource's URL, or a relation manager's, under which the modal reads its record and its relationship selects
-    // search their options, unless the run's `optionsUrl` names another.
+    // The resource's URL, or a relation manager's, under which the modal reads its record.
     resourceUrl: string;
     slug: string;
     // Who owns the action, for whose action the modal's file fields upload; without it they upload nothing.

@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
-use crate::action::{ActionResult, QueuedRun, RecordLessAction, Relationships};
-use crate::form::{FormSpec, Operation};
+use crate::action::{ActionResult, QueuedRun, RecordLessAction};
+use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
     ActionRun, BulkOutcome, FormRecord, RowAnswers, Selected, Trace, run_action, run_bulk, run_related_action,
 };
@@ -145,13 +145,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
                 let run = ActionRun::new(self, user, parts.record_actions.find(action)?, related);
                 return run_related_action(engine, run, key, input, version, transactions).await;
             }
-            let action = parts
+            let found = parts
                 .record_actions
                 .find(action)
                 .or_else(|_| parts.edit_actions.find(action))
                 .or_else(|_| parts.view_actions.find(action))
                 .or_else(|_| parts.hidden_actions.find(action))?;
-            let run = ActionRun::new(self, user, action, related);
+            let run = ActionRun::new(self, user, found, related).named(action);
             run_action(engine, run, key, input, version, transactions).await
         })
     }
@@ -161,15 +161,14 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         user: &'a U,
         action: &'a str,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
             let action = self.record_less_action(action)?;
             let trace = Trace::new(self.slug(), action.name());
             trace.authorize(action.authorize(user)).await?;
             action.throttle(user, &self.parts.labels.slug).await?;
-            let relationships = Relationships::new(self, related).for_action(action.name());
-            trace.write(action.run(user, input, &relationships)).await
+            let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
+            trace.write(action.run(user, input, Some(&uploads))).await
         })
     }
 
@@ -179,15 +178,11 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         key: &'a str,
         action: &'a str,
         input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
             let (actions, record) = self.actions_on(user, key, action).await?;
-            let relationships = Relationships::new(self, related);
             let attributes = self.parts.model.json(&record)?;
-            actions
-                .modal(user, &record, &attributes, action, input, &relationships)
-                .await
+            actions.modal(user, &record, &attributes, action, input).await
         })
     }
 
@@ -210,6 +205,10 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.parts.modal_forms()
+    }
+
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
@@ -217,15 +216,13 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         keys: &'a [String],
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, BulkOutcome> {
         Box::pin(async move {
             let bulk_action = self.parts.toolbar_actions.find(action)?;
-            let relationships = Relationships::new(self, related);
             let selected = Selected { keys, versions, input };
             let engine = self.engine(Some(user));
             let transactions = self.database_transactions().await;
-            run_bulk(engine, user, bulk_action, relationships, selected, transactions).await
+            run_bulk(engine, user, bulk_action, selected, transactions).await
         })
     }
 

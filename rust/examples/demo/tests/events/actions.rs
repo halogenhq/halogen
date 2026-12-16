@@ -254,7 +254,6 @@ async fn a_tour_rolls_back_without_the_panels_transactions(_app: Application) ->
             &[hanoi.id.to_string(), full.id.to_string()],
             Default::default(),
             serde_json::Map::new(),
-            &[],
         )
         .await?;
     assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 0, 1));
@@ -284,7 +283,6 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
             &[hanoi.id.to_string(), full.id.to_string()],
             Default::default(),
             serde_json::Map::new(),
-            &[],
         )
         .await?;
     assert_eq!((outcome.total(), outcome.succeeded(), outcome.failed()), (2, 1, 0));

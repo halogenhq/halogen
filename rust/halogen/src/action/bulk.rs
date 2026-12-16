@@ -19,8 +19,7 @@ use super::run::{
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
-    version_text,
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_same_panel, overlaps, shows_in, version_text,
 };
 use crate::form::FormSpec;
 use crate::i18n::Label;
@@ -804,6 +803,17 @@ impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
         find_record_less(self.record_less(), name)
     }
 
+    /// The forms of the actions' modals, by the action's name.
+    pub fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let bulk = self
+            .actions()
+            .filter_map(|action| Some((action.name(), action.form.as_ref()?)));
+        let record_less = self
+            .record_less()
+            .filter_map(|action| Some((action.name(), action.form()?)));
+        bulk.chain(record_less).collect()
+    }
+
     /// Whether the toolbar shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
         self.shown()
@@ -1120,18 +1130,17 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
             && !self.disabled.as_ref().is_some_and(|disabled| disabled.call(record))
     }
 
-    /// The run of the action by `user`, once `input` passes the action's modal, and its relationship
-    /// selects `relationships`, for every record that it then runs on.
+    /// The run of the action by `user`, once `input` passes the action's modal, for every record that
+    /// it then runs on.
     pub(crate) async fn prepare<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<BulkRun<'a, U>> {
         if self.undoable {
             super::undo::collect();
         }
-        let values = validated(self.form.as_ref(), user, input, relationships).await?;
+        let values = validated(self.form.as_ref(), user, input).await?;
         Ok(BulkRun {
             action: self,
             user,

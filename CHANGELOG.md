@@ -57,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Table.ModelLabel` and `PluralModelLabel` name a relation manager's records apart from the related resource's.
 - Rust: a field's `after_state_updated` runs in an action's modal. `TestPanel::action_form_state`, `resource_action_form_state`, `bulk_action_form_state` and `page_action_form_state` test it, and `TestRelationManager` has the first and the third.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
+- The modal of any action takes a dependent, searched or relationship select of its own, on a page and in the user menu too. Each loads its options from `GET {action URL}/fields/{field}/options`, authorized as the run.
+- Rust: `TestPanel::action_options`, `resource_action_options`, `bulk_action_options` and `page_action_options` read the options of a modal's select, and `TestRelationManager` has the first and the third.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
@@ -213,7 +215,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
 - Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
-- **Breaking:** Go: the panel refuses to boot with a modal's select whose options the server finds and that the resource's form lacks, which showed no option.
+- **Breaking:** a modal's relationship select offers the records of the related model's resource, narrowed by its own query, where it offered what the form's select of the same column did. The panel refuses to boot with one only when it has no resource of the model.
+- **Breaking:** Rust: an action's run checks what a dependent or searched select chose against its options.
+- **Breaking:** Rust: `ResourceActions::action_form` takes the place of `action_upload` and gives the modal's whole form. `run_record_less_action`, `action_modal` and `run_bulk_action` take no `related`, and `halogen::action::Relationships` is gone.
 - **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 - **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
@@ -304,6 +308,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: an edit page whose record holds more items than a repeater or a builder processes answers `413`, and so does a save with such a list inside an item.
 - The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
 - Go: a page sends each user a resource's infolist, its rows' expansion and an action's modal and content without the fields, entries and layouts that `VisibleFor` hides from them, and with the fields that `EditableFor` keeps from them read-only. A list, a relation manager and a table widget sent every entry of the infolist, and a modal every field and entry.
+- Rust: the run of an extra footer action takes the files that its modal uploaded, where it looked for them under the action's own name and refused their tokens.
 - Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.
 - Go: a View page with an infolist, and its record in a modal, keep the breadcrumb of the resource's cluster.
 - Go: a record that allows none of its list's or relation manager's bulk actions can't be selected, where its row showed a checkbox.

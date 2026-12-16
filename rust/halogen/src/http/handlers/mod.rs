@@ -24,7 +24,7 @@ pub(crate) mod impersonations;
 pub(crate) mod imports;
 pub(crate) mod locales;
 pub(crate) mod manifest;
-pub(crate) mod modal_form_states;
+pub(crate) mod modal_forms;
 pub(crate) mod multi_factor_challenge;
 pub(crate) mod multi_factor_provider_actions;
 pub(crate) mod multi_factor_set_up;

@@ -6,10 +6,13 @@ use serde_json::{Map, Value};
 
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
+use crate::action::MenuAction;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::form::FormSpec;
+use crate::form::options::related_models;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
@@ -467,6 +470,21 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 .to_owned(),
         );
     }
+    problems.extend(unrelated_menu_modals(panel, "the user menu", panel.user_menu_actions()));
+    problems.extend(unrelated_menu_modals(
+        panel,
+        "the tenant menu",
+        panel.tenant_menu_actions(),
+    ));
+    for hosted in panel
+        .auth
+        .multi_factor_authentication
+        .iter()
+        .flat_map(|factors| &factors.hosted)
+    {
+        let owner = format!("the multi-factor provider `{}`", hosted.provider.id());
+        problems.extend(unrelated_menu_modals(panel, &owner, hosted.actions.iter()));
+    }
     for page in &panel.pages {
         for (field, model) in page.related_models() {
             if panel.resource_of(model).is_none() {
@@ -477,6 +495,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
         }
+        problems.extend(unrelated_modals(
+            panel,
+            &format!("the `{}` page", page.slug()),
+            &page.modal_forms(),
+        ));
         if page
             .table_model()
             .is_some_and(|model| panel.resource_of(model).is_none())
@@ -524,6 +547,8 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
         }
+        let owner = format!("the `{}` resource", resource.identity().slug());
+        problems.extend(unrelated_modals(panel, &owner, &resource.actions().modal_forms()));
         for field in resource.schema().form_fields() {
             let Some(options) = field.relationship() else {
                 continue;
@@ -556,15 +581,41 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                     manager.relationship(),
                 ));
             }
+            let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
+            problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
             for (column, model) in manager.related_links() {
                 if panel.unnested_resource_of(model).is_none() {
-                    let owner = format!(
-                        "the `{}` resource's relation manager of `{}`",
-                        resource.identity().slug(),
-                        manager.relationship(),
-                    );
                     problems.push(unlinked(&owner, column));
                 }
+            }
+        }
+    }
+    problems
+}
+
+fn unrelated_menu_modals<'a, U: PanelUser>(
+    panel: &AnyPanel<U>,
+    owner: &str,
+    actions: impl Iterator<Item = &'a MenuAction<U>>,
+) -> Vec<String> {
+    let forms: Vec<_> = actions.filter_map(MenuAction::modal_form).collect();
+    unrelated_modals(panel, owner, &forms)
+}
+
+fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&str, &FormSpec)]) -> Vec<String> {
+    let mut problems: Vec<String> = Vec::new();
+    for (action, form) in forms {
+        for (field, model) in related_models(form) {
+            if panel.resource_of(model).is_some() {
+                continue;
+            }
+            let problem = format!(
+                "{owner}'s action `{action}` relates its `{field}` to a model that the panel has no resource for: add \
+                 that model's resource, whose query scope and policy bound the records it offers"
+            );
+            // An action in several places is one problem.
+            if !problems.contains(&problem) {
+                problems.push(problem);
             }
         }
     }

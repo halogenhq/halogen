@@ -1,9 +1,11 @@
-//! A live field of an action's modal asks at the action's own address what its change does, wherever
-//! the action stands: a record's row, the modal it opens from, the list's selection, a dashboard and
-//! the user menu. Each request is authorized as the run is, runs nothing and writes no session.
+//! The fields of an action's modal ask at the action's own address, wherever the action stands: a
+//! record's row, the modal it opens from, the list's selection, a dashboard and the user menu. A live
+//! field asks what its change does, and a select whose options the server finds asks for them. Each
+//! request is authorized as the run is, runs nothing and writes no session. The run checks the choices
+//! of the modal's own selects, though no form of the panel has them.
 
 use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, UserMenuAction};
-use halogen::form::{Form, FormState, TextInput};
+use halogen::form::{Form, FormState, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
@@ -95,6 +97,8 @@ impl halogen::StoreHooks for ParcelResource {
 pub struct StampInput {
     carrier: String,
     number: String,
+    service: Option<String>,
+    depot: Option<String>,
 }
 
 async fn number_it(state: &mut FormState<StampInput>, _user: &User) -> laravel::Result<()> {
@@ -103,12 +107,40 @@ async fn number_it(state: &mut FormState<StampInput>, _user: &User) -> laravel::
     Ok(())
 }
 
+async fn services(carrier: String) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+    Ok(match carrier.as_str() {
+        "VNP" => vec![("ems", "EMS"), ("parcel", "Parcel post")],
+        "GHN" => vec![("express", "Express")],
+        _ => Vec::new(),
+    })
+}
+
+const DEPOTS: [(&str, &str); 2] = [("hn", "Hanoi"), ("hp", "Haiphong")];
+
+async fn depots(search: String) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+    Ok(DEPOTS
+        .into_iter()
+        .filter(|(_, name)| name.to_lowercase().contains(&search.to_lowercase()))
+        .collect())
+}
+
+async fn depot(code: String) -> laravel::Result<Option<&'static str>> {
+    Ok(DEPOTS
+        .into_iter()
+        .find(|(depot, _)| *depot == code)
+        .map(|(_, name)| name))
+}
+
 fn stamp<M: 'static>(definition: ActionDefinition<M, StampInput>) -> ActionDefinition<M, StampInput> {
     definition.schema((
         TextInput::new(StampInput::carrier)
             .required()
             .after_state_updated(number_it),
         TextInput::new(StampInput::number).required(),
+        Select::new(StampInput::service).options_with(StampInput::carrier, services),
+        Select::new(StampInput::depot)
+            .search_results_with(depots)
+            .option_label_with(depot),
     ))
 }
 
@@ -135,7 +167,7 @@ impl Action<ParcelResource> for Stamp {
     }
 
     async fn handle(_parcel: &mut Parcel, _user: &User, _input: StampInput) -> laravel::Result<ActionResult> {
-        unreachable!("a live field runs no action")
+        unreachable!("no test runs the action")
     }
 }
 
@@ -151,7 +183,7 @@ impl BulkAction<ParcelResource> for Stamp {
     }
 
     async fn handle(_parcel: &mut Parcel, _user: &User, _input: &StampInput) -> laravel::Result<()> {
-        unreachable!("a live field runs no action")
+        unreachable!("no test runs the action")
     }
 }
 
@@ -167,7 +199,7 @@ impl PageAction<Desk> for Stamp {
     }
 
     async fn handle(_user: &User, _input: StampInput) -> laravel::Result<ActionResult> {
-        unreachable!("a live field runs no action")
+        unreachable!("no test runs the action")
     }
 }
 
@@ -183,7 +215,7 @@ impl UserMenuAction<User> for Stamp {
     }
 
     async fn handle(_user: &User, _input: StampInput) -> laravel::Result<ActionResult> {
-        unreachable!("a live field runs no action")
+        unreachable!("no test runs the action")
     }
 }
 
@@ -202,7 +234,7 @@ impl Action<ParcelResource> for StampInstead {
     }
 
     async fn handle(_parcel: &mut Parcel, _user: &User, _input: StampInput) -> laravel::Result<ActionResult> {
-        unreachable!("a live field runs no action")
+        unreachable!("no test runs the action")
     }
 }
 
@@ -238,24 +270,38 @@ impl Dashboard for Desk {
 }
 
 fn create() -> Application {
-    support::create(
-        Panel::new(any_user::<User>)
-            .renderer::<Fixture>()
-            .resource::<ParcelResource>()
-            .dashboard::<Desk>()
-            .user_menu_items([MenuItem::action::<Stamp>()]),
-    )
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<ParcelResource>()
+        .dashboard::<Desk>()
+        .user_menu_items([MenuItem::action::<Stamp>()]);
+    support::configure(panel)
+        .with_services(|app| {
+            app.instance(Parcels);
+        })
+        .create()
 }
+
+const ACTIONS: [&str; 5] = [
+    "/admin/parcels/hanoi/actions/stamp",
+    "/admin/parcels/hanoi/actions/stamp.stamp-instead",
+    "/admin/parcels/bulk-actions/stamp",
+    "/admin/desk/actions/stamp",
+    "/admin/user-menu/actions/stamp",
+];
+
+const MISSING_ACTIONS: [&str; 6] = [
+    "/admin/parcels/hanoi/actions/unknown",
+    "/admin/parcels/saigon/actions/stamp",
+    "/admin/parcels/actions/stamp",
+    "/admin/parcels/bulk-actions/unknown",
+    "/admin/desk/actions/unknown",
+    "/admin/user-menu/actions/unknown",
+];
 
 #[laravel::test(app = create)]
 async fn a_live_field_of_every_actions_modal_answers_as_its_run_is_authorized(app: Application) {
-    for url in [
-        "/admin/parcels/hanoi/actions/stamp",
-        "/admin/parcels/hanoi/actions/stamp.stamp-instead",
-        "/admin/parcels/bulk-actions/stamp",
-        "/admin/desk/actions/stamp",
-        "/admin/user-menu/actions/stamp",
-    ] {
+    for url in ACTIONS {
         let change = |field: &str, user: &User| {
             app.post(format!("{url}/form-state"))
                 .json(json!({ "field": field, "state": { "carrier": "VNP", "number": "" } }))
@@ -270,19 +316,85 @@ async fn a_live_field_of_every_actions_modal_answers_as_its_run_is_authorized(ap
         change("carrier", &WRITER).await.assert_forbidden();
         change("number", &EDITOR).await.assert_not_found();
     }
-    for url in [
-        "/admin/parcels/hanoi/actions/unknown",
-        "/admin/parcels/saigon/actions/stamp",
-        "/admin/parcels/actions/stamp",
-        "/admin/parcels/bulk-actions/unknown",
-        "/admin/desk/actions/unknown",
-        "/admin/user-menu/actions/unknown",
-    ] {
+    for url in MISSING_ACTIONS {
         app.post(format!("{url}/form-state"))
             .json(json!({ "field": "carrier", "state": { "carrier": "VNP" } }))
             .acting_as(&EDITOR)
             .await
             .assert_not_found();
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_select_of_every_actions_modal_answers_its_options_as_its_run_is_authorized(app: Application) {
+    for url in ACTIONS {
+        let options = |query: &str, user: &User| app.get(format!("{url}/fields/{query}")).acting_as(user);
+        options("service/options?parent=VNP", &EDITOR)
+            .await
+            .assert_ok()
+            .assert_header_missing("set-cookie")
+            .assert_exact_json(json!([
+                { "value": "ems", "label": "EMS" },
+                { "value": "parcel", "label": "Parcel post" },
+            ]));
+        options("service/options", &EDITOR).await.assert_exact_json(json!([]));
+        options("depot/options?search=hano", &EDITOR)
+            .await
+            .assert_exact_json(json!([{ "value": "hn", "label": "Hanoi" }]));
+        options("depot/options?search=hano", &WRITER).await.assert_forbidden();
+        options("number/options", &EDITOR).await.assert_not_found();
+        options("unknown/options", &EDITOR).await.assert_not_found();
+    }
+    for url in MISSING_ACTIONS {
+        app.get(format!("{url}/fields/depot/options"))
+            .acting_as(&EDITOR)
+            .await
+            .assert_not_found();
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_run_checks_the_choices_of_the_modals_selects(app: Application) {
+    let input = json!({ "carrier": "GHN", "number": "1", "service": "ems", "depot": "sg" });
+    for (url, body) in [
+        ("/admin/parcels/hanoi/actions/stamp", input.clone()),
+        ("/admin/parcels/hanoi/actions/stamp.stamp-instead", input.clone()),
+        (
+            "/admin/parcels/bulk-actions/stamp",
+            json!({ "keys": ["hanoi"], "input": input.clone() }),
+        ),
+        ("/admin/desk/actions/stamp", input.clone()),
+        ("/admin/user-menu/actions/stamp", input),
+    ] {
+        app.post(url)
+            .json(body)
+            .acting_as(&EDITOR)
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["service", "depot"]);
+    }
+}
+
+#[laravel::test(app = create)]
+async fn the_test_kit_fetches_a_modals_options_by_the_column(app: Application) {
+    let depots = || app.halogen::<User>().search("hai");
+    for response in [
+        depots()
+            .action_options::<ParcelResource, Stamp>("hanoi", StampInput::depot)
+            .acting_as(&EDITOR)
+            .await,
+        depots()
+            .bulk_action_options::<ParcelResource, Stamp>(StampInput::depot)
+            .acting_as(&EDITOR)
+            .await,
+        depots()
+            .page_action_options::<Desk, Stamp>(StampInput::depot)
+            .acting_as(&EDITOR)
+            .await,
+    ] {
+        let options = response.assert_options();
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].label, "Haiphong");
     }
 }
 

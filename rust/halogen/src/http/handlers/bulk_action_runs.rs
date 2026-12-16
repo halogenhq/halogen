@@ -97,11 +97,10 @@ async fn run<U: PanelUser>(
     refuse_read_only(&**resource, user, action, RunsOn::Selection).await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
-    let related = panel.related_resources(&**resource);
     if Precognition::current().is_some() {
         let validated = resource
             .actions()
-            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input, &related)
+            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input)
             .await;
         return precognition::respond(validated);
     }
@@ -133,14 +132,14 @@ async fn run<U: PanelUser>(
         // queue's jobs then run it on the selected records, which the selection freezes.
         resource
             .actions()
-            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input.clone(), &related)
+            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input.clone())
             .await?;
         let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
         resource.actions().queue_run(user, queued).await?;
         return queued_response(panel, &definition.label, request.header("referer"));
     }
     let actions = resource.actions();
-    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, run.input, &related)).await?;
+    let outcome = gathered(actions.run_bulk_action(user, action, &keys, versions, run.input)).await?;
     let undo = bulk_undo(panel, user, &**resource, action, &succeeded(&outcome)).await?;
     bulk_response(
         panel,
