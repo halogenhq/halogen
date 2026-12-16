@@ -1,11 +1,12 @@
 // Package migrations creates Shop's tables: its team, their sessions and
 // their notifications, the queue's jobs and batches, the customers, the
 // catalog's categories, products and tags, the orders and their items, the
-// store's settings, and the workflows' runs and the imported rows, which its
-// imports run on, under the names and in the order of Rust Shop's migrations
-// of those tables, and the queue's under the name that Laravel for Go gives
-// them. On PostgreSQL, it installs unaccent, which
-// the panel's search folds accents with.
+// store's settings, the workflows' runs and the imported rows, which its
+// imports run on, and the tokens and the AI clients that act as the team,
+// under the names and in the order of Rust Shop's migrations of those tables,
+// and the queue's under the name that Laravel for Go gives them. On
+// PostgreSQL, it installs unaccent, which the panel's search folds accents
+// with.
 package migrations
 
 import (
@@ -57,6 +58,8 @@ var All = []db.Migration{
 	indexTheOrderLookups,
 	workflowTables,
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
+	{Name: "2026_12_10_020000_create_halogen_oauth_tables", Run: createOAuthTables},
+	{Name: "2026_12_10_020001_create_halogen_access_tokens_table", Run: createAccessTokensTable},
 }
 
 //#region deployment/workers/3

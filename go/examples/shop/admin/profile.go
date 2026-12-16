@@ -23,15 +23,19 @@ type Profile struct {
 // ProfilePage is the logged-in member's own page, first in the user menu,
 // which reads their name in its mount and writes it in its submit, below
 // which the panel offers to change the password. The address that they log
-// in with, where their password reset links go, shows read-only.
+// in with, where their password reset links go, shows read-only. AI access
+// lists the tokens and the clients that act as them.
 func ProfilePage() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
+		//#region integrations/access/4
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Email).Email().Disabled(),
+				form.NewAIAccess(),
 			)
 		}).
+		//#endregion integrations/access/4
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {
 			return &Profile{Name: user.Name, Email: user.Email}, nil
 		}).
