@@ -134,7 +134,8 @@ func Panel() *halogen.Panel[models.User] {
 		// beside the sidebar.
 		SubNavigationPosition(schema.SubNavigationPositionTop).
 		UserMenuItems(userMenuLinks()...).
-		// Writers start their pitches over, apart from the links above.
+		// Writers start their pitches over, apart from the links above, and
+		// a public deployment's visitors start its data over.
 		UserMenuItems(userMenuActions()...).
 		// Writers attach photos straight from their cameras, which a save
 		// over the server's 16 MB refuses.
