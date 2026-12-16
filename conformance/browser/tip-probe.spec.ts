@@ -5,22 +5,42 @@ for (const browserName of ['webkit', 'chromium'] as const) {
     test.describe(browserName, () => {
         test.use({ browserName, viewport: { width: 1440, height: 900 } });
 
-        test(`a first click on an icon opens its modal, ${browserName}`, async ({ page }) => {
-            test.setTimeout(300_000);
+        test(`a first click on an icon reaches it, ${browserName}`, async ({ page }) => {
+            test.setTimeout(400_000);
             await signIn(page, 'moderator');
-            const missed: number[] = [];
+            const missed: string[] = [];
             for (let run = 0; run < 60; run += 1) {
                 await page.goto('/admin/forge/comments');
                 await page.waitForLoadState('networkidle');
-                await records(page.getByRole('table', { name: 'Comments', exact: true }))
+                const button = records(page.getByRole('table', { name: 'Comments', exact: true }))
                     .first()
-                    .locator('[data-halogen-button="icon"]')
-                    .first()
-                    .click();
-                await page
-                    .getByRole('dialog')
-                    .waitFor({ timeout: 2_000 })
-                    .catch(() => missed.push(run));
+                    .getByRole('button', { name: /^(Approve|Mark as spam)/ })
+                    .first();
+                await button.evaluate((element) => {
+                    const seen: string[] = ((window as never as { seen: string[] }).seen = []);
+                    const { top, bottom, left, right } = element.getBoundingClientRect();
+                    const watch = () => {
+                        const tip = document.querySelector('[role="tooltip"][data-open]');
+                        const box = tip?.getBoundingClientRect();
+                        if (box?.height && box.bottom > top && box.top < bottom && box.right > left && box.left < right)
+                            seen.push(`covered by ${box.top}-${box.bottom} of ${top}-${bottom}: ${tip!.textContent}`);
+                        requestAnimationFrame(watch);
+                    };
+                    watch();
+                    document.addEventListener(
+                        'click',
+                        (event) => {
+                            event.stopImmediatePropagation();
+                            event.preventDefault();
+                            seen.push(element.contains(event.target as Node) ? 'hit' : 'lost');
+                        },
+                        { capture: true },
+                    );
+                });
+                await button.click();
+                await page.waitForTimeout(100);
+                const seen = await page.evaluate(() => (window as never as { seen: string[] }).seen);
+                if (seen.join() !== 'hit') missed.push(`${run}: ${seen.join(' / ') || 'no click'}`);
             }
             expect(missed).toEqual([]);
         });
