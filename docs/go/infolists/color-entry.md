@@ -12,11 +12,11 @@ prerequisites:
 filament: ColorEntry
 ---
 
-`ColorEntry` displays stored CSS colors as swatches with their text values.
+`ColorEntry` shows a stored CSS color beside its swatch, so the value stays readable when the browser can't draw it.
 
 ## Usage
 
-Present the colors a product comes in as read-only facts. A value that isn't a valid CSS color keeps its text even when no swatch can be drawn:
+Present the colors that a product comes in as read-only facts. A value that isn't a valid CSS color keeps its text without a swatch:
 
 ::include[../../../go/examples/shop/docs/infolists/color-entry/admin/products.go#infolists/color-entry/1]{meta='title="admin/products.go"'}
 
@@ -41,22 +41,22 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Clipboard copying](#copyable) | `Copyable` | — | Adds a copy button. |
-| [Wrapping](#wrap) | `Wrap` | — | Wraps a list of swatches. |
+| [Clipboard copying](#copyable) | `Copyable` | None | Adds a copy button. |
+| [Wrapping](#wrap) | `Wrap` | None | Wraps a list of swatches. |
 
-`Label`, `Placeholder` and the other setters that every entry shares are in the [entries package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/entries).
+[Entry basics](entry-basics.md) covers the empty value and the placement that every entry shares.
 
 ## Swatches
 
 ### Clipboard copying [#copyable]
 
-`Copyable` adds a button that copies the colors. A list copies as comma-separated text, and its swatches keep their readable values beside them.
+`Copyable` adds a button that copies the colors. A list copies as comma-separated text, and each swatch keeps its readable value beside it.
 
 [`ColorEntry.Copyable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ColorEntry.Copyable)
 
 ### Wrapping [#wrap]
 
-`Wrap` lets a list of swatches continue on more lines where the entry is narrow. The values stay complete.
+`Wrap` lets a list of swatches continue on more lines where the entry is narrow. Each value stays whole.
 
 [`ColorEntry.Wrap` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ColorEntry.Wrap)
 
@@ -71,6 +71,6 @@ Compare the stored colors with `AssertInfolistEntryState`, which reads the text 
 ## See also
 
 - How-to: [Add a View page](../resources/view-page.md)
+- Reference: [Entry basics](entry-basics.md)
 - Reference: [ColorColumn](../tables/color-column.md)
-- Reference: [IconEntry](icon-entry.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)
