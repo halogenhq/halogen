@@ -375,8 +375,6 @@ func (p *panel) recordPageRoutes(route *routing.Router, pages *resourcePages, do
 	if !paged {
 		return
 	}
-	// Keep relation export downloads more specific than a page's field options.
-	reading(route).Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
 	precognitive(route).Patch("/{record}/{page}", func(r *web.Request) *web.Response {
 		bound, err := pages.resolve(r)
 		if err != nil {
