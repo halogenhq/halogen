@@ -14,52 +14,40 @@ use super::builtin::Replica;
 use super::bulk::Titles;
 use super::modal::{Modal, RecordModal};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{Action, Footer, FooterAction, InputField, RecordAction};
+use super::{Action, Footer, FooterAction, Input, InputField};
 use crate::form::{Form, FormComponent, FormData, FormSpec, IntoComponents, Step, Wizard};
 use crate::i18n::Label;
 use crate::model_column::IntoModelColumns;
-use crate::resource::{BoxFuture, RecordFn};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, KeyBinding};
 use crate::{Badge, Color, Icon, ModelColumn, ModelResource, Notification};
 
-pub(super) type AnyUserFill<M, I> = dyn Fn(&M, &dyn Any) -> Option<I> + Send + Sync;
-
-pub(super) struct Fill<M, I> {
-    pub(super) user: TypeId,
-    pub(super) user_type: &'static str,
-    pub(super) fill: Box<AnyUserFill<M, I>>,
-}
-
-type FromRecord<M, T> = dyn Fn(&M) -> T + Send + Sync;
+pub(super) type FillFn<U> = dyn Fn(&ErasedRecord<'_>, &U) -> laravel::Result<Value> + Send + Sync;
 
 pub(super) type UserBadgeFn<U> = dyn Fn(&U) -> BoxFuture<'static, Option<Badge>> + Send + Sync;
 
-type AnyUserBadge = dyn Fn(&dyn Any) -> Option<BoxFuture<'static, Option<Badge>>> + Send + Sync;
-
-pub(super) struct CountBadge {
-    user: TypeId,
+// What a closure typed by its user becomes. A definition is typed by its model alone, so it keeps the closure until the
+// panel, which knows its user, boots and takes it.
+pub(super) struct ForUser {
     user_type: &'static str,
-    badge: Box<AnyUserBadge>,
+    value: Box<dyn Any + Send + Sync>,
 }
 
-impl CountBadge {
-    pub(super) fn erase<U: 'static>(self, name: &str) -> Arc<UserBadgeFn<U>> {
-        assert!(
-            self.user == TypeId::of::<U>(),
-            "the action `{name}`'s `count_badge_with` takes a `{}`, but its user is a `{}`",
-            self.user_type,
-            type_name::<U>(),
-        );
-        let (user_type, badge) = (self.user_type, self.badge);
-        let name = name.to_owned();
-        Arc::new(move |user| {
-            badge(user).unwrap_or_else(|| {
-                let error = laravel::Error::msg(format!(
-                    "the action `{name}`'s `count_badge_with` takes a `{user_type}`, not the panel's user"
-                ));
-                Box::pin(async move { Err(error) })
-            })
-        })
+impl ForUser {
+    pub(super) fn new<U: 'static, T: Any + Send + Sync>(value: T) -> Self {
+        Self {
+            user_type: type_name::<U>(),
+            value: Box::new(value),
+        }
+    }
+
+    // `mismatch` words the panic from the closure's user and the panel's.
+    #[track_caller]
+    pub(super) fn take<U: 'static, T: Any>(self, mismatch: impl FnOnce(&str, &str) -> String) -> T {
+        match self.value.downcast() {
+            Ok(value) => *value,
+            Err(_) => panic!("{}", mismatch(self.user_type, type_name::<U>())),
+        }
     }
 }
 
@@ -110,27 +98,16 @@ impl<M> Default for RowPatch<M> {
     }
 }
 
-pub(super) struct PerRecord<M> {
-    label: Option<Box<FromRecord<M, Label>>>,
-    icon: Option<Box<FromRecord<M, Icon>>>,
-    color: Option<Box<FromRecord<M, Color>>>,
-    badge: Option<Box<FromRecord<M, Option<Badge>>>>,
-    optimistic: Option<Box<FromRecord<M, RowPatch<M>>>>,
+#[derive(Default)]
+pub(super) struct PerRecord {
+    label: Option<RecordFn<Label>>,
+    icon: Option<RecordFn<Icon>>,
+    color: Option<RecordFn<Color>>,
+    badge: Option<RecordFn<Option<Badge>>>,
+    optimistic: Option<RecordFn<Map<String, Value>>>,
 }
 
-impl<M> Default for PerRecord<M> {
-    fn default() -> Self {
-        Self {
-            label: None,
-            icon: None,
-            color: None,
-            badge: None,
-            optimistic: None,
-        }
-    }
-}
-
-impl<M> PerRecord<M> {
+impl PerRecord {
     fn is_set(&self) -> bool {
         self.label.is_some()
             || self.icon.is_some()
@@ -139,16 +116,16 @@ impl<M> PerRecord<M> {
             || self.optimistic.is_some()
     }
 
-    pub(super) fn apply(&self, record: &M, state: &mut schema::RecordActionState) {
-        state.label = self.label.as_ref().map(|label| label(record).text());
-        state.icon = self.icon.as_ref().map(|icon| icon(record));
-        state.color = self.color.as_ref().map(|color| color(record));
+    pub(super) fn apply(&self, record: &ErasedRecord<'_>, state: &mut schema::RecordActionState) {
+        state.label = self.label.as_ref().map(|label| label.call(record).text());
+        state.icon = self.icon.as_ref().map(|icon| icon.call(record));
+        state.color = self.color.as_ref().map(|color| color.call(record));
         state.badge = self
             .badge
             .as_ref()
-            .and_then(|badge| badge(record))
+            .and_then(|badge| badge.call(record))
             .map(Badge::into_schema);
-        state.optimistic = self.optimistic.as_ref().map(|patch| patch(record).values);
+        state.optimistic = self.optimistic.as_ref().map(|patch| patch.call(record));
     }
 }
 
@@ -188,6 +165,7 @@ pub(crate) struct RateLimit {
 
 pub(super) struct FooterEntry {
     pub(super) name: &'static str,
+    pub(super) resource: TypeId,
     pub(super) footer: Box<dyn Any + Send + Sync>,
 }
 
@@ -203,8 +181,14 @@ pub(super) struct FooterEntry {
 ///     .visible_with(|post: &Post| !post.published)
 /// ```
 pub struct ActionDefinition<M, I = ()> {
+    pub(super) spec: ActionSpec,
+    types: PhantomData<fn(&M) -> I>,
+}
+
+#[derive(Default)]
+pub(super) struct ActionSpec {
     trigger: Trigger,
-    pub(super) per_record: PerRecord<M>,
+    pub(super) per_record: PerRecord,
     requires_confirmation: bool,
     requires_password_confirmation: bool,
     pub(super) destructive: bool,
@@ -212,7 +196,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) record_modal: RecordModal,
     pub(super) form: Option<FormSpec>,
     has_steps: bool,
-    pub(super) fill: Option<Fill<M, I>>,
+    pub(super) fill: Option<ForUser>,
     pub(super) footers: Vec<FooterEntry>,
     pub(super) visible: Option<RecordFn<bool>>,
     pub(super) disabled: Option<RecordFn<bool>>,
@@ -221,21 +205,27 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) selected_records: Option<&'static str>,
     pub(super) in_modal: bool,
     pub(super) rate_limit: Option<RateLimit>,
-    pub(super) count_badge: Option<CountBadge>,
+    pub(super) count_badge: Option<ForUser>,
     pub(super) url: Option<RecordFn<Option<String>>>,
     pub(super) key_bindings: Vec<KeyBinding>,
     pub(super) downloads: bool,
     pub(super) atomic: bool,
     pub(super) titles: Titles,
-    pub(super) replica: Replica<M>,
+    pub(super) replica: Replica,
     pub(super) requires_version: bool,
     pub(super) optimistic: Option<Map<String, Value>>,
     pub(super) undoable: bool,
     pub(super) queued: bool,
-    pub(super) write: Option<Box<dyn Any + Send + Sync>>,
+    pub(super) write: Option<ForUser>,
 }
 
 impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.spec.fmt(formatter)
+    }
+}
+
+impl std::fmt::Debug for ActionSpec {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ActionDefinition")
@@ -262,62 +252,34 @@ impl<M, I> std::fmt::Debug for ActionDefinition<M, I> {
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     pub(super) fn new() -> Self {
         Self {
-            trigger: Trigger::default(),
-            per_record: PerRecord::default(),
-            requires_confirmation: false,
-            requires_password_confirmation: false,
-            destructive: false,
-            modal: Modal::default(),
-            record_modal: RecordModal::default(),
-            form: None,
-            has_steps: false,
-            fill: None,
-            footers: Vec::new(),
-            visible: None,
-            disabled: None,
-            authorization: Authorization::default(),
-            deselect_records_after_completion: false,
-            selected_records: None,
-            in_modal: false,
-            rate_limit: None,
-            count_badge: None,
-            url: None,
-            key_bindings: Vec::new(),
-            downloads: false,
-            atomic: false,
-            titles: Titles::default(),
-            replica: Replica::default(),
-            requires_version: false,
-            optimistic: None,
-            undoable: false,
-            queued: false,
-            write: None,
+            spec: ActionSpec::default(),
+            types: PhantomData,
         }
     }
 
-    trigger_methods!();
+    trigger_methods!(spec.trigger);
 
-    trigger_style_methods!();
+    trigger_style_methods!(spec.trigger);
 
     /// The trigger's label on each record, in place of [`label`](Self::label), as one action that
     /// features a post or unfeatures it reads "Feature" or "Unfeature". The modal's heading follows
     /// it unless the modal sets its own. Only a record action has a record to read it from.
     pub fn label_with<L: Into<Label>>(mut self, label: impl Fn(&M) -> L + Send + Sync + 'static) -> Self {
-        self.per_record.label = Some(Box::new(move |record| label(record).into()));
+        self.spec.per_record.label = Some(RecordFn::new(move |record: &M| label(record).into()));
         self
     }
 
     /// The trigger's icon on each record, in place of [`icon`](Self::icon). Only a record action has a
     /// record to read it from.
     pub fn icon_with(mut self, icon: impl Fn(&M) -> Icon + Send + Sync + 'static) -> Self {
-        self.per_record.icon = Some(Box::new(icon));
+        self.spec.per_record.icon = Some(RecordFn::new(icon));
         self
     }
 
     /// The trigger's color on each record, in place of [`color`](Self::color). Only a record action
     /// has a record to read it from.
     pub fn color_with(mut self, color: impl Fn(&M) -> Color + Send + Sync + 'static) -> Self {
-        self.per_record.color = Some(Box::new(color));
+        self.spec.per_record.color = Some(RecordFn::new(color));
         self
     }
 
@@ -325,7 +287,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`count_badge`](Self::count_badge), or none. Only a record action has a record to read it
     /// from.
     pub fn badge_with(mut self, badge: impl Fn(&M) -> Option<Badge> + Send + Sync + 'static) -> Self {
-        self.per_record.badge = Some(Box::new(badge));
+        self.spec.per_record.badge = Some(RecordFn::new(badge));
         self
     }
 
@@ -352,20 +314,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         F: Fn(U) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
     {
-        self.count_badge = Some(CountBadge {
-            user: TypeId::of::<U>(),
-            user_type: type_name::<U>(),
-            badge: Box::new(move |user| {
-                let user = user.downcast_ref::<U>()?.clone();
-                Some(Box::pin(badge(user)))
-            }),
-        });
+        let badge: Arc<UserBadgeFn<U>> = Arc::new(move |user| Box::pin(badge(user.clone())));
+        self.spec.count_badge = Some(ForUser::new::<U, _>(badge));
         self
     }
 
     /// Asks the user to confirm before the action runs.
     pub fn requires_confirmation(mut self) -> Self {
-        self.requires_confirmation = true;
+        self.spec.requires_confirmation = true;
         self
     }
 
@@ -374,7 +330,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// panel's pages, such as an MCP client, asks before it does. The panel's own trigger asks only
     /// when [`requires_confirmation`](Self::requires_confirmation) says so.
     pub fn destructive(mut self) -> Self {
-        self.destructive = true;
+        self.spec.destructive = true;
         self
     }
 
@@ -386,7 +342,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// action's modal open again on its record from the list. A request that expects JSON gets a
     /// `423` instead.
     pub fn requires_password_confirmation(mut self) -> Self {
-        self.requires_password_confirmation = true;
+        self.spec.requires_password_confirmation = true;
         self
     }
 
@@ -403,8 +359,11 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// When the modal is a wizard of [`steps`](Self::steps).
     pub fn schema(mut self, components: impl IntoComponents<dyn FormComponent<I>>) -> Self {
-        assert!(!self.has_steps, "an action's modal takes either `schema` or `steps`");
-        let form = self.form.get_or_insert_with(|| Form::<I>::new().into());
+        assert!(
+            !self.spec.has_steps,
+            "an action's modal takes either `schema` or `steps`"
+        );
+        let form = self.spec.form.get_or_insert_with(|| Form::<I>::new().into());
         form.add(components.into_components());
         self
     }
@@ -426,12 +385,12 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// When the modal already has fields of [`schema`](Self::schema), or steps.
     pub fn steps(mut self, steps: impl IntoIterator<Item = Step<dyn FormComponent<I>>>) -> Self {
         assert!(
-            self.form.is_none(),
+            self.spec.form.is_none(),
             "an action's modal takes either `schema` or `steps`"
         );
         let wizard = steps.into_iter().fold(Wizard::new(), Wizard::step);
-        self.form = Some(Form::new().components((wizard,)).into());
-        self.has_steps = true;
+        self.spec.form = Some(Form::new().components((wizard,)).into());
+        self.spec.has_steps = true;
         self
     }
 
@@ -446,12 +405,13 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     ///
     /// The panel fails to boot when `U` isn't the resource's user, or when the action isn't a record
     /// action, since a bulk action has no one record to fill from.
-    pub fn fill_with<U: 'static>(mut self, fill: impl Fn(&M, &U) -> I + Send + Sync + 'static) -> Self {
-        self.fill = Some(Fill {
-            user: TypeId::of::<U>(),
-            user_type: std::any::type_name::<U>(),
-            fill: Box::new(move |record, user| user.downcast_ref::<U>().map(|user| fill(record, user))),
-        });
+    pub fn fill_with<U: 'static>(mut self, fill: impl Fn(&M, &U) -> I + Send + Sync + 'static) -> Self
+    where
+        I: Input,
+    {
+        let fill: Box<FillFn<U>> =
+            Box::new(move |record, user| Ok(serde_json::to_value(fill(record.downcast_ref()?, user))?));
+        self.spec.fill = Some(ForUser::new::<U, _>(fill));
         self
     }
 
@@ -469,22 +429,19 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// When the modal offers an action of the same name already.
     pub fn extra_footer_action<A>(mut self) -> Self
     where
+        I: Input,
         A: FooterAction<I> + Action<A::Resource>,
         A::Resource: ModelResource<Model = M>,
     {
         assert!(
-            self.footers.iter().all(|footer| footer.name != A::NAME),
+            self.spec.footers.iter().all(|footer| footer.name != A::NAME),
             "the footer action `{}` is added twice",
             A::NAME,
         );
-        let mut action = RecordAction::<A::Resource>::new::<A>(|definition| definition);
-        action.schema.record_modal = true;
-        self.footers.push(FooterEntry {
+        self.spec.footers.push(FooterEntry {
             name: A::NAME,
-            footer: Box::new(Footer::<A::Resource, I> {
-                action,
-                fill: |record, user, parent| Ok(serde_json::to_value(A::fill(record, user, parent))?),
-            }),
+            resource: TypeId::of::<A::Resource>(),
+            footer: Box::new(Footer::new::<A, I>()),
         });
         self
     }
@@ -492,14 +449,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Shows the action only on the records for which `visible_with` is true. A request that runs it on
     /// another record is a `403`.
     pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        self.visible = Some(RecordFn::new(visible));
+        self.spec.visible = Some(RecordFn::new(visible));
         self
     }
 
     /// Disables the action on the records for which `disabled_with` is true. A request that runs it on
     /// one is a `403`.
     pub fn disabled_with(mut self, disabled: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        self.disabled = Some(RecordFn::new(disabled));
+        self.spec.disabled = Some(RecordFn::new(disabled));
         self
     }
 
@@ -508,7 +465,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// message of its own, such as a policy's `false`, still hides it, unless
     /// [`authorization_message`](Self::authorization_message) gives one.
     pub fn authorization_tooltip(mut self) -> Self {
-        self.authorization.denied = Denied::Tooltip;
+        self.spec.authorization.denied = Denied::Tooltip;
         self
     }
 
@@ -517,7 +474,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// without running it. A denial without a message of its own still hides it, unless
     /// [`authorization_message`](Self::authorization_message) gives one.
     pub fn authorization_notification(mut self) -> Self {
-        self.authorization.denied = Denied::Notification;
+        self.spec.authorization.denied = Denied::Notification;
         self
     }
 
@@ -525,14 +482,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`authorization_notification`](Self::authorization_notification) show for a denial that
     /// gives none of its own, such as a policy's `false`.
     pub fn authorization_message(mut self, message: impl Into<Label>) -> Self {
-        self.authorization.message = Some(message.into());
+        self.spec.authorization.message = Some(message.into());
         self
     }
 
     /// Clears the table's selection once the bulk action has run, as a bulk delete does. The
     /// selection stays by default, so that another bulk action can run on the same records.
     pub fn deselect_records_after_completion(mut self) -> Self {
-        self.deselect_records_after_completion = true;
+        self.spec.deselect_records_after_completion = true;
         self
     }
 
@@ -558,14 +515,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         M: RouteModel<Key = K>,
         K: 'static,
     {
-        self.selected_records = Some(ModelColumn::<I>::name(&field));
+        self.spec.selected_records = Some(ModelColumn::<I>::name(&field));
         self
     }
 
     /// Shows the record's View page in a modal over the current page instead of going to it, for the
     /// built-in `ViewAction`: `actions.add_with::<ViewAction>(|definition| definition.in_modal())`.
     pub fn in_modal(mut self) -> Self {
-        self.in_modal = true;
+        self.spec.in_modal = true;
         self
     }
 
@@ -574,8 +531,12 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// limiter in the default cache store. A run over the limit is a `429`, with a toast that tells
     /// when to try again, and the action doesn't run.
     pub fn rate_limit(mut self, limit: Limit) -> Self {
-        let notification = self.rate_limit.take().and_then(|rate_limit| rate_limit.notification);
-        self.rate_limit = Some(RateLimit { limit, notification });
+        let notification = self
+            .spec
+            .rate_limit
+            .take()
+            .and_then(|rate_limit| rate_limit.notification);
+        self.spec.rate_limit = Some(RateLimit { limit, notification });
         self
     }
 
@@ -598,6 +559,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         notification: impl Fn(ExactDuration) -> Notification + Send + Sync + 'static,
     ) -> Self {
         let rate_limit = self
+            .spec
             .rate_limit
             .as_mut()
             .expect("`rate_limited_notification_with` follows `rate_limit`");
@@ -611,7 +573,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// the browser to a one-time link for the user, where the action runs and streams its file while
     /// the page stays as it is. Only a record action downloads.
     pub fn downloads(mut self) -> Self {
-        self.downloads = true;
+        self.spec.downloads = true;
         self
     }
 
@@ -619,7 +581,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// transaction, and a record whose `handle` fails, with a [`Fail`](super::Fail) or any other
     /// error, rolls them all back. A [`Skip`](super::Skip) still skips its record alone.
     pub fn atomic(mut self) -> Self {
-        self.atomic = true;
+        self.spec.atomic = true;
         self
     }
 
@@ -632,7 +594,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// chose, never on every matching record, which carries no versions. A run that sends no version,
     /// as a save without one, isn't checked.
     pub fn requires_version(mut self) -> Self {
-        self.requires_version = true;
+        self.spec.requires_version = true;
         self
     }
 
@@ -645,7 +607,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// undo's toast tells how many. A secret value, which the events mask, isn't put back. Only a
     /// resource's record and bulk actions offer it.
     pub fn undoable(mut self) -> Self {
-        self.undoable = true;
+        self.spec.undoable = true;
         self
     }
 
@@ -663,21 +625,21 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`database_notifications`](crate::Panel::database_notifications). A queued action neither
     /// downloads, nor shows its outcome at once, nor offers an undo.
     pub fn queued(mut self) -> Self {
-        self.queued = true;
+        self.spec.queued = true;
         self
     }
 
     /// The title of a bulk action's toast when it ran on every selected record, in place of the
     /// panel's count of them. The toast's body still counts what it skipped.
     pub fn success_notification_title(mut self, title: impl Into<Label>) -> Self {
-        self.titles.success = Some(title.into());
+        self.spec.titles.success = Some(title.into());
         self
     }
 
     /// The title of a bulk action's toast when it skipped or failed on some of the selected records,
     /// in place of the panel's count of them. The toast's body counts them by reason.
     pub fn failure_notification_title(mut self, title: impl Into<Label>) -> Self {
-        self.titles.failure = Some(title.into());
+        self.spec.titles.failure = Some(title.into());
         self
     }
 
@@ -686,7 +648,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`mutate_record_data_with`](Self::mutate_record_data_with), fill them, as in
     /// `excluded_attributes((Meetup::slides,))`.
     pub fn excluded_attributes(mut self, columns: impl IntoModelColumns<M>) -> Self {
-        self.replica.excluded.extend(columns.into_names());
+        self.spec.replica.excluded.extend(columns.into_names());
         self
     }
 
@@ -700,16 +662,22 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// })
     /// ```
     pub fn mutate_record_data_with(mut self, mutate: impl Fn(&mut FormData<M>, &M) + Send + Sync + 'static) -> Self {
-        self.replica.mutate = Some(Box::new(mutate));
+        self.spec.replica.mutate = Some(Box::new(move |values, record| {
+            let mut data = FormData::from_values(values);
+            mutate(&mut data, record.typed());
+            data.into_values()
+        }));
         self
     }
 
     // A request that runs the action anyway still runs its `handle`.
     pub(super) fn url_with(mut self, url: impl Fn(&M) -> Option<String> + Send + Sync + 'static) -> Self {
-        self.url = Some(RecordFn::new(url));
+        self.spec.url = Some(RecordFn::new(url));
         self
     }
+}
 
+impl ActionSpec {
     pub(super) fn to_schema(&self, name: &str) -> schema::Action {
         assert!(
             self.fill.is_none()
@@ -749,9 +717,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         action.modal_width = action.modal_width.or_else(|| action.default_modal_width());
         action
     }
-}
 
-impl<M, I> ActionDefinition<M, I> {
     pub(super) fn words(&self) -> Words {
         Words {
             modal_heading: self.modal.heading.clone(),
@@ -784,8 +750,8 @@ impl<M: 'static> ActionDefinition<M, ()> {
     /// action with input has fields whose errors keep its modal open, so only an action without input
     /// shows its outcome at once.
     pub fn optimistic(mut self, patch: RowPatch<M>) -> Self {
-        self.optimistic = Some(patch.values);
-        self.per_record.optimistic = None;
+        self.spec.optimistic = Some(patch.values);
+        self.spec.per_record.optimistic = None;
         self
     }
 
@@ -803,9 +769,9 @@ impl<M: 'static> ActionDefinition<M, ()> {
     /// input has one row to read it from; a patch that is the same on every record is
     /// [`optimistic`](Self::optimistic)'s.
     pub fn optimistic_with(mut self, patch: impl Fn(&M) -> RowPatch<M> + Send + Sync + 'static) -> Self {
-        self.per_record.optimistic = Some(Box::new(patch));
-        self.optimistic = None;
-        self.requires_version = true;
+        self.spec.per_record.optimistic = Some(RecordFn::new(move |record: &M| patch(record).values));
+        self.spec.optimistic = None;
+        self.spec.requires_version = true;
         self
     }
 }
@@ -870,7 +836,7 @@ mod tests {
             .color(Color::Success)
             .requires_confirmation();
         assert_eq!(
-            serde_json::to_value(definition.to_schema("publish")).unwrap(),
+            serde_json::to_value(definition.spec.to_schema("publish")).unwrap(),
             json!({
                 "name": "publish",
                 "label": "Send it",
@@ -884,7 +850,8 @@ mod tests {
 
     #[test]
     fn an_action_shows_as_a_button_a_link_or_an_icon() {
-        let view = |definition: ActionDefinition<()>| serde_json::to_value(definition.to_schema("publish")).unwrap();
+        let view =
+            |definition: ActionDefinition<()>| serde_json::to_value(definition.spec.to_schema("publish")).unwrap();
         assert_eq!(view(ActionDefinition::new().button())["view"], json!("button"));
         assert_eq!(view(ActionDefinition::new().link())["view"], json!("link"));
         let icon = view(
@@ -902,7 +869,8 @@ mod tests {
     fn a_trigger_shows_as_a_badge_outlined_sized_and_labeled_from_a_size() {
         use crate::schema::{ActionSize, ContainerSize, IconPosition};
 
-        let schema = |definition: ActionDefinition<()>| serde_json::to_value(definition.to_schema("pending")).unwrap();
+        let schema =
+            |definition: ActionDefinition<()>| serde_json::to_value(definition.spec.to_schema("pending")).unwrap();
         let badge = schema(
             ActionDefinition::new()
                 .badge()
@@ -930,6 +898,7 @@ mod tests {
     fn only_a_record_action_words_its_trigger_per_record() {
         let _ = ActionDefinition::<(), ()>::new()
             .label_with(|()| "Pin")
+            .spec
             .to_schema("pin");
     }
 
@@ -947,9 +916,9 @@ mod tests {
     fn an_optimistic_action_patches_its_row_and_carries_the_version() {
         let definition =
             ActionDefinition::<(), ()>::new().optimistic_with(|()| RowPatch::new().set(Status, "approved"));
-        assert!(definition.requires_version);
+        assert!(definition.spec.requires_version);
         let mut state = schema::RecordActionState::default();
-        definition.per_record.apply(&(), &mut state);
+        definition.spec.per_record.apply(&ErasedRecord::none(), &mut state);
         assert_eq!(
             state.optimistic.map(Value::Object),
             Some(json!({ "status": "approved" }))
@@ -961,6 +930,7 @@ mod tests {
     fn only_a_record_action_shows_its_outcome_at_once() {
         let _ = ActionDefinition::<(), ()>::new()
             .optimistic_with(|()| RowPatch::new().set(Status, "spam"))
+            .spec
             .to_schema("mark-as-spam");
     }
 
@@ -969,6 +939,7 @@ mod tests {
         let schema = ActionDefinition::<(), ()>::new()
             .label("Approve")
             .optimistic(RowPatch::new().set(Status, "approved"))
+            .spec
             .to_schema("approve-selected");
         assert_eq!(
             schema.optimistic.map(Value::Object),
@@ -979,6 +950,7 @@ mod tests {
         let required = ActionDefinition::<(), ()>::new()
             .optimistic(RowPatch::new().set(Status, "approved"))
             .requires_version()
+            .spec
             .to_schema("approve");
         assert!(required.requires_version);
     }
@@ -988,13 +960,13 @@ mod tests {
         let fixed = ActionDefinition::<(), ()>::new()
             .optimistic_with(|()| RowPatch::new().set(Status, "spam"))
             .optimistic(RowPatch::new().set(Status, "approved"));
-        assert!(fixed.per_record.optimistic.is_none());
-        assert!(fixed.is_optimistic());
+        assert!(fixed.spec.per_record.optimistic.is_none());
+        assert!(fixed.spec.is_optimistic());
         let per_record = ActionDefinition::<(), ()>::new()
             .optimistic(RowPatch::new().set(Status, "approved"))
             .optimistic_with(|()| RowPatch::new().set(Status, "spam"));
-        assert!(per_record.optimistic.is_none());
-        assert!(per_record.is_optimistic());
+        assert!(per_record.spec.optimistic.is_none());
+        assert!(per_record.spec.is_optimistic());
     }
 
     #[test]
@@ -1003,7 +975,7 @@ mod tests {
         let definition = ActionDefinition::<(), ()>::new()
             .optimistic(RowPatch::new().set(Status, "approved"))
             .queued();
-        super::super::queued::assert_queueable("approve-selected", &definition);
+        super::super::queued::assert_queueable("approve-selected", &definition.spec);
     }
 
     #[test]
@@ -1012,7 +984,9 @@ mod tests {
         let _ = super::super::RecordLessAction::<()>::defined(
             "sync-partner-feed",
             "SyncPartnerFeed",
-            ActionDefinition::<(), ()>::new().optimistic(RowPatch::new().set(Status, "synced")),
+            ActionDefinition::<(), ()>::new()
+                .optimistic(RowPatch::new().set(Status, "synced"))
+                .spec,
         );
     }
 
@@ -1023,7 +997,7 @@ mod tests {
             .rate_limit(Limit::per_minute(5))
             .rate_limited_notification_with(toast)
             .rate_limit(Limit::per_day(3));
-        let rate_limit = definition.rate_limit.unwrap();
+        let rate_limit = definition.spec.rate_limit.unwrap();
         assert_eq!(rate_limit.limit, Limit::per_day(3));
         let wait = ExactDuration::from(std::time::Duration::from_secs(60));
         assert_eq!(
@@ -1075,10 +1049,10 @@ mod tests {
             .modal_heading(crate::i18n::TestCatalog::Calendar)
             .modal_description("Plan the week.")
             .modal_submit_action_label(crate::i18n::TestCatalog::Calendar);
-        let schema = definition.to_schema("open-calendar");
+        let schema = definition.spec.to_schema("open-calendar");
         assert_eq!(schema.modal_heading.as_deref(), Some("Calendar"));
         crate::i18n::set_locale("vi");
-        let localized = localized(schema, &definition.words());
+        let localized = localized(schema, &definition.spec.words());
         assert_eq!(
             (
                 localized.label.as_str(),

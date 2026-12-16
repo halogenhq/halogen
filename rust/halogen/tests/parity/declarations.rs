@@ -28,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::{InfolistSpec, Labels};
+use halogen::macro_support::{ActionsSpec, BulkActionsSpec, InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -1872,10 +1872,10 @@ fn infolist_section_actions() -> Vec<Built> {
         )
         .schema((TextEntry::new(Post::title),)),));
     let infolist = InfolistSpec::from(infolist);
-    let actions = Actions::<Posts>::new().add::<Feature>();
+    let actions = ActionsSpec::from(Actions::<Posts>::new().add::<Feature>());
     let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let access = runtime
-        .block_on(infolist.access_on::<Posts>(&Editor, &ErasedRecord::new("posts", &Post), &[&actions], None))
+        .block_on(infolist.access_on(&Editor, &ErasedRecord::new("posts", &Post), &[&actions], None))
         .unwrap();
     vec![Built::infolist(infolist.to_schema_for(&access))]
 }
@@ -2277,7 +2277,8 @@ fn tables() -> Vec<Built> {
                 .to_schema();
             // The resource sets these beside its table, as `#[halogen::resource]` does; no builder sets the
             // reserved `live` yet.
-            table.toolbar_actions = BulkActions::<Posts>::new().add_import().add_export().to_schema();
+            table.toolbar_actions =
+                BulkActionsSpec::from(BulkActions::<Posts>::new().add_import().add_export()).to_schema();
             table.importer = Some(import.importer().to_schema(&form.into()));
             table.live = Some(schema::Live { auto: false });
             table
@@ -2290,7 +2291,7 @@ fn record_actions() -> Vec<Built> {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.record_actions = actions.to_schema();
+        table.record_actions = ActionsSpec::from(actions).to_schema();
         table
     };
     vec![
@@ -2329,7 +2330,7 @@ fn action_presentation() -> Vec<Built> {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.record_actions = actions.to_schema();
+        table.record_actions = ActionsSpec::from(actions).to_schema();
         table
     };
     vec![
@@ -2366,7 +2367,7 @@ fn toolbar_actions() -> Vec<Built> {
         let mut table = Table::<Post>::new()
             .columns((TextColumn::new(Post::title),))
             .to_schema();
-        table.toolbar_actions = actions.to_schema();
+        table.toolbar_actions = BulkActionsSpec::from(actions).to_schema();
         table
     };
     vec![
@@ -2383,7 +2384,7 @@ fn optimistic_actions() -> Vec<Built> {
     let mut table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title),))
         .to_schema();
-    table.toolbar_actions = BulkActions::<Posts>::new().add::<DraftSelected>().to_schema();
+    table.toolbar_actions = BulkActionsSpec::from(BulkActions::<Posts>::new().add::<DraftSelected>()).to_schema();
     vec![Built::table(table)]
 }
 
@@ -2424,7 +2425,7 @@ fn table_lazy_loaded() -> Vec<Built> {
 fn table_pagination() -> Vec<Built> {
     let bulk = |table: Table<Post>| {
         let mut table = table.columns((TextColumn::new(Post::title),)).to_schema();
-        table.toolbar_actions = BulkActions::<Posts>::new().add::<PublishSelected>().to_schema();
+        table.toolbar_actions = BulkActionsSpec::from(BulkActions::<Posts>::new().add::<PublishSelected>()).to_schema();
         table
     };
     vec![
@@ -2553,8 +2554,9 @@ fn table_chrome() -> Vec<Built> {
             .columns((TextColumn::new(Post::title), TextColumn::new(Post::status)))
             .record_actions_position(position)
             .to_schema();
-        table.record_actions = Actions::<Posts>::new().add::<EditAction>().to_schema();
-        table.toolbar_actions = BulkActions::<Posts>::new().add::<DeleteBulkAction>().to_schema();
+        table.record_actions = ActionsSpec::from(Actions::<Posts>::new().add::<EditAction>()).to_schema();
+        table.toolbar_actions =
+            BulkActionsSpec::from(BulkActions::<Posts>::new().add::<DeleteBulkAction>()).to_schema();
         table
     };
     vec![
@@ -2668,7 +2670,7 @@ fn table_options() -> Vec<Built> {
         .striped()
         .column_borders()
         .to_schema();
-    grouped.record_actions = Actions::<Posts>::new().add::<Archive>().to_schema();
+    grouped.record_actions = ActionsSpec::from(Actions::<Posts>::new().add::<Archive>()).to_schema();
     let expanding = Table::<Post>::new()
         .columns((TextColumn::new(Post::title),))
         .record_click(RecordClick::Expand)
@@ -2687,7 +2689,7 @@ fn relation_manager_actions() -> Vec<Built> {
             .iter()
             .map(|action| action.action().to_schema("post").into())
             .collect();
-        table.record_actions = rows.to_schema();
+        table.record_actions = ActionsSpec::from(rows).to_schema();
         table
     };
     vec![
@@ -2709,8 +2711,8 @@ fn soft_deletes() -> Vec<Built> {
             .filters((TrashedFilter::new(),))
             .filters_layout(FiltersLayout::AboveContent)
             .to_schema();
-        table.record_actions = actions.to_schema();
-        table.toolbar_actions = bulk.to_schema();
+        table.record_actions = ActionsSpec::from(actions).to_schema();
+        table.toolbar_actions = BulkActionsSpec::from(bulk).to_schema();
         table
     };
     vec![

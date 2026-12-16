@@ -11,7 +11,7 @@ use crate::entries::InfolistSpec;
 use crate::form::field::FieldAbility;
 use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::model_column::{HasKey, table_rows};
-use crate::resource::{BoxFuture, ExposedActions, ModelResource, parse_key, without_required};
+use crate::resource::{BoxFuture, ExposedActions, parse_key, without_required};
 use crate::table::TableSpec;
 use crate::{PolicyAbility, schema};
 
@@ -92,18 +92,18 @@ pub struct JsonSchemas {
     bulk_actions: BTreeMap<String, Value>,
 }
 
-/// The [`ResourceDeclaration`] of a resource of `R`, which the code that `#[halogen::resource]` generates calls with
+/// The [`ResourceDeclaration`] of a resource, which the code that `#[halogen::resource]` generates calls with
 /// its form, table, infolist and action lists.
-pub fn resource_declaration<R: ModelResource>(
+pub fn resource_declaration<U: Send + Sync + 'static>(
     form: &FormSpec,
     table: &TableSpec,
     infolist: Option<&InfolistSpec>,
-    actions: ExposedActions<'_, R>,
+    actions: ExposedActions<'_, U>,
     title: Option<&str>,
 ) -> ResourceDeclaration {
     let table = table.declared();
     let mut abilities = form.abilities();
-    abilities.extend(table.abilities::<R::User>());
+    abilities.extend(table.abilities::<U>());
     abilities.extend(infolist.into_iter().flat_map(InfolistSpec::abilities));
     let everyone = FieldAccess::default();
     let records = actions.records.iter().flat_map(|list| list.declared_inputs());

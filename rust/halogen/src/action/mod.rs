@@ -76,7 +76,7 @@
 //! by the name its type derives, and a test calls it as `call_action::<PostResource, Publish>(..)`.
 //! A URL action has no endpoint, so it needs no type.
 
-mod actions;
+pub(crate) mod actions;
 mod badges;
 mod builtin;
 pub(crate) mod bulk;
@@ -107,15 +107,16 @@ mod user_menu;
 use std::future::Future;
 
 use laravel::auth::Access;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 pub use self::actions::Actions;
+pub(crate) use self::actions::ActionsSpec;
 pub(crate) use self::actions::{assert_same_panel, overlaps, shows_in};
 pub use self::badges::ActionBadges;
+pub(crate) use self::builtin::Replica;
 use self::builtin::assert_not_builtin;
-pub use self::builtin::{
-    DeleteAction, DeleteBulkAction, EditAction, Replica, ReplicateAction, SaveSectionAction, ViewAction,
-};
+pub use self::builtin::{DeleteAction, DeleteBulkAction, EditAction, ReplicateAction, SaveSectionAction, ViewAction};
+pub(crate) use self::bulk::BulkActionsSpec;
 pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
     BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
@@ -147,7 +148,7 @@ pub use self::user_menu::UserMenuAction;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };
-use crate::resource::ModelResource;
+use crate::resource::{ErasedRecord, ModelResource};
 pub use crate::schema::Outcome;
 
 /// The definition of the action `A` of the resource `R`.
@@ -192,9 +193,27 @@ pub trait FooterAction<P>: ActionName + Send + Sync + 'static {
         Self: Action<Self::Resource>;
 }
 
-struct Footer<R: ModelResource, I> {
-    action: RecordAction<R>,
-    fill: fn(&R::Model, &R::User, I) -> laravel::Result<Value>,
+struct Footer<U> {
+    action: RecordAction<U>,
+    // Reads the parent modal's valid values.
+    fill: fn(&ErasedRecord<'_>, &U, Map<String, Value>) -> laravel::Result<Value>,
+}
+
+impl<U: Send + Sync + 'static> Footer<U> {
+    fn new<A, P>() -> Self
+    where
+        P: Input,
+        A: FooterAction<P> + Action<A::Resource>,
+        A::Resource: ModelResource<User = U>,
+    {
+        Self {
+            action: RecordAction::new::<A, A::Resource>(|definition| definition),
+            fill: |record, user, parent| {
+                let input = <A as FooterAction<P>>::fill(record.downcast_ref()?, user, P::decode(parent)?);
+                Ok(serde_json::to_value(input)?)
+            },
+        }
+    }
 }
 
 /// The name of an action on the wire: its type's name in kebab case, such as `publish-selected`

@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
@@ -7,12 +6,11 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::definition::{Fill, RateLimit};
+use super::Action;
+use super::definition::RateLimit;
 use super::input::Input;
-use super::record::{FillFn, RecordAction};
 use super::relationships::Relationships;
 use super::result::ActionResult;
-use super::{Action, Footer};
 use crate::PanelUser;
 use crate::entries::InfolistAccess;
 use crate::form::input::stop_precognition_after_step;
@@ -21,163 +19,57 @@ use crate::form::{
     FieldAccess, FileRules, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules,
 };
 use crate::http::precognition::Precognition;
-use crate::resource::{BoxFuture, ModelResource};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource};
 use crate::schema;
 
-pub(super) trait Runner<R: ModelResource>: Send + Sync {
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
+// What a record action's type does, which the engine runs on the record and the valid input it found.
+pub(super) trait Runner<U>: Send + Sync {
+    fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess>;
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
-
-    fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value>;
-
-    fn footers(&self) -> Vec<&RecordAction<R>>;
-
-    fn footer_fill<'a>(
-        &'a self,
-        name: &'a str,
-        user: &'a R::User,
-        record: &'a R::Model,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, Value>;
-
-    fn check<'a>(
-        &'a self,
-        user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ()>;
+    // Fails for values that the action's input can't hold, as `run` does before it runs.
+    fn check(&self, values: Map<String, Value>) -> laravel::Result<()>;
 
     fn run<'a>(
         &'a self,
-        user: &'a R::User,
-        record: &'a mut R::Model,
-        input: Map<String, Value>,
-        selected: Option<(&'static str, Value)>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, (ActionResult, StoredFiles)>;
+        user: &'a U,
+        record: &'a mut ErasedRecord<'static>,
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>>;
 
-    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
-
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema;
+    fn json_schema(&self) -> Schema;
 }
 
-pub(super) struct Typed<A: Action<R>, R: ModelResource> {
-    pub(super) form: Option<FormSpec>,
-    pub(super) footers: Vec<Footer<R, A::Input>>,
-    pub(super) action: PhantomData<fn() -> (A, R)>,
-}
+pub(super) struct Typed<A, R>(pub(super) PhantomData<fn() -> (A, R)>);
 
-impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user, record))
+impl<A: Action<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
+        match record.downcast_ref() {
+            Ok(record) => Box::pin(A::authorize(user, record)),
+            Err(error) => failed(error),
+        }
     }
 
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(modal_access(self.form.as_ref(), user))
-    }
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
-        modal_with(self.form.as_ref(), access)
-    }
-
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema {
-        declared_input::<A::Input>(self.form.as_ref())
-    }
-
-    fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value> {
-        Box::pin(async move {
-            let Some(form) = &self.form else {
-                return Ok(Value::Object(Map::new()));
-            };
-            let mut fill = form.format_states(fill)?;
-            if let Value::Object(values) = &mut fill {
-                form.access(user).await?.hide_in(values);
-            }
-            Ok(fill)
-        })
-    }
-
-    fn footers(&self) -> Vec<&RecordAction<R>> {
-        self.footers.iter().map(|footer| &footer.action).collect()
-    }
-
-    fn footer_fill<'a>(
-        &'a self,
-        name: &'a str,
-        user: &'a R::User,
-        record: &'a R::Model,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, Value> {
-        Box::pin(async move {
-            let footer = self
-                .footers
-                .iter()
-                .find(|footer| footer.action.name() == name)
-                .ok_or_else(|| laravel::abort(404))?;
-            let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
-            (footer.fill)(record, user, input)
-        })
-    }
-
-    fn check<'a>(
-        &'a self,
-        user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ()> {
-        Box::pin(async move {
-            validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
-            Ok(())
-        })
+    fn check(&self, values: Map<String, Value>) -> laravel::Result<()> {
+        A::Input::decode(values).map(drop)
     }
 
     fn run<'a>(
         &'a self,
         user: &'a R::User,
-        record: &'a mut R::Model,
-        input: Map<String, Value>,
-        selected: Option<(&'static str, Value)>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
-        Box::pin(async move {
-            let mut values = validated(self.form.as_ref(), user, input, relationships).await?;
-            let files = store_modal_files(self.form.as_ref(), &mut values, relationships).await?;
-            if let Some((field, keys)) = selected {
-                values.insert(field.to_owned(), keys);
-            }
-            let input = match A::Input::decode(values) {
-                Ok(input) => input,
-                Err(error) => {
-                    files.discard().await;
-                    return Err(error);
-                }
-            };
-            match A::handle(record, user, input).await {
-                Ok(result) => Ok((result, files)),
-                failed => {
-                    files.settle(&failed).await;
-                    failed.map(|result| (result, StoredFiles::default()))
-                }
-            }
-        })
+        record: &'a mut ErasedRecord<'static>,
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        let input = A::Input::decode(values)?;
+        Ok(Box::pin(A::handle(record.downcast_mut()?, user, input)))
     }
 
-    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules> {
-        Box::pin(modal_upload_rules(self.form.as_ref(), user, path))
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
     }
+}
+
+pub(super) fn failed<'a, T: Send + 'a>(error: laravel::Error) -> BoxFuture<'a, T> {
+    Box::pin(std::future::ready(Err(error)))
 }
 
 pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
@@ -248,34 +140,25 @@ pub(super) async fn modal_for<U: Send + Sync + 'static>(
     Ok(modal_with(form, &modal_access(form, user).await?))
 }
 
-pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
+// The modal's fields that the user may change, or the input's `own` schema without a modal.
+pub(super) async fn input_json_schema<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
+    own: impl FnOnce() -> Schema + Send,
 ) -> laravel::Result<Schema> {
     match form {
         Some(form) => Ok(form.json_schema(Operation::Create, &form.access(user).await?)),
-        None => Ok(I::json_schema()),
+        None => Ok(own()),
     }
 }
 
 #[cfg(feature = "dev-mcp")]
-pub(super) fn declared_input<I: Input>(form: Option<&FormSpec>) -> Schema {
-    form.map_or_else(I::json_schema, |form| {
-        form.json_schema(Operation::Create, &FieldAccess::default())
-    })
+pub(super) fn declared_input(form: Option<&FormSpec>, own: impl FnOnce() -> Schema) -> Schema {
+    form.map_or_else(own, |form| form.json_schema(Operation::Create, &FieldAccess::default()))
 }
 
 // A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.
-pub(super) async fn validate<I: Input, U: Send + Sync + 'static>(
-    form: Option<&FormSpec>,
-    user: &U,
-    input: Map<String, Value>,
-    relationships: &Relationships<'_, U>,
-) -> laravel::Result<I> {
-    I::decode(validated(form, user, input, relationships).await?)
-}
-
-async fn validated<U: Send + Sync + 'static>(
+pub(super) async fn validated<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
@@ -324,21 +207,15 @@ pub(super) async fn modal_upload_rules<U: Send + Sync + 'static>(
     upload_rules(&fields, &form.access(user).await?, path, Operation::Create)
 }
 
-pub(super) async fn validate_with_files<I: Input, U: Send + Sync + 'static>(
+pub(super) async fn validated_with_files<U: Send + Sync + 'static>(
     form: Option<&FormSpec>,
     user: &U,
     input: Map<String, Value>,
     relationships: &Relationships<'_, U>,
-) -> laravel::Result<(I, StoredFiles)> {
+) -> laravel::Result<(Map<String, Value>, StoredFiles)> {
     let mut values = validated(form, user, input, relationships).await?;
     let files = store_modal_files(form, &mut values, relationships).await?;
-    match I::decode(values) {
-        Ok(input) => Ok((input, files)),
-        Err(error) => {
-            files.discard().await;
-            Err(error)
-        }
-    }
+    Ok((values, files))
 }
 
 #[track_caller]
@@ -346,25 +223,6 @@ pub(super) fn assert_no_uploads(name: &str, form: Option<&FormSpec>, place: &str
     if form.is_some_and(has_uploads) {
         panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
     }
-}
-
-pub(super) fn erase_fill<R: ModelResource, I: Input>(name: &str, fill: Fill<R::Model, I>) -> Box<FillFn<R>> {
-    assert!(
-        fill.user == TypeId::of::<R::User>(),
-        "the action `{name}`'s `fill` takes a `{}`, but its resource's user is a `{}`",
-        fill.user_type,
-        std::any::type_name::<R::User>(),
-    );
-    let (user_type, fill) = (fill.user_type, fill.fill);
-    let name = name.to_owned();
-    Box::new(move |record, user| {
-        let input = fill(record, user).ok_or_else(|| {
-            laravel::Error::msg(format!(
-                "the action `{name}`'s `fill` takes a `{user_type}`, not the panel's user"
-            ))
-        })?;
-        Ok(serde_json::to_value(input)?)
-    })
 }
 
 // A Precognition request runs nothing, so its middleware's own throttle bounds it.

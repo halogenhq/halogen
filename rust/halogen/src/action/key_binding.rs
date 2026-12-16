@@ -26,9 +26,9 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     /// focus is in a field, and each user can turn such shortcuts off. The panel fails to boot when two
     /// actions of one page share a binding, or one takes the command palette's `mod+k` or `?`.
     pub fn key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
-        self.key_bindings = bindings.into_iter().collect();
-        self.key_bindings.sort();
-        self.key_bindings.dedup();
+        self.spec.key_bindings = bindings.into_iter().collect();
+        self.spec.key_bindings.sort();
+        self.spec.key_bindings.dedup();
         self
     }
 }
@@ -126,7 +126,7 @@ mod tests {
             KeyBinding::primary(Key::P).shift(),
         ]);
         assert_eq!(
-            serde_json::to_value(definition.to_schema("publish")).unwrap()["keyBindings"],
+            serde_json::to_value(definition.spec.to_schema("publish")).unwrap()["keyBindings"],
             json!("p mod+shift+p")
         );
     }

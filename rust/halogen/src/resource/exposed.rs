@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use super::{Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable};
 use crate::action::{
-    ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
+    ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
 };
 use crate::broadcast::gathered;
@@ -24,7 +24,7 @@ use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::table::{FilterValue, PaginationMode};
-use crate::{ModelResource, PanelUser, Resource, ResourcePage};
+use crate::{PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
 pub const MAX_PER_PAGE: u64 = 50;
@@ -177,11 +177,11 @@ impl ActionTarget {
 /// The action lists of a resource that [`exposed_schema`] finds the opened actions in: those of its
 /// rows and its pages' headers, and its table's toolbar.
 #[derive(Debug)]
-pub struct ExposedActions<'a, R: ModelResource> {
+pub struct ExposedActions<'a, U> {
     /// The rows' actions and the pages' headers'.
-    pub records: &'a [&'a Actions<R>],
+    pub records: &'a [&'a ActionsSpec<U>],
     /// The table's toolbar, with its bulk actions.
-    pub toolbar: &'a BulkActions<R>,
+    pub toolbar: &'a BulkActionsSpec<U>,
 }
 
 /// A record that [`ResourceGlobalSearch::search_records`](crate::ResourceGlobalSearch::search_records)
@@ -196,19 +196,19 @@ pub struct FoundRecord {
     pub details: Vec<(String, String)>,
 }
 
-/// The [`ExposedSchema`] of a resource of `R`, for `user` through an interface that opens
-/// `exposure`, which the code that `#[halogen::resource]` generates calls with its form, what the user
-/// may do with its fields, the table as they see it and its action lists.
+/// The [`ExposedSchema`] of a resource, for `user` through an interface that opens `exposure`, which
+/// the code that `#[halogen::resource]` generates calls with its form, what the user may do with its
+/// fields, the table as they see it and its action lists.
 ///
 /// # Errors
 ///
 /// Fails when an action's input can't be checked.
-pub async fn exposed_schema<R: ModelResource>(
+pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
     form: &FormSpec,
     access: &FieldAccess,
     table: &UserTable,
-    actions: ExposedActions<'_, R>,
-    user: &R::User,
+    actions: ExposedActions<'_, U>,
+    user: &U,
     exposure: &Exposure,
 ) -> laravel::Result<ExposedSchema> {
     let excluded = exposure.excluded_fields();
@@ -277,9 +277,9 @@ pub(crate) fn without_required(mut schema: Value) -> Value {
     schema
 }
 
-async fn exposed_actions<R: ModelResource>(
-    actions: &ExposedActions<'_, R>,
-    user: &R::User,
+async fn exposed_actions<U: Clone + Send + Sync + 'static>(
+    actions: &ExposedActions<'_, U>,
+    user: &U,
     exposure: &Exposure,
 ) -> laravel::Result<Vec<ExposedAction>> {
     let mut exposed = Vec::new();

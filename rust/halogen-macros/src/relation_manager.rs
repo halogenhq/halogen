@@ -560,31 +560,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         });
         quote!(#attach #associate)
     };
-    // The writes of the built-in actions that unlink a record from the owner, on the locked `record`
-    // that the action authorized, by the action's name: each arm is `true` once it has unlinked it.
-    // The writes of the built-in actions that unlink a record from the owner, on the locked record, `record` or
-    // `record_mut` as the caller holds it, that the action authorized, by the action's name: each arm is `true` once it
-    // has unlinked it.
-    let unlink = |record: TokenStream, record_mut: TokenStream| {
-        let detach = uses.detach.map(|_| {
-            quote! {
-                name if name == ::halogen::schema::BuiltinActionName::Detach.as_str() => {
-                    detach(scope.owner, #record).await?;
-                    true
-                }
-            }
-        });
-        let dissociate = uses.dissociate.map(|_| {
-            quote! {
-                name if name == ::halogen::schema::BuiltinActionName::Dissociate.as_str() => {
-                    set_foreign_key(#record_mut, Value::Null).await?;
-                    true
-                }
-            }
-        });
-        quote!(#detach #dissociate)
-    };
-    let unlink_arms = unlink(quote!(&record), quote!(&mut record));
     let title = &args.record_title_attribute;
     let title = title
         .as_ref()
@@ -608,6 +583,77 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         }
     });
+    // The writes of the built-in actions that unlink a record from the owner, by the action's name.
+    let detach = uses.detach.map(|_| {
+        quote! {
+            name if name == ::halogen::schema::BuiltinActionName::Detach.as_str() => {
+                ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                    detach(self.scope.owner, record.downcast_ref()?).await
+                }))
+            }
+        }
+    });
+    let dissociate = uses.dissociate.map(|_| {
+        quote! {
+            name if name == ::halogen::schema::BuiltinActionName::Dissociate.as_str() => {
+                ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                    set_foreign_key(record.downcast_mut()?, Value::Null).await
+                }))
+            }
+        }
+    });
+    let authorize_unlink = uses.dissociate.map(|_| {
+        quote! {
+            fn authorize_unlink<'a>(&'a self, action: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    if action == ::halogen::schema::BuiltinActionName::Dissociate.as_str() {
+                        let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                        let scope = self.scope;
+                        #check_foreign_key
+                    }
+                    ::core::result::Result::Ok(())
+                })
+            }
+        }
+    });
+    let unlink = (uses.detach.is_some() || uses.dissociate.is_some()).then(|| {
+        quote! {
+            fn unlink<'a>(
+                &'a self,
+                action: &str,
+                record: &'a mut ::halogen::ErasedRecord<'static>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                match action {
+                    #detach
+                    #dissociate
+                    _ => ::core::option::Option::None,
+                }
+            }
+        }
+    });
+    let engine_methods = quote! {
+        fn run_ability(&self, action: &str) -> ::core::option::Option<::halogen::RecordAbility> {
+            ::halogen::relation_manager::needs_update(action).then_some(::halogen::RecordAbility::Update)
+        }
+
+        #authorize_unlink
+        #unlink
+
+        fn reported_version(
+            &self,
+            record: &::halogen::ErasedRecord<'_>,
+        ) -> ::laravel::Result<::core::option::Option<Value>> {
+            self.scope.related.reads().record_version(record)
+        }
+
+        fn reported_changes(
+            &self,
+            before: &::halogen::ErasedRecord<'_>,
+            record: &::halogen::ErasedRecord<'_>,
+        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+            related_changes(self.scope, before, record)
+        }
+    };
     let link = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
@@ -718,38 +764,37 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             related::<OwnerModel, ResourceModel, _>(OwnerModel::#relation);
         };
     );
-    // An action in the rows or the toolbar that changes a record needs the related policy's `update`
-    // on it, beside its own `authorize`.
-    let bulk_allows = quote! {
-        (!::halogen::relation_manager::needs_update(run.name())
-            || allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.allowed())
-    };
-    let bulk_items = resource::bulk::bulk_items(
-        context,
-        bulk_allows.clone(),
-        {
-            let unlink_arms = unlink(quote!(&*record), quote!(&mut *record));
-            quote! {
-                let unlinked = match run.name() {
-                    #unlink_arms
-                    _ => false,
-                };
-                if !unlinked {
-                    trace.write(run.run(user, record)).await?;
-                }
+    let ran_fn = has_links.then(|| {
+        quote! {
+            /// Dispatches `ActionRan` for the link that the action named `action` made of `record`, with what
+            /// it changed since `before`, and keeps the version that it left `record` at, by the related
+            /// resource's rule, inside its transaction, for an undoable run's undo.
+            async fn ran(
+                scope: Scope<'_>,
+                user: &#user,
+                action: &str,
+                before: &ResourceModel,
+                record: &ResourceModel,
+            ) -> ::laravel::Result<()> {
+                let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
+                let slug = scope.related.identity().slug();
+                let key = key_value(record)?;
+                let before = ::halogen::ErasedRecord::new(slug, before);
+                let record = ::halogen::ErasedRecord::new(slug, record);
+                ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(&record))?;
+                ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
+                    panel,
+                    resource: ::std::string::String::from(slug),
+                    key,
+                    actor,
+                    origin,
+                    action: ::std::string::String::from(action),
+                    changes: related_changes(scope, &before, &record)?,
+                })
+                .await
             }
-        },
-        title_option.clone(),
-        resource::bulk::RunReport {
-            version: quote!(
-                scope
-                    .related
-                    .reads()
-                    .record_version(&::halogen::ErasedRecord::new(scope.related.identity().slug(), record))
-            ),
-            changes: quote!(related_changes(scope, before, record)),
-        },
-    );
+        }
+    });
     // The panel's resource of the related model, typed by the user, which nothing else in its calls
     // would infer for a manager generic over the user.
     let related_resource = quote! {
@@ -802,7 +847,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                 let related = #related_resource;
-                delete_record(related.identity().slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+                delete_record(related.identity().slug(), user, ::core::clone::Clone::clone(record)).await
             }
         }
 
@@ -1072,68 +1117,21 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         /// what the same run on the resource's own rows does.
         fn related_changes(
             scope: Scope<'_>,
-            before: &ResourceModel,
-            record: &ResourceModel,
+            before: &::halogen::ErasedRecord<'_>,
+            record: &::halogen::ErasedRecord<'_>,
         ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
             match scope.related.writes() {
-                ::core::option::Option::Some(writes) => {
-                    let slug = scope.related.identity().slug();
-                    writes.changes(&::halogen::ErasedRecord::new(slug, before), &::halogen::ErasedRecord::new(slug, record))
-                }
-                ::core::option::Option::None => changes(::core::option::Option::Some(before), ::core::option::Option::Some(record)),
+                ::core::option::Option::Some(writes) => writes.changes(before, record),
+                ::core::option::Option::None => ::halogen::macro_support::changes(
+                    model_facts(),
+                    write_facts(),
+                    ::core::option::Option::Some(before),
+                    ::core::option::Option::Some(record),
+                ),
             }
         }
 
-        /// Dispatches `ActionRan` for the run of the action named `action` on `record`, with what it
-        /// changed since `before`, and keeps the version that the run left `record` at, by the related
-        /// resource's rule, inside its transaction, for an undoable run's undo: linking and unlinking
-        /// a record is a run of an action too.
-        async fn ran(
-            scope: Scope<'_>,
-            user: &#user,
-            action: &str,
-            before: &ResourceModel,
-            record: &ResourceModel,
-        ) -> ::laravel::Result<()> {
-            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-            let slug = scope.related.identity().slug();
-            let key = key_value(record)?;
-            ::halogen::macro_support::keep_undo_version(slug, &key, || {
-                scope.related.reads().record_version(&::halogen::ErasedRecord::new(slug, record))
-            })?;
-            ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
-                panel,
-                resource: ::std::string::String::from(slug),
-                key,
-                actor,
-                origin,
-                action: ::std::string::String::from(action),
-                changes: related_changes(scope, before, record)?,
-            })
-            .await
-        }
-
-        /// Runs the host's `action` on `record`, which the user may run it on, and dispatches
-        /// `ActionRan` with what the action changed in the form's columns.
-        async fn run_record_action(
-            scope: Scope<'_>,
-            user: &#user,
-            action: &::halogen::action::RecordAction<#resource>,
-            record: &mut ResourceModel,
-            input: Map<String, Value>,
-            relationships: &::halogen::action::Relationships<'_, #user>,
-        ) -> ::laravel::Result<::halogen::ActionResult> {
-            let before = ::core::clone::Clone::clone(&*record);
-            // A relation manager's modal uploads nothing, so its run stores no files.
-            let (result, _) = ::halogen::macro_support::boxed(|| action.run(user, record, input, relationships)).await?;
-            if result.is_pending_download() {
-                return ::core::result::Result::Ok(result);
-            }
-            ran(scope, user, action.name(), &before, record).await?;
-            ::core::result::Result::Ok(result)
-        }
-
-        #bulk_items
+        #ran_fn
 
         impl ::halogen::relation_manager::BoundRelation<#user> for Bound<'_> {
             fn badge(&self) -> ::halogen::macro_support::BoxFuture<'_, ::core::option::Option<::halogen::Badge>> {
@@ -1221,15 +1219,15 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         items,
         resource_items: TokenStream::new(),
         action_fields: quote! {
-            record_actions: ::halogen::action::Actions<#resource>,
-            toolbar_actions: ::halogen::action::BulkActions<#resource>,
+            record_actions: ::halogen::macro_support::ActionsSpec<#user>,
+            toolbar_actions: ::halogen::macro_support::BulkActionsSpec<#user>,
             header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
             #join_row_field
         },
         construct_fields: quote!(record_actions, toolbar_actions, header_actions, #join_row_construct),
         row_states: quote! {
-            let mut actions = resource.record_actions.states(user, model).await?;
-            let mut allowed = resource.toolbar_actions.allowed(user, model).await?;
+            let mut actions = resource.record_actions.states(user, record).await?;
+            let mut allowed = resource.toolbar_actions.allowed(user, record).await?;
             if !allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed() {
                 actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
                 allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
@@ -1281,90 +1279,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
-        run_bulk_action: resource::bulk::bulk_run(database_transactions, user),
-        // Edit and View open the manager's modals; Delete and the actions that unlink a record run on
-        // the record read again and locked inside the run's transaction, under their own abilities;
-        // the host's actions also need the related policy's `update`.
         run_action: quote! {
-            let action = self.record_actions.find(action)?;
-            let name = action.name();
-            let trace = ::halogen::macro_support::Trace::new(scope.related.identity().slug(), name);
-            let builtin = |builtin: ::halogen::schema::BuiltinActionName| name == builtin.as_str();
-            if builtin(::halogen::schema::BuiltinActionName::Edit) || builtin(::halogen::schema::BuiltinActionName::View) {
-                return ::core::result::Result::Err(::laravel::abort(404));
-            }
-            if builtin(::halogen::schema::BuiltinActionName::Delete)
-                || builtin(::halogen::schema::BuiltinActionName::Detach)
-                || builtin(::halogen::schema::BuiltinActionName::Dissociate)
-            {
-                let _ = (input, related);
-                // A Precognition request is authorized as the run is, and stops before it writes.
-                if ::halogen::macro_support::is_precognitive() {
-                    let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
-                    trace.authorize(action.authorize(user, &record)).await?;
-                    if builtin(::halogen::schema::BuiltinActionName::Dissociate) {
-                        #check_foreign_key
-                    }
-                    ::halogen::macro_support::stop_precognition()?;
-                }
-                return transaction(#database_transactions, async || {
-                    let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                    trace.authorize(action.authorize(user, &record)).await?;
-                    if builtin(::halogen::schema::BuiltinActionName::Delete) {
-                        ::halogen::macro_support::boxed(|| {
-                            delete_record(scope.related.identity().slug(), user, record, action.replaced_delete())
-                        })
-                        .await?;
-                        return ::core::result::Result::Ok(::halogen::ActionResult::none());
-                    }
-                    let before = ::core::clone::Clone::clone(&record);
-                    let unlinked = match name {
-                        #unlink_arms
-                        _ => false,
-                    };
-                    if !unlinked {
-                        let _ = &mut record;
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    }
-                    ran(scope, user, name, &before, &record).await?;
-                    ::core::result::Result::Ok(::halogen::ActionResult::none())
-                })
-                .await;
-            }
-            let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
-            trace.authorize(action.authorize(user, &record)).await?;
-            allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-            action.throttle(user, scope.related.identity().slug(), key).await?;
-            let relationships = ::halogen::action::Relationships::new(self, related);
-            let mut input = input;
-            // The selected records' keys reach the action only for the records in the scope.
-            if let ::core::option::Option::Some(field) = action.selected_records_field() {
-                let wanted: ::std::vec::Vec<RouteKey> =
-                    ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
-                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                let records: ::std::vec::Vec<ResourceModel> =
-                    trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(wanted)).get()).await?;
-                let mut keys = ::std::vec::Vec::with_capacity(records.len());
-                for selected in &records {
-                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
-                }
-                input.insert(field.to_owned(), Value::Array(keys));
-            }
-            transaction(#database_transactions, async || {
-                // The locked row is authorized again, as a resource's action's is.
-                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                trace.authorize(action.authorize(user, &record)).await?;
-                allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                if action.requires_version() || version.is_some() {
-                    let current = current_version(self, &record)?;
-                    action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
-                }
-                ::halogen::macro_support::boxed(|| {
-                    trace.write(run_record_action(scope, user, action, &mut record, input, &relationships))
-                })
-                .await
-            })
-            .await
+            let _ = scope;
+            let run = ::halogen::macro_support::ActionRun::new(self, user, self.record_actions.find(action)?, related);
+            let engine = self.engine(::core::option::Option::Some(user));
+            ::halogen::macro_support::run_related_action(engine, run, key, input, version, #database_transactions).await
         },
         relation_managers: quote!(&[]),
         owner: quote! {
@@ -1421,6 +1340,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         },
         doctor: quote!(::core::option::Option::None),
         resource_methods: TokenStream::new(),
+        engine_methods,
         nested: None,
     })
 }

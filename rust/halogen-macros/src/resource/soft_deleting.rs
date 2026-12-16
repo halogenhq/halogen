@@ -49,7 +49,7 @@ pub(super) fn soft_deleting(
                     ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
                 }
             },
-            hidden_actions: quote!(::halogen::action::Actions::new()),
+            hidden_actions: quote!(::halogen::macro_support::ActionsSpec::default()),
             trash: quote!(::core::option::Option::None),
         };
     };
@@ -118,7 +118,9 @@ pub(super) fn soft_deleting(
             ::halogen::RecordAbility::Restore => #restore.await,
             ::halogen::RecordAbility::ForceDelete => #force_delete.await,
         },
-        hidden_actions: quote!(::halogen::action::Actions::new().add::<::halogen::action::RestoreAction>()),
+        hidden_actions: quote!(::halogen::macro_support::ActionsSpec::from(
+            ::halogen::action::Actions::<#resource>::new().add::<::halogen::action::RestoreAction>(),
+        )),
         trash: quote!(::core::option::Option::Some(::halogen::macro_support::Trash::new::<ResourceModel>(
             |mut record: ResourceModel| -> ::halogen::macro_support::BoxFuture<'static, ResourceModel> {
                 ::std::boxed::Box::pin(async move {
