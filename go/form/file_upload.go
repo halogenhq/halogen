@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -93,7 +94,7 @@ func (f *FileUpload) Directory(directory string) *FileUpload {
 
 // FileVisibility is who may download a stored file: anyone with its URL, or
 // only the holders of a signed URL that expires.
-type FileVisibility string
+type FileVisibility = richcontent.FileVisibility
 
 // The visibilities of a file.
 const (

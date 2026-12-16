@@ -55,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
+- Go's `entries.TextEntry` and `richcontent.Renderer` take `FileAttachmentsDisk` and `FileAttachmentsVisibility`, and show the images that a rich editor stored by their disk's URLs, signed on a private disk. `richcontent.ShowAttachments` does it for any HTML.
 
 ### Changed
 
