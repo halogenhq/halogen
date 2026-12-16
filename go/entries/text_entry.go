@@ -2,6 +2,8 @@ package entries
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -139,12 +141,13 @@ func (e *TextEntry) IconPosition(position schema.IconPosition) *TextEntry {
 	return e
 }
 
-// FileAttachmentsDisk reads the images of the HTML by the paths that their
-// data-id holds on the disk named disk, as a form.RichEditor's
-// FileAttachmentsDisk stores them, and shows each by its URL on the View
-// page. The images of the disk named public have public URLs, and any other
-// disk's have signed URLs that last 30 minutes, unless
-// FileAttachmentsVisibility says otherwise.
+// FileAttachmentsDisk reads the images of the HTML that HTML renders by the
+// paths that their data-id holds on the disk named disk, as a
+// form.RichEditor's FileAttachmentsDisk stores them, and shows each by its
+// URL on the View page. The images of the disk named public have public
+// URLs, and any other disk's have signed URLs that last 30 minutes, unless
+// FileAttachmentsVisibility says otherwise. The panel refuses to boot an
+// entry that sets it without HTML.
 func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
 	e.attachmentsOf().Disk = disk
 
@@ -153,7 +156,8 @@ func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
 
 // FileAttachmentsVisibility sets whether the URLs of the HTML's images are
 // public, or signed URLs that last 30 minutes. An entry with a visibility
-// and no FileAttachmentsDisk reads the images from the default disk.
+// and no FileAttachmentsDisk reads the images from the default disk. The
+// panel refuses to boot an entry that sets it without HTML.
 func (e *TextEntry) FileAttachmentsVisibility(visibility schema.FileVisibility) *TextEntry {
 	e.attachmentsOf().Visibility = visibility
 
@@ -182,13 +186,15 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		return schema.Component{}, nil, err
 	}
 	format, render, formatErr := textformat.Bind(&e.formatter, b.field, b.field == nil, "the "+b.entry.Name+" entry")
+	if e.attachments != nil && !textformat.RendersHTML(&e.formatter) {
+		formatErr = errors.Join(formatErr, fmt.Errorf("the %s entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them", b.entry.Name))
+	}
 	if e.withoutWrap {
 		format.Wrap = new(false)
 	}
 	text := schema.TextEntry{EntryBase: b.base, TextFormat: format, IconColor: e.iconColor, IconPosition: e.iconPosition}
 	if render != nil {
 		state := b.entry.State
-		attached := e.attachments != nil && textformat.RendersHTML(&e.formatter)
 		b.entry.State = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
 			value, err := state(ctx, record, attributes)
 			if err != nil {
@@ -198,7 +204,7 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if !ok {
 				return value, nil
 			}
-			if !attached {
+			if e.attachments == nil {
 				return render(source), nil
 			}
 			return richcontent.ShowAttachments(render(source), func(path string) (string, error) {

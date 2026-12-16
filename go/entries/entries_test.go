@@ -125,6 +125,16 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
 			"the title entry's Limit needs at least 1 character, got 0",
 		},
+		"attachments of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().FileAttachmentsDisk("public"))
+			},
+			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
+		},
+		"no characters": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
+			"the title entry's Limit needs at least 1 character, got 0",
+		},
 		"Markdown of a number": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.AuthorID).Markdown()) },
 			"the author_id entry, whose type is int64, holds no text, which Markdown, HTML, Words and Separator show",

@@ -460,6 +460,11 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// shows each by its URL on the View page. The images of the disk named `public` have public
     /// URLs, and any other disk's have signed URLs that last 30 minutes, unless
     /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
+    ///
+    /// # Panics
+    ///
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
+    /// fails to boot.
     pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self
     where
         V: Text,
@@ -471,6 +476,11 @@ impl<M, V, S> TextEntry<M, V, S> {
     /// Whether the URLs of the HTML's images are public, or signed URLs that last 30 minutes. An
     /// entry with a visibility and no [`file_attachments_disk`](Self::file_attachments_disk) reads
     /// the images from the default disk.
+    ///
+    /// # Panics
+    ///
+    /// When the infolist takes an entry that doesn't render [`html`](Self::html), so that the panel
+    /// fails to boot.
     pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self
     where
         V: Text,
@@ -702,6 +712,12 @@ impl EntrySpec for TextEntrySpec {
     }
 
     fn bind(&mut self, relations: &[EntryRelationSpec]) {
+        assert!(
+            self.attachments.is_none() || matches!(self.rendering, Some(Rendering::Html)),
+            "the `{}` entry's `file_attachments_disk` and `file_attachments_visibility` read the images of HTML, which \
+             it doesn't render: add `html()`, or drop them",
+            self.entry.name()
+        );
         if let Some((relation, value)) = self.aggregate {
             let Some(key) = aggregate_key(relations, relation, value) else {
                 panic!(
@@ -1042,6 +1058,12 @@ mod tests {
             Value::Object(states.values),
             json!({ "comments_count": 3, "comments_sum_votes": 12 })
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "`file_attachments_visibility` read the images of HTML, which it doesn't render")]
+    fn attachments_need_the_html_that_holds_them() {
+        let _ = Infolist::new().components((TextEntry::new(Post::TITLE).markdown().file_attachments_disk("public"),));
     }
 
     #[test]
