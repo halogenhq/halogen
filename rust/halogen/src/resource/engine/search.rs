@@ -236,13 +236,69 @@ pub(crate) fn with_keys<'k>(
 
 #[cfg(test)]
 mod tests {
+    use std::pin::pin;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::{Context, Poll, Waker};
+
     use laravel::db::Builder;
 
     use super::super::fixtures::{Article, articles};
     use super::*;
+    use crate::table::{Table, TextColumn};
+
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
 
     fn same(records: ModelQuery, expected: Builder<Article>) {
         assert_eq!(format!("{:?}", records.downcast::<Article>()), format!("{expected:?}"));
+    }
+
+    struct Viewer {
+        is_admin: bool,
+    }
+
+    fn view_title(viewer: &Viewer) -> bool {
+        viewer.is_admin
+    }
+
+    #[test]
+    fn an_engine_isnt_asked_for_a_user_who_may_not_see_a_column_of_its_index() {
+        let asked = Arc::new(AtomicBool::new(false));
+        let asks = Arc::clone(&asked);
+        let mut table = TableSpec::from(
+            Table::<Article>::new()
+                .columns((TextColumn::new(Article::title).searchable().visible_for(view_title),))
+                .searchable((Article::votes,))
+                .fake_search_engine(vec!["title"], move || {
+                    asks.store(true, Ordering::Relaxed);
+                    vec![db::expr(4_i64)]
+                }),
+        );
+        table.index_full_text(|name| name == "title");
+        let model = articles();
+        let search = |is_admin| {
+            let table = ready(table.for_user(Some(&Viewer { is_admin }))).unwrap();
+            ready(found_by_search(&model, model.query(), &table, "7", None)).unwrap()
+        };
+
+        // The writer's search looks in the votes alone.
+        let (records, capped) = search(false);
+        same(
+            records,
+            Article::query().filter(db::any([db::col("articles.votes").eq(db::expr(7_i64))])),
+        );
+        assert!(!capped && !asked.load(Ordering::Relaxed));
+        let (records, _) = search(true);
+        same(
+            records,
+            Article::query().filter(db::col("articles.id").is_in([db::expr(4_i64)])),
+        );
+        assert!(asked.load(Ordering::Relaxed));
     }
 
     #[test]

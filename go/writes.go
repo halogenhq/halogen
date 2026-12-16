@@ -48,7 +48,7 @@ func (r *resource) store(req *web.Request) (any, error) {
 	if r.records != nil {
 		return r.createStored(req)
 	}
-	if _, precognitive := precognitionOf(req); precognitive || !r.links() && !hasChildren(r.inputs) && !r.takesFiles(req) {
+	if _, precognitive := precognitionOf(req); precognitive || !r.links() && !hasChildren(r.inputs) && !r.takesFiles(req) && !r.undoesReplaced(req, r.createRecord != nil) {
 		return r.insert(req)
 	}
 
@@ -76,6 +76,7 @@ func (r *resource) insert(req *web.Request) (_ any, err error) {
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
+	req = written.hooked(req)
 	if r.mutateBeforeCreate != nil {
 		values := r.formValues(&written, schema.OperationCreate)
 		if err := r.mutateBeforeCreate(req, written.scratch.Interface(), values, nil); err != nil {
@@ -120,6 +121,11 @@ func (r *resource) insert(req *web.Request) (_ any, err error) {
 	}
 	if err := r.attachTenant(req, record); err != nil {
 		return nil, err
+	}
+	if r.createRecord != nil {
+		if err := r.keepsTenant(req, record); err != nil {
+			return nil, err
+		}
 	}
 	if r.relation != nil && r.relation.created != nil {
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -189,7 +195,8 @@ func (r *resource) update(req *web.Request, record any) error {
 	_, precognitive := precognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
 	locks := checked || r.formLocked != nil && !precognitive
-	if !locks && (precognitive || !r.links() && !hasChildren(r.inputs) && !r.hasTree() && !r.takesFiles(req)) {
+	replaced, _ := req.Context().Value(replacedWriteKey{}).(replacedWrite)
+	if !locks && (precognitive || !r.links() && !hasChildren(r.inputs) && !r.hasTree() && !r.takesFiles(req) && !r.undoesReplaced(req, r.replacedSave != nil || replaced.save != nil)) {
 		return r.saveForm(req, record)
 	}
 
@@ -268,6 +275,7 @@ func (r *resource) saveForm(req *web.Request, record any) (err error) {
 		return err
 	}
 	defer func() { stored.Settle(req, err) }()
+	req = written.hooked(req)
 	if r.mutateBeforeSave != nil {
 		values := r.formValues(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, written.scratch.Interface(), values, record); err != nil {
@@ -308,7 +316,7 @@ func (r *resource) saveForm(req *web.Request, record any) (err error) {
 		values[r.updatedAt.Column] = date.Now(req).UTC().Truncate(db.From(req).TimePrecision())
 	}
 	stored.Hold(req)
-	if err := r.save(req, record, values); err != nil {
+	if err := r.save(req, record, before, values); err != nil {
 		return err
 	}
 	childChanges, err := r.writeChildren(req, record, written, false)
@@ -349,12 +357,63 @@ func replacingWrite(r *web.Request, write replacedWrite) *web.Request {
 }
 
 // The write that replaces the model's runs outside the replacement, so that its own saves write the model.
-func (r *resource) save(ctx context.Context, record any, values db.Values) error {
-	if write, _ := ctx.Value(replacedWriteKey{}).(replacedWrite); write.save != nil {
-		return write.save(context.WithValue(ctx, replacedWriteKey{}, nil), record, values)
+func (r *resource) save(ctx context.Context, record, before any, values db.Values) error {
+	write := r.replacedSave
+	if replaced, _ := ctx.Value(replacedWriteKey{}).(replacedWrite); replaced.save != nil {
+		write = replaced.save
+	}
+	if write == nil {
+		return r.model.Update(ctx, record, values)
+	}
+	if err := write(context.WithValue(ctx, replacedWriteKey{}, nil), record, values); err != nil {
+		return err
+	}
+	if err := r.advanceVersion(ctx, record, before, values); err != nil {
+		return err
 	}
 
-	return r.model.Update(ctx, record, values)
+	return r.keepsTenant(ctx, record)
+}
+
+// A replaced save that leaves the version where it was would let a save from that version overwrite it.
+func (r *resource) advanceVersion(ctx context.Context, record, before any, values db.Values) error {
+	if r.versionField == nil {
+		return nil
+	}
+	current := reflect.ValueOf(record).Elem().FieldByIndex(r.versionField.Index)
+	if !current.Equal(reflect.ValueOf(before).Elem().FieldByIndex(r.versionField.Index)) {
+		return nil
+	}
+
+	return r.model.Update(ctx, record, db.Values{r.versionField.Column: values[r.versionField.Column]})
+}
+
+// A replaced write that keepsTenant refuses has run already, so a transaction undoes it.
+func (r *resource) undoesReplaced(ctx context.Context, replaced bool) bool {
+	_, ok := tenantOf(ctx)
+
+	return replaced && ok && r.ownedBy != nil
+}
+
+// A replaced write decides the record's owner, so its record is looked up among the tenant's.
+func (r *resource) keepsTenant(ctx context.Context, record any) error {
+	current, ok := tenantOf(ctx)
+	if !ok || r.ownedBy == nil {
+		return nil
+	}
+	key, err := model.RouteKey(record, r.keyColumn)
+	if err != nil {
+		return err
+	}
+	owned, err := r.tenantScope(r.model.Query(), current.Key).Where(r.keyColumn, "=", key).Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if !owned {
+		return auth.Allow(false)
+	}
+
+	return nil
 }
 
 func (r *resource) destroy(ctx context.Context, record any) error {
@@ -388,18 +447,29 @@ func (r *resource) destroy(ctx context.Context, record any) error {
 
 // A hook sets any of the form's columns but a relationship's, whose links and related records are the request's.
 func (r *resource) formValues(written *written, operation schema.Operation) *bind.FormValues {
-	return &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
+	return &bind.FormValues{Written: written.inputs, Extra: written.extra, Filled: written.filled, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
-		return input, ok && input.Link == nil && input.Children == nil
+		return input, ok && input.Link == nil && input.Children == nil && !input.Field.Extra
 	}}
 }
 
 type written struct {
-	scratch  reflect.Value
-	inputs   []bind.Input
+	scratch reflect.Value
+	inputs  []bind.Input
+	// The pointer to the form's extra input, or nil, and its fields that the request sent.
+	extra    any
+	filled   []string
 	links    []linked
 	children []childList
+}
+
+func (w *written) of(field bind.Field) reflect.Value {
+	if field.Extra {
+		return reflect.ValueOf(w.extra).Elem().FieldByIndex(field.Index)
+	}
+
+	return w.scratch.Elem().FieldByIndex(field.Index)
 }
 
 type linked struct {
@@ -545,7 +615,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 	var validated []bind.Input
 	for i, field := range fields {
 		column := field.Field.Column
-		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
+		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) || field.Field.Extra && formless(req) {
 			continue
 		}
 		if precognitive && !precognition.validates(column) {
@@ -589,10 +659,14 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			return written{}, err
 		}
 	}
-	if err := precognition.failuresOf(r.checkDependentOptions(req, choicesToCheck(req, fields, validated), input, stored)); err != nil {
+	submitted, err := submittedItems(req, fields, input, operation)
+	if err != nil {
 		return written{}, err
 	}
-	if err := precognition.failuresOf(r.checkSearchResults(req, choicesToCheck(req, fields, validated), input, stored)); err != nil {
+	if err := precognition.failuresOf(r.checkDependentOptions(req, choicesToCheck(req, fields, validated), submitted, stored)); err != nil {
+		return written{}, err
+	}
+	if err := precognition.failuresOf(r.checkSearchResults(req, choicesToCheck(req, fields, validated), submitted, stored)); err != nil {
 		return written{}, err
 	}
 	if precognitive {
@@ -608,9 +682,12 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		inputs = append(inputs, i)
 	}
 	result := written{scratch: reflect.ValueOf(r.model.New())}
+	if r.newExtra != nil {
+		result.extra = r.newExtra()
+	}
 	for _, i := range inputs {
 		field, value := fields[i], target.Elem().Field(i)
-		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
+		column := result.of(field.Field)
 		switch {
 		case field.CurrentPassword:
 			continue
@@ -623,6 +700,10 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			}
 		default:
 			column.Set(value)
+		}
+		if field.Field.Extra {
+			result.filled = append(result.filled, field.Field.Column)
+			continue
 		}
 		if field.Children != nil {
 			items, _ := value.Interface().([]any)
@@ -696,9 +777,29 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 		start, ok := stored[column]
 		return ok && json.Unmarshal(start, &was) == nil && slices.Equal(optionValues(was), optionValues(value))
 	}
+	dependent := func(field bind.Input) bool {
+		return field.Options != nil && field.Related == nil && len(field.Parents) > 0
+	}
 	var invalid validation.Errors
+	check := func(field bind.Input, key string, chosen, parents []string) error {
+		options, err := field.Options(ctx, bind.OptionsQuery{Parents: parents})
+		if err != nil {
+			return err
+		}
+		offered := func(value string) bool {
+			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
+		}
+		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
+			message := "The selected :attribute is invalid."
+			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
+				message = custom
+			}
+			invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+		}
+		return nil
+	}
 	for _, field := range inputs {
-		if field.Options == nil || field.Related != nil || len(field.Parents) == 0 {
+		if !dependent(field) {
 			continue
 		}
 		value, _ := current(field.Field.Column)
@@ -717,19 +818,23 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 		if keeps {
 			continue
 		}
-		options, err := field.Options(ctx, bind.OptionsQuery{Parents: parents})
-		if err != nil {
+		if err := check(field, field.Field.Column, chosen, parents); err != nil {
 			return err
 		}
-		offered := func(value string) bool {
-			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
+	}
+	was := decoded(stored)
+	held := itemFields(inputs, was, nil, "", "")
+	for _, item := range itemFields(inputs, input, was, "", "") {
+		chosen := optionValues(item.values[item.field.Field.Column])
+		if !dependent(item.field) || len(chosen) == 0 || slices.ContainsFunc(held, item.isKeptFrom) {
+			continue
 		}
-		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
-			message := "The selected :attribute is invalid."
-			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
-				message = custom
-			}
-			invalid.Add(field.Field.Column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+		parents := make([]string, len(item.field.Parents))
+		for i, parent := range item.field.Parents {
+			parents[i] = optionText(item.value(parent))
+		}
+		if err := check(item.field, item.key, chosen, parents); err != nil {
+			return err
 		}
 	}
 	if len(invalid) > 0 {
@@ -737,6 +842,129 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 	}
 
 	return nil
+}
+
+// submittedItems returns values without what an item of their lists doesn't submit, as its validation leaves it out: a
+// field that an expression hides, or one of a related record that the user may not write.
+func submittedItems(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) (map[string]any, error) {
+	submitted := maps.Clone(values)
+	for _, list := range inputs {
+		items, _ := values[list.Field.Column].([]any)
+		if list.Items == nil || len(items) == 0 {
+			continue
+		}
+		var access bind.Access
+		if list.Children != nil {
+			var err error
+			if access, err = bind.ResolveAccess(ctx, list.Children.Inputs); err != nil {
+				return nil, err
+			}
+		}
+		kept := slices.Clone(items)
+		for i, item := range items {
+			own, block, data := itemValues(list.Items, item)
+			kind, ok := list.Items.Kind(block)
+			if !ok {
+				continue
+			}
+			own, err := submittedItems(ctx, kind.Inputs, own, operation)
+			if err != nil {
+				return nil, err
+			}
+			states, _, _ := bind.ResolveStates(kind.Inputs, own, operation, access)
+			maps.DeleteFunc(own, func(column string, _ any) bool { return states.IsExcluded(column) })
+			kept[i] = own
+			if data {
+				kept[i] = map[string]any{"type": block, "data": own}
+			}
+		}
+		submitted[list.Field.Column] = kept
+	}
+
+	return submitted, nil
+}
+
+// An itemField is a field of an item of a repeater or a builder. Its path leaves out the positions of the items that
+// hold it, which its key has, as an error's does. An item that is a related record keeps the values that it leaves out.
+type itemField struct {
+	field          bind.Input
+	path, key      string
+	values, record map[string]any
+}
+
+func (f itemField) value(column string) any {
+	if value, ok := f.values[column]; ok {
+		return value
+	}
+
+	return f.record[column]
+}
+
+// A reorder moves an item, so an item keeps its choice from any of the record's.
+func (f itemField) isKeptFrom(stored itemField) bool {
+	if stored.path != f.path {
+		return false
+	}
+
+	return !slices.ContainsFunc(append([]string{f.field.Field.Column}, f.field.Parents...), func(name string) bool {
+		return !slices.Equal(optionValues(stored.value(name)), optionValues(f.value(name)))
+	})
+}
+
+func itemFields(inputs []bind.Input, values, stored map[string]any, path, key string) []itemField {
+	var found []itemField
+	for _, list := range inputs {
+		if list.Items == nil {
+			continue
+		}
+		name := list.Field.Column
+		items, _ := values[name].([]any)
+		for i, item := range items {
+			own, block, data := itemValues(list.Items, item)
+			kind, ok := list.Items.Kind(block)
+			if !ok {
+				continue
+			}
+			kindPath, itemKey := path+name+"."+block+".", key+name+"."+strconv.Itoa(i)+"."
+			if data {
+				itemKey += "data."
+			}
+			record := relatedRecord(list, own, stored)
+			for _, field := range kind.Inputs {
+				found = append(found, itemField{field: field, path: kindPath + field.Field.Column, key: itemKey + field.Field.Column, values: own, record: record})
+			}
+			found = append(found, itemFields(kind.Inputs, own, record, kindPath, itemKey)...)
+		}
+	}
+
+	return found
+}
+
+func relatedRecord(list bind.Input, item, stored map[string]any) map[string]any {
+	if list.Children == nil {
+		return nil
+	}
+	records, _ := stored[list.Field.Column].([]any)
+	for _, each := range records {
+		record, _ := each.(map[string]any)
+		if key := list.Children.KeyOf(record); key != "" && key == list.Children.KeyOf(item) {
+			return record
+		}
+	}
+
+	return nil
+}
+
+func decoded(stored schema.ResourceRecord) map[string]any {
+	values := map[string]any{}
+	for column, raw := range stored {
+		var value any
+		if json.Unmarshal(raw, &value) == nil {
+			values[column] = value
+		}
+	}
+
+	return values
 }
 
 func optionValues(value any) []string {
@@ -972,7 +1200,7 @@ func (r *resource) startValues(input map[string]any, operation schema.Operation,
 			continue
 		}
 		start := defaults[i]
-		if operation != schema.OperationCreate {
+		if operation != schema.OperationCreate && !field.Field.Extra {
 			start = stored[column]
 			if field.Format != nil {
 				formatted, err := field.Format(start)
@@ -1005,12 +1233,16 @@ func (r *resource) fillOnCreate(ctx context.Context, written *written) error {
 		if err != nil {
 			return err
 		}
-		target := written.scratch.Elem().FieldByIndex(field.Field.Index)
+		target := written.of(field.Field)
 		filled := reflect.ValueOf(value)
 		if !filled.IsValid() {
 			target.SetZero()
 		} else {
 			target.Set(filled)
+		}
+		if field.Field.Extra {
+			written.filled = append(written.filled, field.Field.Column)
+			continue
 		}
 		written.inputs = append(written.inputs, field)
 	}

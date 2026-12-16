@@ -153,7 +153,7 @@ Bind the select to the foreign key of a declared belongs-to relation, such as `O
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -163,6 +163,10 @@ SettingsPage can't show `sku`: a `unique` rule needs a table: name the column it
 
 ```text
 ProductResource's record page `shelf` can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`
+```
+
+```text
+the action `receive-stock` can't check that `sku` is unique: an action's input has no table, so name the column to check with `unique_in`
 ```
 
 Replace `unique()` with `unique_in(Product::sku)`, which names the table and the column that the rule checks. On a record page, the rule ignores the page's record when it is a record of that column's model.

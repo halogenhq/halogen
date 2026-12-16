@@ -101,11 +101,19 @@ func (r *resource) deleteRecord(ctx context.Context, record any) error {
 	if r.records != nil {
 		return r.deleteStored(ctx, record)
 	}
-	if !r.hasSoftDeletes() {
-		return r.model.Delete(ctx, record)
-	}
 	if r.isTrashed(record) {
 		return auth.Allow(false)
+	}
+	if r.replacedDelete != nil {
+		return r.replacedDelete(ctx, record)
+	}
+
+	return r.deleteModel(ctx, record)
+}
+
+func (r *resource) deleteModel(ctx context.Context, record any) error {
+	if !r.hasSoftDeletes() {
+		return r.model.Delete(ctx, record)
 	}
 	return r.model.Update(ctx, record, db.Values{r.trash.column: date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision())})
 }

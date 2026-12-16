@@ -132,7 +132,7 @@ A `Slider` checks its bounds on save with three failures:
 
 `UniqueIn(func(p *models.Product) *string { return &p.SKU })` checks the named model's connection and table, and leaves out the record that a record page edits. In a panel with tenants, it checks the tenant's records alone when a resource that tenants own keeps the model, as that resource's `Unique` does. A `UniqueWhere` over another model than the resource's stops boot.
 
-A resource whose tenant owns its records through a relationship can't check `Unique` across every tenant: boot stops until `UniqueWhere` narrows the check. Dashboard filters, repeater items and the forms of schema pages and record pages refuse `Unique` at boot; a page's form takes `UniqueIn`.
+A resource whose tenant owns its records through a relationship can't check `Unique` across every tenant: boot stops until `UniqueWhere` narrows the check. Dashboard filters, repeater items, action modals and the forms of schema pages and record pages refuse `Unique` at boot; a modal and a page's form take `UniqueIn`.
 
 Use `Relationship` on a `Select` when a record must also pass the related resource's policy and query scope.
 

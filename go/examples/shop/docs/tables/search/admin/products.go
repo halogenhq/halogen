@@ -42,9 +42,3 @@ func StoredProductsTable(p *models.Product) *table.Table {
 }
 
 //#endregion tables/search/stored-vector
-
-// EngineTable searches the products' search engine, whose model the
-// application doesn't list.
-func EngineTable(p *models.Product) *table.Table {
-	return table.New(table.NewTextColumn(&p.Name).Searchable()).SearchMode(schema.SearchModeEngine)
-}

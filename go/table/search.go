@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
+	"go.laravel.com/search"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
@@ -57,7 +58,9 @@ func (c *TextColumn) WithoutGlobalSearch() *TextColumn {
 //     {table}_fts, whose columns are named after the model's;
 //   - SearchModeEngine keeps the records whose keys the model's search
 //     engine finds, the first 1,000 of them, which go.laravel.com/search
-//     reads from the models that the application lists as Searchable.
+//     reads from the models that the application lists as Searchable. A user
+//     from whom the table withholds a text field of the engine's index
+//     searches the columns that they see, as Contains does.
 //
 // In each mode, a relationship's column matches the related records whose
 // column contains a word. A full-text search matches a number or boolean
@@ -193,7 +196,9 @@ func searchModeName(mode schema.SearchMode) string {
 	return "Contains"
 }
 
-func (t *Table) searching(table *bind.Table) {
+// An engine's search of a table that hides a column of its index from everyone would tell its value, as it would to a
+// user whose VisibleFor withholds one.
+func (t *Table) searching(table *bind.Table, hidden []string) error {
 	for name, searched := range table.Individual {
 		for _, column := range searched.Columns {
 			if !slices.Contains(table.Text, column) || slices.Contains(table.Exact, column) {
@@ -206,12 +211,57 @@ func (t *Table) searching(table *bind.Table) {
 		table.SearchMode, table.Schema.SearchMode = t.searchMode, t.searchMode
 	}
 	table.SearchLanguage, table.SearchVector = t.searchLanguage, t.searchVector
-	if t.searchMode != schema.SearchModeFullText {
-		return
-	}
-	for _, column := range table.Searchable {
-		if slices.Contains(table.Text, column) && !slices.Contains(table.Exact, column) {
-			table.FullText = append(table.FullText, column)
+	switch t.searchMode {
+	case schema.SearchModeFullText:
+		for _, column := range table.Searchable {
+			if slices.Contains(table.Text, column) && !slices.Contains(table.Exact, column) {
+				table.FullText = append(table.FullText, column)
+			}
+		}
+	case schema.SearchModeEngine:
+		text, err := engineText(table.Model)
+		if err != nil {
+			return fmt.Errorf("the table searches its model's search engine: %w", err)
+		}
+		table.EngineText = text
+		if slices.ContainsFunc(text, func(column string) bool { return slices.Contains(hidden, column) }) {
+			table.SearchMode, table.Schema.SearchMode = schema.SearchModeContains, ""
 		}
 	}
+
+	return nil
+}
+
+// An engine that keeps the index it is asked to sync: the framework tells what a model's search tags declare to an
+// engine alone.
+type indexReader struct {
+	search.Discard
+	index *search.Index
+}
+
+func (r *indexReader) SyncIndex(_ context.Context, index *search.Index) error {
+	r.index = index
+
+	return nil
+}
+
+func engineText(model reflect.Type) ([]string, error) {
+	reader := &indexReader{}
+	searcher, err := search.New(search.Config{
+		Models:  []any{reflect.Zero(model).Interface()},
+		Engine:  "halogen",
+		Engines: map[string]search.Engine{"halogen": reader},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if _, err := searcher.SyncIndexes(context.Background()); err != nil {
+		return nil, err
+	}
+	var columns []string
+	for _, field := range reader.index.Text() {
+		columns = append(columns, field.Column)
+	}
+
+	return columns, nil
 }

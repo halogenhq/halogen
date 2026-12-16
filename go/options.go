@@ -159,7 +159,7 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 		return nil, err
 	}
 	fields := reflect.ValueOf(record).Elem()
-	for _, input := range r.inputs {
+	for _, input := range recordInputs(r.inputs) {
 		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
 			continue
 		}
@@ -515,14 +515,7 @@ func (r *resource) checkSearchResults(ctx context.Context, inputs []bind.Input, 
 		}
 		return nil
 	}
-	kept := map[string]any{}
-	for column, raw := range stored {
-		var was any
-		if json.Unmarshal(raw, &was) == nil {
-			kept[column] = was
-		}
-	}
-	if err := walk(inputs, input, kept, ""); err != nil {
+	if err := walk(inputs, input, decoded(stored), ""); err != nil {
 		return err
 	}
 	if len(invalid) > 0 {

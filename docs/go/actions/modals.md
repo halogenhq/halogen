@@ -27,7 +27,7 @@ Give `RestockInput` an `int` quantity with its JSON name. Bind `form.NewTextInpu
 
 You can use layouts and [expressions](../forms/expressions.md). Precognition checks the named fields without running the handler. Valid input returns `204`. These requests have their own throttle of 60 a minute and skip password confirmation and the action's rate limit. A field's `AfterStateUpdated` hook runs in a resource's create and edit forms and a schema page's form, not in a modal.
 
-An input struct has no table, so `Unique` has nothing to check in a modal: name the model and column with `UniqueIn`. The panel fails to boot when a modal holds a form action, since form actions run on a resource's or a schema page's form. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's. Relationship selects need a matching resource form, which page and user menu actions lack.
+An input struct has no table, so the panel fails to boot when a modal's field has `Unique`: name the model and column with `UniqueIn`. It refuses a form action in a modal too, since form actions run on a resource's or a schema page's form. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's. Relationship selects need a matching resource form, which page and user menu actions lack.
 
 ## Shape the modal
 

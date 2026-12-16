@@ -26,14 +26,6 @@
                 "component": "Halogen/Resources/Create",
                 "props": {
                     "$etc": true
-                },
-                "go": {
-                    "replace": {
-                        "/status": 403,
-                        "/component": null,
-                        "/props": null
-                    },
-                    "note": "Go's Forge invites staff, whose invitation sets their own password, so no one adds a staff member from the panel's create page."
                 }
             }
         },

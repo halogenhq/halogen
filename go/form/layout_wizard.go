@@ -206,8 +206,8 @@ func (s *Step) ResponsiveColumns(columns schema.Responsive[int]) *Step {
 // It runs on the Precognition request that validates exactly the step's
 // fields that the page shows the user, which "Next" sends. hook sets only
 // the fields that the user may change, and the save validates every field
-// again. A resource's create and edit forms alone run it: the panel fails to
-// boot with it anywhere else.
+// again. Only the create and edit forms of a resource and of a relation
+// manager run it: the panel fails to boot with it anywhere else.
 func (s *Step) AfterValidation(hook func(ctx context.Context, state *State) error) *Step {
 	s.afterValidation = hook
 
