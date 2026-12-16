@@ -6,7 +6,7 @@ Start with the [milestones](#milestones) for release scope. The [wave order](#or
 
 Halogen publishes 0.x previews of the crates and npm packages from `main`. A minor release may change the public API. Document each change in the upgrade guide. The [release table](#releases) records what shipped. [D8](decisions.md#d8-releases-and-the-gate) requires passing CI on the release branch before publication. The orchestrator merges pull requests once local checks pass, without waiting for CI, and fixes failures forward (D72).
 
-Version 1.0 requires completion and verification of the v1 phases through M5, M6 and M7 (D16). The English panel covers Filament 6.x, the relevant 5.x behavior where 6.x differs and the full cross-language specification (D55). The release includes the improvements drawn from Nova, React-Admin and Refine, Halogen's design system, React, Vue and Svelte renderers (D57), the plugin platform and official plugins (D61), AI and the HTTP API (D53), and production support for PostgreSQL, MySQL, MariaDB and SQLite.
+v1 is complete when the v1 phases through M5, M6 and M7 are done and verified (D16). It is released under the Laravel minor of the day, and Halogen's 1.0 comes with Laravel's 1.0 (D79). The English panel covers Filament 6.x, the relevant 5.x behavior where 6.x differs and the full cross-language specification (D55). The release includes the improvements drawn from Nova, React-Admin and Refine, Halogen's design system, React, Vue and Svelte renderers (D57), the plugin platform and official plugins (D61), AI and the HTTP API (D53), and production support for PostgreSQL, MySQL, MariaDB and SQLite.
 
 Waves Y4–Y7 cover the official plugins (P66), dev-time MCP (P57), the panel's MCP server (P55), the HTTP API (P59), chat and generative UI (P56) and additional renderers (P71). Y8 verifies the work. The 1.0 compatibility promise covers AI access, both MCP servers and the HTTP API. The chat's provider layer is the only exception while U41 remains open (D60, [D68](decisions.md#d68-both-mcp-servers-use-the-official-sdks)).
 
@@ -42,7 +42,7 @@ The phase specifications draw on these sources.
 | **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4–T38.6), P41, P43 (T43.9) | built in waves G and H; open: T38.5, T45.3 (SQLite, blocked on U23), T45.7 and T47.2 (T52.6 moved to P67), with P23 and P46 in review |
 | **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the parity phases that the audit and the specification added, the activity log, the specification's parity whole (D55, D60), the renderer on shadcn's UI SDK base, a renderer-neutral core (D57), the design system rebuilt container-first (D45), the core cleanup after 0.2, the UI and UX polish, the multi-language foundation (D62), code quality, the plugin platform and the official plugins (D61), AI in core, both MCP servers and the HTTP API (D53, D60, D68), and the Vue and Svelte renderers (D57, D60) | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3, T38.7), P39, P40, P42, P48–P51, P53, P58, P63, P64, P60–P62, P67, P68, P69, P72, P73, P65, P66, P54–P57, P59, P71 | in progress: Q1 to Q6 run alone after Y3c and G10. Y4 to Y7 build the phases that D60 moved into v1 |
 | **M7** | Release candidate: wave Y8's verification of what waves Y4 to Y7 added, the demo's full coverage, the docs, the schema v1 re-freeze | P36 (T36.10–T36.12), P43 (T43.10), P19, P18 (T18.6) | in progress: P19's T19.1, T19.2 and T19.4 are done |
-| **Launch** | 1.0, published after the gate: the gate's ledger, the release candidate on CI, the audits, the Rust edition's docs, 0.3.0 and 1.0 through the release workflow, the website at 1.0 | P21 | todo |
+| **Launch** | v1 complete, released after the gate under Laravel's minor of the day, with 1.0 on Laravel's 1.0 (D79): the gate's ledger, the release candidate on CI, the audits, the Rust edition's docs, 0.3.0 and 1.0 through the release workflow, the website at 1.0 | P21 | todo |
 | **After 1.0** | Adopt the framework's AI SDK for chat providers if #909 merges after the gate | P56 (T56.12) | blocked on U41, scheduled for the first wave after merge |
 | **Go parity** | The Go edition at the Rust edition's level (D62): every v1 phase ported to Go, The Forge and Shop in Go with the same domain and seed, a Go page for every page of the Rust edition, and every conformance case passing in Go with no known-missing entry, and the Go module's first tag | P70 (waves G1–G13) | in progress, beside the launch |
 
@@ -141,10 +141,11 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     L0 to L3 P75 Laravel 0.4 (alone): CI and tools ─▶ both editions on 0.4 ─▶ accounts ‖ files and lists ‖ packages
        and queued work ─▶ examples and docs, beside E5
     E5 P74 build time, after L2's three lanes; 0.4.0 is cut once Laravel has tagged its own
-    Y4 P65 the directory and the contract's loose ends (T65.13, T65.30–T65.37) ‖ P57 dev-time MCP; P66 official plugins held
+    Y4 P65 the directory and the contract's loose ends (T65.13, T65.30–T65.37), its breaks before 0.4.0 ‖ P57 dev-time MCP
+       ─▶ P66 official plugins
     Y5 P55 MCP server ‖ P59 HTTP API, whose reads and writes follow P55 T55.2–T55.3; P54's review closes
     Y6 P56 agent chat ─▶ P56 generative UI (alone)
-    Y7 P71 the Vue and Svelte renderers (alone), held: T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
+    Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
 M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.3 docs ─▶ P18 T18.6 schema v1 re-freeze
@@ -156,9 +157,9 @@ Go parity (D62)  P70, beside waves V–Z and P21, each wave on the last:
     ─▶ G5 widgets, notifications, account pages, import and export, hardening ─▶ G6 engines, security, efficiency, renderers
     ─▶ G7 lists and records (remaining work in T70.27–T70.30) ─▶ G8 realtime, durable work, search, activity log, MFA ─▶ G9 accounts, collaboration, tenancy
     ─▶ G10 plugins, the Rust edition's later work, The Forge whole
-    ─▶ G11 dev-time MCP on github.com/modelcontextprotocol/go-sdk (after Y4), official plugins held
+    ─▶ G11 dev-time MCP on github.com/modelcontextprotocol/go-sdk and the official plugins (after Y4)
     ─▶ G12 AI access, MCP server on github.com/modelcontextprotocol/go-sdk, HTTP API (after Y5)
-    ─▶ G13 agent chat, generative UI, the Go tag (after Y6); the Vue and Svelte renderers on Go held with Y7
+    ─▶ G13 agent chat, generative UI (after Y6), the Vue and Svelte renderers on Go (after Y7), the Go tag
 ```
 
 Phases in one row own disjoint files and run together in one workflow call.
@@ -178,7 +179,8 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **Q1 to Q6 run P73 alone** after Y3c and P70 G10, before Y4. The six waves cover both editions and the frontend. Q2 takes the hosted matrix and branch protection from P36 T36.8 (T73.9, D72, D73).
   - **E1 to E4 run P74 alone** after P73 (D74): E1 to E3 are the browser's, E4 the server's. **L0 to L3 run P75** after them, and `main` takes them on Laravel's `0.x` before its tag (D75). E5, the build's, follows L2, since Laravel 0.4 shortens a host's build too and E5 measures from there. Y4 waits for E5, not for the release: 0.4.0 ships what `main` holds when the maintainer calls it, after Laravel's own.
   - **Y4 to Y7 build what D60 moved into v1,** on the finished core and in dependency order. Y4 first finishes P65: the security settings that stay the host's (T65.30), and by D65 to D67 the directory, the theme contract's version, renderer modules named by ID and conformance on a configured value, since the official plugins build on them. Then it takes the official plugins (P66), so they exercise P65's platform before its contract freezes, beside dev-time MCP (P57), which needs none of the later phases. Y5 takes the MCP server (P55) beside the HTTP API (P59), whose reads and writes reuse P55 T55.2–T55.3's JSON Schemas and access check and follow those tasks inside the wave, and P54's review closes there with P55's tools. Y6 takes P56 alone, the chat first, since it runs P55's tools and its screens touch the shell, the navigation and the macro. Y7 takes P71 alone and last, so the Vue and Svelte renderers port a React renderer that holds every component of v1. Each is about two to three recent waves' worth of lane-days (D60).
-  - **The official plugins and additional renderers are on hold.** P66 and G11's plugins, and P71 and G13's renderers, remain in v1. Whether 1.0 waits for them is undecided. Y4 runs P65 and P57 without P66. Y6 follows Y4.
+  - **The official plugins and additional renderers gate v1 (D79).** The maintainer held them on 2026-12-13 and made v1 wait for both on 2026-12-16: P66 follows P65 in Y4, with G11's plugins, and P71 runs last in Y7, with G13's renderers.
+  - **A break lands before its minor is cut (D75, D79).** 0.4.0 waits for P74 T74.21's capability restructure and P65's breaking tasks (T65.30, T65.34–T65.37), since 0.4's patches can't break a host.
   - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
   - **Z runs last,** so the coverage map, the docs and the frozen corpus describe what ships, P56's composition schema, P59's API and P71's renderers included.
 - **Upstream dependencies.** T14.8 (U14), T45.3 on SQLite (U23), T51.6 (U20), T42.1 (an Inertia option) and T66.10 (U9) run in the first wave after their dependencies ship. Before the gate the maintainer decides whether each outstanding gap ships as a documented limitation (D38). U41 has a separate release rule (D60).
