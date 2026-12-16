@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -38,24 +39,29 @@ import (
 // ability. Each save carries the record's version, so that it can't
 // silently overwrite a save that came since, as an edit page's can't.
 type RecordPage[D, M any, U auth.Authenticatable] struct {
-	page         *Page[D, U]
-	label        string
-	labelKey     *i18n.Label
-	mount        func(ctx context.Context, user *U, record *M) (*D, error)
-	submit       func(ctx context.Context, user *U, record *M, data D) (*Notification, error)
-	submitAccess func(record *M) auth.Ability[U]
-	access       func(record *M) auth.Ability[U]
+	page   *Page[D, U]
+	engine *recordPage
+}
+
+// A record crosses it as an any that holds a *M.
+type recordPage struct {
+	*schemaPage
+	label    string
+	labelKey *i18n.Label
+	// The abilities on the record: without one, its policy's View opens the page, and its Update submits the form.
+	recordAccess, recordSubmitAccess func(ctx context.Context, record any) error
 }
 
 // NewRecordPage returns the record page titled title, words or a catalog's
 // label, at the slug that the naming rule gives the title's words.
 func NewRecordPage[D, M any, U auth.Authenticatable, T i18n.Words](title T) *RecordPage[D, M, U] {
-	rp := &RecordPage[D, M, U]{}
-	rp.page = NewPage[D, U](title, func() auth.Ability[U] {
+	page := NewPage[D, U](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
 	})
-	rp.page.versions = &pageVersions{version: recordVersionOf[M], lock: rp.lock, inDatabase: recordInDatabase}
-	return rp
+	engine := &recordPage{schemaPage: page.engine}
+	page.engine.record = engine
+
+	return &RecordPage[D, M, U]{page, engine}
 }
 
 // Slug serves the page at slug under the record, in place of its title's.
@@ -68,7 +74,7 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 // NavigationLabel sets the text of the page's item in the record's
 // sub-navigation, in place of its title: words, or a catalog's label.
 func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
-	rp.label, rp.labelKey = i18n.WordsOf(label)
+	rp.engine.label, rp.engine.labelKey = i18n.WordsOf(label)
 
 	return rp
 }
@@ -106,9 +112,8 @@ func (rp *RecordPage[D, M, U]) Form[F FormSchema](build func(p *D) F) *RecordPag
 // MountFunc fills the form with the data that mount reads of the record for
 // the user, or starts it from its fields' defaults when mount returns nil.
 func (rp *RecordPage[D, M, U]) MountFunc(mount func(ctx context.Context, user *U, record *M) (*D, error)) *RecordPage[D, M, U] {
-	rp.mount = mount
 	rp.page.MountFunc(func(ctx context.Context, user *U) (*D, error) {
-		return rp.mount(ctx, user, recordOf[M](ctx))
+		return mount(ctx, user, rows.As[M](recordOnPage(ctx)))
 	})
 
 	return rp
@@ -118,18 +123,11 @@ func (rp *RecordPage[D, M, U]) MountFunc(mount func(ctx context.Context, user *U
 // the toast to show, or nil for the panel's "Saved.". A page without one
 // shows its form read-only.
 func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user *U, record *M, data D) (*Notification, error)) *RecordPage[D, M, U] {
-	rp.submit = submit
 	rp.page.SubmitFunc(func(ctx context.Context, user *U, data D) (*Notification, error) {
-		return rp.submit(ctx, user, recordOf[M](ctx), data)
+		return submit(ctx, user, rows.As[M](recordOnPage(ctx)), data)
 	})
 	rp.page.SubmitFor(func() auth.Ability[U] {
-		return func(ctx context.Context, user *U) error {
-			record := recordOf[M](ctx)
-			if rp.submitAccess != nil {
-				return rp.submitAccess(record)(ctx, user)
-			}
-			return ctx.Value(recordFrameKey{}).(recordFrame).resource.authorize(ctx, schema.RecordAbilityUpdate, record)
-		}
+		return func(ctx context.Context, _ *U) error { return rp.engine.maySubmitOn(ctx, recordOnPage(ctx)) }
 	})
 
 	return rp
@@ -138,7 +136,7 @@ func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user 
 // SubmitFor lets the users whom ability allows on the record submit the
 // form, in place of the resource's policy's Update.
 func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]) *RecordPage[D, M, U] {
-	rp.submitAccess = ability
+	rp.engine.recordSubmitAccess = onHeldRecord(ability)
 
 	return rp
 }
@@ -148,10 +146,10 @@ func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]
 // resource's policy's View, such as a staff member's contact details that
 // their colleagues may view but not open.
 func (rp *RecordPage[D, M, U]) VisibleFor(ability func(record *M) auth.Ability[U]) *RecordPage[D, M, U] {
-	rp.access = ability
-	rp.page.access = func() auth.Ability[U] {
-		return func(ctx context.Context, user *U) error { return ability(recordOf[M](ctx))(ctx, user) }
-	}
+	rp.engine.recordAccess = onHeldRecord(ability)
+	rp.page.opensFor(func() auth.Ability[U] {
+		return func(ctx context.Context, user *U) error { return ability(rows.As[M](recordOnPage(ctx)))(ctx, user) }
+	})
 
 	return rp
 }
@@ -159,82 +157,74 @@ func (rp *RecordPage[D, M, U]) VisibleFor(ability func(record *M) auth.Ability[U
 // HeadingFunc sets the page's heading for the user, the record and the data
 // that the form shows, its title unless set, such as the record's name.
 func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(user *U, record *M, data *D) string) *RecordPage[D, M, U] {
-	rp.page.heading = func(ctx context.Context, user *U, data *D) string {
-		return heading(user, recordOf[M](ctx), data)
+	rp.engine.heading = func(ctx context.Context, data any) string {
+		return heading(auth.User[U](ctx), rows.As[M](recordOnPage(ctx)), rows.As[D](data))
 	}
 
 	return rp
 }
 
-func (rp *RecordPage[D, M, U]) allowsOn(ctx context.Context, record any) (bool, error) {
-	if rp.access == nil {
+// The ability over the request's user and a record that the engine holds.
+func onHeldRecord[M any, U auth.Authenticatable](ability func(record *M) auth.Ability[U]) func(ctx context.Context, record any) error {
+	return func(ctx context.Context, record any) error {
+		return ability(rows.As[M](record))(ctx, auth.User[U](ctx))
+	}
+}
+
+func recordOnPage(ctx context.Context) any {
+	return ctx.Value(bind.RecordOnPage{})
+}
+
+func (rp *recordPage) allowsOn(ctx context.Context, record any) (bool, error) {
+	if rp.recordAccess == nil {
 		return true, nil
 	}
 
-	return isAllowed(rp.access(record.(*M))(ctx, auth.User[U](ctx)))
+	return isAllowed(rp.recordAccess(ctx, record))
 }
 
-func recordOf[M any](ctx context.Context) *M {
-	record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
+func (rp *recordPage) maySubmitOn(ctx context.Context, record any) error {
+	if rp.recordSubmitAccess != nil {
+		return rp.recordSubmitAccess(ctx, record)
+	}
 
-	return record
+	return ctx.Value(recordFrameKey{}).(recordFrame).resource.authorize(ctx, schema.RecordAbilityUpdate, record)
 }
 
-type anyRecordPage interface {
-	pageSlug() string
-	recordForm() recordForm
-	pageTitle(ctx context.Context) string
-	pageIcon() schema.Icon
-	navigationLabel(ctx context.Context) string
-	bootFor() error
-	allowsOn(ctx context.Context, record any) (bool, error)
-	showOn(p *panel, r *web.Request, record any) *web.Response
-	updateOn(p *panel, r *web.Request, record any) *web.Response
-}
-
-func (rp *RecordPage[D, M, U]) pageSlug() string                     { return rp.page.slug }
-func (rp *RecordPage[D, M, U]) pageTitle(ctx context.Context) string { return rp.page.pageTitle(ctx) }
-func (rp *RecordPage[D, M, U]) pageIcon() schema.Icon                { return rp.page.navigation.icon }
-func (rp *RecordPage[D, M, U]) navigationLabel(ctx context.Context) string {
+func (rp *recordPage) navigationLabel(ctx context.Context) string {
 	if rp.labelKey != nil {
 		return rp.labelKey.Message(ctx)
 	}
 
-	return cmp.Or(rp.label, rp.page.pageTitle(ctx))
+	return cmp.Or(rp.label, rp.pageTitle(ctx))
 }
 
-func (rp *RecordPage[D, M, U]) bootFor() error {
+func (rp *recordPage) bootFor() error {
 	var problems []error
-	if names.IsRecordSegment(rp.page.slug) {
-		problems = append(problems, fmt.Errorf("its record page %q has the slug %s, which a record's own path takes: give it another with Slug", rp.page.title, rp.page.slug))
+	if names.IsRecordSegment(rp.slug) {
+		problems = append(problems, fmt.Errorf("its record page %q has the slug %s, which a record's own path takes: give it another with Slug", rp.title, rp.slug))
 	}
-	if err := rp.page.boot(); err != nil {
+	if err := rp.boot(); err != nil {
 		problems = append(problems, err)
 	}
 
 	return errors.Join(problems...)
 }
 
-func (rp *RecordPage[D, M, U]) showOn(p *panel, r *web.Request, record any) *web.Response {
-	return rp.page.show(p, onRecord(r, record))
+func (rp *recordPage) showOn(p *panel, r *web.Request, record any) *web.Response {
+	return rp.show(p, onRecord(r, record))
 }
 
-func (rp *RecordPage[D, M, U]) updateOn(p *panel, r *web.Request, record any) *web.Response {
+func (rp *recordPage) updateOn(p *panel, r *web.Request, record any) *web.Response {
 	if rp.submit == nil {
 		return web.Abort(404)
 	}
 
-	return rp.page.update(p, onRecord(r, record))
+	return rp.update(p, onRecord(r, record))
 }
 
-type pageVersions struct {
-	version func(ctx context.Context) (schema.RecordVersion, error)
-	lock    func(r *web.Request, sent string) (*web.Request, error)
-	// A transaction holds the row's lock until the save ends, which a store has none of.
-	inDatabase func(ctx context.Context) bool
-}
-
-func recordInDatabase(ctx context.Context) bool {
+// A transaction holds the row's lock until the save ends, which a store has none of.
+func isRecordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
@@ -242,23 +232,23 @@ func (r *Resource[M, U]) isStored() bool {
 	return r.records != nil
 }
 
-func recordVersionOf[M any](ctx context.Context) (schema.RecordVersion, error) {
+func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
 	frame := ctx.Value(recordFrameKey{}).(recordFrame)
 	versioned, ok := frame.resource.(recordLocks)
 	if !ok {
 		return schema.RecordVersion{}, fmt.Errorf("halogen: the %s resource's records have no versions", frame.resource.Labels().Slug)
 	}
 
-	return versioned.recordVersion(ctx, recordOf[M](ctx))
+	return versioned.recordVersion(ctx, recordOnPage(ctx))
 }
 
-func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, error) {
+func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
 	versioned, ok := frame.resource.(recordLocks)
 	if !ok {
 		return r, nil
 	}
-	locked, err := versioned.lockRecord(r, recordOf[M](r))
+	locked, err := versioned.lockRecord(r, recordOnPage(r))
 	if err != nil {
 		return nil, err
 	}
@@ -266,27 +256,27 @@ func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, 
 	if err := frame.resource.authorize(r, schema.RecordAbilityView, locked); err != nil {
 		return nil, err
 	}
-	if err := rp.page.allows(r); err != nil {
+	if err := rp.allows(r); err != nil {
 		return nil, err
 	}
-	if err := authorizeWith(r, rp.page.submitAccess); err != nil {
+	if err := rp.maySubmit(r); err != nil {
 		return nil, err
 	}
 	version, err := versioned.recordVersion(r, locked)
 	if err != nil || version.String() == sent {
 		return r, err
 	}
-	data, err := rp.page.mounted(r)
+	data, err := rp.mounted(r)
 	if err != nil {
 		return nil, err
 	}
 	theirs := schema.ResourceRecord{}
 	if data != nil {
-		access, err := bind.ResolveAccess(r, rp.page.inputs)
+		access, err := bind.ResolveAccess(r, rp.inputs)
 		if err != nil {
 			return nil, err
 		}
-		if theirs, err = rp.page.record(data, access); err != nil {
+		if theirs, err = rp.recordOf(data, access); err != nil {
 			return nil, err
 		}
 	}
@@ -339,9 +329,9 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	return page.showOn(pg.panel, r, found)
 }
 
-func (pg *resourcePages) recordPageAt(slug string) anyRecordPage {
+func (pg *resourcePages) recordPageAt(slug string) *recordPage {
 	for _, page := range pg.recordPages() {
-		if page.pageSlug() == slug {
+		if page.slug == slug {
 			return page
 		}
 	}
@@ -403,6 +393,6 @@ func (p *panel) recordPageRoutes(route *routing.Router, pages *resourcePages, do
 	})
 }
 
-func (pg *resourcePages) recordPages() []anyRecordPage {
+func (pg *resourcePages) recordPages() []*recordPage {
 	return pg.resource.recordPages()
 }

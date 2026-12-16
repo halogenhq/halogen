@@ -38,22 +38,12 @@ func (p *panel) renderedByManagersAndWidgets(booted map[anyResource]bool) []rend
 		rendered = append(rendered, renderedComponent{owner: p.owner("home dashboard", ""), component: component})
 	}
 	for _, dashboard := range p.dashboards {
-		if placed, ok := dashboard.(widgetsDashboard); ok {
-			for _, component := range customWidgets(placed.dashboardWidgets()) {
-				rendered = append(rendered, renderedComponent{owner: p.owner(dashboardName(dashboard), ""), component: component})
-			}
+		for _, component := range customWidgets(dashboard.boundWidgets) {
+			rendered = append(rendered, renderedComponent{owner: p.owner(dashboardName(dashboard), ""), component: component})
 		}
 	}
 
 	return rendered
-}
-
-type widgetsDashboard interface {
-	dashboardWidgets() []bind.Widget
-}
-
-func (d *Dashboard[U, F]) dashboardWidgets() []bind.Widget {
-	return d.boundWidgets
 }
 
 func customWidgets(widgets []bind.Widget) []string {

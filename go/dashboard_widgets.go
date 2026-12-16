@@ -309,19 +309,15 @@ func scopedQuery(rawQuery, name string) url.Values {
 // panel's widgets, so the panel fails to boot when another dashboard leaves
 // one out, or when the panel adds no widget of a name.
 func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] {
-	d.without = append(d.without, names...)
+	d.engine.without = append(d.engine.without, names...)
 
 	return d
-}
-
-func (d *Dashboard[U, F]) leftOut() []string {
-	return d.without
 }
 
 func (p *panel) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {
-		for _, name := range dashboard.leftOut() {
+		for _, name := range dashboard.without {
 			switch {
 			case !dashboard.isHome():
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q leaves out the panel's widget %s, which only the home dashboard shows: drop its WithoutPanelWidgets", p.id, dashboard.path(), name))

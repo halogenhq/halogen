@@ -21,10 +21,6 @@ type declaredSchema struct {
 	value any
 }
 
-type schemaDeclarer interface {
-	declaredSchema() any
-}
-
 func (p *panel) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
@@ -48,23 +44,16 @@ func (p *panel) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
 		}
 	}
 	for _, page := range p.pages {
-		if withSchema, ok := page.(schemaDeclarer); ok {
-			declared = append(declared, declaredSchema{p.owner(page.pageSlug()+" page", ""), withSchema.declaredSchema()})
-		}
+		declared = append(declared, declaredSchema{p.owner(page.path()+" page", ""), page.declared})
 	}
 	for _, dashboard := range p.dashboards {
-		if withSchema, ok := dashboard.(schemaDeclarer); ok {
-			declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard), ""), withSchema.declaredSchema()})
-		}
+		declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard), ""), dashboard.form.Schema})
 	}
 
 	return declared
 }
 
-func dashboardName(dashboard interface {
-	isHome() bool
-	path() string
-}) string {
+func dashboardName(dashboard *dashboard) string {
 	if dashboard.isHome() {
 		return "home dashboard"
 	}
@@ -74,14 +63,6 @@ func dashboardName(dashboard interface {
 
 func (r *Resource[M, U]) declaredSchema() any {
 	return r.declared
-}
-
-func (pg *Page[D, U]) declaredSchema() any {
-	return pg.declared
-}
-
-func (d *Dashboard[U, F]) declaredSchema() any {
-	return d.form.Schema
 }
 
 func (p *panel) schemaProblems(booted map[anyResource]bool) []error {
@@ -301,35 +282,18 @@ func (p *panel) partsOf(booted map[anyResource]bool) []labeledParts {
 		}
 	}
 	for _, page := range p.pages {
-		if schemaPage, ok := page.(pageParts); ok {
-			parts = append(parts, labeledParts{p.owner(page.pageSlug()+" page", ""), schemaPage.boundHeaderActions(), schemaPage.formInputs()})
-		}
+		parts = append(parts, labeledParts{p.owner(page.path()+" page", ""), page.boundHeader, page.inputs})
 	}
 	for i, page := range p.customPages {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i)
 		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), actions: page.bound})
 	}
 	for _, dashboard := range p.dashboards {
-		if d, ok := dashboard.(pageParts); ok {
-			parts = append(parts, labeledParts{p.owner(dashboardName(dashboard), ""), d.boundHeaderActions(), d.formInputs()})
-		}
+		parts = append(parts, labeledParts{p.owner(dashboardName(dashboard), ""), dashboard.boundActions, dashboard.form.Inputs})
 	}
 
 	return parts
 }
-
-type pageParts interface {
-	boundHeaderActions() []bind.ActionItem
-	formInputs() []bind.Input
-}
-
-func (pg *Page[D, U]) formInputs() []bind.Input { return pg.inputs }
-
-func (pg *Page[D, U]) boundHeaderActions() []bind.ActionItem { return pg.boundHeader }
-
-func (d *Dashboard[U, F]) formInputs() []bind.Input { return d.form.Inputs }
-
-func (d *Dashboard[U, F]) boundHeaderActions() []bind.ActionItem { return d.boundActions }
 
 // A select's records are bounded by the scope and the policy of their model's resource, so the panel needs one.
 func (p *panel) partProblems(booted map[anyResource]bool) []error {

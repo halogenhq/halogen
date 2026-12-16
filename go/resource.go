@@ -140,7 +140,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	activitySource *Resource[M, U]
 	in             *Cluster
 	nested         *nesting[M, U]
-	subNavigation  *SubNavigation[M, U]
+	subNavigation  *subNavigation
 	withoutCreate  bool
 	withoutView    bool
 	withoutEdit    bool

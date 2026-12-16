@@ -90,8 +90,8 @@ func (p *panel) routedDiscussion(r *web.Request, resource anyResource) (*discuss
 	return discussed, err
 }
 
-func (p *panel) pageDiscussionRoutes(route *routing.Router, page discussedPage) {
-	if p.discussions.store == nil || !page.hasDiscussions() {
+func (p *panel) pageDiscussionRoutes(route *routing.Router, page *schemaPage) {
+	if p.discussions.store == nil || !page.discussions {
 		return
 	}
 	in := func(handle func(*web.Request, func() (*discussionContext, error)) *web.Response) web.Handler {
@@ -106,7 +106,7 @@ func (p *panel) pageDiscussionRoutes(route *routing.Router, page discussedPage) 
 		}
 	}
 	route = reading(route)
-	path, name := "/"+page.pageSlug()+"/"+discussionSegment, dotted(page.pageSlug())+".discussion."
+	path, name := "/"+page.path()+"/"+discussionSegment, dotted(page.path())+".discussion."
 	route.Get(path, in(p.thread)).Name(name + "index")
 	route.Post(path, in(p.postMessage)).Name(name + "store")
 	route.Get(path+"/mentions", in(p.mentionCandidates)).Name(name + "mentions")

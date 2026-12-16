@@ -59,9 +59,7 @@ func (p *panel) abilityChecks() []abilityCheck {
 		result = append(result, res.resourceChecks()...)
 	}
 	for _, pg := range p.pages {
-		if source, ok := pg.(checkedPage); ok {
-			result = append(result, source.pageCheck())
-		}
+		result = append(result, abilityCheck{PanelAbility{Subject: pg.path(), Page: true, PolicyAbility: pg.ability()}, pg.ownAccess})
 	}
 	for _, pg := range p.customPages {
 		result = append(result, abilityCheck{PanelAbility{Subject: pg.slug, Page: true, PolicyAbility: pg.ability()}, pg.ownAuthorize})
@@ -70,17 +68,13 @@ func (p *panel) abilityChecks() []abilityCheck {
 }
 
 // AccessAbility names the page's access check in the panel inventory.
-func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] { pg.abilityName = name; return pg }
+func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] {
+	pg.engine.abilityName = name
 
-type checkedPage interface {
-	pageCheck() abilityCheck
+	return pg
 }
 
-func (pg *Page[D, U]) pageCheck() abilityCheck {
-	return abilityCheck{PanelAbility{Subject: pg.path(), Page: true, PolicyAbility: pg.ability()}, users.AbilityOf(pg.access())}
-}
-
-func (pg *Page[D, U]) ability() PolicyAbility {
+func (pg *schemaPage) ability() PolicyAbility {
 	name := pg.abilityName
 	if name == "" {
 		name = pg.title + "::authorize"

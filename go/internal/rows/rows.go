@@ -10,6 +10,34 @@ import (
 	"go.laravel.com/model"
 )
 
+// As returns the *M that record holds, nil for none.
+func As[M any](record any) *M {
+	if record == nil {
+		return nil
+	}
+
+	return record.(*M)
+}
+
+// Held returns record as the engine holds it: a nil *M is none.
+func Held[M any](record *M) any {
+	if record == nil {
+		return nil
+	}
+
+	return record
+}
+
+// HeldAll returns a pointer to each of found as the engine holds it.
+func HeldAll[M any](found []M) []any {
+	held := make([]any, len(found))
+	for i := range found {
+		held[i] = &found[i]
+	}
+
+	return held
+}
+
 // Rows is a query over a model's rows, with the global scopes and the eager
 // loads of its model.Builder. Like the builder's, each method returns a
 // query of its own.

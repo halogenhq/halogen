@@ -80,18 +80,18 @@ func pageURLIn(ctx context.Context, panel *panel, resource anyResource, verb, ke
 // URL returns the URL of the page in the panel of the request on ctx, under
 // its tenant.
 func (pg *Page[D, U]) URL(ctx context.Context) (string, error) {
-	return panelURL(ctx, pg.path(), "show")
+	return panelURL(ctx, pg.engine.path(), "show")
 }
 
 // URLIn returns the URL of the page in panel, which may be another than the
 // request's on ctx.
 func (pg *Page[D, U]) URLIn(ctx context.Context, panel *Panel[U]) (string, error) {
-	if anyPage(pg) == panel.engine.tenantOptions.registration && panel.engine.tenancy != nil {
+	if pg.engine == panel.engine.tenantOptions.registration && panel.engine.tenancy != nil {
 		// The page that registers a tenant is under none.
-		return urls.Route(ctx, panel.engine.routeName(pg.path(), "show"))
+		return urls.Route(ctx, panel.engine.routeName(pg.engine.path(), "show"))
 	}
 
-	return panel.engine.urlIn(ctx, pg.path(), "show")
+	return panel.engine.urlIn(ctx, pg.engine.path(), "show")
 }
 
 // URL returns the URL of the dashboard in the panel of the request on ctx,
@@ -102,16 +102,16 @@ func (d *Dashboard[U, F]) URL(ctx context.Context) (string, error) {
 		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
 	}
 
-	return d.routeIn(ctx, panel)
+	return d.engine.routeIn(ctx, panel)
 }
 
 // URLIn returns the URL of the dashboard in panel, which may be another
 // than the request's on ctx.
 func (d *Dashboard[U, F]) URLIn(ctx context.Context, panel *Panel[U]) (string, error) {
-	return d.routeIn(ctx, panel.engine)
+	return d.engine.routeIn(ctx, panel.engine)
 }
 
-func (d *Dashboard[U, F]) routeIn(ctx context.Context, p *panel) (string, error) {
+func (d *dashboard) routeIn(ctx context.Context, p *panel) (string, error) {
 	if d.isHome() {
 		return p.routeIn(ctx, "dashboard")
 	}

@@ -19,13 +19,13 @@ import (
 
 // Query validates texts, the values that a query string gives the fields of
 // inputs by column, a text or a list of texts each, as a create's form
-// validates its body, and returns them as an I, whose probe the fields point
-// into, with the values as JSON by column. Each text reads as its field's
+// validates its body, into target, a pointer to what the fields' probe is of,
+// and returns the values as JSON by column. Each text reads as its field's
 // type, and one that doesn't fails as the framework's binding fails it, such
 // as a date that isn't one; an empty text is left out, and a field left out
 // takes its default. Fields that fail come back in failed, with the
 // request's own values.
-func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any) (*I, map[string]jsontext.Value, validation.Errors, error) {
+func Query(ctx context.Context, inputs []bind.Input, texts map[string]any, target any) (map[string]jsontext.Value, validation.Errors, error) {
 	submitted := map[string]any{}
 	sent := map[string]any{}
 	invalid := map[jsontext.Pointer]validation.Failure{}
@@ -46,15 +46,15 @@ func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any
 	}
 	defaults, _, err := startValues(ctx, inputs, submitted, true)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	wire := Wire(inputs, schema.OperationCreate)
 	encoded, err := json.Marshal(submitted)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	if err := json.Unmarshal(encoded, wire.Interface(), json.RejectUnknownMembers(false)); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
 	rules := make([]validation.FieldRules, 0, len(inputs))
 	for i, field := range inputs {
@@ -69,32 +69,31 @@ func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any
 	}
 	failed, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: sent, Invalid: invalid, Fields: rules})
 	if err != nil || len(failed) > 0 {
-		return nil, jsonValues(sent), failed, err
+		return jsonValues(sent), failed, err
 	}
 	values := map[string]any{}
-	input := new(I)
-	target := reflect.ValueOf(input).Elem()
+	into := reflect.ValueOf(target).Elem()
 	for i, field := range inputs {
 		value := wire.Elem().Field(i)
 		if start, ok := defaults[i]; ok {
 			if err := json.Unmarshal(start, value.Addr().Interface()); err != nil {
-				return nil, nil, nil, fmt.Errorf("halogen: the default of the %s filter: %w", field.Field.Column, err)
+				return nil, nil, fmt.Errorf("halogen: the default of the %s filter: %w", field.Field.Column, err)
 			}
 		} else if _, sent := submitted[field.Field.Column]; !sent {
 			continue
 		}
 		values[field.Field.Column] = value.Interface()
-		column := target.FieldByIndex(field.Field.Index)
+		column := into.FieldByIndex(field.Field.Index)
 		if field.Dehydrate == nil {
 			column.Set(value)
 			continue
 		}
 		if err := field.Dehydrate(value, column); err != nil {
-			return nil, nil, nil, fmt.Errorf("halogen: the %s filter: %w", field.Field.Column, err)
+			return nil, nil, fmt.Errorf("halogen: the %s filter: %w", field.Field.Column, err)
 		}
 	}
 
-	return input, jsonValues(values), nil, nil
+	return jsonValues(values), nil, nil
 }
 
 func jsonValues(values map[string]any) map[string]jsontext.Value {

@@ -157,8 +157,8 @@ func (p *panel) discussionProblems(booted map[anyResource]bool) []error {
 		}
 	}
 	for _, page := range p.pages {
-		if discussed, ok := page.(discussedPage); ok && discussed.hasDiscussions() && p.discussions.store == nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s page has a discussion, which the panel keeps nowhere: add Discussions to the panel", p.id, page.pageSlug()))
+		if page.discussions && p.discussions.store == nil {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s page has a discussion, which the panel keeps nowhere: add Discussions to the panel", p.id, page.path()))
 		}
 	}
 

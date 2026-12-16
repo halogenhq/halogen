@@ -60,7 +60,7 @@ type navigationTarget struct {
 	entry func(ctx context.Context) (navigationEntry, bool, error)
 }
 
-func (s *panelShell) targets(base string, resources []anyResource, pages []anyPage, customPages []*customPage) []navigationTarget {
+func (s *panelShell) targets(base string, resources []anyResource, pages []*schemaPage, customPages []*customPage) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.
@@ -117,14 +117,9 @@ func (s *panelShell) targets(base string, resources []anyResource, pages []anyPa
 		}
 	}
 	for _, schemaPage := range pages {
-		if clustered(schemaPage) {
-			continue
+		if !clustered(schemaPage) {
+			targets = append(targets, page(schemaPage, schemaPage.navigationBadge()))
 		}
-		var badge func(ctx context.Context) (*schema.NavigationBadge, error)
-		if badged, ok := schemaPage.(badgedPage); ok {
-			badge = badged.navigationBadge()
-		}
-		targets = append(targets, page(schemaPage, badge))
 	}
 	for _, customPage := range customPages {
 		if clustered(customPage) {

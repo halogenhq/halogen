@@ -292,7 +292,7 @@ func largestUpload(input bind.Input) int64 {
 func (r *Resource[M, U]) uploadInputs() []bind.Input {
 	inputs := slices.Clone(r.inputs)
 	for _, page := range r.recordPages() {
-		inputs = append(inputs, page.recordForm().uploadInputs()...)
+		inputs = append(inputs, page.uploadInputs()...)
 	}
 	for _, items := range r.actions.bound {
 		for _, action := range bind.Actions(items) {

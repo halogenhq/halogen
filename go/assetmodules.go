@@ -463,19 +463,13 @@ func (p *panel) renderedComponents(booted map[anyResource]bool) []renderedCompon
 		rendered = append(rendered, renderedComponent{p.owner(page.slug+" page", plugin), page.component, true, plugin})
 	}
 	for _, page := range p.pages {
-		if withComponents, ok := page.(hostComponentOwner); ok {
-			for _, component := range withComponents.hostComponents() {
-				rendered = append(rendered, renderedComponent{owner: p.owner(page.pageSlug()+" page", ""), component: component})
-			}
+		for _, component := range hostComponentsOf(page.declared) {
+			rendered = append(rendered, renderedComponent{owner: p.owner(page.path()+" page", ""), component: component})
 		}
 	}
 	rendered = append(rendered, p.renderedByManagersAndWidgets(booted)...)
 
 	return rendered
-}
-
-type hostComponentOwner interface {
-	hostComponents() []string
 }
 
 func (m *AssetModule) lists(component string, isPage bool) bool {
@@ -590,10 +584,6 @@ func (p *panel) moduleOwner(module *AssetModule) string {
 
 func (r *Resource[M, U]) hostComponents() []string {
 	return hostComponentsOf(r.declared)
-}
-
-func (pg *Page[D, U]) hostComponents() []string {
-	return hostComponentsOf(pg.declared)
 }
 
 func hostComponentsOf(declared any) []string {

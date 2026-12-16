@@ -178,7 +178,7 @@ func (s *panelShell) hasBadges(user auth.Authenticatable, targets []navigationTa
 			return target.hasNavigationBadge()
 		case *customPage:
 			return target.badge != nil
-		case badgedPage:
+		case *schemaPage:
 			return target.navigationBadge() != nil
 		}
 		return false

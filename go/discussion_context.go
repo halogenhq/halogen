@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/discussions"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -206,16 +207,8 @@ func (p *panel) recordContext(ctx context.Context, resource anyResource, record 
 	}, nil
 }
 
-type discussedPage interface {
-	pageSlug() string
-	pageTitle(ctx context.Context) string
-	allows(ctx context.Context) error
-	hasDiscussions() bool
-	canModerateDiscussion(ctx context.Context) (bool, error)
-}
-
-func (p *panel) pageDiscussion(ctx context.Context, page discussedPage, key string) (*discussionContext, error) {
-	if p.discussions.store == nil || !page.hasDiscussions() {
+func (p *panel) pageDiscussion(ctx context.Context, page *schemaPage, key string) (*discussionContext, error) {
+	if p.discussions.store == nil || !page.discussions {
 		return nil, nil
 	}
 	if allowed, err := isAllowed(page.allows(ctx)); !allowed || err != nil {
@@ -226,7 +219,7 @@ func (p *panel) pageDiscussion(ctx context.Context, page discussedPage, key stri
 		return nil, err
 	}
 	tenant, _ := tenantOf(ctx)
-	slug := page.pageSlug()
+	slug := page.path()
 	link, err := panelURL(ctx, slug, "show")
 	if err != nil {
 		return nil, err
@@ -245,7 +238,7 @@ func (p *panel) pageDiscussion(ctx context.Context, page discussedPage, key stri
 	}, nil
 }
 
-func (p *panel) currentPageDiscussion(ctx context.Context, page discussedPage) (*discussionContext, error) {
+func (p *panel) currentPageDiscussion(ctx context.Context, page *schemaPage) (*discussionContext, error) {
 	return p.pageDiscussion(ctx, page, discussionTenant(ctx))
 }
 
@@ -264,8 +257,8 @@ func (p *panel) storedDiscussion(ctx context.Context, contextType, key string) (
 		}
 	}
 	for _, page := range p.pages {
-		if discussed, ok := page.(discussedPage); ok && page.pageSlug() == contextType {
-			return p.pageDiscussion(ctx, discussed, key)
+		if page.path() == contextType {
+			return p.pageDiscussion(ctx, page, key)
 		}
 	}
 
@@ -301,7 +294,7 @@ func (p *panel) mayFollowPageDiscussion(ctx context.Context, segment string) (bo
 		return false, nil
 	}
 	for _, page := range p.pages {
-		if discussed, ok := page.(discussedPage); ok && discussed.hasDiscussions() && channelSegment(page.pageSlug()) == segment {
+		if page.discussions && channelSegment(page.path()) == segment {
 			return isAllowed(page.allows(ctx))
 		}
 	}
@@ -335,7 +328,7 @@ func (pg *resourcePages) discussionProp(r *web.Request, record any) (*inertia.Pr
 	return p.liveDiscussion(prop, shown), nil
 }
 
-func (p *panel) pageDiscussionProp(ctx context.Context, page discussedPage) (*inertia.Prop, error) {
+func (p *panel) pageDiscussionProp(ctx context.Context, page *schemaPage) (*inertia.Prop, error) {
 	shown, err := p.currentPageDiscussion(ctx, page)
 	if err != nil || shown == nil {
 		return nil, err
@@ -428,7 +421,7 @@ func plainKey(key any) string {
 // keeps: in a panel with tenants, each tenant has a thread of its own.
 // Everyone who may open the page reads it and posts in it.
 func (pg *Page[D, U]) Discussions() *Page[D, U] {
-	pg.discussions = true
+	pg.engine.discussions = true
 
 	return pg
 }
@@ -437,17 +430,15 @@ func (pg *Page[D, U]) Discussions() *Page[D, U] {
 // the others' messages in the page's discussion, which nobody does unless
 // set.
 func (pg *Page[D, U]) ModerateDiscussionFor(ability func() auth.Ability[U]) *Page[D, U] {
-	pg.moderators = ability
+	pg.engine.moderators = users.CheckOf(ability)
 
 	return pg
 }
 
-func (pg *Page[D, U]) hasDiscussions() bool { return pg.discussions }
-
-func (pg *Page[D, U]) canModerateDiscussion(ctx context.Context) (bool, error) {
+func (pg *schemaPage) canModerateDiscussion(ctx context.Context) (bool, error) {
 	if pg.moderators == nil {
 		return false, nil
 	}
 
-	return isAllowed(auth.Authorize(ctx, pg.moderators()))
+	return pg.moderators.Allows(ctx)
 }

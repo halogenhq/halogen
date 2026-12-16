@@ -194,7 +194,7 @@ type anyResource interface {
 	componentAbilities() []development.ComponentAbility
 
 	subPages() []subPage
-	recordPages() []anyRecordPage
+	recordPages() []*recordPage
 	resourceChecks() []abilityCheck
 	originAt(req *web.Request, p *panel) origin
 	transfers

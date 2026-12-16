@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,7 @@ type viewer struct {
 	defaults                             bind.FormDefaults
 }
 
-func viewerOf[U any](ctx context.Context) viewer {
+func viewerOf(ctx context.Context, source users.Users) viewer {
 	v := viewer{
 		panel:      ctx.Value(panelKey{}),
 		guest:      accountflows.IsGuest(ctx),
@@ -40,7 +41,7 @@ func viewerOf[U any](ctx context.Context) viewer {
 		defaults:   bind.FormDefaultsOf(ctx),
 	}
 	if auth.ID(ctx) != "" {
-		v.user = auth.User[U](ctx)
+		v.user = source.Current(ctx)
 	}
 	if tenant, ok := tenantOf(ctx); ok {
 		v.tenant = fmt.Sprint(tenant.Model, "/", tenant.Segment, "/", tenant.Key)
@@ -476,15 +477,15 @@ func (r *Resource[M, U]) schemaRevision() string {
 }
 
 func (r *Resource[M, U]) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf[U](ctx), &r.list})
+	return userTables(ctx, tableView{viewerOf(ctx, users.Of[U]()), &r.list})
 }
 
 func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
-	return formAccesses(ctx, accessView{viewerOf[U](ctx), r})
+	return formAccesses(ctx, accessView{viewerOf(ctx, users.Of[U]()), r})
 }
 
 func (r *Resource[M, U]) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
-	return schemaAnswers(ctx, schemaView{viewerOf[U](ctx), r})
+	return schemaAnswers(ctx, schemaView{viewerOf(ctx, users.Of[U]()), r})
 }
 
 // The request's readers share what it returns, so they replace its slices and maps rather than write to them.

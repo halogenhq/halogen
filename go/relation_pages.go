@@ -31,10 +31,10 @@ import (
 // then bound what the manager reads and writes. A write goes back to the
 // page it came from, with a toast, as the resources' own writes do.
 
-type recordPage int
+type ownerPage int
 
 const (
-	recordEdit recordPage = iota
+	recordEdit ownerPage = iota
 	recordView
 )
 
@@ -53,7 +53,7 @@ func (pg *resourcePages) registeredManagers() []registeredManager {
 	return pg.resource.relationManagers()
 }
 
-func (pg *resourcePages) owner(r *web.Request, key string, page recordPage) (any, error) {
+func (pg *resourcePages) owner(r *web.Request, key string, page ownerPage) (any, error) {
 	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return nil, err
@@ -82,11 +82,11 @@ func (pg *resourcePages) relatedOf(r *web.Request, manager relationManaging) (an
 	return related, nil
 }
 
-func (pg *resourcePages) bindManager(r *web.Request, page recordPage) (*managed, error) {
+func (pg *resourcePages) bindManager(r *web.Request, page ownerPage) (*managed, error) {
 	return pg.bindManagerNamed(r, r.PathValue("relation"), page)
 }
 
-func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page recordPage) (*managed, error) {
+func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page ownerPage) (*managed, error) {
 	at := slices.IndexFunc(pg.registeredManagers(), func(entry registeredManager) bool { return entry.manager.name() == name })
 	if at < 0 {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -121,7 +121,7 @@ func (pg *resourcePages) boundTo(manager relationManaging, related anyResource, 
 }
 
 // A manager's table is an optional prop, unless it is eager or the URL opens its tab.
-func (pg *resourcePages) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
+func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
 	var badged []relationManaging
@@ -237,7 +237,7 @@ func namespacedQuery(query, namespace string) string {
 }
 
 // On the View page a manager only reads, so its rows offer the built-in View alone.
-func (mp *managed) table(r *web.Request, page recordPage) (schema.RelationManagerTable, error) {
+func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManagerTable, error) {
 	resource := mp.resource
 	declared, err := resource.declaredFor(r)
 	if err != nil {

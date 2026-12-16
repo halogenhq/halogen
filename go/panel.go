@@ -83,15 +83,15 @@ type panel struct {
 	sessionLock           sessionLock
 	shell                 panelShell
 	renderHooks           []*renderHook
-	dashboards            []anyDashboard
+	dashboards            []*dashboard
 	widgets               []WidgetItem
 	boundWidgets          []bind.Widget
 	home                  *homeURL
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
 	savedViews            SavedViewStore
-	pages                 []anyPage
-	profile               anyPage
+	pages                 []*schemaPage
+	profile               *schemaPage
 	mfa                   multiFactorSettings
 	factors               *accountflows.MultiFactor
 	factorActions         map[string][]*bind.Action

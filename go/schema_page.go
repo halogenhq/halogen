@@ -27,7 +27,9 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
@@ -45,6 +47,12 @@ import (
 //		SubmitFunc(saveSettings).
 //		SubmitFor(policies.UpdateSettings)
 type Page[D any, U auth.Authenticatable] struct {
+	engine *schemaPage
+}
+
+// A page's data crosses it as an any that holds a *D, nil for none.
+type schemaPage struct {
+	user            reflect.Type
 	title           string
 	titleLabel      *i18n.Label
 	slug            string
@@ -55,24 +63,28 @@ type Page[D any, U auth.Authenticatable] struct {
 	subheadingKey   *i18n.Label
 	maxContentWidth schema.Width
 	abilityName     string
-	access          func() auth.Ability[U]
-	submitAccess    func() auth.Ability[U]
-	navigation      pageNavigation
-	form            func(probe *bind.Probe, p *D) (bind.Form, error)
-	mount           func(ctx context.Context, user *U) (*D, error)
-	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
-	redirect        func(ctx context.Context, user *U, data D) (string, error)
-	subscription    *bool
-	heading         func(ctx context.Context, user *U, data *D) string
-	// Keeps a record page's form to its record's version.
-	versions        *pageVersions
-	subheadingFunc  func(user *U, data *D) string
-	submitLabelFunc func(user *U, data *D) string
+	// access asks the panel's AuthorizeFunc hooks before ownAccess.
+	access       users.Check
+	ownAccess    users.Ability
+	submitAccess users.Check
+	navigation   pageNavigation
+	form         func() (bind.Form, error)
+	// input returns a copy of data for a submit to fill, or empty data for nil.
+	input        func(data any) any
+	mount        func(ctx context.Context) (any, error)
+	submit       func(ctx context.Context, data any) (*Notification, error)
+	redirect     func(ctx context.Context, data any) (string, error)
+	subscription *bool
+	// The record page that shows the page for a record, whose version its form keeps to.
+	record          *recordPage
+	heading         func(ctx context.Context, data any) string
+	subheadingFunc  func(ctx context.Context, data any) string
+	submitLabelFunc func(ctx context.Context, data any) string
 	headerActions   []action.Item
 	widgets         [2][]WidgetItem
 	discussions     bool
-	moderators      func() auth.Ability[U]
-	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
+	moderators      users.Check
+	badge           func(ctx context.Context) (*schema.NavigationBadge, error)
 
 	booted       bool
 	bootErr      error
@@ -83,8 +95,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
 	boundWidgets [2][]bind.Widget
-	tableProblem error
-	table        func(*web.Request) (schema.TableWidgetData, error)
+	table        *sourceTable
 }
 
 type pageNavigation struct {
@@ -101,12 +112,34 @@ type pageNavigation struct {
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
 	words, label := i18n.WordsOf(title)
 
-	return &Page[D, U]{title: words, titleLabel: label, slug: names.Kebab(words), access: access}
+	engine := &schemaPage{
+		user: reflect.TypeFor[U](), title: words, titleLabel: label, slug: names.Kebab(words),
+		input: func(data any) any {
+			input := new(D)
+			if data != nil {
+				*input = *rows.As[D](data)
+			}
+
+			return input
+		},
+	}
+	page := &Page[D, U]{engine}
+	if access != nil {
+		page.opensFor(access)
+	}
+
+	return page
+}
+
+func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
+	engine := pg.engine
+	engine.access = func(ctx context.Context) error { return authorizeWith(ctx, grantedWith(ctx, engine.ability(), access)) }
+	engine.ownAccess = func(ctx context.Context, user auth.Authenticatable) error { return access()(ctx, users.As[U](user)) }
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
 func (pg *Page[D, U]) Slug(slug string) *Page[D, U] {
-	pg.slug = slug
+	pg.engine.slug = slug
 
 	return pg
 }
@@ -115,7 +148,7 @@ func (pg *Page[D, U]) Slug(slug string) *Page[D, U] {
 // c's sub-navigation and breadcrumbs, in place of its own item in the
 // sidebar.
 func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
-	pg.in = c
+	pg.engine.in = c
 
 	return pg
 }
@@ -123,7 +156,7 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 // Subheading sets the line under the page's heading: words, or a catalog's
 // label, which reads in the request's locale.
 func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
-	pg.subheading, pg.subheadingKey = i18n.WordsOf(subheading)
+	pg.engine.subheading, pg.engine.subheadingKey = i18n.WordsOf(subheading)
 
 	return pg
 }
@@ -132,7 +165,7 @@ func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 // submitting does: "Save changes" unless set. It takes words, or a
 // catalog's label, which reads in the request's locale.
 func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.submitLabel, pg.submitLabelKey = i18n.WordsOf(label)
+	pg.engine.submitLabel, pg.engine.submitLabelKey = i18n.WordsOf(label)
 
 	return pg
 }
@@ -140,14 +173,14 @@ func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
 // MaxContentWidth sets how wide the page's content is at most, in place of
 // the panel's.
 func (pg *Page[D, U]) MaxContentWidth(width schema.Width) *Page[D, U] {
-	pg.maxContentWidth = width
+	pg.engine.maxContentWidth = width
 
 	return pg
 }
 
 // NavigationIcon sets the icon of the page's item in the sidebar.
 func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
-	pg.navigation.icon = icon
+	pg.engine.navigation.icon = icon
 
 	return pg
 }
@@ -155,7 +188,7 @@ func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 // NavigationGroup puts the page's item in the sidebar's group labeled
 // label: words, or a catalog's label, matched by its key.
 func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
-	pg.navigation.group = i18n.LabelOf(label)
+	pg.engine.navigation.group = i18n.LabelOf(label)
 
 	return pg
 }
@@ -163,7 +196,7 @@ func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
 // NavigationSort places the page's item among its group's: the items with
 // a sort come first, lowest first.
 func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
-	pg.navigation.sort = new(int64(sort))
+	pg.engine.navigation.sort = new(int64(sort))
 
 	return pg
 }
@@ -172,7 +205,7 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 // title unless set: words, or a catalog's label, which reads in the
 // request's locale.
 func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.navigation.label = i18n.LabelOf(label).Message
+	pg.engine.navigation.label = i18n.LabelOf(label).Message
 
 	return pg
 }
@@ -181,12 +214,12 @@ func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
 // the page's item, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
 func (pg *Page[D, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Page[D, U] {
-	pg.badge = badge
+	pg.engine.badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
 
 	return pg
 }
 
-func (pg *Page[D, U]) navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error) {
+func (pg *schemaPage) navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error) {
 	if pg.badge == nil || pg.navigation.without {
 		return nil
 	}
@@ -195,13 +228,13 @@ func (pg *Page[D, U]) navigationBadge() func(ctx context.Context) (*schema.Navig
 		if allowed, err := isAllowed(pg.allows(ctx)); err != nil || !allowed {
 			return nil, err
 		}
-		return pg.badge(ctx, auth.User[U](ctx))
+		return pg.badge(ctx)
 	}
 }
 
 // WithoutNavigation leaves the page's item out of the sidebar.
 func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
-	pg.navigation.without = true
+	pg.engine.navigation.without = true
 
 	return pg
 }
@@ -209,7 +242,11 @@ func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
 // Form sets the page's form, which build returns over p, a probe of the
 // data whose fields its components point to.
 func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
-	pg.form = func(probe *bind.Probe, p *D) (bind.Form, error) { return build(p).BindForm(probe) }
+	pg.engine.form = func() (bind.Form, error) {
+		probe, p := bind.NewProbe[D]()
+
+		return build(p).BindForm(probe)
+	}
 
 	return pg
 }
@@ -217,7 +254,11 @@ func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
 // MountFunc fills the form with the data that mount returns for the user,
 // which the page then edits; nil leaves the form to its fields' defaults.
 func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, error)) *Page[D, U] {
-	pg.mount = mount
+	pg.engine.mount = func(ctx context.Context) (any, error) {
+		data, err := mount(ctx, auth.User[U](ctx))
+
+		return rows.Held(data), err
+	}
 
 	return pg
 }
@@ -227,7 +268,9 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 // shows, or nil for the panel's "Saved.". A page without one shows its
 // form read-only.
 func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data D) (*Notification, error)) *Page[D, U] {
-	pg.submit = submit
+	pg.engine.submit = func(ctx context.Context, data any) (*Notification, error) {
+		return submit(ctx, auth.User[U](ctx), *rows.As[D](data))
+	}
 
 	return pg
 }
@@ -235,37 +278,22 @@ func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data 
 // SubmitFor lets only the users whom ability allows submit the form; the
 // others see it read-only, under the denial's message.
 func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
-	pg.submitAccess = ability
+	pg.engine.submitAccess = users.CheckOf(ability)
 
 	return pg
-}
-
-type badgedPage interface {
-	navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error)
 }
 
 // PanelPage is a page that a panel registers beside its resources, such as
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
-	panelPage(*Panel[U]) anyPage
+	panelPage(*Panel[U]) *schemaPage
 }
 
-type anyPage interface {
-	pageSlug() string
-	pageTitle(ctx context.Context) string
-	pageIcon() schema.Icon
-	boot() error
-	allows(ctx context.Context) error
-	navigationPage
-	routes(p *panel, route *routing.Router)
-	uploadField(ctx context.Context, path string) (bind.Input, error)
-}
+func (pg *Page[D, U]) panelPage(*Panel[U]) *schemaPage { return pg.engine }
 
-func (pg *Page[D, U]) panelPage(*Panel[U]) anyPage { return pg }
+func (pg *Page[D, U]) declared() any { return pg.engine }
 
-func (pg *Page[D, U]) pageSlug() string { return pg.path() }
-
-func (pg *Page[D, U]) path() string {
+func (pg *schemaPage) path() string {
 	if pg.in != nil {
 		return pg.in.path(pg.slug)
 	}
@@ -273,13 +301,13 @@ func (pg *Page[D, U]) path() string {
 	return pg.slug
 }
 
-func (pg *Page[D, U]) cluster() *Cluster { return pg.in }
+func (pg *schemaPage) cluster() *Cluster { return pg.in }
 
-func (pg *Page[D, U]) uploadInputs() []bind.Input {
+func (pg *schemaPage) uploadInputs() []bind.Input {
 	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
 }
 
-func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
+func (pg *schemaPage) pageTitle(ctx context.Context) string {
 	if pg.titleLabel != nil {
 		return pg.titleLabel.Message(ctx)
 	}
@@ -287,13 +315,11 @@ func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
 	return pg.title
 }
 
-func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
-
-func (pg *Page[D, U]) sidebarPlace() (name string, group i18n.Label) {
+func (pg *schemaPage) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + pg.path() + " page", pg.navigation.group
 }
 
-func (pg *Page[D, U]) boot() error {
+func (pg *schemaPage) boot() error {
 	if pg.booted {
 		return pg.bootErr
 	}
@@ -310,15 +336,14 @@ func (pg *Page[D, U]) boot() error {
 	}
 	var bound bind.Form
 	if pg.form != nil {
-		probe, p := bind.NewProbe[D]()
 		var err error
-		if bound, err = pg.form(probe, p); err != nil {
+		if bound, err = pg.form(); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
 		}
 		pg.declared, pg.inputs, pg.adjustments, pg.entries = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries
 	}
-	if pg.tableProblem != nil {
-		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
+	if pg.table != nil && pg.table.problem != nil {
+		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
 	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
@@ -326,13 +351,21 @@ func (pg *Page[D, U]) boot() error {
 	return pg.bootErr
 }
 
-func (pg *Page[D, U]) allows(ctx context.Context) error {
-	return authorizeWith(ctx, grantedWith(ctx, pg.ability(), pg.access))
+func (pg *schemaPage) allows(ctx context.Context) error {
+	return pg.access(ctx)
+}
+
+func (pg *schemaPage) maySubmit(ctx context.Context) error {
+	if pg.submitAccess == nil {
+		return nil
+	}
+
+	return pg.submitAccess(ctx)
 }
 
 // Nil when they may submit.
-func (pg *Page[D, U]) submitDenial(ctx context.Context) (*string, error) {
-	err := authorizeWith(ctx, pg.submitAccess)
+func (pg *schemaPage) submitDenial(ctx context.Context) (*string, error) {
+	err := pg.maySubmit(ctx)
 	if denial, ok := errors.AsType[*auth.Denial](err); ok {
 		return new(denial.Error()), nil
 	}
@@ -340,7 +373,7 @@ func (pg *Page[D, U]) submitDenial(ctx context.Context) (*string, error) {
 	return nil, err
 }
 
-func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
+func (pg *schemaPage) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if pg.navigation.without {
 		return navigationEntry{}, false, nil
 	}
@@ -363,7 +396,7 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 	}}, true, nil
 }
 
-func (pg *Page[D, U]) routes(p *panel, route *routing.Router) {
+func (pg *schemaPage) routes(p *panel, route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(name + ".show")
 	if pg.submit != nil {
@@ -373,7 +406,7 @@ func (pg *Page[D, U]) routes(p *panel, route *routing.Router) {
 	p.pageDiscussionRoutes(route, pg)
 }
 
-func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
+func (pg *schemaPage) operation(mounted, submits bool) schema.Operation {
 	switch {
 	case pg.submit == nil || !submits:
 		return schema.OperationView
@@ -384,16 +417,16 @@ func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
 	return schema.OperationCreate
 }
 
-func (pg *Page[D, U]) mounted(ctx context.Context) (*D, error) {
+func (pg *schemaPage) mounted(ctx context.Context) (any, error) {
 	if pg.mount == nil {
 		return nil, nil
 	}
 
-	return pg.mount(ctx, auth.User[U](ctx))
+	return pg.mount(ctx)
 }
 
 // A password's value never reaches the page.
-func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
+func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
@@ -446,13 +479,13 @@ func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
 		EntryURLs:    map[string]string{},
 		FileURLs:     schema.FileURLs{},
 		DownloadURLs: schema.FileURLs{},
-		IsProfile:    p.profile == anyPage(pg),
+		IsProfile:    p.profile == pg,
 	}
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
 	}
 	if data != nil {
-		record, err := pg.record(data, access)
+		record, err := pg.recordOf(data, access)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -465,8 +498,8 @@ func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
 		if props.DownloadURLs, err = upload.DownloadURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
-		if pg.versions != nil && page.Submit != nil {
-			version, err := pg.versions.version(r)
+		if pg.record != nil && page.Submit != nil {
+			version, err := recordVersionOn(r)
 			if err != nil {
 				return web.Fail(err)
 			}
@@ -492,7 +525,7 @@ func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
 		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(r, p.base(r)), {Title: props.Page.Title}}
 	}
 	if pg.table != nil {
-		props.Table = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+		props.Table = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.tableData(r) })
 	}
 	if props.Discussion, err = p.pageDiscussionProp(r, pg); err != nil {
 		return web.Fail(err)
@@ -501,7 +534,7 @@ func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
 	return pages.Render(props, widgets)
 }
 
-func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord, error) {
+func (pg *schemaPage) recordOf(data any, access bind.Access) (schema.ResourceRecord, error) {
 	all, err := wire.Record(data)
 	if err != nil {
 		return nil, err
@@ -533,7 +566,7 @@ func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord
 	return record, nil
 }
 
-func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
+func (pg *schemaPage) showEntries(ctx context.Context, data any, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
 	hidden, err := hiddenEntries(ctx, pg.entries, data)
 	if err != nil {
 		return err
@@ -557,11 +590,11 @@ func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.Re
 	return nil
 }
 
-func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
+func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
-	if err := authorizeWith(r, pg.submitAccess); err != nil {
+	if err := pg.maySubmit(r); err != nil {
 		return web.Fail(err)
 	}
 	data, err := pg.mounted(r)
@@ -569,15 +602,14 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	operation := pg.operation(data != nil, true)
-	var input D
+	input := pg.input(data)
 	var stored schema.ResourceRecord
 	if data != nil {
-		input = *data
 		if stored, err = wire.Record(data); err != nil {
 			return web.Fail(err)
 		}
 	}
-	err = validate.Fill(r, "", pg.inputs, operation, &input)
+	err = validate.Fill(r, "", pg.inputs, operation, input)
 	if _, ok := precognitionOf(r); ok {
 		return prepared(r, err)
 	}
@@ -587,7 +619,7 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 	// A record page's save that carries the version that the page showed
 	// compares it with its record's, locked until the save ends.
 	sent, versioned := "", false
-	if pg.versions != nil {
+	if pg.record != nil {
 		if sent, versioned, err = sentVersion(r); err != nil {
 			return web.Fail(err)
 		}
@@ -603,22 +635,22 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 	submit := func(r *web.Request) error {
 		if versioned {
 			var err error
-			if r, err = pg.versions.lock(r, sent); err != nil {
+			if r, err = pg.record.lock(r, sent); err != nil {
 				return err
 			}
 		}
 		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
-		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
+		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored)
 		if err != nil {
 			return err
 		}
 		// The submit may write the stored files before it fails.
 		settled.Hold(r)
-		notification, err = pg.submit(r, auth.User[U](r), input)
+		notification, err = pg.submit(r, input)
 		settled.Settle(r, err)
 		return err
 	}
-	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
+	if p.databaseTransactions || versioned && isRecordInDatabase(r) {
 		err = db.Transaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
@@ -630,7 +662,7 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(p, r, err)
 	}
-	if anyPage(pg) == p.profile {
+	if pg == p.profile {
 		p.askVerificationLink(r)
 	}
 	if notification == nil {
@@ -640,7 +672,7 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if pg.redirect != nil {
-		url, err := pg.redirect(r, auth.User[U](r), input)
+		url, err := pg.redirect(r, input)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -654,7 +686,7 @@ func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
 }
 
-func (pg *Page[D, U]) failed(p *panel, r *web.Request, err error) *web.Response {
+func (pg *schemaPage) failed(p *panel, r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 		return web.Fail(err)
@@ -666,14 +698,14 @@ func (pg *Page[D, U]) failed(p *panel, r *web.Request, err error) *web.Response 
 	return p.failure(r, err)
 }
 
-func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input, error) {
+func (pg *schemaPage) uploadField(ctx context.Context, path string) (bind.Input, error) {
 	if pg.submit == nil {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if err := pg.allows(ctx); err != nil {
 		return bind.Input{}, err
 	}
-	if err := authorizeWith(ctx, pg.submitAccess); err != nil {
+	if err := pg.maySubmit(ctx); err != nil {
 		return bind.Input{}, err
 	}
 	data, err := pg.mounted(ctx)
@@ -725,11 +757,11 @@ func (p *panel) pageProblems() []error {
 			problems = append(problems, err)
 		}
 		// The page that registers a tenant answers the panel's own path new.
-		own := page == p.tenantOptions.registration && page.pageSlug() == "new"
-		if !own && names.IsReserved(page.pageSlug()) || slices.Contains(taken, page.pageSlug()) {
-			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.pageSlug()))
+		own := page == p.tenantOptions.registration && page.path() == "new"
+		if !own && names.IsReserved(page.path()) || slices.Contains(taken, page.path()) {
+			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.path()))
 		}
-		taken = append(taken, page.pageSlug())
+		taken = append(taken, page.path())
 	}
 
 	return problems
@@ -741,9 +773,9 @@ func (p *panel) pageRoutes(route *routing.Router) {
 	}
 }
 
-func (p *panel) pageBySlug(slug string) anyPage {
+func (p *panel) pageBySlug(slug string) *schemaPage {
 	for _, page := range p.pages {
-		if page.pageSlug() == slug {
+		if page.path() == slug {
 			return page
 		}
 	}
@@ -760,10 +792,10 @@ func (p *panel) profileItem(ctx context.Context, base string) (schema.MenuItem, 
 		return schema.MenuItem{}, false, err
 	}
 
-	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.pageSlug()), Icon: cmp.Or(p.profile.pageIcon(), schema.IconCircleUser)}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: new(base + "/" + p.profile.path()), Icon: cmp.Or(p.profile.navigation.icon, schema.IconCircleUser)}, true, nil
 }
 
 // The user menu leads to the profile, and the tenant menu to the tenant's pages.
-func (p *panel) sidebarPages() []anyPage {
-	return slices.DeleteFunc(slices.Clone(p.pages), func(page anyPage) bool { return page == p.profile || p.isTenantPage(page) })
+func (p *panel) sidebarPages() []*schemaPage {
+	return slices.DeleteFunc(slices.Clone(p.pages), func(page *schemaPage) bool { return page == p.profile || p.isTenantPage(page) })
 }

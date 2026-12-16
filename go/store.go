@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -87,7 +88,7 @@ type Stored[R any] struct {
 type recordStore[M any, U auth.Authenticatable] struct {
 	source TableSource[M, U]
 	key    func(probe *bind.Probe, p *M) (bind.Field, error)
-	table  *SourceTable[M, U]
+	table  *sourceTable
 }
 
 func (s *recordStore[M, U]) storeName() string {
@@ -164,7 +165,10 @@ func (r *Resource[M, U]) storeProblems() []error {
 
 // The key column ends every sort.
 func (r *Resource[M, U]) bootStore(table bind.Table) []error {
-	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table, title: r.titleFunc}
+	r.records.table = newSourceTable(r.records.source, r.keyColumn, table)
+	if r.titleFunc != nil {
+		r.records.table.title = func(record any) string { return r.titleFunc(rows.As[M](record)) }
+	}
 	problems := r.storeProblems()
 	if err := r.records.table.check(r.records.source.Capabilities()); err != nil {
 		problems = append(problems, fmt.Errorf("its store %s: %w", r.records.storeName(), err))

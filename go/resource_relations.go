@@ -15,7 +15,7 @@ import (
 
 // Relation registers the manager on a page beside the owner's View page.
 func (s *SubNavigation[M, U]) Relation[R any](manager *RelationManager[M, R, U]) *SubNavigation[M, U] {
-	s.items = append(s.items, subPage{relation: manager})
+	s.engine.items = append(s.engine.items, subPage{relation: manager})
 	return s
 }
 
