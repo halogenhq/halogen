@@ -32,6 +32,18 @@ func InviteStaff() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error { return auth.Allow(user.IsAdmin()) }
 }
 
+// AssignRole lets admins choose a new colleague's role, which is author for
+// anyone else.
+func AssignRole() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.IsAdmin() {
+			return nil
+		}
+
+		return auth.Deny("Only admins choose a role.")
+	}
+}
+
 // UpdateStaffMember lets admins edit anyone, editors anyone but an admin,
 // and a writer their own record.
 func UpdateStaffMember(member *models.User) auth.Ability[models.User] {

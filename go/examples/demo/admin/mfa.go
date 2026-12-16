@@ -31,7 +31,8 @@ func staffForm(u *models.User, in *StaffInput, profile ...form.Component) *form.
 	secondFactor := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(u *models.User) any { return hasSecondFactor(u) }).
-			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")),
+			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")).
+			Colors(table.ValueColor(true, schema.ColorSuccess), table.ValueColor(false, schema.ColorWarning)),
 	)
 	// A person's settings read down a list of tabs: who they are, how they
 	// log in and the sections they cover, whose count follows the boxes as

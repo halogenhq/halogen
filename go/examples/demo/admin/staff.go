@@ -74,7 +74,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		// profile.
 		MCP(func(u *models.User) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&u.APIToken) }).
 		BeforeDelete(handedOver).
-		ViewHeaderActions(staffActivity()).
+		ViewHeaderActions(staffActivity(), action.NewEditAction()).
 		CreateRecordFunc(invite).
 		MutateBeforeSave(func(ctx context.Context, data *form.FormData[models.User], _ *models.User) error {
 			typed, ok := data.Get(&data.Record().Password)
@@ -91,8 +91,12 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		FormWithExtra(func(u *models.User, in *StaffInput) *form.Form {
 			return staffForm(u, in,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
-				form.NewTextInput(&u.Email).Email().Required().Unique(),
-				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(schema.OperationEdit),
+				form.NewTextInput(&u.Email).Email().Required().Unique().LiveValidation(),
+				// Most new staff write; only admins decide otherwise. A role
+				// changes later through the record's own action, which asks the
+				// admin to confirm it's them.
+				form.NewSelect(&u.Role).EnumOptions(roles...).Required().Default(models.RoleAuthor).
+					EditableFor(policies.AssignRole).DisabledOn(schema.OperationEdit),
 				form.NewTextarea(&u.Bio).Rows(3).MaxLength(500).HiddenOn(schema.OperationCreate),
 				// Staff away from the newsroom read every time in their own
 				// zone.
@@ -142,9 +146,10 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		RecordActions(action.NewActionGroup(
 			action.NewViewAction(),
 			action.NewEditAction(),
+			action.NewRecordAction(ChangeRole{}),
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewRecordAction(ResetMultiFactorAuthentication{}),
-			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction(),
+			accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
