@@ -371,7 +371,18 @@ path = "tests/conformance.rs"
 harness = false
 ```
 
-The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys, and `$any` matches any value. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
+The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, and `{ "$contains": [..] }` a list that holds an item for each of its own. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
+
+## The development server
+
+[`DevMcp`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html) calls the tools of [`halogen:mcp`](../getting-started/coding-agents.md) without its transport. It needs the `dev-mcp` feature in the dev-dependencies.
+
+| Method | Does |
+|---|---|
+| [`DevMcp::new(&app)`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html#method.new) | Opens the application's server |
+| [`tool_names()`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html#method.tool_names) | The tools that it lists: none where `APP_ENV` is neither `local` nor `testing` |
+| [`call(name, arguments)`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html#method.call) | Calls a tool with a JSON object, and returns its answer or the error that it tells the agent. With `contract-checks`, the answer is checked against what the tool says of it |
+| [`assert_cases(path, User::role)`](https://docs.rs/halogen/latest/halogen/testing/struct.DevMcp.html#method.assert_cases) | Runs the cases of a file such as `conformance/dev-mcp/cases.json`, each persona being the user with the lowest key whose column holds it |
 
 ## The prelude
 
