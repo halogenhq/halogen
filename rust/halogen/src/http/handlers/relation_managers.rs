@@ -438,7 +438,9 @@ pub(crate) mod actions {
                 .respond(&*panel, request.header("referer"))
             }
             Err(error) if shows_as_toast(&error) => {
-                Notification::new(error.to_string()).status(Status::Danger).send()?;
+                Notification::new(laravel::errors::public_message(&error))
+                    .status(Status::Danger)
+                    .send()?;
                 Ok(Redirect::back().into_response())
             }
             Err(error) => Err(error),

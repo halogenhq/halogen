@@ -12,6 +12,7 @@ mod intended;
 mod maintenance;
 mod page_expired;
 mod read_session;
+mod record_remembered_login;
 mod redirect_if_authenticated;
 mod require_multi_factor_challenge;
 mod require_password_confirmation;
@@ -37,6 +38,7 @@ pub(crate) use maintenance::{
 pub(crate) use page_expired::PageExpired;
 pub use read_session::is_session_read_only;
 pub(crate) use read_session::{ReadSession, SessionLoaded, WriteSession};
+pub(crate) use record_remembered_login::RecordRememberedLogin;
 pub(crate) use redirect_if_authenticated::RedirectIfAuthenticated;
 pub(crate) use require_multi_factor_challenge::RequireMultiFactorChallenge;
 pub(crate) use require_password_confirmation::RequirePasswordConfirmation;

@@ -41,9 +41,9 @@ The following events belong to [halogen](https://pkg.go.dev/halogenhq.dev/haloge
 |---|---|---|---|
 | `LoginFailed` | Sign-in refused | Login, IP | Warn |
 | `Lockout` | Login or IP limit reached | Login, IP | Warn |
-| `LoggedIn` | Sign-in succeeded | Actor, IP | Info |
+| `LoggedIn` | Sign-in succeeded, or a remember cookie brought the user back | Actor, IP, `remembered` | Info |
 | `LoggedOut` | Sign-out | Actor | Info |
-| `PasswordResetRequested` | A reset link was requested, even for an unknown account | Login, IP | Info |
+| `PasswordResetRequested` | A reset link was requested, even for an unknown address | Email, IP | Info |
 | `PasswordReset` | A link was used to reset a password | Actor, IP | Info |
 | `AuthorizationDenied` | An authenticated request returned `403` or a save reported a denial in a toast | Actor, method, path without query | Warn |
 | `ExportDownloaded` | An export was downloaded | Actor, resource, file for a queued export | Info |

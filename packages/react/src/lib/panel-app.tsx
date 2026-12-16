@@ -7,7 +7,8 @@ import { isHalogenPage, pages } from '@/lib/pages';
 // `name` is such as `Halogen/Resources/Index`.
 export async function halogenPage(name: string): Promise<ComponentType> {
     if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
-    return (await pages[name]()).default as ComponentType;
+    const page: { default: ComponentType<never> } = await pages[name]();
+    return page.default as ComponentType;
 }
 
 const PARTS = 'halogen-parts';

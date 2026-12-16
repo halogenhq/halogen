@@ -6763,7 +6763,7 @@
                 },
                 {
                     "const": "Halogen/Auth/RequestPasswordReset",
-                    "description": "The form that asks for the login of the account whose password to reset."
+                    "description": "The form that asks for the email address of the account whose password to reset."
                 },
                 {
                     "const": "Halogen/Auth/ResetPassword",

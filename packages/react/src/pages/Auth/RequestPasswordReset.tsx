@@ -1,4 +1,4 @@
-import { loginLabel, translator, type AuthRequestPasswordResetProps, type SharedProps } from '@halogenhq/core';
+import { translator, type AuthRequestPasswordResetProps, type SharedProps } from '@halogenhq/core';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { AuthLink } from '@/components/auth-link';
@@ -47,7 +47,7 @@ RequestPasswordReset.layout = (props: SharedProps): PageLayout => {
         {
             title: t('auth.password_reset.request.title'),
             description: t('auth.password_reset.request.description', {
-                login: loginLabel(props.panel.loginField, t).toLowerCase(),
+                login: t('auth.login.fields.email').toLowerCase(),
             }),
         },
     ];

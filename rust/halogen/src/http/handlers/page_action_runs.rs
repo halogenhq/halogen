@@ -45,7 +45,9 @@ pub(super) fn respond<U: PanelUser>(
                 ]
                 .contains(&error.status()) =>
         {
-            Notification::new(error.to_string()).status(Status::Danger).send()?;
+            Notification::new(laravel::errors::public_message(&error))
+                .status(Status::Danger)
+                .send()?;
             Ok(Redirect::back().into_response())
         }
         Err(error) => Err(error),

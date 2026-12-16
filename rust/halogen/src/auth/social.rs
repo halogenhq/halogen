@@ -22,8 +22,9 @@ use crate::schema::{self, Icon};
 /// ```
 ///
 /// Its button shows only once the provider's client ID and secret are set, such as `GITHUB_CLIENT_ID`
-/// and `GITHUB_CLIENT_SECRET`. The provider sends the user back to `{panel}/auth/{name}/callback`,
-/// which the provider's `*_REDIRECT_URI` names, such as `GITHUB_REDIRECT_URI=/admin/auth/github/callback`.
+/// and `GITHUB_CLIENT_SECRET`. The provider sends the user back to `{panel}/auth/{name}/callback`, which
+/// the panel names itself: list that URL at the provider for each panel that offers it. The provider's
+/// `*_REDIRECT_URI` stays the application's own login's.
 #[derive(Debug, Clone)]
 pub struct Provider {
     pub(crate) name: Cow<'static, str>,

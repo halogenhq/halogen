@@ -187,6 +187,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             panel: panel.path.to_string(),
             actor: serde_json::to_value(user.auth_id())?,
             ip: request.ip().to_string(),
+            remembered: false,
         })
         .await;
     }

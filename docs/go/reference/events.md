@@ -35,19 +35,35 @@ Pass the following `listeners.All` to `laravel.Options.Listeners`. When a save t
 
 ## Security events
 
-These types also live in the root package. Each includes `Panel`. Halogen logs failures, lockouts and access denials at warning level and the other operations below at info level. Keep logs containing account identifiers and addresses private.
+These types also live in the root package. Each includes `Panel`. Halogen logs failures, lockouts and access denials at warning level and the other operations below at info level. Keep logs containing logins, email addresses and IP addresses private.
 
 | Event | Trigger | Other fields |
 |---|---|---|
 | `LoginFailed` | Refused credentials or panel admission | `Login`, `IP` |
 | `Lockout` | Login throttle reached | `Login`, `IP` |
-| `LoggedIn` | Successful sign-in | `Actor`, `IP` |
+| `LoggedIn` | Successful sign-in, or a return with a remember cookie | `Actor`, `IP`, `Remembered` |
 | `LoggedOut` | Sign-out | `Actor` |
-| `PasswordResetRequested` | Reset link requested, including an unknown login | `Login`, `IP` |
+| `PasswordResetRequested` | Reset link requested, including an unknown address | `Email`, `IP` |
 | `PasswordReset` | Password replaced through a reset link | `Actor`, `IP` |
 | `AuthorizationDenied` | A member's operation was refused | `Actor`, `Method`, `Path` without the query string |
 | `ExportDownloaded` | Export downloaded | `Resource`, `Actor`, `File` (empty for a stream) |
 | `ImportStarted` | Import queued | `Resource`, `Actor`, `Rows` as an integer |
+
+`Remembered` is false for the login that asked for the cookie.
+
+Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
+
+| In the panel | Laravel for Go's events |
+|---|---|
+| A login attempt | `auth.AttemptingLogin`, then `auth.LoggedIn[U]` or `auth.LoginFailed[U]` |
+| A login over a limit | `auth.LoginThrottled` alone |
+| A login through a provider | The same, whose `Login` is the provider and account ID, such as `github:1234` |
+| A return with a remember cookie | `auth.LoggedIn[U]`, whose `Remember` is true |
+| A sign-up | `auth.Registered[U]`, then `auth.LoggedIn[U]` |
+| A reset | `auth.PasswordResetLinkSent[U]` once a link goes out, and `auth.PasswordReset[U]` |
+| A start and a stop of impersonation | None, since nobody logged in |
+
+`auth.LoginFailed`'s `User` is a user whom the panel denied, and nil after a wrong password.
 
 ## Account events
 

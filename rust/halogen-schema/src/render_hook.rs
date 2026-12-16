@@ -17,9 +17,9 @@ pub enum RenderHook {
     LoginFormBefore,
     /// Below the login form, such as a link to single sign-on.
     LoginFormAfter,
-    /// Above the form that asks for the login whose password to reset.
+    /// Above the form that asks for the email address whose password to reset.
     RequestPasswordResetFormBefore,
-    /// Below the form that asks for the login whose password to reset.
+    /// Below the form that asks for the email address whose password to reset.
     RequestPasswordResetFormAfter,
     /// Above the form that sets a new password.
     ResetPasswordFormBefore,

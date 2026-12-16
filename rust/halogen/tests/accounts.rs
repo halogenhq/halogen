@@ -1,0 +1,574 @@
+//! A panel's accounts, on users in memory who log in with a username and get their email elsewhere,
+//! which The Forge's staff don't: the limits that a login's other spellings and answers sent at once
+//! can't outrun, the password reset by email, Laravel's own events beside the panel's, the logins of
+//! a remember cookie, and the callback that each panel names for a social login.
+
+use std::borrow::Cow;
+use std::sync::{Mutex, PoisonError};
+
+use halogen::auth::social::Provider;
+use halogen::auth::{HasSocialLogin, NewAccount, Registration};
+use halogen::events::{
+    AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
+};
+use halogen::testing::prelude::*;
+use halogen::{Panel, PanelId};
+use laravel::auth::{Authenticatable, ResetPasswordEmail, UserProvider, events as laravel_events, social};
+use laravel::foundation::ApplicationBuilder;
+use laravel::hash::PasswordHash;
+use laravel::http::Request;
+use laravel::mail::Address;
+use laravel::rate_limit::Limit;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use laravel::{event, mail, task};
+use serde::Serialize;
+
+pub mod support;
+
+use support::renderer::Fixture;
+
+/// "password", with the fewest rounds.
+const PASSWORD: &str = "$2y$04$/rGE.HeQ77SzipRofmaSX.SlJfeUVEcgQZUQwsXq2Ocp0PsNHQ.Gm";
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Member {
+    id: i64,
+    username: Cow<'static, str>,
+    email: String,
+    is_staff: bool,
+    #[serde(skip)]
+    password: Option<PasswordHash>,
+    #[serde(skip)]
+    remember_token: Option<String>,
+}
+
+impl Member {
+    fn new(id: i64, username: &'static str) -> Self {
+        Self {
+            id,
+            username: Cow::Borrowed(username),
+            email: format!("{username}@example.com"),
+            is_staff: true,
+            password: Some(PasswordHash::from(PASSWORD)),
+            remember_token: None,
+        }
+    }
+
+    pub fn is_staff(&self) -> bool {
+        self.is_staff
+    }
+
+    pub fn anyone(&self) -> bool {
+        true
+    }
+}
+
+/// A member whom the admin panel keeps out, and the website's lets in.
+fn eve() -> Member {
+    Member {
+        is_staff: false,
+        ..Member::new(2, "eve")
+    }
+}
+
+impl Authenticatable for Member {
+    type Id = i64;
+
+    const LOGIN_FIELD: &'static str = "username";
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        self.password.as_ref()
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        self.remember_token.as_deref()
+    }
+}
+
+impl From<&Member> for Address {
+    fn from(member: &Member) -> Self {
+        Self::from(member.email.as_str())
+    }
+}
+
+impl HasSocialLogin for Member {
+    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
+        Ok(match profile.id.as_str() {
+            "1" => Some(Self::new(1, "ada")),
+            "2" => Some(eve()),
+            _ => None,
+        })
+    }
+}
+
+struct Members(Mutex<Vec<Member>>);
+
+impl Members {
+    fn find_where(&self, matches: impl Fn(&Member) -> bool) -> Option<Member> {
+        let members = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        members.iter().find(|member| matches(member)).cloned()
+    }
+
+    fn change(&self, id: i64, change: impl FnOnce(&mut Member)) {
+        let mut members = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(member) = members.iter_mut().find(|member| member.id == id) {
+            change(member);
+        }
+    }
+}
+
+impl UserProvider for Members {
+    type User = Member;
+
+    async fn find(&self, id: &i64) -> laravel::Result<Option<Member>> {
+        Ok(self.find_where(|member| member.id == *id))
+    }
+
+    async fn find_for_login(&self, login: &str) -> laravel::Result<Option<Member>> {
+        Ok(self.find_where(|member| member.username == login))
+    }
+
+    async fn find_by_email(&self, email: &str) -> laravel::Result<Option<Member>> {
+        Ok(self.find_where(|member| member.email == email))
+    }
+
+    async fn update_password(&self, user: &Member, password: &PasswordHash) -> laravel::Result<()> {
+        self.change(user.id, |member| member.password = Some(password.clone()));
+        Ok(())
+    }
+
+    async fn update_remember_token(&self, user: &Member, token: &str) -> laravel::Result<()> {
+        self.change(user.id, |member| member.remember_token = Some(token.to_owned()));
+        Ok(())
+    }
+}
+
+/// The website's members' area, a second panel over the same users.
+pub struct Site;
+
+impl PanelId for Site {
+    const ID: &'static str = "site";
+}
+
+pub struct Register;
+
+impl Registration for Register {
+    type User = Member;
+    type Data = ();
+
+    async fn register(account: NewAccount<()>, _request: &Request) -> laravel::Result<Member> {
+        Ok(Member {
+            username: Cow::Owned(account.login),
+            ..Member::new(9, "new")
+        })
+    }
+}
+
+fn admin() -> Panel<Member> {
+    Panel::new(Member::is_staff)
+        .renderer::<Fixture>()
+        .timebox(1.millisecond())
+        .password_reset()
+        .registration::<Register>()
+        .social_login([Provider::github()])
+}
+
+fn site() -> Panel<Member, Site> {
+    Panel::new(Member::anyone)
+        .id::<Site>()
+        .path("/site")
+        .renderer::<Fixture>()
+        .timebox(1.millisecond())
+        .password_reset()
+        .social_login([Provider::github()])
+}
+
+fn configure(admin: Panel<Member>) -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_services(|app| {
+            app.instance(Members(Mutex::new(vec![Member::new(1, "ada"), eve()])));
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Members>();
+            auth.remember_for(30.days());
+        })
+        .with_providers(|providers| {
+            providers.add(admin);
+            providers.add(site());
+        })
+}
+
+fn create() -> Application {
+    configure(admin()).create()
+}
+
+/// The login's own limit and the user's, without the address's in the way.
+fn with_a_generous_address() -> Application {
+    configure(admin().login_rate_limit(Limit::per_minute(100))).create()
+}
+
+fn with_github() -> Application {
+    configure(admin())
+        .with_envs([
+            ("GITHUB_CLIENT_ID", "the-client"),
+            ("GITHUB_CLIENT_SECRET", "a-secret"),
+            ("GITHUB_REDIRECT_URI", "/login/github/callback"),
+        ])
+        .create()
+}
+
+fn login(app: &Application, username: &str, password: &str) -> TestRequest {
+    app.post("/admin/login")
+        .json(json!({ "username": username, "password": password }))
+}
+
+fn is_throttled(response: &TestResponse, field: &str) -> bool {
+    response.status() == 422
+        && response.json()["errors"][field][0]
+            .as_str()
+            .is_some_and(|message| message.starts_with("Too many attempts."))
+}
+
+#[laravel::test(app = with_a_generous_address)]
+async fn a_logins_other_spellings_share_its_limit(app: Application) {
+    for spelling in ["ada", "ADA", " ada ", "áda", "adà"] {
+        let failed = login(&app, spelling, "wrong").await;
+        failed.assert_unprocessable();
+        assert!(!is_throttled(&failed, "username"), "{spelling}");
+    }
+    let sixth = login(&app, "ada", "password").await;
+    assert!(is_throttled(&sixth, "username"), "{}", sixth.text());
+    login(&app, "eve", "wrong")
+        .await
+        .assert_invalid_messages(&[("username", "These credentials do not match our records.")]);
+}
+
+#[laravel::test(app = create)]
+async fn a_resets_and_a_sign_ups_other_spellings_share_their_limit(app: Application) {
+    let throttled = |path: &'static str, field: &'static str, spellings: [&'static str; 3]| {
+        let app = &app;
+        async move {
+            let mut throttled = Vec::new();
+            for (ip, spelling) in (1..).zip(spellings) {
+                let response = app
+                    .post(path)
+                    .json(json!({ field: spelling }))
+                    .with_ip([10, 0, 6, ip])
+                    .await;
+                throttled.push(is_throttled(&response, field));
+            }
+            throttled
+        }
+    };
+    let spellings = ["ada@example.com", "ADA@example.com", "áda@example.com"];
+    assert_eq!(
+        throttled("/admin/reset-password", "email", spellings).await,
+        [false, false, true]
+    );
+    assert_eq!(
+        throttled("/admin/register", "username", ["grace", "Grace", "gràce"]).await,
+        [false, false, true]
+    );
+}
+
+/// How many of twelve answers sent at once were verified, each from a session of its own, so that no
+/// session lock orders them, as `without_session_lock` leaves one session's.
+async fn verified_at_once(app: &Application, member: impl Fn(i64) -> Member) -> laravel::Result<usize> {
+    let events = event::fake();
+    let answers = (0..12).map(|answer| {
+        app.post("/admin/confirm-password")
+            .json(json!({ "password": "wrong" }))
+            .acting_as(&member(answer))
+            .into_future()
+    });
+    let answers = task::map(answers, 12, async |answer| Ok::<_, laravel::Error>(answer.await)).await?;
+    let refused = answers.iter().filter(|answer| is_throttled(answer, "password")).count();
+    let verified = events.dispatched::<PasswordConfirmationFailed>().len();
+    assert_eq!(refused + verified, 12);
+    Ok(verified)
+}
+
+#[laravel::test(app = with_a_generous_address)]
+async fn confirmations_sent_at_once_dont_outrun_their_users_limit(app: Application) -> laravel::Result<()> {
+    assert_eq!(verified_at_once(&app, |_| Member::new(1, "ada")).await?, 5);
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn confirmations_sent_at_once_dont_outrun_their_addresss_limit(app: Application) -> laravel::Result<()> {
+    assert_eq!(
+        verified_at_once(&app, |answer| Member::new(100 + answer, "staff")).await?,
+        5
+    );
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn a_right_confirmation_counts_against_neither_limit(app: Application) {
+    let events = event::fake();
+    let confirm = |member: Member| {
+        app.post("/admin/confirm-password")
+            .json(json!({ "password": "password" }))
+            .acting_as(&member)
+    };
+    for id in 0..6 {
+        confirm(Member::new(100 + id, "staff"))
+            .await
+            .assert_redirect_to("/admin");
+    }
+    for _ in 0..6 {
+        confirm(Member::new(1, "ada")).await.assert_redirect_to("/admin");
+    }
+    events.assert_dispatched_times::<PasswordConfirmed>(12);
+}
+
+#[laravel::test(app = create)]
+async fn a_member_who_logs_in_by_username_resets_their_password_by_email(app: Application) {
+    let mail = mail::fake();
+    let request = app.get("/admin/forgot-password").await.assert_halogen();
+    request
+        .equals("form.components.0.name", "email")
+        .equals("form.components.0.label", "Email address");
+    // The username is no address, so it asks for no link.
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "ada" }))
+        .await
+        .assert_invalid(&["email"]);
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "ada@example.com" }))
+        .await
+        .assert_redirect();
+
+    let emails = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(emails.len(), 1);
+    assert!(emails[0].has_to("ada@example.com"));
+    let ResetPasswordEmail { url, token } = emails[0].mailable();
+    assert!(url.ends_with("?email=ada%40example.com"), "{url}");
+    app.get(url)
+        .await
+        .assert_halogen()
+        .component("Halogen/Auth/ResetPassword")
+        .equals("email", "ada@example.com")
+        .equals("isExpired", false)
+        .equals("form.components.0.name", "email")
+        .equals("form.components.0.readOnly", true);
+
+    app.post("/admin/reset-password")
+        .json(json!({
+            "email": "ada@example.com",
+            "token": token,
+            "password": "a-new-password",
+            "password_confirmation": "a-new-password",
+        }))
+        .await
+        .assert_redirect_to("/admin/login");
+    login(&app, "ada", "password").await.assert_invalid(&["username"]);
+    login(&app, "ada", "a-new-password").await.assert_redirect_to("/admin");
+}
+
+#[laravel::test(app = create)]
+async fn a_reset_that_the_panel_refuses_leaves_no_trace_of_a_link(app: Application) {
+    let mail = mail::fake();
+    let events = event::fake();
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "eve@example.com" }))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        events.dispatched::<PasswordResetRequested>()[0].email,
+        "eve@example.com"
+    );
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+    events.assert_not_dispatched::<laravel_events::PasswordResetLinkSent<Member>>();
+
+    // Laravel sends one link a minute, which the refusal hasn't taken from the panel that lets her in.
+    app.post("/site/forgot-password")
+        .json(json!({ "email": "eve@example.com" }))
+        .await
+        .assert_redirect();
+    assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+    events.assert_dispatched_times::<laravel_events::PasswordResetLinkSent<Member>>(1);
+}
+
+#[laravel::test(app = create)]
+async fn a_login_dispatches_laravels_events_once_each(app: Application) {
+    let events = event::fake();
+    login(&app, "ada", "wrong").await.assert_unprocessable();
+    let attempts = events.dispatched::<laravel_events::AttemptingLogin>();
+    assert_eq!(attempts.len(), 1);
+    assert_eq!((attempts[0].login.as_str(), attempts[0].remember), ("ada", false));
+    let failed = events.dispatched::<laravel_events::LoginFailed<Member>>();
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].login, "ada");
+    assert!(failed[0].user.is_none());
+
+    // A right password that the panel's access rule refuses.
+    login(&app, "eve", "password").await.assert_unprocessable();
+    let failed = events.dispatched::<laravel_events::LoginFailed<Member>>();
+    assert_eq!(failed.len(), 2);
+    assert_eq!(failed[1].user.as_ref().map(|user| user.id), Some(2));
+    events.assert_not_dispatched::<laravel_events::LoggedIn<Member>>();
+
+    app.post("/admin/login")
+        .json(json!({ "username": "ada", "password": "password", "remember": true }))
+        .await
+        .assert_redirect_to("/admin");
+    events.assert_dispatched_times::<laravel_events::AttemptingLogin>(3);
+    let logged_in = events.dispatched::<laravel_events::LoggedIn<Member>>();
+    assert_eq!(logged_in.len(), 1);
+    assert_eq!((logged_in[0].user.id, logged_in[0].remember), (1, true));
+    events.assert_not_dispatched::<laravel_events::LoginThrottled>();
+}
+
+#[laravel::test(app = create)]
+async fn a_throttled_login_dispatches_laravels_event_alone(app: Application) {
+    for _ in 0..5 {
+        login(&app, "ada", "wrong").with_ip([10, 0, 7, 1]).await;
+    }
+    let events = event::fake();
+    let throttled = login(&app, "ada", "password").with_ip([10, 0, 7, 1]).await;
+    assert!(is_throttled(&throttled, "username"));
+    let blocked = events.dispatched::<laravel_events::LoginThrottled>();
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(
+        (blocked[0].login.as_str(), blocked[0].ip.to_string()),
+        ("ada", "10.0.7.1".to_owned())
+    );
+    assert!(blocked[0].retry_after.as_secs() <= 12, "{:?}", blocked[0].retry_after);
+    events.assert_not_dispatched::<laravel_events::AttemptingLogin>();
+    events.assert_not_dispatched::<laravel_events::LoginFailed<Member>>();
+}
+
+#[laravel::test(app = create)]
+async fn a_sign_up_dispatches_laravels_registered_once(app: Application) {
+    let events = event::fake();
+    app.post("/admin/register")
+        .json(json!({
+            "name": "Grace",
+            "username": "grace",
+            "password": "a-new-password",
+            "password_confirmation": "a-new-password",
+        }))
+        .await
+        .assert_redirect();
+    let registered = events.dispatched::<laravel_events::Registered<Member>>();
+    assert_eq!(registered.len(), 1);
+    assert_eq!(registered[0].user.username, "grace");
+    events.assert_dispatched_times::<laravel_events::LoggedIn<Member>>(1);
+    events.assert_dispatched_times::<halogen::events::Registered>(1);
+}
+
+#[laravel::test(app = create)]
+async fn a_social_login_dispatches_laravels_events_once_each(app: Application) {
+    let events = event::fake();
+    let callback = async |id: &str| {
+        let _social = social::fake().with(social::Provider::GITHUB, social::User::fake(id));
+        app.get("/admin/auth/github/callback").await
+    };
+    for (id, user) in [("99", None), ("2", Some(2))] {
+        callback(id).await.assert_redirect_to("/admin/login");
+        let failed = events.dispatched::<laravel_events::LoginFailed<Member>>();
+        let failed = failed.last().expect("a failed login");
+        assert_eq!(failed.login, format!("github:{id}"));
+        assert_eq!(failed.user.as_ref().map(|user| user.id), user);
+    }
+    callback("1").await.assert_redirect_to("/admin");
+    events.assert_dispatched_times::<laravel_events::LoginFailed<Member>>(2);
+    events.assert_dispatched_times::<laravel_events::AttemptingLogin>(3);
+    events.assert_dispatched_times::<laravel_events::LoggedIn<Member>>(1);
+
+    for _ in 0..3 {
+        callback("99").await;
+    }
+    callback("1").await.assert_redirect_to("/admin/login");
+    let blocked = events.dispatched::<laravel_events::LoginThrottled>();
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(blocked[0].login, "github:1");
+}
+
+/// The value of the cookie that remembers ada on the site, for a browser whose session ended.
+async fn remember(app: &Application, username: &str) -> (TestResponse, String) {
+    let logged_in = app
+        .post("/site/login")
+        .json(json!({ "username": username, "password": "password", "remember": true }))
+        .await;
+    logged_in.assert_redirect_to("/site");
+    let cookie = logged_in.cookie("remember_web").expect("a remember cookie");
+    (logged_in, cookie)
+}
+
+#[laravel::test(app = create)]
+async fn a_remember_cookies_login_is_on_the_trail_once(app: Application) {
+    let events = event::fake();
+    let (_, cookie) = remember(&app, "ada").await;
+    events.assert_dispatched_times::<LoggedIn>(1);
+
+    let back = app.get("/admin").cookie("remember_web", &cookie).await;
+    back.assert_ok();
+    let logged_in = events.dispatched::<LoggedIn>();
+    assert_eq!(logged_in.len(), 2);
+    assert_eq!((logged_in[0].panel.as_str(), logged_in[0].remembered), ("/site", false));
+    assert_eq!(
+        (logged_in[1].panel.as_str(), &logged_in[1].actor),
+        ("/admin", &json!(1))
+    );
+    assert!(logged_in[1].remembered);
+    app.get("/admin").with_cookies_from(&back).await.assert_ok();
+    events.assert_dispatched_times::<LoggedIn>(2);
+}
+
+#[laravel::test(app = create)]
+async fn a_remember_cookies_login_is_on_the_trail_when_inertia_answers_the_request(app: Application) {
+    let (_, cookie) = remember(&app, "ada").await;
+    let events = event::fake();
+    let stale = app
+        .get("/admin")
+        .cookie("remember_web", &cookie)
+        .header("x-inertia", "true")
+        .header("x-inertia-version", "an-older-build")
+        .await;
+    stale.assert_status(409);
+    events.assert_dispatched_times::<LoggedIn>(1);
+}
+
+#[laravel::test(app = create)]
+async fn a_remember_cookie_of_a_member_whom_the_panel_denies_is_no_login_to_it(app: Application) {
+    let (_, cookie) = remember(&app, "eve").await;
+    let events = event::fake();
+    app.get("/admin")
+        .cookie("remember_web", &cookie)
+        .await
+        .assert_forbidden();
+    events.assert_not_dispatched::<LoggedIn>();
+    events.assert_dispatched_times::<AuthorizationDenied>(1);
+}
+
+#[laravel::test(app = create)]
+async fn the_panels_remember_cookie_lasts_as_long_as_the_application_says(app: Application) {
+    let (logged_in, _) = remember(&app, "ada").await;
+    let cookie = logged_in
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|cookie| cookie.to_str().ok())
+        .find(|cookie| cookie.starts_with("remember_web="))
+        .expect("a remember cookie");
+    assert!(cookie.contains("Max-Age=2592000"), "{cookie}");
+}
+
+#[laravel::test(app = with_github)]
+async fn each_panel_names_its_own_callback_for_a_provider_they_share(app: Application) {
+    for panel in ["admin", "site"] {
+        let redirect = app.get(format!("/{panel}/auth/github/redirect")).await;
+        let location = redirect.header("location").unwrap_or_default();
+        let callback = format!("redirect_uri=http%3A%2F%2Flocalhost%2F{panel}%2Fauth%2Fgithub%2Fcallback");
+        assert!(location.contains(&callback), "{location}");
+        assert!(location.contains("client_id=the-client"), "{location}");
+    }
+}
