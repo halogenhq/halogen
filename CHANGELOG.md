@@ -89,6 +89,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
+- **Breaking:** Rust: a plugin adds its crate's `ServiceProvider` in `Plugin::providers`, which takes the place of `Plugin::config` and `Plugin::services`.
+- **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
+- **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
+- **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
+- Go: two panels with different stores of one type refuse to boot, and the message names both.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
 
 ### Fixed

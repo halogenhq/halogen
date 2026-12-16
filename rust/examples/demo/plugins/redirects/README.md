@@ -57,7 +57,7 @@ Panel::new(AdminPolicy::view_panel)
 
 `navigation_group(Desk::Administration)` files all three under a sidebar group instead. Without either, they lead the sidebar.
 
-The panel adds the plugin's migration and listeners to the application, so the application registers no provider of the plugin's. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the crate names no driver, and the application's driver feature completes the one that its models need.
+The plugin ships a `ServiceProvider` with its settings, its migration and its listeners, and the panel adds it, so the application lists its panels alone. The `redirects` table runs on the application's database, whichever of PostgreSQL, MySQL, MariaDB and SQLite it is: the crate names no driver, and the application's driver feature completes the one that its models need.
 
 ## Constrain the posts' keys
 

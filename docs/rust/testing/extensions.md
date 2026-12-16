@@ -23,7 +23,7 @@ The helper builds the default plugin in an Admin panel without tenants. It check
 
 With `contract-checks`, the helper validates static component props against `resources/js/halogen/<name>.schema.json`. It looks in the plugin's `MANIFEST_DIR`, or in the crate running the tests. A failure identifies the component, owner, JSON path and rule.
 
-Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configured values and public files. Exercise async `boot` and `services` in an application. Read `props_with` results from the page's `renderHookProps`.
+Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configured values and public files. Exercise async `boot` and the plugin's service provider in an application. Read `props_with` results from the page's `renderHookProps`.
 
 ## Check a plugin in a panel of its own ID and tenant
 
@@ -43,7 +43,7 @@ Enable Laravel for Rust's `database-sqlite` feature in development dependencies.
 
 The test checks that Ada can open the dashboard. To verify the banner itself, assert its props on the response. Pass a fixture to `acting_as` on every request. The fixture provider can't look up a user by key or sign one in with a password.
 
-The builder sets up testing, a session guard and an isolated in-memory database. The panel runs the plugin's configuration and services, including migration registration. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
 
 Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which the fixture doesn't. To test the plugin inside an application, use that application's own `app`.
 
