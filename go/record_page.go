@@ -310,6 +310,9 @@ type recordFrame struct {
 type recordFrameKey struct{}
 
 func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
+	if !update {
+		pg = pg.reading()
+	}
 	if manager := pg.relationPage(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
 	}
@@ -321,7 +324,7 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.resource.authorize(r, schema.RecordAbilityView, found); err != nil {
+	if err := pg.authorize(r, schema.RecordAbilityView, found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))

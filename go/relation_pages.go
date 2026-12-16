@@ -64,7 +64,7 @@ func (pg *resourcePages[U]) owner(r *web.Request, key string, page recordPage) (
 		ability = schema.RecordAbilityView
 	}
 
-	return record, pg.resource.authorize(r, ability, record)
+	return record, pg.authorize(r, ability, record)
 }
 
 func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) (anyResource, error) {
@@ -121,14 +121,10 @@ func (pg *resourcePages[U]) boundTo(manager relationManaging, related anyResourc
 	return &managed[U]{resourcePages: &resourcePages[U]{panel: pg.panel, resource: bound.(resourceFor[U]), manager: manager}, owner: owner}, nil
 }
 
-// A manager's table is a lazy prop, unless it is eager or the URL opens its tab, and binds again as it resolves.
+// A manager's table is an optional prop, unless it is eager or the URL opens its tab.
 func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
-	key, err := pg.resource.routeKeyOf(record)
-	if err != nil {
-		return nil, nil, nil, err
-	}
 	var badged []relationManaging
 	for _, entry := range pg.registeredManagers() {
 		manager := entry.manager
@@ -152,11 +148,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		}
 		name := manager.name()
 		table := func(context.Context) (schema.RelationManagerTable, error) {
-			owner, err := pg.owner(r, key, page)
-			if err != nil {
-				return schema.RelationManagerTable{}, err
-			}
-			mp, err := pg.boundTo(manager, related, owner)
+			mp, err := pg.boundTo(manager, related, record)
 			if err != nil {
 				return schema.RelationManagerTable{}, err
 			}
@@ -172,13 +164,9 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		return tabs, props, nil, nil
 	}
 	prop := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
-		owner, err := pg.owner(r, key, page)
-		if err != nil {
-			return nil, err
-		}
 		badges := map[string]schema.NavigationBadge{}
 		for _, manager := range badged {
-			badge, err := manager.badgeFor(r, owner)
+			badge, err := manager.badgeFor(r, record)
 			if err != nil {
 				return nil, err
 			}

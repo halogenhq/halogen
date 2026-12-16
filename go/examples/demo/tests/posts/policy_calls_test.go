@@ -14,7 +14,7 @@ import (
 )
 
 // The panel's AuthorizeFunc runs before each of its policy checks, so it counts them. A post's abilities, its actions'
-// states, the bulk actions that take it and its links all read the same answers.
+// states, the bulk actions that take it, its pages' sub-navigation and its discussion all read the same answers.
 func TestAPageAsksThePolicyOnceAboutEachPostAndAbility(t *testing.T) {
 	var mu sync.Mutex
 	asked := map[string]int{}
@@ -40,9 +40,9 @@ func TestAPageAsksThePolicyOnceAboutEachPostAndAbility(t *testing.T) {
 		abilities []string
 	}{
 		{"/admin/forge/posts?per_page=50", 50, []string{"view", "update", "delete"}},
-		// The post's discussion reads the post itself, and asks whether the user may view that one.
-		{"/admin/forge/posts/1", 1, []string{"update"}},
-		{"/admin/forge/posts/1/edit", 1, []string{"update", "delete"}},
+		{"/admin/forge/posts/1", 1, []string{"view", "update"}},
+		{"/admin/forge/posts/1/edit", 1, []string{"view", "update", "delete"}},
+		{"/admin/forge/posts/1/comments", 1, []string{"view", "update"}},
 	} {
 		clear(asked)
 		editor.Get(page.path).AssertOK()

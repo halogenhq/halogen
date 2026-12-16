@@ -186,6 +186,7 @@ type anyResource interface {
 	activityFields() []string
 	hasDiscussions() bool
 	discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error)
+	discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*RecordDiscussion, error)
 	existingKeys(ctx context.Context, keys []string) ([]string, error)
 	collaborativeFields() []string
 	joinDocument(ctx context.Context, routeKey, field string) (string, error)

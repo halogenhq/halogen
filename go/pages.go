@@ -592,7 +592,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		states, err := actionStates()
 		return icons.Of(actions, states, tabs, page.SubNavigation), err
 	})
-	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
+	if page.Discussion, err = pg.discussionProp(r, record); err != nil {
 		return web.Fail(err)
 	}
 
@@ -680,7 +680,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if live != nil {
 		page.Record, page.Presence = live, schema.NewNullable(presence)
 	}
-	if page.Discussion, err = pg.panel.recordPageDiscussion(r, pg.resource, record); err != nil {
+	if page.Discussion, err = pg.discussionProp(r, record); err != nil {
 		return web.Fail(err)
 	}
 	page.IconNodes = inertia.Lazy(func(context.Context) (schema.IconNodes, error) {
@@ -820,7 +820,7 @@ func (pg *resourcePages[U]) clusterCrumb(r *web.Request) *schema.Breadcrumb {
 
 func (pg *resourcePages[U]) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	if resource, record, key, slug := pg.resource.parentRecord(); resource != nil {
-		owner := &resourcePages[U]{panel: pg.panel, resource: resource}
+		owner := (&resourcePages[U]{panel: pg.panel, resource: resource}).reading()
 		return owner.recordNavigation(r, record, key, slug)
 	}
 	c := clusterOf(pg.resource)
