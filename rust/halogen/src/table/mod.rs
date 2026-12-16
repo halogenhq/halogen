@@ -89,7 +89,7 @@ use serde_json::Value;
 
 pub(crate) use self::to_schema::action_problems;
 use crate::broadcast::LiveEvent;
-use crate::entries::{Infolist, InfolistAccess};
+use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::form::tuples;
 use crate::i18n::Label;
 use crate::resource::{DeclarationId, RecordOptions};
@@ -364,7 +364,7 @@ pub struct Table<M> {
     record_click: Option<RecordClick>,
     open_record_url_in_new_tab: bool,
     record_color: Option<ArcRecordColor<M>>,
-    expansion: Option<Arc<Infolist<M>>>,
+    expansion: Option<Arc<InfolistSpec>>,
     expansion_access: Option<InfolistAccess>,
     expand_single: bool,
 }

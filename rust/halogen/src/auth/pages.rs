@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 use crate::PanelUser;
 use crate::action::{Input, InputField};
 use crate::form::{
-    Autocomplete, Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput,
+    Autocomplete, Checkbox, Form, FormComponent, FormComponentSpec, FormInput, FormSpec, IntoComponents, Masked,
+    Operation, TextInput,
 };
 use crate::panel::AnyPanel;
 
@@ -144,8 +145,8 @@ impl<D: 'static> LoginFields<D> {
 }
 
 impl<D: 'static> IntoComponents<dyn FormComponent<D>> for LoginFields<D> {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
-        (self.login, self.password, self.remember).into_components()
+    fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
+        IntoComponents::<dyn FormComponent<D>>::into_components((self.login, self.password, self.remember))
     }
 }
 
@@ -172,8 +173,8 @@ impl<D: 'static> RequestPasswordResetFields<D> {
 }
 
 impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RequestPasswordResetFields<D> {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
-        (self.email,).into_components()
+    fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
+        IntoComponents::<dyn FormComponent<D>>::into_components((self.email,))
     }
 }
 
@@ -209,8 +210,8 @@ impl<D: 'static> ResetPasswordFields<D> {
 }
 
 impl<D: 'static> IntoComponents<dyn FormComponent<D>> for ResetPasswordFields<D> {
-    fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
-        (self.email, self.password, self.password_confirmation).into_components()
+    fn into_components(self) -> Vec<Box<dyn FormComponentSpec>> {
+        IntoComponents::<dyn FormComponent<D>>::into_components((self.email, self.password, self.password_confirmation))
     }
 }
 
@@ -284,7 +285,7 @@ impl Default for AuthSlugs {
 pub(crate) type AuthRoutes = fn(&mut Router, &AuthSlugs);
 
 pub(crate) async fn validate<D: Input>(
-    form: &Form<D>,
+    form: &FormSpec,
     input: Map<String, Value>,
 ) -> laravel::Result<(D, Map<String, Value>)> {
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {

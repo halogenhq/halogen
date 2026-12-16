@@ -2,9 +2,9 @@ use std::error::Error;
 use std::fmt;
 
 use crate::form::expr::expression_cycle;
-use crate::form::{Field, Form, Operation};
+use crate::form::{Field, FormSpec, Operation};
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     /// Checks that the form can be submitted, when the panel boots:
     ///
     /// - The expressions that hide or disable its fields don't read one another in a cycle, as in

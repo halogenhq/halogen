@@ -1,15 +1,16 @@
-use super::wizard::Step;
+use super::wizard::StepSpec;
 use super::{
-    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, LayoutChildSpec, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, children_steps, hide_children, infolist_entries, infolist_layouts,
     infolist_schema, infolist_schema_for, visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{
-    Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
+    EntryRelationSpec, EntrySpec, InfolistAccess, InfolistActions, InfolistComponent, InfolistComponentSpec,
+    InfolistEntry, InfolistLayout, ShownAction,
 };
-use crate::form::{Field, FieldAccess, FormActions, FormComponent, IntoComponents, Restriction};
+use crate::form::{Field, FieldAccess, FormActions, FormComponent, FormComponentSpec, IntoComponents, Restriction};
 use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -25,12 +26,16 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 ///     .schema((Toggle::new(Post::published), DateTimePicker::new(Post::published_at)))
 /// ```
 ///
-/// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](FormComponent) in a `Form<M>`,
-/// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
+/// It holds its components as boxed `C`s: [`dyn FormComponent<M>`](crate::form::FormComponent) in a `Form<M>`,
+/// and [`dyn InfolistComponent<M>`](crate::entries::InfolistComponent) in an `Infolist<M>`, which Rust infers from
 /// where the section is. In an infolist, a [`lazy`](Self::lazy) section loads its entries once it
 /// shows, and its header shows the resource's record actions, as in
 /// `header_actions(InfolistActions::new().add::<Publish>())`.
 pub struct Section<C: LayoutChild + ?Sized> {
+    spec: SectionSpec<C::Spec>,
+}
+
+pub(super) struct SectionSpec<C: LayoutChildSpec + ?Sized> {
     heading: String,
     description: Option<Label>,
     icon: Option<Icon>,
@@ -57,17 +62,17 @@ impl<C: LayoutChild + ?Sized> std::fmt::Debug for Section<C> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Section")
-            .field("heading", &self.heading)
-            .field("description", &self.description)
-            .field("aside", &self.aside)
-            .field("compact", &self.compact)
-            .field("secondary", &self.secondary)
-            .field("collapsible", &self.collapsible)
-            .field("collapsed", &self.collapsed)
-            .field("persist_collapsed", &self.persist_collapsed)
-            .field("inline_label", &self.inline_label)
-            .field("grow", &self.grow)
-            .field("lazy", &self.lazy)
+            .field("heading", &self.spec.heading)
+            .field("description", &self.spec.description)
+            .field("aside", &self.spec.aside)
+            .field("compact", &self.spec.compact)
+            .field("secondary", &self.spec.secondary)
+            .field("collapsible", &self.spec.collapsible)
+            .field("collapsed", &self.spec.collapsed)
+            .field("persist_collapsed", &self.spec.persist_collapsed)
+            .field("inline_label", &self.spec.inline_label)
+            .field("grow", &self.spec.grow)
+            .field("lazy", &self.spec.lazy)
             .finish_non_exhaustive()
     }
 }
@@ -81,38 +86,40 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// A section headed `heading`.
     pub fn new(heading: impl Into<String>) -> Self {
         Self {
-            heading: heading.into(),
-            description: None,
-            icon: None,
-            columns: Responsive::default(),
-            aside: false,
-            compact: false,
-            secondary: false,
-            collapsible: false,
-            collapsed: false,
-            persist_collapsed: false,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            inline_label: false,
-            grow: None,
-            lazy: None,
-            header_actions: C::HeaderActions::default(),
-            footer_actions: Vec::new(),
-            shown: Shown::default(),
-            components: Vec::new(),
+            spec: SectionSpec {
+                heading: heading.into(),
+                description: None,
+                icon: None,
+                columns: Responsive::default(),
+                aside: false,
+                compact: false,
+                secondary: false,
+                collapsible: false,
+                collapsed: false,
+                persist_collapsed: false,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                inline_label: false,
+                grow: None,
+                lazy: None,
+                header_actions: C::HeaderActions::default(),
+                footer_actions: Vec::new(),
+                shown: Shown::default(),
+                components: Vec::new(),
+            },
         }
     }
 
     /// Shows `description` below the heading.
     pub fn description(mut self, description: impl Into<Label>) -> Self {
-        self.description = Some(description.into());
+        self.spec.description = Some(description.into());
         self
     }
 
     /// Shows `icon` before the heading.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+        self.spec.icon = Some(icon);
         self
     }
 
@@ -121,76 +128,76 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// component then spans one column unless it sets its `column_span`. Without it, the section lays them out in its form's
     /// columns, each spanning all of them.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
     /// Puts the heading and the description beside the components once its container is `3xl` wide,
     /// rather than above them, as a settings page does.
     pub fn aside(mut self) -> Self {
-        self.aside = true;
+        self.spec.aside = true;
         self
     }
 
     /// Draws the section tighter, as one in a narrow column needs.
     pub fn compact(mut self) -> Self {
-        self.compact = true;
+        self.spec.compact = true;
         self
     }
 
     /// Draws the section with less weight than the others, on the inset surface, for what matters
     /// less than the rest of the form.
     pub fn secondary(mut self) -> Self {
-        self.secondary = true;
+        self.spec.secondary = true;
         self
     }
 
     /// Lets the user collapse the section. It starts expanded.
     pub fn collapsible(mut self) -> Self {
-        self.collapsible = true;
+        self.spec.collapsible = true;
         self
     }
 
     /// Makes the section collapsible and starts it collapsed. It expands when one of its fields
     /// has an error.
     pub fn collapsed(mut self) -> Self {
-        self.collapsible = true;
-        self.collapsed = true;
+        self.spec.collapsible = true;
+        self.spec.collapsed = true;
         self
     }
 
     /// Makes the section collapsible, and has the browser remember whether the user collapsed it,
     /// for their next visit to any page that shows it.
     pub fn persist_collapsed(mut self) -> Self {
-        self.collapsible = true;
-        self.persist_collapsed = true;
+        self.spec.collapsible = true;
+        self.spec.persist_collapsed = true;
         self
     }
 
     /// Sets how many of its parent's grid columns the section spans: a number at every
     /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
     pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
-        self.column_span = span.into();
+        self.spec.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Responsive::all(ColumnSpan::Full);
+        self.spec.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
     /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
-        self.inline_label = true;
+        self.spec.inline_label = true;
         self
     }
 
     /// Starts the section at a column of its parent's grid: a number at every container size,
     /// or [`Responsive`] of them.
     pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
-        self.column_start = start.into().map(|n| n.max(1));
+        self.spec.column_start = start.into().map(|n| n.max(1));
         self
     }
 
@@ -198,14 +205,14 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
     /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
     pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
-        self.column_order = order.into();
+        self.spec.column_order = order.into();
         self
     }
 
     /// Keeps the section at the fixed width of an aside in its [`Flex`](crate::form::Flex) row,
     /// rather than taking the room that the row leaves.
     pub fn without_grow(mut self) -> Self {
-        self.grow = Some(false);
+        self.spec.grow = Some(false);
         self
     }
 }
@@ -214,8 +221,8 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// Adds components after the ones the section already has, as [`Form::components`](crate::form::Form::components) does.
     pub fn schema(mut self, components: impl IntoComponents<C>) -> Self {
         let mut components = components.into_components();
-        hide_children(&mut components, &self.shown.visibility);
-        self.components.extend(components);
+        hide_children(&mut components, &self.spec.shown.visibility);
+        self.spec.components.extend(components);
         self
     }
 
@@ -224,13 +231,13 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     /// infolist, [`InfolistActions`]: the resource's record actions, which run on the record that
     /// the View page shows, each as the record offers it to the user.
     pub fn header_actions(mut self, actions: impl SectionHeader<C>) -> Self {
-        self.header_actions = actions.into_header();
-        self.hide_actions(&self.shown.visibility.clone());
+        self.spec.header_actions = actions.into_header();
+        self.spec.hide_actions(&self.spec.shown.visibility.clone());
         self
     }
 }
 
-impl<C: LayoutChild + ?Sized> Layout for Section<C> {
+impl<C: LayoutChildSpec + ?Sized> Layout for SectionSpec<C> {
     fn shown(&mut self) -> &mut Shown {
         &mut self.shown
     }
@@ -243,11 +250,79 @@ impl<C: LayoutChild + ?Sized> Layout for Section<C> {
 
 visibility!(Section, "section", infolist);
 
+impl<C: LayoutChildSpec + ?Sized> SectionSpec<C> {
+    fn hide_actions(&mut self, layout: &Visibility) {
+        C::hide_header_actions(&mut self.header_actions, layout);
+        let footer = self.footer_actions.iter_mut().filter_map(|action| match action {
+            Footer::Form(entry) => Some(&mut **entry),
+            Footer::SaveSection => None,
+        });
+        for action in footer {
+            hide_action(action, layout);
+        }
+    }
+
+    fn with_children(
+        &self,
+        lazy: Option<String>,
+        header_actions: Vec<schema::SectionHeaderAction>,
+        children: Vec<schema::Component>,
+    ) -> schema::Component {
+        schema::Section {
+            heading: self.heading.clone(),
+            description: self.description.as_ref().map(Label::text),
+            icon: self.icon,
+            columns: self.columns,
+            aside: self.aside,
+            compact: self.compact,
+            secondary: self.secondary,
+            collapsible: self.collapsible,
+            collapsed: self.collapsed,
+            persist_collapsed: self.persist_collapsed,
+            column_span: self.column_span,
+            column_start: self.column_start,
+            column_order: self.column_order,
+            inline_label: self.inline_label,
+            lazy,
+            header_actions,
+            footer_actions: self
+                .footer_actions
+                .iter()
+                .map(|action| match action {
+                    Footer::SaveSection => schema::SectionFooterAction::Builtin(schema::SectionAction::SaveSection),
+                    Footer::Form(entry) => schema::SectionFooterAction::Form(Box::new(entry.to_schema())),
+                })
+                .collect(),
+            visibility: self.shown.visibility.clone(),
+            grow: self.grow,
+            children,
+        }
+        .into()
+    }
+}
+
+impl SectionSpec<dyn FormComponentSpec> {
+    fn form_header(&self) -> Vec<schema::SectionHeaderAction> {
+        self.header_actions
+            .iter()
+            .map(|action| schema::SectionHeaderAction::Form(Box::new(action.to_schema())))
+            .collect()
+    }
+
+    fn own_actions(&self) -> impl Iterator<Item = &FormActionEntry> {
+        let footer = self.footer_actions.iter().filter_map(|action| match action {
+            Footer::Form(entry) => Some(&**entry),
+            Footer::SaveSection => None,
+        });
+        self.header_actions.iter().chain(footer)
+    }
+}
+
 /// What a section's [`header_actions`](Section::header_actions) take: a row of [`FormActions`] in a
 /// form, and [`InfolistActions`] in an infolist.
 pub trait SectionHeader<C: LayoutChild + ?Sized> {
     /// The actions, in order.
-    fn into_header(self) -> C::HeaderActions;
+    fn into_header(self) -> <C::Spec as LayoutChildSpec>::HeaderActions;
 }
 
 impl<M: Send + Sync + 'static> SectionHeader<dyn FormComponent<M>> for FormActions<M> {
@@ -257,8 +332,8 @@ impl<M: Send + Sync + 'static> SectionHeader<dyn FormComponent<M>> for FormActio
 }
 
 impl<M: 'static> SectionHeader<dyn InfolistComponent<M>> for InfolistActions<M> {
-    fn into_header(self) -> InfolistActions<M> {
-        self
+    fn into_header(self) -> Vec<ShownAction> {
+        self.into_shown()
     }
 }
 
@@ -297,9 +372,10 @@ impl<M: Send + Sync + 'static> Section<dyn FormComponent<M>> {
     /// The actions under the section's components: a row of [`FormActions`], which run on the form's
     /// state, or [`SaveSectionAction`], which saves the section alone from the edit page.
     pub fn footer_actions(mut self, actions: impl SectionFooter<M>) -> Self {
-        self.footer_actions
+        self.spec
+            .footer_actions
             .extend(actions.into_footer().into_iter().map(|action| action.0));
-        self.hide_actions(&self.shown.visibility.clone());
+        self.spec.hide_actions(&self.spec.shown.visibility.clone());
         self
     }
 }
@@ -310,80 +386,18 @@ impl<M: 'static> Section<dyn InfolistComponent<M>> {
     /// kebab case by the contract's naming rule, and asks for it when the section scrolls into view. A
     /// lazy section inside it loads its own entries.
     pub fn lazy(mut self) -> Self {
-        self.lazy = Some(names::kebab(&self.heading));
+        self.spec.lazy = Some(names::kebab(&self.spec.heading));
         self
     }
 }
 
-impl<C: LayoutChild + ?Sized> Section<C> {
-    fn with_children(
-        &self,
-        lazy: Option<String>,
-        header_actions: Vec<schema::SectionHeaderAction>,
-        children: Vec<schema::Component>,
-    ) -> schema::Component {
-        schema::Section {
-            heading: self.heading.clone(),
-            description: self.description.as_ref().map(Label::text),
-            icon: self.icon,
-            columns: self.columns,
-            aside: self.aside,
-            compact: self.compact,
-            secondary: self.secondary,
-            collapsible: self.collapsible,
-            collapsed: self.collapsed,
-            persist_collapsed: self.persist_collapsed,
-            column_span: self.column_span,
-            column_start: self.column_start,
-            column_order: self.column_order,
-            inline_label: self.inline_label,
-            lazy,
-            header_actions,
-            footer_actions: self
-                .footer_actions
-                .iter()
-                .map(|action| match action {
-                    Footer::SaveSection => schema::SectionFooterAction::Builtin(schema::SectionAction::SaveSection),
-                    Footer::Form(entry) => schema::SectionFooterAction::Form(Box::new(entry.to_schema())),
-                })
-                .collect(),
-            visibility: self.shown.visibility.clone(),
-            grow: self.grow,
-            children,
-        }
-        .into()
-    }
-
-    fn hide_actions(&mut self, layout: &Visibility) {
-        C::hide_header_actions(&mut self.header_actions, layout);
-        let footer = self.footer_actions.iter_mut().filter_map(|action| match action {
-            Footer::Form(entry) => Some(&mut **entry),
-            Footer::SaveSection => None,
-        });
-        for action in footer {
-            hide_action(action, layout);
-        }
-    }
-}
-
-impl<M: 'static> Section<dyn FormComponent<M>> {
-    fn own_actions(&self) -> impl Iterator<Item = &FormActionEntry> {
-        let footer = self.footer_actions.iter().filter_map(|action| match action {
-            Footer::Form(entry) => Some(&**entry),
-            Footer::SaveSection => None,
-        });
-        self.header_actions.iter().chain(footer)
-    }
-
-    fn form_header(&self) -> Vec<schema::SectionHeaderAction> {
-        self.header_actions
-            .iter()
-            .map(|action| schema::SectionHeaderAction::Form(Box::new(action.to_schema())))
-            .collect()
-    }
-}
-
 impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
+    fn into_spec(self: Box<Self>) -> Box<dyn FormComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl FormComponentSpec for SectionSpec<dyn FormComponentSpec> {
     fn to_schema(&self) -> schema::Component {
         self.with_children(
             None,
@@ -407,7 +421,7 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
         self.hide(layout);
     }
 
-    fn entries(&self) -> Vec<&dyn Entry<M>> {
+    fn entries(&self) -> Vec<&dyn EntrySpec> {
         children_entries(&self.components)
     }
 
@@ -420,7 +434,7 @@ impl<M: 'static> FormComponent<M> for Section<dyn FormComponent<M>> {
         own.into_iter().chain(children_restrictions(&self.components)).collect()
     }
 
-    fn steps(&self) -> Vec<&Step<dyn FormComponent<M>>> {
+    fn steps(&self) -> Vec<&StepSpec> {
         children_steps(&self.components)
     }
 }
@@ -432,6 +446,12 @@ pub(super) fn hide_action(action: &mut FormActionEntry, layout: &Visibility) {
 }
 
 impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {
+    fn into_spec(self: Box<Self>) -> Box<dyn InfolistComponentSpec> {
+        Box::new(self.spec)
+    }
+}
+
+impl InfolistComponentSpec for SectionSpec<dyn InfolistComponentSpec> {
     fn to_schema(&self) -> schema::Component {
         self.with_children(self.lazy.clone(), Vec::new(), infolist_schema(&self.components))
     }
@@ -447,7 +467,7 @@ impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {
         Some(self.with_children(self.lazy.clone(), header, children))
     }
 
-    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+    fn layouts(&self) -> Vec<InfolistLayout<'_>> {
         infolist_layouts(
             &self.shown,
             &self.components,
@@ -459,11 +479,11 @@ impl<M: 'static> InfolistComponent<M> for Section<dyn InfolistComponent<M>> {
         self.hide(layout);
     }
 
-    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
+    fn bind_relations(&mut self, relations: &[EntryRelationSpec]) {
         bind_children(&mut self.components, relations);
     }
 
-    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
+    fn entries(&self) -> Vec<InfolistEntry<'_>> {
         let mut entries = infolist_entries(&self.components);
         for entry in &mut entries {
             entry.lazy = entry.lazy.or(self.lazy.as_deref());
@@ -499,8 +519,8 @@ mod tests {
                     TextInput::new(Post::SECRET).hidden_on(Operation::Edit),
                 )),
         ));
-        assert_eq!(form.writable(Operation::Create), ["title", "published", "secret"]);
-        assert_eq!(form.writable(Operation::Edit), ["title", "published"]);
+        assert_eq!(form.spec.writable(Operation::Create), ["title", "published", "secret"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["title", "published"]);
 
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let section = &schema["components"][1];
@@ -521,7 +541,7 @@ mod tests {
             .column_span(1)
             .column_start(Responsive::default().from(ContainerSize::Md, 2));
         assert_eq!(
-            serde_json::to_value(section.to_schema()).unwrap(),
+            serde_json::to_value(section.spec.to_schema()).unwrap(),
             json!({
                 "component": "Section",
                 "heading": "Details",
@@ -530,7 +550,7 @@ mod tests {
                 "children": [],
             })
         );
-        assert!(section.fields().is_empty());
+        assert!(section.spec.fields().is_empty());
     }
 
     #[test]
@@ -544,7 +564,7 @@ mod tests {
             .persist_collapsed()
             .without_grow()
             .footer_actions([SaveSectionAction]);
-        let schema = serde_json::to_value(section.to_schema()).unwrap();
+        let schema = serde_json::to_value(section.spec.to_schema()).unwrap();
         assert_eq!(schema["icon"], json!("eye"));
         assert_eq!(schema["columns"], json!({ "default": 1 }));
         for flag in ["aside", "compact", "secondary", "collapsible", "persistCollapsed"] {
@@ -566,7 +586,7 @@ mod tests {
             .visible_when(field(Post::PUBLISHED).is_true());
         for section in [before, after] {
             let form = Form::<Post>::new().components((Toggle::new(Post::PUBLISHED), section));
-            assert_eq!(form.writable(Operation::Create), ["published"]);
+            assert_eq!(form.spec.writable(Operation::Create), ["published"]);
             let schema = serde_json::to_value(form.to_schema()).unwrap();
             let section = &schema["components"][1];
             assert_eq!(section["hiddenOn"], json!(["create"]));

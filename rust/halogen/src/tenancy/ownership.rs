@@ -7,7 +7,7 @@ use std::sync::{LazyLock, RwLock};
 
 use serde_json::Value;
 
-use crate::form::Form;
+use crate::form::FormSpec;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::table::Table;
@@ -177,7 +177,7 @@ pub fn tenant_problems<M: 'static>(
     resource: &str,
     ownership: TenantOwnership,
     owning: &[&str],
-    form: &Form<M>,
+    form: &FormSpec,
     table: &Table<M>,
 ) -> Vec<String> {
     let TenantOwnership::Owned { by, .. } = ownership else {
@@ -334,7 +334,7 @@ pub(crate) fn cache_scope() -> Option<(String, Value)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form::TextInput;
+    use crate::form::{Form, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::table::{SelectFilter, TextColumn, ToggleColumn};
 
@@ -438,7 +438,7 @@ mod tests {
             "PostResource",
             owned_by(Ownership::Column("title")),
             &["title"],
-            &form,
+            &form.spec,
             &table,
         );
         assert_eq!(problems.len(), 3, "{problems:?}");
@@ -446,7 +446,7 @@ mod tests {
         assert!(problems[1].starts_with("PostResource's column `title` searches"));
         assert!(problems[2].starts_with("PostResource's filter `title` filters"));
         assert!(
-            tenant_problems("PostResource", TenantOwnership::Shared, &["title"], &form, &table).is_empty(),
+            tenant_problems("PostResource", TenantOwnership::Shared, &["title"], &form.spec, &table).is_empty(),
             "a shared resource's columns are its own"
         );
     }
@@ -456,14 +456,20 @@ mod tests {
         // `title` stands for the parent's foreign key, which the form writes.
         let form = Form::<Post>::new().components((TextInput::new(Post::BODY).unique(), TextInput::new(Post::TITLE)));
         let table = Table::<Post>::new();
-        let problems = tenant_problems("CommentResource", through_post(), &["title"], &form, &table);
+        let problems = tenant_problems("CommentResource", through_post(), &["title"], &form.spec, &table);
         assert_eq!(
             problems.len(),
             1,
             "the parent's foreign key is the form's to write: {problems:?}"
         );
         assert!(problems[0].starts_with("CommentResource checks that `body` is unique, across every tenant"));
-        let unrelated = tenant_problems("CommentResource", through_post(), &[], &Form::<Post>::new(), &table);
+        let unrelated = tenant_problems(
+            "CommentResource",
+            through_post(),
+            &[],
+            &Form::<Post>::new().spec,
+            &table,
+        );
         assert_eq!(unrelated.len(), 1);
         assert!(unrelated[0].contains("which isn't a `#[belongs_to]` relation"));
     }

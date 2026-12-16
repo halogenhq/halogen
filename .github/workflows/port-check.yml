@@ -12,18 +12,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  measure:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [minimal, full, halogen, forge]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_TERM_COLOR: never
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,14 +31,7 @@ jobs:
         with:
           cache: tests
           save: 'false'
-      - run: cargo install cargo-llvm-lines --version 0.4.48 --locked
-      - run: lscpu | grep 'Model name'
-      - run: python3 .github/port-check/measure.py ${{ matrix.part }}
-      - if: ${{ !cancelled() }}
-        run: cp -R rust/target/cargo-timings measure/ || true
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: measure-${{ matrix.part }}
-          path: measure
-          retention-days: 14
+      - run: cargo check -p halogen --features laravel-rust/database-postgres --profile ci --locked
+      - run: cargo check -p halogen --tests --features laravel-rust/database-postgres --profile ci --locked --keep-going
+      - run: cargo check -p halogen-macros --tests --profile ci --locked --keep-going
+      - run: cargo check -p halogen-demo --lib --profile ci --locked

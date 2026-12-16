@@ -23,9 +23,9 @@ impl Infolist {
                 let call = declaration.call(infolist);
                 infolist_relations = entry_relations(model, infolist);
                 let relations = infolist_relations.iter().map(entry_relation);
-                quote!(::core::option::Option::Some(#call(
+                quote!(::core::option::Option::Some(::halogen::macro_support::InfolistSpec::from(#call(
                     ::halogen::entries::Infolist::with_relations([#(#relations),*])
-                )))
+                ))))
             }
             None => quote!(::core::option::Option::None),
         };
@@ -91,7 +91,7 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
             user: ::core::option::Option<&'u #user>,
             key: &str,
             scope: Scope<'_>,
-            infolist: ::core::option::Option<&::halogen::entries::Infolist<ResourceModel>>,
+            infolist: ::core::option::Option<&::halogen::macro_support::InfolistSpec>,
             section: ::core::option::Option<&str>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<ResourceModel> {

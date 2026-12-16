@@ -294,7 +294,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
             /// request that starts it, and each caller's stack would otherwise hold the write's future.
             fn store_input<'a>(
                 &'a self,
-                declared: &'a ::halogen::form::Form<ResourceModel>,
+                declared: &'a ::halogen::macro_support::FormSpec,
                 user: &'a #user,
                 input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],

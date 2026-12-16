@@ -637,7 +637,7 @@ mod tests {
             .hidden_when(field(Post::TITLE).eq("Secret"))
             .required_when(field(Post::BODY).filled())
             .disabled_when(!field(Post::TITLE).filled());
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap();
+        let schema = serde_json::to_value(Box::new(input).into_spec().to_schema()).unwrap();
         assert_eq!(schema["visibleWhen"], json!({ "op": "isTrue", "field": "published" }));
         assert_eq!(
             schema["hiddenWhen"],
@@ -648,12 +648,13 @@ mod tests {
             schema["disabledWhen"],
             json!({ "op": "not", "expr": { "op": "filled", "field": "title" } })
         );
-        let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&Toggle::new(Post::PUBLISHED))).unwrap();
+        let plain = serde_json::to_value(Box::new(Toggle::new(Post::PUBLISHED)).into_spec().to_schema()).unwrap();
         assert!(plain.get("visibleWhen").is_none());
     }
 
     fn resolve(form: &Form<Post>, input: Value) -> FieldStates {
-        form.resolve(Operation::Create, values(input), None, &FieldAccess::default(), &[])
+        form.spec
+            .resolve(Operation::Create, values(input), None, &FieldAccess::default(), &[])
             .unwrap()
             .0
     }
@@ -694,6 +695,7 @@ mod tests {
         // state the last round left, the server rejects the input, as the browser leaves the field out.
         let unsettled = |form: &Form<Post>, input| {
             let error = form
+                .spec
                 .resolve(Operation::Create, values(input), None, &FieldAccess::default(), &[])
                 .unwrap_err();
             assert_eq!(error.status(), laravel::http::StatusCode::UNPROCESSABLE_ENTITY);
@@ -769,7 +771,7 @@ mod tests {
             TextInput::new(Post::RATING).disabled_when(field(Post::PRICE).lte(field(Post::VIEWS))),
         ));
         assert_eq!(
-            form.check(&[]),
+            form.spec.check(&[]),
             Err(SchemaError::ExpressionCycle(vec!["views", "rating"])),
             "`shares` and `price` aren't fields, so only the fields they compare with close the cycle"
         );
@@ -778,7 +780,7 @@ mod tests {
             TextInput::new(Post::RATING).required_when(field(Post::SHARES).gt(field(Post::RATING))),
             TextInput::new(Post::SHARES).hidden_when(field(Post::VIEWS).gte(field(Post::RATING))),
         ));
-        assert_eq!(settled.check(&[]), Ok(()));
+        assert_eq!(settled.spec.check(&[]), Ok(()));
     }
 
     #[derive(serde::Deserialize)]

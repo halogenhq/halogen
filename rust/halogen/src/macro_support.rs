@@ -17,8 +17,11 @@ pub use crate::console::default_order::{DefaultOrder, default_order};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
+pub use crate::entries::infolist::InfolistSpec;
+pub use crate::entries::relation::EntryRelationSpec;
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
+pub use crate::form::spec::FormSpec;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, text_matches, transaction};
 pub use crate::page::nested_problems;
@@ -54,7 +57,6 @@ pub use crate::table::search::{engine_searched, engine_text_fields};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
-use std::any::Any;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -63,7 +65,7 @@ use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{Origin, PANEL};
-use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
+use crate::form::{FieldAccess, FormData, FormValue, Operation, OptionFormGrant};
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
@@ -205,10 +207,10 @@ pub fn stop_precognition() -> laravel::Result<()> {
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's
 /// `form_locked`, whose `reason` the page shows above the fields as a warning, or by the form's
-/// [`disabled_when`](Form::disabled_when) over `record`, the stored record. Every field is then
+/// [`disabled_when`](crate::form::Form::disabled_when) over `record`, the stored record. Every field is then
 /// read-only. `None` when neither locks it.
-pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
-    form: &Form<M>,
+pub async fn locked_form<U: Send + Sync + 'static>(
+    form: &FormSpec,
     user: &U,
     record: &Map<String, Value>,
     reason: Option<String>,
@@ -270,9 +272,9 @@ pub fn form_values<M>(data: FormData<M>) -> Map<String, Value> {
 
 /// The form of `resource` as `user` may see it, with the option forms of its relationship selects
 /// that the related models' resources let them open.
-pub async fn form_for<M: 'static, U: PanelUser>(
+pub async fn form_for<U: PanelUser>(
     resource: &dyn Resource<U>,
-    form: &Form<M>,
+    form: &FormSpec,
     user: &U,
 ) -> laravel::Result<(schema::Form, FieldAccess)> {
     let access = form_access(resource, form, user).await?;
@@ -282,9 +284,9 @@ pub async fn form_for<M: 'static, U: PanelUser>(
 /// What `user` may do with the fields of `form`, the form of `resource`, with the option forms of its
 /// relationship selects that the related models' resources let them open. The policies answer once
 /// per request.
-pub async fn form_access<M: 'static, U: PanelUser>(
+pub async fn form_access<U: PanelUser>(
     resource: &dyn Resource<U>,
-    form: &Form<M>,
+    form: &FormSpec,
     user: &U,
 ) -> laravel::Result<Arc<FieldAccess>> {
     let access = async {
@@ -306,25 +308,13 @@ pub async fn table_for<M: Send + Sync + 'static, U: PanelUser>(
     memo::once_borrowed((table.id, Asker::of(user)?), seen).await
 }
 
-/// `form`, a create option form's (see
-/// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as the
-/// `Form` of `M` that a resource of `M` saves it through.
-pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&Form<M>> {
-    form.downcast_ref::<Form<M>>().ok_or_else(|| {
-        laravel::Error::msg(format!(
-            "the create option form is a form of another model than the `{}` that the resource saves",
-            std::any::type_name::<Form<M>>()
-        ))
-    })
-}
-
 /// What `user` may do with the fields of `form` on the create page of `resource`, as [`form_access`]
 /// gives it, starting with the values of `fill`, by field, which the page's URL's `fill[..]` sets:
 /// each value that `decode` reads as its column's, for a field that a create writes and that the user
 /// may see and change. Any other value is left out.
-pub async fn fill_access<M: 'static, U: PanelUser>(
+pub async fn fill_access<U: PanelUser>(
     resource: &dyn Resource<U>,
-    form: &Form<M>,
+    form: &FormSpec,
     user: &U,
     fill: Map<String, Value>,
     decode: fn(&str, Value) -> Option<Value>,
@@ -353,9 +343,9 @@ pub async fn fill_access<M: 'static, U: PanelUser>(
 /// the panel's resource of each related model allows: creating a record under its `create`, and
 /// editing the chosen one, which its `update` decides per record. A user whom the related resource
 /// doesn't allow to `view_any` gets neither, as the select offers them no record.
-async fn grant_option_forms<M: 'static, U: PanelUser>(
+async fn grant_option_forms<U: PanelUser>(
     resource: &dyn Resource<U>,
-    form: &Form<M>,
+    form: &FormSpec,
     user: &U,
     access: &mut FieldAccess,
 ) -> laravel::Result<()> {
@@ -521,12 +511,5 @@ mod tests {
 
         let failed = enqueue(async { Err::<(), _>(laravel::abort_with(409, "The export failed.")) }).await;
         assert_eq!(failed.expect_err("the work's error").status(), 409);
-    }
-
-    #[test]
-    fn a_create_option_form_of_another_model_names_the_form_it_was_read_as() {
-        let form: Box<dyn Any + Send + Sync> = Box::new(());
-        let error = form_of::<String>(&*form).unwrap_err();
-        assert!(error.to_string().contains("Form<alloc::string::String>"), "{error}");
     }
 }

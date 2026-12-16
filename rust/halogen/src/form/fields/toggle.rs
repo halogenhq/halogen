@@ -8,6 +8,11 @@ use crate::schema::{self, Color, Icon};
 /// An on/off switch, bound to a `bool` column. It starts off, so a create that leaves it out
 /// writes `false`. Its label sits beside it unless [`without_inline`](Self::without_inline) puts it above.
 pub struct Toggle<M> {
+    spec: ToggleSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct ToggleSpec {
     field: Field,
     on_icon: Option<Icon>,
     off_icon: Option<Icon>,
@@ -16,16 +21,15 @@ pub struct Toggle<M> {
     inline: bool,
     accepted: bool,
     declined: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Toggle<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Toggle")
-            .field("inline", &self.inline)
-            .field("accepted", &self.accepted)
-            .field("declined", &self.declined)
+            .field("inline", &self.spec.inline)
+            .field("accepted", &self.spec.accepted)
+            .field("declined", &self.spec.declined)
             .finish_non_exhaustive()
     }
 }
@@ -41,21 +45,23 @@ impl<M> Toggle<M> {
         field.set_json_schema(<bool as FormValue>::json_schema);
         field.set_default(false.into());
         Self {
-            field,
-            on_icon: None,
-            off_icon: None,
-            on_color: None,
-            off_color: None,
-            inline: true,
-            accepted: false,
-            declined: false,
+            spec: ToggleSpec {
+                field,
+                on_icon: None,
+                off_icon: None,
+                on_color: None,
+                off_color: None,
+                inline: true,
+                accepted: false,
+                declined: false,
+            },
             model: PhantomData,
         }
     }
 
     /// Sets whether the switch starts on, which a create also writes when the input leaves it out.
     pub fn default(mut self, on: bool) -> Self {
-        self.field.set_default(on.into());
+        self.spec.field.set_default(on.into());
         self
     }
 
@@ -68,40 +74,42 @@ impl<M> Toggle<M> {
         mut self,
         default: impl Fn(&U) -> bool + Send + Sync + 'static,
     ) -> Self {
-        self.field.set_default_with(default, |on| Some(on.into()));
+        self.spec.field.set_default_with(default, |on| Some(on.into()));
         self
     }
 
     /// Shows `icon` in the switch while it is on, such as `Icon::Eye`.
     pub fn on_icon(mut self, icon: Icon) -> Self {
-        self.on_icon = Some(icon);
+        self.spec.on_icon = Some(icon);
         self
     }
 
     /// Shows `icon` in the switch while it is off, such as `Icon::EyeOff`.
     pub fn off_icon(mut self, icon: Icon) -> Self {
-        self.off_icon = Some(icon);
+        self.spec.off_icon = Some(icon);
         self
     }
 
     /// Colors the switch while it is on. It is `Color::Primary` by default.
     pub fn on_color(mut self, color: Color) -> Self {
-        self.on_color = Some(color);
+        self.spec.on_color = Some(color);
         self
     }
 
     /// Colors the switch while it is off. It is `Color::Gray` by default.
     pub fn off_color(mut self, color: Color) -> Self {
-        self.off_color = Some(color);
+        self.spec.off_color = Some(color);
         self
     }
 
     /// Puts the label above the switch, where other fields' labels sit, rather than beside it.
     pub fn without_inline(mut self) -> Self {
-        self.inline = false;
+        self.spec.inline = false;
         self
     }
+}
 
+impl ToggleSpec {
     fn to_builtin(&self) -> schema::Toggle {
         schema::Toggle {
             field: self.field.base(),
@@ -115,7 +123,7 @@ impl<M> Toggle<M> {
     }
 }
 
-field!(Toggle);
+field!(Toggle, ToggleSpec);
 consent!(Toggle, "toggle");
 
 #[cfg(test)]
@@ -123,19 +131,19 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::FormComponentSpec;
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn a_toggle_starts_off_unless_it_has_a_default() {
         let off = Toggle::new(Post::PUBLISHED);
-        assert_eq!(off.field.default_value(), Some(&json!(false)));
-        assert!(!off.field.is_nullable());
-        assert!(off.field.rules().is_empty());
+        assert_eq!(off.spec.field.default_value(), Some(&json!(false)));
+        assert!(!off.spec.field.is_nullable());
+        assert!(off.spec.field.rules().is_empty());
 
         let on = Toggle::new(Post::PUBLISHED).default(true).label("Live");
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&on)).unwrap(),
+            serde_json::to_value(on.spec.to_schema()).unwrap(),
             json!({ "component": "Toggle", "name": "published", "label": "Live", "required": false, "default": true })
         );
     }
@@ -148,7 +156,7 @@ mod tests {
             .on_color(Color::Success)
             .off_color(Color::Danger)
             .without_inline();
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&toggle)).unwrap();
+        let schema = serde_json::to_value(toggle.spec.to_schema()).unwrap();
         assert_eq!(
             (&schema["onIcon"], &schema["offIcon"]),
             (&json!("eye"), &json!("eye-off"))
@@ -162,10 +170,16 @@ mod tests {
     #[test]
     fn an_accepted_toggle_must_be_on_and_a_declined_one_off() {
         let rules = |toggle: Toggle<Post>| -> Vec<String> {
-            toggle.field.rules().iter().map(|rule| format!("{rule:?}")).collect()
+            toggle
+                .spec
+                .field
+                .rules()
+                .iter()
+                .map(|rule| format!("{rule:?}"))
+                .collect()
         };
         let terms = Toggle::new(Post::PUBLISHED).accepted().accepted();
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&terms)).unwrap();
+        let schema = serde_json::to_value(terms.spec.to_schema()).unwrap();
         assert_eq!(schema["accepted"], json!(true));
         assert_eq!(rules(terms), [format!("{:?}", laravel::validation::Rule::accepted())]);
         assert_eq!(

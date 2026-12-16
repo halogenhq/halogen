@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use serde_json::Value;
 
-use super::{EntryBase, EntryKind, entry, entry_component};
+use super::{EntryBase, EntrySpec, entry, entry_component};
 use crate::form::{FileStorage, FileVisibility, List};
 use crate::i18n::Label;
 use crate::model_column::{FilePath, ModelColumn};
@@ -25,12 +25,16 @@ use crate::table::{Described, Undescribed};
 /// ImageEntry::new(Team::avatars).alt("Member").circular().stacked().limit(3)
 /// ```
 pub struct ImageEntry<M, V, A = Undescribed> {
-    entry: EntryBase<M>,
+    spec: ImageEntrySpec,
+    model: PhantomData<fn() -> (M, V, A)>,
+}
+
+struct ImageEntrySpec {
+    entry: EntryBase,
     builtin: schema::ImageEntry,
     alt: Option<Label>,
     storage: Option<FileStorage>,
     checks_file_existence: bool,
-    value: PhantomData<fn() -> (V, A)>,
 }
 
 impl<M, V, A> std::fmt::Debug for ImageEntry<M, V, A> {
@@ -47,36 +51,34 @@ impl<M, V> ImageEntry<M, V> {
         V: FilePath,
     {
         Self {
-            entry: EntryBase::new(column.name()),
-            builtin: schema::ImageEntry::default(),
-            alt: None,
-            storage: None,
-            checks_file_existence: false,
-            value: PhantomData,
+            spec: ImageEntrySpec {
+                entry: EntryBase::new(column.name()),
+                builtin: schema::ImageEntry::default(),
+                alt: None,
+                storage: None,
+                checks_file_existence: false,
+            },
+            model: PhantomData,
         }
     }
 
     /// Describes each image with `alt`, the text that assistive technology reads in its place.
     pub fn alt(mut self, alt: impl Into<Label>) -> ImageEntry<M, V, Described> {
-        self.alt = Some(alt.into());
+        self.spec.alt = Some(alt.into());
         self.described()
     }
 
     /// Marks the images as decorative: they add nothing that the page doesn't say, so assistive
     /// technology skips them.
     pub fn decorative(mut self) -> ImageEntry<M, V, Described> {
-        self.builtin.decorative = true;
+        self.spec.builtin.decorative = true;
         self.described()
     }
 
     fn described(self) -> ImageEntry<M, V, Described> {
         ImageEntry {
-            entry: self.entry,
-            builtin: self.builtin,
-            alt: self.alt,
-            storage: self.storage,
-            checks_file_existence: self.checks_file_existence,
-            value: PhantomData,
+            spec: self.spec,
+            model: PhantomData,
         }
     }
 }
@@ -84,26 +86,26 @@ impl<M, V> ImageEntry<M, V> {
 impl<M, V, A> ImageEntry<M, V, A> {
     /// Crops the images to circles.
     pub fn circular(mut self) -> Self {
-        self.builtin.circular = true;
+        self.spec.builtin.circular = true;
         self
     }
 
     /// Crops the images to squares.
     pub fn square(mut self) -> Self {
-        self.builtin.square = true;
+        self.spec.builtin.square = true;
         self
     }
 
     /// Sets the height of each image, in CSS pixels. It defaults to 128.
     pub fn size(mut self, pixels: u16) -> Self {
-        self.builtin.size = Some(pixels);
+        self.spec.builtin.size = Some(pixels);
         self
     }
 
     /// Sets the width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at
     /// its height.
     pub fn image_width(mut self, pixels: u16) -> Self {
-        self.builtin.image_width = Some(pixels);
+        self.spec.builtin.image_width = Some(pixels);
         self
     }
 
@@ -112,14 +114,14 @@ impl<M, V, A> ImageEntry<M, V, A> {
     /// disk's have signed URLs that last 30 minutes, unless [`visibility`](Self::visibility) says
     /// otherwise.
     pub fn disk(mut self, disk: impl Into<String>) -> Self {
-        self.storage.get_or_insert_default().set_disk(disk.into());
+        self.spec.storage.get_or_insert_default().set_disk(disk.into());
         self
     }
 
     /// Whether the images' URLs are public, or signed URLs that last 30 minutes. An entry with a
     /// visibility and no [`disk`](Self::disk) reads the images from the default disk.
     pub fn visibility(mut self, visibility: FileVisibility) -> Self {
-        self.storage.get_or_insert_default().set_visibility(visibility);
+        self.spec.storage.get_or_insert_default().set_visibility(visibility);
         self
     }
 
@@ -127,13 +129,13 @@ impl<M, V, A> ImageEntry<M, V, A> {
     /// shows it: a missing file shows as no image, which the [`default_url`](Self::default_url) or the
     /// placeholder stands in for, rather than as a broken one. Each check is a request to the disk.
     pub fn check_file_existence(mut self) -> Self {
-        self.checks_file_existence = true;
+        self.spec.checks_file_existence = true;
         self
     }
 
     /// Shows the image at `url` when the record has no value.
     pub fn default_url(mut self, url: impl Into<String>) -> Self {
-        self.builtin.default_url = Some(url.into());
+        self.spec.builtin.default_url = Some(url.into());
         self
     }
 
@@ -142,7 +144,7 @@ impl<M, V, A> ImageEntry<M, V, A> {
     where
         V: List,
     {
-        self.builtin.stacked = true;
+        self.spec.builtin.stacked = true;
         self
     }
 
@@ -151,7 +153,7 @@ impl<M, V, A> ImageEntry<M, V, A> {
     where
         V: List,
     {
-        self.builtin.limit = Some(images);
+        self.spec.builtin.limit = Some(images);
         self
     }
 
@@ -167,7 +169,7 @@ impl<M, V, A> ImageEntry<M, V, A> {
         V: List,
     {
         assert!(pixels <= 8, "a stacked image's ring is at most 8 pixels wide");
-        self.builtin.ring = Some(pixels);
+        self.spec.builtin.ring = Some(pixels);
         self
     }
 
@@ -176,7 +178,7 @@ impl<M, V, A> ImageEntry<M, V, A> {
     where
         V: List,
     {
-        self.builtin.overlap = Some(pixels);
+        self.spec.builtin.overlap = Some(pixels);
         self
     }
 
@@ -185,17 +187,17 @@ impl<M, V, A> ImageEntry<M, V, A> {
     where
         V: List,
     {
-        self.builtin.wrap = true;
+        self.spec.builtin.wrap = true;
         self
     }
 }
 
-impl<M: 'static, V> EntryKind<M> for ImageEntry<M, V, Described> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for ImageEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -249,15 +251,14 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::entries::tests::ready;
-    use crate::entries::{Entry, InfolistComponent};
+    use crate::entries::tests::{ready, record};
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn an_image_is_described_or_decorative() {
         let cover = ImageEntry::new(Post::BODY).alt("Cover").circular().size(96);
         assert_eq!(
-            serde_json::to_value(cover.to_schema()).unwrap(),
+            serde_json::to_value(cover.spec.to_builtin()).unwrap(),
             json!({
                 "component": "ImageEntry",
                 "name": "body",
@@ -272,7 +273,7 @@ mod tests {
             .limit(2)
             .default_url("/tag.png")
             .decorative();
-        let tags = serde_json::to_value(tags.to_schema()).unwrap();
+        let tags = serde_json::to_value(tags.spec.to_builtin()).unwrap();
         assert_eq!(
             (&tags["decorative"], &tags["stacked"], &tags["limit"]),
             (&json!(true), &json!(true), &json!(2))
@@ -286,7 +287,7 @@ mod tests {
             .ring(4)
             .overlap(12)
             .wrap();
-        let shaped = serde_json::to_value(shaped.to_schema()).unwrap();
+        let shaped = serde_json::to_value(shaped.spec.to_builtin()).unwrap();
         assert_eq!(
             (
                 &shaped["square"],
@@ -301,13 +302,13 @@ mod tests {
 
     #[test]
     fn an_image_without_a_disk_shows_its_url_as_it_is() {
-        let cover = ImageEntry::new(Post::BODY).alt("Cover");
+        let cover = ImageEntry::new(Post::BODY).alt("Cover").spec;
         let Value::Object(attributes) = json!({ "body": "https://example.com/cover.png" }) else {
             unreachable!()
         };
-        let mut state = Entry::state(&cover, &Post, &attributes).unwrap();
-        ready(Entry::resolve(&cover, &mut state)).unwrap();
+        let mut state = cover.state(&record(&Post), &attributes).unwrap();
+        ready(cover.resolve(&mut state)).unwrap();
         assert_eq!(state, json!("https://example.com/cover.png"));
-        assert_eq!(Entry::state(&cover, &Post, &Map::new()).unwrap(), Value::Null);
+        assert_eq!(cover.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
     }
 }

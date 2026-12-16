@@ -51,7 +51,7 @@ pub use workflow::{
 
 use crate::broadcast::gathered;
 use crate::export::{self, file_path, owner, work_directory};
-use crate::form::{Form, FormValue, disk};
+use crate::form::{FormSpec, FormValue, disk};
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -308,19 +308,26 @@ impl<M: 'static> ImportAction<M> {
     pub fn importer(&self) -> &Importer {
         &self.importer
     }
+}
 
+impl<M: 'static> Default for ImportAction<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Importer {
     /// Checks that the import can run, when the panel boots: it has columns, each column and each
     /// filled one is a field of `form` that writes its column, no column is imported twice, and the
-    /// column that [`resolve_record`](Self::resolve_record) looks records up by is imported.
-    pub fn check(&self, form: &Form<M>) -> Result<(), CheckImportError> {
-        let importer = &self.importer;
-        if importer.columns.is_empty() {
+    /// column that [`resolve_record`](ImportAction::resolve_record) looks records up by is imported.
+    pub fn check(&self, form: &FormSpec) -> Result<(), CheckImportError> {
+        if self.columns.is_empty() {
             return Err(CheckImportError(
                 "the import has no columns: add them with `columns`".into(),
             ));
         }
-        let names = importer.columns.iter().map(|column| column.name);
-        for name in names.chain(importer.fills.keys().map(String::as_str)) {
+        let names = self.columns.iter().map(|column| column.name);
+        for name in names.chain(self.fills.keys().map(String::as_str)) {
             if !form
                 .fields()
                 .any(|field| field.name() == name && !field.is_extra_input())
@@ -330,15 +337,15 @@ impl<M: 'static> ImportAction<M> {
                 )));
             }
         }
-        for (index, column) in importer.columns.iter().enumerate() {
-            if importer.columns[..index].iter().any(|other| other.name == column.name) {
+        for (index, column) in self.columns.iter().enumerate() {
+            if self.columns[..index].iter().any(|other| other.name == column.name) {
                 return Err(CheckImportError(format!(
                     "the import has two `{}` columns",
                     column.name
                 )));
             }
         }
-        if let Some(column) = importer
+        if let Some(column) = self
             .columns
             .iter()
             .find(|column| column.fallback.is_some() && column.related.is_none())
@@ -348,13 +355,13 @@ impl<M: 'static> ImportAction<M> {
                 column.name
             )));
         }
-        if importer.is_update_only && importer.resolve.is_none() {
+        if self.is_update_only && self.resolve.is_none() {
             return Err(CheckImportError(
                 "the import only updates records, which it finds by `resolve_record`: add it".into(),
             ));
         }
-        if let Some(resolve) = importer.resolve
-            && importer.column(resolve).is_none()
+        if let Some(resolve) = self.resolve
+            && self.column(resolve).is_none()
         {
             return Err(CheckImportError(format!(
                 "the import resolves records by `{resolve}`, which it doesn't import: add an `ImportColumn` for it"
@@ -364,10 +371,9 @@ impl<M: 'static> ImportAction<M> {
     }
 
     /// The import's schema, whose columns are labelled as their form fields unless they set a label.
-    pub fn to_schema(&self, form: &Form<M>) -> schema::Importer {
+    pub fn to_schema(&self, form: &FormSpec) -> schema::Importer {
         schema::Importer {
             columns: self
-                .importer
                 .columns
                 .iter()
                 .map(|column| schema::ImportColumn {
@@ -386,19 +392,11 @@ impl<M: 'static> ImportAction<M> {
                     example: column.example.clone(),
                 })
                 .collect(),
-            max_rows: self.importer.max_rows,
-            header_offset: self.importer.header_offset as u64,
+            max_rows: self.max_rows,
+            header_offset: self.header_offset as u64,
         }
     }
-}
 
-impl<M: 'static> Default for ImportAction<M> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Importer {
     /// The columns that a row which creates a record writes, the import's and those it fills on
     /// create, which the form writes even when it shows their fields disabled or read-only. A row
     /// which updates a record writes only the columns that the file has.
@@ -947,7 +945,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::TextInput;
+    use crate::form::{Form, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::testing::FixtureUser;
 
@@ -966,7 +964,7 @@ mod tests {
     fn a_column_reads_the_header_that_the_mapping_names_or_that_matches_its_label() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
         let action = action();
-        let labels = action.to_schema(&form);
+        let labels = action.importer().to_schema(&form.spec);
         let importer = action.importer();
         let file = headers(&["Reads", "Headline", "TITLE"]);
         assert_eq!(
@@ -987,29 +985,52 @@ mod tests {
     #[test]
     fn the_import_checks_its_columns_against_the_form() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE),));
-        assert!(action().check(&form).unwrap_err().to_string().contains("`views`"));
+        assert!(
+            action()
+                .importer()
+                .check(&form.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("`views`")
+        );
         let both = Form::<Post>::new().components((TextInput::new(Post::TITLE), TextInput::new(Post::VIEWS)));
-        assert_eq!(action().check(&both), Ok(()));
+        assert_eq!(action().importer().check(&both.spec), Ok(()));
         assert!(
             action()
                 .resolve_record(Post::PUBLISHED)
-                .check(&both)
+                .importer()
+                .check(&both.spec)
                 .unwrap_err()
                 .to_string()
                 .contains("`published`")
         );
-        assert!(ImportAction::<Post>::new().check(&both).is_err());
+        assert!(ImportAction::<Post>::new().importer().check(&both.spec).is_err());
         let fallback = ImportAction::<Post>::new().columns([ImportColumn::new(Post::TITLE).fallback("News")]);
-        assert!(fallback.check(&both).unwrap_err().to_string().contains("fallback"));
+        assert!(
+            fallback
+                .importer()
+                .check(&both.spec)
+                .unwrap_err()
+                .to_string()
+                .contains("fallback")
+        );
         assert!(
             action()
                 .update_only()
-                .check(&both)
+                .importer()
+                .check(&both.spec)
                 .unwrap_err()
                 .to_string()
                 .contains("resolve_record")
         );
-        assert_eq!(action().update_only().resolve_record(Post::TITLE).check(&both), Ok(()));
+        assert_eq!(
+            action()
+                .update_only()
+                .resolve_record(Post::TITLE)
+                .importer()
+                .check(&both.spec),
+            Ok(())
+        );
     }
 
     #[test]
@@ -1034,7 +1055,7 @@ mod tests {
             ImportColumn::new(Post::VIEWS).label("Reads"),
         ]);
         assert_eq!(
-            action.importer().example_csv(&action.to_schema(&form)),
+            action.importer().example_csv(&action.importer().to_schema(&form.spec)),
             format!("{}Title,Reads\r\n'@SUM(A1),\r\n", export::csv::BOM)
         );
     }

@@ -16,7 +16,7 @@ use crate::auth::multi_factor_authentication;
 use crate::auth::timebox::Timebox;
 use crate::auth::{AuthSlugs, Login, LoginFields, login_key, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_reported, dispatch_security};
-use crate::form::Form;
+use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -208,8 +208,8 @@ pub(crate) async fn logout<U: PanelUser, I: PanelId>(
     panel.redirect_to_own_page(panel.login_url(), StatusCode::FOUND)
 }
 
-fn form<P: Login>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
-    P::form(Form::new().columns(1), LoginFields::new(panel))
+fn form<P: Login>(panel: &AnyPanel<P::User>) -> FormSpec {
+    P::form(Form::new().columns(1), LoginFields::new(panel)).into()
 }
 
 // Invalid input rather than an error page, so that the login pages keep their forms.

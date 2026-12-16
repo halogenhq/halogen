@@ -5,7 +5,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use crate::action::{Input, InputField};
-use crate::form::{FieldAccess, Form, Operation};
+use crate::form::{FieldAccess, Form, FormSpec, Operation};
 use crate::model_column::HasQuery;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Custom};
@@ -92,14 +92,14 @@ impl<I: Input> Indicators<I> {
 }
 
 pub(crate) struct InputForm<I> {
-    form: Form<I>,
+    form: FormSpec,
     indicators: Indicators<I>,
 }
 
 impl<I: Input> InputForm<I> {
     pub(crate) fn new(form: Form<I>) -> Self {
         Self {
-            form,
+            form: form.into(),
             indicators: Indicators(None),
         }
     }

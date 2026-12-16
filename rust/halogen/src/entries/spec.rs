@@ -1,0 +1,401 @@
+use std::any::{Any, TypeId};
+
+use laravel::auth::Ability;
+use serde_json::{Map, Value};
+
+use super::EntryRelationSpec;
+use crate::action::{ActionName, UrlAction, UrlActionSpec};
+use crate::form::field::FieldAbility;
+use crate::form::{Field, FormComponentSpec, OPERATIONS, hide_within};
+use crate::i18n::Label;
+use crate::model_column::{RelationValue, label_for};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
+use crate::schema::{self, Alignment, ColumnSpan, Operation, Responsive, Visibility};
+use crate::url::is_safe_url;
+
+/// What the engine reads of an entry: a component that shows a value of the record. The page
+/// receives the value in the record, under the entry's name.
+pub trait EntrySpec: Send + Sync + 'static {
+    /// What every entry has.
+    fn base(&self) -> &EntryBase;
+
+    /// What every entry has.
+    fn base_mut(&mut self) -> &mut EntryBase;
+
+    /// The entry's schema.
+    fn to_builtin(&self) -> schema::Component;
+
+    /// The value the entry shows of `record`, whose `attributes` are the record as its model
+    /// serializes it. A repeatable entry fails with a `413` when it holds more items than it
+    /// processes.
+    fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+        Ok(self.base().value(record, attributes))
+    }
+
+    /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
+    /// as the URLs of an image entry's files in place of their paths.
+    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+        let _ = state;
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Gives a relationship entry the name and the values of its relation.
+    fn bind(&mut self, relations: &[EntryRelationSpec]) {
+        let _ = relations;
+    }
+
+    /// The relation that the entry shows, which the View page loads with the record: a relationship
+    /// entry's relation method, by its type.
+    fn relation(&self) -> Option<TypeId> {
+        None
+    }
+
+    /// The aggregate of a relation's records that the entry shows, which the View page's query
+    /// computes with the record: the relation method, by its type, and what it computes.
+    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
+        None
+    }
+}
+
+impl<E: EntrySpec> FormComponentSpec for E {
+    fn to_schema(&self) -> schema::Component {
+        self.base().assert_in_form();
+        self.to_builtin()
+    }
+
+    fn fields(&self) -> Vec<&Field> {
+        Vec::new()
+    }
+
+    fn hide_with(&mut self, layout: &Visibility) {
+        self.base_mut().hide_with(layout);
+    }
+
+    fn entries(&self) -> Vec<&dyn EntrySpec> {
+        vec![self]
+    }
+}
+
+/// What an entry's suffix action is on a record.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SuffixAction {
+    /// An action of the resource, by name, which the View page finds among the resource's record
+    /// actions and its header's, with its state on the record.
+    Named(&'static str),
+    /// A URL action, with its state on the record.
+    Shown(Box<schema::EntryAction>),
+}
+
+pub(crate) fn entry_states<'a>(
+    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+    operation: Operation,
+    record: &ErasedRecord<'_>,
+    attributes: &Map<String, Value>,
+) -> laravel::Result<schema::EntryStates> {
+    let mut states = schema::EntryStates::default();
+    for entry in entries {
+        let base = entry.base();
+        if base.is_hidden_on(operation) {
+            continue;
+        }
+        if let Some(url) = base.url(record) {
+            states.urls.insert(base.name().to_owned(), url);
+        }
+        states
+            .values
+            .insert(base.name().to_owned(), entry.state(record, attributes)?);
+    }
+    Ok(states)
+}
+
+pub(crate) async fn resolve_states<'a>(
+    entries: impl IntoIterator<Item = &'a dyn EntrySpec>,
+    states: &mut schema::EntryStates,
+) -> laravel::Result<()> {
+    for entry in entries {
+        if let Some(state) = states.values.get_mut(entry.base().name()) {
+            entry.resolve(state).await?;
+        }
+    }
+    Ok(())
+}
+
+/// An action that an infolist shows, of the resource or a URL.
+pub enum ShownAction {
+    /// An action of the resource, by name.
+    Named(&'static str),
+    /// A URL action.
+    Url(Box<UrlActionSpec>),
+}
+
+impl ShownAction {
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Self::Named(name) => name,
+            Self::Url(action) => &action.name,
+        }
+    }
+
+    pub(crate) fn on_record<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        record: &ErasedRecord<'_>,
+    ) -> BoxFuture<'a, Option<SuffixAction>> {
+        let (action, shown) = match self {
+            Self::Named(name) => {
+                let name = *name;
+                return Box::pin(async move { Ok(Some(SuffixAction::Named(name))) });
+            }
+            Self::Url(action) => (action, action.on_record(record)),
+        };
+        Box::pin(async move {
+            let Some(mut shown) = shown else {
+                return Ok(None);
+            };
+            if !action.is_visible_for(user).await? {
+                shown.state = None;
+            }
+            Ok(Some(SuffixAction::Shown(Box::new(shown))))
+        })
+    }
+}
+
+/// What every entry has: its name, its words, where and to whom it shows, and its place.
+pub struct EntryBase {
+    name: &'static str,
+    label: Option<Label>,
+    hidden_label: bool,
+    inline_label: bool,
+    hidden_on: Vec<Operation>,
+    visible_on: Vec<Operation>,
+    visible_for: Option<FieldAbility>,
+    visible: Option<RecordFn<bool>>,
+    placeholder: Option<Label>,
+    helper_text: Option<Label>,
+    tooltip: Option<Label>,
+    alignment: Option<Alignment>,
+    url: Option<RecordFn<Option<String>>>,
+    open_url_in_new_tab: bool,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
+    state: Option<RecordFn<Value>>,
+    suffix: Option<ShownAction>,
+}
+
+impl EntryBase {
+    pub(crate) fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            label: None,
+            hidden_label: false,
+            inline_label: false,
+            hidden_on: Vec::new(),
+            visible_on: Vec::new(),
+            visible_for: None,
+            visible: None,
+            placeholder: None,
+            helper_text: None,
+            tooltip: None,
+            alignment: None,
+            url: None,
+            open_url_in_new_tab: false,
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
+            state: None,
+            suffix: None,
+        }
+    }
+
+    pub(crate) fn computed(name: &'static str, state: RecordFn<Value>) -> Self {
+        Self {
+            state: Some(state),
+            ..Self::new(name)
+        }
+    }
+
+    pub(crate) fn set_name(&mut self, name: &'static str) {
+        self.name = name;
+    }
+
+    pub(crate) fn set_state(&mut self, state: RecordFn<Value>) {
+        self.state = Some(state);
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
+    pub(crate) fn set_label(&mut self, label: Label) {
+        self.label = Some(label);
+    }
+
+    pub(crate) fn hide_label(&mut self) {
+        self.hidden_label = true;
+    }
+
+    pub(crate) fn set_inline_label(&mut self) {
+        self.inline_label = true;
+    }
+
+    pub(crate) fn hide_on(&mut self, operation: Operation) {
+        push_once(&mut self.hidden_on, operation);
+    }
+
+    pub(crate) fn show_on(&mut self, operation: Operation) {
+        push_once(&mut self.visible_on, operation);
+    }
+
+    pub(crate) fn set_visible_to<U, A, Mk>(&mut self, ability: A)
+    where
+        U: Send + Sync + 'static,
+        A: Ability<U, (), Mk> + 'static,
+    {
+        self.visible_for = Some(FieldAbility::new(ability));
+    }
+
+    pub(crate) fn set_visible(&mut self, visible: RecordFn<bool>) {
+        self.visible = Some(visible);
+    }
+
+    pub(crate) fn set_placeholder(&mut self, placeholder: Label) {
+        self.placeholder = Some(placeholder);
+    }
+
+    pub(crate) fn set_helper_text(&mut self, text: Label) {
+        self.helper_text = Some(text);
+    }
+
+    pub(crate) fn set_tooltip(&mut self, tooltip: Label) {
+        self.tooltip = Some(tooltip);
+    }
+
+    pub(crate) fn set_alignment(&mut self, alignment: Alignment) {
+        self.alignment = Some(alignment);
+    }
+
+    pub(crate) fn set_url(&mut self, url: RecordFn<Option<String>>) {
+        self.url = Some(url);
+    }
+
+    pub(crate) fn open_url_in_new_tab(&mut self) {
+        self.open_url_in_new_tab = true;
+    }
+
+    pub(crate) fn set_column_span(&mut self, span: Responsive<ColumnSpan>) {
+        self.column_span = span;
+    }
+
+    pub(crate) fn set_column_start(&mut self, start: Responsive<u8>) {
+        self.column_start = start;
+    }
+
+    pub(crate) fn set_column_order(&mut self, order: Responsive<i16>) {
+        self.column_order = order;
+    }
+
+    pub(crate) fn set_suffix_action<A: ActionName>(&mut self) {
+        self.suffix = Some(ShownAction::Named(A::NAME));
+    }
+
+    #[track_caller]
+    pub(crate) fn set_suffix_url_action<M>(&mut self, action: UrlAction<M>) {
+        let action = action.into_spec();
+        assert!(
+            action.has_url(),
+            "the `{}` entry's suffix action `{}` has no URL: give it one with `url_with`",
+            self.name,
+            action.name
+        );
+        self.suffix = Some(ShownAction::Url(Box::new(action)));
+    }
+
+    pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
+        self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
+    }
+
+    pub(crate) fn hide_with(&mut self, layout: &Visibility) {
+        hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
+    }
+
+    pub(crate) async fn is_visible_for(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
+        match &self.visible_for {
+            Some(ability) => ability.allows(user).await,
+            None => Ok(true),
+        }
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn visible_for_method(&self) -> Option<&'static str> {
+        self.visible_for.as_ref().map(FieldAbility::method)
+    }
+
+    pub(crate) fn is_visible_on(&self, record: &ErasedRecord<'_>) -> bool {
+        self.visible.as_ref().is_none_or(|visible| visible.call(record))
+    }
+
+    // A form shows its entries to every user who opens it, so an entry for the View page alone panics.
+    #[track_caller]
+    pub(crate) fn assert_in_form(&self) {
+        assert!(
+            self.visible_for.is_none() && self.visible.is_none() && self.suffix.is_none(),
+            "the `{}` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the \
+             resource's `infolist()`, or hide it from a form with a layout's `visible_for`",
+            self.name
+        );
+    }
+
+    pub(crate) fn value(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> Value {
+        match &self.state {
+            Some(state) => state.call(record),
+            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
+        }
+    }
+
+    pub(crate) fn url(&self, record: &ErasedRecord<'_>) -> Option<String> {
+        self.url
+            .as_ref()
+            .and_then(|url| url.call(record))
+            .filter(|url| is_safe_url(url))
+    }
+
+    pub(crate) fn suffix_action<'a>(
+        &'a self,
+        user: &'a (dyn Any + Send + Sync),
+        record: &ErasedRecord<'_>,
+    ) -> BoxFuture<'a, Option<SuffixAction>> {
+        match &self.suffix {
+            Some(action) => action.on_record(user, record),
+            None => Box::pin(async { Ok(None) }),
+        }
+    }
+
+    pub(crate) fn to_schema(&self) -> schema::EntryBase {
+        schema::EntryBase {
+            name: self.name.into(),
+            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
+            hidden_label: self.hidden_label,
+            inline_label: self.inline_label,
+            hidden_on: OPERATIONS
+                .into_iter()
+                .filter(|operation| self.is_hidden_on(*operation))
+                .collect(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
+            helper_text: self.helper_text.as_ref().map(Label::text),
+            tooltip: self.tooltip.as_ref().map(Label::text),
+            alignment: self.alignment,
+            open_url_in_new_tab: self.open_url_in_new_tab,
+            column_span: self.column_span,
+            column_start: self.column_start,
+            column_order: self.column_order,
+            suffix_action: None,
+        }
+    }
+}
+
+fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
+    if !operations.contains(&operation) {
+        operations.push(operation);
+    }
+}

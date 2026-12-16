@@ -19,17 +19,21 @@ use crate::schema::{self, Language};
 /// CodeEditor::new(Settings::structured_data).language(Language::Json)
 /// ```
 pub struct CodeEditor<M> {
+    spec: CodeEditorSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct CodeEditorSpec {
     field: Field,
     language: Option<Language>,
     json: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for CodeEditor<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("CodeEditor")
-            .field("json", &self.json)
+            .field("json", &self.spec.json)
             .finish_non_exhaustive()
     }
 }
@@ -63,9 +67,11 @@ impl<M> CodeEditor<M> {
             }
         }
         Self {
-            field,
-            language: None,
-            json,
+            spec: CodeEditorSpec {
+                field,
+                language: None,
+                json,
+            },
             model: PhantomData,
         }
     }
@@ -73,19 +79,21 @@ impl<M> CodeEditor<M> {
     /// Sets the code the create page starts with, which a create also writes when the input leaves
     /// the field out.
     pub fn default(mut self, code: impl Into<String>) -> Self {
-        self.field.set_default(Value::String(code.into()));
+        self.spec.field.set_default(Value::String(code.into()));
         self
     }
 
     /// Highlights `language`. [`Language::Json`] also requires JSON text, on the server too.
     pub fn language(mut self, language: Language) -> Self {
-        if language == Language::Json && !self.json && self.language != Some(Language::Json) {
-            self.field.rules_mut().add(RuleKind::Json, Rule::json());
+        if language == Language::Json && !self.spec.json && self.spec.language != Some(Language::Json) {
+            self.spec.field.rules_mut().add(RuleKind::Json, Rule::json());
         }
-        self.language = Some(language);
+        self.spec.language = Some(language);
         self
     }
+}
 
+impl CodeEditorSpec {
     fn to_builtin(&self) -> schema::CodeEditor {
         schema::CodeEditor {
             field: self.field.base(),
@@ -95,7 +103,7 @@ impl<M> CodeEditor<M> {
     }
 }
 
-field!(CodeEditor);
+field!(CodeEditor, CodeEditorSpec);
 
 fn parse(value: Value) -> Value {
     match value {
@@ -113,12 +121,14 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn errors(form: &Form<Post>, name: &str, value: Value) -> Vec<String> {
         let input = serde_json::Map::from_iter([(name.to_owned(), value)]);
-        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
         let mut validation = pin!(rules.validate(&input));
         let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("validation waited");
@@ -135,7 +145,7 @@ mod tests {
         let editor = CodeEditor::new(Post::BODY)
             .language(Language::Json)
             .language(Language::Json);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&editor)).unwrap();
+        let schema = serde_json::to_value(editor.spec.to_schema()).unwrap();
         assert_eq!(schema["component"], json!("CodeEditor"));
         assert_eq!(
             (&schema["language"], &schema["nullable"]),

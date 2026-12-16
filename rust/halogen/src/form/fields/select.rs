@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::Icon;
 use crate::form::{
-    Field, FieldAccess, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field, item_fields,
+    Field, FieldAccess, FormSpec, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field, item_fields,
     located,
 };
 use crate::i18n::Label;
@@ -40,6 +40,11 @@ use crate::table::option_text;
 /// })
 /// ```
 pub struct Select<M, V, R = ()> {
+    pub(super) spec: SelectSpec,
+    model: PhantomData<fn() -> (M, V, R)>,
+}
+
+pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
@@ -52,20 +57,18 @@ pub struct Select<M, V, R = ()> {
     pub(super) preload: bool,
     presentation: schema::Select,
     words: Words,
-    model: PhantomData<fn() -> (M, V)>,
-    related: PhantomData<fn() -> R>,
 }
 
 impl<M, V, R> std::fmt::Debug for Select<M, V, R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Select")
-            .field("boolean", &self.boolean)
-            .field("searchable", &self.searchable)
-            .field("multiple", &self.multiple)
-            .field("min_items", &self.min_items)
-            .field("max_items", &self.max_items)
-            .field("preload", &self.preload)
+            .field("boolean", &self.spec.boolean)
+            .field("searchable", &self.spec.searchable)
+            .field("multiple", &self.spec.multiple)
+            .field("min_items", &self.spec.min_items)
+            .field("max_items", &self.spec.max_items)
+            .field("preload", &self.spec.preload)
             .finish_non_exhaustive()
     }
 }
@@ -116,9 +119,9 @@ impl<M, V: FormValue> Select<M, V> {
     /// another, so that the panel fails to boot.
     #[track_caller]
     pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
-        self.assert_no_options();
-        self.options = self.choices(options);
-        self.allow_options();
+        self.spec.assert_no_options();
+        self.spec.options = self.choices(options);
+        self.spec.allow_options();
         self
     }
 
@@ -154,18 +157,18 @@ impl<M, V: FormValue> Select<M, V> {
         L: Into<String>,
     {
         assert!(
-            self.option_groups.is_empty() && self.field.options_from().is_none() && !self.boolean,
+            self.spec.option_groups.is_empty() && self.spec.field.options_from().is_none() && !self.spec.boolean,
             "the options of the `{}` select are already set",
-            self.field.name()
+            self.spec.field.name()
         );
         for (label, options) in groups {
             let options = self.choices(options);
-            self.option_groups.push(OptionGroup {
+            self.spec.option_groups.push(OptionGroup {
                 label: label.into(),
                 options,
             });
         }
-        self.allow_options();
+        self.spec.allow_options();
         self
     }
 
@@ -182,9 +185,9 @@ impl<M, V: FormValue> Select<M, V> {
     where
         V: Boolean,
     {
-        self.assert_no_options();
-        self.boolean = true;
-        self.allow_options();
+        self.spec.assert_no_options();
+        self.spec.boolean = true;
+        self.spec.allow_options();
         self
     }
 
@@ -198,9 +201,9 @@ impl<M, V: FormValue> Select<M, V> {
     /// for a parent's value, so that the panel fails to boot.
     #[track_caller]
     pub fn disabled_options_with(mut self, disabled: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
-        self.assert_static_options();
-        self.disabled = Some(Arc::new(disabled));
-        self.allow_options();
+        self.spec.assert_static_options();
+        self.spec.disabled = Some(Arc::new(disabled));
+        self.spec.allow_options();
         self
     }
 
@@ -209,7 +212,7 @@ impl<M, V: FormValue> Select<M, V> {
     /// [`distinct`](Self::distinct) too, so a write that chooses one option in two items is a `422`
     /// on the later item.
     pub fn distinct_sibling_options(mut self) -> Self {
-        self.presentation.distinct_sibling_options = true;
+        self.spec.presentation.distinct_sibling_options = true;
         self.distinct()
     }
 
@@ -248,14 +251,14 @@ impl<M, V: FormValue> Select<M, V> {
         O: Serialize,
         L: Into<String>,
     {
-        let name = self.field.name();
-        self.assert_no_options();
+        let name = self.spec.field.name();
+        self.spec.assert_no_options();
         assert!(
-            self.option_groups.is_empty(),
+            self.spec.option_groups.is_empty(),
             "the options of the `{name}` select are already set"
         );
         assert!(
-            self.disabled.is_none(),
+            self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `options_from` can't load"
         );
         let names = parents.names();
@@ -284,7 +287,7 @@ impl<M, V: FormValue> Select<M, V> {
                     .collect()
             })
         };
-        self.field.set_options_from(OptionsFrom {
+        self.spec.field.set_options_from(OptionsFrom {
             parents: names,
             load: Arc::new(load),
         });
@@ -313,14 +316,14 @@ impl<M, V: FormValue> Select<M, V> {
         O: Serialize,
         L: Into<String>,
     {
-        let name = self.field.name();
-        self.assert_no_options();
+        let name = self.spec.field.name();
+        self.spec.assert_no_options();
         assert!(
-            self.option_groups.is_empty(),
+            self.spec.option_groups.is_empty(),
             "the options of the `{name}` select are already set"
         );
         assert!(
-            self.disabled.is_none(),
+            self.spec.disabled.is_none(),
             "the `{name}` select disables options, which `search_results_with` finds as the user types"
         );
         let search = move |text: String| -> BoxFuture<'static, Vec<SelectOption>> {
@@ -341,12 +344,12 @@ impl<M, V: FormValue> Select<M, V> {
                     .collect()
             })
         };
-        *self.field.search_options_mut() = Some(SearchOptions {
+        *self.spec.field.search_options_mut() = Some(SearchOptions {
             search: Arc::new(search),
             labels: None,
         });
-        self.searchable = true;
-        self.presentation.search_results = true;
+        self.spec.searchable = true;
+        self.spec.presentation.search_results = true;
         self.retype()
     }
 
@@ -363,7 +366,7 @@ impl<M, V: FormValue> Select<M, V> {
         descriptions: impl IntoIterator<Item = (O, D)>,
     ) -> Self {
         for (value, text) in descriptions {
-            self.option_mut(value, "a description").description = Some(text.into());
+            self.spec.option_mut(value, "a description").description = Some(text.into());
         }
         self
     }
@@ -377,20 +380,9 @@ impl<M, V: FormValue> Select<M, V> {
     #[track_caller]
     pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
         for (value, icon) in icons {
-            self.option_mut(value, "an icon").icon = Some(icon);
+            self.spec.option_mut(value, "an icon").icon = Some(icon);
         }
         self
-    }
-
-    #[track_caller]
-    fn option_mut<O: Serialize>(&mut self, value: O, what: &str) -> &mut SelectOption {
-        let name = self.field.name();
-        let value = serde_json::to_value(value).ok().and_then(as_text);
-        self.options
-            .iter_mut()
-            .chain(self.option_groups.iter_mut().flat_map(|group| &mut group.options))
-            .find(|option| Some(&option.value) == value.as_ref())
-            .unwrap_or_else(|| panic!("{what} of the `{name}` select isn't for one of its options"))
     }
 
     /// Lets the user order the options that they chose, which the field writes in that order, as
@@ -399,31 +391,13 @@ impl<M, V: FormValue> Select<M, V> {
     where
         V: List,
     {
-        self.presentation.reorderable = true;
+        self.spec.presentation.reorderable = true;
         self
     }
 
     #[track_caller]
-    fn assert_static_options(&self) {
-        assert!(
-            self.field.options_from().is_none(),
-            "the `{}` select loads its options with `options_from`, so it can't disable some",
-            self.field.name()
-        );
-    }
-
-    #[track_caller]
-    fn assert_no_options(&self) {
-        assert!(
-            self.options.is_empty() && self.field.options_from().is_none() && !self.boolean,
-            "the options of the `{}` select are already set",
-            self.field.name()
-        );
-    }
-
-    #[track_caller]
     fn choices<O: Serialize, L: Into<String>>(&self, options: impl IntoIterator<Item = (O, L)>) -> Vec<SelectOption> {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         let mut choices: Vec<SelectOption> = Vec::new();
         for (value, label) in options {
             let value = serde_json::to_value(value)
@@ -432,7 +406,7 @@ impl<M, V: FormValue> Select<M, V> {
                 .unwrap_or_else(|| panic!("an option of the `{name}` select must serialize to a string or a number"));
             // The browser sends the option's value as text, so that is what the column must decode.
             let input = Value::String(value.clone());
-            let input = if self.multiple {
+            let input = if self.spec.multiple {
                 Value::Array(vec![input])
             } else {
                 input
@@ -442,7 +416,8 @@ impl<M, V: FormValue> Select<M, V> {
                 "the option `{value}` of the `{name}` select isn't a value of its column"
             );
             assert!(
-                self.values()
+                self.spec
+                    .values()
                     .iter()
                     .chain(choices.iter().map(|option| &option.value))
                     .all(|known| *known != value),
@@ -491,7 +466,7 @@ impl<M, V: FormValue> Select<M, V, SearchResults> {
                 Ok(options)
             })
         };
-        if let Some(options) = self.field.search_options_mut() {
+        if let Some(options) = self.spec.field.search_options_mut() {
             options.labels = Some(Arc::new(labels));
         }
         self
@@ -510,20 +485,21 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
         }
         Self {
-            field,
-            options: Vec::new(),
-            option_groups: Vec::new(),
-            disabled: None,
-            boolean: false,
-            searchable: false,
-            multiple: V::LIST,
-            min_items: None,
-            max_items: None,
-            preload: false,
-            presentation: schema::Select::default(),
-            words: Words::default(),
+            spec: SelectSpec {
+                field,
+                options: Vec::new(),
+                option_groups: Vec::new(),
+                disabled: None,
+                boolean: false,
+                searchable: false,
+                multiple: V::LIST,
+                min_items: None,
+                max_items: None,
+                preload: false,
+                presentation: schema::Select::default(),
+                words: Words::default(),
+            },
             model: PhantomData,
-            related: PhantomData,
         }
     }
 
@@ -536,10 +512,10 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<O: Serialize>(mut self, value: O) -> Self {
-        let name = self.field.name();
-        let value = option_value::<V>(value, self.multiple, self.boolean)
+        let name = self.spec.field.name();
+        let value = option_value::<V>(value, self.spec.multiple, self.spec.boolean)
             .unwrap_or_else(|| panic!("the default of the `{name}` select isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -554,8 +530,9 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         U: Send + Sync + 'static,
         O: Serialize,
     {
-        let (multiple, boolean) = (self.multiple, self.boolean);
-        self.field
+        let (multiple, boolean) = (self.spec.multiple, self.spec.boolean);
+        self.spec
+            .field
             .set_default_with(default, move |value| option_value::<V>(value, multiple, boolean));
         self
     }
@@ -574,8 +551,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.min_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.min_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
             "minItems",
@@ -590,8 +567,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.max_items = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.max_items = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
             "maxItems",
@@ -607,7 +584,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.field.set_max_items_for_processing(Some(items));
+        self.spec.field.set_max_items_for_processing(Some(items));
         self
     }
 
@@ -616,7 +593,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     where
         V: List,
     {
-        self.field.set_max_items_for_processing(None);
+        self.spec.field.set_max_items_for_processing(None);
         self
     }
 }
@@ -624,26 +601,14 @@ impl<M, V: FormValue, R> Select<M, V, R> {
 impl<M, V, R> Select<M, V, R> {
     fn retype<S>(self) -> Select<M, V, S> {
         Select {
-            field: self.field,
-            options: self.options,
-            option_groups: self.option_groups,
-            disabled: self.disabled,
-            boolean: self.boolean,
-            searchable: self.searchable,
-            multiple: self.multiple,
-            min_items: self.min_items,
-            max_items: self.max_items,
-            preload: self.preload,
-            presentation: self.presentation,
-            words: self.words,
+            spec: self.spec,
             model: PhantomData,
-            related: PhantomData,
         }
     }
 
     /// Lets the user filter the options by typing.
     pub fn searchable(mut self) -> Self {
-        self.searchable = true;
+        self.spec.searchable = true;
         self
     }
 
@@ -651,83 +616,114 @@ impl<M, V, R> Select<M, V, R> {
     /// rather than the renderer's own pause, as in `search_debounce(Duration::from_millis(500))`.
     pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
         let debounce = crate::time::exact(debounce);
-        self.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
+        self.spec.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
         self
     }
 
     /// Shows `message` while the first options load, in place of the panel's.
     pub fn loading_message(mut self, message: impl Into<Label>) -> Self {
-        self.words.loading_message = Some(message.into());
+        self.spec.words.loading_message = Some(message.into());
         self
     }
 
     /// Shows `message` while a search runs, in place of the panel's.
     pub fn searching_message(mut self, message: impl Into<Label>) -> Self {
-        self.words.searching_message = Some(message.into());
+        self.spec.words.searching_message = Some(message.into());
         self
     }
 
     /// Shows `message` when a search finds no option, in place of the panel's.
     pub fn no_search_results_message(mut self, message: impl Into<Label>) -> Self {
-        self.words.no_search_results_message = Some(message.into());
+        self.spec.words.no_search_results_message = Some(message.into());
         self
     }
 
     /// Shows `message` when there is no option at all, in place of the panel's.
     pub fn no_options_message(mut self, message: impl Into<Label>) -> Self {
-        self.words.no_options_message = Some(message.into());
+        self.spec.words.no_options_message = Some(message.into());
         self
     }
 
     /// Shows `message` while the search is empty, inviting the user to type, in place of the
     /// panel's.
     pub fn search_prompt(mut self, message: impl Into<Label>) -> Self {
-        self.words.search_prompt = Some(message.into());
+        self.spec.words.search_prompt = Some(message.into());
         self
     }
 
     /// Keeps the user from going back to no choice once they made one, even when the column takes
     /// `null`: the list offers no empty option and the select no clear button.
     pub fn without_selectable_placeholder(mut self) -> Self {
-        self.presentation.without_selectable_placeholder = true;
+        self.spec.presentation.without_selectable_placeholder = true;
         self
     }
 
     /// Opens the list on `position`'s side of the select, rather than below, or above where there is
     /// no room below.
     pub fn position(mut self, position: SelectPosition) -> Self {
-        self.presentation.position = Some(position);
+        self.spec.presentation.position = Some(position);
         self
     }
 
     /// Cuts an option's label that is wider than the list short, rather than wrapping it.
     pub fn without_option_label_wrapping(mut self) -> Self {
-        self.presentation.without_option_label_wrapping = true;
+        self.spec.presentation.without_option_label_wrapping = true;
         self
     }
 
     /// Shows text before the select, such as a unit's sign. It isn't part of the value.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.words.prefix = Some(prefix.into());
+        self.spec.words.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the select. It isn't part of the value.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.words.suffix = Some(suffix.into());
+        self.spec.words.suffix = Some(suffix.into());
         self
     }
 
     /// Shows an icon before the select, after the [`prefix`](Self::prefix).
     pub fn prefix_icon(mut self, icon: Icon) -> Self {
-        self.presentation.prefix_icon = Some(icon);
+        self.spec.presentation.prefix_icon = Some(icon);
         self
     }
 
     /// Shows an icon after the select, before the [`suffix`](Self::suffix).
     pub fn suffix_icon(mut self, icon: Icon) -> Self {
-        self.presentation.suffix_icon = Some(icon);
+        self.spec.presentation.suffix_icon = Some(icon);
         self
+    }
+}
+
+impl SelectSpec {
+    #[track_caller]
+    fn option_mut<O: Serialize>(&mut self, value: O, what: &str) -> &mut SelectOption {
+        let name = self.field.name();
+        let value = serde_json::to_value(value).ok().and_then(as_text);
+        self.options
+            .iter_mut()
+            .chain(self.option_groups.iter_mut().flat_map(|group| &mut group.options))
+            .find(|option| Some(&option.value) == value.as_ref())
+            .unwrap_or_else(|| panic!("{what} of the `{name}` select isn't for one of its options"))
+    }
+
+    #[track_caller]
+    fn assert_static_options(&self) {
+        assert!(
+            self.field.options_from().is_none(),
+            "the `{}` select loads its options with `options_from`, so it can't disable some",
+            self.field.name()
+        );
+    }
+
+    #[track_caller]
+    fn assert_no_options(&self) {
+        assert!(
+            self.options.is_empty() && self.field.options_from().is_none() && !self.boolean,
+            "the options of the `{}` select are already set",
+            self.field.name()
+        );
     }
 
     fn values(&self) -> Vec<String> {
@@ -794,7 +790,7 @@ impl<M, V, R> Select<M, V, R> {
     }
 }
 
-field!(Select<V, R>);
+field!(Select<V, R>, SelectSpec);
 
 /// A column type that a select's options can depend on (see [`Select::options_with`]), and the
 /// type of the value that the options are loaded for: a nullable column's is the type inside the
@@ -1027,7 +1023,7 @@ fn decode_text<T: DeserializeOwned>(text: &str) -> Option<T> {
         .or_else(|| serde_json::from_str(text).ok())
 }
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     pub(crate) async fn check_search_results(
         &self,
         operation: Operation,
@@ -1261,7 +1257,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{CheckboxList, Form, FormComponent, FormComponentSpec, Operation, Radio};
     use crate::model_column::fixtures::Post;
     use crate::options::fixtures::Status as Stage;
 
@@ -1317,7 +1313,7 @@ mod tests {
     }
 
     fn schema<V: 'static>(select: Select<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&select)).unwrap()
+        serde_json::to_value(select.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -1350,14 +1346,22 @@ mod tests {
     #[test]
     fn a_list_column_is_multiple() {
         let select = tags();
-        assert_eq!(select.field.default_value(), Some(&json!([])));
+        assert_eq!(select.spec.field.default_value(), Some(&json!([])));
         let schema = schema(select);
         assert_eq!(schema["multiple"], true);
         assert_eq!(schema["searchable"], true);
         assert_eq!(schema["default"], json!([]));
-        assert!(!Select::<Post, _>::new(PRIORITY).multiple);
-        assert!(Select::<Post, _>::new(Column::<Option<Json<Vec<i64>>>>("ids", PhantomData)).multiple);
-        assert!(Select::<Post, _>::new(Column::<Vec<i64>>("ids", PhantomData)).multiple);
+        assert!(!Select::<Post, _>::new(PRIORITY).spec.multiple);
+        assert!(
+            Select::<Post, _>::new(Column::<Option<Json<Vec<i64>>>>("ids", PhantomData))
+                .spec
+                .multiple
+        );
+        assert!(
+            Select::<Post, _>::new(Column::<Vec<i64>>("ids", PhantomData))
+                .spec
+                .multiple
+        );
     }
 
     #[test]
@@ -1412,7 +1416,7 @@ mod tests {
         let mut input = Map::new();
         input.insert(form.fields().next().unwrap().name().into(), value);
         let no_unique = |_| -> Rule { unreachable!("no field is unique") };
-        match ready(form.rules(Operation::Edit, no_unique).validate(&input)) {
+        match ready(form.spec.rules(Operation::Edit, no_unique).validate(&input)) {
             Ok(_) => Vec::new(),
             Err(ValidationError::Invalid(invalid)) => invalid.errors().values().flatten().cloned().collect(),
             Err(error) => panic!("validation failed to run: {error:?}"),
@@ -1502,7 +1506,7 @@ mod tests {
     #[test]
     fn options_that_a_sibling_item_chose_are_disabled_and_distinct() {
         let select = status().distinct_sibling_options();
-        assert!(select.field.is_distinct());
+        assert!(select.spec.field.is_distinct());
         assert_eq!(schema(select)["distinctSiblingOptions"], json!(true));
         assert!(schema(status()).get("distinctSiblingOptions").is_none());
     }
@@ -1559,12 +1563,12 @@ mod tests {
 
         let stages = Column::<Json<Vec<Stage>>>("stages", PhantomData);
         assert_eq!(schema(Select::new(stages).enum_options())["options"], options);
-        let list = crate::form::CheckboxList::new(stages).enum_options();
-        let list = serde_json::to_value(FormComponent::<Post>::to_schema(&list)).unwrap();
+        let list: CheckboxList<Post, _> = CheckboxList::new(stages).enum_options();
+        let list = serde_json::to_value(Box::new(list).into_spec().to_schema()).unwrap();
         assert_eq!(list["options"], options);
         let maybe = Column::<Option<Stage>>("stage", PhantomData);
-        let radio = crate::form::Radio::new(maybe).enum_options();
-        let radio = serde_json::to_value(FormComponent::<Post>::to_schema(&radio)).unwrap();
+        let radio: Radio<Post, _> = Radio::new(maybe).enum_options();
+        let radio = serde_json::to_value(Box::new(radio).into_spec().to_schema()).unwrap();
         assert_eq!(radio["options"], options);
     }
 
@@ -1583,7 +1587,7 @@ mod tests {
     }
 
     fn options(form: &Form<Post>, field: &str, parent: Value) -> Option<Vec<(String, String)>> {
-        let options = ready(form.dependent_options(field, parent)).unwrap()?;
+        let options = ready(form.spec.dependent_options(field, parent)).unwrap()?;
         Some(options.into_iter().map(|option| (option.value, option.label)).collect())
     }
 
@@ -1630,7 +1634,7 @@ mod tests {
         } else {
             Operation::Create
         };
-        match ready(form.check_dependent_options(operation, &input, record.as_ref())) {
+        match ready(form.spec.check_dependent_options(operation, &input, record.as_ref())) {
             Ok(()) => Vec::new(),
             Err(error) => error
                 .downcast_ref::<InvalidInput>()
@@ -1697,7 +1701,7 @@ mod tests {
             }),));
         let check = |input: Value| {
             let Value::Object(input) = input else { unreachable!() };
-            ready(form.check_dependent_options(Operation::Create, &input, None)).is_ok()
+            ready(form.spec.check_dependent_options(Operation::Create, &input, None)).is_ok()
         };
         assert!(check(json!({ "title": "ab", "cities": ["a", "b"] })));
         assert!(check(json!({ "title": "cd", "cities": [] })));
@@ -1752,7 +1756,7 @@ mod tests {
             } else {
                 Operation::Create
             };
-            ready(form.check_dependent_options(operation, &input, record.as_ref())).is_ok()
+            ready(form.spec.check_dependent_options(operation, &input, record.as_ref())).is_ok()
         };
         assert!(check(json!({ "city_id": 10, "floor": 2, "room": "10-2" }), None));
         assert!(
@@ -1893,7 +1897,11 @@ mod tests {
         } else {
             Operation::Create
         };
-        match ready(search_form().check_search_results(operation, &input, record.as_ref())) {
+        match ready(
+            search_form()
+                .spec
+                .check_search_results(operation, &input, record.as_ref()),
+        ) {
             Ok(()) => Vec::new(),
             Err(error) => error
                 .downcast_ref::<InvalidInput>()
@@ -1911,7 +1919,7 @@ mod tests {
         let select = Select::new(SHIPPING)
             .search_results_with(countries)
             .option_label_with(country_label);
-        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&select)).unwrap();
+        let schema = serde_json::to_value(select.spec.to_schema()).unwrap();
         assert_eq!(schema["searchResults"], true);
         assert_eq!(schema["searchable"], true);
         assert!(schema.get("options").is_none());
@@ -1971,7 +1979,7 @@ mod tests {
     fn a_search_results_select_without_labels_fails_the_boot() {
         let form = Form::<Post>::new().components((Select::new(SHIPPING).search_results_with(countries),));
         assert_eq!(
-            form.check(&[]),
+            form.spec.check(&[]),
             Err(crate::form::SchemaError::UnlabelledSearchResults(["shipping_country"]))
         );
     }

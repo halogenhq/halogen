@@ -5,11 +5,12 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::form::{FieldAccess, Form, Operation, download_urls, file_urls, item_form_fields};
+use crate::form::{FieldAccess, FormSpec, Operation, download_urls, file_urls, item_form_fields};
+use crate::resource::ErasedRecord;
 use crate::schema::props::FileUrls;
 
 // A page's data has no table, and only a resource's form serves option forms.
-pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
+pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
     let fields = form
         .fields()
         .map(|field| (field.name().to_owned(), field))
@@ -33,8 +34,8 @@ pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<Stri
 }
 
 // A form without a table of its own refuses a `unique` field without `unique_in` before it validates.
-pub(crate) fn unique_in<'a, M: 'static>(
-    form: &'a Form<M>,
+pub(crate) fn unique_in<'a>(
+    form: &'a FormSpec,
     record: Option<&'a (dyn Any + Send + Sync)>,
 ) -> impl FnMut(&'static str) -> laravel::validation::Rule + 'a {
     move |name| {
@@ -53,14 +54,14 @@ pub(crate) struct MountedRecord {
     pub(crate) entry_urls: BTreeMap<String, String>,
 }
 
-pub(crate) async fn mounted_record<D: Input>(
-    form: &Form<D>,
+pub(crate) async fn mounted_record<D: Input + Sync>(
+    form: &FormSpec,
     operation: Operation,
     data: D,
     access: &FieldAccess,
 ) -> laravel::Result<MountedRecord> {
     let attributes = object(serde_json::to_value(&data)?)?;
-    let entries = form.entry_states(operation, &data, &attributes)?;
+    let entries = form.entry_states(operation, &ErasedRecord::new("", &data), &attributes)?;
     let fields: Vec<&str> = form
         .fields()
         .filter(|field| !field.is_password())
@@ -99,7 +100,7 @@ mod tests {
 
     #[test]
     fn a_pages_unique_field_names_its_table_and_its_selects_open_no_option_form() {
-        use crate::form::{Select, TextInput, Textarea};
+        use crate::form::{Form, Select, TextInput, Textarea};
         use crate::model_column::fixtures::{Post, User};
 
         let form = Form::<Post>::new().components((
@@ -108,7 +109,7 @@ mod tests {
             Select::relationship(Post::ID, User::NAME).create_option_form(),
         ));
         assert_eq!(
-            field_problems("The `settings` page", &form),
+            field_problems("The `settings` page", &form.spec),
             [
                 "The `settings` page can't show `title`: a `unique` rule needs a table: name the column it checks \
                  with `unique_in`",

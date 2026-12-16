@@ -32,6 +32,11 @@ use crate::schema::{self, Icon};
 /// DatePicker::new(Post::starts_on).default(civil::date(2026, 1, 1))
 /// ```
 pub struct DateTimePicker<M, V> {
+    pub(super) spec: DateTimePickerSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+pub(super) struct DateTimePickerSpec {
     pub(super) field: Field,
     without_time: bool,
     without_timezone: bool,
@@ -47,20 +52,19 @@ pub struct DateTimePicker<M, V> {
     steps: Arc<Steps>,
     without_closing_on_date_selection: bool,
     default_focused_date: Option<civil::Date>,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("DateTimePicker")
-            .field("without_time", &self.without_time)
-            .field("without_timezone", &self.without_timezone)
-            .field("seconds", &self.seconds)
-            .field("native", &self.native)
+            .field("without_time", &self.spec.without_time)
+            .field("without_timezone", &self.spec.without_timezone)
+            .field("seconds", &self.spec.seconds)
+            .field("native", &self.spec.native)
             .field(
                 "without_closing_on_date_selection",
-                &self.without_closing_on_date_selection,
+                &self.spec.without_closing_on_date_selection,
             )
             .finish_non_exhaustive()
     }
@@ -92,6 +96,15 @@ impl DatePicker {
     }
 }
 
+impl<M, V> DateTimePicker<M, V> {
+    pub(super) fn from_spec(spec: DateTimePickerSpec) -> Self {
+        Self {
+            spec,
+            model: PhantomData,
+        }
+    }
+}
+
 impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     /// A date and time picker that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
@@ -106,21 +119,23 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             field.rules_mut().add(RuleKind::Date, Rule::datetime());
         }
         Self {
-            field,
-            without_time: V::WITHOUT_TIME,
-            without_timezone: V::WITHOUT_TIMEZONE,
-            seconds: None,
-            zone: Arc::default(),
-            min_date: None,
-            max_date: None,
-            prefix_icon: None,
-            suffix_icon: None,
-            native: false,
-            first_day_of_week: None,
-            disabled_dates: Vec::new(),
-            steps: Arc::default(),
-            without_closing_on_date_selection: false,
-            default_focused_date: None,
+            spec: DateTimePickerSpec {
+                field,
+                without_time: V::WITHOUT_TIME,
+                without_timezone: V::WITHOUT_TIMEZONE,
+                seconds: None,
+                zone: Arc::default(),
+                min_date: None,
+                max_date: None,
+                prefix_icon: None,
+                suffix_icon: None,
+                native: false,
+                first_day_of_week: None,
+                disabled_dates: Vec::new(),
+                steps: Arc::default(),
+                without_closing_on_date_selection: false,
+                default_focused_date: None,
+            },
             model: PhantomData,
         }
     }
@@ -135,12 +150,12 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     /// When the value isn't one the column takes, so that the panel fails to boot.
     #[track_caller]
     pub fn default<D: Serialize>(mut self, value: D) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         let value = serde_json::to_value(value)
             .ok()
-            .filter(|value| V::decode(self.field.dehydrate_state(value.clone())).is_some())
+            .filter(|value| V::decode(self.spec.field.dehydrate_state(value.clone())).is_some())
             .unwrap_or_else(|| panic!("the default of the `{name}` picker isn't a value of its column"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
 
@@ -154,7 +169,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
         U: Send + Sync + 'static,
         D: Serialize,
     {
-        self.field.set_default_with(default, |value| {
+        self.spec.field.set_default_with(default, |value| {
             serde_json::to_value(value)
                 .ok()
                 .filter(|value| V::decode(value.clone()).is_some())
@@ -168,26 +183,26 @@ impl<M, V> DateTimePicker<M, V> {
     /// so that the date reads the same in every time zone, and on a `civil::DateTime` column, the
     /// date's midnight. A `Date` column picks a date only anyway.
     pub fn without_time(mut self) -> Self {
-        if !self.without_time {
-            self.without_time = true;
-            self.zone.date_only.store(true, Ordering::Relaxed);
-            self.field.set_json_schema(<civil::Date as FormValue>::json_schema);
-            let zone = if self.without_timezone { "" } else { "Z" };
-            self.field.add_dehydrate(move |value| midnight(value, zone));
+        if !self.spec.without_time {
+            self.spec.without_time = true;
+            self.spec.zone.date_only.store(true, Ordering::Relaxed);
+            self.spec.field.set_json_schema(<civil::Date as FormValue>::json_schema);
+            let zone = if self.spec.without_timezone { "" } else { "Z" };
+            self.spec.field.add_dehydrate(move |value| midnight(value, zone));
         }
         self
     }
 
     /// Picks hours and minutes only. The instant written then has no seconds.
     pub fn without_seconds(mut self) -> Self {
-        self.seconds = Some(false);
+        self.spec.seconds = Some(false);
         self
     }
 
     /// Picks the seconds too, even when the panel's [`FormDefaults`] leave them out, which they don't
     /// unless told to.
     pub fn seconds(mut self) -> Self {
-        self.seconds = Some(true);
+        self.spec.seconds = Some(true);
         self
     }
 
@@ -203,15 +218,15 @@ impl<M, V> DateTimePicker<M, V> {
     /// panel fails to boot.
     #[track_caller]
     pub fn timezone(self, zone: &str) -> Self {
-        let name = self.field.name();
+        let name = self.spec.field.name();
         assert!(
-            !self.without_timezone,
+            !self.spec.without_timezone,
             "the `{name}` picker shows a date or a wall time, which no time zone shifts, so it takes no `timezone`"
         );
         if let Err(error) = TimeZone::get(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
-        if self.zone.picker.set(zone.to_owned()).is_err() {
+        if self.spec.zone.picker.set(zone.to_owned()).is_err() {
             panic!("the `{name}` picker has a time zone already");
         }
         self
@@ -219,13 +234,13 @@ impl<M, V> DateTimePicker<M, V> {
 
     /// Shows an icon before the input.
     pub fn prefix_icon(mut self, icon: Icon) -> Self {
-        self.prefix_icon = Some(icon);
+        self.spec.prefix_icon = Some(icon);
         self
     }
 
     /// Shows an icon after the input.
     pub fn suffix_icon(mut self, icon: Icon) -> Self {
-        self.suffix_icon = Some(icon);
+        self.spec.suffix_icon = Some(icon);
         self
     }
 
@@ -234,18 +249,18 @@ impl<M, V> DateTimePicker<M, V> {
     /// time's date is its own, and after [`without_time`](Self::without_time), the instant's date
     /// is its date in UTC, which is the date picked. Each call adds a bound, so the latest of them holds.
     pub fn min_date(mut self, date: civil::Date) -> Self {
-        self.min_date = self.min_date.max(Some(date));
-        let bound = Bound::new(Limit::Min(date), &self.zone);
-        self.field.rules_mut().add(RuleKind::MinDate, Rule::custom(bound));
+        self.spec.min_date = self.spec.min_date.max(Some(date));
+        let bound = Bound::new(Limit::Min(date), &self.spec.zone);
+        self.spec.field.rules_mut().add(RuleKind::MinDate, Rule::custom(bound));
         self
     }
 
     /// Rejects dates after `date`, as [`min_date`](Self::min_date) rejects dates before it. Each call
     /// adds a bound, so the earliest of them holds.
     pub fn max_date(mut self, date: civil::Date) -> Self {
-        self.max_date = Some(self.max_date.map_or(date, |max| max.min(date)));
-        let bound = Bound::new(Limit::Max(date), &self.zone);
-        self.field.rules_mut().add(RuleKind::MaxDate, Rule::custom(bound));
+        self.spec.max_date = Some(self.spec.max_date.map_or(date, |max| max.min(date)));
+        let bound = Bound::new(Limit::Max(date), &self.spec.zone);
+        self.spec.field.rules_mut().add(RuleKind::MaxDate, Rule::custom(bound));
         self
     }
 
@@ -258,9 +273,9 @@ impl<M, V> DateTimePicker<M, V> {
         let rule = Relative {
             order: Order::Greater,
             date,
-            zone: Arc::clone(&self.zone),
+            zone: Arc::clone(&self.spec.zone),
         };
-        self.field.rules_mut().add(RuleKind::AfterDate, Rule::custom(rule));
+        self.spec.field.rules_mut().add(RuleKind::AfterDate, Rule::custom(rule));
         self
     }
 
@@ -269,9 +284,12 @@ impl<M, V> DateTimePicker<M, V> {
         let rule = Relative {
             order: Order::Less,
             date,
-            zone: Arc::clone(&self.zone),
+            zone: Arc::clone(&self.spec.zone),
         };
-        self.field.rules_mut().add(RuleKind::BeforeDate, Rule::custom(rule));
+        self.spec
+            .field
+            .rules_mut()
+            .add(RuleKind::BeforeDate, Rule::custom(rule));
         self
     }
 
@@ -279,14 +297,14 @@ impl<M, V> DateTimePicker<M, V> {
     /// which the browser draws and words in its own way. It takes the bounds, but neither the
     /// calendar's options nor the steps' list, which the server still checks.
     pub fn native(mut self) -> Self {
-        self.native = true;
+        self.spec.native = true;
         self
     }
 
     /// Starts the calendar's weeks on `day`, such as `Weekday::Monday`, rather than on the day the
     /// user's locale starts them.
     pub fn first_day_of_week(mut self, day: Weekday) -> Self {
-        self.first_day_of_week = Some(day);
+        self.spec.first_day_of_week = Some(day);
         self
     }
 
@@ -297,10 +315,13 @@ impl<M, V> DateTimePicker<M, V> {
         let dates: Vec<_> = dates.into_iter().collect();
         let rule = Unavailable {
             dates: dates.clone(),
-            zone: Arc::clone(&self.zone),
+            zone: Arc::clone(&self.spec.zone),
         };
-        self.field.rules_mut().add(RuleKind::DisabledDates, Rule::custom(rule));
-        self.disabled_dates.extend(dates);
+        self.spec
+            .field
+            .rules_mut()
+            .add(RuleKind::DisabledDates, Rule::custom(rule));
+        self.spec.disabled_dates.extend(dates);
         self
     }
 
@@ -314,8 +335,8 @@ impl<M, V> DateTimePicker<M, V> {
     /// When `step` isn't from 1 to 23, so that the panel fails to boot.
     #[track_caller]
     pub fn hours_step(mut self, step: u8) -> Self {
-        self.steps.set(Unit::Hours, &self.field, step);
-        self.add_steps_rule();
+        self.spec.steps.set(Unit::Hours, &self.spec.field, step);
+        self.spec.add_steps_rule();
         self
     }
 
@@ -327,8 +348,8 @@ impl<M, V> DateTimePicker<M, V> {
     /// When `step` isn't from 1 to 59, so that the panel fails to boot.
     #[track_caller]
     pub fn minutes_step(mut self, step: u8) -> Self {
-        self.steps.set(Unit::Minutes, &self.field, step);
-        self.add_steps_rule();
+        self.spec.steps.set(Unit::Minutes, &self.spec.field, step);
+        self.spec.add_steps_rule();
         self
     }
 
@@ -340,26 +361,28 @@ impl<M, V> DateTimePicker<M, V> {
     /// When `step` isn't from 1 to 59, so that the panel fails to boot.
     #[track_caller]
     pub fn seconds_step(mut self, step: u8) -> Self {
-        self.steps.set(Unit::Seconds, &self.field, step);
-        self.seconds = Some(true);
-        self.add_steps_rule();
+        self.spec.steps.set(Unit::Seconds, &self.spec.field, step);
+        self.spec.seconds = Some(true);
+        self.spec.add_steps_rule();
         self
     }
 
     /// Keeps the calendar open once a date is picked, where picking a date closes it by default: the
     /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
     pub fn without_closing_on_date_selection(mut self) -> Self {
-        self.without_closing_on_date_selection = true;
+        self.spec.without_closing_on_date_selection = true;
         self
     }
 
     /// Opens the calendar on `date` while the input is empty, rather than on today, such as the day
     /// of an event that most entries belong to.
     pub fn default_focused_date(mut self, date: civil::Date) -> Self {
-        self.default_focused_date = Some(date);
+        self.spec.default_focused_date = Some(date);
         self
     }
+}
 
+impl DateTimePickerSpec {
     // Shares the steps with the picker, whose later modifiers set them too.
     fn add_steps_rule(&mut self) {
         if Arc::strong_count(&self.steps) == 1 {
@@ -400,7 +423,7 @@ impl<M, V> DateTimePicker<M, V> {
     }
 }
 
-field!(DateTimePicker<V>);
+field!(DateTimePicker<V>, DateTimePickerSpec);
 date_rules!(DateTimePicker<V> where V: DateTime);
 
 // Any other value than a date is left for the column to reject.
@@ -706,11 +729,11 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(picker: DateTimePicker<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&picker)).unwrap()
+        serde_json::to_value(picker.spec.to_schema()).unwrap()
     }
 
     fn input(value: Value) -> serde_json::Map<String, Value> {
@@ -720,7 +743,9 @@ mod tests {
 
     fn errors(form: &Form<Post>, value: Value) -> Vec<String> {
         let input = input(value);
-        let rules = form.rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
+        let rules = form
+            .spec
+            .rules(Operation::Edit, |_| -> Rule { unreachable!("no field is unique") });
         let mut validation = pin!(rules.validate(&input));
         let Poll::Ready(result) = validation.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("validation waited");
@@ -735,7 +760,7 @@ mod tests {
     #[test]
     fn a_date_column_picks_a_date_only() {
         let expires = DateTimePicker::new(Post::EXPIRES_ON);
-        assert!(expires.without_time && expires.field.is_nullable());
+        assert!(expires.spec.without_time && expires.spec.field.is_nullable());
         let expires = schema(expires);
         assert_eq!(expires["withoutTime"], json!(true));
         assert_eq!(expires["label"], json!("Expires on"));
@@ -766,13 +791,15 @@ mod tests {
     fn a_timestamp_without_time_writes_midnight_utc() {
         let form = Form::<Post>::new().components((DatePicker::new(Post::PUBLISHED_AT),));
         assert_eq!(
-            form.dehydrate(Operation::Edit, input(json!({ "published_at": "2026-12-02" })), None)
+            form.spec
+                .dehydrate(Operation::Edit, input(json!({ "published_at": "2026-12-02" })), None)
                 .unwrap()["published_at"],
             json!("2026-12-02T00:00:00Z")
         );
         for kept in [json!(null), json!("2026-12-02T10:00:00Z"), json!("soon")] {
             assert_eq!(
-                form.dehydrate(Operation::Edit, input(json!({ "published_at": kept.clone() })), None)
+                form.spec
+                    .dehydrate(Operation::Edit, input(json!({ "published_at": kept.clone() })), None)
                     .unwrap()["published_at"],
                 kept
             );
@@ -781,6 +808,7 @@ mod tests {
         let dates = Form::<Post>::new().components((DatePicker::new(Post::EXPIRES_ON),));
         assert_eq!(
             dates
+                .spec
                 .dehydrate(Operation::Edit, input(json!({ "expires_on": "2026-12-02" })), None)
                 .unwrap()["expires_on"],
             json!("2026-12-02")
@@ -790,7 +818,7 @@ mod tests {
     #[test]
     fn a_date_and_time_column_picks_a_wall_time() {
         let remind = DateTimePicker::new(Post::REMIND_AT);
-        assert!(remind.field.is_nullable());
+        assert!(remind.spec.field.is_nullable());
         let remind = schema(remind);
         assert_eq!(remind["withoutTimezone"], json!(true));
         assert_eq!(remind.get("withoutTime"), None);
@@ -809,7 +837,8 @@ mod tests {
 
         let days = Form::<Post>::new().components((DatePicker::new(Post::REMIND_AT),));
         assert_eq!(
-            days.dehydrate(Operation::Edit, input(json!({ "remind_at": "2026-12-02" })), None)
+            days.spec
+                .dehydrate(Operation::Edit, input(json!({ "remind_at": "2026-12-02" })), None)
                 .unwrap()["remind_at"],
             json!("2026-12-02T00:00:00")
         );
@@ -1003,6 +1032,7 @@ mod tests {
         ] {
             let form = Form::<Post>::new().components((picker,));
             let picked = form
+                .spec
                 .dehydrate(Operation::Edit, input(json!({ "published_at": "2026-01-01" })), None)
                 .unwrap();
             assert_eq!(errors(&form, Value::Object(picked)), Vec::<String>::new());

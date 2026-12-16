@@ -3,9 +3,9 @@ use serde_json::{Map, Value};
 
 use super::RuleKind;
 use crate::form::expr::FieldStates;
-use crate::form::{Field, FieldAccess, Form, Operation};
+use crate::form::{Field, FieldAccess, FormSpec, Operation};
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     #[cfg(test)]
     pub(crate) fn rules<R: Into<Rule>>(&self, operation: Operation, unique: impl FnMut(&'static str) -> R) -> Rules {
         self.extend_rules(Rules::new(), operation, &FieldStates::default(), unique)

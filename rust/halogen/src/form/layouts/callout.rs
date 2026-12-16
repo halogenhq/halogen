@@ -19,6 +19,11 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibilit
 ///     .footer_actions(FormActions::new().add::<SchedulePost>())
 /// ```
 pub struct Callout<M> {
+    spec: CalloutSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct CalloutSpec {
     heading: Label,
     description: Option<Label>,
     status: Option<Status>,
@@ -30,15 +35,14 @@ pub struct Callout<M> {
     visibility: Visibility,
     footer_actions: Vec<FormActionEntry>,
     control_actions: Vec<FormActionEntry>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for Callout<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Callout")
-            .field("heading", &self.heading)
-            .field("description", &self.description)
+            .field("heading", &self.spec.heading)
+            .field("description", &self.spec.description)
             .finish_non_exhaustive()
     }
 }
@@ -47,46 +51,68 @@ impl<M> Callout<M> {
     /// A callout headed `heading`, words or a catalog's key.
     pub fn new(heading: impl Into<Label>) -> Self {
         Self {
-            heading: heading.into(),
-            description: None,
-            status: None,
-            icon: None,
-            color: None,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            visibility: Visibility::default(),
-            footer_actions: Vec::new(),
-            control_actions: Vec::new(),
+            spec: CalloutSpec {
+                heading: heading.into(),
+                description: None,
+                status: None,
+                icon: None,
+                color: None,
+                column_span: Responsive::default(),
+                column_start: Responsive::default(),
+                column_order: Responsive::default(),
+                visibility: Visibility::default(),
+                footer_actions: Vec::new(),
+                control_actions: Vec::new(),
+            },
             model: PhantomData,
         }
     }
 
     /// Shows `description` below the heading.
     pub fn description(mut self, description: impl Into<Label>) -> Self {
-        self.description = Some(description.into());
+        self.spec.description = Some(description.into());
         self
     }
 
     /// Says what kind of notice it is, such as `Status::Warning`, which gives it its color and
     /// icon. Screen readers announce it before the heading.
     pub fn status(mut self, status: Status) -> Self {
-        self.status = Some(status);
+        self.spec.status = Some(status);
         self
     }
 
     /// Shows `icon` beside the text, rather than the status's.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
+        self.spec.icon = Some(icon);
         self
     }
 
     /// Colors the notice, rather than in the status's color, or without a status, in `Color::Gray`.
     pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(color);
+        self.spec.color = Some(color);
+        self
+    }
+}
+
+impl<M: Send + Sync + 'static> Callout<M> {
+    /// The form actions under the description, as a row of [`FormActions`], such as "Test stream"
+    /// under a notice about an online meetup's stream.
+    pub fn footer_actions(mut self, actions: FormActions<M>) -> Self {
+        self.spec.footer_actions = actions.into_entries();
+        self.spec.hide_actions(&self.spec.visibility.clone());
         self
     }
 
+    /// The form actions at the end of the heading's row, as a row of [`FormActions`], such as one that
+    /// dismisses the notice.
+    pub fn control_actions(mut self, actions: FormActions<M>) -> Self {
+        self.spec.control_actions = actions.into_entries();
+        self.spec.hide_actions(&self.spec.visibility.clone());
+        self
+    }
+}
+
+impl CalloutSpec {
     fn to_builtin(&self) -> schema::Callout {
         schema::Callout {
             heading: self.heading.text(),
@@ -114,25 +140,7 @@ impl<M> Callout<M> {
     }
 }
 
-impl<M: Send + Sync + 'static> Callout<M> {
-    /// The form actions under the description, as a row of [`FormActions`], such as "Test stream"
-    /// under a notice about an online meetup's stream.
-    pub fn footer_actions(mut self, actions: FormActions<M>) -> Self {
-        self.footer_actions = actions.into_entries();
-        self.hide_actions(&self.visibility.clone());
-        self
-    }
-
-    /// The form actions at the end of the heading's row, as a row of [`FormActions`], such as one that
-    /// dismisses the notice.
-    pub fn control_actions(mut self, actions: FormActions<M>) -> Self {
-        self.control_actions = actions.into_entries();
-        self.hide_actions(&self.visibility.clone());
-        self
-    }
-}
-
-content!(Callout, "callout", actions);
+content!(Callout, CalloutSpec, "callout", actions);
 
 #[cfg(test)]
 mod tests {
@@ -140,7 +148,7 @@ mod tests {
 
     use super::*;
     use crate::form::layouts::group::Group;
-    use crate::form::{Form, FormComponent, Operation, Toggle, field};
+    use crate::form::{Form, FormComponentSpec, Operation, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -154,7 +162,7 @@ mod tests {
                     .status(Status::Warning)
                     .visible_when(field(Post::PUBLISHED).is_true()),)),
         ));
-        assert_eq!(form.writable(Operation::Edit), ["published"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["published"]);
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         assert_eq!(
             schema["components"][1]["children"][0],
@@ -173,7 +181,7 @@ mod tests {
             .color(Color::Primary)
             .column_span(1)
             .hidden_when(field(Post::PUBLISHED).is_true());
-        let tip = serde_json::to_value(FormComponent::<Post>::to_schema(&tip)).unwrap();
+        let tip = serde_json::to_value(tip.spec.to_schema()).unwrap();
         assert_eq!((&tip["icon"], &tip["color"]), (&json!("info"), &json!("primary")));
         assert_eq!(tip["columnSpan"], json!({ "default": 1 }));
         assert_eq!(tip["hiddenWhen"], json!({ "op": "isTrue", "field": "published" }));

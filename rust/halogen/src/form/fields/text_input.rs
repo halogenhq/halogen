@@ -30,6 +30,11 @@ use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInp
 /// `S` is whether the input is [`Masked`], which [`password`](Self::password) makes it and which
 /// [`revealable`](TextInput::revealable) needs.
 pub struct TextInput<M, V, S = Unmasked> {
+    spec: TextInputSpec,
+    model: PhantomData<fn() -> (M, V, S)>,
+}
+
+struct TextInputSpec {
     field: Field,
     input_type: Option<TextInputType>,
     masked: bool,
@@ -48,21 +53,19 @@ pub struct TextInput<M, V, S = Unmasked> {
     suffix: Option<Label>,
     prefix_icon: Option<Icon>,
     suffix_icon: Option<Icon>,
-    model: PhantomData<fn() -> M>,
-    value: PhantomData<fn() -> (V, S)>,
 }
 
 impl<M, V, S> std::fmt::Debug for TextInput<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TextInput")
-            .field("masked", &self.masked)
-            .field("is_revealable", &self.is_revealable)
-            .field("datalist", &self.datalist)
-            .field("currency", &self.currency)
-            .field("is_copyable", &self.is_copyable)
-            .field("prefix", &self.prefix)
-            .field("suffix", &self.suffix)
+            .field("masked", &self.spec.masked)
+            .field("is_revealable", &self.spec.is_revealable)
+            .field("datalist", &self.spec.datalist)
+            .field("currency", &self.spec.currency)
+            .field("is_copyable", &self.spec.is_copyable)
+            .field("prefix", &self.spec.prefix)
+            .field("suffix", &self.spec.suffix)
             .finish_non_exhaustive()
     }
 }
@@ -95,17 +98,17 @@ impl<M, V> TextInput<M, V> {
         let mut field = Field::of(&column, <V as TextInputValue>::NULLABLE);
         field.set_json_schema(V::json_schema);
         let mut input = Self::with_field(field);
-        input.field.set_trims();
+        input.spec.field.set_trims();
         if V::PASSWORD {
-            input.masked = true;
-            input.field.set_password();
+            input.spec.masked = true;
+            input.spec.field.set_password();
         }
         // An empty number input sends `null`, which a column that isn't an `Option` can't take.
         if (V::NUMBER || V::DECIMAL) && !<V as TextInputValue>::NULLABLE {
-            input.field.set_needs_value();
+            input.spec.field.set_needs_value();
         }
         if V::NUMBER {
-            input.input_type = Some(TextInputType::Number);
+            input.spec.input_type = Some(TextInputType::Number);
             input = if V::INTEGER { input.integer() } else { input.numeric() };
         }
         // A decimal stays text that reads as a number, so that a float never rounds its digits.
@@ -113,33 +116,34 @@ impl<M, V> TextInput<M, V> {
             input = input.numeric();
         }
         if let Some(rule) = V::IP {
-            input.field.rules_mut().add(RuleKind::Ip, rule);
+            input.spec.field.rules_mut().add(RuleKind::Ip, rule);
         }
         input
     }
 
     fn with_field(field: Field) -> Self {
         Self {
-            field,
-            input_type: None,
-            masked: false,
-            number: None,
-            is_revealable: false,
-            autocomplete: None,
-            autocapitalize: None,
-            datalist: Vec::new(),
-            mask: None,
-            currency: None,
-            is_copyable: false,
-            min_value: None,
-            max_value: None,
-            step: None,
-            prefix: None,
-            suffix: None,
-            prefix_icon: None,
-            suffix_icon: None,
+            spec: TextInputSpec {
+                field,
+                input_type: None,
+                masked: false,
+                number: None,
+                is_revealable: false,
+                autocomplete: None,
+                autocapitalize: None,
+                datalist: Vec::new(),
+                mask: None,
+                currency: None,
+                is_copyable: false,
+                min_value: None,
+                max_value: None,
+                step: None,
+                prefix: None,
+                suffix: None,
+                prefix_icon: None,
+                suffix_icon: None,
+            },
             model: PhantomData,
-            value: PhantomData,
         }
     }
 }
@@ -152,28 +156,11 @@ impl<M, V> TextInput<M, V, Unmasked> {
     where
         V: Text,
     {
-        self.field.set_password();
+        self.spec.field.set_password();
+        self.spec.masked = true;
         TextInput {
-            field: self.field,
-            input_type: self.input_type,
-            masked: true,
-            number: self.number,
-            is_revealable: self.is_revealable,
-            autocomplete: self.autocomplete,
-            autocapitalize: self.autocapitalize,
-            datalist: self.datalist,
-            mask: self.mask,
-            currency: self.currency,
-            is_copyable: self.is_copyable,
-            min_value: self.min_value,
-            max_value: self.max_value,
-            step: self.step,
-            prefix: self.prefix,
-            suffix: self.suffix,
-            prefix_icon: self.prefix_icon,
-            suffix_icon: self.suffix_icon,
+            spec: self.spec,
             model: PhantomData,
-            value: PhantomData,
         }
     }
 }
@@ -182,7 +169,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
     /// Adds a button that copies the value to the clipboard, as for a token that the user pastes
     /// elsewhere.
     pub fn copyable(mut self) -> Self {
-        self.is_copyable = true;
+        self.spec.is_copyable = true;
         self
     }
 }
@@ -190,7 +177,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
 impl<M, V> TextInput<M, V, Masked> {
     /// Adds a button that shows and hides the typed password.
     pub fn revealable(mut self) -> Self {
-        self.is_revealable = true;
+        self.spec.is_revealable = true;
         self
     }
 
@@ -198,8 +185,8 @@ impl<M, V> TextInput<M, V, Masked> {
     /// form checks a filled one against their hash, as their budget of 5 guesses a minute allows,
     /// and the browser offers the saved password.
     pub fn current_password(mut self) -> Self {
-        self.field.set_current_password();
-        self.autocomplete = Some(Autocomplete::CurrentPassword);
+        self.spec.field.set_current_password();
+        self.spec.autocomplete = Some(Autocomplete::CurrentPassword);
         self
     }
 }
@@ -275,7 +262,7 @@ impl<M, V, S> TextInput<M, V, S> {
     /// [`Autocomplete::Off`] for a field that it mustn't fill. A password otherwise asks for a
     /// `new-password`.
     pub fn autocomplete(mut self, token: Autocomplete) -> Self {
-        self.autocomplete = Some(token);
+        self.spec.autocomplete = Some(token);
         self
     }
 
@@ -285,9 +272,9 @@ impl<M, V, S> TextInput<M, V, S> {
     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
         let mask = mask.into_mask();
         if let schema::Mask::Pattern(pattern) = &mask {
-            self.field.rules_mut().regex(&pattern_regex(pattern));
+            self.spec.field.rules_mut().regex(&pattern_regex(pattern));
         }
-        self.mask = Some(mask);
+        self.spec.mask = Some(mask);
         self
     }
 
@@ -297,7 +284,7 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        self.datalist = suggestions.into_iter().map(Into::into).collect();
+        self.spec.datalist = suggestions.into_iter().map(Into::into).collect();
         self
     }
 
@@ -307,7 +294,7 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        self.autocapitalize = Some(autocapitalize);
+        self.spec.autocapitalize = Some(autocapitalize);
         self
     }
 
@@ -316,8 +303,8 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        self.input_type = Some(TextInputType::Email);
-        self.field.rules_mut().add(RuleKind::Email, Rule::email());
+        self.spec.input_type = Some(TextInputType::Email);
+        self.spec.field.rules_mut().add(RuleKind::Email, Rule::email());
         self
     }
 
@@ -325,9 +312,9 @@ impl<M, V, S> TextInput<M, V, S> {
     /// reads what is typed in the page's formatting locale, with its decimal and grouping
     /// separators, and submits the number; text keeps the number as it was typed.
     pub fn numeric(mut self) -> Self {
-        if self.number.is_none() {
-            self.number = Some(NumberRule::Decimal);
-            self.field.rules_mut().numeric();
+        if self.spec.number.is_none() {
+            self.spec.number = Some(NumberRule::Decimal);
+            self.spec.field.rules_mut().numeric();
         }
         self
     }
@@ -349,18 +336,18 @@ impl<M, V, S> TextInput<M, V, S> {
         assert!(
             crate::i18n::is_currency(currency),
             "the currency of the `{}` field is an ISO 4217 code, such as \"EUR\", not {currency:?}",
-            self.field.name(),
+            self.spec.field.name(),
         );
-        self.currency = Some(currency.to_ascii_uppercase());
+        self.spec.currency = Some(currency.to_ascii_uppercase());
         self.numeric()
     }
 
     /// Requires a whole number, and shows a keyboard for one, as an integer column always does. A
     /// number input then steps by 1.
     pub fn integer(mut self) -> Self {
-        if self.number != Some(NumberRule::Integer) {
-            self.number = Some(NumberRule::Integer);
-            self.field.rules_mut().integer();
+        if self.spec.number != Some(NumberRule::Integer) {
+            self.spec.number = Some(NumberRule::Integer);
+            self.spec.field.rules_mut().integer();
         }
         self
     }
@@ -370,7 +357,7 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        let rules = self.field.rules_mut();
+        let rules = self.spec.field.rules_mut();
         rules.input_mode(InputMode::Tel);
         let rule = Rule::regex(TEL).expect("the phone pattern is valid");
         rules.add_with_json_pattern(RuleKind::Regex, rule, TEL_PATTERN);
@@ -382,7 +369,7 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Text,
     {
-        let rules = self.field.rules_mut();
+        let rules = self.spec.field.rules_mut();
         rules.input_mode(InputMode::Url);
         rules.add(RuleKind::Url, Rule::url(["http", "https"]));
         self
@@ -393,10 +380,11 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Numeric,
     {
-        self.min_value = json_number(min);
+        self.spec.min_value = json_number(min);
         let keyword: Value = min.into();
         let rule = Rule::min_value(min);
-        self.field
+        self.spec
+            .field
             .rules_mut()
             .add_with_keyword(RuleKind::MinValue, rule, "minimum", keyword);
         self
@@ -407,10 +395,11 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Numeric,
     {
-        self.max_value = json_number(max);
+        self.spec.max_value = json_number(max);
         let keyword: Value = max.into();
         let rule = Rule::max_value(max);
-        self.field
+        self.spec
+            .field
             .rules_mut()
             .add_with_keyword(RuleKind::MaxValue, rule, "maximum", keyword);
         self
@@ -422,12 +411,13 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Numeric,
     {
-        if self.step.is_none() {
-            self.step = json_number(divisor);
+        if self.spec.step.is_none() {
+            self.spec.step = json_number(divisor);
         }
         let keyword: Value = divisor.into();
         let rule = Rule::multiple_of(divisor);
-        self.field
+        self.spec
+            .field
             .rules_mut()
             .add_with_keyword(RuleKind::MultipleOf, rule, "multipleOf", keyword);
         self
@@ -441,7 +431,7 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.field.rules_mut().add(RuleKind::Gt, Rule::gt(column.name()));
+        self.spec.field.rules_mut().add(RuleKind::Gt, Rule::gt(column.name()));
         self
     }
 
@@ -452,7 +442,7 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.field.rules_mut().add(RuleKind::Gte, Rule::gte(column.name()));
+        self.spec.field.rules_mut().add(RuleKind::Gte, Rule::gte(column.name()));
         self
     }
 
@@ -463,7 +453,7 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.field.rules_mut().add(RuleKind::Lt, Rule::lt(column.name()));
+        self.spec.field.rules_mut().add(RuleKind::Lt, Rule::lt(column.name()));
         self
     }
 
@@ -474,7 +464,7 @@ impl<M, V, S> TextInput<M, V, S> {
         C: ModelColumn<M>,
         C::Value: Numeric,
     {
-        self.field.rules_mut().add(RuleKind::Lte, Rule::lte(column.name()));
+        self.spec.field.rules_mut().add(RuleKind::Lte, Rule::lte(column.name()));
         self
     }
 
@@ -484,31 +474,31 @@ impl<M, V, S> TextInput<M, V, S> {
     where
         V: Numeric,
     {
-        self.step = json_number(step);
+        self.spec.step = json_number(step);
         self
     }
 
     /// Shows text before the input, such as `https://` or a currency sign. It isn't part of the value.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.prefix = Some(prefix.into());
+        self.spec.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the input, such as a unit. It isn't part of the value.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.suffix = Some(suffix.into());
+        self.spec.suffix = Some(suffix.into());
         self
     }
 
     /// Shows an icon before the input, after the [`prefix`](Self::prefix).
     pub fn prefix_icon(mut self, icon: Icon) -> Self {
-        self.prefix_icon = Some(icon);
+        self.spec.prefix_icon = Some(icon);
         self
     }
 
     /// Shows an icon after the input, before the [`suffix`](Self::suffix).
     pub fn suffix_icon(mut self, icon: Icon) -> Self {
-        self.suffix_icon = Some(icon);
+        self.spec.suffix_icon = Some(icon);
         self
     }
 
@@ -516,7 +506,7 @@ impl<M, V, S> TextInput<M, V, S> {
     /// the field out: text, or a number in the column's number type. A required column needs one,
     /// unless the field is required on create.
     pub fn default(mut self, value: impl TextInputDefault<V>) -> Self {
-        self.field.set_default(value.into_value());
+        self.spec.field.set_default(value.into_value());
         self
     }
 
@@ -530,10 +520,14 @@ impl<M, V, S> TextInput<M, V, S> {
         U: Send + Sync + 'static,
         D: TextInputDefault<V>,
     {
-        self.field.set_default_with(default, |value| Some(value.into_value()));
+        self.spec
+            .field
+            .set_default_with(default, |value| Some(value.into_value()));
         self
     }
+}
 
+impl TextInputSpec {
     fn to_builtin(&self) -> schema::TextInput {
         let rules = self.field.field_rules();
         schema::TextInput {
@@ -568,7 +562,7 @@ impl<M, V, S> TextInput<M, V, S> {
     }
 }
 
-field!(TextInput<V, S>);
+field!(TextInput<V, S>, TextInputSpec);
 derived!(TextInput<V, S>);
 trimmed!(TextInput<V, S>);
 super::affix_actions!(TextInput<V, S>);
@@ -636,22 +630,28 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Form, FormComponent, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation};
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static, S: 'static>(input: TextInput<Post, V, S>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap()
+        serde_json::to_value(input.spec.to_schema()).unwrap()
     }
 
     fn rules<V, S>(input: TextInput<Post, V, S>) -> Vec<String> {
-        input.field.rules().iter().map(|rule| format!("{rule:?}")).collect()
+        input
+            .spec
+            .field
+            .rules()
+            .iter()
+            .map(|rule| format!("{rule:?}"))
+            .collect()
     }
 
     fn accepts(form: &Form<Post>, name: &str, value: Value) -> bool {
         let Value::Object(input) = json!({ name: value }) else {
             unreachable!()
         };
-        let mut future = pin!(form.validate(Operation::Edit, input, None, |_| Rule::required()));
+        let mut future = pin!(form.spec.validate(Operation::Edit, input, None, |_| Rule::required()));
         match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
             Poll::Ready(result) => result.is_ok(),
             Poll::Pending => unreachable!("validation without database rules never waits"),
@@ -690,16 +690,24 @@ mod tests {
     #[test]
     fn a_number_that_isnt_an_option_is_required_unless_the_form_gives_it_a_default() {
         let views = TextInput::new(Post::VIEWS);
-        assert!(views.field.is_required() && schema(views)["required"] == json!(true));
-        assert!(!TextInput::new(Post::RATING).field.is_required_on(Operation::Create));
+        assert!(views.spec.field.is_required() && schema(views)["required"] == json!(true));
+        assert!(
+            !TextInput::new(Post::RATING)
+                .spec
+                .field
+                .is_required_on(Operation::Create)
+        );
         assert!(
             !TextInput::new(Post::VIEWS)
                 .default(0)
+                .spec
                 .field
                 .is_required_on(Operation::Create)
         );
         let locked = TextInput::new(Post::VIEWS).disabled_on(Operation::Edit);
-        assert!(locked.field.is_required_on(Operation::Create) && !locked.field.is_required_on(Operation::Edit));
+        assert!(
+            locked.spec.field.is_required_on(Operation::Create) && !locked.spec.field.is_required_on(Operation::Edit)
+        );
         assert!(!accepts(
             &Form::new().components((TextInput::new(Post::VIEWS),)),
             "views",
@@ -739,12 +747,15 @@ mod tests {
         let form = Form::<Post>::new().components((TextInput::new(Post::SECRET),));
         let input = |value: Value| [("secret".to_owned(), value)].into_iter().collect();
         assert!(
-            form.dehydrate(Operation::Edit, input(json!(" ")), None)
+            form.spec
+                .dehydrate(Operation::Edit, input(json!(" ")), None)
                 .unwrap()
                 .is_empty()
         );
         assert_eq!(
-            form.dehydrate(Operation::Edit, input(json!("hunter22")), None).unwrap()["secret"],
+            form.spec
+                .dehydrate(Operation::Edit, input(json!("hunter22")), None)
+                .unwrap()["secret"],
             json!("hunter22")
         );
     }
@@ -977,12 +988,12 @@ mod tests {
     #[test]
     fn a_current_password_asks_the_browser_for_the_saved_one() {
         let current = TextInput::new(Post::TITLE).password().current_password();
-        assert!(current.field.is_current_password());
+        assert!(current.spec.field.is_current_password());
         let schema = schema(current);
         assert_eq!(
             (&schema["type"], &schema["autocomplete"]),
             (&json!("password"), &json!("current-password"))
         );
-        assert!(!TextInput::new(Post::TITLE).password().field.is_current_password());
+        assert!(!TextInput::new(Post::TITLE).password().spec.field.is_current_password());
     }
 }

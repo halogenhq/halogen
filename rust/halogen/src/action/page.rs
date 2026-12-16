@@ -13,7 +13,7 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
     shows_in,
 };
-use crate::form::{FieldAccess, FileRules, Form};
+use crate::form::{FieldAccess, FileRules, FormSpec};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
 use crate::resource::exposed::{ActionTarget, ExposedAction};
@@ -413,7 +413,7 @@ fn typed<A: PageAction<P>, P: PanelPage>(
     );
     if let Some(field) = form
         .iter()
-        .flat_map(Form::fields)
+        .flat_map(FormSpec::fields)
         .find(|field| field.relationship().is_some())
     {
         panic!(
@@ -429,7 +429,7 @@ fn typed<A: PageAction<P>, P: PanelPage>(
 }
 
 struct Typed<A: PageAction<P>, P: PanelPage> {
-    form: Option<Form<A::Input>>,
+    form: Option<FormSpec>,
     action: PhantomData<fn() -> (A, P)>,
 }
 
@@ -447,12 +447,12 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, schemars::Schema> {
-        Box::pin(super::run::input_json_schema(self.form.as_ref(), user))
+        Box::pin(super::run::input_json_schema::<A::Input, _>(self.form.as_ref(), user))
     }
 
     #[cfg(feature = "dev-mcp")]
     fn declared_input(&self) -> schemars::Schema {
-        super::run::declared_input(self.form.as_ref())
+        super::run::declared_input::<A::Input>(self.form.as_ref())
     }
 
     fn run<'a>(

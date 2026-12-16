@@ -51,12 +51,12 @@ pub use self::exposed::{
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
 pub use self::finders::reaches_nothing;
-pub use self::record::ErasedRecord;
+pub use self::record::{ErasedRecord, RecordFn};
 use crate::Notification;
 use crate::ResourcePage;
 use crate::action::ActionBadges;
 use crate::entries::InfolistAccess;
-use crate::form::{FieldAccess, FormData};
+use crate::form::{FieldAccess, FormData, FormSpec};
 use crate::hash::content_hash;
 use crate::i18n::Label;
 use crate::relation_manager::{ModelQuery, scoped_query};
@@ -144,7 +144,7 @@ pub struct RecordOptions {
     option_image: Option<Arc<LabelFn>>,
     parent: Option<&'static str>,
     create_option_form: bool,
-    create_form: Option<Arc<dyn Any + Send + Sync>>,
+    create_form: Option<Arc<FormSpec>>,
     edit_option_form: bool,
     ignore_record: bool,
     search: Option<String>,
@@ -316,11 +316,11 @@ impl RecordOptions {
         self.create_option_form = true;
     }
 
-    pub(crate) fn create_form(&self) -> Option<Arc<dyn Any + Send + Sync>> {
+    pub(crate) fn create_form(&self) -> Option<Arc<FormSpec>> {
         self.create_form.clone()
     }
 
-    pub(crate) fn set_create_form<R: 'static>(&mut self, form: crate::form::Form<R>) {
+    pub(crate) fn set_create_form(&mut self, form: FormSpec) {
         self.create_option_form = true;
         self.create_form = Some(Arc::new(form));
     }

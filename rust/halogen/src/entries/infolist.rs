@@ -1,17 +1,19 @@
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Entry, EntryRelation, InfolistActions, SuffixAction, entry_states, resolve_states};
+use super::{EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states};
 use crate::ModelResource;
 use crate::action::Actions;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
-use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, positions, tuples};
+use crate::form::{IntoComponents, Shown, positions, tuples};
 use crate::model_column::RelationValue;
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
@@ -21,6 +23,18 @@ use crate::schema::{self, Operation, Responsive, Visibility};
     note = "an infolist shows the record and writes nothing, so it holds no fields"
 )]
 pub trait InfolistComponent<M>: Send + Sync + 'static {
+    /// The component without its model, as the panel reads it.
+    fn into_spec(self: Box<Self>) -> Box<dyn InfolistComponentSpec>;
+}
+
+impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
+    fn into_spec(self: Box<Self>) -> Box<dyn InfolistComponentSpec> {
+        (*self).into_spec()
+    }
+}
+
+/// What the panel reads of a component of an infolist: an entry, or a layout that holds entries.
+pub trait InfolistComponentSpec: Send + Sync + 'static {
     /// The entry's or layout's schema.
     fn to_schema(&self) -> schema::Component;
 
@@ -31,7 +45,7 @@ pub trait InfolistComponent<M>: Send + Sync + 'static {
 
     /// The layouts in the component, the component itself included, which `visible_for`,
     /// `visible_with` and a section's header actions apply to.
-    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
+    fn layouts(&self) -> Vec<InfolistLayout<'_>> {
         Vec::new()
     }
 
@@ -45,22 +59,22 @@ pub trait InfolistComponent<M>: Send + Sync + 'static {
     ///
     /// When `relations` miss a relationship entry's relation, which `#[halogen::resource]` reads from
     /// its path in `infolist()`, so that the panel fails to boot.
-    fn bind_relations(&mut self, relations: &[EntryRelation<M>]);
+    fn bind_relations(&mut self, relations: &[EntryRelationSpec]);
 
     /// The entries the component shows: the entry itself, or a layout's entries.
-    fn entries(&self) -> Vec<InfolistEntry<'_, M>>;
+    fn entries(&self) -> Vec<InfolistEntry<'_>>;
 }
 
 /// An entry of an infolist, with the key of the lazy section that loads its state, if any.
-pub struct InfolistEntry<'a, M> {
+pub struct InfolistEntry<'a> {
     /// The key of the innermost lazy section that holds the entry. `None` when the View page
     /// receives the entry's state with the record.
     pub lazy: Option<&'a str>,
     /// The entry.
-    pub entry: &'a dyn Entry<M>,
+    pub entry: &'a dyn EntrySpec,
 }
 
-impl<'a, M> std::fmt::Debug for InfolistEntry<'a, M> {
+impl std::fmt::Debug for InfolistEntry<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("InfolistEntry").finish_non_exhaustive()
     }
@@ -68,27 +82,27 @@ impl<'a, M> std::fmt::Debug for InfolistEntry<'a, M> {
 
 /// A layout of an infolist, which [`InfolistComponent::layouts`] gives: where it shows, the names of
 /// the entries it holds, which it hides with it, and a section's heading and header actions.
-pub struct InfolistLayout<'a, M> {
+pub struct InfolistLayout<'a> {
     shown: &'a Shown,
     entries: Vec<&'static str>,
-    header: Option<(&'a str, &'a InfolistActions<M>)>,
+    header: Option<(&'a str, &'a [ShownAction])>,
 }
 
-impl<'a, M> InfolistLayout<'a, M> {
+impl<'a> InfolistLayout<'a> {
     pub(crate) fn new(
         shown: &'a Shown,
-        entries: Vec<InfolistEntry<'a, M>>,
-        header: Option<(&'a str, &'a InfolistActions<M>)>,
+        entries: Vec<InfolistEntry<'a>>,
+        header: Option<(&'a str, &'a [ShownAction])>,
     ) -> Self {
         Self {
             shown,
-            entries: entries.into_iter().map(|shown| shown.entry.name()).collect(),
+            entries: entries.into_iter().map(|shown| shown.entry.base().name()).collect(),
             header,
         }
     }
 }
 
-impl<'a, M> std::fmt::Debug for InfolistLayout<'a, M> {
+impl std::fmt::Debug for InfolistLayout<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("InfolistLayout")
@@ -97,40 +111,38 @@ impl<'a, M> std::fmt::Debug for InfolistLayout<'a, M> {
     }
 }
 
-impl<M: 'static> InfolistComponent<M> for Box<dyn InfolistComponent<M>> {
+impl<E: EntrySpec> InfolistComponentSpec for E {
     fn to_schema(&self) -> schema::Component {
-        (**self).to_schema()
+        self.to_builtin()
     }
 
     fn to_schema_for(&self, access: &InfolistAccess) -> Option<schema::Component> {
-        (**self).to_schema_for(access)
-    }
-
-    fn layouts(&self) -> Vec<InfolistLayout<'_, M>> {
-        (**self).layouts()
+        let name = self.base().name();
+        if access.is_hidden(name) {
+            return None;
+        }
+        let mut component = self.to_builtin();
+        if let Some(action) = access.actions.get(name) {
+            let action = serde_json::to_value(action).unwrap_or(Value::Null);
+            component.props.insert("suffixAction".into(), action);
+        }
+        Some(component)
     }
 
     fn hide_with(&mut self, layout: &Visibility) {
-        (**self).hide_with(layout);
+        self.base_mut().hide_with(layout);
     }
 
-    fn bind_relations(&mut self, relations: &[EntryRelation<M>]) {
-        (**self).bind_relations(relations);
+    fn bind_relations(&mut self, relations: &[EntryRelationSpec]) {
+        self.bind(relations);
     }
 
-    fn entries(&self) -> Vec<InfolistEntry<'_, M>> {
-        (**self).entries()
+    fn entries(&self) -> Vec<InfolistEntry<'_>> {
+        vec![InfolistEntry {
+            lazy: None,
+            entry: self,
+        }]
     }
-}
-
-impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
-    type HeaderActions = InfolistActions<M>;
-
-    fn hide_with(&mut self, layout: &Visibility) {
-        InfolistComponent::hide_with(self, layout);
-    }
-
-    fn hide_header_actions(_actions: &mut Self::HeaderActions, _layout: &Visibility) {}
 }
 
 /// What the View page of the model `M` shows of a record: entries, laid out in sections, grids,
@@ -153,9 +165,27 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 /// that the page loads with the record. Its relation's name comes from its path in the `infolist()`
 /// of a `#[halogen::resource]`, which builds the infolist with [`with_relations`](Self::with_relations).
 pub struct Infolist<M> {
+    pub(crate) spec: InfolistSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+/// What the panel reads of an infolist.
+pub struct InfolistSpec {
     columns: Responsive<u8>,
-    relations: Vec<EntryRelation<M>>,
-    components: Vec<Box<dyn InfolistComponent<M>>>,
+    relations: Vec<EntryRelationSpec>,
+    components: Vec<Box<dyn InfolistComponentSpec>>,
+}
+
+impl<M> From<Infolist<M>> for InfolistSpec {
+    fn from(infolist: Infolist<M>) -> Self {
+        infolist.spec
+    }
+}
+
+impl std::fmt::Debug for InfolistSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("InfolistSpec").finish_non_exhaustive()
+    }
 }
 
 impl<M> std::fmt::Debug for Infolist<M> {
@@ -176,7 +206,7 @@ pub struct InfolistAccess {
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
     denied: Vec<(usize, FieldAbility)>,
     #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
-    rejected: Vec<(usize, RecordCheck)>,
+    rejected: Vec<(usize, RecordFn<bool>)>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     actions: BTreeMap<&'static str, schema::EntryAction>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -204,7 +234,7 @@ impl InfolistAccess {
         self.header_actions.get(action)
     }
 
-    fn hide(&mut self, layout: &InfolistLayout<'_, impl Sized>) {
+    fn hide(&mut self, layout: &InfolistLayout<'_>) {
         self.hidden.extend(&layout.entries);
     }
 }
@@ -213,18 +243,20 @@ impl<M: 'static> Infolist<M> {
     /// An infolist with no entries.
     pub fn new() -> Self {
         Self {
-            columns: schema::Columns::from(2).into_responsive(),
-            relations: Vec::new(),
-            components: Vec::new(),
+            spec: InfolistSpec {
+                columns: schema::Columns::from(2).into_responsive(),
+                relations: Vec::new(),
+                components: Vec::new(),
+            },
+            model: PhantomData,
         }
     }
 
     /// An infolist whose relationship entries show `relations`.
     pub fn with_relations(relations: impl IntoIterator<Item = EntryRelation<M>>) -> Self {
-        Self {
-            relations: relations.into_iter().collect(),
-            ..Self::new()
-        }
+        let mut infolist = Self::new();
+        infolist.spec.relations = relations.into_iter().map(Into::into).collect();
+        infolist
     }
 
     /// Adds components after the ones the infolist already has. Pass a tuple of up to 32 to mix
@@ -236,8 +268,8 @@ impl<M: 'static> Infolist<M> {
     /// `#[halogen::resource]`'s, or its `infolist()` doesn't write the relation as a path.
     pub fn components(mut self, components: impl IntoComponents<dyn InfolistComponent<M>>) -> Self {
         for mut component in components.into_components() {
-            component.bind_relations(&self.relations);
-            self.components.push(component);
+            component.bind_relations(&self.spec.relations);
+            self.spec.components.push(component);
         }
         self
     }
@@ -245,10 +277,17 @@ impl<M: 'static> Infolist<M> {
     /// Sets the columns that the infolist lays its components out in, as
     /// [`Form::columns`](crate::form::Form::columns) does.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
-        self.columns = columns.into().into_responsive();
+        self.spec.columns = columns.into().into_responsive();
         self
     }
 
+    /// The infolist's schema, with every entry.
+    pub fn to_schema(&self) -> schema::Infolist {
+        self.spec.to_schema()
+    }
+}
+
+impl InfolistSpec {
     /// The infolist's schema, with every entry.
     pub fn to_schema(&self) -> schema::Infolist {
         schema::Infolist {
@@ -298,8 +337,8 @@ impl<M: 'static> Infolist<M> {
             }
         }
         for shown in self.all_entries() {
-            let name = shown.entry.name();
-            if !access.is_hidden(name) && !shown.entry.is_visible_for(user).await? {
+            let name = shown.entry.base().name();
+            if !access.is_hidden(name) && !shown.entry.base().is_visible_for(user).await? {
                 access.hidden.push(name);
             }
         }
@@ -317,21 +356,21 @@ impl<M: 'static> Infolist<M> {
     pub async fn access_to<U: Send + Sync + 'static>(
         &self,
         user: Option<&U>,
-        record: &M,
+        record: &ErasedRecord<'_>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access(user).await?;
         for (position, layout) in self.all_layouts().enumerate() {
             let Some(check) = &layout.shown.visible_with else {
                 continue;
             };
-            if !access.hides(layout.shown) && !check.allows(record) {
+            if !access.hides(layout.shown) && !check.call(record) {
                 access.rejected.push((position, check.clone()));
                 access.hide(&layout);
             }
         }
         for shown in self.all_entries() {
-            if !access.is_hidden(shown.entry.name()) && !shown.entry.is_visible_on(record) {
-                access.hidden.push(shown.entry.name());
+            if !access.is_hidden(shown.entry.base().name()) && !shown.entry.base().is_visible_on(record) {
+                access.hidden.push(shown.entry.base().name());
             }
         }
         Ok(access)
@@ -341,7 +380,7 @@ impl<M: 'static> Infolist<M> {
     /// `visible_for` or `visible_with` hide, and the suffix actions of the other entries and the
     /// header actions of the other sections, as `record` offers them to the user. An entry's
     /// [`suffix_action`](super::TextEntry::suffix_action) and a section's
-    /// [`InfolistActions`] are the actions of their names among `actions`, the places of the
+    /// [`InfolistActions`](super::InfolistActions) are the actions of their names among `actions`, the places of the
     /// resource's record actions, such as its rows' and its View page's header's, whichever has
     /// them first. Their states carry `version`, the record's version token, when the action
     /// requires it, as a row's and the header's do.
@@ -350,22 +389,22 @@ impl<M: 'static> Infolist<M> {
     ///
     /// When a policy method or an action's `authorize` fails, and a `500` when no place of
     /// `actions` has a suffix or header action.
-    pub async fn access_on<R: ModelResource<Model = M>>(
+    pub async fn access_on<R: ModelResource>(
         &self,
         user: &R::User,
-        record: &M,
+        record: &ErasedRecord<'_>,
         actions: &[&Actions<R>],
         version: Option<&Value>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access_to(Some(user), record).await?;
-        let mut places = Places::new(user, record, actions, version);
+        let mut places = Places::new(user, record.downcast_ref()?, actions, version);
         for shown in self.all_entries() {
-            let name = shown.entry.name();
+            let name = shown.entry.base().name();
             if access.is_hidden(name) {
                 continue;
             }
             let found = places
-                .resolve(shown.entry.suffix_action(user, record).await?, || {
+                .resolve(shown.entry.base().suffix_action(user, record).await?, || {
                     format!("the `{name}` entry's suffix action")
                 })
                 .await?;
@@ -404,7 +443,7 @@ impl<M: 'static> Infolist<M> {
     /// can't give an image's URL.
     pub async fn entry_states(
         &self,
-        record: &M,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
@@ -420,7 +459,7 @@ impl<M: 'static> Infolist<M> {
     pub async fn lazy_entry_states(
         &self,
         section: &str,
-        record: &M,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
@@ -453,31 +492,31 @@ impl<M: 'static> Infolist<M> {
         });
         let entries = self
             .all_entries()
-            .map(|shown| (shown.entry.name(), shown.entry.visible_for_method()));
+            .map(|shown| (shown.entry.base().name(), shown.entry.base().visible_for_method()));
         layouts
             .chain(entries)
             .filter_map(|(name, method)| Some(ComponentAbility::entry(name, method?)))
             .collect()
     }
 
-    fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_, M>> {
+    fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_>> {
         self.components.iter().flat_map(|component| component.entries())
     }
 
-    fn all_layouts(&self) -> impl Iterator<Item = InfolistLayout<'_, M>> {
+    fn all_layouts(&self) -> impl Iterator<Item = InfolistLayout<'_>> {
         self.components.iter().flat_map(|component| component.layouts())
     }
 
     async fn states_of(
         &self,
         lazy: Option<&str>,
-        record: &M,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         access: &InfolistAccess,
     ) -> laravel::Result<schema::EntryStates> {
         let entries: Vec<_> = self
             .all_entries()
-            .filter(|shown| shown.lazy == lazy && !access.is_hidden(shown.entry.name()))
+            .filter(|shown| shown.lazy == lazy && !access.is_hidden(shown.entry.base().name()))
             .map(|shown| shown.entry)
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes)?;
@@ -543,22 +582,6 @@ impl<'a, R: ModelResource> Places<'a, R> {
     }
 }
 
-pub(crate) fn entry_schema_for<M, E>(entry: &E, access: &InfolistAccess) -> Option<schema::Component>
-where
-    E: Entry<M> + InfolistComponent<M>,
-{
-    let name = Entry::name(entry);
-    if access.is_hidden(name) {
-        return None;
-    }
-    let mut component = entry.to_schema();
-    if let Some(action) = access.actions.get(name) {
-        let action = serde_json::to_value(action).unwrap_or(Value::Null);
-        component.props.insert("suffixAction".into(), action);
-    }
-    Some(component)
-}
-
 impl<M: 'static> Default for Infolist<M> {
     fn default() -> Self {
         Self::new()
@@ -566,15 +589,15 @@ impl<M: 'static> Default for Infolist<M> {
 }
 
 impl<M: 'static, C: InfolistComponent<M>, const N: usize> IntoComponents<dyn InfolistComponent<M>> for [C; N] {
-    fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
+    fn into_components(self) -> Vec<Box<dyn InfolistComponentSpec>> {
         Vec::from(self).into_components()
     }
 }
 
 impl<M: 'static, C: InfolistComponent<M>> IntoComponents<dyn InfolistComponent<M>> for Vec<C> {
-    fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
+    fn into_components(self) -> Vec<Box<dyn InfolistComponentSpec>> {
         self.into_iter()
-            .map(|component| Box::new(component) as Box<dyn InfolistComponent<M>>)
+            .map(|component| Box::new(component).into_spec())
             .collect()
     }
 }
@@ -582,10 +605,10 @@ impl<M: 'static, C: InfolistComponent<M>> IntoComponents<dyn InfolistComponent<M
 macro_rules! tuple_components {
     ($($c:ident),+) => {
         impl<M: 'static, $($c: InfolistComponent<M>),+> IntoComponents<dyn InfolistComponent<M>> for ($($c,)+) {
-            fn into_components(self) -> Vec<Box<dyn InfolistComponent<M>>> {
+            fn into_components(self) -> Vec<Box<dyn InfolistComponentSpec>> {
                 #[expect(non_snake_case, reason = "the bindings reuse the type parameters' names")]
                 let ($($c,)+) = self;
-                vec![$(Box::new($c)),+]
+                vec![$(Box::new($c).into_spec()),+]
             }
         }
     };
@@ -599,7 +622,7 @@ mod tests {
 
     use super::*;
     use crate::action::{ActionName, UrlAction};
-    use crate::entries::tests::ready;
+    use crate::entries::tests::{ready, record};
     use crate::entries::{InfolistActions, TextEntry};
     use crate::form::{Fieldset, Grid, Group, Section, Tab, Tabs};
     use crate::model_column::fixtures::Post;
@@ -648,15 +671,20 @@ mod tests {
             TextEntry::new(Post::TITLE).visible_for(anyone),
             TextEntry::new(Post::VIEWS).visible_for(staff),
         ));
-        let guest = ready(infolist.access_to(None::<&Reader>, &Post)).unwrap();
+        let guest = ready(infolist.spec.access_to(None::<&Reader>, &record(&Post))).unwrap();
         assert!(!guest.is_hidden("title") && guest.is_hidden("views"));
-        let reader = ready(infolist.access_to(Some(&Reader), &Post)).unwrap();
+        let reader = ready(infolist.spec.access_to(Some(&Reader), &record(&Post))).unwrap();
         assert!(!reader.is_hidden("title") && !reader.is_hidden("views"));
     }
 
     #[test]
     fn the_page_receives_the_states_it_shows_outside_lazy_sections() {
-        let states = ready(infolist().entry_states(&Post, &attributes(), &everything())).unwrap();
+        let states = ready(
+            infolist()
+                .spec
+                .entry_states(&record(&Post), &attributes(), &everything()),
+        )
+        .unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "title": "Hello", "views": 7, "tabbed": "yes" }),
@@ -668,14 +696,29 @@ mod tests {
     #[test]
     fn a_lazy_section_loads_its_own_entries_but_not_a_nested_lazy_sections() {
         let infolist = infolist();
-        let activity = ready(infolist.lazy_entry_states("activity", &Post, &attributes(), &everything())).unwrap();
+        let activity = ready(
+            infolist
+                .spec
+                .lazy_entry_states("activity", &record(&Post), &attributes(), &everything()),
+        )
+        .unwrap();
         assert_eq!(
             Value::Object(activity.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "words": 3 })
         );
-        let deeper = ready(infolist.lazy_entry_states("deeper", &Post, &attributes(), &everything())).unwrap();
+        let deeper = ready(
+            infolist
+                .spec
+                .lazy_entry_states("deeper", &record(&Post), &attributes(), &everything()),
+        )
+        .unwrap();
         assert_eq!(Value::Object(deeper.values), json!({ "deep": true }));
-        let missing = ready(infolist.lazy_entry_states("missing", &Post, &attributes(), &everything())).unwrap();
+        let missing = ready(
+            infolist
+                .spec
+                .lazy_entry_states("missing", &record(&Post), &attributes(), &everything()),
+        )
+        .unwrap();
         assert!(missing.values.is_empty());
     }
 
@@ -707,9 +750,9 @@ mod tests {
             hidden: vec!["views", "title", "tabbed"],
             ..InfolistAccess::default()
         };
-        let states = ready(infolist.entry_states(&Post, &attributes(), &access)).unwrap();
+        let states = ready(infolist.spec.entry_states(&record(&Post), &attributes(), &access)).unwrap();
         assert!(states.values.is_empty() && states.urls.is_empty());
-        let schema = serde_json::to_value(infolist.to_schema_for(&access)).unwrap();
+        let schema = serde_json::to_value(infolist.spec.to_schema_for(&access)).unwrap();
         let components = schema["components"].as_array().unwrap();
         assert_eq!(
             components
@@ -742,18 +785,18 @@ mod tests {
                     .schema((TextEntry::computed("tabbed", |_: &Post| "yes"),)),
             ),
         ));
-        let every_record = ready(infolist.access(Some(&Reader))).unwrap();
+        let every_record = ready(infolist.spec.access(Some(&Reader))).unwrap();
         assert!(every_record.is_hidden("fee") && every_record.is_hidden("tabbed"));
         assert!(!every_record.is_hidden("views"), "a record decides `visible_with`");
-        let access = ready(infolist.access_to(Some(&Reader), &Post)).unwrap();
+        let access = ready(infolist.spec.access_to(Some(&Reader), &record(&Post))).unwrap();
         assert!(access.is_hidden("views") && !access.is_hidden("title"));
-        let schema = serde_json::to_value(infolist.to_schema_for(&access)).unwrap();
+        let schema = serde_json::to_value(infolist.spec.to_schema_for(&access)).unwrap();
         assert_eq!(
             schema["components"],
             json!([{ "component": "TextEntry", "name": "title", "label": "Title" }]),
             "the section, the grid and the tabs leave with their entries"
         );
-        let states = ready(infolist.entry_states(&Post, &attributes(), &access)).unwrap();
+        let states = ready(infolist.spec.entry_states(&record(&Post), &attributes(), &access)).unwrap();
         assert_eq!(Value::Object(states.values), json!({ "title": "Hello" }));
     }
 
@@ -771,7 +814,7 @@ mod tests {
             )
             .schema((TextEntry::new(Post::CREATED_AT),)),));
         let section =
-            |access: &InfolistAccess| serde_json::to_value(&infolist.to_schema_for(access).components[0]).unwrap();
+            |access: &InfolistAccess| serde_json::to_value(&infolist.spec.to_schema_for(access).components[0]).unwrap();
         assert_eq!(
             section(&everything()).get("headerActions"),
             None,

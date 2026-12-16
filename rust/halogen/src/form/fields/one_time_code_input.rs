@@ -17,18 +17,22 @@ const DEFAULT_LENGTH: u8 = 6;
 /// OneTimeCodeInput::new(ConfirmPhone::code).length(6).submit_on_completion()
 /// ```
 pub struct OneTimeCodeInput<M> {
+    spec: OneTimeCodeInputSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct OneTimeCodeInputSpec {
     field: Field,
     length: u8,
     submit_on_completion: bool,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for OneTimeCodeInput<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("OneTimeCodeInput")
-            .field("length", &self.length)
-            .field("submit_on_completion", &self.submit_on_completion)
+            .field("length", &self.spec.length)
+            .field("submit_on_completion", &self.spec.submit_on_completion)
             .finish_non_exhaustive()
     }
 }
@@ -44,9 +48,11 @@ impl<M> OneTimeCodeInput<M> {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
         field.set_json_schema(<String as FormValue>::json_schema);
         Self {
-            field,
-            length: DEFAULT_LENGTH,
-            submit_on_completion: false,
+            spec: OneTimeCodeInputSpec {
+                field,
+                length: DEFAULT_LENGTH,
+                submit_on_completion: false,
+            },
             model: PhantomData,
         }
         .length(DEFAULT_LENGTH)
@@ -62,10 +68,11 @@ impl<M> OneTimeCodeInput<M> {
         assert!(
             length > 0,
             "`{}`'s one-time code needs at least one digit",
-            self.field.name()
+            self.spec.field.name()
         );
-        self.length = length;
-        self.field
+        self.spec.length = length;
+        self.spec
+            .field
             .rules_mut()
             .replace(RuleKind::Digits, Rule::custom(Digits(usize::from(length))));
         self
@@ -73,10 +80,12 @@ impl<M> OneTimeCodeInput<M> {
 
     /// Submits the form once every digit is in, as a sign-in challenge does.
     pub fn submit_on_completion(mut self) -> Self {
-        self.submit_on_completion = true;
+        self.spec.submit_on_completion = true;
         self
     }
+}
 
+impl OneTimeCodeInputSpec {
     fn to_builtin(&self) -> schema::OneTimeCodeInput {
         schema::OneTimeCodeInput {
             field: self.field.base(),
@@ -87,7 +96,7 @@ impl<M> OneTimeCodeInput<M> {
     }
 }
 
-field!(OneTimeCodeInput);
+field!(OneTimeCodeInput, OneTimeCodeInputSpec);
 
 #[derive(Debug, Clone, Copy)]
 struct Digits(usize);
@@ -107,14 +116,14 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::FormComponentSpec;
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn a_code_sends_its_length_and_whether_it_submits_once_full() {
         let code = OneTimeCodeInput::new(Post::TITLE).length(8).submit_on_completion();
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&code)).unwrap(),
+            serde_json::to_value(code.spec.to_schema()).unwrap(),
             json!({
                 "component": "OneTimeCodeInput",
                 "name": "title",
@@ -124,7 +133,7 @@ mod tests {
                 "submitOnCompletion": true,
             })
         );
-        let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&OneTimeCodeInput::new(Post::BODY))).unwrap();
+        let plain = serde_json::to_value(OneTimeCodeInput::new(Post::BODY).spec.to_schema()).unwrap();
         assert_eq!((&plain["length"], &plain["nullable"]), (&json!(6), &json!(true)));
         assert_eq!(plain.get("submitOnCompletion"), None);
     }
@@ -138,6 +147,6 @@ mod tests {
     #[test]
     fn a_new_length_replaces_the_digits_rule() {
         let code = OneTimeCodeInput::new(Post::TITLE).length(4);
-        assert_eq!(code.field.rules().len(), 1);
+        assert_eq!(code.spec.field.rules().len(), 1);
     }
 }

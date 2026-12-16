@@ -28,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::Labels;
+use halogen::macro_support::{InfolistSpec, Labels};
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -1871,10 +1871,11 @@ fn infolist_section_actions() -> Vec<Built> {
             ),
         )
         .schema((TextEntry::new(Post::title),)),));
+    let infolist = InfolistSpec::from(infolist);
     let actions = Actions::<Posts>::new().add::<Feature>();
     let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
     let access = runtime
-        .block_on(infolist.access_on::<Posts>(&Editor, &Post, &[&actions], None))
+        .block_on(infolist.access_on::<Posts>(&Editor, &ErasedRecord::new("posts", &Post), &[&actions], None))
         .unwrap();
     vec![Built::infolist(infolist.to_schema_for(&access))]
 }

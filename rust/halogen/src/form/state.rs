@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, Form, FormValue, IntoInput, Operation, item_form_fields};
+use super::{Field, FieldAccess, FormSpec, FormValue, IntoInput, Operation, item_form_fields};
 use crate::icon_nodes;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
@@ -298,7 +298,7 @@ fn update_in<'a>(
         let (item, name) = items
             .item_at(list, value, path, access)
             .ok_or_else(|| laravel::abort(404))?;
-        let item_fields = item.form.fields();
+        let item_fields: Vec<&Field> = item.form.fields().collect();
         let locked = locked || !reach.is_writable(list);
         let patch = update_in(
             &item_fields,
@@ -354,7 +354,7 @@ pub(crate) fn live_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Ve
 }
 
 // Only the forms of a resource, a schema page and a relation manager send their state.
-pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+pub(crate) fn live_fields_problem(form: &FormSpec, owner: &str) -> Option<String> {
     let names: Vec<String> = live_fields(form.fields())
         .into_iter()
         .map(|path| format!("`{path}`"))
@@ -369,7 +369,7 @@ pub(crate) fn live_fields_problem<M: 'static>(form: &Form<M>, owner: &str) -> Op
 }
 
 // Only the forms of a resource, a relation manager, a schema page with a submit and an action's modal run it.
-pub(crate) fn after_validation_problem<M: 'static>(form: &Form<M>, owner: &str) -> Option<String> {
+pub(crate) fn after_validation_problem(form: &FormSpec, owner: &str) -> Option<String> {
     let steps: Vec<String> = form
         .steps()
         .filter(|step| step.after_validation_hook().is_some())
@@ -396,7 +396,7 @@ mod tests {
 
     use super::*;
     use crate::action::{Input, InputField};
-    use crate::form::{FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
+    use crate::form::{Form, FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
     use crate::model_column::fixtures::Post;
 
     fn ready<F: Future>(future: F) -> F::Output {
@@ -460,7 +460,7 @@ mod tests {
             .live_debounced(std::time::Duration::from_millis(500))
             .after_state_updated(fill_views);
         assert_eq!(
-            serde_json::to_value(FormComponent::<Post>::to_schema(&debounced)).unwrap()["live"],
+            serde_json::to_value(Box::new(debounced).into_spec().to_schema()).unwrap()["live"],
             json!({ "debounce": 500 })
         );
     }
@@ -523,17 +523,23 @@ mod tests {
     #[test]
     fn a_form_that_sends_no_state_names_its_live_fields() {
         assert_eq!(
-            live_fields_problem(&form(), "the record page `seo`'s form").unwrap(),
+            live_fields_problem(&form().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `title`: only the forms of a \
              resource, a schema page and a relation manager send their state"
         );
         assert_eq!(
-            live_fields_problem(&agenda(), "the record page `seo`'s form").unwrap(),
+            live_fields_problem(&agenda().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `speakers.name`: only the forms of a \
              resource, a schema page and a relation manager send their state",
             "a live field of a list's items is named by its path"
         );
-        assert!(live_fields_problem(&Form::<Post>::new().components((TextInput::new(Post::TITLE),)), "x").is_none());
+        assert!(
+            live_fields_problem(
+                &Form::<Post>::new().components((TextInput::new(Post::TITLE),)).spec,
+                "x"
+            )
+            .is_none()
+        );
     }
 
     #[derive(Debug, Serialize, Deserialize)]
@@ -662,7 +668,11 @@ mod tests {
                 .after_validation(fill_views),
         );
         assert_eq!(
-            after_validation_problem(&Form::<Post>::new().components((wizard,)), "the page `settings`'s form").unwrap(),
+            after_validation_problem(
+                &Form::<Post>::new().components((wizard,)).spec,
+                "the page `settings`'s form"
+            )
+            .unwrap(),
             "the page `settings`'s form can't run the `after_validation` of the step `Write`: only the forms of a \
              resource, a relation manager, a schema page with a submit and an action's modal run it"
         );

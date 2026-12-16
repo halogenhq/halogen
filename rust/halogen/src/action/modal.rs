@@ -1,12 +1,11 @@
 use serde_json::{Map, Value};
 
 use super::ActionDefinition;
-use crate::entries::Infolist;
+use crate::entries::{Infolist, InfolistSpec};
 use crate::i18n::Label;
+use crate::resource::{ErasedRecord, RecordFn};
 use crate::schema::{self, Alignment, SlideOverPosition};
 use crate::{Color, Icon, Width};
-
-type TextFn<M> = dyn Fn(&M) -> String + Send + Sync;
 
 #[derive(Default)]
 pub(super) struct Modal {
@@ -45,30 +44,31 @@ impl Modal {
     }
 }
 
-pub(super) struct RecordModal<M> {
-    heading: Option<Box<TextFn<M>>>,
-    description: Option<Box<TextFn<M>>>,
-    content: Option<Infolist<M>>,
+#[derive(Default)]
+pub(super) struct RecordModal {
+    heading: Option<RecordFn<String>>,
+    description: Option<RecordFn<String>>,
+    content: Option<InfolistSpec>,
 }
 
-impl<M: 'static> RecordModal<M> {
+impl RecordModal {
     pub(super) fn is_set(&self) -> bool {
         self.heading.is_some() || self.description.is_some() || self.content.is_some()
     }
 
     pub(super) fn content_schema(&self) -> Option<schema::Infolist> {
-        self.content.as_ref().map(Infolist::to_schema)
+        self.content.as_ref().map(InfolistSpec::to_schema)
     }
 
     pub(super) async fn apply<U: Send + Sync + 'static>(
         &self,
         modal: &mut schema::ActionModal,
         user: &U,
-        record: &M,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
     ) -> laravel::Result<()> {
-        modal.heading = self.heading.as_ref().map(|heading| heading(record));
-        modal.description = self.description.as_ref().map(|description| description(record));
+        modal.heading = self.heading.as_ref().map(|heading| heading.call(record));
+        modal.description = self.description.as_ref().map(|description| description.call(record));
         modal.content = match &self.content {
             Some(content) => {
                 let access = content.access_to(Some(user), record).await?;
@@ -77,16 +77,6 @@ impl<M: 'static> RecordModal<M> {
             None => None,
         };
         Ok(())
-    }
-}
-
-impl<M> Default for RecordModal<M> {
-    fn default() -> Self {
-        Self {
-            heading: None,
-            description: None,
-            content: None,
-        }
     }
 }
 
@@ -101,7 +91,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The modal's heading on each record, such as `|comment| format!("Approve {}'s comment?",
     /// comment.author_name)`, in place of [`modal_heading`](Self::modal_heading).
     pub fn modal_heading_with(mut self, heading: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
-        self.record_modal.heading = Some(Box::new(heading));
+        self.record_modal.heading = Some(RecordFn::new(heading));
         self
     }
 
@@ -116,7 +106,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The text under the modal's heading on each record, in place of
     /// [`modal_description`](Self::modal_description).
     pub fn modal_description_with(mut self, description: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
-        self.record_modal.description = Some(Box::new(description));
+        self.record_modal.description = Some(RecordFn::new(description));
         self
     }
 
@@ -132,7 +122,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             content.to_schema().lazy_sections().is_empty(),
             "an action's modal shows its content at once, so it has no lazy section",
         );
-        self.record_modal.content = Some(content);
+        self.record_modal.content = Some(content.into());
         self
     }
 
@@ -215,6 +205,7 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
+    use crate::entries::tests::{ready, record};
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -284,7 +275,12 @@ mod tests {
 
         let attributes = Map::from_iter([("title".to_owned(), json!("Hello"))]);
         let mut modal = schema::ActionModal::default();
-        crate::entries::tests::ready(definition.record_modal.apply(&mut modal, &(), &Post, &attributes)).unwrap();
+        ready(
+            definition
+                .record_modal
+                .apply(&mut modal, &(), &record(&Post), &attributes),
+        )
+        .unwrap();
         assert_eq!(modal.heading.as_deref(), Some("Publish it?"));
         assert_eq!(modal.description.as_deref(), Some("It goes live."));
         assert_eq!(modal.content.unwrap().values["title"], json!("Hello"));

@@ -118,7 +118,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
             /// column, which a cursor can't hold, and the like.
             #build {
                 let mut problems: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
-                let form = <Self as #hooks>::form(::halogen::form::Form::new());
+                let form = ::halogen::macro_support::FormSpec::from(<Self as #hooks>::form(::halogen::form::Form::new()));
                 let columns: &[&str] = &[
                     #(::laravel::model::Column::name(&ResourceModel::#columns),)*
                     #(#link_names,)*
@@ -284,7 +284,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 let infolist = #infolist;
                 let export = #export_action;
                 let import: ::core::option::Option<::halogen::import::ImportAction<#model>> = #import_action;
-                if let ::core::option::Option::Some(::core::result::Result::Err(error)) = import.as_ref().map(|import| import.check(&form)) {
+                if let ::core::option::Option::Some(::core::result::Result::Err(error)) = import.as_ref().map(|import| import.importer().check(&form)) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
                 let labels = #labels;

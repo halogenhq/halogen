@@ -18,9 +18,9 @@ use crate::action::{
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
-use crate::entries::{Infolist, InfolistAccess};
+use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
+use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
 use crate::macro_support::{
     FormActionEntry, FormInput, TimeBudget, dispatch_write, form_access, table_for, to_wire, written_by,
@@ -98,11 +98,11 @@ pub struct StoreDeclaration<R: StoreResource> {
     /// The resource's type name, which its boot problems name it by.
     pub name: &'static str,
     /// The create and edit form.
-    pub form: Form<R::Model>,
+    pub form: FormSpec,
     /// The list's table.
     pub table: Table<R::Model>,
     /// What the View page shows, or else the form read-only.
-    pub infolist: Option<Infolist<R::Model>>,
+    pub infolist: Option<InfolistSpec>,
     /// The actions of each row: Edit and Delete by default.
     pub record_actions: Option<Actions<R>>,
     /// The actions on the selected rows: Delete by default.
@@ -311,7 +311,7 @@ impl<R: StoreResource> StoreParts<R> {
         problems
     }
 
-    fn form(&self) -> &Form<R::Model> {
+    fn form(&self) -> &FormSpec {
         &self.declaration.form
     }
 
@@ -412,7 +412,7 @@ impl<R: StoreResource> StoreParts<R> {
                 let access = infolist
                     .access_on(
                         user,
-                        record,
+                        &read.record(),
                         &[&self.record_actions, &self.view_actions],
                         version.as_ref(),
                     )
@@ -423,12 +423,12 @@ impl<R: StoreResource> StoreParts<R> {
                     .flatten()
                     .filter_map(|key| Some((key.to_owned(), attributes.get(key)?.clone())))
                     .collect();
-                let entries = infolist.entry_states(record, &attributes, &access).await?;
+                let entries = infolist.entry_states(&read.record(), &attributes, &access).await?;
                 let lazy_sections = infolist.lazy_sections(&access);
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let entries = self.form().entry_states(operation, record, &attributes)?;
+                let entries = self.form().entry_states(operation, &read.record(), &attributes)?;
                 let mut shown = self.edit_record(record, &schema)?;
                 if let (Some(version), Value::Object(shown)) = (&version, &mut shown) {
                     shown.insert("version".to_owned(), version.clone());
@@ -469,7 +469,7 @@ impl<R: StoreResource> StoreParts<R> {
     fn schema(&self) -> schema::Resource {
         schema::Resource {
             form: self.form().to_schema(),
-            infolist: self.declaration.infolist.as_ref().map(Infolist::to_schema),
+            infolist: self.declaration.infolist.as_ref().map(InfolistSpec::to_schema),
             table: schema::Table {
                 record_actions: self.record_actions.to_schema(),
                 toolbar_actions: self.toolbar_actions.to_schema(),
@@ -1215,8 +1215,9 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(schema::EntryStates::default());
             };
-            let access = infolist.access_to(Some(user), &record).await?;
-            infolist.lazy_entry_states(section, &record, &attributes, &access).await
+            let erased = ErasedRecord::new(self.slug(), &record);
+            let access = infolist.access_to(Some(user), &erased).await?;
+            infolist.lazy_entry_states(section, &erased, &attributes, &access).await
         })
     }
 
@@ -1232,7 +1233,9 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(None);
             };
-            table.expansion_states(Some(user), &record, &attributes).await
+            table
+                .expansion_states(Some(user), &ErasedRecord::new(self.slug(), &record), &attributes)
+                .await
         })
     }
 

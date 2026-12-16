@@ -6,7 +6,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use super::repeater::Repeater;
-use crate::form::{Form, FormInput, FormValue, relation_name};
+use crate::form::{FormInput, FormSpec, FormValue, relation_name};
 use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
 use crate::resource::BoxFuture;
 use crate::table::option_text;
@@ -61,15 +61,16 @@ impl<M, N: HasQuery> Repeater<M, N> {
         N: HasKey,
     {
         let mut repeater = Self::list(relation_name::<R>(), false);
-        repeater.relation = Some(Relation {
+        repeater.spec.relation = Some(Relation {
             related: TypeId::of::<N>(),
             key: N::KEY_COLUMN,
             order_column: None,
             hooks: ChildHooks::default(),
         });
         // Without an order column, the order of the items isn't kept.
-        repeater.without_reordering = true;
-        repeater.with_items()
+        repeater.spec.without_reordering = true;
+        repeater.spec.settle_items();
+        repeater
     }
 
     /// Keeps the order of the items in `column`, an integer column of the related model, as in
@@ -80,11 +81,12 @@ impl<M, N: HasQuery> Repeater<M, N> {
         C: ModelColumn<N>,
         C::Value: Position,
     {
-        if let Some(relation) = &mut self.relation {
+        if let Some(relation) = &mut self.spec.relation {
             relation.order_column = Some(column.name());
         }
-        self.without_reordering = false;
-        self.with_items()
+        self.spec.without_reordering = false;
+        self.spec.settle_items();
+        self
     }
 
     /// Runs `hook` after the save creates a related record from an item, inside its transaction, as
@@ -134,10 +136,11 @@ impl<M, N: HasQuery> Repeater<M, N> {
     }
 
     fn hook(mut self, moment: ChildMoment, hook: ErasedHook) -> Self {
-        if let Some(relation) = &mut self.relation {
+        if let Some(relation) = &mut self.spec.relation {
             *relation.hooks.slot(moment) = Some(hook);
         }
-        self.with_items()
+        self.spec.settle_items();
+        self
     }
 }
 
@@ -402,7 +405,7 @@ impl HasMany {
     }
 }
 
-impl<M: 'static> Form<M> {
+impl FormSpec {
     /// The has-many repeater at `path`: a field of the form, as `agenda_items`, or a has-many
     /// repeater in the items of another, as `agenda_items.talks`.
     pub fn has_many(&self, path: &str) -> Option<&HasMany> {
@@ -428,7 +431,7 @@ pub struct ItemKeys {
 impl ItemKeys {
     /// The keys that `input`, a save's input or an edit record, carries for the has-many repeaters
     /// of `form`.
-    pub fn of<M: 'static>(form: &Form<M>, input: &Map<String, Value>) -> Self {
+    pub fn of(form: &FormSpec, input: &Map<String, Value>) -> Self {
         Self {
             key: None,
             lists: form
@@ -736,7 +739,7 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
-    use crate::form::{FileUpload, FormComponent, Operation, TextInput};
+    use crate::form::{FileUpload, FormComponentSpec, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, User};
 
     impl HasQuery for Comment {
@@ -786,7 +789,7 @@ mod tests {
     }
 
     fn schema(repeater: &Repeater<Post, Comment>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(repeater)).unwrap()
+        serde_json::to_value(repeater.spec.to_schema()).unwrap()
     }
 
     fn values(value: Value) -> Map<String, Value> {
@@ -843,7 +846,7 @@ mod tests {
         assert_eq!(schema["children"][0]["name"], json!("votes"));
 
         let form = Form::<Post>::new().components((repeater,));
-        let has_many = form.has_many("comments").expect("a has-many repeater");
+        let has_many = form.spec.has_many("comments").expect("a has-many repeater");
         assert_eq!(has_many.related_model(), TypeId::of::<Comment>());
         assert_eq!(has_many.key(), "id");
         assert_eq!(has_many.fields(), ["votes", "rating"]);
@@ -857,7 +860,7 @@ mod tests {
         let repeater = comments().order_column(Comment::VOTES).without_deleting();
         assert!(schema(&repeater).get("withoutReordering").is_none());
         let form = Form::<Post>::new().components((repeater.without_max_items_for_processing(),));
-        let has_many = form.has_many("comments").unwrap();
+        let has_many = form.spec.has_many("comments").unwrap();
         assert_eq!(has_many.order_column(), Some("votes"));
         assert!(!has_many.is_deletable());
         assert_eq!(has_many.limit(), None);
@@ -866,8 +869,8 @@ mod tests {
     #[test]
     fn no_other_field_is_a_has_many_repeater() {
         let form = Form::<Post>::new().components((TextInput::new(Post::TITLE),));
-        assert!(form.has_many("title").is_none());
-        assert!(form.has_many("comments").is_none());
+        assert!(form.spec.has_many("title").is_none());
+        assert!(form.spec.has_many("comments").is_none());
     }
 
     #[test]
@@ -875,7 +878,7 @@ mod tests {
         let form = Form::<Post>::new().components((comments(),));
         let record = json!({ "id": 3, "post_id": 1, "votes": 2, "rating": null, "created_at": "2026-12-03" });
         assert_eq!(
-            form.has_many("comments").unwrap().project(record),
+            form.spec.has_many("comments").unwrap().project(record),
             json!({ "id": 3, "votes": 2, "rating": null })
         );
     }
@@ -890,7 +893,7 @@ mod tests {
             ))
         });
         let form = Form::<Post>::new().components((repeater,));
-        let has_many = form.has_many("comments").unwrap();
+        let has_many = form.spec.has_many("comments").unwrap();
         assert_eq!(has_many.fields(), ["votes", "pin"]);
         let record = json!({ "id": 3, "votes": 2, "pin": "1234", "rating": 4.5 });
         assert_eq!(has_many.project(record), json!({ "id": 3, "votes": 2, "rating": 4.5 }));
@@ -901,7 +904,7 @@ mod tests {
         let repeater = Repeater::has_many(Post::comments)
             .schema(|item| item.components((TextInput::new(Comment::VOTES), FileUpload::new(Comment::PIN))));
         let form = Form::<Post>::new().components((repeater,));
-        let has_many = form.has_many("comments").unwrap();
+        let has_many = form.spec.has_many("comments").unwrap();
         assert_eq!(has_many.fields(), ["votes", "pin"]);
         assert_eq!(
             has_many.project(json!({ "id": 3, "pin": "decks/a.pdf", "votes": 1, "post_id": 2 })),
@@ -913,7 +916,7 @@ mod tests {
     fn each_item_is_validated_as_a_repeater_item_which_drops_its_key() {
         let form = Form::<Post>::new().components((comments(),));
         let validate = |input: Value| {
-            ready(form.validate(Operation::Edit, values(input), None, |_| -> Rule {
+            ready(form.spec.validate(Operation::Edit, values(input), None, |_| -> Rule {
                 unreachable!("no field is unique")
             }))
         };
@@ -923,7 +926,7 @@ mod tests {
         assert_eq!(Value::Object(written), json!({ "comments": [{ "votes": 2 }] }));
 
         let input = values(json!({ "comments": [{ "id": 3, "votes": 2 }, { "votes": 1 }, { "id": "x7" }] }));
-        let keys = ItemKeys::of(&form, &input);
+        let keys = ItemKeys::of(&form.spec, &input);
         assert_eq!(
             keys.list("comments").iter().map(ItemKeys::key).collect::<Vec<_>>(),
             [Some("3"), None, Some("x7")]
@@ -934,16 +937,19 @@ mod tests {
     #[test]
     fn a_has_many_repeater_in_the_items_repeats_each_items_related_records() {
         let form = Form::<Post>::new().components((threads(),));
-        let comments = form.has_many("comments").unwrap();
+        let comments = form.spec.has_many("comments").unwrap();
         assert_eq!(
             comments.fields(),
             ["votes"],
             "a nested repeater is no column of the item"
         );
-        let replies = form.has_many("comments.replies").expect("a nested has-many repeater");
+        let replies = form
+            .spec
+            .has_many("comments.replies")
+            .expect("a nested has-many repeater");
         assert_eq!(replies.related_model(), TypeId::of::<Post>());
         assert_eq!(replies.fields(), ["title"]);
-        assert!(form.has_many("comments.votes").is_none());
+        assert!(form.spec.has_many("comments.votes").is_none());
 
         let input = values(json!({
             "comments": [
@@ -951,7 +957,7 @@ mod tests {
                 { "votes": 3, "replies": [{ "id": 9, "title": "Maybe" }] },
             ],
         }));
-        let keys = ItemKeys::of(&form, &input);
+        let keys = ItemKeys::of(&form.spec, &input);
         assert_eq!(
             keys.list("comments"),
             [
@@ -963,7 +969,7 @@ mod tests {
             ]
         );
 
-        let validated = ready(form.validate(Operation::Edit, input, None, |_| -> Rule {
+        let validated = ready(form.spec.validate(Operation::Edit, input, None, |_| -> Rule {
             unreachable!("no field is unique")
         }))
         .unwrap();
@@ -994,10 +1000,14 @@ mod tests {
         });
         let form = Form::<Post>::new().components((repeater,));
         let one = values(json!({ "comments": [{ "replies": [{ "title": "A" }] }] }));
-        assert!(form.check_items_for_processing(&one).is_ok());
+        assert!(form.spec.check_items_for_processing(&one).is_ok());
         let two = values(json!({ "comments": [{ "replies": [{ "title": "A" }] }, { "replies": [{}, {}] }] }));
         assert_eq!(
-            form.check_items_for_processing(&two).unwrap_err().status().as_u16(),
+            form.spec
+                .check_items_for_processing(&two)
+                .unwrap_err()
+                .status()
+                .as_u16(),
             413
         );
     }
@@ -1112,7 +1122,7 @@ mod tests {
             Err(laravel::abort_with(409, "created"))
         });
         let form = Form::<Post>::new().components((repeater,));
-        let has_many = form.has_many("comments").unwrap();
+        let has_many = form.spec.has_many("comments").unwrap();
         let error = ready(has_many.run_hook(ChildMoment::AfterCreate, &Comment, &User)).unwrap_err();
         assert_eq!(error.status().as_u16(), 409);
         assert!(ready(has_many.run_hook(ChildMoment::AfterSave, &Comment, &User)).is_ok());
@@ -1134,7 +1144,11 @@ mod tests {
                 .after_delete(async |_: &Post, _: &Post| Ok(())),))
         });
         let form = Form::<Post>::new().components((repeater,));
-        let problems = form.has_many("comments").unwrap().hook_problems::<User>("comments");
+        let problems = form
+            .spec
+            .has_many("comments")
+            .unwrap()
+            .hook_problems::<User>("comments");
         assert_eq!(problems.len(), 1);
         assert!(
             problems[0].starts_with("the `comments.replies` repeater's `after_delete` takes a `"),

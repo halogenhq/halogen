@@ -46,12 +46,16 @@ const MAX_SIZE_KB: u32 = 12_288;
 ///     .max_height("24rem")
 /// ```
 pub struct MarkdownEditor<M> {
+    spec: MarkdownEditorSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct MarkdownEditorSpec {
     field: Field,
     toolbar_buttons: Vec<Vec<MarkdownEditorTool>>,
     attachments: Upload,
     min_height: Option<Cow<'static, str>>,
     max_height: Option<Cow<'static, str>>,
-    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for MarkdownEditor<M> {
@@ -74,22 +78,24 @@ impl<M> MarkdownEditor<M> {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
         field.set_json_schema(|| json_schema::schema(json!({ "type": "string", "contentMediaType": "text/markdown" })));
         let mut editor = Self {
-            field,
-            toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
-            attachments: Upload {
-                storage,
-                directory: String::new(),
-                rules: FileRules {
-                    image: true,
-                    accepted_file_types: ACCEPTED_FILE_TYPES.map(String::from).into(),
-                    max_size: Some(MAX_SIZE_KB),
-                    ..FileRules::default()
+            spec: MarkdownEditorSpec {
+                field,
+                toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
+                attachments: Upload {
+                    storage,
+                    directory: String::new(),
+                    rules: FileRules {
+                        image: true,
+                        accepted_file_types: ACCEPTED_FILE_TYPES.map(String::from).into(),
+                        max_size: Some(MAX_SIZE_KB),
+                        ..FileRules::default()
+                    },
+                    content: Some(Content::markdown()),
+                    ..Upload::default()
                 },
-                content: Some(Content::markdown()),
-                ..Upload::default()
+                min_height: None,
+                max_height: None,
             },
-            min_height: None,
-            max_height: None,
             model: PhantomData,
         };
         editor.settle_attachments();
@@ -99,7 +105,7 @@ impl<M> MarkdownEditor<M> {
     /// Sets the value the create page starts with, which a create also writes when the input leaves
     /// the field out. A required column needs one, unless the field is required on create.
     pub fn default(mut self, value: impl Into<String>) -> Self {
-        self.field.set_default(value.into().into());
+        self.spec.field.set_default(value.into().into());
         self
     }
 
@@ -113,62 +119,64 @@ impl<M> MarkdownEditor<M> {
         U: Send + Sync + 'static,
         S: Into<String>,
     {
-        self.field.set_default_with(default, |value| Some(value.into().into()));
+        self.spec
+            .field
+            .set_default_with(default, |value| Some(value.into().into()));
         self
     }
 
     /// Sets the toolbar's buttons, in groups, as in
     /// `toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::Italic], &[MarkdownEditorTool::Link]])`.
     pub fn toolbar_buttons(mut self, groups: &[&[MarkdownEditorTool]]) -> Self {
-        self.toolbar_buttons = groups.iter().map(|group| group.to_vec()).collect();
-        self.settle_attachments();
+        self.spec.toolbar_buttons = groups.iter().map(|group| group.to_vec()).collect();
+        self.spec.settle_attachments();
         self
     }
 
     /// Takes `tools` off the toolbar.
     pub fn without_toolbar_buttons(mut self, tools: &[MarkdownEditorTool]) -> Self {
-        for group in &mut self.toolbar_buttons {
+        for group in &mut self.spec.toolbar_buttons {
             group.retain(|tool| !tools.contains(tool));
         }
-        self.toolbar_buttons.retain(|group| !group.is_empty());
-        self.settle_attachments();
+        self.spec.toolbar_buttons.retain(|group| !group.is_empty());
+        self.spec.settle_attachments();
         self
     }
 
     /// Stores the attached images on the disk named `disk`, as `config/filesystems` configures it,
     /// which serves them at public URLs: `public` unless set.
     pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self {
-        self.attachments.storage.set_disk(disk.into());
-        self.settle_attachments();
+        self.spec.attachments.storage.set_disk(disk.into());
+        self.spec.settle_attachments();
         self
     }
 
     /// Stores the attached images in `directory` of the disk, such as `"comments"`.
     pub fn file_attachments_directory(mut self, directory: &str) -> Self {
-        self.attachments.directory = directory.trim_matches('/').to_owned();
-        self.settle_attachments();
+        self.spec.attachments.directory = directory.trim_matches('/').to_owned();
+        self.spec.settle_attachments();
         self
     }
 
     /// Takes only images of these MIME types, which the `mimes` rule checks by the file's content.
     pub fn file_attachments_accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
-        self.attachments.rules.accepted_file_types = types.into_iter().map(Into::into).collect();
-        self.settle_attachments();
+        self.spec.attachments.rules.accepted_file_types = types.into_iter().map(Into::into).collect();
+        self.spec.settle_attachments();
         self
     }
 
     /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
     /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
     pub fn file_attachments_max_size(mut self, kilobytes: u32) -> Self {
-        self.attachments.rules.max_size = Some(kilobytes);
-        self.settle_attachments();
+        self.spec.attachments.rules.max_size = Some(kilobytes);
+        self.spec.settle_attachments();
         self
     }
 
     /// Sets the editor's least height, a CSS length such as `"16rem"`, which is `10rem` unless set.
     #[track_caller]
     pub fn min_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
-        self.min_height = Some(css_length(height.into()));
+        self.spec.min_height = Some(css_length(height.into()));
         self
     }
 
@@ -176,10 +184,12 @@ impl<M> MarkdownEditor<M> {
     /// scrolls.
     #[track_caller]
     pub fn max_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
-        self.max_height = Some(css_length(height.into()));
+        self.spec.max_height = Some(css_length(height.into()));
         self
     }
+}
 
+impl MarkdownEditorSpec {
     fn attaches_files(&self) -> bool {
         self.toolbar_buttons
             .iter()
@@ -214,7 +224,7 @@ impl<M> MarkdownEditor<M> {
     }
 }
 
-field!(MarkdownEditor);
+field!(MarkdownEditor, MarkdownEditorSpec);
 text_rules!(MarkdownEditor);
 
 #[cfg(test)]
@@ -222,11 +232,11 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::form::FormComponent;
+    use crate::form::FormComponentSpec;
     use crate::model_column::fixtures::Post;
 
     fn schema(field: MarkdownEditor<Post>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&field)).unwrap()
+        serde_json::to_value(field.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -258,7 +268,7 @@ mod tests {
             .file_attachments_max_size(512)
             .min_height("12rem")
             .max_height("24rem");
-        let upload = body.field.upload().expect("the toolbar attaches files");
+        let upload = body.spec.field.upload().expect("the toolbar attaches files");
         assert!(upload.storage.is_public());
         assert_eq!(upload.directory, "comments");
         assert!(upload.content().is_some_and(Content::is_markdown));
@@ -274,7 +284,7 @@ mod tests {
         );
 
         let plain = MarkdownEditor::new(Post::BODY).without_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
-        assert!(plain.field.upload().is_none(), "nothing uploads without the tool");
+        assert!(plain.spec.field.upload().is_none(), "nothing uploads without the tool");
         assert!(schema(plain).get("fileAttachmentsAcceptedFileTypes").is_none());
     }
 
@@ -283,7 +293,7 @@ mod tests {
         let body = MarkdownEditor::new(Post::BODY);
         let raw = json!("<script>x</script> **bold**");
         assert_eq!(
-            body.field.dehydrate_state(raw.clone()),
+            body.spec.field.dehydrate_state(raw.clone()),
             raw,
             "it is sanitized when rendered"
         );

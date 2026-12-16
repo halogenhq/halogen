@@ -62,11 +62,11 @@ use std::time::{Duration, Instant};
 
 use laravel::task;
 
-use crate::action::UrlAction;
+use crate::action::{UrlAction, UrlActionSpec};
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, GlobalSearchResultGroup};
 use crate::table::Table;
 use crate::url::is_safe_url;
@@ -321,9 +321,9 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         &self,
         actions: Vec<UrlAction<M>>,
         user: &U,
-    ) -> laravel::Result<Vec<UrlAction<M>>> {
+    ) -> laravel::Result<Vec<UrlActionSpec>> {
         let mut visible = Vec::with_capacity(actions.len());
-        for action in actions {
+        for action in actions.into_iter().map(UrlAction::into_spec) {
             if action.is_visible_for(user).await? {
                 visible.push(action);
             }
@@ -342,7 +342,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
         title: String,
         (page, custom): (String, Option<String>),
         details: Vec<(Label, String)>,
-        actions: &[UrlAction<M>],
+        actions: &[UrlActionSpec],
     ) -> Option<schema::GlobalSearchResult> {
         let url = match custom {
             None => page,
@@ -355,6 +355,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
                 return None;
             }
         };
+        let record = ErasedRecord::new(slug, record);
         Some(schema::GlobalSearchResult {
             title,
             url,
@@ -368,7 +369,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             actions: actions
                 .iter()
                 .filter_map(|action| {
-                    let entry = action.on_record(record)?;
+                    let entry = action.on_record(&record)?;
                     Some(schema::GlobalSearchResultAction {
                         name: entry.action.name,
                         label: entry.action.label,
@@ -637,7 +638,8 @@ mod tests {
             UrlAction::<Post>::new("Hidden")
                 .url_with(|_| "/hidden".to_owned())
                 .visible_with(|_| false),
-        ];
+        ]
+        .map(UrlAction::into_spec);
         let result = search()
             .result(
                 "posts",

@@ -96,10 +96,10 @@ def fastest(source, *command, runs=3):
     return [round(min(sample[part] for sample in samples), 2) for part in range(3)]
 
 
-def llvm_lines(package, name):
+def llvm_lines(package, name, *flags):
     path = OUT / name
     with path.open("w") as file:
-        run("cargo", "llvm-lines", "-p", package, "--lib", "--profile", "ci", stdout=file)
+        run("cargo", "llvm-lines", "-p", package, "--lib", "--profile", "ci", *flags, stdout=file)
     total = re.search(r"^\s*(\d+)\s+(\d+)\s+\(TOTAL\)", path.read_text(), re.M)
     return [int(total[1]), int(total[2])]
 
@@ -154,11 +154,12 @@ def forge():
 
 
 def halogen():
-    target = ["-p", "halogen", "--lib", "--profile", "ci", "--features", "laravel-rust/database-postgres"]
+    driver = ["--features", "laravel-rust/database-postgres"]
+    target = ["-p", "halogen", "--lib", "--profile", "ci", *driver]
     run("cargo", "build", *target)
     return {
         "build": fastest(RUST / "halogen/src/lib.rs", "cargo", "build", *target),
-        "llvm_lines": llvm_lines("halogen", "halogen.llvm-lines.txt"),
+        "llvm_lines": llvm_lines("halogen", "halogen.llvm-lines.txt", *driver),
     }
 
 

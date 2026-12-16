@@ -21,7 +21,7 @@ use super::repeater_relationship::ItemKeys;
 use super::rich_editor::Content;
 use crate::broadcast::key_text;
 use crate::collaboration::sync::Attachment;
-use crate::form::{Field, FieldAccess, Form, FormValue, List, Operation, RuleKind, field};
+use crate::form::{Field, FieldAccess, FormSpec, FormValue, List, Operation, RuleKind, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema::props::FileUrls;
@@ -441,21 +441,25 @@ struct Display {
 /// FileUpload::new(Post::attachments).accepted_file_types(["application/pdf"]).reorderable()
 /// ```
 pub struct FileUpload<M, V> {
+    spec: FileUploadSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct FileUploadSpec {
     field: Field,
     multiple: bool,
     reorderable: bool,
     reorderable_with_buttons: bool,
     display: Display,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for FileUpload<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("FileUpload")
-            .field("multiple", &self.multiple)
-            .field("reorderable", &self.reorderable)
-            .field("reorderable_with_buttons", &self.reorderable_with_buttons)
+            .field("multiple", &self.spec.multiple)
+            .field("reorderable", &self.spec.reorderable)
+            .field("reorderable_with_buttons", &self.spec.reorderable_with_buttons)
             .finish_non_exhaustive()
     }
 }
@@ -475,11 +479,13 @@ impl<M, V> FileUpload<M, V> {
         }
         field.set_upload(Upload::default());
         Self {
-            field,
-            multiple: V::LIST,
-            reorderable: false,
-            reorderable_with_buttons: false,
-            display: Display::default(),
+            spec: FileUploadSpec {
+                field,
+                multiple: V::LIST,
+                reorderable: false,
+                reorderable_with_buttons: false,
+                display: Display::default(),
+            },
             model: PhantomData,
         }
     }
@@ -488,32 +494,32 @@ impl<M, V> FileUpload<M, V> {
     /// of the disk named `public` have public URLs, and any other disk's previews use signed URLs
     /// that expire, unless [`visibility`](Self::visibility) says otherwise.
     pub fn disk(mut self, disk: impl Into<String>) -> Self {
-        self.upload_mut().storage.set_disk(disk.into());
+        self.spec.upload_mut().storage.set_disk(disk.into());
         self
     }
 
     /// Stores the files in `directory` of the disk, such as `"covers"`.
     pub fn directory(mut self, directory: &str) -> Self {
-        self.upload_mut().directory = directory.trim_matches('/').to_owned();
+        self.spec.upload_mut().directory = directory.trim_matches('/').to_owned();
         self
     }
 
     /// Whether the previews use the files' public URLs, or signed URLs that last 30 minutes.
     pub fn visibility(mut self, visibility: FileVisibility) -> Self {
-        self.upload_mut().storage.set_visibility(visibility);
+        self.spec.upload_mut().storage.set_visibility(visibility);
         self
     }
 
     /// Takes only images, as the `image` rule checks them by their content, and previews them.
     pub fn image(mut self) -> Self {
-        self.upload_mut().rules.image = true;
+        self.spec.upload_mut().rules.image = true;
         self
     }
 
     /// A round portrait, such as a person's photo: one square image, which the browser crops about
     /// its middle and scales to 500 pixels before it uploads, shown in a circle.
     pub fn avatar(mut self) -> Self {
-        self.display.avatar = true;
+        self.spec.display.avatar = true;
         self.image()
             .image_aspect_ratio(AspectRatio::SQUARE)
             .automatically_crop_to(AspectRatio::SQUARE)
@@ -524,66 +530,66 @@ impl<M, V> FileUpload<M, V> {
     /// it uploads. The crop keeps the field's [`image_aspect_ratio`](Self::image_aspect_ratio), or
     /// else is free.
     pub fn image_editor(mut self) -> Self {
-        self.display.image_editor = true;
+        self.spec.display.image_editor = true;
         self.image()
     }
 
     /// Offers these shapes in the image editor, which opens with the first, as in
     /// `image_editor_aspect_ratios([AspectRatio::new(16, 9), AspectRatio::SQUARE])`.
     pub fn image_editor_aspect_ratios(mut self, ratios: impl IntoIterator<Item = AspectRatio>) -> Self {
-        self.display.image_editor_aspect_ratios = ratios.into_iter().collect();
+        self.spec.display.image_editor_aspect_ratios = ratios.into_iter().collect();
         self.image_editor()
     }
 
     /// Crops a circle in the image editor, square, which leaves the image's corners transparent.
     pub fn circle_cropper(mut self) -> Self {
-        self.display.circle_cropper = true;
+        self.spec.display.circle_cropper = true;
         self.image_editor()
     }
 
     /// Crops each image to `ratio` about its middle, in the browser, before it uploads.
     pub fn automatically_crop_to(mut self, ratio: AspectRatio) -> Self {
-        self.display.automatically_crop_to = Some(ratio);
+        self.spec.display.automatically_crop_to = Some(ratio);
         self.image()
     }
 
     /// Scales each image wider than `pixels` down to that width, in the browser, before it uploads.
     pub fn automatically_resize_to_width(mut self, pixels: u32) -> Self {
-        self.display.automatically_resize_to_width = Some(pixels);
+        self.spec.display.automatically_resize_to_width = Some(pixels);
         self.image()
     }
 
     /// Takes only files of these types: MIME types such as `application/pdf` or `image/*`, or
     /// extensions such as `pdf`, which the `mimes` rule checks by the file's content.
     pub fn accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
-        self.upload_mut().rules.accepted_file_types = types.into_iter().map(Into::into).collect();
+        self.spec.upload_mut().rules.accepted_file_types = types.into_iter().map(Into::into).collect();
         self
     }
 
     /// Takes files of at least `kilobytes` kilobytes of 1,024 bytes.
     pub fn min_size(mut self, kilobytes: u32) -> Self {
-        self.upload_mut().rules.min_size = Some(kilobytes);
+        self.spec.upload_mut().rules.min_size = Some(kilobytes);
         self
     }
 
     /// Takes files of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
     /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
     pub fn max_size(mut self, kilobytes: u32) -> Self {
-        self.upload_mut().rules.max_size = Some(kilobytes);
+        self.spec.upload_mut().rules.max_size = Some(kilobytes);
         self
     }
 
     /// Takes only images within `dimensions`, in pixels, as in
     /// `image_dimensions(ImageDimensions::new().min_width(1200))`.
     pub fn image_dimensions(mut self, dimensions: ImageDimensions) -> Self {
-        self.upload_mut().rules.dimensions = Some(dimensions);
+        self.spec.upload_mut().rules.dimensions = Some(dimensions);
         self.image()
     }
 
     /// Takes only images of the shape `ratio`, within a pixel of rounding, as in
     /// `image_aspect_ratio(AspectRatio::new(16, 9))`. The image editor keeps it.
     pub fn image_aspect_ratio(mut self, ratio: AspectRatio) -> Self {
-        self.upload_mut().rules.aspect_ratio = Some(ratio);
+        self.spec.upload_mut().rules.aspect_ratio = Some(ratio);
         self.image()
     }
 
@@ -592,8 +598,8 @@ impl<M, V> FileUpload<M, V> {
     where
         V: List,
     {
-        self.display.min_files = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.display.min_files = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MinItems,
             Rule::min_items(count as usize),
             "minItems",
@@ -607,8 +613,8 @@ impl<M, V> FileUpload<M, V> {
     where
         V: List,
     {
-        self.display.max_files = Some(count);
-        self.field.rules_mut().add_with_keyword(
+        self.spec.display.max_files = Some(count);
+        self.spec.field.rules_mut().add_with_keyword(
             RuleKind::MaxItems,
             Rule::max_items(count as usize),
             "maxItems",
@@ -622,7 +628,7 @@ impl<M, V> FileUpload<M, V> {
     where
         V: List,
     {
-        self.reorderable_with_buttons = true;
+        self.spec.reorderable_with_buttons = true;
         self.reorderable()
     }
 
@@ -633,7 +639,7 @@ impl<M, V> FileUpload<M, V> {
     where
         V: List,
     {
-        self.reorderable = true;
+        self.spec.reorderable = true;
         self
     }
 
@@ -642,14 +648,14 @@ impl<M, V> FileUpload<M, V> {
     where
         V: List,
     {
-        self.display.append_files = true;
+        self.spec.display.append_files = true;
         self
     }
 
     /// Uploads at most `count` of the files that the user picks at once, and the others as those
     /// end. Any upload still waits for a save in flight to end first.
     pub fn max_parallel_uploads(mut self, count: u32) -> Self {
-        self.display.max_parallel_uploads = Some(count.max(1));
+        self.spec.display.max_parallel_uploads = Some(count.max(1));
         self
     }
 
@@ -657,38 +663,38 @@ impl<M, V> FileUpload<M, V> {
     /// with [`store_file_names_in`](Self::store_file_names_in). The link is signed, and a private
     /// file's shows only to a user that the policy lets `view` the record.
     pub fn downloadable(mut self) -> Self {
-        self.upload_mut().downloadable = true;
+        self.spec.upload_mut().downloadable = true;
         self
     }
 
     /// Offers a link that opens each stored file in a new tab. A private file's link is signed, and
     /// shows as its download does.
     pub fn openable(mut self) -> Self {
-        self.display.openable = true;
+        self.spec.display.openable = true;
         self
     }
 
     /// Shows the files by name alone, without an image's preview.
     pub fn without_previews(mut self) -> Self {
-        self.display.without_previews = true;
+        self.spec.display.without_previews = true;
         self
     }
 
     /// Keeps the user from removing a file once it is chosen: they replace one, or add others.
     pub fn without_deleting(mut self) -> Self {
-        self.display.without_deleting = true;
+        self.spec.display.without_deleting = true;
         self
     }
 
     /// Leaves a file pasted into the drop zone alone, rather than uploading it.
     pub fn without_pasting(mut self) -> Self {
-        self.display.without_pasting = true;
+        self.spec.display.without_pasting = true;
         self
     }
 
     /// Lays out the files as `layout` says, such as `PanelLayout::Grid` for photos side by side.
     pub fn panel_layout(mut self, layout: PanelLayout) -> Self {
-        self.display.panel_layout = Some(layout);
+        self.spec.display.panel_layout = Some(layout);
         self
     }
 
@@ -711,12 +717,12 @@ impl<M, V> FileUpload<M, V> {
         assert!(
             N::LIST == V::LIST,
             "`{}` holds {} but `{}` {}",
-            self.field.name(),
+            self.spec.field.name(),
             if V::LIST { "a list of files" } else { "one file" },
             column.name(),
             if N::LIST { "the names of a list" } else { "one name" },
         );
-        self.upload_mut().names = Some(column.name());
+        self.spec.upload_mut().names = Some(column.name());
         self
     }
 
@@ -725,10 +731,12 @@ impl<M, V> FileUpload<M, V> {
     /// [`directory`](Self::directory), so that two files of one name never meet. `name` receives the last segment of
     /// the file's name, without any directory, and only the last segment of what it gives counts.
     pub fn file_name_with(mut self, name: impl Fn(&str) -> String + Send + Sync + 'static) -> Self {
-        self.upload_mut().file_name = Some(FileNameFn(Arc::new(name)));
+        self.spec.upload_mut().file_name = Some(FileNameFn(Arc::new(name)));
         self
     }
+}
 
+impl FileUploadSpec {
     fn upload_mut(&mut self) -> &mut Upload {
         self.field.upload_mut().expect("`new` sets the field's upload")
     }
@@ -769,7 +777,7 @@ impl<M, V> FileUpload<M, V> {
     }
 }
 
-field!(FileUpload<V>);
+field!(FileUpload<V>, FileUploadSpec);
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Token {
@@ -1120,8 +1128,8 @@ fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTre
 }
 
 // Any value but `null`, the record's own stored paths and this session's tokens is a `422`, before anything is stored.
-pub(crate) async fn store_files<M: 'static>(
-    form: &Form<M>,
+pub(crate) async fn store_files(
+    form: &FormSpec,
     target: &UploadTarget,
     values: &mut Map<String, Value>,
     record: Option<&Value>,
@@ -1375,18 +1383,15 @@ fn settle_items<'a>(
     })
 }
 
-pub(crate) fn has_uploads<M: 'static>(form: &Form<M>) -> bool {
+pub(crate) fn has_uploads(form: &FormSpec) -> bool {
     form.fields().any(uploads)
 }
 
 pub(super) fn uploads(field: &Field) -> bool {
     field.upload().is_some()
-        || field.items().is_some_and(|items| {
-            items
-                .kinds()
-                .iter()
-                .any(|kind| kind.form.fields().into_iter().any(uploads))
-        })
+        || field
+            .items()
+            .is_some_and(|items| items.kinds().iter().any(|kind| kind.form.fields().any(uploads)))
 }
 
 pub(crate) fn upload_rules(
@@ -1488,11 +1493,11 @@ mod tests {
     use super::*;
     use crate::Input;
     use crate::action::InputField;
-    use crate::form::{Form, FormComponent, Operation, Repeater, TextInput};
+    use crate::form::{Form, FormComponentSpec, Operation, Repeater, TextInput};
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(field: FileUpload<Post, V>) -> Value {
-        serde_json::to_value(FormComponent::<Post>::to_schema(&field)).unwrap()
+        serde_json::to_value(field.spec.to_schema()).unwrap()
     }
 
     #[test]
@@ -1516,7 +1521,7 @@ mod tests {
     #[test]
     fn a_list_column_takes_many_files() {
         let field = FileUpload::new(Post::TAGS).reorderable();
-        assert_eq!(field.field.default_value(), Some(&json!([])));
+        assert_eq!(field.spec.field.default_value(), Some(&json!([])));
         let tags = schema(field);
         assert_eq!((&tags["multiple"], &tags["reorderable"]), (&json!(true), &json!(true)));
         const { assert!(<Json<Vec<String>> as FormValue>::LIST) };
@@ -1525,8 +1530,8 @@ mod tests {
     #[test]
     fn an_optional_column_takes_null() {
         let field = FileUpload::new(Post::BODY);
-        assert!(field.field.is_nullable());
-        assert!(field.field.is_writable_on(Operation::Edit));
+        assert!(field.spec.field.is_nullable());
+        assert!(field.spec.field.is_writable_on(Operation::Edit));
     }
 
     #[test]
@@ -1571,8 +1576,8 @@ mod tests {
         ] {
             assert_eq!(photos[flag], json!(true), "{flag}");
         }
-        let plain = FileUpload::new(Post::TAGS).field.field_rules().rules(false).len();
-        let limited = FileUpload::new(Post::TAGS).min_files(1).max_files(10).field;
+        let plain = FileUpload::new(Post::TAGS).spec.field.field_rules().rules(false).len();
+        let limited = FileUpload::new(Post::TAGS).min_files(1).max_files(10).spec.field;
         assert_eq!(limited.field_rules().rules(false).len(), plain + 2);
     }
 
@@ -1751,7 +1756,7 @@ mod tests {
                 photo.components((TextInput::new(Photo::CAPTION), FileUpload::new(Photo::IMAGE).image()))
             }),
         ));
-        assert!(has_uploads(&form));
+        assert!(has_uploads(&form.spec));
         let fields: Vec<&Field> = form.fields().collect();
         let rules = |access: &FieldAccess, path: &str| upload_rules(&fields, access, path, Operation::Create);
         let anyone = FieldAccess::default();
@@ -1808,7 +1813,7 @@ mod tests {
         let input = json!({ "comments": [{ "id": 1, "votes": 4 }, { "id": 2, "votes": 2, "pin": "decks/d.pdf" }] });
         let validated = json!({ "comments": [{ "votes": 4 }, { "votes": 2, "pin": "decks/d.pdf" }] });
         let kept = |form: Form<Post>| {
-            let keys = ItemKeys::of(&form, input.as_object().unwrap());
+            let keys = ItemKeys::of(&form.spec, input.as_object().unwrap());
             let mut kept = BTreeMap::new();
             let lists = form.fields().collect();
             let (record, values) = (record.as_object().unwrap(), validated.as_object().unwrap());

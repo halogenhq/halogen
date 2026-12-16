@@ -1,18 +1,17 @@
 use std::any::{Any, TypeId, type_name};
 use std::future::Future;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
 
-use super::definition::{RecordFn, UserBadgeFn, Words};
+use super::definition::{UserBadgeFn, Words};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::Badge;
 use crate::i18n::Label;
-use crate::resource::{BoxAbility, BoxFuture, ModelResource};
+use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, names};
 use crate::url::is_safe_url;
-
-pub(super) type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
 
 pub(super) type UserUrlFn<U> = dyn Fn(&U) -> laravel::Result<String> + Send + Sync;
 
@@ -30,11 +29,17 @@ pub(super) type UserUrlFn<U> = dyn Fn(&U) -> laravel::Result<String> + Send + Sy
 /// `tel`, hides the action, and so does a user whom its [`visible_for`](Self::visible_for) ability
 /// denies. Its name is its label in kebab case by the contract's naming rule, such as `view-on-blog`.
 pub struct UrlAction<M> {
+    spec: UrlActionSpec,
+    model: PhantomData<fn() -> M>,
+}
+
+/// What the panel reads of a URL action.
+pub struct UrlActionSpec {
     pub(crate) name: String,
     trigger: Trigger,
-    pub(super) url: Option<Box<UrlFn<M>>>,
+    pub(super) url: Option<RecordFn<Option<String>>>,
     open_url_in_new_tab: bool,
-    pub(super) visible: Option<Box<RecordFn<M>>>,
+    pub(super) visible: Option<RecordFn<bool>>,
     pub(super) ability: Option<UrlAbility>,
 }
 
@@ -42,49 +47,52 @@ impl<M> std::fmt::Debug for UrlAction<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("UrlAction")
-            .field("name", &self.name)
-            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
+            .field("name", &self.spec.name)
+            .field("open_url_in_new_tab", &self.spec.open_url_in_new_tab)
             .finish_non_exhaustive()
     }
 }
 
-impl<M> UrlAction<M> {
+impl<M: 'static> UrlAction<M> {
     /// An action labelled `label` that opens the record's URL, which `url_with` sets.
     pub fn new(label: impl Into<String>) -> Self {
         let label = label.into();
         Self {
-            name: names::kebab(&label),
-            trigger: Trigger {
-                label: Some(label.into()),
-                ..Trigger::default()
+            spec: UrlActionSpec {
+                name: names::kebab(&label),
+                trigger: Trigger {
+                    label: Some(label.into()),
+                    ..Trigger::default()
+                },
+                url: None,
+                open_url_in_new_tab: false,
+                visible: None,
+                ability: None,
             },
-            url: None,
-            open_url_in_new_tab: false,
-            visible: None,
-            ability: None,
+            model: PhantomData,
         }
     }
 
-    trigger_methods!();
+    trigger_methods!(spec.trigger);
 
-    trigger_style_methods!();
+    trigger_style_methods!(spec.trigger);
 
     /// The URL the action opens for a record, relative to the panel's page or absolute, or `None`
     /// for a record that doesn't show the action.
     pub fn url_with<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
-        self.url = Some(Box::new(move |record| url(record).into()));
+        self.spec.url = Some(RecordFn::new(move |record: &M| url(record).into()));
         self
     }
 
     /// Opens the URL in a new tab, which keeps the panel's page open.
     pub fn open_url_in_new_tab(mut self) -> Self {
-        self.open_url_in_new_tab = true;
+        self.spec.open_url_in_new_tab = true;
         self
     }
 
     /// Shows the action only on the records for which `visible_with` is true.
     pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-        self.visible = Some(Box::new(visible));
+        self.spec.visible = Some(RecordFn::new(visible));
         self
     }
 
@@ -97,10 +105,20 @@ impl<M> UrlAction<M> {
         U: Send + Sync + 'static,
         Mk: 'static,
     {
-        self.ability = Some(UrlAbility::new(ability));
+        self.spec.ability = Some(UrlAbility::new(ability));
         self
     }
 
+    pub(crate) fn into_spec(self) -> UrlActionSpec {
+        self.spec
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        &self.spec.name
+    }
+}
+
+impl UrlActionSpec {
     pub(super) fn source(&self) -> String {
         source("UrlAction", &self.trigger)
     }
@@ -117,9 +135,9 @@ impl<M> UrlAction<M> {
         self.url.is_some()
     }
 
-    pub(crate) fn on_record(&self, record: &M) -> Option<schema::EntryAction> {
-        let url = self.url.as_deref()?;
-        let shown = self.visible.as_ref().is_none_or(|visible| visible(record));
+    pub(crate) fn on_record(&self, record: &ErasedRecord<'_>) -> Option<schema::EntryAction> {
+        let url = self.url.as_ref()?;
+        let shown = self.visible.as_ref().is_none_or(|visible| visible.call(record));
         Some(schema::EntryAction {
             action: self.to_schema(),
             state: safe_url(url, record)
@@ -323,8 +341,8 @@ fn url_schema(name: &str, trigger: &Trigger, open_url_in_new_tab: bool) -> schem
     action
 }
 
-pub(super) fn safe_url<M>(url: &UrlFn<M>, record: &M) -> Option<String> {
-    url(record).filter(|url| is_safe_url(url))
+pub(super) fn safe_url(url: &RecordFn<Option<String>>, record: &ErasedRecord<'_>) -> Option<String> {
+    url.call(record).filter(|url| is_safe_url(url))
 }
 
 #[cfg(test)]
@@ -338,6 +356,10 @@ mod tests {
 
     struct Post {
         slug: &'static str,
+    }
+
+    fn record(post: &Post) -> ErasedRecord<'_> {
+        ErasedRecord::new("posts", post)
     }
 
     struct Reader {
@@ -354,9 +376,9 @@ mod tests {
 
     #[test]
     fn the_name_is_the_label_in_kebab_case() {
-        assert_eq!(UrlAction::<Post>::new("View on blog").name, "view-on-blog");
-        assert_eq!(UrlAction::<Post>::new("  Préview — draft ").name, "préview-draft");
-        assert_eq!(UrlAction::<Post>::new("Open on GitHub").name, "open-on-git-hub");
+        assert_eq!(UrlAction::<Post>::new("View on blog").name(), "view-on-blog");
+        assert_eq!(UrlAction::<Post>::new("  Préview — draft ").name(), "préview-draft");
+        assert_eq!(UrlAction::<Post>::new("Open on GitHub").name(), "open-on-git-hub");
     }
 
     #[test]
@@ -366,7 +388,7 @@ mod tests {
             .icon_button()
             .open_url_in_new_tab();
         assert_eq!(
-            serde_json::to_value(action.to_schema()).unwrap(),
+            serde_json::to_value(action.spec.to_schema()).unwrap(),
             json!({
                 "name": "view-on-blog",
                 "label": "View on blog",
@@ -380,29 +402,35 @@ mod tests {
 
     #[test]
     fn only_safe_urls_open() {
-        let action = UrlAction::<Post>::new("Open").url_with(|post| post.slug.to_owned());
-        let url = action.url.as_deref().unwrap();
+        let action = UrlAction::<Post>::new("Open").url_with(|post: &Post| post.slug.to_owned());
+        let url = action.spec.url.as_ref().unwrap();
         for allowed in ["/blog/1", "https://example.com", "mailto:ann@example.com"] {
-            assert_eq!(safe_url(url, &Post { slug: allowed }).as_deref(), Some(allowed));
+            assert_eq!(
+                safe_url(url, &record(&Post { slug: allowed })).as_deref(),
+                Some(allowed)
+            );
         }
         for denied in ["javascript:alert(1)", " javascript:x", "data:text/html,x"] {
-            assert_eq!(safe_url(url, &Post { slug: denied }), None, "{denied}");
+            assert_eq!(safe_url(url, &record(&Post { slug: denied })), None, "{denied}");
         }
-        let none = UrlAction::<Post>::new("Open").url_with(|_| None);
-        assert_eq!(safe_url(none.url.as_deref().unwrap(), &Post { slug: "/" }), None);
+        let none = UrlAction::<Post>::new("Open").url_with(|_: &Post| None);
+        assert_eq!(
+            safe_url(none.spec.url.as_ref().unwrap(), &record(&Post { slug: "/" })),
+            None
+        );
     }
 
     #[test]
     fn a_denied_ability_hides_the_action() {
         let action = UrlAction::<Post>::new("Add comment").visible_for(moderates);
-        assert!(!ready(action.is_visible_for(&Reader { moderates: false })).unwrap());
-        assert!(ready(action.is_visible_for(&Reader { moderates: true })).unwrap());
+        assert!(!ready(action.spec.is_visible_for(&Reader { moderates: false })).unwrap());
+        assert!(ready(action.spec.is_visible_for(&Reader { moderates: true })).unwrap());
     }
 
     #[test]
     fn an_ability_of_another_user_is_a_server_error() {
         let action = UrlAction::<Post>::new("Add comment").visible_for(moderates);
-        let error = ready(action.is_visible_for(&Post { slug: "hello" })).unwrap_err();
+        let error = ready(action.spec.is_visible_for(&Post { slug: "hello" })).unwrap_err();
         assert_eq!(error.status().as_u16(), 500);
     }
 
@@ -410,6 +438,6 @@ mod tests {
     #[should_panic(expected = "the URL action `add-comment`'s `visible_for` checks a")]
     fn an_ability_of_another_user_than_the_resources_fails_the_boot() {
         let action = UrlAction::<Post>::new("Add comment").visible_for(moderates);
-        action.ability.unwrap().assert_user::<Post>(&action.name);
+        action.spec.ability.unwrap().assert_user::<Post>(&action.spec.name);
     }
 }

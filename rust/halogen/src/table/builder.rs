@@ -18,7 +18,7 @@ use crate::entries::Infolist;
 use crate::i18n::Label;
 use crate::model_column::RelationKey;
 use crate::render_hook::HookComponent;
-use crate::resource::BoxAbility;
+use crate::resource::{BoxAbility, ErasedRecord};
 use crate::schema::{
     Color, ColumnManagerLayout, EntryStates, FiltersLayout, Icon, RecordActionsPosition, RecordClick, TableDensity,
     Width,
@@ -233,7 +233,7 @@ impl<M: 'static> Table<M> {
     /// expands and collapses it, and so does a click on the row with `RecordClick::Expand`. Its
     /// entries show the record's own columns.
     pub fn expand(mut self, infolist: Infolist<M>) -> Self {
-        self.expansion = Some(Arc::new(infolist));
+        self.expansion = Some(Arc::new(infolist.into()));
         self
     }
 
@@ -250,7 +250,7 @@ impl<M: 'static> Table<M> {
     pub async fn expansion_states<U: Send + Sync + 'static>(
         &self,
         user: Option<&U>,
-        record: &M,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
     ) -> laravel::Result<Option<EntryStates>> {
         match &self.expansion {

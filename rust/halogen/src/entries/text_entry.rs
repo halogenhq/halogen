@@ -7,12 +7,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
-use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
+use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List};
 use crate::i18n::Label;
 use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationValue, Text};
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
 };
@@ -42,7 +42,12 @@ use crate::table::{Aggregated, Computed, Counted, Related, Stored};
 ///
 /// The create page has no record, so an entry shows its [`placeholder`](Self::placeholder) there.
 pub struct TextEntry<M, V, S = Stored> {
-    entry: EntryBase<M>,
+    spec: TextEntrySpec,
+    model: PhantomData<fn() -> (M, V, S)>,
+}
+
+struct TextEntrySpec {
+    entry: EntryBase,
     builtin: schema::TextEntry,
     prefix: Option<Label>,
     suffix: Option<Label>,
@@ -50,7 +55,6 @@ pub struct TextEntry<M, V, S = Stored> {
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
     attachments: Option<FileStorage>,
-    value: PhantomData<fn() -> (V, S)>,
 }
 
 impl<M, V, S> std::fmt::Debug for TextEntry<M, V, S> {
@@ -72,7 +76,7 @@ impl<M, V> TextEntry<M, V> {
     }
 }
 
-impl<M, V> TextEntry<M, V, Computed> {
+impl<M: 'static, V> TextEntry<M, V, Computed> {
     /// Shows what `computed` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
     pub fn computed(name: &'static str, state: impl Fn(&M) -> V + Send + Sync + 'static) -> Self
@@ -80,7 +84,7 @@ impl<M, V> TextEntry<M, V, Computed> {
         V: Serialize,
     {
         // A state that doesn't serialize, such as a map with non-string keys, shows nothing.
-        let state = Box::new(move |record: &M| serde_json::to_value(state(record)).unwrap_or(Value::Null));
+        let state = RecordFn::new(move |record: &M| serde_json::to_value(state(record)).unwrap_or(Value::Null));
         Self::of(EntryBase::computed(name, state), None)
     }
 }
@@ -162,40 +166,31 @@ impl<M> TextEntry<M, Option<f64>, Aggregated> {
 }
 
 impl<M, V, S> TextEntry<M, V, S> {
-    fn of(entry: EntryBase<M>, relation: Option<(TypeId, &'static str)>) -> Self {
+    fn of(entry: EntryBase, relation: Option<(TypeId, &'static str)>) -> Self {
         Self {
-            entry,
-            builtin: schema::TextEntry::default(),
-            prefix: None,
-            suffix: None,
-            relation,
-            aggregate: None,
-            rendering: None,
-            attachments: None,
-            value: PhantomData,
+            spec: TextEntrySpec {
+                entry,
+                builtin: schema::TextEntry::default(),
+                prefix: None,
+                suffix: None,
+                relation,
+                aggregate: None,
+                rendering: None,
+                attachments: None,
+            },
+            model: PhantomData,
         }
     }
 
     fn of_aggregate<R: 'static>(value: RelationValue) -> Self {
-        Self {
-            aggregate: Some((TypeId::of::<R>(), value)),
-            ..Self::of(EntryBase::new(""), None)
-        }
-    }
-
-    #[track_caller]
-    fn json(&self, value: impl Serialize) -> Value {
-        serde_json::to_value(value).unwrap_or_else(|error| {
-            panic!(
-                "a value of the `{}` entry must serialize to JSON: {error}",
-                self.entry.name()
-            )
-        })
+        let mut entry = Self::of(EntryBase::new(""), None);
+        entry.spec.aggregate = Some((TypeId::of::<R>(), value));
+        entry
     }
 
     /// Cuts the text after `characters` characters and shows the rest on hover.
     pub fn limit(mut self, characters: u32) -> Self {
-        self.builtin.limit = Some(characters);
+        self.spec.builtin.limit = Some(characters);
         self
     }
 
@@ -207,26 +202,26 @@ impl<M, V, S> TextEntry<M, V, S> {
     #[track_caller]
     pub fn line_clamp(mut self, lines: u8) -> Self {
         assert!(lines > 0, "line_clamp needs at least one line");
-        self.builtin.line_clamp = Some(lines);
+        self.spec.builtin.line_clamp = Some(lines);
         self
     }
 
     /// Adds a button that copies the value to the clipboard.
     pub fn copyable(mut self) -> Self {
-        self.builtin.copyable = true;
+        self.spec.builtin.copyable = true;
         self
     }
 
     /// Shows the value as a badge, gray unless [`color`](Self::color) or [`colors`](Self::colors)
     /// says otherwise.
     pub fn badge(mut self) -> Self {
-        self.builtin.badge = true;
+        self.spec.builtin.badge = true;
         self
     }
 
     /// The color of the values that [`colors`](Self::colors) doesn't name.
     pub fn color(mut self, color: Color) -> Self {
-        self.builtin.color = Some(color);
+        self.spec.builtin.color = Some(color);
         self
     }
 
@@ -242,9 +237,9 @@ impl<M, V, S> TextEntry<M, V, S> {
         V: Serialize,
     {
         for (value, color) in colors {
-            let value = self.json(value.into());
-            self.builtin.colors.retain(|entry| entry.value != value);
-            self.builtin.colors.push(ValueColor { value, color });
+            let value = self.spec.json(value.into());
+            self.spec.builtin.colors.retain(|entry| entry.value != value);
+            self.spec.builtin.colors.push(ValueColor { value, color });
         }
         self
     }
@@ -262,9 +257,9 @@ impl<M, V, S> TextEntry<M, V, S> {
         V: Serialize,
     {
         for (value, label) in labels {
-            let value = self.json(value.into());
-            self.builtin.labels.retain(|entry| entry.value != value);
-            self.builtin.labels.push(ValueLabel {
+            let value = self.spec.json(value.into());
+            self.spec.builtin.labels.retain(|entry| entry.value != value);
+            self.spec.builtin.labels.push(ValueLabel {
                 value,
                 label: label.into(),
             });
@@ -307,7 +302,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     fn format(mut self, format: DateFormat) -> Self {
-        self.builtin.format = Some(format);
+        self.spec.builtin.format = Some(format);
         self
     }
 
@@ -317,7 +312,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Numeric,
     {
-        self.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
+        self.spec.builtin.numeric.get_or_insert_default().decimal_places = Some(decimal_places);
         self
     }
 
@@ -336,9 +331,9 @@ impl<M, V, S> TextEntry<M, V, S> {
         assert!(
             crate::i18n::is_currency(currency),
             "the currency of the `{}` entry is an ISO 4217 code, such as \"EUR\", not {currency:?}",
-            self.entry.name(),
+            self.spec.entry.name(),
         );
-        self.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self.spec.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
         self
     }
 
@@ -355,27 +350,27 @@ impl<M, V, S> TextEntry<M, V, S> {
         V: Numeric,
     {
         if let Some(problem) = crate::i18n::tag_problem(locale) {
-            panic!("the locale of the `{}` entry: {problem}", self.entry.name());
+            panic!("the locale of the `{}` entry: {problem}", self.spec.entry.name());
         }
-        self.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
+        self.spec.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
         self
     }
 
     /// Shows `prefix` before the value, such as a currency sign.
     pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
-        self.prefix = Some(prefix.into());
+        self.spec.prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after the value, such as a unit.
     pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
-        self.suffix = Some(suffix.into());
+        self.spec.suffix = Some(suffix.into());
         self
     }
 
     /// Shows `icon` before the value.
     pub fn icon(mut self, icon: Icon) -> Self {
-        self.builtin.icon = Some(icon);
+        self.spec.builtin.icon = Some(icon);
         self
     }
 
@@ -384,7 +379,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: EntryList<S>,
     {
-        self.builtin.list = true;
+        self.spec.builtin.list = true;
         self
     }
 
@@ -393,7 +388,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: EntryList<S>,
     {
-        self.builtin.bulleted = true;
+        self.spec.builtin.bulleted = true;
         self
     }
 
@@ -402,7 +397,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: EntryList<S>,
     {
-        self.builtin.limit_list = Some(items);
+        self.spec.builtin.limit_list = Some(items);
         self
     }
     /// Offers to show the items of a list that [`limit_list`](Self::limit_list) cuts, and to hide
@@ -411,7 +406,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: EntryList<S>,
     {
-        self.builtin.expandable_limited_list = true;
+        self.spec.builtin.expandable_limited_list = true;
         self
     }
 
@@ -421,7 +416,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Text,
     {
-        self.builtin.separator = Some(separator.into());
+        self.spec.builtin.separator = Some(separator.into());
         self
     }
 
@@ -431,8 +426,8 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Text,
     {
-        self.rendering = Some(Rendering::Markdown);
-        self.builtin.html = true;
+        self.spec.rendering = Some(Rendering::Markdown);
+        self.spec.builtin.html = true;
         self
     }
 
@@ -442,8 +437,8 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Text,
     {
-        self.rendering = Some(Rendering::Html);
-        self.builtin.html = true;
+        self.spec.rendering = Some(Rendering::Html);
+        self.spec.builtin.html = true;
         self
     }
 
@@ -457,7 +452,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Text,
     {
-        self.attachments.get_or_insert_default().set_disk(disk.into());
+        self.spec.attachments.get_or_insert_default().set_disk(disk.into());
         self
     }
 
@@ -468,33 +463,33 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: Text,
     {
-        self.attachments.get_or_insert_default().set_visibility(visibility);
+        self.spec.attachments.get_or_insert_default().set_visibility(visibility);
         self
     }
 
     /// Cuts the text after `words` words and shows the rest on hover.
     pub fn words(mut self, words: u32) -> Self {
-        self.builtin.words = Some(words);
+        self.spec.builtin.words = Some(words);
         self
     }
 
     /// Sets the size of the text, as in `TextSize::Large` for a headline. It is the panel's small
     /// size by default.
     pub fn size(mut self, size: TextSize) -> Self {
-        self.builtin.size = Some(size);
+        self.spec.builtin.size = Some(size);
         self
     }
 
     /// Sets the weight of the text, as in `FontWeight::SemiBold`.
     pub fn weight(mut self, weight: FontWeight) -> Self {
-        self.builtin.weight = Some(weight);
+        self.spec.builtin.weight = Some(weight);
         self
     }
 
     /// Sets the font of the text to one of the panel's three, as in `FontFamily::Mono` for slugs,
     /// codes and paths.
     pub fn font_family(mut self, family: FontFamily) -> Self {
-        self.builtin.font_family = Some(family);
+        self.spec.builtin.font_family = Some(family);
         self
     }
 
@@ -504,7 +499,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: DateTime,
     {
-        self.builtin.date_style = Some(style);
+        self.spec.builtin.date_style = Some(style);
         self
     }
 
@@ -514,7 +509,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     where
         V: DateTime,
     {
-        self.builtin.time_style = Some(style);
+        self.spec.builtin.time_style = Some(style);
         self
     }
 
@@ -554,7 +549,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     fn tooltip_format(mut self, format: DateFormat) -> Self {
-        self.builtin.date_tooltip = Some(format);
+        self.spec.builtin.date_tooltip = Some(format);
         self
     }
 
@@ -573,32 +568,44 @@ impl<M, V, S> TextEntry<M, V, S> {
         assert!(
             !V::WITHOUT_TIMEZONE,
             "the `{}` entry holds a date or a wall time, which no time zone shifts, so it takes no `timezone`",
-            self.entry.name(),
+            self.spec.entry.name(),
         );
         if let Err(error) = TimeZone::get(zone) {
             panic!("`{zone}` isn't a time zone: {error}");
         }
-        self.builtin.timezone = Some(zone.to_owned());
+        self.spec.builtin.timezone = Some(zone.to_owned());
         self
     }
 
     /// The color of the [`icon`](Self::icon), as in `Color::Primary`. It is the muted text's by
     /// default.
     pub fn icon_color(mut self, color: Color) -> Self {
-        self.builtin.icon_color = Some(color);
+        self.spec.builtin.icon_color = Some(color);
         self
     }
 
     /// Where the [`icon`](Self::icon) sits: `IconPosition::After` puts it after the value.
     pub fn icon_position(mut self, position: IconPosition) -> Self {
-        self.builtin.icon_position = Some(position);
+        self.spec.builtin.icon_position = Some(position);
         self
     }
 
     /// Keeps the text on one line, cut at the entry's edge, rather than wrapping it onto more.
     pub fn without_wrap(mut self) -> Self {
-        self.builtin.wrap = Some(false);
+        self.spec.builtin.wrap = Some(false);
         self
+    }
+}
+
+impl TextEntrySpec {
+    #[track_caller]
+    fn json(&self, value: impl Serialize) -> Value {
+        serde_json::to_value(value).unwrap_or_else(|error| {
+            panic!(
+                "a value of the `{}` entry must serialize to JSON: {error}",
+                self.entry.name()
+            )
+        })
     }
 }
 
@@ -615,12 +622,12 @@ impl<V: List> EntryList<Stored> for V {}
 impl<V: List> EntryList<Computed> for V {}
 impl<V> EntryList<Related> for V {}
 
-impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for TextEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -634,7 +641,7 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
         .into()
     }
 
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
+    fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {
         let mut value = self.entry.value(record, attributes);
         if let (Some(rendering), Value::String(text)) = (self.rendering, &mut value) {
             *text = match rendering {
@@ -676,7 +683,7 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
         })
     }
 
-    fn bind(&mut self, relations: &[EntryRelation<M>]) {
+    fn bind(&mut self, relations: &[EntryRelationSpec]) {
         if let Some((relation, value)) = self.aggregate {
             let Some(key) = aggregate_key(relations, relation, value) else {
                 panic!(
@@ -697,8 +704,7 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
             );
         };
         self.entry.set_name(key);
-        self.entry
-            .set_state(Box::new(move |record| column_of(related(record), column)));
+        self.entry.set_state(related.map(move |value| column_of(value, column)));
     }
 
     fn relation(&self) -> Option<TypeId> {
@@ -720,13 +726,13 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::entries::tests::ready;
-    use crate::entries::{Alignment, Entry, Infolist, InfolistComponent};
-    use crate::form::{Form, FormComponent, Operation, TextInput};
+    use crate::entries::tests::{ready, record};
+    use crate::entries::{Alignment, EntryRelation, Infolist};
+    use crate::form::{Form, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, Tag, User};
 
-    fn schema(entry: &impl InfolistComponent<Post>) -> Value {
-        serde_json::to_value(entry.to_schema()).unwrap()
+    fn schema<V, S>(entry: &TextEntry<Post, V, S>) -> Value {
+        serde_json::to_value(entry.spec.to_builtin()).unwrap()
     }
 
     #[test]
@@ -860,8 +866,8 @@ mod tests {
 
     #[test]
     fn an_entry_links_only_to_a_relative_url_or_an_allowed_scheme() {
-        let link =
-            |url: &'static str| Entry::url(&TextEntry::new(Post::TITLE).url_with(move |_| url.to_owned()), &Post);
+        let opened = |entry: TextEntry<Post, String>| entry.spec.entry.url(&record(&Post));
+        let link = |url: &'static str| opened(TextEntry::new(Post::TITLE).url_with(move |_| url.to_owned()));
         assert_eq!(link("/posts/1").as_deref(), Some("/posts/1"));
         assert_eq!(
             link("mailto:ann@example.com").as_deref(),
@@ -870,8 +876,8 @@ mod tests {
         assert_eq!(link("javascript:alert(1)"), None);
         assert_eq!(link("data:text/html,x"), None);
         let none = TextEntry::new(Post::TITLE).url_with(|_| None::<String>);
-        assert_eq!(Entry::url(&none, &Post), None);
-        assert_eq!(Entry::url(&TextEntry::new(Post::TITLE), &Post), None);
+        assert_eq!(opened(none), None);
+        assert_eq!(opened(TextEntry::new(Post::TITLE)), None);
     }
 
     #[test]
@@ -884,21 +890,27 @@ mod tests {
                 .hidden_on(Operation::Edit)
                 .url_with(|_: &Post| "/hidden".to_owned()),
         ));
-        assert_eq!(form.writable(Operation::Edit), ["title"]);
+        assert_eq!(form.spec.writable(Operation::Edit), ["title"]);
         let Value::Object(attributes) = json!({ "title": "Post", "created_at": "2026-12-02T10:00:00Z" }) else {
             unreachable!()
         };
-        let states = form.entry_states(Operation::Edit, &Post, &attributes).unwrap();
+        let states = form
+            .spec
+            .entry_states(Operation::Edit, &record(&Post), &attributes)
+            .unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "created_at": "2026-12-02T10:00:00Z", "greeting": "Hello" })
         );
         assert_eq!(states.urls, [("greeting".to_owned(), "/hello".to_owned())].into());
-        let shown = form.entry_states(Operation::Create, &Post, &Map::new()).unwrap();
+        let shown = form
+            .spec
+            .entry_states(Operation::Create, &record(&Post), &Map::new())
+            .unwrap();
         assert_eq!(shown.values["hidden"], json!(1));
         assert_eq!(
-            serde_json::to_value(FormComponent::to_schema(&TextEntry::new(Post::TITLE))).unwrap()["name"],
-            json!("title")
+            serde_json::to_value(form.to_schema()).unwrap()["components"][0]["name"],
+            json!("created_at")
         );
     }
 
@@ -933,7 +945,12 @@ mod tests {
             json!({ "component": "TextEntry", "name": "user__name", "label": "Author" })
         );
         assert_eq!(schema["components"][1]["label"], json!("Tags name"));
-        let states = ready(infolist.entry_states(&Post, &Map::new(), &Default::default())).unwrap();
+        let states = ready(
+            infolist
+                .spec
+                .entry_states(&record(&Post), &Map::new(), &Default::default()),
+        )
+        .unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "user__name": "Ann", "tags__name": ["rust", "tokio"], "comments__votes": null })
@@ -962,16 +979,29 @@ mod tests {
             json!({ "component": "TextEntry", "name": "comments_count", "label": "Comments" })
         );
         assert_eq!(schema["components"][1]["name"], json!("comments_sum_votes"));
-        assert!(infolist.shows_aggregate(Post::comments, RelationValue::Count, None));
-        assert!(!infolist.shows_aggregate(Post::comments, RelationValue::Exists, None));
         assert!(
-            !infolist.shows_relation(Post::comments, None),
+            infolist
+                .spec
+                .shows_aggregate(Post::comments, RelationValue::Count, None)
+        );
+        assert!(
+            !infolist
+                .spec
+                .shows_aggregate(Post::comments, RelationValue::Exists, None)
+        );
+        assert!(
+            !infolist.spec.shows_relation(Post::comments, None),
             "an aggregate loads no record"
         );
         let Value::Object(attributes) = json!({ "comments_count": 3, "comments_sum_votes": 12 }) else {
             unreachable!()
         };
-        let states = ready(infolist.entry_states(&Post, &attributes, &Default::default())).unwrap();
+        let states = ready(
+            infolist
+                .spec
+                .entry_states(&record(&Post), &attributes, &Default::default()),
+        )
+        .unwrap();
         assert_eq!(
             Value::Object(states.values),
             json!({ "comments_count": 3, "comments_sum_votes": 12 })

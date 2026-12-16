@@ -570,6 +570,11 @@ fn css_color(color: &'static str) -> &'static str {
 /// RichEditor::new(Post::content).toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic]])
 /// ```
 pub struct RichEditor<M, V> {
+    spec: RichEditorSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct RichEditorSpec {
     field: Field,
     format: ContentFormat,
     toolbar_buttons: Vec<Vec<ToolbarItem>>,
@@ -582,15 +587,14 @@ pub struct RichEditor<M, V> {
     plugins: Vec<&'static str>,
     merge_tags: Vec<(String, String)>,
     rules: Arc<RwLock<Rules>>,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for RichEditor<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("RichEditor")
-            .field("sticky_toolbar", &self.sticky_toolbar)
-            .field("resizable_images", &self.resizable_images)
+            .field("sticky_toolbar", &self.spec.sticky_toolbar)
+            .field("resizable_images", &self.spec.resizable_images)
             .finish_non_exhaustive()
     }
 }
@@ -641,21 +645,23 @@ impl<M, V> RichEditor<M, V> {
             )
         });
         let mut editor = Self {
-            field,
-            format,
-            toolbar_buttons: DEFAULT_TOOLBAR
-                .iter()
-                .map(|group| group.iter().copied().map(ToolbarItem::Tool).collect())
-                .collect(),
-            floating_toolbars: BTreeMap::new(),
-            text_colors: None,
-            sticky_toolbar: true,
-            min_height: None,
-            max_height: None,
-            resizable_images: false,
-            plugins: Vec::new(),
-            merge_tags: Vec::new(),
-            rules,
+            spec: RichEditorSpec {
+                field,
+                format,
+                toolbar_buttons: DEFAULT_TOOLBAR
+                    .iter()
+                    .map(|group| group.iter().copied().map(ToolbarItem::Tool).collect())
+                    .collect(),
+                floating_toolbars: BTreeMap::new(),
+                text_colors: None,
+                sticky_toolbar: true,
+                min_height: None,
+                max_height: None,
+                resizable_images: false,
+                plugins: Vec::new(),
+                merge_tags: Vec::new(),
+                rules,
+            },
             model: PhantomData,
         };
         editor.settle_colors();
@@ -667,17 +673,17 @@ impl<M, V> RichEditor<M, V> {
     /// A dropdown is a [`ToolbarButtonGroup`], which goes among the tools as a [`ToolbarItem`]:
     /// `toolbar_buttons::<ToolbarItem>(&[&[Bold.into(), ToolbarButtonGroup::new("Heading", [H2, H3]).into()]])`.
     pub fn toolbar_buttons<T: Into<ToolbarItem> + Clone>(mut self, groups: &[&[T]]) -> Self {
-        self.toolbar_buttons = groups
+        self.spec.toolbar_buttons = groups
             .iter()
             .map(|group| group.iter().cloned().map(Into::into).collect())
             .collect();
-        self.settle_colors();
+        self.spec.settle_colors();
         self
     }
 
     /// Takes `tools` off the toolbar and out of its dropdowns.
     pub fn without_toolbar_buttons(mut self, tools: &[RichEditorTool]) -> Self {
-        for group in &mut self.toolbar_buttons {
+        for group in &mut self.spec.toolbar_buttons {
             for item in group.iter_mut() {
                 if let ToolbarItem::Group(dropdown) = item {
                     dropdown.tools.retain(|tool| !tools.contains(tool));
@@ -688,8 +694,8 @@ impl<M, V> RichEditor<M, V> {
                 ToolbarItem::Group(dropdown) => !dropdown.tools.is_empty(),
             });
         }
-        self.toolbar_buttons.retain(|group| !group.is_empty());
-        self.settle_colors();
+        self.spec.toolbar_buttons.retain(|group| !group.is_empty());
+        self.spec.settle_colors();
         self
     }
 
@@ -700,33 +706,33 @@ impl<M, V> RichEditor<M, V> {
         mut self,
         toolbars: impl IntoIterator<Item = (RichEditorNode, &'a [RichEditorTool])>,
     ) -> Self {
-        self.floating_toolbars = toolbars
+        self.spec.floating_toolbars = toolbars
             .into_iter()
             .map(|(node, tools)| (node.name().to_owned(), tools.to_vec()))
             .collect();
-        self.settle_colors();
+        self.spec.settle_colors();
         self
     }
 
     /// Sets the colors that the text color tool offers, in order, in place of [`TextColor::defaults`].
     /// The content keeps only these colors' keys.
     pub fn text_colors(mut self, colors: impl IntoIterator<Item = TextColor>) -> Self {
-        self.text_colors = Some(colors.into_iter().collect());
-        self.settle_colors();
+        self.spec.text_colors = Some(colors.into_iter().collect());
+        self.spec.settle_colors();
         self
     }
 
     /// Lets the toolbar scroll away with the content, rather than stay at the top of the view while
     /// the editor is in it.
     pub fn without_sticky_toolbar(mut self) -> Self {
-        self.sticky_toolbar = false;
+        self.spec.sticky_toolbar = false;
         self
     }
 
     /// Sets the editor's least height, a CSS length such as `"16rem"`, which is `10rem` unless set.
     #[track_caller]
     pub fn min_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
-        self.min_height = Some(css_length(height.into()));
+        self.spec.min_height = Some(css_length(height.into()));
         self
     }
 
@@ -734,13 +740,13 @@ impl<M, V> RichEditor<M, V> {
     /// scrolls.
     #[track_caller]
     pub fn max_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
-        self.max_height = Some(css_length(height.into()));
+        self.spec.max_height = Some(css_length(height.into()));
         self
     }
 
     /// Lets the user resize an image by its handles, which stores its width and height.
     pub fn resizable_images(mut self) -> Self {
-        self.resizable_images = true;
+        self.spec.resizable_images = true;
         self
     }
 
@@ -753,15 +759,15 @@ impl<M, V> RichEditor<M, V> {
     /// `data`, `blob` and `file`.
     #[track_caller]
     pub fn link_protocols(mut self, protocols: impl IntoIterator<Item = &'static str>) -> Self {
-        self.rules_mut().set_link_protocols(protocols);
+        self.spec.rules_mut().set_link_protocols(protocols);
         self
     }
 
     /// Adds the plugin `P`'s TipTap extensions, whose elements, nodes and marks the content keeps.
     pub fn plugin<P: RichEditorPlugin>(mut self) -> Self {
-        if !self.plugins.contains(&P::NAME) {
-            self.plugins.push(P::NAME);
-            self.rules_mut().add_plugin::<P>();
+        if !self.spec.plugins.contains(&P::NAME) {
+            self.spec.plugins.push(P::NAME);
+            self.spec.rules_mut().add_plugin::<P>();
         }
         self
     }
@@ -770,7 +776,7 @@ impl<M, V> RichEditor<M, V> {
     /// needs: [`RichEditorTool::CustomBlocks`]. The content keeps a block of a type that the editor
     /// declares, with a config that decodes into it, and drops any other.
     pub fn custom_block<B: CustomBlock>(mut self) -> Self {
-        self.rules_mut().add_block::<B>();
+        self.spec.rules_mut().add_block::<B>();
         self
     }
 
@@ -779,7 +785,7 @@ impl<M, V> RichEditor<M, V> {
     /// policy allows the user to `view_any` them. The content stores a mention as the record's key
     /// and its label at the time.
     pub fn mentions<R: 'static>(mut self, mentions: Mentions<R>) -> Self {
-        let mut rules = self.rules_mut();
+        let mut rules = self.spec.rules_mut();
         rules.mentions = true;
         rules.mention_search = Some(Arc::new(MentionSearch {
             model: TypeId::of::<R>(),
@@ -800,12 +806,12 @@ impl<M, V> RichEditor<M, V> {
     /// When a tag doesn't serialize as a string.
     #[track_caller]
     pub fn merge_tags<T: Serialize, L: Into<String>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self {
-        self.merge_tags = tags
+        self.spec.merge_tags = tags
             .into_iter()
             .map(|(tag, label)| (merge_tag_name(&tag), label.into()))
             .collect();
-        let names = self.merge_tags.iter().map(|(name, _)| name.clone()).collect();
-        self.rules_mut().merge_tags = names;
+        let names = self.spec.merge_tags.iter().map(|(name, _)| name.clone()).collect();
+        self.spec.rules_mut().merge_tags = names;
         self
     }
 
@@ -825,10 +831,47 @@ impl<M, V> RichEditor<M, V> {
     /// token, which every open editor receives. The panel must broadcast through Reverb, which carries
     /// the edits between the browsers; without it, the field is a plain editor.
     pub fn collaborative(mut self) -> Self {
-        self.rules_mut().collaborative = true;
+        self.spec.rules_mut().collaborative = true;
         self
     }
 
+    /// Stores the attached images on the disk named `disk`, as `config/filesystems` configures it.
+    /// The images of the disk named `public` have public URLs, which the content keeps, and any
+    /// other disk's are shown through signed URLs that expire, unless
+    /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
+    pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self {
+        self.spec.upload_mut().storage.set_disk(disk.into());
+        self
+    }
+
+    /// Stores the attached images in `directory` of the disk, such as `"attachments"`.
+    pub fn file_attachments_directory(mut self, directory: &str) -> Self {
+        self.spec.upload_mut().directory = directory.trim_matches('/').to_owned();
+        self
+    }
+
+    /// Whether the content keeps the images' public URLs, or the editor shows them through signed
+    /// URLs that last 30 minutes.
+    pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self {
+        self.spec.upload_mut().storage.set_visibility(visibility);
+        self
+    }
+
+    /// Takes only images of these MIME types, which the `mimes` rule checks by the file's content.
+    pub fn file_attachments_accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
+        self.spec.upload_mut().rules.accepted_file_types = types.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
+    /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
+    pub fn file_attachments_max_size(mut self, kilobytes: u32) -> Self {
+        self.spec.upload_mut().rules.max_size = Some(kilobytes);
+        self
+    }
+}
+
+impl RichEditorSpec {
     fn rules_mut(&mut self) -> std::sync::RwLockWriteGuard<'_, Rules> {
         self.rules.write().unwrap_or_else(PoisonError::into_inner)
     }
@@ -856,41 +899,6 @@ impl<M, V> RichEditor<M, V> {
     fn settle_colors(&mut self) {
         let colors = self.colors().iter().map(|color| color.name.to_owned()).collect();
         self.rules_mut().colors = colors;
-    }
-
-    /// Stores the attached images on the disk named `disk`, as `config/filesystems` configures it.
-    /// The images of the disk named `public` have public URLs, which the content keeps, and any
-    /// other disk's are shown through signed URLs that expire, unless
-    /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
-    pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self {
-        self.upload_mut().storage.set_disk(disk.into());
-        self
-    }
-
-    /// Stores the attached images in `directory` of the disk, such as `"attachments"`.
-    pub fn file_attachments_directory(mut self, directory: &str) -> Self {
-        self.upload_mut().directory = directory.trim_matches('/').to_owned();
-        self
-    }
-
-    /// Whether the content keeps the images' public URLs, or the editor shows them through signed
-    /// URLs that last 30 minutes.
-    pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self {
-        self.upload_mut().storage.set_visibility(visibility);
-        self
-    }
-
-    /// Takes only images of these MIME types, which the `mimes` rule checks by the file's content.
-    pub fn file_attachments_accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
-        self.upload_mut().rules.accepted_file_types = types.into_iter().map(Into::into).collect();
-        self
-    }
-
-    /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
-    /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
-    pub fn file_attachments_max_size(mut self, kilobytes: u32) -> Self {
-        self.upload_mut().rules.max_size = Some(kilobytes);
-        self
     }
 
     fn upload_mut(&mut self) -> &mut Upload {
@@ -949,7 +957,7 @@ impl<M, V> RichEditor<M, V> {
     }
 }
 
-field!(RichEditor<V>);
+field!(RichEditor<V>, RichEditorSpec);
 
 #[track_caller]
 pub(crate) fn merge_tag_name<T: Serialize>(tag: &T) -> String {

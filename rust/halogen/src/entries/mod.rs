@@ -2,199 +2,41 @@
 //! [`Infolist`] lays them out on its View page, and a form shows them beside its fields, where they
 //! are never validated, dehydrated or written.
 
-use std::any::{Any, TypeId};
-
-use laravel::auth::Ability;
-use serde_json::{Map, Value};
+use std::marker::PhantomData;
 
 use crate::action::{ActionName, UrlAction};
-use crate::form::field::FieldAbility;
-use crate::form::{OPERATIONS, hide_within};
-use crate::i18n::Label;
-use crate::model_column::{RelationValue, label_for};
-use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
-use crate::schema::{self, ColumnSpan, Operation, Responsive, Visibility};
-use crate::url::is_safe_url;
 
 mod code_entry;
 mod color_entry;
 mod icon_entry;
 mod image_entry;
-mod infolist;
+pub(crate) mod infolist;
 mod key_value_entry;
-mod relation;
+pub(crate) mod relation;
 mod repeatable_entry;
+mod spec;
 mod text_entry;
 
 pub use code_entry::CodeEntry;
 pub use color_entry::ColorEntry;
 pub use icon_entry::IconEntry;
 pub use image_entry::ImageEntry;
-pub(crate) use infolist::entry_schema_for;
-pub use infolist::{Infolist, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
+pub use infolist::{Infolist, InfolistAccess, InfolistComponent};
+pub(crate) use infolist::{InfolistComponentSpec, InfolistEntry, InfolistLayout, InfolistSpec};
 pub use key_value_entry::KeyValueEntry;
 pub use relation::EntryRelation;
+pub(crate) use relation::EntryRelationSpec;
 pub use repeatable_entry::{EntryItems, MAX_ITEMS_FOR_PROCESSING, RepeatableEntry, TableColumn};
+pub(crate) use spec::{EntryBase, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states};
 pub use text_entry::{EntryList, TextEntry};
-
-/// A component that shows a value of the record of the model `M`. The page receives the value in
-/// the record, under the entry's name.
-pub trait Entry<M>: Send + Sync {
-    /// The key of the entry's value in the record. It must differ from the form's fields' names,
-    /// whose values the entry would otherwise replace.
-    fn name(&self) -> &'static str;
-
-    /// Whether the entry is hidden on `operation`'s page, which then receives no value of it.
-    fn is_hidden_on(&self, operation: Operation) -> bool;
-
-    /// Whether `user`, or a guest when `user` is `None`, may see the entry, by the policy method of its
-    /// `visible_for`. A user it denies receives neither the entry nor its value.
-    fn is_visible_for<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, bool> {
-        let _ = user;
-        Box::pin(async { Ok(true) })
-    }
-
-    /// The policy method of the entry's `visible_for`, which `halogen:mcp` names.
-    #[cfg(feature = "dev-mcp")]
-    fn visible_for_method(&self) -> Option<&'static str> {
-        None
-    }
-
-    /// Whether the entry shows on `record`, by its `visible_with` closure. A record it hides sends
-    /// neither the entry nor its value.
-    fn is_visible_on(&self, record: &M) -> bool {
-        let _ = record;
-        true
-    }
-
-    /// The value the entry shows of `record`, whose `attributes` are the record as its model
-    /// serializes it. A repeatable entry fails with a `413` when it holds more items than it
-    /// processes.
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value>;
-
-    /// Turns `state`, what [`state`](Self::state) gave, into what the View page's infolist shows,
-    /// as the URLs of an image entry's files in place of their paths.
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
-        let _ = state;
-        Box::pin(async { Ok(()) })
-    }
-
-    /// The URL that the entry links to on `record`: none unless it is relative, or its scheme is
-    /// `http`, `https`, `mailto` or `tel`.
-    fn url(&self, record: &M) -> Option<String>;
-
-    /// The action beside the entry's value on `record` for `user`, if it has one: a URL action that
-    /// its `visible_for` ability hides from the user has no state.
-    fn suffix_action<'a>(
-        &'a self,
-        user: &'a (dyn Any + Send + Sync),
-        record: &M,
-    ) -> BoxFuture<'a, Option<SuffixAction>> {
-        let _ = (user, record);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// The relation that the entry shows, which the View page loads with the record: a relationship
-    /// entry's relation method, by its type.
-    fn relation(&self) -> Option<TypeId> {
-        None
-    }
-
-    /// The aggregate of a relation's records that the entry shows, which the View page's query
-    /// computes with the record: the relation method, by its type, and what it computes.
-    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
-        None
-    }
-}
-
-/// What an entry's suffix action is on a record, which [`Entry::suffix_action`] gives.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SuffixAction {
-    /// An action of the resource, by name, which the View page finds among the resource's record
-    /// actions and its header's, with its state on the record.
-    Named(&'static str),
-    /// A URL action, with its state on the record.
-    Shown(Box<schema::EntryAction>),
-}
-
-pub(crate) fn entry_states<'a, M: 'a>(
-    entries: impl IntoIterator<Item = &'a dyn Entry<M>>,
-    operation: Operation,
-    record: &M,
-    attributes: &Map<String, Value>,
-) -> laravel::Result<schema::EntryStates> {
-    let mut states = schema::EntryStates::default();
-    for entry in entries.into_iter().filter(|entry| !entry.is_hidden_on(operation)) {
-        let name = entry.name().to_owned();
-        if let Some(url) = entry.url(record) {
-            states.urls.insert(name.clone(), url);
-        }
-        states.values.insert(name, entry.state(record, attributes)?);
-    }
-    Ok(states)
-}
-
-pub(crate) async fn resolve_states<'a, M: 'a>(
-    entries: impl IntoIterator<Item = &'a dyn Entry<M>>,
-    states: &mut schema::EntryStates,
-) -> laravel::Result<()> {
-    for entry in entries {
-        if let Some(state) = states.values.get_mut(entry.name()) {
-            entry.resolve(state).await?;
-        }
-    }
-    Ok(())
-}
-
-type UrlFn<M> = dyn Fn(&M) -> Option<String> + Send + Sync;
-
-type State<M> = Box<dyn Fn(&M) -> Value + Send + Sync>;
-
-type VisibleFn<M> = dyn Fn(&M) -> bool + Send + Sync;
-
-pub(crate) enum ShownAction<M> {
-    Named(&'static str),
-    Url(Box<UrlAction<M>>),
-}
-
-impl<M> ShownAction<M> {
-    pub(crate) fn name(&self) -> &str {
-        match self {
-            Self::Named(name) => name,
-            Self::Url(action) => &action.name,
-        }
-    }
-
-    pub(crate) fn on_record<'a>(
-        &'a self,
-        user: &'a (dyn Any + Send + Sync),
-        record: &M,
-    ) -> BoxFuture<'a, Option<SuffixAction>> {
-        let (action, shown) = match self {
-            Self::Named(name) => {
-                let name = *name;
-                return Box::pin(async move { Ok(Some(SuffixAction::Named(name))) });
-            }
-            Self::Url(action) => (action, action.on_record(record)),
-        };
-        Box::pin(async move {
-            let Some(mut shown) = shown else {
-                return Ok(None);
-            };
-            if !action.is_visible_for(user).await? {
-                shown.state = None;
-            }
-            Ok(Some(SuffixAction::Shown(Box::new(shown))))
-        })
-    }
-}
 
 /// The resource's record actions that an infolist section shows in its header, beside its heading,
 /// as in `Section::new("Publishing").header_actions(InfolistActions::new().add::<Publish>())`. The
 /// View page shows each as the record offers it to the user, and runs it as the page's header does.
 pub struct InfolistActions<M> {
-    actions: Vec<ShownAction<M>>,
+    actions: Vec<ShownAction>,
+    model: PhantomData<fn() -> M>,
 }
 
 impl<M> std::fmt::Debug for InfolistActions<M> {
@@ -209,7 +51,10 @@ impl<M> std::fmt::Debug for InfolistActions<M> {
 
 impl<M> Default for InfolistActions<M> {
     fn default() -> Self {
-        Self { actions: Vec::new() }
+        Self {
+            actions: Vec::new(),
+            model: PhantomData,
+        }
     }
 }
 
@@ -235,6 +80,7 @@ impl<M> InfolistActions<M> {
     /// When `action` has no URL.
     #[track_caller]
     pub fn add_url(mut self, action: UrlAction<M>) -> Self {
+        let action = action.into_spec();
         assert!(
             action.has_url(),
             "the header action `{}` has no URL: give it one with `url_with`",
@@ -244,311 +90,44 @@ impl<M> InfolistActions<M> {
         self
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &ShownAction<M>> {
-        self.actions.iter()
-    }
-}
-
-pub(crate) struct EntryBase<M> {
-    name: &'static str,
-    label: Option<Label>,
-    hidden_label: bool,
-    inline_label: bool,
-    hidden_on: Vec<Operation>,
-    visible_on: Vec<Operation>,
-    visible_for: Option<FieldAbility>,
-    visible: Option<Box<VisibleFn<M>>>,
-    placeholder: Option<Label>,
-    helper_text: Option<Label>,
-    tooltip: Option<Label>,
-    alignment: Option<Alignment>,
-    url: Option<Box<UrlFn<M>>>,
-    open_url_in_new_tab: bool,
-    column_span: Responsive<ColumnSpan>,
-    column_start: Responsive<u8>,
-    column_order: Responsive<i16>,
-    state: Option<State<M>>,
-    suffix: Option<ShownAction<M>>,
-}
-
-impl<M> EntryBase<M> {
-    pub(crate) fn new(name: &'static str) -> Self {
-        Self {
-            name,
-            label: None,
-            hidden_label: false,
-            inline_label: false,
-            hidden_on: Vec::new(),
-            visible_on: Vec::new(),
-            visible_for: None,
-            visible: None,
-            placeholder: None,
-            helper_text: None,
-            tooltip: None,
-            alignment: None,
-            url: None,
-            open_url_in_new_tab: false,
-            column_span: Responsive::default(),
-            column_start: Responsive::default(),
-            column_order: Responsive::default(),
-            state: None,
-            suffix: None,
-        }
-    }
-
-    pub(crate) fn computed(name: &'static str, state: State<M>) -> Self {
-        Self {
-            state: Some(state),
-            ..Self::new(name)
-        }
-    }
-
-    pub(crate) fn set_name(&mut self, name: &'static str) {
-        self.name = name;
-    }
-
-    pub(crate) fn set_state(&mut self, state: State<M>) {
-        self.state = Some(state);
-    }
-
-    pub(crate) fn name(&self) -> &'static str {
-        self.name
-    }
-
-    pub(crate) fn set_label(&mut self, label: Label) {
-        self.label = Some(label);
-    }
-
-    pub(crate) fn hide_label(&mut self) {
-        self.hidden_label = true;
-    }
-
-    pub(crate) fn set_inline_label(&mut self) {
-        self.inline_label = true;
-    }
-
-    pub(crate) fn hide_on(&mut self, operation: Operation) {
-        push_once(&mut self.hidden_on, operation);
-    }
-
-    pub(crate) fn show_on(&mut self, operation: Operation) {
-        push_once(&mut self.visible_on, operation);
-    }
-
-    pub(crate) fn set_visible_to<U, A, Mk>(&mut self, ability: A)
-    where
-        U: Send + Sync + 'static,
-        A: Ability<U, (), Mk> + 'static,
-    {
-        self.visible_for = Some(FieldAbility::new(ability));
-    }
-
-    pub(crate) fn set_visible(&mut self, visible: Box<VisibleFn<M>>) {
-        self.visible = Some(visible);
-    }
-
-    pub(crate) fn set_placeholder(&mut self, placeholder: Label) {
-        self.placeholder = Some(placeholder);
-    }
-
-    pub(crate) fn set_helper_text(&mut self, text: Label) {
-        self.helper_text = Some(text);
-    }
-
-    pub(crate) fn set_tooltip(&mut self, tooltip: Label) {
-        self.tooltip = Some(tooltip);
-    }
-
-    pub(crate) fn set_alignment(&mut self, alignment: Alignment) {
-        self.alignment = Some(alignment);
-    }
-
-    pub(crate) fn set_url(&mut self, url: Box<UrlFn<M>>) {
-        self.url = Some(url);
-    }
-
-    pub(crate) fn open_url_in_new_tab(&mut self) {
-        self.open_url_in_new_tab = true;
-    }
-
-    pub(crate) fn set_column_span(&mut self, span: Responsive<ColumnSpan>) {
-        self.column_span = span;
-    }
-
-    pub(crate) fn set_column_start(&mut self, start: Responsive<u8>) {
-        self.column_start = start;
-    }
-
-    pub(crate) fn set_column_order(&mut self, order: Responsive<i16>) {
-        self.column_order = order;
-    }
-
-    pub(crate) fn set_suffix_action<A: ActionName>(&mut self) {
-        self.suffix = Some(ShownAction::Named(A::NAME));
-    }
-
-    #[track_caller]
-    pub(crate) fn set_suffix_url_action(&mut self, action: UrlAction<M>) {
-        assert!(
-            action.has_url(),
-            "the `{}` entry's suffix action `{}` has no URL: give it one with `url_with`",
-            self.name,
-            action.name
-        );
-        self.suffix = Some(ShownAction::Url(Box::new(action)));
-    }
-
-    pub(crate) fn is_hidden_on(&self, operation: Operation) -> bool {
-        self.hidden_on.contains(&operation) || (!self.visible_on.is_empty() && !self.visible_on.contains(&operation))
-    }
-
-    pub(crate) fn hide_with(&mut self, layout: &Visibility) {
-        hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
-    }
-
-    pub(crate) async fn is_visible_for(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
-        match &self.visible_for {
-            Some(ability) => ability.allows(user).await,
-            None => Ok(true),
-        }
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    pub(crate) fn visible_for_method(&self) -> Option<&'static str> {
-        self.visible_for.as_ref().map(FieldAbility::method)
-    }
-
-    pub(crate) fn is_visible_on(&self, record: &M) -> bool {
-        self.visible.as_ref().is_none_or(|visible| visible(record))
-    }
-
-    // A form shows its entries to every user who opens it, so an entry for the View page alone panics.
-    #[track_caller]
-    pub(crate) fn assert_in_form(&self) {
-        assert!(
-            self.visible_for.is_none() && self.visible.is_none() && self.suffix.is_none(),
-            "the `{}` entry's `visible_for`, `visible_with` and suffix action apply on the View page: put it in the \
-             resource's `infolist()`, or hide it from a form with a layout's `visible_for`",
-            self.name
-        );
-    }
-
-    pub(crate) fn value(&self, record: &M, attributes: &Map<String, Value>) -> Value {
-        match &self.state {
-            Some(state) => state(record),
-            None => attributes.get(self.name).cloned().unwrap_or(Value::Null),
-        }
-    }
-
-    pub(crate) fn url(&self, record: &M) -> Option<String> {
-        self.url
-            .as_ref()
-            .and_then(|url| url(record))
-            .filter(|url| is_safe_url(url))
-    }
-
-    pub(crate) fn suffix_action<'a>(
-        &'a self,
-        user: &'a (dyn Any + Send + Sync),
-        record: &M,
-    ) -> BoxFuture<'a, Option<SuffixAction>> {
-        match &self.suffix {
-            Some(action) => action.on_record(user, record),
-            None => Box::pin(async { Ok(None) }),
-        }
-    }
-
-    pub(crate) fn to_schema(&self) -> schema::EntryBase {
-        schema::EntryBase {
-            name: self.name.into(),
-            label: self.label.as_ref().map_or_else(|| label_for(self.name), Label::text),
-            hidden_label: self.hidden_label,
-            inline_label: self.inline_label,
-            hidden_on: OPERATIONS
-                .into_iter()
-                .filter(|operation| self.is_hidden_on(*operation))
-                .collect(),
-            placeholder: self.placeholder.as_ref().map(Label::text),
-            helper_text: self.helper_text.as_ref().map(Label::text),
-            tooltip: self.tooltip.as_ref().map(Label::text),
-            alignment: self.alignment,
-            open_url_in_new_tab: self.open_url_in_new_tab,
-            column_span: self.column_span,
-            column_start: self.column_start,
-            column_order: self.column_order,
-            suffix_action: None,
-        }
-    }
-}
-
-fn push_once(operations: &mut Vec<Operation>, operation: Operation) {
-    if !operations.contains(&operation) {
-        operations.push(operation);
-    }
-}
-
-pub(crate) trait EntryKind<M> {
-    fn base(&self) -> &EntryBase<M>;
-
-    fn base_mut(&mut self) -> &mut EntryBase<M>;
-
-    fn to_builtin(&self) -> schema::Component;
-
-    fn state(&self, record: &M, attributes: &Map<String, Value>) -> laravel::Result<Value> {
-        Ok(self.base().value(record, attributes))
-    }
-
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
-        let _ = state;
-        Box::pin(async { Ok(()) })
-    }
-
-    fn bind(&mut self, relations: &[EntryRelation<M>]) {
-        let _ = relations;
-    }
-
-    fn relation(&self) -> Option<TypeId> {
-        None
-    }
-
-    fn aggregate(&self) -> Option<(TypeId, RelationValue)> {
-        None
+    pub(crate) fn into_shown(self) -> Vec<ShownAction> {
+        self.actions
     }
 }
 
 macro_rules! entry {
     ([$($param:ident),*] $ty:ty) => {
-        impl<M, $($param),*> $ty {
+        impl<M: 'static, $($param),*> $ty {
             /// Sets the label, as words or a key of the application's
             /// [`Catalog`]($crate::i18n::Catalog). It defaults to the name, as in "Created at".
             pub fn label(mut self, label: impl Into<$crate::i18n::Label>) -> Self {
-                self.entry.set_label(label.into());
+                self.spec.entry.set_label(label.into());
                 self
             }
 
             /// Hides the label, which screen readers still read out.
             pub fn hidden_label(mut self) -> Self {
-                self.entry.hide_label();
+                self.spec.entry.hide_label();
                 self
             }
 
             /// Shows the label beside the value rather than above it, in a column of labels that
             /// keeps the values of the infolist's inline entries in line.
             pub fn inline_label(mut self) -> Self {
-                self.entry.set_inline_label();
+                self.spec.entry.set_inline_label();
                 self
             }
 
             /// Hides the entry on the create, edit or View page, which then receives no value of it.
             pub fn hidden_on(mut self, operation: $crate::schema::Operation) -> Self {
-                self.entry.hide_on(operation);
+                self.spec.entry.hide_on(operation);
                 self
             }
 
             /// Shows the entry on `operation`'s page only, or with more calls, on their pages only,
             /// and hides it on the others, as [`hidden_on`](Self::hidden_on) does.
             pub fn visible_on(mut self, operation: $crate::schema::Operation) -> Self {
-                self.entry.show_on(operation);
+                self.spec.entry.show_on(operation);
                 self
             }
 
@@ -560,7 +139,7 @@ macro_rules! entry {
             where
                 U: Send + Sync + 'static,
             {
-                self.entry.set_visible_to(ability);
+                self.spec.entry.set_visible_to(ability);
                 self
             }
 
@@ -569,31 +148,31 @@ macro_rules! entry {
             /// entry out, and the server never sends its value. It applies in an infolist, as
             /// [`visible_for`](Self::visible_for) does.
             pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
-                self.entry.set_visible(::std::boxed::Box::new(visible));
+                self.spec.entry.set_visible($crate::resource::RecordFn::new(visible));
                 self
             }
 
             /// Sets the text shown when the entry has no value, as on the create page.
             pub fn placeholder(mut self, placeholder: impl Into<$crate::i18n::Label>) -> Self {
-                self.entry.set_placeholder(placeholder.into());
+                self.spec.entry.set_placeholder(placeholder.into());
                 self
             }
 
             /// Shows a hint below the value.
             pub fn helper_text(mut self, text: impl Into<$crate::i18n::Label>) -> Self {
-                self.entry.set_helper_text(text.into());
+                self.spec.entry.set_helper_text(text.into());
                 self
             }
 
             /// Shows `tooltip` on hover or focus of the value.
             pub fn tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
-                self.entry.set_tooltip(tooltip.into());
+                self.spec.entry.set_tooltip(tooltip.into());
                 self
             }
 
             /// Aligns the value, as in `Alignment::End`. It sits at the start by default.
             pub fn alignment(mut self, alignment: $crate::schema::Alignment) -> Self {
-                self.entry.set_alignment(alignment);
+                self.spec.entry.set_alignment(alignment);
                 self
             }
 
@@ -601,14 +180,13 @@ macro_rules! entry {
             /// or absolute, or to none. A URL whose scheme isn't `http`, `https`, `mailto` or `tel`,
             /// such as `javascript:`, links nowhere.
             pub fn url_with<U: Into<Option<String>>>(mut self, url: impl Fn(&M) -> U + Send + Sync + 'static) -> Self {
-                self.entry
-                    .set_url(::std::boxed::Box::new(move |record| url(record).into()));
+                self.spec.entry.set_url($crate::resource::RecordFn::new(move |record: &M| url(record).into()));
                 self
             }
 
             /// Opens the entry's URL in a new tab, which keeps the panel's page open.
             pub fn open_url_in_new_tab(mut self) -> Self {
-                self.entry.open_url_in_new_tab();
+                self.spec.entry.open_url_in_new_tab();
                 self
             }
 
@@ -619,7 +197,7 @@ macro_rules! entry {
             /// `record_actions` or `view_header_actions`, or the View page fails with a `500` that
             /// names it. It applies in an infolist, as [`visible_for`](Self::visible_for) does.
             pub fn suffix_action<Act: $crate::action::ActionName>(mut self) -> Self {
-                self.entry.set_suffix_action::<Act>();
+                self.spec.entry.set_suffix_action::<Act>();
                 self
             }
 
@@ -633,7 +211,7 @@ macro_rules! entry {
             /// When `action` has no URL.
             #[track_caller]
             pub fn suffix_url_action(mut self, action: $crate::action::UrlAction<M>) -> Self {
-                self.entry.set_suffix_url_action(action);
+                self.spec.entry.set_suffix_url_action(action);
                 self
             }
 
@@ -643,13 +221,13 @@ macro_rules! entry {
                 mut self,
                 span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>,
             ) -> Self {
-                self.entry.set_column_span(span.into());
+                self.spec.entry.set_column_span(span.into());
                 self
             }
 
             /// Spans every grid column, on every screen.
             pub fn column_span_full(mut self) -> Self {
-                self.entry
+                self.spec.entry
                     .set_column_span($crate::schema::Responsive::all($crate::schema::ColumnSpan::Full));
                 self
             }
@@ -657,7 +235,7 @@ macro_rules! entry {
             /// Starts the entry at a grid column: a number at every container size, or
             /// [`Responsive`](crate::schema::Responsive) of them.
             pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
-                self.entry.set_column_start(start.into().map(|n| n.max(1)));
+                self.spec.entry.set_column_start(start.into().map(|n| n.max(1)));
                 self
             }
 
@@ -665,7 +243,7 @@ macro_rules! entry {
             /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
             /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
             pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
-                self.entry.set_column_order(order.into());
+                self.spec.entry.set_column_order(order.into());
                 self
             }
         }
@@ -674,91 +252,9 @@ macro_rules! entry {
 
 macro_rules! entry_component {
     ([$($param:ident),*] $ty:ty) => {
-        impl<M: 'static, $($param: 'static),*> $crate::entries::Entry<M> for $ty {
-            fn name(&self) -> &'static str {
-                $crate::entries::EntryKind::base(self).name()
-            }
-
-            fn is_hidden_on(&self, operation: $crate::schema::Operation) -> bool {
-                $crate::entries::EntryKind::base(self).is_hidden_on(operation)
-            }
-
-            fn is_visible_for<'a>(
-                &'a self,
-                user: ::core::option::Option<&'a (dyn ::std::any::Any + Send + Sync)>,
-            ) -> $crate::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_for(user))
-            }
-
-            #[cfg(feature = "dev-mcp")]
-            fn visible_for_method(&self) -> ::core::option::Option<&'static str> {
-                $crate::entries::EntryKind::base(self).visible_for_method()
-            }
-
-            fn is_visible_on(&self, record: &M) -> bool {
-                $crate::entries::EntryKind::base(self).is_visible_on(record)
-            }
-
-            fn state(
-                &self,
-                record: &M,
-                attributes: &::serde_json::Map<::std::string::String, ::serde_json::Value>,
-            ) -> ::laravel::Result<::serde_json::Value> {
-                $crate::entries::EntryKind::state(self, record, attributes)
-            }
-
-            fn resolve<'a>(&'a self, state: &'a mut ::serde_json::Value) -> $crate::macro_support::BoxFuture<'a, ()> {
-                $crate::entries::EntryKind::resolve(self, state)
-            }
-
-            fn url(&self, record: &M) -> ::core::option::Option<::std::string::String> {
-                $crate::entries::EntryKind::base(self).url(record)
-            }
-
-            fn suffix_action<'a>(
-                &'a self,
-                user: &'a (dyn ::std::any::Any + Send + Sync),
-                record: &M,
-            ) -> $crate::macro_support::BoxFuture<'a, ::core::option::Option<$crate::entries::SuffixAction>> {
-                $crate::entries::EntryKind::base(self).suffix_action(user, record)
-            }
-
-            fn relation(&self) -> ::core::option::Option<::std::any::TypeId> {
-                $crate::entries::EntryKind::relation(self)
-            }
-
-            fn aggregate(
-                &self,
-            ) -> ::core::option::Option<(::std::any::TypeId, $crate::table::RelationValue)> {
-                $crate::entries::EntryKind::aggregate(self)
-            }
-        }
-
         impl<M: 'static, $($param: 'static),*> $crate::entries::InfolistComponent<M> for $ty {
-            fn to_schema(&self) -> $crate::schema::Component {
-                $crate::entries::EntryKind::to_builtin(self)
-            }
-
-            fn to_schema_for(
-                &self,
-                access: &$crate::entries::InfolistAccess,
-            ) -> ::core::option::Option<$crate::schema::Component> {
-                $crate::entries::entry_schema_for(self, access)
-            }
-
-            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
-                $crate::entries::EntryKind::base_mut(self).hide_with(layout);
-            }
-
-            fn bind_relations(&mut self, relations: &[$crate::entries::EntryRelation<M>]) {
-                $crate::entries::EntryKind::bind(self, relations);
-            }
-
-            fn entries(&self) -> ::std::vec::Vec<$crate::entries::InfolistEntry<'_, M>> {
-                ::std::vec![$crate::entries::InfolistEntry {
-                    lazy: None,
-                    entry: self
-                }]
+            fn into_spec(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn $crate::entries::InfolistComponentSpec> {
+                ::std::boxed::Box::new(self.spec)
             }
         }
     };
@@ -767,21 +263,8 @@ macro_rules! entry_component {
 macro_rules! form_entry {
     ([$($param:ident),*] $ty:ty) => {
         impl<M: 'static, $($param: 'static),*> $crate::form::FormComponent<M> for $ty {
-            fn to_schema(&self) -> $crate::schema::Component {
-                $crate::entries::EntryKind::base(self).assert_in_form();
-                $crate::entries::EntryKind::to_builtin(self)
-            }
-
-            fn fields(&self) -> ::std::vec::Vec<&$crate::form::Field> {
-                ::std::vec::Vec::new()
-            }
-
-            fn hide_with(&mut self, layout: &$crate::schema::Visibility) {
-                $crate::entries::EntryKind::base_mut(self).hide_with(layout);
-            }
-
-            fn entries(&self) -> ::std::vec::Vec<&dyn $crate::entries::Entry<M>> {
-                ::std::vec![self]
+            fn into_spec(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn $crate::form::FormComponentSpec> {
+                ::std::boxed::Box::new(self.spec)
             }
         }
     };
@@ -793,6 +276,13 @@ pub(crate) use {entry, entry_component, form_entry};
 pub(crate) mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
+
+    use crate::model_column::fixtures::Post;
+    use crate::resource::ErasedRecord;
+
+    pub(crate) fn record(post: &Post) -> ErasedRecord<'_> {
+        ErasedRecord::new("posts", post)
+    }
 
     pub(crate) fn ready<T>(future: impl Future<Output = T>) -> T {
         match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {

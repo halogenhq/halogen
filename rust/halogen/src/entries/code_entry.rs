@@ -1,4 +1,6 @@
-use super::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use std::marker::PhantomData;
+
+use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::model_column::ModelColumn;
 use crate::schema::{self, Language};
 
@@ -12,7 +14,12 @@ use crate::schema::{self, Language};
 /// The highlighter loads on the first View page that shows code, so a panel without a code entry
 /// never downloads it.
 pub struct CodeEntry<M> {
-    entry: EntryBase<M>,
+    spec: CodeEntrySpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct CodeEntrySpec {
+    entry: EntryBase,
     builtin: schema::CodeEntry,
 }
 
@@ -26,30 +33,33 @@ impl<M> CodeEntry<M> {
     /// An entry that shows `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C: ModelColumn<M>>(column: C) -> Self {
         Self {
-            entry: EntryBase::new(column.name()),
-            builtin: schema::CodeEntry::default(),
+            spec: CodeEntrySpec {
+                entry: EntryBase::new(column.name()),
+                builtin: schema::CodeEntry::default(),
+            },
+            model: PhantomData,
         }
     }
 
     /// Highlights the code as `language`, as in `Language::Json`. It shows as plain text without one.
     pub fn language(mut self, language: Language) -> Self {
-        self.builtin.language = Some(language);
+        self.spec.builtin.language = Some(language);
         self
     }
 
     /// Adds a button that copies the code to the clipboard.
     pub fn copyable(mut self) -> Self {
-        self.builtin.copyable = true;
+        self.spec.builtin.copyable = true;
         self
     }
 }
 
-impl<M: 'static> EntryKind<M> for CodeEntry<M> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for CodeEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 
@@ -71,14 +81,13 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::entries::InfolistComponent;
     use crate::model_column::fixtures::Post;
 
     #[test]
     fn code_carries_its_language() {
         let schema = CodeEntry::new(Post::SCHEMA).language(Language::Json).copyable();
         assert_eq!(
-            serde_json::to_value(schema.to_schema()).unwrap(),
+            serde_json::to_value(schema.spec.to_builtin()).unwrap(),
             json!({
                 "component": "CodeEntry",
                 "name": "schema",

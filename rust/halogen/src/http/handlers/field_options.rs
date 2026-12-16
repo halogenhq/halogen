@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::sync::Arc;
 
 use laravel::inertia;
@@ -9,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::form::{Field, FieldAccess, OptionFormGrant, download_urls, file_urls, located, search_results};
+use crate::form::{Field, FieldAccess, FormSpec, OptionFormGrant, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
@@ -144,7 +143,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
     let form = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => related.schema().create_option_form_for(&user, &*form).await?.0,
+        Some(form) => related.schema().create_option_form_for(&user, &form).await?.0,
         None => {
             let access = related.schema().create_form_access(&user, Map::new()).await?;
             related.schema().form_schema_for(&access)
@@ -174,7 +173,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
     let saved = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => writes.store_with_form(&user, &*form, input, &resources).await,
+        Some(form) => writes.store_with_form(&user, &form, input, &resources).await,
         None => writes.store(&user, input, &resources).await,
     };
     let option = match saved {
@@ -288,7 +287,7 @@ async fn create_form<U: PanelUser>(
     user: &U,
     slug: &str,
     field: &str,
-) -> laravel::Result<Option<Arc<dyn Any + Send + Sync>>> {
+) -> laravel::Result<Option<Arc<FormSpec>>> {
     let resource = panel.resource_at(user, slug).await?;
     Ok(resource
         .schema()

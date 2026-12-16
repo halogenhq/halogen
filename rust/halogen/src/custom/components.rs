@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::action::Input;
-use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
+use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, HostLayout, LayoutChild, field};
 use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
@@ -65,9 +65,11 @@ pub trait CustomField: 'static {
         C::Value: FormValue + HoldsValue<Self::Value>,
     {
         HostField {
-            field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
-            component: component_name(Self::COMPONENT),
-            props: props_value(props),
+            spec: HostFieldSpec {
+                field: Field::new(column.name(), <C::Value as FormValue>::NULLABLE),
+                component: component_name(Self::COMPONENT),
+                props: props_value(props),
+            },
             model: PhantomData,
         }
     }
@@ -140,9 +142,12 @@ pub trait CustomEntry: 'static {
         C::Value: HoldsValue<Self::Value>,
     {
         HostEntry {
-            entry: EntryBase::new(column.name()),
-            component: component_name(Self::COMPONENT),
-            props: props_value(props),
+            spec: HostEntrySpec {
+                entry: EntryBase::new(column.name()),
+                component: component_name(Self::COMPONENT),
+                props: props_value(props),
+            },
+            model: PhantomData,
         }
     }
 }
@@ -241,17 +246,21 @@ pub trait CustomLayout: 'static {
 
 /// The field that [`CustomField::new`] makes, of a column of `M` whose type is `V`.
 pub struct HostField<M, V> {
+    spec: HostFieldSpec,
+    model: PhantomData<fn() -> (M, V)>,
+}
+
+struct HostFieldSpec {
     field: Field,
     component: &'static str,
     props: Value,
-    model: PhantomData<fn() -> (M, V)>,
 }
 
 impl<M, V> std::fmt::Debug for HostField<M, V> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("HostField")
-            .field("component", &self.component)
+            .field("component", &self.spec.component)
             .finish_non_exhaustive()
     }
 }
@@ -270,10 +279,12 @@ impl<M, V> HostField<M, V> {
     {
         let value = serde_json::to_value(value.into())
             .unwrap_or_else(|error| panic!("a field's default must serialize to JSON: {error}"));
-        self.field.set_default(value);
+        self.spec.field.set_default(value);
         self
     }
+}
 
+impl HostFieldSpec {
     fn to_builtin(&self) -> schema::CustomField {
         schema::CustomField {
             component: self.component.into(),
@@ -284,7 +295,7 @@ impl<M, V> HostField<M, V> {
     }
 }
 
-field!(HostField<V>);
+field!(HostField<V>, HostFieldSpec);
 
 /// The column that [`CustomColumn::new`] makes, of a column of `M` whose type is `V`.
 pub struct HostColumn<M, V> {
@@ -414,7 +425,12 @@ impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
 
 /// The entry that [`CustomEntry::new`] makes, of a column of `M`.
 pub struct HostEntry<M> {
-    entry: EntryBase<M>,
+    spec: HostEntrySpec,
+    model: PhantomData<fn() -> M>,
+}
+
+struct HostEntrySpec {
+    entry: EntryBase,
     component: &'static str,
     props: Value,
 }
@@ -423,17 +439,17 @@ impl<M> std::fmt::Debug for HostEntry<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("HostEntry")
-            .field("component", &self.component)
+            .field("component", &self.spec.component)
             .finish_non_exhaustive()
     }
 }
 
-impl<M: 'static> EntryKind<M> for HostEntry<M> {
-    fn base(&self) -> &EntryBase<M> {
+impl EntrySpec for HostEntrySpec {
+    fn base(&self) -> &EntryBase {
         &self.entry
     }
 
-    fn base_mut(&mut self) -> &mut EntryBase<M> {
+    fn base_mut(&mut self) -> &mut EntryBase {
         &mut self.entry
     }
 

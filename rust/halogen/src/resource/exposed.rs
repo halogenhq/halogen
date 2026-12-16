@@ -17,7 +17,7 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::form::input::save_alone;
-use crate::form::{FieldAccess, Form, Operation};
+use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
@@ -204,7 +204,7 @@ pub struct FoundRecord {
 ///
 /// Fails when an action's input can't be checked.
 pub async fn exposed_schema<R: ModelResource>(
-    form: &Form<R::Model>,
+    form: &FormSpec,
     access: &FieldAccess,
     table: &UserTable<R::Model>,
     actions: ExposedActions<'_, R>,

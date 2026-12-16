@@ -49,7 +49,7 @@ use serde_json::{Map, Value};
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Actions, BulkActions, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
+use crate::form::{FormInput, FormSpec, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
@@ -897,8 +897,8 @@ pub const LINKED: &str = "records";
 
 /// The input that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
 /// attach modal's, once it passes the fields' rules, for the attach to take column by column.
-pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
-    form: &Form<J>,
+pub async fn validate_join_row<U: Send + Sync + 'static>(
+    form: &FormSpec,
     user: &U,
     input: &Map<String, Value>,
 ) -> laravel::Result<FormInput> {
@@ -922,7 +922,7 @@ pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
 /// an action's modal refuse, a field of another column, a `unique` field, which the join table's
 /// index decides, a relationship select, whose records no resource of the join row scopes, and a
 /// select that loads its options or a file field, which the attach modal doesn't serve.
-pub fn join_row_problems<J: 'static>(manager: &str, row: &str, form: &Form<J>, columns: &[&str]) -> Vec<String> {
+pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&str]) -> Vec<String> {
     let mut problems = Vec::new();
     if let Err(error) = form.check(&[]) {
         problems.push(format!("{manager}'s `join_row_form`: {error}"));
@@ -1540,11 +1540,12 @@ mod tests {
 
     #[test]
     fn a_join_row_form_holds_only_what_the_attach_writes() {
-        use crate::form::{Select, TextInput, Toggle};
+        use crate::form::{Form, Select, TextInput, Toggle};
         use crate::model_column::fixtures::Post;
 
-        let problems =
-            |form: &Form<Post>, columns: &[&str]| join_row_problems("BeatsRelationManager", "Beat", form, columns);
+        let problems = |form: &Form<Post>, columns: &[&str]| {
+            join_row_problems("BeatsRelationManager", "Beat", &form.spec, columns)
+        };
         let form = || Form::<Post>::new().components((Toggle::new(Post::PUBLISHED), TextInput::new(Post::TITLE)));
         assert!(problems(&form(), &["published", "title"]).is_empty());
         // A field that a helper adds is no column of the body's, whose value the attach would drop.

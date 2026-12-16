@@ -490,17 +490,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         #bulk_items
 
-        /// What `user` may see of the View page's infolist on `model`, whose entries' suffix actions
+        /// What `user` may see of the View page's infolist on `record`, whose entries' suffix actions
         /// are among the resource's record actions and its View page's header's.
         async fn infolist_access(
             resource: &#resource,
             user: &#user,
-            model: &ResourceModel,
-            infolist: &::halogen::entries::Infolist<ResourceModel>,
+            record: &::halogen::ErasedRecord<'_>,
+            infolist: &::halogen::macro_support::InfolistSpec,
         ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
-            let version = current_version(resource, model)?;
+            let version = current_version(resource, record.downcast_ref()?)?;
             infolist
-                .access_on(user, model, &[&resource.record_actions, &resource.view_actions], version.as_ref())
+                .access_on(user, record, &[&resource.record_actions, &resource.view_actions], version.as_ref())
                 .await
         }
     };
