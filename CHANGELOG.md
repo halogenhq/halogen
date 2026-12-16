@@ -157,6 +157,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
