@@ -199,6 +199,7 @@ pub struct Step<C: LayoutChild + ?Sized> {
     spec: StepSpec<C::Spec>,
 }
 
+/// What the wizard reads of a [`Step`].
 pub struct StepSpec<C: LayoutChildSpec + ?Sized = dyn FormComponentSpec> {
     label: String,
     description: Option<Label>,
@@ -209,13 +210,19 @@ pub struct StepSpec<C: LayoutChildSpec + ?Sized = dyn FormComponentSpec> {
     after_validation: Option<StateHook>,
 }
 
-impl<C: LayoutChild + ?Sized> std::fmt::Debug for Step<C> {
+impl<C: LayoutChildSpec + ?Sized> std::fmt::Debug for StepSpec<C> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
-            .debug_struct("Step")
-            .field("label", &self.spec.label)
-            .field("description", &self.spec.description)
+            .debug_struct("StepSpec")
+            .field("label", &self.label)
+            .field("description", &self.description)
             .finish_non_exhaustive()
+    }
+}
+
+impl<C: LayoutChild + ?Sized> std::fmt::Debug for Step<C> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("Step").field(&self.spec).finish()
     }
 }
 

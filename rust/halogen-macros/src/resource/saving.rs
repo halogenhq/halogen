@@ -390,7 +390,10 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #check_form_locked
                         #declare_checked
                         #check_version
-                        ::halogen::macro_support::check_written_cell(&self.table, &record)?;
+                        ::halogen::macro_support::check_written_cell(
+                            &self.table,
+                            &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &record),
+                        )?;
                         let mut form = ::halogen::macro_support::boxed(|| {
                             trace.validate(validate(
                                 &self.form,

@@ -352,6 +352,7 @@ impl std::fmt::Debug for TableSpec {
 }
 
 impl TableSpec {
+    /// `labels` with the words that the table gives its records, for a relation manager's tab.
     pub fn relation_labels(&self, mut labels: Labels) -> Labels {
         if let Some(label) = &self.model_label {
             assert!(

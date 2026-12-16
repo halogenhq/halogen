@@ -18,9 +18,16 @@ pub struct EntryRelation<M> {
     model: PhantomData<fn() -> M>,
 }
 
+/// What the infolist reads of an [`EntryRelation`].
 pub struct EntryRelationSpec {
     relation: TypeId,
     kind: Kind,
+}
+
+impl std::fmt::Debug for EntryRelationSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("EntryRelationSpec").finish_non_exhaustive()
+    }
 }
 
 impl<M> std::fmt::Debug for EntryRelation<M> {

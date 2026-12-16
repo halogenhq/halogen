@@ -1,4 +1,5 @@
 use std::any::{Any, TypeId};
+use std::fmt;
 
 use laravel::auth::Ability;
 use serde_json::{Map, Value};
@@ -121,6 +122,7 @@ pub(crate) async fn resolve_states<'a>(
 }
 
 /// An action that an infolist shows, of the resource or a URL.
+#[derive(Debug)]
 pub enum ShownAction {
     /// An action of the resource, by name.
     Named(&'static str),
@@ -181,6 +183,16 @@ pub struct EntryBase {
     column_order: Responsive<i16>,
     state: Option<RecordFn<Value>>,
     suffix: Option<ShownAction>,
+}
+
+impl fmt::Debug for EntryBase {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("EntryBase")
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .finish_non_exhaustive()
+    }
 }
 
 impl EntryBase {

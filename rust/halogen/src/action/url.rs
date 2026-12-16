@@ -43,13 +43,19 @@ pub struct UrlActionSpec {
     pub(super) ability: Option<UrlAbility>,
 }
 
-impl<M> std::fmt::Debug for UrlAction<M> {
+impl std::fmt::Debug for UrlActionSpec {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
-            .debug_struct("UrlAction")
-            .field("name", &self.spec.name)
-            .field("open_url_in_new_tab", &self.spec.open_url_in_new_tab)
+            .debug_struct("UrlActionSpec")
+            .field("name", &self.name)
+            .field("open_url_in_new_tab", &self.open_url_in_new_tab)
             .finish_non_exhaustive()
+    }
+}
+
+impl<M> std::fmt::Debug for UrlAction<M> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("UrlAction").field(&self.spec).finish()
     }
 }
 
