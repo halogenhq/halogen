@@ -525,6 +525,22 @@
                                     "items": { "type": "string" }
                                 },
                                 "plugins": { "type": "array", "items": { "type": "object" } },
+                                "themes": {
+                                    "type": "array",
+                                    "description": "The panel's theme presets, in the order that it layers them.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": { "type": "string", "description": "The theme's ID." },
+                                            "contract": {
+                                                "type": "integer",
+                                                "description": "The version of the theme contract that it targets."
+                                            }
+                                        },
+                                        "required": ["id", "contract"],
+                                        "additionalProperties": false
+                                    }
+                                },
                                 "resources": {
                                     "type": "array",
                                     "items": {
@@ -560,7 +576,7 @@
                                     }
                                 }
                             },
-                            "required": ["id", "findings", "plugins", "resources"],
+                            "required": ["id", "findings", "plugins", "themes", "resources"],
                             "additionalProperties": false
                         }
                     },
