@@ -155,6 +155,12 @@ impl<U> AnyPanel<U> {
             .iter()
             .any(|plugin| plugin.type_id == TypeId::of::<P>())
     }
+
+    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|resource| resource.identity().model() == model)
+    }
 }
 
 impl<U: PanelUser> AnyPanel<U> {
@@ -463,12 +469,6 @@ impl<U: PanelUser> AnyPanel<U> {
             .find(|r| r.identity().model() == model && r.identity().parent_model() == Some(parent.identity().model()))
     }
 
-    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
-        self.resources
-            .iter()
-            .find(|resource| resource.identity().model() == model)
-    }
-
     // Whatever the user may see of them: their query scopes bound the records that a write may choose.
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
         let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.schema().form_fields())
@@ -531,6 +531,7 @@ impl<U> Clone for AnyPanel<U> {
             resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             page_actions: self.page_actions.clone(),
+            actions: self.actions.clone(),
             dashboard: self.dashboard.clone(),
             widgets: self.widgets.clone(),
             home_url: self.home_url.clone(),

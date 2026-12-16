@@ -398,12 +398,12 @@ async fn an_editor_s_agent_purges_the_website_s_cache_once_she_confirms_it(app: 
         .tool(Tool::RunAction, json!({ "action": "purge-cache" }))
         .await
         .assert_status(403);
-    // A viewer's agent is refused by the page's own check.
+    // A viewer's agent neither reads of it nor runs it, by the page's own check.
     let viewer = staff(Role::Viewer).await?;
-    app.halogen()
-        .mcp(&viewer)
-        .scopes([Scope::Read, Scope::Actions])
-        .tool(Tool::RunAction, json!({ "action": "purge-cache" }))
+    let mcp = app.halogen().mcp(&viewer).scopes([Scope::Read, Scope::Actions]);
+    let described = mcp.tool(Tool::DescribeResources, json!({})).await.structured();
+    assert_eq!(described["panelActions"], json!([]));
+    mcp.tool(Tool::RunAction, json!({ "action": "purge-cache" }))
         .await
         .assert_tool_error("forbidden");
     Ok(())

@@ -19,7 +19,7 @@ Give users links and actions they can reach from any [panel](index.md) page. You
 
 Add **Storefront** and **Help center** together, then give **Cancel unpaid orders** its own group. Keep your panel's renderer alongside these `user_menu_items` calls.
 
-The same module defines `CancelUnpaidOrders` and implements `UserMenuAction<User>`. It takes no input. Its definition asks for confirmation before the handler cancels pending orders placed more than seven days ago.
+The same module defines `CancelUnpaidOrders` and implements `PanelAction<User>`. It takes no input. Its definition asks for confirmation before the handler cancels pending orders placed more than seven days ago.
 
 ::include[../../../rust/examples/shop/docs/panels/src/user_menu.rs#panels/user-menu/1]{meta='title="src/admin/mod.rs"'}
 

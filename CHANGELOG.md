@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:install --agents` prints the command that starts that server, and Go's installer has the flag, which writes the agent skill.
 - `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
 - `{ "$contains": [..] }` in an HTTP case's expected values matches a list that holds an item for each of its own.
+- `{ "$capture": "token" }` in the JSON that an HTTP case expects keeps a text, which the headers of its later steps send as `{token}`.
 - `downloadUrls`, beside `fileUrls` on the pages, the record view and the option forms, holds signed links that download the files of a `downloadable` field under their original names. The React renderer's download links follow them.
 - `halogen:doctor --advisories` warns about each installed plugin version that the plugin directory's security advisories name, and `--json` gives them as each plugin's `advisories`. Go's `doctor.Plugin.Advisories` holds them.
 - `make:halogen-plugin --crate`, and Go's `--module`, write a `compatibility` workflow that runs the plugin directory's check, and a README that says where to publish an advisory.
@@ -57,6 +58,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Table.ModelLabel` and `PluralModelLabel` name a relation manager's records apart from the related resource's.
 - Rust: a field's `after_state_updated` runs in an action's modal. `TestPanel::action_form_state`, `resource_action_form_state`, `bulk_action_form_state` and `page_action_form_state` test it, and `TestRelationManager` has the first and the third.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
+- The modal of any action takes a dependent, searched or relationship select of its own, on a page and in the user menu too. Each loads its options from `GET {action URL}/fields/{field}/options`, authorized as the run.
+- Rust: `TestPanel::action_options`, `resource_action_options`, `bulk_action_options` and `page_action_options` read the options of a modal's select, and `TestRelationManager` has the first and the third.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
@@ -82,6 +85,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Select.IgnoreRecord` leaves the record being edited out of a relationship to its own model, such as a section's parent, and refuses its key on a write.
 - Go: a `TextInputColumn` edits a `uuid.UUID` and a `netip.Addr`.
 - Go: a `CustomColumn` takes `Tooltip`, `TooltipFunc`, `Description`, `DescriptionFunc`, `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding`, as Rust's does.
+- `Panel::action::<A>()` in Rust and `Panel.Actions` in Go add an action that no page and no menu shows, which the HTTP API and the MCP server open by its name, also in a panel without pages.
+- The OpenAPI document describes a list's rows and a record by the types of the columns that they show, where it gave an open object.
+- `contract/v1` describes the HTTP API's successful answers in `api.schema.json`. `halogen-schema` and Go's `schema` hold `RecordPage`, `ActionRunResult`, `PanelActionResult`, `AcceptedRun` and `RunStatus`, and both test kits check the answers against them.
 
 ### Changed
 
@@ -213,7 +219,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
 - Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
-- **Breaking:** Go: the panel refuses to boot with a modal's select whose options the server finds and that the resource's form lacks, which showed no option.
+- **Breaking:** a modal's relationship select offers the records of the related model's resource, narrowed by its own query, where it offered what the form's select of the same column did. The panel refuses to boot with one only when it has no resource of the model.
+- **Breaking:** Rust: an action's run checks what a dependent or searched select chose against its options.
+- **Breaking:** Rust: `ResourceActions::action_form` takes the place of `action_upload` and gives the modal's whole form. `run_record_less_action`, `action_modal` and `run_bulk_action` take no `related`, and `halogen::action::Relationships` is gone.
 - **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 - **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
@@ -225,6 +233,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
 - **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
 - **Breaking:** Go: the activity log's table needs a nullable JSON `origin` column, which `halogen:install --activity-log` writes. Add it to an existing table with `table.JSON("origin").Nullable()`.
+- **Breaking:** an action that runs for the user on no record is a `PanelAction` in both editions. Rust's `UserMenuAction` takes that name, and Go's `action.UserMenu`, `NewUserMenuAction` and `UserMenuAction` are `action.Panel`, `NewPanelAction` and `PanelAction`.
+- Rust: an action of the user menu, the tenant menu or a second factor runs in the panel's transaction where `database_transactions` is on, as Go's does.
 
 ### Fixed
 
@@ -340,6 +350,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a resource with `WithoutFields` gives the HTTP API no value that its own functions compute, which could read a kept-out column: computed columns and entries leave its answers, and a run's outcomes, queued or not, carry no title.
 - Go: an unlink through the HTTP API tells no title of a related record, which its own resource may keep from the API.
 - Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
+- Go: a list of the HTTP API leaves out `summaries` where no column sums up, as Rust's does, where it answered `null`.
+- Rust: `describe-resources` of the MCP server leaves out a page's action that the user may not run.
+- Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#store-reads).
+- Go: a delete, a restore or a force delete that a hook refuses goes back with the hook's message in a toast, where it showed the error page.
 
 ## [0.4.0] - 2026-12-16
 

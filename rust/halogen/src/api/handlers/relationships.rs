@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use laravel::http::NoContent;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{Place, RouteParams, body};
 use crate::PanelUser;
@@ -13,7 +13,7 @@ use crate::api::auth;
 use crate::broadcast::gathered;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
-use crate::schema::{ActionItem, BuiltinActionName};
+use crate::schema::{ActionItem, ActionRunResult, BuiltinActionName};
 use crate::table::option_text;
 
 // The manager is bound as the record's edit page binds it, and the related policy decides on each record.
@@ -63,7 +63,7 @@ pub(crate) async fn destroy<U: PanelUser>(
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = if in_toolbar {
-        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related);
+        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new());
         gathered(run).await?.to_schema()
     } else {
         let run = async {
@@ -83,7 +83,11 @@ pub(crate) async fn destroy<U: PanelUser>(
         };
         gathered(run).await?.to_schema()
     };
-    Ok(Json(json!({ "records": records, "data": null })).into_response())
+    let body = ActionRunResult {
+        records,
+        data: Value::Null,
+    };
+    Ok(Json(body).into_response())
 }
 
 async fn bound<'a, U: PanelUser>(

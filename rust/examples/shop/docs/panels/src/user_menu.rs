@@ -2,7 +2,7 @@
 
 pub mod add_links_actions {
     //#region panels/user-menu/1
-    use halogen::action::UserMenuAction;
+    use halogen::action::PanelAction;
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, MenuItem, Panel};
     use halogen_react::React;
     use laravel::auth::Access;
@@ -31,7 +31,7 @@ pub mod add_links_actions {
     #[derive(Action)]
     pub struct CancelUnpaidOrders;
 
-    impl UserMenuAction<User> for CancelUnpaidOrders {
+    impl PanelAction<User> for CancelUnpaidOrders {
         type Input = ();
 
         fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

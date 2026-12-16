@@ -29,7 +29,7 @@ func Panel() *halogen.Panel[models.User] {
 			navigation.NewMenuItem("Storefront").URL("https://shop.example.com").Icon(schema.IconStore).OpenURLInNewTab(),
 			navigation.NewMenuItem("Help center").URL("https://help.shop.example.com").Icon(schema.IconLifeBuoy).OpenURLInNewTab(),
 		).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(CancelUnpaidOrders{})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(CancelUnpaidOrders{})))
 }
 
 // CancelUnpaidOrders closes orders that have waited over a week for payment.

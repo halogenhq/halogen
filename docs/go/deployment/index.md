@@ -27,6 +27,7 @@ The renderer's Go package embeds its bundle, and a plugin's module its asset mod
 - [Run workers, scheduling and pruning](workers.md)
 - [Store uploads and generated files](files.md)
 - [Run realtime in production](realtime.md)
+- [Diagnose and tune performance](performance.md)
 - [Render pages on the server](server-rendering.md)
 - [Trace requests and audit security](observability.md)
 - [Configure Content Security Policy](csp.md)

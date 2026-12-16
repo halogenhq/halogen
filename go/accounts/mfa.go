@@ -244,19 +244,19 @@ type MultiFactorAuthenticationProvider[U auth.Authenticatable] interface {
 
 // MultiFactorAuthenticationProviderActions is a provider that manages
 // itself on the user's profile and on the set-up page with actions of the
-// user menu's kind, such as action.NewUserMenuAction(SetUpSms{}): its
-// set-up, which verifies a code before it saves the factor, and turning it
-// off. An action's Authorize decides whether the user sees it. Each runs at
+// panel, such as action.NewPanelAction(SetUpSms{}): its set-up, which
+// verifies a code before it saves the factor, and turning it off. An action's
+// Authorize decides whether the user sees it. Each runs at
 // POST {panel}/multi-factor-authentication/{id}/actions/{action}, and
 // requires a recent password confirmation, as every change of a factor does.
 type MultiFactorAuthenticationProviderActions interface {
-	Actions() []MenuAction
+	Actions() []PanelAction
 }
 
-// MenuAction is an action of the user menu's kind, which runs for the
-// logged-in user on no record.
-type MenuAction interface {
-	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
+// PanelAction is an action of the panel, which runs for the logged-in user
+// on no record.
+type PanelAction interface {
+	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // Challenge is the challenge of a user whose password passed, with what
@@ -303,12 +303,12 @@ func (p boundProvider[U]) Verify(ctx context.Context, challenge accountsession.C
 	return p.MultiFactorAuthenticationProvider.Verify(ctx, challengeOf[U](challenge), answer)
 }
 
-func (p boundProvider[U]) Actions() []accountsession.MenuAction {
+func (p boundProvider[U]) Actions() []accountsession.PanelAction {
 	managed, ok := p.MultiFactorAuthenticationProvider.(MultiFactorAuthenticationProviderActions)
 	if !ok {
 		return nil
 	}
-	var actions []accountsession.MenuAction
+	var actions []accountsession.PanelAction
 	for _, action := range managed.Actions() {
 		actions = append(actions, action)
 	}

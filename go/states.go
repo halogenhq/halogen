@@ -263,35 +263,53 @@ func (u formStateUpdate) answer(r *web.Request, inputs []bind.Input, operation s
 	return web.JSON(patch)
 }
 
-type modalStateKey struct{}
+// What a request asks about the form of an action's modal. The handler of the action's run authorizes it as the run,
+// and answers it in place of the run.
+type modalQuestion string
 
-// modalState is the route of a live field of an action's modal. The handler of the action's run authorizes it as the
-// run, and answers it in place of the run.
+const (
+	modalStateQuestion   modalQuestion = "state"
+	modalOptionsQuestion modalQuestion = "options"
+)
+
+type modalQuestionKey struct{}
+
+func (q modalQuestion) ask(run web.Handler, r *web.Request) *web.Response {
+	return run(r.WithContext(context.WithValue(r.Context(), modalQuestionKey{}, q)))
+}
+
+func modalQuestionOf(ctx context.Context) modalQuestion {
+	question, _ := ctx.Value(modalQuestionKey{}).(modalQuestion)
+
+	return question
+}
+
+// modalState is the route of a live field of an action's modal.
 func modalState(run web.Handler) web.Handler {
 	return func(r *web.Request) *web.Response {
-		return precognitionThrottle.Handle(r, func(r *web.Request) *web.Response {
-			return run(r.WithContext(context.WithValue(r.Context(), modalStateKey{}, true)))
-		})
+		return precognitionThrottle.Handle(r, func(r *web.Request) *web.Response { return modalStateQuestion.ask(run, r) })
 	}
 }
 
-func asksModalState(ctx context.Context) bool {
-	asks, _ := ctx.Value(modalStateKey{}).(bool)
-
-	return asks
+// modalOptions is the route of the options of a select of an action's modal.
+func modalOptions(run web.Handler) web.Handler {
+	return func(r *web.Request) *web.Response { return modalOptionsQuestion.ask(run, r) }
 }
 
 // Whether the request asks about an action's input alone and runs nothing.
 func asksOnly(ctx context.Context) bool {
 	_, precognitive := precognitionOf(ctx)
 
-	return precognitive || asksModalState(ctx)
+	return precognitive || modalQuestionOf(ctx) != ""
 }
 
 // The answer to a request that asks about the input of action alone, or nil for a run's.
 func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Response {
-	if asksModalState(r) {
+	switch modalQuestionOf(r) {
+	case modalStateQuestion:
 		return answerState(r, action.Inputs, schema.OperationCreate)
+	case modalOptionsQuestion:
+		return pg.panel.formOptions(r, action.Inputs)
 	}
 	if _, ok := precognitionOf(r); !ok {
 		return nil
@@ -302,6 +320,15 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 }
 
 const formStateSegment = "form-state"
+
+// The options of a modal that opens on no record, which the router can't tell from a nested resource's.
+func (pg *resourcePages) recordLessModalOptions(r *web.Request) *web.Response {
+	if r.PathValue("actions") == "bulk-actions" {
+		return modalOptions(pg.bulkAction)(r)
+	}
+
+	return modalOptions(pg.resourceAction)(r)
+}
 
 // A modal's state has the shape of an option form's post, so they share its route.
 func (pg *resourcePages) optionFormOrModalState(r *web.Request) *web.Response {

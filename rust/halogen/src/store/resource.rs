@@ -9,19 +9,22 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::validation::{Rule, Rules};
+use schemars::Schema;
 use serde_json::{Map, Value, json};
 
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
 use crate::action::queued::TimeBudget;
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
-    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordOutcome, Relationships, ViewAction,
+    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordOutcome, ViewAction,
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
+use crate::form::{
+    Field, FieldAccess, FormData, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, json_schema,
+};
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -819,10 +822,6 @@ impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
     fn has_edit_page(&self) -> bool {
         self.parts().declaration.pages.edit
     }
-
-    fn has_view_page(&self) -> bool {
-        self.parts().declaration.pages.view
-    }
 }
 
 impl<R: StoreResource> ResourceIdentity<R::User> for R {
@@ -930,6 +929,13 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceSchema<R::User> for R {
+    // A store's columns hold what their closures read, whose types it doesn't name.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let mut columns = self.parts().table().iter_columns();
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed());
+        (!is_computed).then(json_schema::any)
+    }
+
     fn declared(&self) -> schema::Resource {
         self.parts().schema()
     }
@@ -1250,9 +1256,6 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async move {
             let user = member(user)?;
             let parts = self.parts();
-            if !parts.declaration.pages.view {
-                return Err(laravel::abort(404));
-            }
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -1501,6 +1504,10 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
         self.parts().declaration.pages.create
     }
 
+    fn has_view_page(&self) -> bool {
+        self.parts().declaration.pages.view
+    }
+
     fn viewable<'a>(
         &'a self,
         user: &'a R::User,
@@ -1584,7 +1591,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         action: &'a str,
         input: Map<String, Value>,
         version: Option<&'a str>,
-        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
+        _: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
             let parts = self.parts();
@@ -1608,7 +1615,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     .check_version(version, current.as_ref(), &parts.labels.model_label.text())
                     .await?;
             }
-            let relationships = Relationships::new(self, related).for_action(name);
+            let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), name.to_owned());
             let mut input = input;
             // The selected records' keys reach the action only for the records that the store finds.
             if let Some(field) = action.selected_records_field() {
@@ -1626,7 +1633,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 delete_record::<R>(user, record, Some(using)).await?;
                 return DeleteAction::deleted::<R::User>(R::page_url(ResourcePage::Index)?, false).await;
             }
-            let (result, files) = trace.write(action.run(user, &mut ran, input, &relationships)).await?;
+            let (result, files) = trace.write(action.run(user, &mut ran, input, Some(&uploads))).await?;
             // The action ran, whatever fails after.
             files.settle(&Ok(())).await;
             // A download action's first request checked the run, which its link makes.
@@ -1655,17 +1662,13 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         key: &'a str,
         action: &'a str,
         input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
             let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = find::<R>(&store, user, key).await?;
-            let relationships = Relationships::new(self, related).for_action(action);
             let erased = ErasedRecord::new(self.slug(), &record);
-            actions
-                .modal(user, &erased, &to_json(&record)?, action, input, &relationships)
-                .await
+            actions.modal(user, &erased, &to_json(&record)?, action, input).await
         })
     }
 
@@ -1690,6 +1693,15 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         })
     }
 
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let parts = self.parts();
+        let mut forms = parts.toolbar_actions.modal_forms();
+        for actions in [&parts.record_actions, &parts.edit_actions, &parts.view_actions] {
+            forms.extend(actions.modal_forms());
+        }
+        forms
+    }
+
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a R::User,
@@ -1697,7 +1709,6 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         keys: &'a [String],
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, BulkOutcome> {
         Box::pin(async move {
             let parts = self.parts();
@@ -1705,11 +1716,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let slug = self.slug();
             let trace = Trace::new(slug, bulk_action.name());
             bulk_action.throttle(user, slug).await?;
-            let relationships = Relationships::new(self, related);
-            let run = bulk_action
-                .prepare(user, input, &relationships)
-                .await?
-                .versions(versions);
+            let run = bulk_action.prepare(user, input).await?.versions(versions);
             if run.is_atomic() {
                 return Err(laravel::Error::msg(format!(
                     "{} can't run the atomic bulk action `{}`: a store has no transaction to write every record or \
@@ -1842,6 +1849,10 @@ fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
 }
 
 async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> laravel::Result<R::Model> {
+    // No page or action needs it, but a program may still ask for a record of the list.
+    if !<R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&Capability::Find) {
+        return Err(laravel::abort(404));
+    }
     store.find(key, user).await?.ok_or_else(|| laravel::abort(404))
 }
 

@@ -156,11 +156,7 @@ pub(crate) async fn modal<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let (action, input) = query.into_parts()?;
     let resource = panel.resource_at(&user, &slug).await?;
-    let related = panel.related_resources(&*resource);
-    let modal = resource
-        .actions()
-        .action_modal(&user, &key, &action, input, &related)
-        .await?;
+    let modal = resource.actions().action_modal(&user, &key, &action, input).await?;
     Ok(super::uncached(modal))
 }
 

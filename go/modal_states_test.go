@@ -2,7 +2,6 @@ package halogen_test
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -122,7 +121,7 @@ func TestALiveFieldOfEveryActionsModalAnswersAsItsRunIsAuthorized(t *testing.T) 
 		Pages(halogen.NewPage[greeting]("Greetings", everyone).
 			Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			HeaderActions(action.NewPageAction(stampAll{&ran}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(stampAll{&ran})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(stampAll{&ran})))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
 	// The page that opens a modal starts the session, whose cookies a first request gets.
@@ -209,21 +208,24 @@ func destinationFields(in *destination) []form.Component {
 	}
 }
 
-func (redirect) Authorize(context.Context, *staffer, *consignment) error { return nil }
+func (redirect) Authorize(ctx context.Context, user *staffer, _ *consignment) error {
+	return stamps(ctx, user)
+}
 
 func (r redirect) Handle(_ context.Context, _ *consignment, _ *staffer, to destination) (*action.Result, error) {
 	*r.went = append(*r.went, to.City)
 	return nil, nil
 }
 
-func consignmentResource(store *consignments, fields func(p *consignment) []form.Component, actions ...action.Item) *halogen.StoreResource[consignment, staffer] {
+// The form has none of the selects that its actions' modals do.
+func consignmentResource(store *consignments, actions ...action.Item) *halogen.StoreResource[consignment, staffer] {
 	allowed := func(context.Context, *staffer) error { return nil }
 	each := func(*consignment) auth.Ability[staffer] { return allowed }
 	all := func() auth.Ability[staffer] { return allowed }
 
 	return halogen.NewStoreResource[consignment, staffer](store, func(p *consignment) *string { return &p.Name }).
-		Policy(halogen.Policy[consignment, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
-		Form(func(p *consignment) *form.Form { return form.New(fields(p)...) }).
+		Policy(halogen.Policy[consignment, staffer]{ViewAny: func() auth.Ability[staffer] { return stamps }, Create: all, Update: each, Delete: each}).
+		Form(func(p *consignment) *form.Form { return form.New(form.NewTextInput(&p.Country)) }).
 		Table(func(p *consignment) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
 		WithoutCreatePage().WithoutViewPage().EditHeaderActions().RecordActions(actions...)
 }
@@ -232,15 +234,9 @@ func TestARunChecksTheChoicesOfAModalsSelectsWhoseOptionsTheServerFinds(t *testi
 	var went []string
 	store := &consignments{rows: []consignment{{Name: "books", Country: "vn", City: "han", Zone: "Asia/Ho_Chi_Minh"}}}
 	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	panel := halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(
-		consignmentResource(store, func(p *consignment) []form.Component {
-			return []form.Component{
-				form.NewTextInput(&p.Country),
-				form.NewSelect(&p.City).OptionsFunc(citiesOf, &p.Country),
-				form.NewSelect(&p.Zone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels),
-			}
-		}, action.NewRecordAction(redirect{&went})),
-	)
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(consignmentResource(store, action.NewRecordAction(redirect{&went})))
 	member := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
 	to := func(country, city, zone string) map[string]any {
 		return map[string]any{"country": country, "city": city, "zone": zone}
@@ -269,35 +265,81 @@ func (redirectAll) Definition(d *action.Definition[struct{}, destination]) *acti
 	return d.Schema(destinationFields)
 }
 
-func (redirectAll) Authorize(context.Context, *staffer) error { return nil }
+func (redirectAll) Authorize(ctx context.Context, user *staffer) error { return stamps(ctx, user) }
 
 func (redirectAll) Handle(context.Context, *staffer, destination) (*action.Result, error) {
 	return nil, nil
 }
 
-func TestAPanelRefusesAModalsSelectWhoseOptionsNothingAnswers(t *testing.T) {
-	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+type redirectSelected struct{}
+
+func (redirectSelected) Definition(d *action.Definition[consignment, destination]) *action.Definition[consignment, destination] {
+	return d.Schema(destinationFields)
+}
+
+func (redirectSelected) Authorize(ctx context.Context, user *staffer, _ *consignment) error {
+	return stamps(ctx, user)
+}
+
+func (redirectSelected) Handle(context.Context, *consignment, *staffer, destination) error {
+	return nil
+}
+
+func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *testing.T) {
 	var went []string
+	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	resource := consignmentResource(&consignments{rows: []consignment{{Name: "books"}}}, action.NewRecordAction(redirect{&went})).
+		ToolbarActions(action.NewBulkAction(redirectSelected{})).
+		IndexHeaderActions(action.NewResourceAction(redirectAll{}))
 	panel := halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
-		// Its city follows no country.
-		Resources(consignmentResource(&consignments{}, func(p *consignment) []form.Component {
-			return []form.Component{form.NewTextInput(&p.Country), form.NewTextInput(&p.City), form.NewSelect(&p.Zone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels)}
-		}, action.NewRecordAction(redirect{&went}))).
+		Resources(resource).
 		Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("desk").Title("Desk").HeaderActions(action.NewPageAction(redirectAll{}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(redirectAll{})))
+		Pages(halogen.NewPage[greeting]("Greetings", everyone).
+			Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			HeaderActions(action.NewPageAction(redirectAll{}))).
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(redirectAll{})))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
+	// The page that opens a modal starts the session, whose cookies a first request gets.
+	member.Get("/admin/greetings").AssertOK()
 
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
-	if err == nil {
-		t.Fatal("the application started")
-	}
-	for _, want := range []string{
-		"halogen: the admin panel's consignments resource: its form has no select of the same path and parents as the redirect action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options",
-		"the redirect-all action can't show the select city, whose options the server finds: a page has no form that answers for it: list the choices with Options",
-		"the redirect-all action can't show the select city, whose options the server finds: the user menu has no form that answers for it: list the choices with Options",
+	for _, url := range []string{
+		"/admin/consignments/books/actions/redirect",
+		"/admin/consignments/actions/redirect-all",
+		"/admin/consignments/bulk-actions/redirect-selected",
+		"/admin/desk/actions/redirect-all",
+		"/admin/greetings/actions/redirect-all",
+		"/admin/user-menu/actions/redirect-all",
 	} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the boot error doesn't say %q:\n%s", want, err)
-		}
+		member.GetJSON(url+"/fields/city/options?parent=vn").AssertOK().
+			AssertJSONPath("0.value", "han").AssertJSONPath("1.value", "hue").
+			AssertHeaderMissing("Set-Cookie")
+		member.GetJSON(url+"/fields/zone/options?search=Berlin").AssertOK().AssertJSONPath("0.value", "Europe/Berlin")
+		member.GetJSON(url + "/fields/country/options").AssertNotFound()
+		member.GetJSON(url + "/fields/unknown/options").AssertNotFound()
+		other.GetJSON(url + "/fields/zone/options").AssertForbidden()
+	}
+	for _, url := range []string{
+		"/admin/consignments/books/actions/unknown",
+		"/admin/consignments/pens/actions/redirect",
+		"/admin/consignments/actions/unknown",
+		"/admin/consignments/bulk-actions/unknown",
+		"/admin/desk/actions/unknown",
+		"/admin/user-menu/actions/unknown",
+	} {
+		member.GetJSON(url + "/fields/zone/options").AssertNotFound()
+	}
+
+	nowhere := map[string]any{"country": "jp", "city": "han", "zone": "Moon/Base"}
+	for _, url := range []string{
+		"/admin/consignments/actions/redirect-all",
+		"/admin/desk/actions/redirect-all",
+		"/admin/greetings/actions/redirect-all",
+		"/admin/user-menu/actions/redirect-all",
+	} {
+		member.PostJSON(url, nowhere).
+			AssertInvalidMessage("city", "The selected city is invalid.").
+			AssertInvalidMessage("zone", "The selected zone is invalid.")
 	}
 }

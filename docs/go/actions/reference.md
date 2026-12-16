@@ -23,7 +23,7 @@ Choose an interface for the target, configure `action.Definition` for the trigge
 | `BulkCollection[M, U, I]` | `NewBulkCollectionAction` | Slice of allowed records, user, input | `*Result`, `error` |
 | `Resource[U, I]` | `NewResourceAction` | User, input | `*Result`, `error` |
 | `Page[U, I]` | `NewPageAction` | User, input | `*Result`, `error` |
-| `UserMenu[U, I]` | `NewUserMenuAction` | Signed-in user, input | `*Result`, `error` |
+| `Panel[U, I]` | `NewPanelAction` | Signed-in user, input | `*Result`, `error` |
 | `Form[M, U]` | `NewFormAction` | `*form.State`, the model's probe, user | `*Result`, `error` |
 
 `Authorize` and `Handle` take a `context.Context` first and return an `error`. Record checks take the user and record. Form checks take a record that is `nil` on the create page. Actions without a record check the user alone. `Panel.ResourcesFunc` adds `PanelResource`, `PanelRecord` and `PanelBulk` actions to every resource. Their handlers take the resource's slug, and a record's key in place of a typed record, and each checks the policy ability that its `Ability` names.

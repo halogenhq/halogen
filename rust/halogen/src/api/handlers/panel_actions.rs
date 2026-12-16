@@ -1,9 +1,10 @@
 use laravel::http::header;
 use laravel::prelude::*;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::ai::{Decision, ResourceScope, Scope};
 use crate::api::{auth, problem};
+use crate::schema::PanelActionResult;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, PanelUser};
 
@@ -21,11 +22,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if !caller.grant.scopes().any(|scope| *scope == every) {
         auth::authorize(&panel, &request, Decision::InsufficientScope(every))?;
     }
-    let runner = panel
-        .page_actions
-        .iter()
-        .find(|runner| (runner.names)(&panel).contains(&action))
-        .ok_or_else(|| laravel::abort(404))?;
+    let open = panel.open_action(&action).ok_or_else(|| laravel::abort(404))?;
     request.load_input().await?;
     let body: Map<String, Value> = request.json()?;
     let input = match body.get("input") {
@@ -37,7 +34,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 .into());
         }
     };
-    let result = (runner.run)(&panel, &caller.user, &action, input)
+    let result = open
+        .run(&panel, &caller.user, &action, input)
         .await
         .map_err(|error| problem::under("input", error))?;
     if result.is_pending_download() {
@@ -46,6 +44,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             "The action answers with a file, which a page's link downloads and the API doesn't serve.",
         ));
     }
-    let data = result.data_value()?.cloned().unwrap_or(Value::Null);
-    Ok(([(header::CACHE_CONTROL, "no-store")], Json(json!({ "data": data }))).into_response())
+    let body = PanelActionResult {
+        data: result.data_value()?.cloned().unwrap_or_default(),
+    };
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
 }

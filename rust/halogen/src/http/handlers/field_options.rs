@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use laravel::inertia;
-use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::str::Str;
-use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
+use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::form::{Field, FieldAccess, FormSpec, OptionFormGrant, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -16,13 +15,6 @@ use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
-
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-pub(crate) enum FieldOptions {
-    List(Vec<SelectOption>),
-    Page(Paginator<SelectOption>),
-}
 
 // Only for a user who may `view_any` the related model's records, whose query scope the options keep to.
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
@@ -42,23 +34,16 @@ pub(crate) async fn options<U: PanelUser>(
     field: &str,
     request: &Request,
 ) -> laravel::Result<Json<FieldOptions>> {
-    let query = |name: &str| {
-        form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-    };
-    // A page that isn't a number is the first.
-    let page = query("page").map(|page| page.parse().unwrap_or(1));
+    let query = OptionsQuery::of(request);
     let offered = async |related: &dyn Resource<U>, options: &RecordOptions| {
         let mut options = options.clone();
-        options.set_search(query("search").as_deref());
-        options.set_except(query("record").as_deref());
-        if let Some(page) = page {
+        options.set_search(query.search.as_deref());
+        options.set_except(query.record.as_deref());
+        if let Some(page) = query.page {
             options.set_page(page);
         }
         let found = related.reads().record_options(user, &options).await?;
-        Ok::<_, laravel::Error>(Json(match page {
+        Ok::<_, laravel::Error>(Json(match query.page {
             Some(_) => FieldOptions::Page(found),
             None => FieldOptions::List(found.into_items()),
         }))
@@ -121,14 +106,14 @@ pub(crate) async fn options<U: PanelUser>(
         fields.into_iter().find(|candidate| candidate.name() == field)
     });
     if let Some(searched) = searched
-        && let Some(found) = search_results(searched, &query("search").unwrap_or_default()).await?
+        && let Some(found) = search_results(searched, query.search.as_deref().unwrap_or_default()).await?
     {
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }
         return Ok(Json(FieldOptions::List(found)));
     }
-    match resource.reads().dependent_options(field, parent(request)).await? {
+    match resource.reads().dependent_options(field, query.parent).await? {
         Some(options) => Ok(Json(FieldOptions::List(options))),
         None => Err(laravel::abort(404)),
     }
@@ -333,25 +318,4 @@ async fn saved_option<U: PanelUser>(
 fn flash_option(option: SelectOption) {
     // Flashing fails only without Inertia's middleware, which every panel route has.
     let _ = inertia::flash("option", option);
-}
-
-pub(crate) fn search(request: &Request) -> Option<String> {
-    form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .find(|(key, _)| key == "search")
-        .map(|(_, value)| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-}
-
-pub(crate) fn parent(request: &Request) -> Value {
-    let mut one = Value::Null;
-    let mut several = Vec::new();
-    for (key, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
-        let value = value.trim();
-        match &*key {
-            "parent" if !value.is_empty() => one = Value::String(value.to_owned()),
-            "parent[]" => several.push(Value::String(value.to_owned())),
-            _ => {}
-        }
-    }
-    if several.is_empty() { one } else { Value::Array(several) }
 }

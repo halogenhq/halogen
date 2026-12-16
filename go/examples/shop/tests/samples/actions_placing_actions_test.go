@@ -33,7 +33,7 @@ func TestThePlacedActionsRunFromTheirPlaces(t *testing.T) {
 		panel := completeOrders(halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			Dashboards(placing.ShopDashboard()).
 			Resources(orders, customers).
-			UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(placing.ChangeMyName{}))))
+			UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(placing.ChangeMyName{}))))
 		options.Packages = []laravel.Package{panel, completeOrders(packing.Panel())}
 	}))
 	admin := client.Create(factories.User)

@@ -31,7 +31,6 @@ type fileUnderInput struct {
 	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
 }
 
-// The modal's relationship select offers the sections that the post form's category select does.
 type fileUnder struct{}
 
 func (fileUnder) Definition(d *action.Definition[models.Post, fileUnderInput]) *action.Definition[models.Post, fileUnderInput] {
@@ -62,7 +61,6 @@ func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).Required(),
-				form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category"),
 			)
 		}).
 		Table(func(p *models.Post) *table.Table {
@@ -124,23 +122,22 @@ func TestAPrecognitiveRunChecksTheModalsRelationshipSelect(t *testing.T) {
 		AssertSuccessfulPrecognition()
 }
 
-func TestAModalsRelationshipSelectNeedsTheFormsSelectAndTheRelatedResource(t *testing.T) {
+func TestAModalsRelationshipSelectNeedsTheRelatedModelsResource(t *testing.T) {
 	err := filing(action.NewRecordAction(fileUnder{}), false).Check()
-	if err == nil || !strings.Contains(err.Error(), "posts resource's file-under action's category_id select: the panel has no resource of Category") {
+	if err == nil || !strings.Contains(err.Error(), "posts resource: the file-under action's category_id field relates to models.Category, which the panel has no resource of") {
 		t.Fatalf("a modal's select of a model without a resource booted: %v", err)
-	}
-
-	err = filing(action.NewRecordAction(byName{}), true).Check()
-	if err == nil || !strings.Contains(err.Error(), "its form has no relationship select of the same column and title as the by-name action's category_id") {
-		t.Fatalf("a modal's select that no form select stands for booted: %v", err)
 	}
 }
 
-// The modal chooses a section by its slug, which no select of the post form shows.
-type byName struct{ fileUnder }
+func TestAModalsRelationshipSelectOffersWithinTheRelatedResourcesScope(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
+	}))
+	editor := tests.As(t, client, models.RoleEditor)
 
-func (byName) Definition(d *action.Definition[models.Post, fileUnderInput]) *action.Definition[models.Post, fileUnderInput] {
-	return d.Schema(func(in *fileUnderInput) []form.Component {
-		return []form.Component{form.NewSelect(&in.CategoryID).Relationship(&in.Category, "slug")}
-	})
+	// The Anvil has a News section too.
+	editor.GetJSON("/filing/forge/posts/5/actions/file-under/fields/category_id/options?search=News").
+		AssertOK().
+		AssertJSONPath("0.label", "News").
+		AssertJSONMissingPath("1")
 }

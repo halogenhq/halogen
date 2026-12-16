@@ -43,7 +43,7 @@ func menuClient(t *testing.T, count *int) func(who staffer) *webtest.Client {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		UserMenuItems(navigation.NewMenuItem("Help").URL("https://help.example.com")).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(resetMyTally{count})).Icon("eraser"))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(resetMyTally{count})).Icon("eraser"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return func(who staffer) *webtest.Client {
@@ -121,15 +121,15 @@ func (clearDrafts) Handle(context.Context, *user, struct{}) (*action.Result, err
 func TestAUserMenusActionsThatItCantRunStopTheBoot(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		UserMenuItems(
-			navigation.NewActionMenuItem(action.NewUserMenuAction(clearDrafts{})),
-			navigation.NewActionMenuItem(action.NewUserMenuAction(clearDrafts{})),
-			navigation.NewActionMenuItem(action.NewUserMenuAction(clearDrafts{})).URL("/drafts"),
+			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})),
+			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})),
+			navigation.NewActionMenuItem(action.NewPanelAction(clearDrafts{})).URL("/drafts"),
 		).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(pickAuthor{}))))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(pickAuthor{}))))
 	for _, problem := range []string{
 		"halogen: the admin panel's user menu has the action clear-drafts twice: show it once",
 		"halogen: the admin panel's user menu: a user menu item runs an action and leads to a URL: give it one of them",
-		"halogen: the admin panel's user menu: the pick-author action can't show the relationship select author_id: the user menu has no resource of its records",
+		"halogen: the admin panel's user menu: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers",
 	} {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)

@@ -402,7 +402,7 @@ fn pages<U>(resource: &dyn Resource<U>, development: &dyn ResourceDevelopment<U>
             !is_simple && resource.authorization().has_create_page(),
         ),
         (ResourcePageName::Edit, !is_simple && development.has_edit_page()),
-        (ResourcePageName::View, development.has_view_page()),
+        (ResourcePageName::View, resource.authorization().has_view_page()),
     ];
     pages
         .into_iter()

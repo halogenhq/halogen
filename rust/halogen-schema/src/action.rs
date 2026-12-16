@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::components::is_false;
+use crate::props::OptionLabels;
 use crate::{
     Alignment, Color, Component, ContainerSize, EntryStates, Icon, IconNodes, Infolist, KeyBinding, NavigationBadge,
     Width,
@@ -189,9 +190,9 @@ pub enum SlideOverPosition {
 pub struct ActionModal {
     /// The input that the modal's fields start from, by field, in place of their defaults.
     pub fill: Option<Map<String, Value>>,
-    /// The labels of the related records that the fill's relationship selects choose, by field.
-    #[serde(default, skip_serializing_if = "Map::is_empty")]
-    pub option_labels: Map<String, Value>,
+    /// The labels of the choices that the modal's selects start with.
+    #[serde(default, skip_serializing_if = "OptionLabels::is_empty")]
+    pub option_labels: OptionLabels,
     /// The heading, in place of the action's `modalHeading`.
     pub heading: Option<String>,
     /// The description, in place of the action's `modalDescription`.
@@ -506,6 +507,7 @@ mod tests {
 
     use super::*;
     use crate::Key;
+    use crate::props::OptionLabel;
     use crate::tests::round_trip;
 
     fn publish() -> Action {
@@ -595,7 +597,7 @@ mod tests {
         assert_eq!(round_trip(ActionModal::default()), json!({}));
         let modal = round_trip(ActionModal {
             fill: Some(Map::from_iter([("user_id".to_owned(), json!(3))])),
-            option_labels: Map::from_iter([("user_id".to_owned(), json!("Ada"))]),
+            option_labels: OptionLabels([("user_id".to_owned(), OptionLabel::Label("Ada".to_owned()))].into()),
             heading: Some("Approve Ada's comment?".into()),
             description: Some("Readers see it at once.".into()),
             content: Some(EntryStates::default()),

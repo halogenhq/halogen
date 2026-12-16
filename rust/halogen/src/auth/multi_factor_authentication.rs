@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::PanelUser;
-use crate::action::MenuAction;
+use crate::action::AnyPanelAction;
 use crate::auth::{
     AppAuthentication, ChallengeInput, EmailAuthentication, HasAppAuthentication, HasEmailAuthentication,
     MultiFactorAuthenticationProvider, ProviderActions,
@@ -57,7 +57,7 @@ pub struct MultiFactorAuthentication<U> {
 
 pub(crate) struct HostedProvider<U> {
     pub(crate) provider: Arc<dyn MultiFactorAuthenticationProvider<U>>,
-    pub(crate) actions: Arc<[MenuAction<U>]>,
+    pub(crate) actions: Arc<[AnyPanelAction<U>]>,
 }
 
 impl<U> Clone for HostedProvider<U> {
@@ -241,7 +241,7 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
         }
     }
 
-    pub(crate) fn provider_action(&self, provider: &str, action: &str) -> Option<&MenuAction<U>> {
+    pub(crate) fn provider_action(&self, provider: &str, action: &str) -> Option<&AnyPanelAction<U>> {
         self.hosted
             .iter()
             .find(|hosted| hosted.provider.id() == provider)?

@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 
 use super::user_menu_actions;
 use crate::PanelId;
-use crate::action::MenuAction;
+use crate::action::AnyPanelAction;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
@@ -17,7 +17,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     user_menu_actions::run(&panel, find(&panel, &action)?, &user, input).await
 }
 
-pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> laravel::Result<&'a MenuAction<U>> {
+pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> laravel::Result<&'a AnyPanelAction<U>> {
     panel
         .tenant_menu_action(action)
         .filter(|_| panel.tenancy.has_menu)

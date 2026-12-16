@@ -193,7 +193,7 @@ pub mod page_dashboard_2 {
 
 pub mod user_menu {
     //#region actions/placing-actions/5
-    use halogen::action::UserMenuAction;
+    use halogen::action::PanelAction;
     use halogen::form::TextInput;
     use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
     use laravel::auth::Access;
@@ -209,7 +209,7 @@ pub mod user_menu {
         pub name: String,
     }
 
-    impl UserMenuAction<User> for ChangeMyName {
+    impl PanelAction<User> for ChangeMyName {
         type Input = ChangeMyNameInput;
 
         fn definition(

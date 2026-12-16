@@ -16,12 +16,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
     refuse_read_only(&**resource, &user, &action, RunsOn::NoRecord).await?;
-    let related = panel.related_resources(&**resource);
     respond(
         &*panel,
-        resource
-            .actions()
-            .run_record_less_action(&user, &action, input, &related)
-            .await,
+        resource.actions().run_record_less_action(&user, &action, input).await,
     )
 }

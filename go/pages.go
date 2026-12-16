@@ -383,11 +383,17 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 	case action.Modal != nil:
 		modal, err = action.Modal(r, record)
 	}
-	if err == nil && len(modal.Fill) > 0 {
-		modal.OptionLabels, err = pg.modalLabels(r, action, modal.Fill)
-	}
 	if err != nil {
 		return modal, err
+	}
+	if len(modal.Fill) > 0 {
+		labels, err := startLabels(r, pg.panel, action.Inputs, modal.Fill)
+		if err != nil {
+			return modal, err
+		}
+		if len(labels) > 0 {
+			modal.OptionLabels = labels
+		}
 	}
 	if action.Content != nil {
 		if modal.Content, err = modalContent(r, action.Content, record); err != nil {

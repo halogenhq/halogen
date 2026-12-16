@@ -19,7 +19,7 @@ A long order history can spend more time counting matches than fetching a page. 
 
 Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates read through subqueries or one more query for the page. They avoid a lookup per row.
 
-Check each query's plan too. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
+Check each query's plan too. [Where a panel spends its time](../concepts/performance.md) covers measurement. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
 
 | Part of the list | What it reads | What bounds it |
 |---|---|---|
@@ -114,7 +114,7 @@ An export doesn't page. It reads the keys of its records in the list's order, th
 
 ## See also
 
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Explanation: [Where a panel spends its time](../concepts/performance.md)
 - How-to: [Paginate and count](pagination.md)
 - How-to: [Search a table](search.md)
 - How-to: [Set content widths and navigation layout](../panels/layout.md)

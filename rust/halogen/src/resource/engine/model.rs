@@ -7,16 +7,19 @@ use laravel::model::{Column, Model};
 use laravel::routing::RouteModel;
 use laravel::stream::{BoxStream, StreamExt};
 use laravel::time::Timestamp;
+use schemars::Schema;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::columns::{ColumnFact, Literal, Searched};
+use super::columns::{ColumnFact, DescribedAs, Literal, Searched};
 use super::conditions::untyped;
 use super::order::RelatedTrash;
 use super::query::ModelQuery;
 use super::records::Records;
 use super::relations::{ForeignKey, RelationColumn, RelationFact};
 use crate::form::input::to_wire;
+use crate::form::json_schema;
+use crate::model_column::RelationValue;
 use crate::model_database::text_matches;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::{BoxFuture, ErasedRecord, decode_key, parse_key};
@@ -40,6 +43,7 @@ pub struct ModelFacts {
     pub(crate) relation_columns: Vec<RelationColumn>,
     // The related columns that the global search looks in, by relation.
     searched_related: Vec<(&'static str, ColumnFact)>,
+    described: Vec<DescribedAs>,
 }
 
 struct FieldFact {
@@ -201,6 +205,7 @@ impl ModelFacts {
             relations: Vec::new(),
             relation_columns: Vec::new(),
             searched_related: Vec::new(),
+            described: Vec::new(),
         }
     }
 
@@ -237,6 +242,53 @@ impl ModelFacts {
     pub fn searched_related(mut self, columns: Vec<(&'static str, ColumnFact)>) -> Self {
         self.searched_related = columns;
         self
+    }
+
+    /// With the JSON Schemas of the columns that the form, the table and the infolist show, where their
+    /// types have one.
+    #[must_use]
+    pub fn described(mut self, columns: Vec<Option<DescribedAs>>) -> Self {
+        self.described = columns.into_iter().flatten().collect();
+        self
+    }
+
+    // The JSON Schema of what a client reads under `name`: any value for a column whose type has none, and `None` for a
+    // name that is neither a column of the model's nor one of a relation's that the table shows.
+    pub(crate) fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        if let Some(shown) = self.table_column(name) {
+            return Some(self.relation_schema(shown));
+        }
+        self.has_column(name).then(|| {
+            self.described
+                .iter()
+                .find(|(described, _)| *described == name)
+                .map_or_else(json_schema::any, |(_, schema)| json_schema::as_read(schema()))
+        })
+    }
+
+    fn relation_schema(&self, shown: &RelationColumn) -> Schema {
+        let (values, relates_one) = match shown.value {
+            RelationValue::Count => return json_schema::schema(json!({ "type": "integer", "minimum": 0 })),
+            RelationValue::Exists => return json_schema::schema(json!({ "type": "boolean" })),
+            // A decimal's is text, and one of no records `null`.
+            RelationValue::Sum(_) | RelationValue::Avg(_) => {
+                return json_schema::schema(json!({ "type": ["number", "string", "null"] }));
+            }
+            RelationValue::Column(_) => (
+                shown
+                    .column
+                    .as_ref()
+                    .and_then(|column| column.json_schema)
+                    .map_or_else(json_schema::any, |schema| json_schema::as_read(schema())),
+                shown.relates_one(),
+            ),
+        };
+        // A record may relate none, or one that the user may not see.
+        if relates_one {
+            json_schema::nullable(values)
+        } else {
+            json_schema::array_of(values)
+        }
     }
 
     // Whether the global search's column `column` of the records that `relation` relates holds text.

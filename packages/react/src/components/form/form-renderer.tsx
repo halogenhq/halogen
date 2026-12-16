@@ -72,8 +72,11 @@ import { lazyExport } from '@/lib/lazy';
 
 type Props = {
     store: FormStore;
-    // Relationship selects search their options under it.
+    // The rich editor loads its mentions and blocks under it.
     resourceUrl: string;
+    // The selects whose options the server finds ask for them under it: an action's URL for its modal's, and
+    // `resourceUrl` otherwise.
+    optionsUrl?: string;
     // The records that the relationship fields have chosen, by field.
     optionLabels?: OptionLabels;
     // By the entry's name.
@@ -109,6 +112,7 @@ const EntryView = lazyExport(entryChunk, 'EntryView');
 export function FormRenderer({
     store,
     resourceUrl,
+    optionsUrl = resourceUrl,
     optionLabels = {},
     entryUrls = {},
     columns = formColumns,
@@ -124,7 +128,15 @@ export function FormRenderer({
     const processing = useFormSelector(store, (form) => form.processing);
     const failed = useFormSelector(store, (form) => Object.keys(form.errors).length > 0);
     const focused = useFormSelector(store, (form) => form.fields.find((field) => field.autofocus)?.name);
-    const given = useKept({ resourceUrl, optionLabels, entryUrls, columns: gridColumns(columns), recordKey, files });
+    const given = useKept({
+        resourceUrl,
+        optionsUrl,
+        optionLabels,
+        entryUrls,
+        columns: gridColumns(columns),
+        recordKey,
+        files,
+    });
     const context = useMemo<FormContext>(
         () => ({ ...given, store, operation, renderItems }),
         [given, store, operation],

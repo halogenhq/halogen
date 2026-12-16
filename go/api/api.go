@@ -54,13 +54,13 @@ func (a *API) Search() *API {
 	return a
 }
 
-// Action serves the header action A of one of the panel's pages at
-// POST {panel}/api/actions/{name}, under the page's access check and the
-// action's own:
+// Action serves A at POST {panel}/api/actions/{name}: an action that the
+// panel's Actions adds, under its own access check, or the header action of
+// one of the panel's pages, under the page's check too:
 //
 //	api.New().Action[actions.ClearCache]()
 //
-// The panel fails to boot when no page runs A, or when several do.
+// The panel fails to boot when nothing of it runs A, or when several do.
 func (a *API) Action[A any]() *API {
 	a.settings.Actions = bind.AddActionRef(a.settings.Actions, bind.ActionRefOf(reflect.TypeFor[A]()))
 

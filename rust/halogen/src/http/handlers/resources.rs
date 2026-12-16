@@ -740,6 +740,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         None => return Err(laravel::abort(401)),
     };
     let resource = &panel.resource_at(&user, &slug).await?;
+    if !resource.authorization().has_view_page() {
+        return Err(laravel::abort(404));
+    }
     let record = resource
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
@@ -811,6 +814,9 @@ async fn member_record_view<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     key: &str,
 ) -> laravel::Result<schema::props::RecordView> {
+    if !resource.authorization().has_view_page() {
+        return Err(laravel::abort(404));
+    }
     let related = panel.entry_resources(&**resource);
     let FormRecord {
         mut record,

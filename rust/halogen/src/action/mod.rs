@@ -89,11 +89,11 @@ pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
 mod page;
+mod panel;
 mod panel_wide;
 pub(crate) mod queued;
 mod record;
 mod record_less;
-mod relationships;
 mod restore;
 mod result;
 mod run;
@@ -102,7 +102,6 @@ mod tests;
 pub(crate) mod trigger;
 pub(crate) mod undo;
 mod url;
-mod user_menu;
 
 use std::future::Future;
 
@@ -129,22 +128,20 @@ pub use self::group::ActionGroup;
 pub use self::impersonate::ImpersonateAction;
 pub use self::input::{Input, InputField};
 pub use self::page::{PageAction, PageActionGroup, PageActions};
+pub(crate) use self::panel::AnyPanelAction;
+pub use self::panel::PanelAction;
 pub(crate) use self::panel_wide::{AddedAction, Placement, PreparedBulk};
 pub use self::panel_wide::{PanelBulkAction, PanelRecordAction, PanelResourceAction};
 pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, QueuedKind, QueuedRun};
 pub(crate) use self::record::version_text;
 pub use self::record::{ActionState, RecordAction};
 pub use self::record_less::{RecordLessAction, ResourceAction};
-pub use self::relationships::Relationships;
-pub(crate) use self::relationships::unrelated_selects;
 pub use self::restore::{RestoreAction, RestoreBulkAction};
 pub(crate) use self::result::start_download;
 pub use self::result::{ActionResult, ActionStep};
 pub use self::run::ActionsAccess;
 pub(crate) use self::url::UrlActionSpec;
 pub use self::url::{ResourceUrlAction, UrlAction};
-pub(crate) use self::user_menu::MenuAction;
-pub use self::user_menu::UserMenuAction;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };

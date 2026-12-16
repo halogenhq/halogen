@@ -5,7 +5,7 @@ use laravel::auth::Ability;
 
 use super::build::is_visible;
 use crate::PanelUser;
-use crate::action::{MenuAction, UserMenuAction};
+use crate::action::{AnyPanelAction, PanelAction};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
@@ -15,7 +15,7 @@ use crate::schema::{self, Color, Icon};
 enum MenuTarget<U> {
     None,
     Url { url: Cow<'static, str>, new_tab: bool },
-    Action(Arc<MenuAction<U>>),
+    Action(Arc<AnyPanelAction<U>>),
 }
 
 impl<U> Clone for MenuTarget<U> {
@@ -32,8 +32,8 @@ impl<U> Clone for MenuTarget<U> {
 }
 
 /// An item of the user menu, above its theme choice and logout: a link, such as to the user's profile
-/// or another site, or a typed [`UserMenuAction`], which runs for the user, after its modal when it has
-/// one, as Filament's user menu actions do:
+/// or another site, or a typed [`PanelAction`], which runs for the user, after its modal when it has
+/// one:
 ///
 /// ```ignore
 /// Panel::new(AdminPolicy::view_panel)
@@ -76,9 +76,9 @@ impl<U: PanelUser> MenuItem<U> {
     /// # Panics
     ///
     /// When `A` takes the name of a built-in action, or its modal can't be submitted.
-    pub fn action<A: UserMenuAction<U>>() -> Self {
+    pub fn action<A: PanelAction<U>>() -> Self {
         Self {
-            target: MenuTarget::Action(Arc::new(MenuAction::new::<A>())),
+            target: MenuTarget::Action(Arc::new(AnyPanelAction::new::<A>())),
             ..Self::new("")
         }
     }
@@ -127,7 +127,7 @@ impl<U: PanelUser> MenuItem<U> {
         !matches!(self.target, MenuTarget::None)
     }
 
-    pub(crate) fn menu_action(&self) -> Option<&MenuAction<U>> {
+    pub(crate) fn menu_action(&self) -> Option<&AnyPanelAction<U>> {
         match &self.target {
             MenuTarget::Action(action) => Some(action),
             _ => None,
@@ -175,21 +175,24 @@ impl<U> Clone for MenuItem<U> {
 }
 
 impl<U: PanelUser> AnyPanel<U> {
-    pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
+    pub(crate) fn user_menu_actions(&self) -> impl Iterator<Item = &AnyPanelAction<U>> {
         self.navigation
             .user_menu_groups
             .iter()
             .flatten()
             .filter_map(MenuItem::menu_action)
-            .find(|action| action.name() == name)
     }
 
-    pub(crate) fn tenant_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
-        self.tenancy
-            .menu_items
-            .iter()
-            .filter_map(MenuItem::menu_action)
-            .find(|action| action.name() == name)
+    pub(crate) fn user_menu_action(&self, name: &str) -> Option<&AnyPanelAction<U>> {
+        self.user_menu_actions().find(|action| action.name() == name)
+    }
+
+    pub(crate) fn tenant_menu_actions(&self) -> impl Iterator<Item = &AnyPanelAction<U>> {
+        self.tenancy.menu_items.iter().filter_map(MenuItem::menu_action)
+    }
+
+    pub(crate) fn tenant_menu_action(&self, name: &str) -> Option<&AnyPanelAction<U>> {
+        self.tenant_menu_actions().find(|action| action.name() == name)
     }
 }
 

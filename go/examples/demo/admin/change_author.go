@@ -24,11 +24,10 @@ type ChangeAuthorInput struct {
 	User   *models.User `json:"user,omitzero" model:"belongs_to"`
 }
 
-// ChangeAuthor hands a post over to another writer, chosen among the staff
-// that the post form's author select offers, at most five times a minute
-// for each post. Its modal opens on the post's current author. The new
-// author finds it in their notifications, and handing a post to the writer
-// who already has it is refused.
+// ChangeAuthor hands a post over to another writer, chosen among the staff,
+// at most five times a minute for each post. Its modal opens on the post's
+// current author. The new author finds it in their notifications, and
+// handing a post to the writer who already has it is refused.
 type ChangeAuthor struct {
 	// The new author's notification opens its edit page.
 	posts *Resource[models.Post]

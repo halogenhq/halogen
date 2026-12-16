@@ -334,6 +334,10 @@ type Table struct {
 	// relates to each record, by their names, which the list loads, and
 	// sorts by when they are sortable.
 	Related map[string]RelatedColumn
+	// RelatedTypes are the Go types of the values of the columns that show
+	// related records' own, by their names: a slice's for a relationship to
+	// several records.
+	RelatedTypes map[string]reflect.Type
 	// Computed are the columns whose values a function computes from each
 	// record.
 	Computed []Computed

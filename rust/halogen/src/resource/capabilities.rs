@@ -7,6 +7,7 @@ use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::queue::BatchId;
 use laravel::workflow::RunId;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
@@ -308,6 +309,21 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
+    /// The JSON Schema of what a client reads under `name` in a row of the list or in a record, for the
+    /// API's document: that of the column's type, any value where the type has none, and `None` for a
+    /// value that the resource computes.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let _ = name;
+        None
+    }
+
+    /// Whether the form shows the record's value under `name` as a hook of its field makes it, rather
+    /// than as the column holds it.
+    fn formats_state(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its
     /// schema with every field, column and action.
     ///
@@ -519,7 +535,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
-    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
+    /// The record of the View page, which shows the infolist, or else the form read-only, and which the
+    /// HTTP API and the MCP server read too, with or without the page. `related`
     /// holds the resources of the [`entry_relations`](ResourceIdentity::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
@@ -811,6 +828,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         true
     }
 
+    /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
+    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::StorePages)).
+    /// The HTTP API and the MCP server read a record without it, as the policy lets them.
+    fn has_view_page(&self) -> bool {
+        true
+    }
+
     /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
     /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
     /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
@@ -914,9 +938,9 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
     /// query scope, an action that the record doesn't offer the user is a `403` (see
     /// [`RecordAction::authorize`](crate::action::RecordAction::authorize)), a run over the action's
-    /// rate limit is a `429`, and invalid input a `422`, as is a modal's relationship select that
-    /// chooses a record outside the scope of its resource in `related`, as for
-    /// [`ResourceWrites::update`].
+    /// rate limit is a `429`, and invalid input a `422`, as is a choice that a select of the modal
+    /// doesn't offer the user. `related` is what [`ResourceWrites::store`] takes, for an action that
+    /// writes the record through the form, as a [`ReplicateAction`](crate::action::ReplicateAction).
     ///
     /// The action runs in a transaction when the resource's writes do, on the record read again,
     /// locked until the transaction ends, and authorized again, so that a run that came first, such
@@ -946,9 +970,8 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         user: &'a U,
         action: &'a str,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
-        let _ = (user, action, input, related);
+        let _ = (user, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
@@ -962,19 +985,23 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         key: &'a str,
         action: &'a str,
         input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
-        let _ = (user, key, action, input, related);
+        let _ = (user, key, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
     /// The form of the modal of the action named `action`, which a request about the modal's fields
-    /// reads, such as an upload's or a live field's. The record and the action are found and
-    /// authorized as for [`run_action`](Self::run_action) and
+    /// reads, such as an upload's, a live field's or a select's options. The record and the action are
+    /// found and authorized as for [`run_action`](Self::run_action) and
     /// [`run_record_less_action`](Self::run_record_less_action). A bulk action's run asks the policy
     /// about each record, and such a request names none, so it needs `view_any` alone. An action
     /// without a form is a `404`.
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec>;
+
+    /// The forms of the modals of every action that the resource places, their footer actions'
+    /// included, by the action's name: the panel's boot asks for the resource of each model that
+    /// their relationship selects choose records of.
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
@@ -994,7 +1021,6 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         keys: &'a [String],
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, BulkOutcome>;
 
     /// The run of the record action named `undo` on the record whose route key is `key`, under the
@@ -1209,11 +1235,6 @@ pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
 
     /// Whether the resource has an edit page, unless it is simple.
     fn has_edit_page(&self) -> bool {
-        true
-    }
-
-    /// Whether the resource has a View page.
-    fn has_view_page(&self) -> bool {
         true
     }
 }

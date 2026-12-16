@@ -426,6 +426,10 @@ impl Field {
         self.format.iter().fold(value, |value, hook| (hook.0)(value))
     }
 
+    pub(crate) fn formats_state(&self) -> bool {
+        !(self.format.is_empty() && self.hydrated.is_empty())
+    }
+
     /// The record's `value` after the field's `after_state_hydrated` hooks, then its `format_state`
     /// ones, as the edit and View pages show it.
     ///
