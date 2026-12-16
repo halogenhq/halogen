@@ -44,21 +44,37 @@ func (e exposed) writeSchema(ctx context.Context, operation schema.Operation) (w
 	return write, requires, nil
 }
 
-// writesOf is the form's fields that operation writes under access, the zero Access for every field, without those that
-// the exposure keeps out, the current password, the uploads, which only the panel's pages send, and on an update the
-// fields that access locks.
+// inputSchema is what the action takes from the user, as its modal shows it to them. An upload comes through the
+// panel's pages alone.
+func inputSchema(ctx context.Context, action *bind.Action, shown schema.Action) (map[string]any, error) {
+	access, err := bind.ResolveAccess(ctx, action.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	write, _ := writeSchemaOf(action.Inputs, fieldProps(shown.Schema), access, nil, schema.OperationCreate)
+
+	return write.document(), nil
+}
+
+// writesOf is the form's fields that operation writes under access, the zero Access for every field, in the words that
+// the resource declares.
 func (r *resource) writesOf(access bind.Access, exposure bind.Exposure, operation schema.Operation) (writeSchema, []string) {
-	props := fieldProps(r.declared.Form.Components)
+	return writeSchemaOf(r.inputs, fieldProps(r.declared.Form.Components), access, exposure.KeptOut, operation)
+}
+
+// writeSchemaOf describes inputs by their props, without those that kept holds, the current password, the uploads, which
+// only the panel's pages send, and on an update the fields that access locks.
+func writeSchemaOf(inputs []bind.Input, props map[string]map[string]jsontext.Value, access bind.Access, kept *bind.KeptOut, operation schema.Operation) (writeSchema, []string) {
 	write := writeSchema{properties: map[string]any{}}
 	var requires []string
 	creates := operation == schema.OperationCreate
-	for _, input := range r.inputs {
+	for _, input := range inputs {
 		column := input.Field.Column
 		if access.IsHidden(column) || input.CurrentPassword || !input.Writes(operation) || slices.Contains(input.HiddenOn, operation) || creates && input.FillOnCreate != nil {
 			continue
 		}
 		required := creates && slices.Contains(input.RequiredOn, operation)
-		if exposure.KeptOut.Holds(column) || input.Upload != nil || !creates && access.IsLocked(column) {
+		if kept.Holds(column) || input.Upload != nil || !creates && access.IsLocked(column) {
 			if required {
 				requires = append(requires, column)
 			}

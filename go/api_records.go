@@ -162,7 +162,11 @@ func (p *panel) apiStore(r *web.Request, place apiPlace) *web.Response {
 	if refused != nil {
 		return refused
 	}
-	key, err := call.create(r)
+	record, err := call.create(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	key, err := call.resource.routeKeyOf(record)
 	if err != nil {
 		return web.Fail(err)
 	}
