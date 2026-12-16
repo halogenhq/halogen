@@ -26,6 +26,7 @@ use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_access, 
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::attributes::{attribute_of, attributes_of};
+use crate::resource::decisions::reading;
 use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
@@ -541,12 +542,16 @@ impl<R: StoreResource> StoreParts<R> {
             } else {
                 None
             };
-            let mut states = self.record_actions.states(user, record).await?;
+            let (mut states, allowed, can) = reading(Some(user), record, async {
+                let states = self.record_actions.states(user, record).await?;
+                let allowed = self.toolbar_actions.allowed(user, record).await?;
+                Ok::<_, laravel::Error>((states, allowed, self.abilities(user, record).await?))
+            })
+            .await?;
             if let Some(version) = version.as_ref().filter(|_| self.record_actions.requires_version()) {
                 self.record_actions.set_version(&mut states, version);
             }
             index.record_actions.insert(key.clone(), states);
-            let allowed = self.toolbar_actions.allowed(user, record).await?;
             let selectable = !allowed.is_empty();
             if selectable {
                 index.bulk_actions.insert(key.clone(), allowed);
@@ -556,7 +561,7 @@ impl<R: StoreResource> StoreParts<R> {
             {
                 index.record_versions.insert(key.clone(), version);
             }
-            index.can.insert(key, self.abilities(user, record).await?);
+            index.can.insert(key, can);
             rows.push(row);
         }
         let full = rows.len() as u64 >= asked.per_page;
@@ -1117,11 +1122,14 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            trace
-                .authorize(R::check(user, &record, RecordAbility::View))
-                .await?
-                .authorize()?;
-            parts.form_record(user, &store, &record, Operation::View, true).await
+            reading(Some(user), &record, async {
+                trace
+                    .authorize(R::check(user, &record, RecordAbility::View))
+                    .await?
+                    .authorize()?;
+                parts.form_record(user, &store, &record, Operation::View, true).await
+            })
+            .await
         })
     }
 
@@ -1178,18 +1186,21 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "edit");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            trace
-                .authorize(R::check(user, &record, RecordAbility::Update))
-                .await?
-                .authorize()?;
-            let can_view = parts.declaration.pages.view
-                && trace
-                    .authorize(R::check(user, &record, RecordAbility::View))
+            reading(Some(user), &record, async {
+                trace
+                    .authorize(R::check(user, &record, RecordAbility::Update))
                     .await?
-                    .allowed();
-            parts
-                .form_record(user, &store, &record, Operation::Edit, can_view)
-                .await
+                    .authorize()?;
+                let can_view = parts.declaration.pages.view
+                    && trace
+                        .authorize(R::check(user, &record, RecordAbility::View))
+                        .await?
+                        .allowed();
+                parts
+                    .form_record(user, &store, &record, Operation::Edit, can_view)
+                    .await
+            })
+            .await
         })
     }
 }

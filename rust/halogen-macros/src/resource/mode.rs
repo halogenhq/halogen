@@ -417,12 +417,16 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             let user = user.into();
-            match ability {
-                ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
-                ::halogen::RecordAbility::Update => #update_ability.await,
-                ::halogen::RecordAbility::Delete => #delete_ability.await,
-                #trash_abilities
-            }
+            let ability = answering(ability);
+            let ask = async move {
+                match ability {
+                    ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
+                    ::halogen::RecordAbility::Update => #update_ability.await,
+                    ::halogen::RecordAbility::Delete => #delete_ability.await,
+                    #trash_abilities
+                }
+            };
+            ::halogen::macro_support::decided::<#resource, _, _>(user, record, ability, ask).await
         }
 
         #scope_items

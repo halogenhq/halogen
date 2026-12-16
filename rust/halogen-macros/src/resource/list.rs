@@ -59,10 +59,14 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                 } else {
                     ::core::option::Option::None
                 };
-                // A guest runs no action.
-                if let ::core::option::Option::Some(user) = user {
-                    #row_states
-                }
+                let abilities = ::halogen::macro_support::reading(user, model, async {
+                    // A guest runs no action.
+                    if let ::core::option::Option::Some(user) = user {
+                        #row_states
+                    }
+                    abilities(user, model, scope).await
+                })
+                .await?;
                 // A row that a bulk action requiring versions may select, or whose cells write it,
                 // carries its version.
                 if (bulk.contains_key(&key) && resource.toolbar_actions.requires_version())
@@ -76,7 +80,7 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                     lazy_states.insert(key.clone(), lazy);
                 }
                 keys.push(::core::clone::Clone::clone(&key));
-                can.insert(key, abilities(user, model, scope).await?);
+                can.insert(key, abilities);
                 rows.push(row);
             }
             // A page that asks for the lazy columns' values reads a loaded column's for all its rows at once.

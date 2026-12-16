@@ -939,7 +939,8 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 }
                 match user {
                     ::core::option::Option::Some(user) => {
-                        form_record(self, user, &model, ::halogen::form::Operation::View, true).await
+                        let record = form_record(self, user, &model, ::halogen::form::Operation::View, true);
+                        ::halogen::macro_support::reading(::core::option::Option::Some(user), &model, record).await
                     }
                     ::core::option::Option::None => guest_record(self, &model).await,
                 }
@@ -1013,9 +1014,12 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "edit");
                 let model = trace.query(find(user, key, scope)).await?;
-                trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
-                form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
+                ::halogen::macro_support::reading(::core::option::Option::Some(user), &model, async {
+                    trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                    let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
+                    form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
+                })
+                .await
             })
         }
     }

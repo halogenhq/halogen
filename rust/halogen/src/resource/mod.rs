@@ -4,6 +4,7 @@ pub(crate) mod attributes;
 mod capabilities;
 pub(crate) mod conditions;
 mod configuration;
+pub(crate) mod decisions;
 pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
