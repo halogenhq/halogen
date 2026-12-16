@@ -18,9 +18,9 @@ type Entry struct {
 	HiddenOn []schema.Operation
 	// Lazy is the key of the lazy section that holds it, or "" outside one.
 	Lazy string
-	// VisibleFor, when set, reports whether the user on ctx sees it, as its
-	// own VisibleFor and its layouts' decide.
-	VisibleFor func(ctx context.Context) (bool, error)
+	// VisibleFor, when set, decides who sees it, by its own VisibleFor and
+	// its layouts'.
+	VisibleFor *Ability
 	// VisibleOn, when set, reports whether it shows on record.
 	VisibleOn func(record any) bool
 	// Relations is the relationships whose records its state reads, which
@@ -59,7 +59,7 @@ func (e Entry) IsHiddenOn(operation schema.Operation) bool {
 // form's.
 type EntryPlace struct {
 	HiddenOn   []schema.Operation
-	VisibleFor []func(ctx context.Context) (bool, error)
+	VisibleFor []*Ability
 	VisibleOn  []func(record any) bool
 	Lazy       string
 	Infolist   bool
@@ -92,6 +92,9 @@ func (p *Probe) TakeEntries() []Entry {
 // layouts that they leave empty, with each entry's suffix action of
 // actions.
 func ShownComponents(components []schema.Component, hidden map[string]bool, actions map[string]schema.EntryAction) ([]schema.Component, error) {
+	if len(hidden) == 0 && len(actions) == 0 {
+		return components, nil
+	}
 	shown := make([]schema.Component, 0, len(components))
 	for _, component := range components {
 		if value, ok := component.Props["name"]; ok {

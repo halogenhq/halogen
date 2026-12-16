@@ -12,9 +12,17 @@
 // Each persona has a browser of its own, which [HTTPCase.Run] opens with [webtest.Client.NewBrowser]
 // and hands to the host's [ActAs], which logs in the seeded staff member who first took the
 // persona's role. A step sends its persona's cookies, so a login or a flash carries over. Expected
-// values match exactly, but "$any", which matches any value, and an object's "$etc": true, which
-// allows keys that it doesn't name. A step's response may accept a difference of Go's on purpose,
+// values match exactly, but "$any", which matches any value, an object's "$etc": true, which allows
+// keys that it doesn't name, and {"$contains": [..]}, which matches a list that holds an item for
+// each of its own. A step's response may accept a difference of Go's on purpose,
 // its "go" field, which replaces values by JSON pointer and says why.
+//
+// # The development server
+//
+// [NewDevMCP] calls the tools of halogen:mcp without its transport or its build tag. [DevMCP.Call]
+// returns a tool's answer, checked against what the tool says of it and against the contract, or the
+// error that it tells the agent. [DevMCP.AssertCases] runs the cases of conformance/dev-mcp, which
+// every language answers the same.
 //
 // # Builder parity
 //

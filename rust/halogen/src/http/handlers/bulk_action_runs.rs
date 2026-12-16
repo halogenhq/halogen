@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, Validate};
@@ -10,6 +11,7 @@ use crate::action::{
 };
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
+use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
@@ -79,15 +81,25 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    crate::resource::pages::refuse_read_only(&**resource, &user, &action, crate::resource::pages::Run::Selection)
-        .await?;
+    boxed(|| run(&panel, &user, resource, &slug, &action, input)).await
+}
+
+async fn run<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    slug: &str,
+    action: &str,
+    input: ValidRequest<BulkActionRun>,
+) -> laravel::Result<Response> {
+    crate::resource::pages::refuse_read_only(&**resource, user, action, crate::resource::pages::Run::Selection).await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);
     if Precognition::current().is_some() {
         let validated = resource
             .actions()
-            .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input, &related)
+            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input, &related)
             .await;
         return precognition::respond(validated);
     }
@@ -101,7 +113,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(404));
     };
     let selection = run.selection()?;
-    if refuses_all(&panel, &selection, &definition)? {
+    if refuses_all(panel, &selection, &definition)? {
         return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
@@ -110,7 +122,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     } else {
         table.max_selectable_records
     };
-    let Some(keys) = selected_up_to(&panel, &user, &**resource, (&selection, max), query).await? else {
+    let Some(keys) = selected_up_to(panel, user, &**resource, (&selection, max), query).await? else {
         return Ok(Redirect::back().into_response());
     };
     let versions = run.versions();
@@ -119,20 +131,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         // queue's jobs then run it on the selected records, which the selection freezes.
         resource
             .actions()
-            .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone(), &related)
+            .run_bulk_action(user, action, &[], BTreeMap::new(), run.input.clone(), &related)
             .await?;
-        let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input);
-        resource.actions().queue_run(&user, queued).await?;
-        return queued_response(&panel, &definition.label, request.header("referer"));
+        let queued = QueuedRun::bulk(user, (slug, action, &definition.label), keys, versions, run.input);
+        resource.actions().queue_run(user, queued).await?;
+        return queued_response(panel, &definition.label, request.header("referer"));
     }
     let outcome = resource
         .actions()
-        .run_bulk_action(&user, &action, &keys, versions, run.input, &related)
+        .run_bulk_action(user, action, &keys, versions, run.input, &related)
         .await?;
-    let undo = bulk_undo(&panel, &user, &**resource, &action, &succeeded(&outcome)).await?;
+    let undo = bulk_undo(panel, user, &**resource, action, &succeeded(&outcome)).await?;
     bulk_response(
-        &panel,
-        &action,
+        panel,
+        action,
         &definition.label,
         outcome,
         undo,

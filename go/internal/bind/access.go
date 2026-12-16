@@ -29,7 +29,7 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 	for _, input := range inputs {
 		column := input.Field.Column
 		if input.VisibleFor != nil {
-			visible, err := input.VisibleFor(ctx)
+			visible, err := input.VisibleFor.Allows(ctx)
 			if err != nil {
 				return Access{}, err
 			}
@@ -39,7 +39,7 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 			}
 		}
 		if input.EditableFor != nil {
-			editable, err := input.EditableFor(ctx)
+			editable, err := input.EditableFor.Allows(ctx)
 			if err != nil {
 				return Access{}, err
 			}
@@ -66,6 +66,16 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 	}
 
 	return access, nil
+}
+
+// MarshalJSONTo writes the fields that the access hides and locks, which the
+// key of a schema that it shapes holds.
+func (a Access) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, struct {
+		Hidden   map[string]bool   `json:"hidden,omitempty"`
+		ReadOnly map[string]bool   `json:"readOnly,omitempty"`
+		Items    map[string]Access `json:"items,omitempty"`
+	}{a.hidden, a.readOnly, a.items}, json.Deterministic(true))
 }
 
 func itemsKey(column, block string) string {
@@ -197,22 +207,25 @@ func GrantOptionForms(form schema.Form, grants map[string]OptionForms) schema.Fo
 	return form
 }
 
-// Defaults returns form with the defaults of the inputs that compute theirs
-// for the request on ctx.
-func Defaults(ctx context.Context, inputs []Input, form schema.Form) (schema.Form, error) {
-	defaults := map[string]jsontext.Value{}
+// ResolveDefaults returns the defaults, by column, of the inputs that
+// compute theirs for the request on ctx.
+func ResolveDefaults(ctx context.Context, inputs []Input) (map[string]jsontext.Value, error) {
+	var defaults map[string]jsontext.Value
 	for _, input := range inputs {
 		if input.DefaultFunc == nil {
 			continue
 		}
 		value, err := input.DefaultFunc(ctx)
 		if err != nil {
-			return schema.Form{}, err
+			return nil, err
+		}
+		if defaults == nil {
+			defaults = map[string]jsontext.Value{}
 		}
 		defaults[input.Field.Column] = value
 	}
 
-	return Fill(form, defaults), nil
+	return defaults, nil
 }
 
 // Fill returns form with values, by column, as the defaults of its fields,

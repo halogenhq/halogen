@@ -1,0 +1,215 @@
+{
+    "description": "How `search-docs` and `read-doc` answer, over the small docs in `pages`, which have the shape of the docs copy that `scripts/docs.mjs` writes.\n\nWords are runs of ASCII letters and digits in lowercase, split first between a lowercase letter or a digit and an uppercase letter, so `TextInput` holds `text` and `input`. A word longer than three characters that ends in one `s` loses it.\n\nA section's place for a word is 6 when its page's path or title holds the word, plus 4 when its heading does, plus how often its Markdown does, up to 3. The word's rarity is the number of bits of the count of the docs' sections divided by the count of those that hold the word anywhere, rounded down. A section's score is the sum over the query's distinct words of rarity times place, times the number of those words that it holds. The best scores come first, equal scores keep the docs' order, a page gives at most three sections, and a search at most ten.\n\nAn excerpt is the section's Markdown with each run of whitespace as one space. One longer than 300 characters is cut: it starts at the first space-separated word that begins no more than 60 characters before the first of the query's words, or at the start, and ends at the last space within 300 characters from there, with `…` at each cut end.\n\nA page reads as its sections, each under its heading, with an empty line between blocks. A heading matches without regard to case, and brings the sections under it.\n\nEach item of `cases` is a tool call on those docs with its whole answer, or its error.",
+    "pages": [
+        {
+            "page": "resources/relation-managers",
+            "title": "Related records",
+            "sections": [
+                {
+                    "depth": 1,
+                    "heading": "Related records",
+                    "markdown": "Edit the records of a relation under their owner."
+                },
+                {
+                    "depth": 2,
+                    "heading": "Declare the manager",
+                    "markdown": "List it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```"
+                },
+                { "depth": 3, "heading": "Label its tab", "markdown": "The tab reads the manager's label." },
+                { "depth": 2, "heading": "Count the records", "markdown": "A badge shows how many there are." }
+            ]
+        },
+        {
+            "page": "forms/text-input",
+            "title": "TextInput",
+            "sections": [
+                { "depth": 1, "heading": "TextInput", "markdown": "One line of text." },
+                {
+                    "depth": 2,
+                    "heading": "Unique values",
+                    "markdown": "`unique()` checks the address against the other records."
+                },
+                {
+                    "depth": 2,
+                    "heading": "Long text",
+                    "markdown": "A paragraph goes in a Textarea, which grows with what its reader writes and wraps each line at the width of the form, so nobody scrolls sideways to read the end of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again."
+                }
+            ]
+        },
+        {
+            "page": "shared/glossary",
+            "title": "Glossary",
+            "sections": [
+                { "depth": 1, "heading": "Glossary", "markdown": "The words of the docs." },
+                {
+                    "depth": 2,
+                    "heading": "Terms",
+                    "markdown": "A relation manager edits a relation's records. An address is a URL."
+                }
+            ]
+        }
+    ],
+    "cases": [
+        {
+            "description": "A page named for the words comes first, with three of its four sections, then the glossary.",
+            "tool": "search-docs",
+            "arguments": { "query": "relation manager" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "resources/relation-managers",
+                        "title": "Related records",
+                        "heading": "Declare the manager",
+                        "excerpt": "List it in `relation_managers`. ```rs managers.add::<Comments>() ```"
+                    },
+                    {
+                        "page": "resources/relation-managers",
+                        "title": "Related records",
+                        "heading": "Related records",
+                        "excerpt": "Edit the records of a relation under their owner."
+                    },
+                    {
+                        "page": "resources/relation-managers",
+                        "title": "Related records",
+                        "heading": "Label its tab",
+                        "excerpt": "The tab reads the manager's label."
+                    },
+                    {
+                        "page": "shared/glossary",
+                        "title": "Glossary",
+                        "heading": "Terms",
+                        "excerpt": "A relation manager edits a relation's records. An address is a URL."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A builder's name is the words in it.",
+            "tool": "search-docs",
+            "arguments": { "query": "TextInput unique" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Unique values",
+                        "excerpt": "`unique()` checks the address against the other records."
+                    },
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "TextInput",
+                        "excerpt": "One line of text."
+                    },
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Long text",
+                        "excerpt": "…of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A long section is cut around the first word that matches.",
+            "tool": "search-docs",
+            "arguments": { "query": "placeholder" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Long text",
+                        "excerpt": "…scrolls sideways to read the end of a sentence. Here a placeholder shows an example of the text before anything is written, and the helper text under the box says what the paragraph is for, how long it may be and where the panel shows it once the record is saved and its page opens again."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "Equal scores keep the docs' order.",
+            "tool": "search-docs",
+            "arguments": { "query": "address" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Unique values",
+                        "excerpt": "`unique()` checks the address against the other records."
+                    },
+                    {
+                        "page": "shared/glossary",
+                        "title": "Glossary",
+                        "heading": "Terms",
+                        "excerpt": "A relation manager edits a relation's records. An address is a URL."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A section's path narrows the search to its pages.",
+            "tool": "search-docs",
+            "arguments": { "query": "address", "page": "forms" },
+            "answer": {
+                "matches": [
+                    {
+                        "page": "forms/text-input",
+                        "title": "TextInput",
+                        "heading": "Unique values",
+                        "excerpt": "`unique()` checks the address against the other records."
+                    }
+                ]
+            }
+        },
+        {
+            "description": "A path is whole segments.",
+            "tool": "search-docs",
+            "arguments": { "query": "address", "page": "form" },
+            "answer": { "matches": [] }
+        },
+        {
+            "description": "Nothing holds the word.",
+            "tool": "search-docs",
+            "arguments": { "query": "carrier pigeon" },
+            "answer": { "matches": [] }
+        },
+        {
+            "description": "A query needs a word.",
+            "tool": "search-docs",
+            "arguments": { "query": " — " },
+            "error": "`query` holds no word to look for."
+        },
+        {
+            "description": "A page whole.",
+            "tool": "read-doc",
+            "arguments": { "page": "resources/relation-managers" },
+            "answer": {
+                "page": "resources/relation-managers",
+                "title": "Related records",
+                "markdown": "# Related records\n\nEdit the records of a relation under their owner.\n\n## Declare the manager\n\nList it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```\n\n### Label its tab\n\nThe tab reads the manager's label.\n\n## Count the records\n\nA badge shows how many there are."
+            }
+        },
+        {
+            "description": "A section, in any case, with the one under it.",
+            "tool": "read-doc",
+            "arguments": { "page": "resources/relation-managers", "heading": "declare the manager" },
+            "answer": {
+                "page": "resources/relation-managers",
+                "title": "Related records",
+                "markdown": "## Declare the manager\n\nList it in `relation_managers`.\n\n```rs\nmanagers.add::<Comments>()\n```\n\n### Label its tab\n\nThe tab reads the manager's label."
+            }
+        },
+        {
+            "description": "No page of that path.",
+            "tool": "read-doc",
+            "arguments": { "page": "forms/text" },
+            "error": "The docs have no page `forms/text`. Find one with `search-docs`."
+        },
+        {
+            "description": "No section under that heading.",
+            "tool": "read-doc",
+            "arguments": { "page": "shared/glossary", "heading": "Names" },
+            "error": "`shared/glossary` has no section `Names`. Its sections: Glossary; Terms."
+        }
+    ]
+}

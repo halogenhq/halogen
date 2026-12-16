@@ -14,8 +14,13 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             ::halogen::macro_support::route_keys(&records)
         }
 
+        /// The route key of `record`, a record's attributes as its model serializes them.
         fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
             ::halogen::macro_support::route_key::<ResourceModel>(record)
+        }
+
+        fn route_key_of(record: &ResourceModel) -> ::laravel::Result<::std::string::String> {
+            ::halogen::macro_support::route_key_of(record)
         }
 
         /// The record that a URL names by its route key, which the schema advertises as

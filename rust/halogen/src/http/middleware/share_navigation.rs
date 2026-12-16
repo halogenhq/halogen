@@ -2,6 +2,8 @@ use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
 use crate::http::middleware::{is_held, panel_access, request_user};
+use crate::http::partial;
+use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::{Admin, Panel, PanelId, PanelUser, navigation};
 
@@ -40,7 +42,7 @@ pub(crate) struct ShareNavigation<U, P: PanelId = Admin>(pub Panel<U, P>);
 impl<U: PanelUser, P: PanelId> Middleware for ShareNavigation<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let viewer = if takes_navigation(&request) {
-            Viewer::of(&self.0, &request).await?
+            boxed(|| Viewer::of(&self.0, &request)).await?
         } else {
             None
         };
@@ -48,7 +50,7 @@ impl<U: PanelUser, P: PanelId> Middleware for ShareNavigation<U, P> {
         if let Some(viewer) = viewer
             && !response.status().is_redirection()
         {
-            navigation::share_once(&self.0, viewer.member()).await?;
+            boxed(|| navigation::share_once(&self.0, viewer.member())).await?;
         }
         Ok(response)
     }
@@ -59,10 +61,5 @@ fn takes_navigation(request: &Request) -> bool {
     if request.header("x-inertia").is_none() {
         return *request.method() == Method::GET && !request.expects_json();
     }
-    request.header("x-inertia-partial-component").is_none()
-        || request.header("x-inertia-partial-data").is_none_or(|props| {
-            props
-                .split(',')
-                .any(|prop| prop.trim().split('.').next() == Some("panel"))
-        })
+    partial::named(request).is_none_or(|mut props| props.any(|prop| prop == "panel"))
 }

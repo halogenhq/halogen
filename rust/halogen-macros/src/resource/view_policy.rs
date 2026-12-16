@@ -77,6 +77,18 @@ pub(crate) fn view_items(policy: &Path, user: &TokenStream, run: &TokenStream) -
             PickView::is_declared(&#policy::view, user)
         }
 
+        /// The ability that the policy answers for `ability`: `update` stands for a missing `view`, so a
+        /// page that asks both asks the policy once.
+        fn answering(
+            user: ::core::marker::PhantomData<#user>,
+            ability: ::halogen::RecordAbility,
+        ) -> ::halogen::RecordAbility {
+            match ability {
+                ::halogen::RecordAbility::View if !declares_view(user) => ::halogen::RecordAbility::Update,
+                ability => ability,
+            }
+        }
+
         /// What the policy says of viewing `record`: its `view`, or else its `update`, which `update`
         /// runs.
         fn view_access<'a>(

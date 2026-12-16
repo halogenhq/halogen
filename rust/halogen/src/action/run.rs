@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use laravel::rate_limit;
 use schemars::Schema;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::definition::{Fill, RateLimit};
@@ -15,7 +16,9 @@ use super::{Action, Footer};
 use crate::PanelUser;
 use crate::form::input::stop_precognition_after_step;
 use crate::form::state::live_fields_problem;
-use crate::form::{FileRules, Form, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules};
+use crate::form::{
+    FieldAccess, FileRules, Form, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules,
+};
 use crate::http::precognition::Precognition;
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema;
@@ -23,7 +26,9 @@ use crate::schema;
 pub(super) trait Runner<R: ModelResource>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess>;
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
 
     fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value>;
 
@@ -57,6 +62,9 @@ pub(super) trait Runner<R: ModelResource>: Send + Sync {
     fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema;
 }
 
 pub(super) struct Typed<A: Action<R>, R: ModelResource> {
@@ -70,12 +78,21 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         Box::pin(A::authorize(user, record))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(modal_access(self.form.as_ref(), user))
+    }
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        modal_with(self.form.as_ref(), access)
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
         Box::pin(input_json_schema(self.form.as_ref(), user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema {
+        declared_input(self.form.as_ref())
     }
 
     fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value> {
@@ -184,14 +201,48 @@ pub(super) fn check_modal<I: 'static>(name: &str, form: Option<&Form<I>>) {
     }
 }
 
+/// What one user may do in the modal of an action: with its fields, and in the modals of its footer
+/// actions, in their order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub(super) struct ModalAccess {
+    pub(super) form: FieldAccess,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) footers: Vec<Self>,
+}
+
+/// What one user may do in the modals of the actions that a place shows, in their order, as
+/// [`Actions::access`](super::Actions::access) and [`BulkActions::access`](super::BulkActions::access)
+/// find it: everything that the actions' schema depends on beside what they declare.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ActionsAccess(pub(super) Vec<ModalAccess>);
+
+impl ActionsAccess {
+    // An action without its access would show the fields that a policy hides.
+    pub(super) fn modals<'a>(&'a self) -> impl FnMut() -> &'a ModalAccess {
+        let mut modals = self.0.iter();
+        move || modals.next().expect("an access of the same actions, in the same panel")
+    }
+}
+
+pub(super) async fn modal_access<I: 'static, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+) -> laravel::Result<FieldAccess> {
+    match form {
+        Some(form) => form.access(user).await,
+        None => Ok(FieldAccess::default()),
+    }
+}
+
+pub(super) fn modal_with<I: 'static>(form: Option<&Form<I>>, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+    form.map(|form| form.to_schema_for(access).components)
+}
+
 pub(super) async fn modal_for<I: 'static, U: Send + Sync + 'static>(
     form: Option<&Form<I>>,
     user: &U,
 ) -> laravel::Result<Option<Vec<schema::Component>>> {
-    match form {
-        Some(form) => Ok(Some(form.schema_for(user).await?.0.components)),
-        None => Ok(None),
-    }
+    Ok(modal_with(form, &modal_access(form, user).await?))
 }
 
 pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
@@ -202,6 +253,13 @@ pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
         Some(form) => Ok(form.json_schema(Operation::Create, &form.access(user).await?)),
         None => Ok(I::json_schema()),
     }
+}
+
+#[cfg(feature = "dev-mcp")]
+pub(super) fn declared_input<I: Input>(form: Option<&Form<I>>) -> Schema {
+    form.map_or_else(I::json_schema, |form| {
+        form.json_schema(Operation::Create, &FieldAccess::default())
+    })
 }
 
 // A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.

@@ -9,7 +9,7 @@ use super::Declaration;
 use crate::columns::{Relationship, is_relationship_constraint};
 
 pub(super) struct RelationFilters {
-    pub(super) options: TokenStream,
+    pub(super) offer_related: TokenStream,
     pub(super) names: Vec<LitStr>,
     pub(super) types: Vec<TokenStream>,
     pub(super) related_conditions: Vec<TokenStream>,
@@ -31,13 +31,12 @@ pub(super) fn relation_filters(
     // keyed by its relation's name, which no public laravel-rust item gives, so it comes from the
     // relation's path.
     let relation_name = |relation: &Ident| LitStr::new(&relation.unraw().to_string(), relation.span());
-    let filter_relationship_options = relation_filters.iter().map(|Relationship { key, related, .. }| {
+    let offered = relation_filters.iter().map(|Relationship { key, related, .. }| {
         let name = relation_name(key);
         quote_spanned!(related.span()=>
             {
                 let key = #name;
                 let mut options = ::std::vec::Vec::new();
-                // A guest's list offers no related records.
                 if let ::core::option::Option::Some(user) = user
                     && table.loads_relationship_options(key)
                     && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
@@ -49,7 +48,7 @@ pub(super) fn relation_filters(
                         .await?
                         .into_items();
                 }
-                table.fill_relationship_options(&mut schema.table, key, options);
+                table.fill_relationship_options(schema, key, options);
             }
         )
     });
@@ -58,10 +57,23 @@ pub(super) fn relation_filters(
         .iter()
         .map(|Relationship { key, .. }| relation_name(key))
         .collect();
-    let filter_relationship_options = if relation_filters.is_empty() {
-        quote!(let _ = related;)
+    let offer_related = if relation_filters.is_empty() {
+        TokenStream::new()
     } else {
-        quote!(#(#filter_relationship_options)*)
+        quote! {
+            fn offer_related<'a>(
+                &'a self,
+                user: ::core::option::Option<&'a #user>,
+                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+                schema: &'a mut ::halogen::schema::Table,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let table = ::halogen::macro_support::table_for(&self.table, user).await?;
+                    #(#offered)*
+                    ::core::result::Result::Ok(())
+                })
+            }
+        }
     };
 
     // A select is keyed by its foreign key column, and a filter by its relation.
@@ -158,7 +170,7 @@ pub(super) fn relation_filters(
         )
     });
     RelationFilters {
-        options: filter_relationship_options,
+        offer_related,
         names: relation_filter_names,
         types: relationship_types,
         related_conditions: related_conditions.collect(),

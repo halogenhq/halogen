@@ -18,7 +18,8 @@
 // the panels, halogen:doctor, which checks the panels against the database
 // and lists their plugins, halogen:ssr, which writes what Inertia's SSR
 // server renders the panels with, and halogen:prune, which deletes the
-// panels' stale files. The application lists them in
+// panels' stale files. A build with the tag halogen_dev_mcp has
+// halogen:mcp too, which answers a coding agent. The application lists them in
 // laravel.Options.Commands, once for its user type, with its panels, whose
 // renderers the generators write for, which halogen:doctor checks,
 // halogen:ssr writes and halogen:prune cleans:
@@ -69,7 +70,7 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 		return infos
 	}
 
-	return []laravel.Command{
+	commands := []laravel.Command{
 		&Install{},
 		&MakePanel{},
 		&Stubs{panels: infos},
@@ -89,6 +90,8 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 		&SSR[U]{panels: panels},
 		&Prune[U]{panels: panels},
 	}
+
+	return append(commands, developmentCommands()...)
 }
 
 func modulePath(base string) (string, error) {

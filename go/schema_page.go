@@ -29,6 +29,7 @@ import (
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -408,13 +409,14 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if form, err = bind.Defaults(r, pg.inputs, access.Form(form)); err != nil {
+	defaults, err := bind.ResolveDefaults(r, pg.inputs)
+	if err != nil {
 		return web.Fail(err)
 	}
 	page := schema.Page{
 		Slug:         pg.path(),
 		Title:        pg.pageTitle(r),
-		Form:         form,
+		Form:         bind.Fill(access.Form(form), defaults),
 		SubmitDenial: denial,
 	}
 	if pg.submit != nil && denial == nil {
@@ -494,7 +496,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 }
 
 func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord, error) {
-	all, err := wireRecord(data)
+	all, err := wire.Record(data)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +567,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	var stored schema.ResourceRecord
 	if data != nil {
 		input = *data
-		if stored, err = wireRecord(data); err != nil {
+		if stored, err = wire.Record(data); err != nil {
 			return web.Fail(err)
 		}
 	}

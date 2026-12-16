@@ -600,7 +600,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     let check_foreign_key = foreign_key.as_ref().map(|column| {
         quote! {
-            let (_, access) = scope.related.schema().form_for(user).await?;
+            let access = scope.related.schema().form_access(user).await?;
             if access.is_locked(::laravel::model::Column::name(&ResourceModel::#column)) {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
@@ -884,12 +884,12 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
             fn bind<'a>(
                 &'a self,
-                owner: ::halogen::ErasedRecord<'static>,
+                owner: &::halogen::ErasedRecord<'_>,
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
                     manager: self,
-                    owner: owner.downcast()?,
+                    owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
                     related,
                 }))
             }
@@ -1027,7 +1027,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     let mut join_rows = ::std::collections::BTreeMap::new();
                     for row in &rows {
                         let join_row = ::halogen::macro_support::to_wire(::halogen::json::to_value(&row.join)?);
-                        join_rows.insert(route_key(&to_json(&row.model)?)?, join_row);
+                        join_rows.insert(route_key_of(&row.model)?, join_row);
                     }
                     ::core::result::Result::Ok(join_rows)
                 })
@@ -1213,7 +1213,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     // The table as the user sees it, which a join-row column's `visible_for` decides.
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     if !table.iter_columns().any(|column| column.join_row_type().is_some()) {
                         return ::core::result::Result::Ok(());
                     }
@@ -1240,10 +1240,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             #join_row_field
         },
         construct_fields: quote!(record_actions, toolbar_actions, header_actions, #join_row_construct),
-        table_actions_schema: quote! {
-            record_actions: resource.record_actions.to_schema(),
-            toolbar_actions: resource.toolbar_actions.to_schema(),
-        },
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, model).await?;
             let mut allowed = resource.toolbar_actions.allowed(user, model).await?;
@@ -1251,10 +1247,8 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
                 allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
             }
-            if resource.record_actions.requires_version() {
-                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.set_version(&mut actions, version);
-                }
+            if let ::core::option::Option::Some(version) = &version {
+                resource.record_actions.set_version(&mut actions, version);
             }
             states.insert(key.clone(), actions);
             if !allowed.is_empty() {
@@ -1264,6 +1258,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         form_record_actions: quote! {
             let _ = user;
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key,
                 record,
                 entry_urls,
@@ -1272,6 +1267,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 can_view,
                 locked_form,
                 infolist,
+                lazy_sections,
             })
         },
         can_view: quote!(
@@ -1281,19 +1277,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         ),
         target: quote!(Bound<'_>),
         slug: quote!(self.related.identity().slug()),
-        schema: quote!({
-            let mut schema = resource_schema(self);
-            schema.slug = ::std::string::String::from(self.related.identity().slug());
-            schema
-        }),
-        table_actions_for: quote! {
-            ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
-                    record_actions: self.record_actions.to_schema_for(user).await?,
-                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
-                })
-            })
-        },
         can_view_any: quote!(
             scope
                 .related
@@ -1377,7 +1360,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
-                    keys.push(to_json(selected)?[route_key_name].clone());
+                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
                 }
                 input.insert(field.to_owned(), Value::Array(keys));
             }

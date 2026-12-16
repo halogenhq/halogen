@@ -137,7 +137,7 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, error) {
 	base := pg.panel.base(r) + "/" + pg.resource.Labels().Slug + "/" + url.PathEscape(key)
 	can := func(ability schema.RecordAbility) (bool, error) {
-		return isAllowed(pg.resource.authorize(r, ability, record))
+		return isAllowed(pg.authorize(r, ability, record))
 	}
 	var items []schema.SubNavigationItem
 	for _, sub := range pg.resource.subPages() {

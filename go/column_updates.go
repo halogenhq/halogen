@@ -27,12 +27,12 @@ type cellWrites interface {
 }
 
 func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.Editable, bool, error) {
-	table, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return bind.Editable{}, false, err
 	}
-	column, ok := table.Editable[name]
-	column.InfiniteScroll = optional.Value(table.Schema.InfiniteScroll)
+	column, ok := table.list.Editable[name]
+	column.InfiniteScroll = optional.Value(table.settings.InfiniteScroll)
 
 	return column, ok, nil
 }

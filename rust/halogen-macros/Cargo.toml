@@ -17,6 +17,10 @@ workspace = true
 [lib]
 proc-macro = true
 
+[features]
+# The methods of `halogen::ResourceDevelopment`, which `halogen/dev-mcp` turns on.
+dev-mcp = []
+
 [dependencies]
 # Reads the macros' arguments into typed structs, with its did-you-mean for a misspelt one.
 darling = "0.24.1"

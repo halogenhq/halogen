@@ -39,10 +39,12 @@ ulid = { version = "3", default-features = false }
 [dev-dependencies]
 # The feature tests validate every page, flash and JSON response against Halogen's contract, and sign in through the
 # kit's fake authenticator and identity provider.
-halogen = { path = "../../halogen", features = ["contract-checks", "testing"] }
+halogen = { path = "../../halogen", features = ["contract-checks", "dev-mcp", "testing"] }
 # The post's collaborative draft, whose tests send its updates in base64 as a browser does (`tests/posts/collaboration.rs`).
 base64.workspace = true
 flate2 = "1"
+# The process's CPU time in the benchmark (`benches/panel/cases.rs`).
+rustix = { version = "1", features = ["time"] }
 # The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
 rust_xlsxwriter.workspace = true
 # The benchmark's runtime, the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`), and the

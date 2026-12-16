@@ -31,3 +31,11 @@ pub fn configure() -> ApplicationBuilder {
         ])
         .refresh_database()
 }
+
+/// On the magazine's seed, which is written once and copied for each test.
+pub fn seeded() -> ApplicationBuilder {
+    configure()
+        // Encrypts the seed's secrets the same in every process that reads a copy of it.
+        .with_env("APP_KEY", "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE=")
+        .seed_once(crate::seeders::database)
+}

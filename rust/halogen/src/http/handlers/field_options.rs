@@ -9,11 +9,11 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::form::{Field, OptionFormGrant, download_urls, file_urls, located, search_results};
+use crate::form::{Field, FieldAccess, OptionFormGrant, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
-use crate::schema::{self, Operation, OptionForm, SelectOption};
+use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
@@ -64,7 +64,7 @@ pub(crate) async fn options<U: PanelUser>(
             None => FieldOptions::List(found.into_items()),
         }))
     };
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
@@ -143,9 +143,12 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
-    let (form, _) = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => related.schema().create_option_form_for(&user, &*form).await?,
-        None => related.schema().create_form_for(&user, Map::new()).await?,
+    let form = match create_form(&panel, &user, &slug, &field).await? {
+        Some(form) => related.schema().create_option_form_for(&user, &*form).await?.0,
+        None => {
+            let access = related.schema().create_form_access(&user, Map::new()).await?;
+            related.schema().form_schema_for(&access)
+        }
     };
     let schema = related.schema().declared();
     Ok(Json(OptionForm {
@@ -205,14 +208,14 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
     } = related.reads().edit_record(&user, &key).await?;
     let (form, access) = match locked_form {
         Some(locked) => locked,
-        None => related.schema().form_for(&user).await?,
+        None => {
+            let access = related.schema().form_access(&user).await?;
+            (related.schema().form_schema_for(&access), FieldAccess::clone(&access))
+        }
     };
     hide_fields(&access, &mut record);
-    let schema = schema::Resource {
-        form,
-        ..related.schema().declared()
-    };
-    let labels = option_labels(&panel, &user, related, &schema, &record, Operation::Edit).await?;
+    let schema = related.schema().declared();
+    let labels = option_labels(&panel, &user, related, &record, Operation::Edit).await?;
     let fields = related.schema().form_fields();
     let file_urls = file_urls(fields.iter().copied(), &record, can_view).await?;
     let download_urls = download_urls(fields, &record, can_view).await?;
@@ -222,8 +225,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
             .upper_first(),
         resource_url: format!("{}/{}", panel.base_path(), schema.slug),
         resource: schema.slug,
-        icon_nodes: icon_nodes::of(&schema.form),
-        form: schema.form,
+        icon_nodes: icon_nodes::of(&form),
+        form,
         record: Some(Some(record)),
         record_key: Some(key),
         option_labels: serde_json::from_value(Value::Object(labels))?,
@@ -270,7 +273,7 @@ async fn option_form<'p, U: PanelUser>(
     granted: impl Fn(OptionFormGrant) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
     let resource = panel.resource_at(user, slug).await?;
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     if !granted(access.option_form(field)) {
         return Err(laravel::abort(403));
     }

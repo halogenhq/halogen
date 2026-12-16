@@ -249,21 +249,16 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
         fn activity_subject<'a>(
             &'a self,
             user: &'a #user,
-            key: &'a str,
+            record: &'a ::halogen::ErasedRecord<'a>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::string::String>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
-                let ::core::result::Result::Ok(route_key) = ::halogen::macro_support::parse_key::<RouteKey>(key) else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                let ::core::option::Option::Some(model) = find_by_route_key(user, route_key, scope).await? else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                if !view_activity_access(scope, user, &model).await?.allowed() {
+                let model = record.downcast_ref::<ResourceModel>()?;
+                if !view_activity_access(scope, user, model).await?.allowed() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::activity_log::key_text(
-                    &key_value(&model)?,
+                    &key_value(model)?,
                 )))
             })
         }
@@ -285,7 +280,7 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
                     let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
                         ActivityReach::Viewable {
-                            route_key: route_key(&to_json(&model)?)?,
+                            route_key: route_key_of(&model)?,
                         }
                     } else {
                         ActivityReach::Hidden
@@ -425,7 +420,7 @@ mod tests {
         let tokens = resource_methods(&syn::parse_quote!(User)).to_string();
         assert!(tokens.contains("fn activity_subject"), "{tokens}");
         assert!(
-            tokens.contains("view_activity_access (scope , user , & model)"),
+            tokens.contains("view_activity_access (scope , user , model)"),
             "{tokens}"
         );
     }

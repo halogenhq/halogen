@@ -3,11 +3,8 @@ use quote::quote;
 
 use crate::args::Args;
 
-pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
-    let policy = args
-        .policy
-        .as_ref()
-        .expect("`Args::parse` requires a resource's policy");
+// Each ability with the policy method that decides it, `update` for a policy without a `view`.
+pub(super) fn policy_methods(policy: &syn::Path, user: &syn::Path) -> [TokenStream; 5] {
     let policy_name = quote!(#policy).to_string().replace(' ', "");
     let method = |method: &str| format!("{policy_name}::{method}");
     let (view, update) = (method("view"), method("update"));
@@ -23,7 +20,15 @@ pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
         quote!((#ability, ::std::string::String::from(#name)))
     });
     let [view_any, create, update, delete] = abilities;
-    let abilities = [view_any, view, create, update, delete];
+    [view_any, view, create, update, delete]
+}
+
+pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
+    let policy = args
+        .policy
+        .as_ref()
+        .expect("`Args::parse` requires a resource's policy");
+    let abilities = policy_methods(policy, user);
     let is_projected = !args.without_projection;
     let parent_key = match &args.parent_relationship {
         Some(relation) => {

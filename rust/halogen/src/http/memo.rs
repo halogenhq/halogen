@@ -1,4 +1,8 @@
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
+use laravel::context::Context;
+use tokio::sync::OnceCell;
 
 // `id` holds what tells the values apart, and `inputs` what computes them, which needn't hash.
 pub(crate) async fn once<K, I, F, Fut, T>(id: K, inputs: I, compute: F) -> T
@@ -13,6 +17,29 @@ where
         (key.compute)(key.inputs)
     })
     .await
+}
+
+// As `once`, for a `compute` that borrows what it reads. A failure isn't kept, so the next caller computes again.
+pub(crate) async fn once_borrowed<K, T>(
+    id: K,
+    compute: impl Future<Output = laravel::Result<T>> + Send,
+) -> laravel::Result<T>
+where
+    K: Hash + Send + 'static,
+    T: Clone + Send + Sync + 'static,
+{
+    if Context::current().is_none() {
+        return compute.await;
+    }
+    cell(id).await.get_or_try_init(|| compute).await.cloned()
+}
+
+async fn cell<K, T>(id: K) -> Arc<OnceCell<T>>
+where
+    K: Hash + Send + 'static,
+    T: Send + Sync + 'static,
+{
+    laravel::once_for(id, |_| async { Arc::new(OnceCell::new()) }).await
 }
 
 struct Key<K, I, F> {

@@ -37,6 +37,19 @@ func TestAnyAndEtcLoosenTheMatch(t *testing.T) {
 	}
 }
 
+func TestContainsAsksForSomeItemsOfAList(t *testing.T) {
+	want := `{"$contains": [{"name": "b", "$etc": true}]}`
+	if problems := problemsOf(t, want, `[{"name": "a"}, {"name": "b", "label": "B"}]`); len(problems) > 0 {
+		t.Errorf("got %q, want no problems", problems)
+	}
+	if problems := problemsOf(t, want, `[{"name": "a"}]`); !slices.Equal(problems, []string{`props holds no {"$etc":true,"name":"b"}`}) {
+		t.Errorf("got %q for a list without it", problems)
+	}
+	if problems := problemsOf(t, want, `{}`); len(problems) != 1 {
+		t.Errorf("got %q for an object", problems)
+	}
+}
+
 func TestAnAbsentKeyHasNoValue(t *testing.T) {
 	if problems := problemsOf(t, `{"a": "$absent", "$etc": true}`, `{"b": 1}`); len(problems) > 0 {
 		t.Errorf("got %q, want no problems", problems)

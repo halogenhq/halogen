@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,24 +17,19 @@ type groupedReads interface {
 }
 
 func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
-	list, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return schema.Nullable[[]schema.RecordGroup]{}, err
 	}
+	list := table.list
 	group, ok := list.OpenGroup(query)
 	if !ok {
 		return schema.Null[[]schema.RecordGroup](), nil
 	}
-	records := make([]schema.ResourceRecord, len(rows))
-	for i, row := range rows {
-		record, err := wireRecord(row)
-		if err != nil {
-			return schema.Nullable[[]schema.RecordGroup]{}, err
-		}
-		records[i] = record
+	groups, err := group.RecordGroups(ctx, wire.NewWriter(), rows)
+	if err != nil {
+		return schema.Nullable[[]schema.RecordGroup]{}, err
 	}
-
-	groups := group.RecordGroups(ctx, records)
 	if !group.Date && len(groups) > 0 && len(list.Summaries) > 0 {
 		if err := r.summarizeGroups(ctx, list, query, group.Column, rows, groups); err != nil {
 			return schema.Nullable[[]schema.RecordGroup]{}, err

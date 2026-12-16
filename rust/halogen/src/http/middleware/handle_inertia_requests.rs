@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ::inertia::ssr::HttpGateway;
 use laravel::http::Request;
-use laravel::inertia::{self, Config, IntoProps, LiveListener, Props, RootPage, props};
+use laravel::inertia::{self, Config, IntoProp, LiveListener, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::Value;
 
@@ -26,7 +26,20 @@ const SHELL_MESSAGES: [(&str, &str); 7] = [
     ("login_submit", "auth.login.actions.login"),
 ];
 
-pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
+// The panel, with the members of its shared `panel` prop that no request changes, as JSON.
+pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(Panel<U, P>, Vec<(String, Arc<Value>)>);
+
+// What `share` gives every page.
+pub(crate) const SHARED_PROPS: [&str; 8] = [
+    "auth",
+    "databaseNotifications",
+    "navigationBadges",
+    "panel",
+    "queuedRuns",
+    "renderHookProps",
+    "tenants",
+    "unreadDatabaseNotificationsCount",
+];
 
 impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
@@ -71,7 +84,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         self.0.asset_version()
     }
 
-    /// The props of every page. Each prop that reads more than the panel and the user is a closure,
+    /// The props of every page, [`SHARED_PROPS`]. Each prop that reads more than the panel and the user is a closure,
     /// which runs only when the visit asks for its prop: a partial reload, such as the bell's, computes
     /// none of the others.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
@@ -120,96 +133,63 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         let has_badges = member
             .as_ref()
             .is_some_and(|user| navigation::has_badges(&self.0, user, !outside_tenant));
-        let panel = schema::Panel {
-            path: self.0.path.to_string(),
-            brand_name: self.0.brand().into(),
-            brand_logo: self.0.branding.logo.as_deref().map(Into::into),
-            dark_mode_brand_logo: self.0.branding.dark_mode_logo.as_deref().map(Into::into),
-            brand_logo_height: self.0.branding.logo_height.as_deref().map(Into::into),
-            brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
-            login_field: U::LOGIN_FIELD.into(),
-            locale: i18n::locale(),
-            catalog_url: self.0.catalog_url(),
-            locales: self
-                .0
-                .localization
-                .translator
-                .offered()
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            timezone: i18n::timezone_name(),
-            formatting_locale: i18n::formatting_locale(),
-            navigation: Vec::new(),
-            creatable_resources: Vec::new(),
-            // The browser writes the cookie, `false` once the user collapses the sidebar.
-            sidebar: self
-                .0
-                .navigation
-                .shell
-                .sidebar
-                .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
-            user_menu: None,
-            top_navigation: self.0.navigation.shell.top_navigation,
-            without_navigation: self.0.navigation.shell.without_navigation,
-            without_topbar: self.0.navigation.shell.without_topbar,
-            sub_navigation_position: self.0.navigation.shell.sub_navigation_position,
-            default_theme_mode: self.0.branding.theme.default_mode,
-            density: self.0.applied_density(),
-            without_theme_switcher: !self.0.branding.theme.has_switcher,
-            unsaved_changes_alerts: self.0.layout.unsaved_changes_alerts,
-            has_navigation_badges: has_badges,
-            icons: self.0.branding.icons.clone(),
-            icon_nodes: icon_nodes::of_icons(self.0.branding.icons.values().copied()),
-            asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
-            render_hooks: render_hook::visible(&self.0.assets.render_hooks, &self.0.resource_slugs, member.as_ref())
-                .await?,
-            // The browser connects for a user the panel lets in.
-            broadcasting: member
-                .as_ref()
-                .filter(|_| self.0.http.broadcasting)
-                .and_then(|_| crate::broadcast::connection(&laravel::config(), &channels_path)),
-            database_notifications: self
-                .0
-                .notifications
-                .database
-                .as_ref()
-                .map(|_| schema::DatabaseNotifications {
-                    polling_interval: self
-                        .0
-                        .notifications
-                        .database_polling_interval
-                        .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
-                    position: self
-                        .0
-                        .navigation
-                        .shell
-                        .bell_position(self.0.notifications.database_position),
-                }),
-            // The palette searches the records of a user the panel lets in, under a tenant in a panel
-            // with tenants.
-            global_search: member
-                .as_ref()
-                .filter(|_| !outside_tenant)
-                .and_then(|_| self.0.global_search_schema()),
-            login_url: (user.is_none() && !held).then(|| self.0.login_url()),
-            home_url: None,
-            without_breadcrumbs: self.0.navigation.shell.without_breadcrumbs,
-            max_content_width: self.0.layout.max_content_width,
-            simple_page_max_content_width: self.0.layout.simple_page_max_content_width,
-            error_notifications: self.0.notifications.errors.statuses(),
-            without_error_notifications: !self.0.notifications.errors.is_enabled(),
-            notifications_position: self.0.notifications.position,
-            without_revealable_passwords: !self.0.auth.revealable_passwords,
-            tenant: None,
-        };
+        let error_notifications = self.0.notifications.errors.statuses();
+        let render_hooks =
+            render_hook::visible(&self.0.assets.render_hooks, &self.0.resource_slugs, member.as_ref()).await?;
+        // The browser connects for a user the panel lets in.
+        let broadcasting = member
+            .as_ref()
+            .filter(|_| self.0.http.broadcasting)
+            .and_then(|_| crate::broadcast::connection(&laravel::config(), &channels_path));
+        // The palette searches the records of a user the panel lets in, under a tenant in a panel
+        // with tenants.
+        let global_search = member
+            .as_ref()
+            .filter(|_| !outside_tenant)
+            .and_then(|_| self.0.global_search_schema());
+        // The browser writes the cookie, `false` once the user collapses the sidebar.
+        let is_collapsed = request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false");
+        let mut panel = self
+            .fixed_props()
+            .with("locale", i18n::locale())
+            .with("catalogUrl", self.0.catalog_url())
+            .with("timezone", i18n::timezone_name())
+            .with("formattingLocale", i18n::formatting_locale())
+            .with("sidebar", self.0.navigation.shell.sidebar.to_schema(is_collapsed));
+        if has_badges {
+            panel = panel.with("hasNavigationBadges", true);
+        }
+        if self.0.loaded_modules().next().is_some() {
+            let shell = self.0.clone();
+            let urls = async move || {
+                shell
+                    .loaded_modules()
+                    .map(AssetModule::versioned_url)
+                    .collect::<Vec<_>>()
+            };
+            panel = panel.with("assetModules", inertia::lazy(urls));
+        }
+        if !render_hooks.is_empty() {
+            panel = panel.with("renderHooks", render_hooks);
+        }
+        if let Some(broadcasting) = broadcasting {
+            panel = panel.with("broadcasting", broadcasting);
+        }
+        if let Some(global_search) = global_search {
+            panel = panel.with("globalSearch", global_search);
+        }
+        if user.is_none() && !held {
+            panel = panel.with("loginUrl", self.0.login_url());
+        }
+        if !error_notifications.is_empty() {
+            panel = panel.with("errorNotifications", error_notifications);
+        }
         // The sidebar asks for the badges once it shows. A deferred prop would load them for a page without a sidebar
         // too, and run a failed page's handler again to load them for its error page.
         let badges = match member.clone().filter(|_| has_badges) {
             Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,
         };
-        let mut panel = panel.into_props()?;
         // A full visit gets these from `ShareNavigation`, once the request's tenant is known.
         if let Some(viewer) = &viewer {
             panel.extend(navigation::props(&self.0.erased(), viewer.member()));
@@ -307,6 +287,26 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         Ok(props)
     }
 
+    pub(crate) fn new(panel: Panel<U, P>) -> Self {
+        let fixed = fixed_members(&panel);
+        Self(panel, fixed)
+    }
+
+    // The drawings and the other maps are copied only for a response that carries them.
+    fn fixed_props(&self) -> Props {
+        let prop = |value: &Arc<Value>| match value.as_ref() {
+            Value::Object(_) => {
+                let value = Arc::clone(value);
+                inertia::lazy(async move || Value::clone(&value))
+            }
+            value => value.into_prop(),
+        };
+        self.1
+            .iter()
+            .map(|(name, value)| (name.as_str(), prop(value)))
+            .collect()
+    }
+
     fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
         let mut links = self.0.branding.stylesheet(renderer).as_str().to_owned();
         links.push_str(&crate::plugin::stylesheet_links(&self.0.stylesheets()));
@@ -326,6 +326,53 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
                 None => Ok(None),
             }),
         )
+    }
+}
+
+// A request replaces the empty members that the contract requires, such as `locale`, and adds the optional ones that
+// depend on it.
+fn fixed_members<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<(String, Arc<Value>)> {
+    let (branding, shell, notifications) = (&panel.branding, &panel.navigation.shell, &panel.notifications);
+    let locales = panel.localization.translator.offered();
+    let fixed = schema::Panel {
+        path: panel.path.to_string(),
+        brand_name: panel.brand().into(),
+        brand_logo: branding.logo.as_deref().map(Into::into),
+        dark_mode_brand_logo: branding.dark_mode_logo.as_deref().map(Into::into),
+        brand_logo_height: branding.logo_height.as_deref().map(Into::into),
+        brand_logo_collapsed: branding.logo_collapsed.as_deref().map(Into::into),
+        login_field: U::LOGIN_FIELD.into(),
+        locales: locales.into_iter().map(Into::into).collect(),
+        top_navigation: shell.top_navigation,
+        without_navigation: shell.without_navigation,
+        without_topbar: shell.without_topbar,
+        sub_navigation_position: shell.sub_navigation_position,
+        default_theme_mode: branding.theme.default_mode,
+        density: panel.applied_density(),
+        without_theme_switcher: !branding.theme.has_switcher,
+        unsaved_changes_alerts: panel.layout.unsaved_changes_alerts,
+        icons: branding.icons.clone(),
+        icon_nodes: icon_nodes::of_icons(branding.icons.values().copied()),
+        database_notifications: notifications.database.as_ref().map(|_| schema::DatabaseNotifications {
+            polling_interval: notifications
+                .database_polling_interval
+                .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+            position: shell.bell_position(notifications.database_position),
+        }),
+        without_breadcrumbs: shell.without_breadcrumbs,
+        max_content_width: panel.layout.max_content_width,
+        simple_page_max_content_width: panel.layout.simple_page_max_content_width,
+        without_error_notifications: !notifications.errors.is_enabled(),
+        notifications_position: notifications.position,
+        without_revealable_passwords: !panel.auth.revealable_passwords,
+        ..schema::Panel::default()
+    };
+    match serde_json::to_value(fixed) {
+        Ok(Value::Object(members)) => members
+            .into_iter()
+            .map(|(name, value)| (name, Arc::new(value)))
+            .collect(),
+        _ => unreachable!("the panel's props are a JSON object"),
     }
 }
 

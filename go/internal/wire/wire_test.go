@@ -1,8 +1,10 @@
-package halogen
+package wire_test
 
 import (
 	"encoding/json/jsontext"
 	"testing"
+
+	"halogenhq.dev/halogen/internal/wire"
 )
 
 func TestAnIntegerPastJavaScriptsExactRangeReachesTheBrowserAsItsText(t *testing.T) {
@@ -19,7 +21,7 @@ func TestAnIntegerPastJavaScriptsExactRangeReachesTheBrowserAsItsText(t *testing
 		`[1,9007199254740993]`:              `[1,"9007199254740993"]`,
 		`{"id":9007199254740993,"views":3}`: `{"id":"9007199254740993","views":3}`,
 	} {
-		got, err := wireValue(jsontext.Value(value))
+		got, err := wire.Value(jsontext.Value(value))
 		if err != nil {
 			t.Fatalf("%s: %v", value, err)
 		}

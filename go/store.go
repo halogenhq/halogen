@@ -333,11 +333,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 }
 
 func (r *Resource[M, U]) checkStoredVersion(ctx context.Context, stored *M, sent string) error {
-	attributes, err := r.editAttributes(stored)
-	if err != nil {
-		return err
-	}
-	version, err := r.versionOf(stored, attributes)
+	version, err := r.recordVersion(ctx, stored)
 	if err != nil {
 		return err
 	}
@@ -353,7 +349,7 @@ func (r *Resource[M, U]) storedConflict(ctx context.Context, current *M) error {
 	if err != nil {
 		return err
 	}
-	version, err := r.versionOf(current, theirs)
+	version, err := r.recordVersion(ctx, current)
 	if err != nil {
 		return err
 	}

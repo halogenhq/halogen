@@ -76,8 +76,8 @@ type field[F any] struct {
 	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
 	attribute         *i18n.Label
 	messages          map[string]i18n.Label
-	visibleFor        func(ctx context.Context) (bool, error)
-	editableFor       func(ctx context.Context) (bool, error)
+	visibleFor        *bind.Ability
+	editableFor       *bind.Ability
 	presentation      presentation
 	actions           fieldActions
 	live              live
@@ -220,7 +220,7 @@ func (f *field[F]) ReadOnly() F {
 //
 //	form.NewTextInput(&p.Fee).VisibleFor(policies.ViewFee)
 func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
-	f.visibleFor = allows(ability)
+	f.visibleFor = bind.AbilityOf(ability)
 
 	return f.self
 }
@@ -229,7 +229,7 @@ func (f *field[F]) VisibleFor[U any](ability func() auth.Ability[U]) F {
 // VisibleFor lets them see it. Any other user sees it read-only, and the
 // panel neither validates nor writes it.
 func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
-	f.editableFor = allows(ability)
+	f.editableFor = bind.AbilityOf(ability)
 
 	return f.self
 }

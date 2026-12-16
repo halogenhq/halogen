@@ -312,7 +312,7 @@ func TestAColumnShownToSomeUsersLeavesTheListOfTheOthers(t *testing.T) {
 	if !reflect.DeepEqual(withheld, []string{"fee"}) || slices.Contains(list.Sortable, "fee") || slices.Contains(list.Searchable, "fee") || len(list.Filters) != 0 {
 		t.Errorf("the editor's list withholds %v, sorts by %v, searches %v and filters by %v", withheld, list.Sortable, list.Searchable, list.Filters)
 	}
-	if declared := list.Withhold(bound.Schema, withheld); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
+	if declared := list.Withheld(withheld).Table(bound.Schema); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
 		t.Errorf("the editor's table has %d columns and %d filters, not the title alone", len(declared.Columns), len(declared.Filters))
 	}
 	if list, withheld, err := bound.For(auth.WithUser(context.Background(), &member{ID: 1, Admin: true})); err != nil || withheld != nil || list != &bound {
@@ -352,7 +352,7 @@ func TestQueryBuilderAndGroupsRespectColumnVisibility(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		declared := list.Withhold(bound.Schema, hidden)
+		declared := list.Withheld(hidden).Table(bound.Schema)
 		shown := string(declared.Filters[0].Props["constraints"])
 		if strings.Contains(shown, "status") || strings.Contains(shown, "words") != admin || !strings.Contains(shown, "title") {
 			t.Errorf("admin=%v sees constraints %s", admin, shown)
@@ -385,7 +385,7 @@ func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		declared := list.Withhold(bound.Schema, hidden)
+		declared := list.Withheld(hidden).Table(bound.Schema)
 		if (len(declared.Groups) != 0) != admin || (declared.DefaultGroup != nil) != admin || (len(list.Groups) != 0) != admin {
 			t.Errorf("admin=%v sees groups %v with default %v and bindings %v", admin, declared.Groups, declared.DefaultGroup, list.Groups)
 		}

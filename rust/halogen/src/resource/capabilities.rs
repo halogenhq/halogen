@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use super::{
     BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
-    SavedRecord, TableActions, TableQuery, Update,
+    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -22,6 +22,8 @@ use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::ResourceDeclaration;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
@@ -119,6 +121,13 @@ pub trait Resource<U>: Send + Sync {
         None
     }
 
+    /// What `halogen:mcp` tells a coding agent of it. None for a type that implements the capabilities
+    /// without Halogen's macros, which the server leaves out.
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn ResourceDevelopment<U>> {
+        None
+    }
+
     /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
     /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
@@ -138,6 +147,12 @@ pub trait ResourceIdentity<U>: Send + Sync {
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
+
+    /// The attribute that holds a record's route key, which the URLs of its pages carry.
+    fn record_route_key_name(&self) -> &'static str;
+
+    /// The attribute that titles a record, the resource's `record_title_attribute`, if it has one.
+    fn record_title_attribute(&self) -> Option<&'static str>;
 
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
@@ -281,37 +296,68 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
-    /// The schema of the list page, for `user` or a guest. A relationship filter whose relation is in
-    /// `related`, with the related model's resource, offers the records of that resource that the user
-    /// may see; any other offers none. A guest's schema offers no action.
-    fn index_schema<'a>(
+    /// The revision of what the resource declares, in the request's panel and locale: a hash of its
+    /// schema with every field, column and action.
+    ///
+    /// # Errors
+    ///
+    /// When the schema can't be written as JSON.
+    fn revision(&self) -> laravel::Result<Arc<str>>;
+
+    /// What the request shows `user`, or a guest, of the resource's table: the policies' answers that
+    /// the table's schema depends on.
+    fn table_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, TableAnswer>;
+
+    /// What the request shows `user`, or a guest, of the resource's schema: the policies' answers that
+    /// it depends on, and what depends on the request, as the schema shows it.
+    fn schema_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, SchemaAnswer>;
+
+    /// The table's schema as `answer` says, without its actions. A relationship filter offers no
+    /// record yet (see [`offer_related`](Self::offer_related)).
+    fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table;
+
+    /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
+    /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see
+    /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
+    fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource;
+
+    /// Offers the records that `user` may see in the relationship filters of `table`, the schema of
+    /// the resource's table: for a filter whose relation is in `related`, those of the related
+    /// model's resource. A guest is offered none. Does nothing by default, as for a table without
+    /// such a filter.
+    fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::Resource>;
-
-    /// The form of the pages as `user` may see it, and what they may do with its fields: without
-    /// the fields that `visible_for` hides from them, and with those that `editable_for` keeps them
-    /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
-    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
-
-    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
-    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
-    /// one of its column's, for a field that a create writes and that `user` may see and change, and
-    /// the create validates it as any other input.
-    fn create_form_for<'a>(
-        &'a self,
-        user: &'a U,
-        fill: Map<String, Value>,
-    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        let _ = fill;
-        self.form_for(user)
+        table: &'a mut schema::Table,
+    ) -> BoxFuture<'a, ()> {
+        let _ = (user, related, table);
+        Box::pin(async { Ok(()) })
     }
+
+    /// What `user` may do with the fields of the form: without those that `visible_for` hides from
+    /// them, and with those that `editable_for` keeps them from changing read-only (see
+    /// [`Form::access`](crate::form::Form::access)). A request asks the policies once.
+    fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
+
+    /// What `user` may do with the fields of the create page's form, as
+    /// [`form_access`](Self::form_access) gives it, starting with the values of `fill`, by field, which
+    /// the page's URL sets as `?fill[post_id]=12`. A value is kept when it is one of its column's, for
+    /// a field that a create writes and that `user` may see and change, and the create validates it as
+    /// any other input.
+    fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
+        let _ = fill;
+        let access = self.form_access(user);
+        Box::pin(async move { Ok(FieldAccess::clone(&*access.await?)) })
+    }
+
+    /// The form of the pages as one user may see it, by their `access`.
+    fn form_schema_for(&self, access: &FieldAccess) -> schema::Form;
 
     /// The create option form's `form`, a `Form` of the resource's model that a relationship select
     /// shows in place of the resource's own (see
-    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as
-    /// [`form_for`](Self::form_for) gives the resource's own to `user`.
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as `user`
+    /// may see it, and what they may do with its fields.
     fn create_option_form_for<'a>(
         &'a self,
         user: &'a U,
@@ -340,7 +386,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_for` hides from the user, and with
     /// those that `editable_for` keeps them from changing read-only (see
-    /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
+    /// [`Actions::schema_for`](crate::action::Actions::schema_for)).
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
     /// Whether the table is read-only for `user` (see
@@ -1040,7 +1086,8 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
     /// when the policy doesn't let `user` `view_any` its records, in which case no query runs, or the
     /// search holds no term. The query reads the records of the resource's `query` scope that match
     /// each term in one of the searchable columns that `user` may see, then the resource's
-    /// `modify_global_search_query`, up to its results limit, and keeps each record that the policy
+    /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
+    /// search first and then those of the highest keys, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).
@@ -1092,14 +1139,40 @@ pub trait ResourceTenancy: Send + Sync {
 
 /// A resource's records' timelines in the panel's activity log, which records the resource's writes.
 pub trait ResourceActivityLog<U>: Send + Sync {
-    /// The primary key, as the activity log keeps it, of the record whose route key is `key`, when
-    /// the policy's `view_activity`, or else its `view`, lets `user` see the record's timeline. None
-    /// when it doesn't, or when no record of the user's scope has the key.
-    fn activity_subject<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
+    /// The primary key of `record`, as the activity log keeps it, when the policy's `view_activity`,
+    /// or else its `view`, lets `user` see the record's timeline. None when it doesn't.
+    fn activity_subject<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
 
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
     fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
+}
+
+/// What the resource's code declares, which `halogen:mcp` tells a coding agent.
+#[cfg(feature = "dev-mcp")]
+pub trait ResourceDevelopment<U>: Send + Sync {
+    /// The model's type, such as `Post`.
+    fn model_name(&self) -> &'static str;
+
+    /// Each ability of the policy with the method that decides it, such as `PostPolicy::create`.
+    fn policy(&self) -> Vec<(&'static str, String)>;
+
+    /// The table with the columns that only some users see, the methods that decide who sees or
+    /// changes each component, and the JSON Schemas of what the resource takes.
+    fn declaration(&self) -> ResourceDeclaration;
+
+    /// The panel's user whose key is `key`, or none when the users' type isn't a model.
+    fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<U>>;
+
+    /// Whether the resource has an edit page, unless it is simple.
+    fn has_edit_page(&self) -> bool {
+        true
+    }
+
+    /// Whether the resource has a View page.
+    fn has_view_page(&self) -> bool {
+        true
+    }
 }
 
 /// The discussion that each record of a resource has on its View and edit pages.
@@ -1108,4 +1181,12 @@ pub trait ResourceDiscussions<U>: Send + Sync {
     /// policy's `view` lets them read it, with what else the policy lets them do there. None when
     /// they may not read it.
     fn discussion<'a>(&'a self, user: &'a U, key: DiscussionKey<'a>) -> BoxFuture<'a, Option<RecordDiscussion>>;
+
+    /// The discussion of `record`, a record of the user's scope, as [`discussion`](Self::discussion) of
+    /// its key is.
+    fn discussion_of<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<RecordDiscussion>>;
 }

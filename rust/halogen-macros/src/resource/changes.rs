@@ -6,7 +6,7 @@ pub(super) fn change_items(columns: &[impl ToTokens]) -> TokenStream {
         /// The record's key, as the write events carry it.
         fn key_value(record: &ResourceModel) -> ::laravel::Result<Value> {
             let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-            ::core::result::Result::Ok(to_json(record)?[key].clone())
+            ::halogen::macro_support::attribute_of(record, key)
         }
 
         // D25: a write event masks the values of the columns whose type keeps them secret.

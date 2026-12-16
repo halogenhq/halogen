@@ -35,15 +35,15 @@ Plugins
 └─────────────────────────────────────┴─────────┴────────┴────────────────────────────────────────────────┴──────────┘
 
 Resource `orders`
-┌─────────┬────────────────────────┐
-│ Ability ┆ Policy function        │
-╞═════════╪════════════════════════╡
-│ viewAny ┆ policies.ViewAnyOrders │
-│ create  ┆ policies.CreateOrder   │
-│ view    ┆ policies.UpdateOrder   │
-│ update  ┆ policies.UpdateOrder   │
-│ delete  ┆ policies.DeleteOrder   │
-└─────────┴────────────────────────┘
+┌──────────┬────────────────────────┐
+│ Ability  ┆ Policy function        │
+╞══════════╪════════════════════════╡
+│ view_any ┆ policies.ViewAnyOrders │
+│ create   ┆ policies.CreateOrder   │
+│ view     ┆ policies.UpdateOrder   │
+│ update   ┆ policies.UpdateOrder   │
+│ delete   ┆ policies.DeleteOrder   │
+└──────────┴────────────────────────┘
 No problems found.
 ```
 
@@ -78,7 +78,7 @@ The document holds `panels`, an array with an object for each panel, and `proble
 | `id` | The panel's ID |
 | `findings` | The panel's own findings, as the sentences below |
 | `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when the binary records none), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `settings` (`checked` or `none`) |
-| `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `function`) and `findings` |
+| `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`, the policy function) and `findings` |
 
 `--json` combines with `--strict`, so a script reads the report and the exit code together.
 

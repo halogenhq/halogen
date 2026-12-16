@@ -44,8 +44,10 @@ func AssertResourceBoots[U auth.Authenticatable](t testing.TB, resource halogen.
 }
 
 // ResourceSchema returns the schema of resource that its pages draw for
-// the user on ctx, such as a test's context with no user, who sees every
-// field, once it boots. It fails t when the resource doesn't boot.
+// the user on ctx, the application's context, once it boots. A client that
+// acts as nobody sees every field. It fails t when the resource doesn't boot.
+//
+//	halogentest.ResourceSchema(t, client.ActingAs(&editor).Context(), admin.Products())
 func ResourceSchema[U auth.Authenticatable](t testing.TB, ctx context.Context, resource halogen.PanelResource[U]) schema.Resource {
 	t.Helper()
 	hook := hooked(t, resource)

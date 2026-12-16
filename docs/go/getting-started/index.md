@@ -31,6 +31,7 @@ List that resource on a panel to serve its pages. Its policy governs access, and
 - [Run and develop a panel](development.md) covers the local development loop.
 - [Build your first resource](quickstart.md) adds Products and a smoke test.
 - [Laravel foundations](new-to-laravel.md) introduces the services beneath a panel.
+- [Configure coding agents](coding-agents.md) to read the documentation and inspect a panel.
 
 ## Reference
 

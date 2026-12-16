@@ -1,0 +1,527 @@
+{
+    "$schema": "./cases.schema.json",
+    "description": "Calls of the development server's tools on The Forge's seed, which each edition's Forge answers the same. A case's persona is the seeded staff member who first took that role, whose key is the call's `as`. Expected values match as those of `conformance/http` do, and `{\"$contains\": [..]}` matches a list that holds an item for each of its own.",
+    "cases": [
+        {
+            "description": "The staff's panel lists its resources with their pages, relation managers and policies.",
+            "tool": "list-resources",
+            "arguments": {},
+            "answer": {
+                "panels": {
+                    "$contains": [
+                        {
+                            "id": "admin",
+                            "path": "/admin",
+                            "renderer": "$any",
+                            "tenancy": true,
+                            "plugins": { "$contains": [{ "id": "redirects", "name": "$any", "version": "$any" }] },
+                            "resources": {
+                                "$contains": [
+                                    {
+                                        "slug": "posts",
+                                        "model": "Post",
+                                        "label": "Posts",
+                                        "pages": ["index", "create", "edit", "view"],
+                                        "relationManagers": {
+                                            "$contains": [{ "name": "comments", "label": "Comments" }]
+                                        },
+                                        "policy": {
+                                            "$contains": [
+                                                { "ability": "view_any", "method": "PostPolicy::view_any" },
+                                                { "ability": "create", "method": "PostPolicy::create" },
+                                                { "ability": "view", "method": "PostPolicy::view" },
+                                                { "ability": "update", "method": "PostPolicy::update" },
+                                                { "ability": "delete", "method": "PostPolicy::delete" }
+                                            ]
+                                        },
+                                        "$etc": true
+                                    },
+                                    {
+                                        "slug": "archived-posts",
+                                        "label": "Archived posts",
+                                        "pages": ["index", "edit", "view"],
+                                        "$etc": true
+                                    },
+                                    { "slug": "tags", "model": "Tag", "$etc": true }
+                                ]
+                            },
+                            "$etc": true
+                        }
+                    ]
+                }
+            },
+            "go": {
+                "replace": {
+                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
+                        "$contains": [
+                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
+                            { "ability": "create", "method": "policies.CreatePost" },
+                            { "ability": "view", "method": "policies.ViewPost" },
+                            { "ability": "update", "method": "policies.UpdatePost" },
+                            { "ability": "delete", "method": "policies.DeletePost" }
+                        ]
+                    }
+                },
+                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
+            }
+        },
+        {
+            "description": "A post's declaration shows what its code says before any policy narrows it: every column, the stage filter's options, and the action Publish with its input.",
+            "tool": "describe-resource",
+            "arguments": { "panel": "admin", "resource": "posts" },
+            "answer": {
+                "panel": "admin",
+                "resource": {
+                    "slug": "posts",
+                    "model": "Post",
+                    "label": "Posts",
+                    "pages": ["index", "create", "edit", "view"],
+                    "relationManagers": { "$contains": [{ "name": "comments", "label": "Comments" }] },
+                    "policy": {
+                        "$contains": [
+                            { "ability": "view_any", "method": "PostPolicy::view_any" },
+                            { "ability": "create", "method": "PostPolicy::create" },
+                            { "ability": "view", "method": "PostPolicy::view" },
+                            { "ability": "update", "method": "PostPolicy::update" },
+                            { "ability": "delete", "method": "PostPolicy::delete" }
+                        ]
+                    },
+                    "$etc": true
+                },
+                "schema": {
+                    "slug": "posts",
+                    "table": {
+                        "columns": [
+                            { "name": "id", "$etc": true },
+                            { "name": "title", "$etc": true },
+                            { "name": "slug", "$etc": true },
+                            { "name": "stage", "$etc": true },
+                            { "name": "user__name", "$etc": true },
+                            { "name": "category_id", "$etc": true },
+                            { "name": "published", "$etc": true },
+                            { "name": "published_at", "$etc": true },
+                            { "name": "expires_on", "$etc": true },
+                            { "name": "featured", "$etc": true },
+                            { "name": "reading_time", "$etc": true },
+                            { "name": "fee", "$etc": true },
+                            { "name": "comments_count", "$etc": true },
+                            { "name": "comments_enabled", "$etc": true },
+                            { "name": "cover", "$etc": true },
+                            { "name": "created_at", "$etc": true }
+                        ],
+                        "filters": {
+                            "$contains": [
+                                {
+                                    "name": "stage",
+                                    "component": "SelectFilter",
+                                    "multiple": true,
+                                    "options": { "draft": "Draft", "in_review": "In review", "$etc": true },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "recordActions": {
+                            "$contains": [
+                                {
+                                    "name": "publish",
+                                    "schema": [
+                                        { "name": "published_at", "component": "DateTimePicker", "$etc": true }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "headerActions": {
+                    "index": { "$contains": [{ "name": "sync-partner-feed", "$etc": true }] },
+                    "create": [],
+                    "edit": {
+                        "$contains": [
+                            {
+                                "name": "publish",
+                                "schema": [{ "name": "published_at", "component": "DateTimePicker", "$etc": true }],
+                                "$etc": true
+                            }
+                        ]
+                    },
+                    "view": {
+                        "$contains": [
+                            {
+                                "name": "publish",
+                                "schema": [{ "name": "published_at", "component": "DateTimePicker", "$etc": true }],
+                                "$etc": true
+                            }
+                        ]
+                    }
+                },
+                "widgets": "$any",
+                "abilities": {
+                    "$contains": [
+                        {
+                            "component": "field",
+                            "name": "fee",
+                            "decides": "visible",
+                            "method": "PostPolicy::view_fee"
+                        },
+                        {
+                            "component": "field",
+                            "name": "featured",
+                            "decides": "visible",
+                            "method": "PostPolicy::feature"
+                        },
+                        {
+                            "component": "field",
+                            "name": "published",
+                            "decides": "editable",
+                            "method": "PostPolicy::publish_posts"
+                        },
+                        {
+                            "component": "field",
+                            "name": "category_id",
+                            "decides": "editable",
+                            "method": "CategoryPolicy::view_any"
+                        },
+                        {
+                            "component": "field",
+                            "name": "reviewer_id",
+                            "decides": "editable",
+                            "method": "PostPolicy::assign_reviewer"
+                        },
+                        {
+                            "component": "column",
+                            "name": "fee",
+                            "decides": "visible",
+                            "method": "PostPolicy::view_fee"
+                        },
+                        {
+                            "component": "column",
+                            "name": "category_id",
+                            "decides": "visible",
+                            "method": "CategoryPolicy::view_any"
+                        },
+                        {
+                            "component": "entry",
+                            "name": "fee",
+                            "decides": "visible",
+                            "method": "PostPolicy::view_fee"
+                        }
+                    ]
+                },
+                "jsonSchemas": {
+                    "create": { "type": "object", "properties": { "title": "$any", "$etc": true }, "$etc": true },
+                    "update": "$any",
+                    "filters": { "properties": { "stage": "$any", "$etc": true }, "$etc": true },
+                    "actions": {
+                        "publish": { "type": "object", "properties": { "published_at": "$any" }, "$etc": true },
+                        "$etc": true
+                    },
+                    "bulkActions": "$any"
+                }
+            },
+            "go": {
+                "replace": {
+                    "/answer/resource/policy": {
+                        "$contains": [
+                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
+                            { "ability": "create", "method": "policies.CreatePost" },
+                            { "ability": "view", "method": "policies.ViewPost" },
+                            { "ability": "update", "method": "policies.UpdatePost" },
+                            { "ability": "delete", "method": "policies.DeletePost" }
+                        ]
+                    },
+                    "/answer/abilities": {
+                        "$contains": [
+                            {
+                                "component": "field",
+                                "name": "fee",
+                                "decides": "visible",
+                                "method": "policies.ViewFee"
+                            },
+                            {
+                                "component": "field",
+                                "name": "featured",
+                                "decides": "visible",
+                                "method": "policies.FeaturePosts"
+                            },
+                            {
+                                "component": "field",
+                                "name": "published",
+                                "decides": "editable",
+                                "method": "policies.PublishPosts"
+                            },
+                            {
+                                "component": "field",
+                                "name": "category_id",
+                                "decides": "editable",
+                                "method": "policies.ViewAnyCategories"
+                            },
+                            {
+                                "component": "field",
+                                "name": "reviewer_id",
+                                "decides": "editable",
+                                "method": "policies.AssignReviewer"
+                            },
+                            {
+                                "component": "column",
+                                "name": "fee",
+                                "decides": "visible",
+                                "method": "policies.ViewFee"
+                            },
+                            {
+                                "component": "column",
+                                "name": "category_id",
+                                "decides": "visible",
+                                "method": "policies.ViewAnyCategories"
+                            },
+                            {
+                                "component": "entry",
+                                "name": "fee",
+                                "decides": "visible",
+                                "method": "policies.ViewFee"
+                            }
+                        ]
+                    },
+                    "/answer/jsonSchemas": "$absent"
+                },
+                "note": "Go's policies are functions of a package, which has no `Policy` type to name. Go has no JSON Schema of a resource's inputs until T70.64."
+            }
+        },
+        {
+            "description": "An editor's list has no column for the writer's fee, which only an admin sees.",
+            "tool": "page-schema",
+            "persona": "editor",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "index" },
+            "answer": {
+                "panel": "admin",
+                "resource": "posts",
+                "page": "index",
+                "schema": {
+                    "slug": "posts",
+                    "table": {
+                        "columns": [
+                            { "name": "id", "$etc": true },
+                            { "name": "title", "$etc": true },
+                            { "name": "slug", "$etc": true },
+                            { "name": "stage", "$etc": true },
+                            { "name": "user__name", "$etc": true },
+                            { "name": "category_id", "$etc": true },
+                            { "name": "published", "$etc": true },
+                            { "name": "published_at", "$etc": true },
+                            { "name": "expires_on", "$etc": true },
+                            { "name": "featured", "$etc": true },
+                            { "name": "reading_time", "$etc": true },
+                            { "name": "comments_count", "$etc": true },
+                            { "name": "comments_enabled", "$etc": true },
+                            { "name": "cover", "$etc": true },
+                            { "name": "created_at", "$etc": true }
+                        ],
+                        "recordActions": {
+                            "$contains": [
+                                {
+                                    "name": "publish",
+                                    "schema": [
+                                        { "name": "published_at", "component": "DateTimePicker", "$etc": true }
+                                    ],
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "headerActions": { "$contains": [{ "name": "sync-partner-feed", "$etc": true }] }
+            }
+        },
+        {
+            "description": "An admin's list has it.",
+            "tool": "page-schema",
+            "persona": "admin",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "index" },
+            "answer": {
+                "panel": "admin",
+                "resource": "posts",
+                "page": "index",
+                "schema": {
+                    "slug": "posts",
+                    "table": {
+                        "columns": [
+                            { "name": "id", "$etc": true },
+                            { "name": "title", "$etc": true },
+                            { "name": "slug", "$etc": true },
+                            { "name": "stage", "$etc": true },
+                            { "name": "user__name", "$etc": true },
+                            { "name": "category_id", "$etc": true },
+                            { "name": "published", "$etc": true },
+                            { "name": "published_at", "$etc": true },
+                            { "name": "expires_on", "$etc": true },
+                            { "name": "featured", "$etc": true },
+                            { "name": "reading_time", "$etc": true },
+                            { "name": "fee", "$etc": true },
+                            { "name": "comments_count", "$etc": true },
+                            { "name": "comments_enabled", "$etc": true },
+                            { "name": "cover", "$etc": true },
+                            { "name": "created_at", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "headerActions": "$any"
+            }
+        },
+        {
+            "description": "A board member may list the posts but not create one.",
+            "tool": "page-schema",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "create" },
+            "persona": "viewer",
+            "error": "The resource's policy doesn't let the user `6` open its `create` page."
+        },
+        {
+            "description": "An author starts a post on a page with no action above it.",
+            "tool": "page-schema",
+            "persona": "author",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "create" },
+            "answer": {
+                "panel": "admin",
+                "resource": "posts",
+                "page": "create",
+                "schema": {
+                    "slug": "posts",
+                    "form": { "components": "$any", "tableOfContents": true, "$etc": true },
+                    "$etc": true
+                },
+                "headerActions": []
+            }
+        },
+        {
+            "description": "The archive has no create page.",
+            "tool": "page-schema",
+            "persona": "editor",
+            "arguments": { "panel": "admin", "resource": "archived-posts", "page": "create" },
+            "error": "The resource `archived-posts` has no `create` page. Its pages: index, edit, view."
+        },
+        {
+            "description": "No staff member has the key 0.",
+            "tool": "page-schema",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "index", "as": "0" },
+            "error": "The panel `admin` has no user with the key `0`."
+        },
+        {
+            "description": "A key that no user can have is refused the same.",
+            "tool": "page-schema",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "index", "as": "editor" },
+            "error": "The panel `admin` has no user with the key `editor`."
+        },
+        {
+            "description": "A page is one of the four.",
+            "tool": "page-schema",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "list", "as": "1" },
+            "error": "`page` must be one of: index, create, edit, view."
+        },
+        {
+            "description": "A resource is named by its slug.",
+            "tool": "describe-resource",
+            "arguments": { "panel": "admin", "resource": "Post" },
+            "error": "The panel `admin` has no resource `Post`. Find one with `list-resources`."
+        },
+        {
+            "description": "A panel is named by its ID.",
+            "tool": "describe-resource",
+            "arguments": { "panel": "office", "resource": "posts" },
+            "error": "The application has no panel `office`. Its panels: admin, write."
+        },
+        {
+            "description": "A call without a required argument says which.",
+            "tool": "describe-resource",
+            "arguments": { "panel": "admin" },
+            "error": "`resource` is required."
+        },
+        {
+            "description": "An argument that the tool doesn't take is refused.",
+            "tool": "list-resources",
+            "arguments": { "panel": "admin" },
+            "error": "Unknown argument `panel`."
+        },
+        {
+            "description": "An argument is a string.",
+            "tool": "page-schema",
+            "arguments": { "panel": "admin", "resource": "posts", "page": "index", "as": 1 },
+            "error": "`as` must be a string."
+        },
+        {
+            "description": "The doctor finds nothing wrong with The Forge.",
+            "tool": "doctor",
+            "arguments": {},
+            "answer": {
+                "panels": {
+                    "$contains": [
+                        {
+                            "id": "admin",
+                            "findings": [],
+                            "plugins": { "$contains": [{ "id": "redirects", "$etc": true }] },
+                            "resources": {
+                                "$contains": [
+                                    {
+                                        "slug": "posts",
+                                        "policy": {
+                                            "$contains": [
+                                                { "ability": "view_any", "method": "PostPolicy::view_any" },
+                                                { "ability": "create", "method": "PostPolicy::create" },
+                                                { "ability": "view", "method": "PostPolicy::view" },
+                                                { "ability": "update", "method": "PostPolicy::update" },
+                                                { "ability": "delete", "method": "PostPolicy::delete" }
+                                            ]
+                                        },
+                                        "findings": []
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                "problems": 0
+            },
+            "go": {
+                "replace": {
+                    "/answer/panels/$contains/0/resources/$contains/0/policy": {
+                        "$contains": [
+                            { "ability": "view_any", "method": "policies.ViewAnyPosts" },
+                            { "ability": "create", "method": "policies.CreatePost" },
+                            { "ability": "view", "method": "policies.ViewPost" },
+                            { "ability": "update", "method": "policies.UpdatePost" },
+                            { "ability": "delete", "method": "policies.DeletePost" }
+                        ]
+                    }
+                },
+                "note": "Go's policies are functions of a package, which has no `Policy` type to name."
+            }
+        },
+        {
+            "description": "The docs of the installed version answer a search.",
+            "tool": "search-docs",
+            "arguments": { "query": "soft delete" },
+            "answer": {
+                "matches": {
+                    "$contains": [
+                        {
+                            "page": "resources/soft-deletes",
+                            "title": "$any",
+                            "heading": "$any",
+                            "excerpt": "$any"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "description": "A page of the docs reads as Markdown.",
+            "tool": "read-doc",
+            "arguments": { "page": "resources/soft-deletes" },
+            "answer": { "page": "resources/soft-deletes", "title": "$any", "markdown": "$any" }
+        }
+    ]
+}

@@ -330,18 +330,6 @@ func defaultActions() [places][]bind.ActionItem {
 	}
 }
 
-func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Resource) error {
-	var err error
-	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
-		return err
-	}
-	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
-		return err
-	}
-
-	return r.declareAdditions(ctx, declared)
-}
-
 func (r *Resource[M, U]) boundActions(place actionPlace) []bind.ActionItem {
 	return r.actions.bound[place]
 }
@@ -355,19 +343,102 @@ type actionLists interface {
 	boundFormActions() []bind.FormAction
 }
 
+// An actionAnswer is what a request makes of an action's schema, or of a group's: its words in the request's locale and
+// its modal's adjustments.
+type actionAnswer struct {
+	Label *string `json:"label,omitzero"`
+	// By their schema's key.
+	Texts   map[string]string `json:"texts,omitempty"`
+	Modal   *bind.Adjusted    `json:"modal,omitzero"`
+	Content *bind.Adjusted    `json:"content,omitzero"`
+	Footers []actionAnswer    `json:"footers,omitempty"`
+	// A group's actions.
+	Items []actionAnswer `json:"items,omitempty"`
+}
+
 func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.ActionItem, error) {
-	shown := make([]schema.ActionItem, 0, len(items))
-	for _, item := range items {
+	answers, err := answerActions(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+
+	return shownActions(items, answers)
+}
+
+func answerActions(ctx context.Context, items []bind.ActionItem) ([]actionAnswer, error) {
+	answers := make([]actionAnswer, len(items))
+	for i, item := range items {
+		var err error
 		switch {
 		case item.Action != nil:
-			action, err := shownAction(ctx, item.Action)
+			answers[i], err = answerAction(ctx, item.Action)
+		case item.Group != nil:
+			answers[i].Items, err = answerActions(ctx, item.Group.Items)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return answers, nil
+}
+
+func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error) {
+	var answer actionAnswer
+	switch {
+	case action.LabelFunc != nil:
+		answer.Label = new(action.LabelFunc(ctx))
+	case action.LabelKey != "":
+		answer.Label = new(translate(ctx, action.LabelKey, action.LabelReplace))
+	}
+	for _, key := range []string{"tooltip", "modalHeading", "modalDescription", "modalSubmitActionLabel"} {
+		text, ok := action.Texts[key]
+		if !ok {
+			continue
+		}
+		if answer.Texts == nil {
+			answer.Texts = map[string]string{}
+		}
+		answer.Texts[key] = text(ctx)
+	}
+	if len(action.Adjustments) > 0 {
+		modal, err := bind.ResolveAdjustments(ctx, action.Adjustments)
+		if err != nil {
+			return answer, err
+		}
+		answer.Modal = &modal
+	}
+	if action.Content != nil && len(action.Content.Adjustments) > 0 {
+		content, err := bind.ResolveAdjustments(ctx, action.Content.Adjustments)
+		if err != nil {
+			return answer, err
+		}
+		answer.Content = &content
+	}
+	for _, footer := range action.Footers {
+		shown, err := answerAction(ctx, footer)
+		if err != nil {
+			return answer, err
+		}
+		answer.Footers = append(answer.Footers, shown)
+	}
+
+	return answer, nil
+}
+
+func shownActions(items []bind.ActionItem, answers []actionAnswer) ([]schema.ActionItem, error) {
+	shown := make([]schema.ActionItem, 0, len(items))
+	for i, item := range items {
+		switch {
+		case item.Action != nil:
+			action, err := answers[i].action(item.Action)
 			if err != nil {
 				return nil, err
 			}
 			shown = append(shown, schema.ActionItem{Action: &action})
 		case item.Group != nil:
 			group := item.Group.Schema
-			items, err := actionSchema(ctx, item.Group.Items)
+			items, err := shownActions(item.Group.Items, answers[i].Items)
 			if err != nil {
 				return nil, err
 			}
@@ -380,12 +451,18 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 }
 
 func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error) {
+	answer, err := answerAction(ctx, action)
+	if err != nil {
+		return action.Schema, err
+	}
+
+	return answer.action(action)
+}
+
+func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 	shown := action.Schema
-	switch {
-	case action.LabelFunc != nil:
-		shown.Label = action.LabelFunc(ctx)
-	case action.LabelKey != "":
-		shown.Label = translate(ctx, action.LabelKey, action.LabelReplace)
+	if a.Label != nil {
+		shown.Label = *a.Label
 	}
 	for key, field := range map[string]**string{
 		"tooltip":                &shown.Tooltip,
@@ -393,19 +470,19 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 		"modalDescription":       &shown.ModalDescription,
 		"modalSubmitActionLabel": &shown.ModalSubmitActionLabel,
 	} {
-		if text, ok := action.Texts[key]; ok {
-			*field = new(text(ctx))
+		if text, ok := a.Texts[key]; ok {
+			*field = &text
 		}
 	}
-	if len(action.Adjustments) > 0 {
-		modal, err := bind.Adjust(ctx, action.Adjustments, schema.Form{Components: shown.Schema})
+	if a.Modal != nil {
+		modal, err := a.Modal.Form(schema.Form{Components: shown.Schema})
 		if err != nil {
 			return shown, err
 		}
 		shown.Schema = modal.Components
 	}
-	if action.Content != nil && len(action.Content.Adjustments) > 0 {
-		content, err := bind.Adjust(ctx, action.Content.Adjustments, schema.Form{Columns: action.Content.Schema.Columns, Components: action.Content.Schema.Components})
+	if a.Content != nil {
+		content, err := a.Content.Form(schema.Form{Columns: action.Content.Schema.Columns, Components: action.Content.Schema.Components})
 		if err != nil {
 			return shown, err
 		}
@@ -415,7 +492,7 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 		shown.ExtraFooterActions = make([]schema.Action, len(action.Footers))
 		for i, footer := range action.Footers {
 			var err error
-			if shown.ExtraFooterActions[i], err = shownAction(ctx, footer); err != nil {
+			if shown.ExtraFooterActions[i], err = a.Footers[i].action(footer); err != nil {
 				return shown, err
 			}
 		}

@@ -523,7 +523,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		if options.visibleFor != nil {
 			if table.VisibleFor == nil {
-				table.VisibleFor = map[string]func(context.Context) (bool, error){}
+				table.VisibleFor = map[string]*bind.Ability{}
 			}
 			table.VisibleFor[column.base.Name] = options.visibleFor
 		}

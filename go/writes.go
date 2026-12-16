@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -212,15 +213,15 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 			return err
 		}
 		if checked {
-			theirs, err := r.editAttributes(&current)
-			if err != nil {
-				return err
-			}
-			version, err := r.versionOf(&current, theirs)
+			version, err := r.recordVersion(req, &current)
 			if err != nil {
 				return err
 			}
 			if version.String() != sent {
+				theirs, err := r.editAttributes(&current)
+				if err != nil {
+					return err
+				}
 				access, err := bind.ResolveAccess(req, r.inputs)
 				if err != nil {
 					return err
@@ -483,7 +484,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 	}
 	var stored schema.ResourceRecord
 	if record != nil {
-		if stored, err = wireRecord(record); err != nil {
+		if stored, err = wire.Record(record); err != nil {
 			return written{}, err
 		}
 	}
@@ -525,7 +526,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 		return written{}, &web.InputError{Fields: invalid}
 	}
 
-	wire := validate.Wire(fields, operation)
+	target := validate.Wire(fields, operation)
 	var rules []validation.FieldRules
 	var inputs, defaulted, listed []int
 	var validated []bind.Input
@@ -562,12 +563,12 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 			}
 			own = append(own, rules...)
 		}
-		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
+		rules = append(rules, validate.Field{Ptr: target.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
 		if sent || operation == schema.OperationCreate {
 			inputs = append(inputs, i)
 		}
 	}
-	if err := validate.Items(req, fields, listed, wire, operation, validate.Into(req, wire.Interface(), rules...)); err != nil {
+	if err := validate.Items(req, fields, listed, target, operation, validate.Into(req, target.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.
@@ -588,14 +589,14 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 		return written{}, err
 	}
 	for _, i := range defaulted {
-		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
+		if err := json.Unmarshal(defaults[i], target.Elem().Field(i).Addr().Interface()); err != nil {
 			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, fields[i].Field.Column, err)
 		}
 		inputs = append(inputs, i)
 	}
 	result := written{scratch: reflect.ValueOf(new(M))}
 	for _, i := range inputs {
-		field, value := fields[i], wire.Elem().Field(i)
+		field, value := fields[i], target.Elem().Field(i)
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
 		switch {
 		case field.CurrentPassword:
@@ -1006,11 +1007,11 @@ func (r *Resource[M, U]) changes(before, after *M, written written) ([]FieldChan
 	old := schema.ResourceRecord{}
 	if before != nil {
 		var err error
-		if old, err = wireRecord(before); err != nil {
+		if old, err = wire.Record(before); err != nil {
 			return nil, err
 		}
 	}
-	current, err := wireRecord(after)
+	current, err := wire.Record(after)
 	if err != nil {
 		return nil, err
 	}
@@ -1046,9 +1047,10 @@ func sameJSON(a, b jsontext.Value) bool {
 }
 
 // The version column, or else updated_at, or else a hash of the record as its edit page receives it.
-func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) (schema.RecordVersion, error) {
+// A record is encoded only when neither its store, its version's column nor its updated_at versions it.
+func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
 	if r.records != nil {
-		if version, ok := r.storedVersion(record); ok {
+		if version, ok := r.storedVersion(record.(*M)); ok {
 			return version, nil
 		}
 	}
@@ -1065,6 +1067,10 @@ func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) 
 		if json.Unmarshal(encoded, &stamp) == nil && stamp != "" {
 			return schema.StringVersion(stamp), nil
 		}
+	}
+	attributes, err := r.editAttributes(record.(*M))
+	if err != nil {
+		return schema.RecordVersion{}, err
 	}
 	encoded, err := json.Marshal(attributes, json.Deterministic(true))
 	if err != nil {

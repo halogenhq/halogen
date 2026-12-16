@@ -310,6 +310,9 @@ type recordFrame struct {
 type recordFrameKey struct{}
 
 func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
+	if !update {
+		pg = pg.reading()
+	}
 	if manager := pg.relationPage(slug); manager != nil && !update {
 		return pg.relatedPage(r, manager, record)
 	}
@@ -321,7 +324,7 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.resource.authorize(r, schema.RecordAbilityView, found); err != nil {
+	if err := pg.authorize(r, schema.RecordAbilityView, found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))
@@ -348,15 +351,11 @@ func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
 
 func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
-	declared, err := pg.resource.declaredFor(r)
-	if err != nil {
-		return recordFrame{}, err
-	}
 	labels := pg.resource.Labels().In(r)
 	path := labels.Slug + "/" + url.PathEscape(key)
-	crumbs := slices.Clone(declared.Breadcrumbs)
-	if c := clusterOf(pg.resource); c != nil {
-		crumbs = append([]schema.Breadcrumb{c.crumb(r, base)}, crumbs...)
+	crumbs := slices.Clone(pg.resource.declaration().schema.Breadcrumbs)
+	if crumb := pg.clusterCrumb(r); crumb != nil {
+		crumbs = append([]schema.Breadcrumb{*crumb}, crumbs...)
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
 	recordTitle, err := pg.resource.recordTitle(record)

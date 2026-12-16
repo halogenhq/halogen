@@ -12,7 +12,7 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
     shows_in,
 };
-use crate::form::{FileRules, Form};
+use crate::form::{FieldAccess, FileRules, Form};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
 use crate::resource::exposed::{ActionTarget, ExposedAction};
@@ -370,7 +370,7 @@ fn items_for<'a, P: PanelPage>(
             match entry {
                 Entry::Action(action) => {
                     if let Some(state) = action.page_state(user).await? {
-                        items.push(action.schema_for(user).await?.into());
+                        items.push(action.schema_with(&action.access(user).await?).into());
                         states.insert(action.name().to_owned(), state);
                     }
                 }
@@ -432,12 +432,21 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         Box::pin(A::authorize(user))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(super::run::modal_for(self.form.as_ref(), user))
+    fn modal_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(super::run::modal_access(self.form.as_ref(), user))
+    }
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        super::run::modal_with(self.form.as_ref(), access)
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, schemars::Schema> {
         Box::pin(super::run::input_json_schema(self.form.as_ref(), user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> schemars::Schema {
+        super::run::declared_input(self.form.as_ref())
     }
 
     fn run<'a>(

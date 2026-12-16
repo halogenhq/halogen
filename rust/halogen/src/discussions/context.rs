@@ -9,6 +9,7 @@ use super::DiscussionChanged;
 use super::store::ContextRef;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
+use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
 use crate::{PanelUser, Resource, broadcast, schema};
 
@@ -79,13 +80,15 @@ pub(crate) async fn record<U: PanelUser>(
     let (Some(_), Some(discussions)) = (&panel.features.discussions, resource.discussions()) else {
         return Ok(None);
     };
-    let Some(record) = discussions.discussion(user, key).await? else {
-        return Ok(None);
-    };
+    let discussion = discussions.discussion(user, key).await?;
+    Ok(discussion.map(|record| of_record(panel, &**resource, record)))
+}
+
+fn of_record<U: PanelUser>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, record: RecordDiscussion) -> Context {
     let slug = resource.identity().slug();
     let route_key = key_segment(&record.route_key);
     let tenant = crate::tenancy::current_key();
-    Ok(Some(Context {
+    Context {
         context_type: slug.to_owned(),
         url: panel.url(&format!("/{slug}/{route_key}/discussion")),
         path: if record.can_view {
@@ -104,7 +107,7 @@ pub(crate) async fn record<U: PanelUser>(
         title: record.title,
         can_post: record.can_post,
         can_moderate: record.can_moderate,
-    }))
+    }
 }
 
 // A page has no record, so under tenancy each tenant has a thread of its own.
@@ -169,18 +172,20 @@ pub(crate) async fn stored<U: PanelUser>(
 pub(crate) async fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &Arc<dyn Resource<U>>,
-    route_key: &str,
+    resource: &dyn Resource<U>,
+    owner: &ReadRecord,
     props: Props,
 ) -> laravel::Result<Props> {
-    let Some(context) = record(panel, user, resource, DiscussionKey::Route(route_key)).await? else {
+    let (Some(_), Some(discussions)) = (&panel.features.discussions, resource.discussions()) else {
         return Ok(props);
     };
-    let (shown, user, resource, route_key) = (panel.clone(), user.clone(), Arc::clone(resource), route_key.to_owned());
-    let prop = inertia::lazy(async move || {
-        let context = record(&shown, &user, &resource, DiscussionKey::Route(&route_key)).await?;
-        discussion(&shown, context).await
-    });
+    let reachable = discussions.discussion_of(user, owner.record());
+    let Some(record) = owner.reading(Some(user), reachable).await? else {
+        return Ok(props);
+    };
+    let context = of_record(panel, resource, record);
+    let (shown, opened) = (panel.clone(), context.clone());
+    let prop = inertia::lazy(async move || discussion(&shown, Some(opened)).await);
     Ok(props.with("discussion", live(panel, &context, prop)))
 }
 

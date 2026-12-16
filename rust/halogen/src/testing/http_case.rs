@@ -296,7 +296,7 @@ fn settle(name: &str, result: Result<(), String>, phase: Option<&str>) -> Result
     }
 }
 
-async fn first_of<U, T>(column: Column<U, T>, persona: &str) -> U
+pub(super) async fn first_of<U, T>(column: Column<U, T>, persona: &str) -> U
 where
     U: Model,
     T: DeserializeOwned + IntoExpr + Clone + Decode + Send + Sync + 'static,
@@ -611,9 +611,22 @@ struct Expected {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Accepted {
+pub(super) struct Accepted {
     replace: BTreeMap<String, Value>,
     note: String,
+}
+
+impl Accepted {
+    pub(super) fn replace_in(&self, expected: &mut Value) {
+        for (pointer, value) in &self.replace {
+            let (parent, key) = pointer.rsplit_once('/').expect("a pointer starts with `/`");
+            let target = expected
+                .pointer_mut(parent)
+                .and_then(Value::as_object_mut)
+                .unwrap_or_else(|| panic!("the accepted difference at {pointer} has no object to go in"));
+            target.insert(key.replace("~1", "/").replace("~0", "~"), value.clone());
+        }
+    }
 }
 
 impl Expected {
@@ -622,14 +635,7 @@ impl Expected {
             return self.clone();
         };
         let mut response = serde_json::to_value(self).expect("a response serializes");
-        for (pointer, value) in &accepted.replace {
-            let (parent, key) = pointer.rsplit_once('/').expect("a pointer starts with `/`");
-            let target = response
-                .pointer_mut(parent)
-                .and_then(Value::as_object_mut)
-                .unwrap_or_else(|| panic!("the accepted difference at {pointer} has no object to go in"));
-            target.insert(key.replace("~1", "/").replace("~0", "~"), value.clone());
-        }
+        accepted.replace_in(&mut response);
         serde_json::from_value(response).expect("an accepted difference keeps the response's shape")
     }
 
@@ -702,9 +708,21 @@ impl Expected {
     }
 }
 
-fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
+pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}
+        (Value::Object(want), Value::Array(actual)) if want.contains_key("$contains") => {
+            for item in want["$contains"].as_array().into_iter().flatten() {
+                let holds = actual.iter().any(|actual| {
+                    let mut problems = Vec::new();
+                    matches(item, actual, at, &mut problems);
+                    problems.is_empty()
+                });
+                if !holds {
+                    problems.push(format!("{at} holds no {item}"));
+                }
+            }
+        }
         (Value::Object(want), Value::Object(actual)) => {
             let etc = want.get("$etc") == Some(&Value::Bool(true));
             for (key, value) in want.iter().filter(|(key, _)| *key != "$etc") {
@@ -752,6 +770,17 @@ mod tests {
             ["props.a is 2, not 1", "props.b is unexpected: 3"]
         );
         assert_eq!(problems(json!([1, 2]), json!([1])), ["props is [1], not [1,2]"]);
+    }
+
+    #[test]
+    fn contains_asks_for_some_items_of_a_list() {
+        let want = json!({ "$contains": [{ "name": "b", "$etc": true }] });
+        assert!(problems(want.clone(), json!([{ "name": "a" }, { "name": "b", "label": "B" }])).is_empty());
+        assert_eq!(
+            problems(want.clone(), json!([{ "name": "a" }])),
+            [r#"props holds no {"name":"b","$etc":true}"#]
+        );
+        assert_eq!(problems(want, json!({})).len(), 1);
     }
 
     #[test]

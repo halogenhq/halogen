@@ -4,7 +4,7 @@ Use this outline to decide where a subject belongs. The bands and sections follo
 
 Rust covers the full outline. Go keeps the same slugs, titles, types and ordered H2 and H3 anchors for the pages it can verify. A blank Go cell means the editions teach the same procedure with their own APIs. A † keeps the headings but gives Go its own steps. `Rust only` excludes a page from both Go and `docs/go/known-missing.json`. That file lists every other missing counterpart with an unfinished phase. Shared has one copy for both sidebars.
 
-D60 includes AI access and OAuth, the MCP server, the assistant, dev-time MCP and the HTTP API in v1 for both editions. Rust covers them in P54, P55, P56, P57 and P59 respectively. P70 brings Go dev-time MCP in G11, access and the server interfaces in G12 and the assistant in G13. Keep headings for a feature awaiting Go support on its own pages so readers can switch editions on the common pages.
+D60 includes AI access and OAuth, the MCP server, the assistant and the HTTP API in v1 for both editions. Rust covers them in P54, P55, P56 and P59 respectively. P70 brings Go access and the server interfaces in G12 and the assistant in G13. Keep headings for a feature awaiting Go support on its own pages so readers can switch editions on the common pages.
 
 See [the writing guide](SKILL.md) for page templates and checks and [Shop](shop.md) for samples. Shop's `tests/docs_pages.rs` reads the bands, section headings and first two cells of each row. Keep each page in exactly one row.
 
@@ -24,7 +24,7 @@ Help a developer choose Halogen, install it and get one resource working. Leave 
 | `quickstart` | † | Build a Products resource with a form, table, policy and smoke test in 15 minutes. |
 | `new-to-laravel` | † | Find the framework guides for models, policies, providers, Inertia and queues. |
 | `coming-from-filament` |  | Relate Filament concepts to typed declarations, access checks and Inertia. Link the full name map. |
-| `coding-agents` | † | Install the coding skill, select versioned docs and use the development MCP tools. |
+| `coding-agents` | † | Install the agent skill, register the development server and let an agent read the docs and the panels. |
 | `example-apps` | † | Run Shop and The Forge and compare the finished store with the tutorial result. |
 
 ### Tutorial · `tutorial`

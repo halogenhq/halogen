@@ -12,6 +12,7 @@ import type { CorpusCase } from './case.gen';
 const contract = join(import.meta.dirname, '../../../contract/v1');
 const corpus = join(import.meta.dirname, '../../../conformance/corpus');
 const presence = join(import.meta.dirname, '../../../conformance/contract/v1');
+const devMcp = join(import.meta.dirname, '../../../conformance/dev-mcp');
 
 const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });
 addFormats(ajv);
@@ -128,5 +129,23 @@ describe('icons', () => {
         };
         for (const file of files) visit(json(join(contract, file)), file);
         expect(misnamed).toEqual([]);
+    });
+});
+
+describe("the development server's data", () => {
+    const { tools } = json(join(devMcp, 'server.json')) as {
+        tools: { name: string; inputSchema: object; outputSchema: object }[];
+    };
+    const { cases } = json(join(devMcp, 'cases.json')) as { cases: { tool: string }[] };
+
+    it.each(tools)('$name says what it takes and answers in JSON Schema', ({ inputSchema, outputSchema }) => {
+        expect(ajv.validateSchema(inputSchema)).toBe(true);
+        expect(ajv.validateSchema(outputSchema)).toBe(true);
+    });
+
+    it('holds cases of the format that calls each tool', () => {
+        const isCases = ajv.compile(json(join(devMcp, 'cases.schema.json')) as object);
+        expect(isCases(json(join(devMcp, 'cases.json'))) ? [] : problems(isCases.errors)).toEqual([]);
+        expect([...new Set(cases.map(({ tool }) => tool))].sort()).toEqual(tools.map(({ name }) => name).sort());
     });
 });

@@ -91,7 +91,10 @@ pub(super) fn methods(user: &syn::Path) -> TokenStream {
                     records: &records,
                     toolbar: &self.toolbar_actions,
                 };
-                ::halogen::macro_support::exposed_schema(&self.form, &self.table, actions, user, exposure).await
+                let access = ::halogen::macro_support::form_access(self, &self.form, user).await?;
+                let table =
+                    ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                ::halogen::macro_support::exposed_schema(&self.form, &access, &table, actions, user, exposure).await
             })
         }
 
