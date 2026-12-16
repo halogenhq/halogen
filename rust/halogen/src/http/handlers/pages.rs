@@ -10,6 +10,7 @@ use super::field_options::{parent, search};
 use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
+use crate::auth::confirmation;
 use crate::form::StoredFiles;
 use crate::form::options::{form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
@@ -105,7 +106,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if let Some(mfa) = &panel.auth.multi_factor_authentication
         && panel.is_profile(TypeId::of::<P>())
     {
-        let state = mfa.state(&user).await?;
+        let state = mfa.state(&user, panel.root_url(confirmation::PATH)).await?;
         nodes.extend(icon_nodes::of(&state));
         props.insert("multiFactorAuthentication", state);
     }

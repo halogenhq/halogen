@@ -20,11 +20,13 @@ use webauthn_rs::prelude::Url;
 /// let laptop = FakeAuthenticator::new();
 /// let created = app.get("/admin/multi-factor-authentication/passkeys/create")
 ///     .acting_as_past_challenge(&author)
+///     .with_password_confirmed(&author)
 ///     .header("accept", "application/json")
 ///     .await;
 /// app.post("/admin/multi-factor-authentication/passkeys")
 ///     .with_cookies_from(&created)
 ///     .acting_as_past_challenge(&author)
+///     .with_password_confirmed(&author)
 ///     .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
 ///     .await;
 /// // At the challenge: `json!({ "provider": "passkey", "code": laptop.get(&options, 1) })`.

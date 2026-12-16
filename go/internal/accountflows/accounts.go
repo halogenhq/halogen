@@ -61,24 +61,24 @@ type Services struct {
 	Path, Login, RegistrationSlug, LoginField, Intended string
 	Access                                              users.Check
 	// Factors is the panel's second factors, nil without any.
-	Factors          *MultiFactor
-	LoginLimit       rate.Limit
-	Trans            func(ctx context.Context, key string, replace map[string]string) string
-	Throttled        func(ctx context.Context, retry time.Duration) string
-	Notify           func(ctx context.Context, toast schema.Notification)
-	PasswordField    func(ctx context.Context, name, key string) *schema.TextInput
-	AfterPassword    func(r *web.Request, user auth.Authenticatable, remember bool) *web.Response
-	LoginFailed      func(r *web.Request, login string, user auth.Authenticatable)
-	LockedOut        func(r *web.Request, login string, retryAfter time.Duration)
-	Verification     bool
-	Verify           func(r *web.Request)
-	RedirectIntended func(r *web.Request) *web.Response
+	Factors       *MultiFactor
+	LoginLimit    rate.Limit
+	Trans         func(ctx context.Context, key string, replace map[string]string) string
+	Throttled     func(ctx context.Context, retry time.Duration) string
+	Notify        func(ctx context.Context, toast schema.Notification)
+	PasswordField func(ctx context.Context, name, key string) *schema.TextInput
+	AfterPassword func(r *web.Request, user auth.Authenticatable, remember bool) *web.Response
+	LoginFailed   func(r *web.Request, login string, user auth.Authenticatable)
+	LockedOut     func(r *web.Request, login string, retryAfter time.Duration)
+	Verification  bool
+	Verify        func(r *web.Request)
 }
 
 // Mount registers the account routes on the panel's stack: guest's for
-// sign-up and social login, signedIn's for stopping an impersonation and
-// member's for the rest.
-func (a *Accounts) Mount(route, guest, signedIn, member *routing.Router, services Services) {
+// sign-up and social login, signedIn's for stopping an impersonation,
+// challenged's for the confirm page, which a user passes to set up the
+// second factor that the panel requires, and member's for the rest.
+func (a *Accounts) Mount(route, guest, signedIn, challenged, member *routing.Router, services Services) {
 	a.services = services
 	if a.Registration != nil {
 		guest.Get("/"+services.RegistrationSlug, a.showRegistration).Name("register")
@@ -100,9 +100,9 @@ func (a *Accounts) Mount(route, guest, signedIn, member *routing.Router, service
 			Where("impersonation", func(segment string) bool { return segment != "lang" })
 		signedIn.Delete("/impersonation", a.stop).Name("impersonation.stop")
 	}
-	member.Get("/confirm-password", a.showConfirmation).Name("confirm-password")
-	member.Post("/confirm-password", a.confirm)
-	member.Post("/confirm-password/codes", a.resend).Name("confirm-password.codes")
+	challenged.Get("/confirm-password", a.showConfirmation).Name("confirm-password")
+	challenged.Post("/confirm-password", a.confirm)
+	challenged.Post("/confirm-password/codes", a.resend).Name("confirm-password.codes")
 }
 
 // Problems returns what keeps the flows from working in a panel, with

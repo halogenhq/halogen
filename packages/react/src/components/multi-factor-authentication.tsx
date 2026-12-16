@@ -1,5 +1,6 @@
 import {
     isBlankText,
+    isConfirmationRequired,
     colorClass,
     formatDate,
     type AppAuthenticationSecret,
@@ -13,7 +14,7 @@ import {
 import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
 import { Form, router } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Icon } from '@/components/icon';
@@ -38,7 +39,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
-import { getJson, useJson } from '@/lib/http';
+import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
@@ -51,8 +52,8 @@ const BASE = 'multi-factor-authentication';
 // A wrong code leaves the dialog open, and the page's props then show the new state of each factor.
 const VISIT = { preserveScroll: true, preserveState: true } as const;
 
-// Each change asks for proof of the factor: a code from the app or the email, the passkey itself, or a recovery code.
-// The set-up page draws it `flat`, inside its own card.
+// Every change leads a user who hasn't confirmed it's them recently to the confirm page first, which returns here. A code
+// only proves that an app or a mailbox works, as it's turned on. The set-up page draws it `flat`, inside its own card.
 export function MultiFactorAuthentication({
     state,
     variant,
@@ -75,9 +76,9 @@ export function MultiFactorAuthentication({
             }
         >
             <div className="flex flex-col divide-y">
-                {state.app && <AppAuthentication base={base} app={state.app} />}
+                {state.app && <AppAuthentication base={base} app={state.app} confirmUrl={state.confirmUrl} />}
                 {state.email && <EmailAuthentication base={base} email={state.email} />}
-                {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} />}
+                {state.passkeys && <Passkeys base={base} passkeys={state.passkeys} confirmUrl={state.confirmUrl} />}
                 {state.providers?.map((provider) => (
                     <HostedProvider key={provider.id} base={base} provider={provider} />
                 ))}
@@ -154,7 +155,26 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
     );
 }
 
-function AppAuthentication({ base, app }: { base: string; app: AppAuthenticationState }) {
+// What a dialog asks for as it opens. A user who hasn't confirmed it's them recently goes to the confirm page before they
+// enter anything.
+function useSetUp<T>(url: string | null, confirmUrl: string) {
+    const { data, error, reload } = useJson<T>(url);
+    const confirms = isConfirmationRequired(error);
+    useEffect(() => {
+        if (confirms) router.visit(confirmUrl);
+    }, [confirms, confirmUrl]);
+    return { data, failed: error !== undefined && !confirms, reload };
+}
+
+function AppAuthentication({
+    base,
+    app,
+    confirmUrl,
+}: {
+    base: string;
+    app: AppAuthenticationState;
+    confirmUrl: string;
+}) {
     const t = useTranslator();
     const [dialog, setDialog] = useState<'set-up' | 'regenerate' | 'disable' | null>(null);
     const close = () => setDialog(null);
@@ -200,7 +220,9 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
             )}
             <ResponsiveDialog open={dialog === 'set-up'} onOpenChange={(open) => !open && close()}>
                 <ResponsiveDialogContent>
-                    {dialog === 'set-up' && <AppSetUp base={base} length={app.codeLength} onDone={close} />}
+                    {dialog === 'set-up' && (
+                        <AppSetUp base={base} length={app.codeLength} confirmUrl={confirmUrl} onDone={close} />
+                    )}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
             <ConfirmDialog
@@ -208,32 +230,36 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
                 onClose={close}
                 title={t('auth.multi_factor.recovery_codes.regenerate')}
                 description={t('auth.multi_factor.recovery_codes.regenerate_description')}
-                action={`${base}/app/recovery-codes`}
-                method="post"
                 submit={t('auth.multi_factor.recovery_codes.regenerate')}
-                length={app.codeLength}
-                withRecoveryCode={app.isRecoverable}
+                onConfirm={() => router.post(`${base}/app/recovery-codes`, {}, VISIT)}
             />
             <ConfirmDialog
                 open={dialog === 'disable'}
                 onClose={close}
-                title={t('auth.multi_factor.disable')}
+                title={t('auth.multi_factor.app.disable_heading')}
                 description={t('auth.multi_factor.app.disable_description')}
-                action={`${base}/app`}
-                method="delete"
                 submit={t('auth.multi_factor.disable')}
-                length={app.codeLength}
-                withRecoveryCode={app.isRecoverable}
+                danger
+                onConfirm={() => router.delete(`${base}/app`, VISIT)}
             />
         </Factor>
     );
 }
 
-// The dialog asks for the new secret as it opens, which never enters the page's props.
-function AppSetUp({ base, length, onDone }: { base: string; length: number; onDone: () => void }) {
+// The new secret never enters the page's props.
+function AppSetUp({
+    base,
+    length,
+    confirmUrl,
+    onDone,
+}: {
+    base: string;
+    length: number;
+    confirmUrl: string;
+    onDone: () => void;
+}) {
     const t = useTranslator();
-    const { data: secret, error } = useJson<AppAuthenticationSecret>(`${base}/app/create`);
-    const failed = error !== undefined;
+    const { data: secret, failed } = useSetUp<AppAuthenticationSecret>(`${base}/app/create`, confirmUrl);
 
     return (
         <>
@@ -311,12 +337,12 @@ function QrCode({ text, label }: { text: string; label: string }) {
     );
 }
 
-// Turning them on or off takes a code mailed for it, which the dialog asks for as it opens.
+// Turning them on takes a code mailed for it, which opening the dialog asks for.
 function EmailAuthentication({ base, email }: { base: string; email: EmailAuthenticationState }) {
     const t = useTranslator();
-    const [open, setOpen] = useState(false);
+    const [dialog, setDialog] = useState<'enable' | 'disable' | null>(null);
+    const close = () => setDialog(null);
     const send = () => router.post(`${base}/email/codes`, {}, VISIT);
-    const title = t(email.isEnabled ? 'auth.multi_factor.disable' : 'auth.multi_factor.enable');
 
     return (
         <Factor
@@ -325,36 +351,60 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
             description={t('auth.multi_factor.email.description')}
             isEnabled={email.isEnabled}
         >
-            <Button
-                variant={email.isEnabled ? 'outline' : 'default'}
-                className={cn('h-control', email.isEnabled ? controlSurface : colorClass('primary', 'solid'))}
-                onClick={() => {
-                    setOpen(true);
-                    send();
-                }}
-            >
-                {title}
-            </Button>
+            {email.isEnabled ? (
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    onClick={() => setDialog('disable')}
+                >
+                    {t('auth.multi_factor.disable')}
+                </Button>
+            ) : (
+                <Button
+                    className={cn('h-control', colorClass('primary', 'solid'))}
+                    onClick={() => {
+                        setDialog('enable');
+                        send();
+                    }}
+                >
+                    {t('auth.multi_factor.enable')}
+                </Button>
+            )}
+            <ResponsiveDialog open={dialog === 'enable'} onOpenChange={(open) => !open && close()}>
+                <ResponsiveDialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{t('auth.multi_factor.email.label')}</DialogTitle>
+                        <DialogDescription>{t('auth.multi_factor.email.enter_code')}</DialogDescription>
+                    </DialogHeader>
+                    <Form action={`${base}/email`} method="post" options={VISIT} onSuccess={close} resetOnError>
+                        {({ errors, processing }) => (
+                            <FieldGroup>
+                                <CodeField length={email.codeLength} error={errors.code} disabled={processing} />
+                                <SubmitButton pending={processing} className="w-full">
+                                    {t('auth.multi_factor.enable')}
+                                </SubmitButton>
+                                <Button variant="link" className="link-underline" onClick={send}>
+                                    {t('auth.multi_factor.challenge.resend')}
+                                </Button>
+                            </FieldGroup>
+                        )}
+                    </Form>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
             <ConfirmDialog
-                open={open}
-                onClose={() => setOpen(false)}
-                title={t('auth.multi_factor.email.label')}
-                description={t('auth.multi_factor.email.enter_code')}
-                action={`${base}/email`}
-                method={email.isEnabled ? 'delete' : 'post'}
-                submit={title}
-                length={email.codeLength}
-                footer={
-                    <Button variant="link" className="link-underline" onClick={send}>
-                        {t('auth.multi_factor.challenge.resend')}
-                    </Button>
-                }
+                open={dialog === 'disable'}
+                onClose={close}
+                title={t('auth.multi_factor.email.disable_heading')}
+                description={t('auth.multi_factor.email.disable_description')}
+                submit={t('auth.multi_factor.disable')}
+                danger
+                onConfirm={() => router.delete(`${base}/email`, VISIT)}
             />
         </Factor>
     );
 }
 
-function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasskey[] }) {
+function Passkeys({ base, passkeys, confirmUrl }: { base: string; passkeys: RegisteredPasskey[]; confirmUrl: string }) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
@@ -399,73 +449,60 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
             </Button>
             <ResponsiveDialog open={adding} onOpenChange={setAdding}>
                 <ResponsiveDialogContent>
-                    {adding && <AddPasskey base={base} onDone={() => setAdding(false)} />}
+                    {adding && <AddPasskey base={base} confirmUrl={confirmUrl} onDone={() => setAdding(false)} />}
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
-            <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
-                <AlertDialogContent data-halogen-modal="" className="modal">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t('auth.multi_factor.passkey.remove_heading', { name: removing?.name ?? '' })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t('auth.multi_factor.passkey.remove_description')}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                            {t('actions.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            className="h-control"
-                            onClick={() => {
-                                if (removing)
-                                    router.delete(`${base}/passkeys/${encodeURIComponent(removing.id)}`, VISIT);
-                                setRemoving(null);
-                            }}
-                        >
-                            {t('auth.multi_factor.passkey.remove')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={!!removing}
+                onClose={() => setRemoving(null)}
+                title={t('auth.multi_factor.passkey.remove_heading', { name: removing?.name ?? '' })}
+                description={t('auth.multi_factor.passkey.remove_description')}
+                submit={t('auth.multi_factor.passkey.remove')}
+                danger
+                onConfirm={() =>
+                    removing && router.delete(`${base}/passkeys/${encodeURIComponent(removing.id)}`, VISIT)
+                }
+            />
         </Factor>
     );
 }
 
-// Registers the credential that the browser's ceremony answers.
-function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
+// Registers the credential that the browser's ceremony answers. An answer ends its ceremony, so a refused one starts
+// another.
+function AddPasskey({ base, confirmUrl, onDone }: { base: string; confirmUrl: string; onDone: () => void }) {
     const t = useTranslator();
     const [name, setName] = useState('');
     const [pending, setPending] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const supported = isPasskeySupported();
+    const {
+        data: options,
+        failed,
+        reload,
+    } = useSetUp<Parameters<typeof createPasskey>[0]>(supported ? `${base}/passkeys/create` : null, confirmUrl);
 
     const add = async () => {
+        if (!options) return;
         setPending(true);
-        try {
-            const options = await getJson<Parameters<typeof createPasskey>[0]>(`${base}/passkeys/create`);
-            const credential = await createPasskey(options);
-            if (!credential) {
-                void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
-                setPending(false);
-                return;
-            }
-            router.post(
-                `${base}/passkeys`,
-                { name, credential },
-                {
-                    ...VISIT,
-                    onSuccess: onDone,
-                    onError: setErrors,
-                    onFinish: () => setPending(false),
-                },
-            );
-        } catch {
+        const credential = await createPasskey(options).catch(() => null);
+        if (!credential) {
             void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
             setPending(false);
+            return;
         }
+        router.post(
+            `${base}/passkeys`,
+            { name, credential },
+            {
+                ...VISIT,
+                onSuccess: onDone,
+                onError: (invalid) => {
+                    setErrors(invalid);
+                    reload();
+                },
+                onFinish: () => setPending(false),
+            },
+        );
     };
 
     return (
@@ -500,7 +537,12 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
                             />
                             <FieldError>{errors.name ?? errors.credential}</FieldError>
                         </Field>
-                        <SubmitButton pending={pending} disabled={isBlankText(name)} className="w-full">
+                        {failed && (
+                            <p role="alert" className="text-sm text-destructive">
+                                {t('auth.multi_factor.passkey.load_failed')}
+                            </p>
+                        )}
+                        <SubmitButton pending={pending} disabled={!options || isBlankText(name)} className="w-full">
                             {t('auth.multi_factor.passkey.add')}
                         </SubmitButton>
                     </FieldGroup>
@@ -510,69 +552,39 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
     );
 }
 
-// Sends `method` to `action` with the code, and closes once the server takes it.
 function ConfirmDialog(props: {
     open: boolean;
     onClose: () => void;
     title: string;
     description: string;
-    action: string;
-    method: 'post' | 'delete';
     submit: string;
-    length: number;
-    withRecoveryCode?: boolean;
-    footer?: ReactNode;
+    danger?: boolean;
+    onConfirm: () => void;
 }) {
     const t = useTranslator();
-    const [recovery, setRecovery] = useState(false);
-
     return (
-        <ResponsiveDialog
-            open={props.open}
-            onOpenChange={(open) => !open && props.onClose()}
-            onOpenChangeComplete={(open) => !open && setRecovery(false)}
-        >
-            <ResponsiveDialogContent>
-                <DialogHeader>
-                    <DialogTitle>{props.title}</DialogTitle>
-                    <DialogDescription>{props.description}</DialogDescription>
-                </DialogHeader>
-                <Form
-                    action={props.action}
-                    method={props.method}
-                    options={VISIT}
-                    onSuccess={props.onClose}
-                    resetOnError
-                >
-                    {({ errors, processing }) => (
-                        <FieldGroup>
-                            {recovery ? (
-                                <RecoveryCodeField error={errors.recovery_code} disabled={processing} />
-                            ) : (
-                                <CodeField length={props.length} error={errors.code} disabled={processing} />
-                            )}
-                            <SubmitButton pending={processing} className="w-full">
-                                {props.submit}
-                            </SubmitButton>
-                            {props.withRecoveryCode && (
-                                <Button
-                                    variant="link"
-                                    className="link-underline"
-                                    onClick={() => setRecovery((shown) => !shown)}
-                                >
-                                    {t(
-                                        recovery
-                                            ? 'auth.multi_factor.app.use_code'
-                                            : 'auth.multi_factor.app.use_recovery_code',
-                                    )}
-                                </Button>
-                            )}
-                            {props.footer}
-                        </FieldGroup>
-                    )}
-                </Form>
-            </ResponsiveDialogContent>
-        </ResponsiveDialog>
+        <AlertDialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+            <AlertDialogContent data-halogen-modal="" className="modal">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{props.title}</AlertDialogTitle>
+                    <AlertDialogDescription>{props.description}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        className={cn('h-control', colorClass(props.danger ? 'danger' : 'primary', 'solid'))}
+                        onClick={() => {
+                            props.onConfirm();
+                            props.onClose();
+                        }}
+                    >
+                        {props.submit}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     );
 }
 

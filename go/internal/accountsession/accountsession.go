@@ -25,6 +25,11 @@ import (
 // confirmation.
 const ConfirmedKey = "halogen.password_confirmed"
 
+// LoggedInKey is the session key of the user's last login with their own
+// credentials, which neither a remember cookie nor an impersonation is. It
+// holds a Confirmed too.
+const LoggedInKey = "halogen.logged_in"
+
 // Confirmed is when the user whose ID is User last confirmed their
 // password, or a second factor in its place.
 type Confirmed struct {
@@ -50,8 +55,8 @@ type Scope struct {
 	Request *web.Request
 	// Guest is whether the request is a guest's read of a resource.
 	Guest bool
-	// Recent is whether the user confirmed their password within the
-	// panel's window.
+	// Recent is whether the user confirmed it's them within the panel's
+	// window, or logged in within it where the login stands for that.
 	Recent bool
 	// Destination is where a password confirmation returns to, which
 	// Require sets when it refuses the request.

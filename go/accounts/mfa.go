@@ -246,8 +246,9 @@ type MultiFactorAuthenticationProvider[U auth.Authenticatable] interface {
 // itself on the user's profile and on the set-up page with actions of the
 // user menu's kind, such as action.NewUserMenuAction(SetUpSms{}): its
 // set-up, which verifies a code before it saves the factor, and turning it
-// off. An action's Authorize decides whether the user sees it, and each
-// runs at POST {panel}/multi-factor-authentication/{id}/actions/{action}.
+// off. An action's Authorize decides whether the user sees it. Each runs at
+// POST {panel}/multi-factor-authentication/{id}/actions/{action}, and
+// requires a recent password confirmation, as every change of a factor does.
 type MultiFactorAuthenticationProviderActions interface {
 	Actions() []MenuAction
 }

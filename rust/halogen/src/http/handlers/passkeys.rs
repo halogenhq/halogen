@@ -68,7 +68,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
     let passkeys = passkeys(&panel)?;
-    attempt(&panel, &user).await?;
     if !passkeys.remove(&user, &id).await? {
         return Err(laravel::abort(404));
     }

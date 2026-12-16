@@ -1,8 +1,14 @@
-import { translator, type AuthConfirmPasswordProps, type MessageKey, type SharedProps } from '@halogenhq/core';
+import {
+    colorClass,
+    translator,
+    type AuthConfirmPasswordProps,
+    type MessageKey,
+    type SharedProps,
+} from '@halogenhq/core';
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { CodeField } from '@/components/multi-factor-authentication';
+import { CodeField, RecoveryCodeField } from '@/components/multi-factor-authentication';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -25,28 +31,46 @@ const DESCRIPTIONS: Record<string, MessageKey> = {
 };
 
 // A logged-in user confirms it's them before an action that requires it. The server then returns to the page that the
-// action ran from, as "Cancel" does.
+// action ran from, as "Cancel" does. A user with neither a password nor a second factor logs in again instead.
 export default function ConfirmPassword({
     url,
     providers,
     provider: current,
+    hasPassword,
+    hasRecovery,
     resendUrl,
     passkeyOptions,
     cancelUrl,
 }: Props) {
+    const { panel } = usePage().props;
     const t = useTranslator();
+    const [recovery, setRecovery] = useState(false);
     const provider = providers.find((candidate) => candidate.id === current) ?? providers[0];
     const others = providers.filter((candidate) => candidate.id !== provider?.id);
 
     return (
         <div className="flex flex-col gap-6">
-            {provider?.input.type === 'passkey' ? (
+            {!provider && !hasPassword ? (
+                <Button
+                    className={cn('h-control w-full', colorClass('primary', 'solid'))}
+                    onClick={() => router.post(`${panel.path}/logout`, {}, { onSuccess: () => router.flushAll() })}
+                >
+                    {t('auth.password_confirmation.log_in_again')}
+                </Button>
+            ) : !recovery && provider?.input.type === 'passkey' ? (
                 <PasskeyConfirmation url={url} provider={provider.id} options={passkeyOptions} />
             ) : (
                 <Form action={url} method="post" resetOnError onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
                         <FieldGroup>
-                            {provider?.input.type === 'code' ? (
+                            {recovery ? (
+                                <>
+                                    <p className="text-sm text-muted-foreground">
+                                        {t('auth.multi_factor.challenge.recovery')}
+                                    </p>
+                                    <RecoveryCodeField error={errors.recovery_code} disabled={processing} />
+                                </>
+                            ) : provider?.input.type === 'code' ? (
                                 <>
                                     <input type="hidden" name="provider" value={provider.id} />
                                     <CodeField
@@ -81,12 +105,25 @@ export default function ConfirmPassword({
                     )}
                 </Form>
             )}
-            {resendUrl && (
-                <AuthLinkButton
-                    onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
-                >
-                    {t('auth.multi_factor.challenge.resend')}
-                </AuthLinkButton>
+            {((!recovery && resendUrl) || hasRecovery) && (
+                <div className="flex flex-col items-center gap-2">
+                    {!recovery && resendUrl && (
+                        <AuthLinkButton
+                            onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
+                        >
+                            {t('auth.multi_factor.challenge.resend')}
+                        </AuthLinkButton>
+                    )}
+                    {hasRecovery && (
+                        <AuthLinkButton onClick={() => setRecovery((shown) => !shown)}>
+                            {t(
+                                recovery
+                                    ? 'auth.multi_factor.challenge.use_code'
+                                    : 'auth.multi_factor.challenge.use_recovery_code',
+                            )}
+                        </AuthLinkButton>
+                    )}
+                </div>
             )}
             {others.length > 0 && (
                 <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-2">
@@ -97,6 +134,7 @@ export default function ConfirmPassword({
                             variant="outline"
                             className={cn('h-control', controlSurface)}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
+                            onClick={() => setRecovery(false)}
                         >
                             {other.label}
                         </Button>
@@ -154,7 +192,9 @@ ConfirmPassword.layout = (props: Props & SharedProps): PageLayout => {
     const provider = props.provider;
     const description =
         provider == null
-            ? 'auth.password_confirmation.description'
+            ? props.hasPassword
+                ? 'auth.password_confirmation.description'
+                : 'auth.password_confirmation.no_password'
             : Object.hasOwn(DESCRIPTIONS, provider)
               ? DESCRIPTIONS[provider]
               : 'auth.multi_factor.challenge.code';
