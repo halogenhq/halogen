@@ -52,9 +52,7 @@ The grant holds `read:orders` and `read:products`. A bare `read` covers every re
 
 ## How a grant meets the policies
 
-A grant only narrows what its user may do. The resource's exposure comes first, then the grant, then the user's policy, and a call needs all three.
-
-The resource's and the tenant's scopes bound the records that a client reaches, and the policy checks the requested record too: Shop's staff can't delete an order, even with `ai.ScopeDelete`.
+A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token.
 
 Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../users-and-access/policies.md#resource-abilities), which denies it when left out.
 
