@@ -127,6 +127,7 @@ impl Frame for GroupFrame {
             visibility,
             grow: self.grow,
             children,
+            relationship: None,
         }
         .into()
     }

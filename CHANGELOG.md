@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. `TestPanel::lens` sends a test's requests to one.
 - `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under. In Rust, that is the optional field `lens` of `halogen::schema::Resource`: end a literal of the struct with `..Default::default()`.
 - `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
+- Go: `Group.Relationship` and `Fieldset.Relationship` make a layout edit one related record, of a belongs-to or a has-one, in the form's own save. The related resource's policy decides whether the user changes its fields, reads them or doesn't see them.
+- `Fieldset` and `Group` in the contract take `relationship`, with the related record's name, key and label. `@halogenhq/core` shows such a layout as one field, `RelatedRecord`, and its `FormStore` takes `related`. In Rust, that is the optional field `relationship` of `halogen::schema::Fieldset` and `Group`: end a literal of either with `..Default::default()`.
 
 ### Fixed
 

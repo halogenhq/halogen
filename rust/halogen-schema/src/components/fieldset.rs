@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ColumnSpan, Responsive, Visibility, is_false};
+use super::{ColumnSpan, LayoutRelationship, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
@@ -32,6 +32,10 @@ pub struct Fieldset {
     pub inline_label: bool,
     /// The fields and layouts inside the fieldset.
     pub children: Vec<Component>,
+    /// The related record that the fieldset edits, whose fields its children are. The form holds
+    /// their values under the relationship's name, as an object.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relationship: Option<LayoutRelationship>,
 }
 
 fn contained() -> bool {
@@ -64,6 +68,7 @@ mod tests {
             visibility: Visibility::default(),
             inline_label: false,
             children: Vec::new(),
+            relationship: None,
         };
         assert_eq!(
             round_trip(BuiltinComponent::Fieldset(fieldset.clone())),
