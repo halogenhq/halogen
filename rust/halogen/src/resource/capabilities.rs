@@ -384,8 +384,7 @@ pub trait ResourceSchema<U>: Send + Sync {
 
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_for` hides from the user, and with
-    /// those that `editable_for` keeps them from changing read-only (see
-    /// [`Actions::schema_for`](crate::action::Actions::schema_for)).
+    /// those that `editable_for` keeps them from changing read-only (see `ActionsSpec::schema_for`).
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
     /// Whether the table is read-only for `user` (see
@@ -927,9 +926,8 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// What the modal of the record action named `action` shows of the record whose route key is
-    /// `key`, which the modal reads as it opens (see
-    /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
-    /// parent's input. The record and the action are found and authorized as for
+    /// `key`, which the modal reads as it opens (see `ActionsSpec::modal`): a footer action's reads
+    /// `input`, its parent's input. The record and the action are found and authorized as for
     /// [`run_action`](Self::run_action). None by default, which is a `404`.
     fn action_modal<'a>(
         &'a self,
