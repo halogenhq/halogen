@@ -1,6 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{ImplItemFn, LitStr, parse_quote};
+use syn::punctuated::Punctuated;
+use syn::visit_mut::{self, VisitMut};
+use syn::{Expr, ImplItemFn, LitStr, Token, parse_quote};
 
 use super::Declaration;
 
@@ -29,6 +31,7 @@ impl<'a> Lenses<'a> {
             let (own, lenses) = (&table.block, &lenses.block);
             tables.block = parse_quote!({ #own #lenses });
         }
+        Vecs.visit_block_mut(&mut tables.block);
         tables
     }
 
@@ -56,5 +59,62 @@ impl<'a> Lenses<'a> {
                 &mut problems,
             )
         }
+    }
+}
+
+// A macro call holds tokens, which hide the columns in a `vec![..]` from what reads their paths, so it becomes an array.
+struct Vecs;
+
+impl VisitMut for Vecs {
+    fn visit_expr_mut(&mut self, expression: &mut Expr) {
+        if let Expr::Macro(call) = expression
+            && call
+                .mac
+                .path
+                .segments
+                .last()
+                .is_some_and(|segment| segment.ident == "vec")
+            && let Ok(items) = call
+                .mac
+                .parse_body_with(Punctuated::<Expr, Token![,]>::parse_terminated)
+        {
+            *expression = parse_quote!([#items]);
+        }
+        visit_mut::visit_expr_mut(self, expression);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quote::ToTokens;
+
+    use super::*;
+
+    #[test]
+    fn the_columns_in_a_vec_are_read_beside_the_tables_own() {
+        let lenses: ImplItemFn = parse_quote! {
+            fn lenses() -> Vec<Lens<Post>> {
+                vec![Lens::new("busy").table(|table| table.columns(vec![TextColumn::count(Post::comments)]))]
+            }
+        };
+        let table: ImplItemFn = parse_quote! {
+            fn table(table: Table<Post>) -> Table<Post> {
+                table.columns((TextColumn::new(Post::title),)).default_group(std::vec![0; 2])
+            }
+        };
+        let tables = Lenses {
+            function: Some(&lenses),
+        }
+        .with_table(&table);
+        let expected: ImplItemFn = parse_quote! {
+            fn table(table: Table<Post>) -> Table<Post> {
+                { table.columns((TextColumn::new(Post::title),)).default_group(std::vec![0; 2]) }
+                { [Lens::new("busy").table(|table| table.columns([TextColumn::count(Post::comments)]))] }
+            }
+        };
+        assert_eq!(
+            tables.to_token_stream().to_string(),
+            expected.to_token_stream().to_string()
+        );
     }
 }

@@ -75,6 +75,9 @@ pub(super) fn named_columns(model: &syn::Path, table: &syn::ImplItemFn, method: 
                 self.0.columns.push(column.ident.clone());
             }
         }
+
+        // What a closure names is for its own query, such as a relation that it counts.
+        fn visit_expr_closure(&mut self, _: &'ast syn::ExprClosure) {}
     }
 
     let mut calls = Calls {
@@ -186,5 +189,21 @@ mod tests {
             names(sort_columns(&args.model, &table, &title)),
             ["title", "published_at", "stage"]
         );
+    }
+
+    #[test]
+    fn a_sort_leaves_what_its_closure_names_to_the_closure() {
+        let table: syn::ImplItemFn = syn::parse_quote!(
+            fn table(table: Table<Post>) -> Table<Post> {
+                table.default_sort_by([
+                    Sort::named("busiest", SortDirection::Desc).query_with(|query: Builder<Post>, direction| {
+                        query.order_by(expr(Post::comments.count()).order(direction))
+                    }),
+                    Sort::new(Post::title, SortDirection::Asc),
+                ])
+            }
+        );
+        let columns = sort_columns(&syn::parse_quote!(Post), &table, &[]);
+        assert_eq!(columns.iter().map(Ident::to_string).collect::<Vec<_>>(), ["title"]);
     }
 }
