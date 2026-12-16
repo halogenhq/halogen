@@ -1,0 +1,104 @@
+name: engine-user
+
+# What a value that carries the panel's user type costs the package of one resource, before it is written. It runs when this file changes.
+on:
+  push:
+    branches: [phase/p74-go-engine]
+    paths: [.github/workflows/engine-user.yml]
+
+permissions: {}
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          check-latest: true
+          cache: false
+      - name: Write the probe
+        run: |
+          cat > go/typed_probe.go <<'GO'
+          package halogen
+
+          import (
+          	"context"
+
+          	"go.laravel.com/auth"
+
+          	"halogenhq.dev/halogen/i18n"
+          	"halogenhq.dev/halogen/schema"
+          )
+
+          type Typed[U auth.Authenticatable] struct{}
+
+          func For[U auth.Authenticatable]() Typed[U] { return Typed[U]{} }
+
+          func (Typed[U]) NewResource[M any]() *Resource[M, U] { return NewResource[M, U]() }
+
+          func (Typed[U]) NewRelationManager[O, R any](relation func(owner *O) *[]R) *RelationManager[O, R, U] {
+          	return NewRelationManager[U](relation)
+          }
+
+          func (Typed[U]) NewHasOneRelationManager[O, R any](relation func(owner *O) **R) *RelationManager[O, R, U] {
+          	return NewHasOneRelationManager[U](relation)
+          }
+
+          func (Typed[U]) NewDashboard[F any](slug string) *Dashboard[U, F] { return NewDashboard[U, F](slug) }
+
+          func (Typed[U]) NewRecordPage[D, M any, T i18n.Words](title T) *RecordPage[D, M, U] {
+          	return NewRecordPage[D, M, U](title)
+          }
+
+          func (Typed[U]) NewSubNavigation[M any]() *SubNavigation[M, U] { return NewSubNavigation[M, U]() }
+
+          func (Typed[U]) NewRenderHook(hook schema.RenderHook, component string) *RenderHook[U] {
+          	return NewRenderHook[U](hook, component)
+          }
+
+          func (Typed[U]) CurrentPanel(ctx context.Context) *Panel[U] { return CurrentPanel[U](ctx) }
+          GO
+          cd go/examples/shop/docs/resources/authorization
+          cp -R admin typed
+          sed -i 's/halogen\.NewResource\[models\.Order, models\.User\]()/staff.NewResource[models.Order]()/' typed/orders.go
+          printf '\nvar staff = halogen.For[models.User]()\n' >> typed/orders.go
+          ! grep -q 'halogen.NewResource' typed/orders.go
+      - name: Compile the package both ways
+        run: |
+          cd go/examples/shop
+          for side in admin typed; do
+            package=shop/docs/resources/authorization/$side
+            go build "./docs/resources/authorization/$side"
+            go tool nm -size "$(go list -export -f '{{.Export}}' "$package")" > "/tmp/$side.txt"
+          done
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections, re
+          generic = re.compile(r'^(?:type:\.eq\.)?([\w./~-]+?)\.\(?\*?(\w+)\[')
+          sides = {}
+          for side in ('admin', 'typed'):
+              groups = collections.defaultdict(lambda: [0, 0])
+              for line in open(f'/tmp/{side}.txt', errors='replace'):
+                  m = re.match(r'\s*[0-9a-f]*\s+(\d+)\s+([Tt])\s+(.*)$', line)
+                  if not m:
+                      continue
+                  g = generic.match(m[3])
+                  for key in ('all', f'{g[1]}.{g[2]}' if g else 'not generic'):
+                      groups[key][0] += 1; groups[key][1] += int(m[1])
+              sides[side] = groups
+          print('| Receiver | Functions | Bytes | With the value, functions | Bytes |\n|---|--:|--:|--:|--:|')
+          for key in sorted(set(sides['admin']) | set(sides['typed']), key=lambda k: -max(sides[s][k][1] for s in sides)):
+              a, t = sides['admin'][key], sides['typed'][key]
+              if a != t or key == 'all' or 'halogenhq' in key:
+                  print(f'| {key} | {a[0]:,} | {a[1]:,} | {t[0]:,} | {t[1]:,} |')
+          PY
+          grep -E 'halogen\.(For|\(?\*?Typed)' /tmp/typed.txt || true
