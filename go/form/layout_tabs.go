@@ -53,8 +53,8 @@ func (t *Tabs) ActiveTab(position int) *Tabs {
 }
 
 // Vertical lists the tabs beside their components rather than above them,
-// from the md container size up. Below it, they read across in a strip that
-// scrolls.
+// from the window's md breakpoint up. Below it, they read across in a strip
+// that scrolls.
 func (t *Tabs) Vertical() *Tabs {
 	t.vertical = true
 

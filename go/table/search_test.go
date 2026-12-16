@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -84,5 +86,112 @@ func TestAColumnSearchesOnItsOwnBesideOrOutsideTheTablesSearch(t *testing.T) {
 	query := bind.ParseQuery("search_columns%5Bsku%5D=AB-1&search_columns%5Bprice%5D=9&search=x", &bound)
 	if len(query.SearchColumns) != 1 || query.SearchColumns["sku"] != "AB-1" || query.Search == nil {
 		t.Errorf("the query searches %v and %v", query.SearchColumns, query.Search)
+	}
+}
+
+// The index covers the supplier, which no table of the tests declares.
+type indexed struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name" search:"text"`
+	SKU      string `json:"sku" search:"prefix"`
+	Supplier string `json:"supplier" search:"fulltext"`
+	Stock    int    `json:"stock" search:"filterable"`
+}
+
+func TestAnEngineSearchTellsNothingOfAColumnThatTheUserMayNotSee(t *testing.T) {
+	for name, c := range map[string]struct {
+		build func(p *indexed) *table.Table
+		// How an admin and anyone else search, and what the latter's search looks in.
+		admin, other schema.SearchMode
+		searched     []string
+	}{
+		"every column is everyone's": {
+			func(p *indexed) *table.Table {
+				return table.New(table.NewTextColumn(&p.Name).Searchable(), table.NewTextColumn(&p.SKU))
+			},
+			schema.SearchModeEngine, schema.SearchModeEngine, []string{"name"},
+		},
+		"a column outside the index is withheld": {
+			func(p *indexed) *table.Table {
+				return table.New(table.NewTextColumn(&p.Name).Searchable(), table.NewTextColumn(&p.Stock).VisibleFor(admins))
+			},
+			schema.SearchModeEngine, schema.SearchModeEngine, []string{"name"},
+		},
+		"an indexed column is withheld": {
+			func(p *indexed) *table.Table {
+				return table.New(table.NewTextColumn(&p.Name).Searchable(), table.NewTextColumn(&p.SKU).VisibleFor(admins))
+			},
+			schema.SearchModeEngine, schema.SearchModeContains, []string{"name"},
+		},
+		"a computed column of an indexed one is withheld": {
+			func(p *indexed) *table.Table {
+				return table.New(
+					table.NewTextColumn(&p.Name).Searchable(),
+					table.NewComputedTextColumn("code", func(p *indexed) any { return p.SKU }).SearchableBy(&p.SKU, &p.Name).VisibleFor(admins),
+				)
+			},
+			schema.SearchModeEngine, schema.SearchModeContains, []string{"name"},
+		},
+		"an indexed column is hidden from everyone": {
+			func(p *indexed) *table.Table {
+				return table.New(table.NewTextColumn(&p.Name).Searchable(), table.NewTextColumn(&p.SKU).Hidden())
+			},
+			schema.SearchModeContains, schema.SearchModeContains, []string{"name"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			probe, p := bind.NewProbe[indexed]()
+			bound, err := c.build(p).SearchMode(schema.SearchModeEngine).BindTable(probe, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for admin, want := range map[bool]schema.SearchMode{true: c.admin, false: c.other} {
+				list, withheld, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if mode := list.Searched().Mode; mode != want {
+					t.Errorf("admin=%v searches by %q, not %q", admin, mode, want)
+				}
+				sent := want
+				if sent == schema.SearchModeContains {
+					sent = ""
+				}
+				if declared := list.Withheld(withheld).Table(bound.Schema); declared.SearchMode != sent {
+					t.Errorf("admin=%v receives the mode %q, not %q", admin, declared.SearchMode, sent)
+				}
+				if !admin && !slices.Equal(list.Searchable, c.searched) {
+					t.Errorf("the search looks in %v, not in %v", list.Searchable, c.searched)
+				}
+			}
+		})
+	}
+}
+
+func TestAFullTextSearchReportsTheModeOfAUserWithoutAnIndexedColumn(t *testing.T) {
+	probe, p := bind.NewProbe[product]()
+	bound, err := table.New(
+		table.NewTextColumn(&p.Name).Searchable(),
+		table.NewTextColumn(&p.SKU).Searchable().VisibleFor(admins),
+	).SearchMode(schema.SearchModeFullText).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for admin, want := range map[bool]schema.SearchMode{true: schema.SearchModeFullText, false: ""} {
+		list, withheld, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if declared := list.Withheld(withheld).Table(bound.Schema); declared.SearchMode != want {
+			t.Errorf("admin=%v receives the mode %q, not %q", admin, declared.SearchMode, want)
+		}
+	}
+}
+
+func TestAnEngineSearchNeedsAModelWithSearchTags(t *testing.T) {
+	probe, p := bind.NewProbe[product]()
+	_, err := table.New(table.NewTextColumn(&p.Name).Searchable()).SearchMode(schema.SearchModeEngine).BindTable(probe, "")
+	if want := "the table searches its model's search engine: search: table_test.product has no field that a search matches"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("want %q, got %v", want, err)
 	}
 }

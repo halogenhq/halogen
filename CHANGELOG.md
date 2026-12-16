@@ -250,6 +250,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a boot problem of a record page names the page after its resource, as `its shelf record page`, where it repeated `halogen:`.
 - Go: a dashboard's relationship filter shows its choice, and a list its private images, for a record whose key is 1,000,000 or more, which read as `1e+06`.
 - Go: the panel refuses to boot with a select on a schema page, a record page or a dashboard, or in a list's items, whose `QueryFunc` takes another user type than the panel's, as it does in a resource's form.
+- A list that searches its model's search engine matches as `Contains` does for a user who doesn't see a column of the engine's index, where what it found could tell the column's value. So do its exports and a run on every matching record.
+- Go: a list's search leaves out the columns that only a computed column hidden from the user searches, where a match could tell their values.
+- Go: a list sends a user the search mode that runs for them, where it named a full-text search that a hidden column turns off.
+- Go: the panel refuses to boot with `SearchModeEngine` over a model that tags no field for its search, where the list's first search failed.
+- Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.
+- Go: the panel refuses to boot with a `Unique` in an action's modal, which checked nothing.
 
 ## [0.4.0] - 2026-12-16
 

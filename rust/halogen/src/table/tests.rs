@@ -520,6 +520,44 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
 }
 
 #[test]
+fn an_engine_searches_only_for_a_user_from_whom_the_table_withholds_no_field_of_its_index() {
+    let title = || TextColumn::new(Post::TITLE).searchable();
+    let body = || TextColumn::new(Post::BODY);
+    let computed = TextColumn::computed("summary", |_: &Post| "Hello")
+        .searchable_by([Post::TITLE])
+        .searchable_by([Post::BODY]);
+    let (engine, contains) = (SearchMode::Engine, SearchMode::Contains);
+    for (table, admin, writer) in [
+        // The index's own business: the table never declares the body.
+        (Table::<Post>::new().columns((title(),)), engine, engine),
+        (
+            Table::new().columns((title(), TextColumn::new(Post::RATING).visible_for(view_rating))),
+            engine,
+            engine,
+        ),
+        (
+            Table::new().columns((title(), body().visible_for(view_rating))),
+            engine,
+            contains,
+        ),
+        (
+            Table::new().columns((title(), computed.visible_for(view_rating))),
+            engine,
+            contains,
+        ),
+        (Table::new().columns((title(), body().hidden())), contains, contains),
+    ] {
+        let mut spec = TableSpec::from(table.fake_search_engine(vec!["title", "body"], Vec::new));
+        spec.index_full_text(|name| name != "id");
+        for (is_admin, mode) in [(true, admin), (false, writer)] {
+            let seen = ready(spec.for_user(Some(&Viewer { is_admin }))).unwrap();
+            assert_eq!(seen.matching_search_mode(), mode, "admin: {is_admin}");
+            assert_eq!(seen.to_schema().search_mode, mode, "admin: {is_admin}");
+        }
+    }
+}
+
+#[test]
 fn a_column_shows_only_to_the_users_its_ability_allows() {
     let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
     for table in [

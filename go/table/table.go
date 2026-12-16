@@ -583,9 +583,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if slices.Contains(hidden, field.Column) {
 			continue
 		}
-		if !slices.Contains(table.Searchable, field.Column) {
-			table.Searchable = append(table.Searchable, field.Column)
-		}
+		table.SearchIn(field.Column, "")
 		if !slices.Contains(named, field.Column) {
 			unshown = append(unshown, field.Label())
 		}
@@ -780,7 +778,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: bind.MessageOf(label), Texts: own, Summaries: summaries})
 	}
 	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
-	t.searching(&table)
+	problems = append(problems, t.searching(&table, slices.DeleteFunc(hidden, func(name string) bool { return slices.Contains(named, name) })))
 
 	return table, errors.Join(problems...)
 }
@@ -821,7 +819,7 @@ func list(table *bind.Table, column bound) error {
 		table.Sortable = append(table.Sortable, name)
 	}
 	if column.base.Searchable && shown.related == nil && shown.computed == nil {
-		table.Searchable = append(table.Searchable, name)
+		table.SearchIn(name, name)
 	}
 	if individually := column.base.SearchableIndividually; individually != nil && *individually {
 		if table.Individual == nil {
@@ -868,9 +866,7 @@ func list(table *bind.Table, column bound) error {
 			table.SortBy[name] = shown.sortBy
 		}
 		for _, searched := range shown.searchBy {
-			if !slices.Contains(table.Searchable, searched) {
-				table.Searchable = append(table.Searchable, searched)
-			}
+			table.SearchIn(searched, name)
 		}
 	}
 
