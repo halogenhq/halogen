@@ -415,7 +415,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Several choices in an order, with a minimum and a maximum | A meetup runs in one to three languages, the first being the one it is held in. | `Select::options`, `multiple`, `min_items`, `max_items`, `reorderable`; `tests/events/selects.rs` | `Options`, `Multiple`, `MinItems`, `MaxItems`, `Reorderable`; `tests/events/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Grouped choices, some shown and not offered | Masterclasses are by invitation. Meetup `level`. | `option_groups`, `disabled_options_with`; `tests/events/selects.rs` | `OptionGroups`, `DisabledOptionsFunc`; `tests/events/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Choices from an enum, or yes and no | A post's stage, a colleague's role and a meetup's entry. | `enum_options`, `boolean`; `tests/staff/roles.rs` | `EnumOptions` in `admin/staff.go`, `Boolean` in `admin/meetups.go` | [Select](../../../docs/rust/forms/select.md) |
-| Choices that a search on the server finds | A colleague may work in any zone of the time zone database. On the profile and Contact details. | `search_results_with`; `tests/staff/form.rs` | T70.41 | [Select](../../../docs/rust/forms/select.md) |
+| Choices that a search on the server finds | A colleague may work in any zone of the time zone database. On the profile and Contact details. | `search_results_with`; `tests/staff/form.rs` | `SearchResultsFunc`, `OptionLabelsFunc` in `admin/time_zones.go`; `tests/staff/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Checkboxes with descriptions | Each audience of a meetup says whom it means, and a reader picks their editions. | `CheckboxList::enum_options`, `descriptions`, `bulk_toggleable`; `tests/events/form.rs` | `form.NewCheckboxList`, `EnumOptions`, `Descriptions`, `BulkToggleable`; `tests/events/form_test.go` | [CheckboxList](../../../docs/rust/forms/checkbox-list.md) |
 | Radio buttons with descriptions, inline, and one choice shown and not offered | Who reads a post, whether readers comment, and an issue's status, where only the mailing picks Sent. | `Radio::enum_options`, `descriptions`, `inline`, `disabled_options_with`; `tests/posts/form.rs`, `tests/audience/issues.rs` | `form.NewRadio`, `Descriptions`, `Inline`, `DisabledOptionsFunc`; `tests/posts/form_test.go` | [Radio](../../../docs/rust/forms/radio.md) |
 | A toggle that its ability locks | A contributor sees whether their post went out, and editors decide it. | `Toggle`, `on_icon`, `editable_for`; `tests/posts/form.rs` | `form.NewToggle`, `EditableFor`; `tests/posts/form_test.go` | [Toggle](../../../docs/rust/forms/toggle.md) |
@@ -591,7 +591,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A click that selects, and a row that expands | Moderators work in the queue, so a click ticks a comment and a row opens to the whole of it. Case `lists/expansion`. | `record_click(RecordClick::Select)`, `expand`, `expand_single`; `tests/comments/queue.rs` | `RecordClick`, `Expand`, `ExpandSingle` in `admin/comments.go` | [Customize the List page](../../../docs/rust/resources/list-page.md) |
 | Actions before the columns | Approve and Mark as spam lead each row of the queue. | `record_actions_position(RecordActionsPosition::BeforeColumns)`; `tests/comments/queue.rs` | `RecordActionsPosition(schema.RecordActionsPositionBeforeColumns)`; `tests/comments/approve_test.go` | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
 | A row tinted by its record | A moderator tells spam at a glance. | `record_color_with`; `tests/comments/queue.rs` | `RecordColorFunc`; `tests/comments/scroll_test.go` | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
-| Stripes, and lines between columns | The readers' long list, and the figures of the staff's. | `striped`, `column_borders` | `Striped` in `admin/subscribers.go`. T70.42 for the staff's lines | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
+| Stripes, and lines between columns | The readers' long list, and the figures of the staff's. | `striped`, `column_borders` | `Striped` in `admin/subscribers.go`, `ColumnBorders` in `admin/staff.go`; `tests/staff/columns_test.go` | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
 | A list that an ability makes read-only, on the server too | The board reads the posts, and nothing there writes for them. | `read_only_for(PostPolicy::read_only)`; `tests/posts/read_only.rs` | `ReadOnlyFor`; `tests/posts/read_only_test.go` | [Tables, queries and filters](../../../docs/rust/tables/index.md) |
 | A create page without "Create another" | Issues take their numbers one at a time. | `without_create_another` | `WithoutCreateAnother`; `tests/audience/issues_test.go` | [Customize the Create page](../../../docs/rust/resources/create-page.md) |
 | Rows worked from the keyboard | Moderators go through the queue with the arrows, select with `x` and approve with `A`. `keyboard.spec.ts`. | Built in | Built in | [Keyboard shortcuts](../../../docs/shared/keyboard-shortcuts.md) |
@@ -878,11 +878,6 @@ In both editions, each place waits for the task that brings its feature:
 - **Staff's "Top writers by published posts this quarter",** a lens of the staff list (P49 T49.5).
 - **A token's or a consent's limit to some titles,** a post's tags opened to agents through their manager, and an action's own input for agents (P55 T55.8).
 - **The assistant** (P56): the summary of a post's review notes, a suggested excerpt beside an unsaved draft, and a moderator's pending comments in the conversation.
-
-The Go column names the task that brings each row to the Go edition. These places wait for more than one row:
-
-- **The staff's time zone** as a select that searches the zones (T70.41).
-- **The plugin's settings checked for every panel that adds it** (T70.41).
 
 ### Not placed
 

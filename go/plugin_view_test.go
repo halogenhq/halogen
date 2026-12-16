@@ -25,6 +25,8 @@ type library struct {
 	limit    int
 	installs *int
 	booted   *halogen.PanelInfo
+	// What each panel's value read of the deployment as it booted.
+	boots *[]string
 }
 
 type libraryConfig struct{ status int }
@@ -48,9 +50,12 @@ func (s *library) Install(app *laravel.Registrar) error {
 	app.Migrations(db.Migration{Name: "2026_12_13_000000_create_libraries_table", Run: func(context.Context) error { return nil }})
 	return nil
 }
-func (s *library) Boot(panel halogen.PanelInfo) error {
+func (s *library) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
 	if s.booted != nil {
 		*s.booted = panel
+	}
+	if s.boots != nil {
+		*s.boots = append(*s.boots, panel.ID+" "+app.Env().String("LIBRARY_STATUS", "301"))
 	}
 	return nil
 }
@@ -59,15 +64,20 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	installs := 0
 	var booted halogen.PanelInfo
+	var boots []string
 	options := laravel.Options{Packages: []laravel.Package{
 		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-			Plugins(&library{limit: 3, installs: &installs, booted: &booted}),
+			Plugins(&library{limit: 3, installs: &installs, booted: &booted, boots: &boots}),
 		halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-			Plugins(&library{limit: 5, installs: &installs}),
+			Plugins(&library{limit: 5, installs: &installs, boots: &boots}),
 	}}
 	client := laraveltest.New(t, options)
 	if installs != 1 {
 		t.Errorf("the plugin installed %d times in one application", installs)
+	}
+	// The value that didn't install boots with the deployment's settings too.
+	if !slices.Equal(boots, []string{"admin 301", "write 301"}) {
+		t.Errorf("the panels' values booted with %v", boots)
 	}
 	client.Get("/admin/library").AssertOK().AssertJSON([]int{3, 301})
 	client.Get("/write/library").AssertOK().AssertJSON([]int{5, 301})

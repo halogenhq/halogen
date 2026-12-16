@@ -37,6 +37,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -109,8 +110,6 @@ type Plugin[U User] struct {
 	cluster *halogen.Cluster
 	group   i18n.Label
 	panel   string
-	// What the plugin read as it installed, nil when another panel's value installed it.
-	config *Config
 }
 
 // New returns the plugin over posts, the application's resource of the
@@ -149,16 +148,11 @@ func (*Plugin[U]) Schema() int { return 1 }
 // and adds the redirects table and the listeners that keep a renamed post's
 // old link in the save's transaction, once for the application.
 func (p *Plugin[U]) Install(app *laravel.Registrar) error {
-	env := app.Env()
-	config := &Config{
-		PostPath:              env.String("REDIRECTS_POST_PATH", "/posts/"),
-		SearchConsoleProperty: env.String("REDIRECTS_SEARCH_CONSOLE_PROPERTY", "https://theforge.example/"),
-	}
-	if path := config.PostPath; !strings.HasPrefix(path, "/") || !strings.HasSuffix(path, "/") || strings.ContainsAny(path, "?#") {
+	settings := configFrom(app.Env())
+	if path := settings.PostPath; !strings.HasPrefix(path, "/") || !strings.HasSuffix(path, "/") || strings.ContainsAny(path, "?#") {
 		return fmt.Errorf("REDIRECTS_POST_PATH %q isn't a path that ends before a post's slug, such as /posts/", path)
 	}
-	p.config = config
-	app.Services(config)
+	app.Services(settings)
 	app.Migrations(migrations.All...)
 	posts := p.posts.Labels().Slug
 	app.Listeners(
@@ -224,19 +218,26 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			Schema(1))
 }
 
-// Boot refuses to start with a post path under the panel's own path on the
-// website's host, where the panel answers rather than the website, which
-// would keep every rename's old link as a redirect into the panel. Only the
-// value that installed holds the configuration.
-func (p *Plugin[U]) Boot(panel halogen.PanelInfo) error {
-	if p.config == nil || panel.Domain != "" {
+// Boot refuses to start with a post path under the path of a panel that
+// adds the plugin, on the website's host, where the panel answers rather
+// than the website, which would keep every rename's old link as a redirect
+// into the panel.
+func (p *Plugin[U]) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
+	if panel.Domain != "" {
 		return nil
 	}
-	if path := p.config.PostPath; strings.HasPrefix(path, strings.TrimSuffix(panel.Path, "/")+"/") {
+	if path := configFrom(app.Env()).PostPath; strings.HasPrefix(path, strings.TrimSuffix(panel.Path, "/")+"/") {
 		return fmt.Errorf("REDIRECTS_POST_PATH %q is under the panel's path %q, where the panel answers rather than the website: choose a path outside it, such as /posts/", path, panel.Path)
 	}
 
 	return nil
+}
+
+func configFrom(env *config.Env) *Config {
+	return &Config{
+		PostPath:              env.String("REDIRECTS_POST_PATH", "/posts/"),
+		SearchConsoleProperty: env.String("REDIRECTS_SEARCH_CONSOLE_PROPERTY", "https://theforge.example/"),
+	}
 }
 
 // NoticeProps is what RedirectsNotice, the banner under the heading of a
