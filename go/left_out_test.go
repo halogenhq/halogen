@@ -18,7 +18,7 @@ func TestANilFunctionLeavesItsSettingOut(t *testing.T) {
 	panel := NewPanel("admin", everyone).UserNameFunc(nil).NavigationFunc(nil).HomeURLFunc(nil).engine
 	page := NewPage[story]("Stories", everyone).
 		HeadingFunc(nil).SubheadingFunc(nil).SubmitLabelFunc(nil).MountFunc(nil).SubmitFunc(nil).RedirectFunc(nil).NavigationBadgeFunc(nil).engine
-	account := (&AccountPage[story]{engine: &accountPage{}}).AuthenticateFunc(nil).engine
+	account := accounts.NewLogin[story]().AuthenticateFunc(nil).BindPage()
 	custom := (&CustomPage[storyUser]{engine: &customPage{}}).NavigationBadgeFunc(nil).engine
 	item := navigation.NewItem("Docs").URLFunc[storyUser](nil).BadgeFunc[storyUser](nil).BindItem()
 	for setter, set := range map[string]bool{
@@ -32,7 +32,7 @@ func TestANilFunctionLeavesItsSettingOut(t *testing.T) {
 		"Page.SubmitFunc":                    page.submit != nil,
 		"Page.RedirectFunc":                  page.redirect != nil,
 		"Page.NavigationBadgeFunc":           page.badge != nil,
-		"AccountPage.AuthenticateFunc":       account.authenticate != nil,
+		"accounts.Page.AuthenticateFunc":     account.Authenticate != nil,
 		"CustomPage.NavigationBadgeFunc":     custom.badge != nil,
 		"Resource.NavigationBadgeFunc":       For[storyUser]().NewResource[story]().NavigationBadgeFunc(nil).engine.badge != nil,
 		"RenderHook.PropsFunc":               For[storyUser]().NewRenderHook(schema.RenderHookSidebarNavEnd, "Notice").PropsFunc(nil).engine.props != nil,

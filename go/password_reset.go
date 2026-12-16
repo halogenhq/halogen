@@ -15,7 +15,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
-	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/panelsession"
@@ -106,9 +105,10 @@ func (p *panel) resetLinkPath() string {
 }
 
 func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
-	email := p.emailInputSchema(r)
-	email.Autofocus = new(true)
-	form := accountForm(p.account.requestPasswordReset, authForm(email))
+	form, err := p.account.pages.requestPasswordReset.Form(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return pages.RenderInBrowser(r, pages.AuthRequestPasswordReset{
 		Form:      form,
@@ -138,15 +138,15 @@ func (p *panel) sendResetLink(r *web.Request) *web.Response {
 }
 
 func (p *panel) requestResetLink(r *web.Request) error {
-	email, err := p.validatedEmail(r)
+	input, authenticate, err := p.account.pages.requestPasswordReset.Read(r)
 	if err != nil {
 		return err
 	}
-	if err := checkAccount(r, p.account.requestPasswordReset); err != nil {
+	if err := authenticate(r); err != nil {
 		return err
 	}
-	dispatch(r, PasswordResetRequested{Panel: p.path, Email: email, IP: r.IP()})
-	err = p.users.SendResetLink(r, email, func(ctx context.Context, user auth.Authenticatable, link string) error {
+	dispatch(r, PasswordResetRequested{Panel: p.path, Email: input.Email, IP: r.IP()})
+	err = p.users.SendResetLink(r, input.Email, func(ctx context.Context, user auth.Authenticatable, link string) error {
 		allowed, err := p.access.Allows(p.users.With(ctx, user))
 		if err != nil {
 			return err
@@ -165,6 +165,7 @@ func (p *panel) requestResetLink(r *web.Request) error {
 	return nil
 }
 
+// The form's email address is read-only, so it submits none: the request's own is the link's.
 func (p *panel) validatedEmail(r *web.Request) (string, error) {
 	var input struct {
 		Email string `json:"email"`
@@ -189,12 +190,10 @@ func (p *panel) showResetPassword(r *web.Request) *web.Response {
 		}
 		valid = allowed
 	}
-	field := p.emailInputSchema(r)
-	field.Required = false
-	field.ReadOnly = new(true)
-	password := p.newPasswordSchema(r, "password", "auth.password_reset.reset.fields.password")
-	password.Autofocus = new(true)
-	form := accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation")))
+	form, err := p.account.pages.resetPassword.Form(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return pages.RenderInBrowser(r, pages.AuthResetPassword{
 		Form:                    form,
@@ -234,11 +233,15 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 	); err != nil {
 		return web.Fail(err)
 	}
+	_, authenticate, err := p.account.pages.resetPassword.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	email, err := p.validatedEmail(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := checkAccount(r, p.account.resetPassword); err != nil {
+	if err := authenticate(r); err != nil {
 		return web.Fail(err)
 	}
 	invalid := web.Invalid("email", p.trans(r, "auth.password_reset.reset.invalid", nil))
@@ -259,41 +262,4 @@ func (p *panel) resetPassword(r *web.Request) *web.Response {
 	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Redirect(p.loginURL(r))
-}
-
-// A password manager fills the address as the login in a panel whose users log in with it.
-func (p *panel) emailInputSchema(ctx context.Context) *schema.TextInput {
-	email := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: "email", Label: p.trans(ctx, "auth.login.fields.email", nil), Required: true},
-		Autocomplete: schema.AutocompleteEmail,
-		Type:         schema.TextInputTypeEmail,
-	}
-	if p.loginField == "email" {
-		email.Autocomplete = schema.AutocompleteUsername
-	}
-
-	return email
-}
-
-func (p *panel) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
-	return &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: name, Label: p.trans(ctx, key, nil), Required: true},
-		Autocomplete: schema.AutocompleteNewPassword,
-		Revealable:   p.revealable(),
-		Type:         schema.TextInputTypePassword,
-	}
-}
-
-func authForm(inputs ...*schema.TextInput) schema.Form {
-	components := make([]schema.Component, len(inputs))
-	for i, input := range inputs {
-		component, err := schema.ComponentOf(schema.BuiltinComponent{TextInput: input})
-		if err != nil {
-			// A built-in's typed props always write.
-			panic(err)
-		}
-		components[i] = component
-	}
-
-	return schema.Form{Columns: grid.Columns(1), Components: components}
 }

@@ -149,7 +149,7 @@ func (c *Catalog[K]) Label(key K) Label {
 // locale, which a Catalog's Label gives.
 type Label struct {
 	key string
-	// The label's *Catalog[K], or nil for words.
+	// The label's *Catalog[K] or *Translator, or nil for words.
 	catalog any
 	message func(ctx context.Context) string
 }

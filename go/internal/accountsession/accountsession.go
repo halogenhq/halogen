@@ -7,6 +7,7 @@ package accountsession
 
 import (
 	"context"
+	"reflect"
 	"time"
 
 	"go.laravel.com/auth"
@@ -141,6 +142,18 @@ type Registration struct {
 	Form     bind.Form
 	Err      error
 	Register func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error)
+}
+
+// Page is a login or a password reset page as its builder sets it, over the
+// panel's fields F.
+type Page[F any] struct {
+	// Data is the type of what the form collects besides the panel's fields.
+	Data reflect.Type
+	// Form lays out the form over data, a pointer to a Data, and the panel's
+	// fields, or is nil for the panel's own.
+	Form func(probe *bind.Probe, data any, fields F) (bind.Form, error)
+	// Authenticate checks the request with data, or is nil for no check.
+	Authenticate func(ctx context.Context, data any) error
 }
 
 // SocialProvider is a social login's button and the scopes it asks for.

@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"reflect"
-	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -14,14 +12,11 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
-	"go.laravel.com/str"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
-	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -57,8 +52,12 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 }
 
 func (p *panel) showLogin(r *web.Request) *web.Response {
+	form, err := p.account.pages.login.Form(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	page := pages.AuthLogin{
-		Form:                    accountForm(p.account.login, p.loginForm(r)),
+		Form:                    form,
 		URL:                     p.loginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.accounts.RegistrationURL(r),
@@ -77,69 +76,10 @@ func (p *panel) requestPasswordResetURL(ctx context.Context) schema.Nullable[str
 	return schema.NewNullable(urls.To(ctx, p.path+"/"+p.requestPasswordResetSlug()))
 }
 
-func (p *panel) loginForm(ctx context.Context) schema.Form {
-	login := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
-		Autocomplete: schema.AutocompleteUsername,
-	}
-	if p.loginField == "email" {
-		login.Type = schema.TextInputTypeEmail
-	}
-	password := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
-		Autocomplete: schema.AutocompleteCurrentPassword,
-		Revealable:   p.revealable(),
-		Type:         schema.TextInputTypePassword,
-	}
-	remember := &schema.Checkbox{FieldBase: schema.FieldBase{Name: "remember", Label: p.trans(ctx, "auth.login.fields.remember", nil)}}
-	var components []schema.Component
-	for _, builtin := range []schema.BuiltinComponent{{TextInput: login}, {TextInput: password}, {Checkbox: remember}} {
-		component, err := schema.ComponentOf(builtin)
-		if err != nil {
-			// A built-in's typed props always write.
-			panic(err)
-		}
-		components = append(components, component)
-	}
-
-	return schema.Form{Columns: grid.Columns(1), Components: components}
-}
-
-func (p *panel) loginLabel(ctx context.Context) string {
-	if p.loginField == "email" {
-		return p.trans(ctx, "auth.login.fields.email", nil)
-	}
-
-	return str.UpperFirst(strings.ReplaceAll(p.loginField, "_", " "))
-}
-
-func (p *panel) loginInput() (input any, login, password *string, remember *bool) {
-	t := reflect.StructOf([]reflect.StructField{
-		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + p.loginField + `"`)},
-		{Name: "Password", Type: reflect.TypeFor[string](), Tag: `json:"password"`},
-		{Name: "Remember", Type: reflect.TypeFor[bool](), Tag: `json:"remember"`},
-	})
-	value := reflect.New(t)
-	fields := value.Elem()
-
-	return value.Interface(), fields.Field(0).Addr().Interface().(*string), fields.Field(1).Addr().Interface().(*string), fields.Field(2).Addr().Interface().(*bool)
-}
-
 // An attempt answers once the timebox has passed, whether or not the account exists, so that its time tells nothing.
 func (p *panel) login(r *web.Request) *web.Response {
 	started := time.Now()
-	input, login, password, remember := p.loginInput()
-	loginRules := []validation.Rule{rule.Required}
-	if p.loginField == "email" {
-		loginRules = append(loginRules, rule.Email)
-	}
-	if err := r.ValidateInto(input,
-		rule.Field(login, loginRules...).Label(strings.ToLower(p.loginLabel(r))),
-		rule.Field(password, rule.Required).Label(strings.ToLower(p.trans(r, "auth.login.fields.password", nil))),
-	); err != nil {
-		return web.Fail(err)
-	}
-	authenticate, err := accountCheck(r, p.account.login)
+	input, authenticate, err := p.account.pages.login.Read(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -153,7 +93,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 		key   string
 		limit rate.Limit
 	}{
-		{"halogen.login:" + accountflows.LoginKey(*login) + "|" + r.IP(), loginLimit},
+		{"halogen.login:" + accountflows.LoginKey(input.Login) + "|" + r.IP(), loginLimit},
 		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
 	var user auth.Authenticatable
@@ -162,14 +102,14 @@ func (p *panel) login(r *web.Request) *web.Response {
 		for _, bucket := range buckets {
 			if _, err := rate.Check(r, bucket.key, bucket.limit); err != nil {
 				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-					p.lockedOut(r, *login, tooMany.RetryAfter)
+					p.lockedOut(r, input.Login, tooMany.RetryAfter)
 					lockedOut = web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
 					return nil
 				}
 				return err
 			}
 		}
-		dispatch(r, auth.AttemptingLogin{Login: *login, Remember: *remember})
+		dispatch(r, auth.AttemptingLogin{Login: input.Login, Remember: input.Remember})
 		// The page's own check runs before the password, and its refusal
 		// counts as a failed attempt.
 		if err := authenticate(r); err != nil {
@@ -178,11 +118,11 @@ func (p *panel) login(r *web.Request) *web.Response {
 					return err
 				}
 			}
-			p.loginFailed(r, *login, nil)
+			p.loginFailed(r, input.Login, nil)
 			refused = web.Fail(err)
 			return nil
 		}
-		found, err := p.users.Validate(r, *login, *password)
+		found, err := p.users.Validate(r, input.Login, input.Password)
 		if err != nil {
 			return err
 		}
@@ -200,7 +140,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		p.loginFailed(r, *login, found)
+		p.loginFailed(r, input.Login, found)
 		refused = web.Invalid(p.loginField, p.trans(r, "auth.login.failed", nil))
 
 		return nil
@@ -218,7 +158,7 @@ func (p *panel) login(r *web.Request) *web.Response {
 	if err := rate.Clear(r, buckets[0].key); err != nil {
 		return web.Fail(err)
 	}
-	return p.afterPassword(r, user, *remember)
+	return p.afterPassword(r, user, input.Remember)
 }
 
 // Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.

@@ -59,6 +59,7 @@ func (p *Panel[U]) Check() error {
 }
 
 func (p *panel) check() error {
+	languages := p.languages.boot()
 	problems := append(p.problems(), p.notifications.problems(p.id)...)
 	problems = append(problems, p.pageProblems()...)
 	problems = append(problems, p.accountProblems()...)
@@ -66,7 +67,7 @@ func (p *panel) check() error {
 	problems = append(problems, p.accounts.Problems(p.tenancy != nil, p.loginField)...)
 	problems = append(problems, p.extensionProblems()...)
 	problems = append(problems, p.globalSearchProblems()...)
-	for _, problem := range p.languages.boot() {
+	for _, problem := range languages {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
 	if p.renderer != nil {
