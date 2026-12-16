@@ -14,6 +14,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
@@ -66,7 +67,7 @@ type panelBroadcasting struct {
 // the pages poll as their tables, widgets and bell set, and their queued
 // runs while one goes on.
 func (p *Panel[U]) Broadcasting() *Panel[U] {
-	p.broadcasting.enabled = true
+	p.engine.broadcasting.enabled = true
 
 	return p
 }
@@ -238,7 +239,7 @@ func wireKey(key any) schema.RecordKey {
 }
 
 // The listeners take the panel from the context of the request or the job, so another panel's writes aren't announced.
-func (p *Panel[U]) recordListeners() []laravel.Listener {
+func (p *panel) recordListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e RecordCreated) error {
 			return p.announce(ctx, e.Resource, e.Key, e.Actor, false)
@@ -258,8 +259,8 @@ func (p *Panel[U]) recordListeners() []laravel.Listener {
 	}
 }
 
-func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor string, deleted bool) error {
-	if ctx.Value(panelKey{}) != any(p) {
+func (p *panel) announce(ctx context.Context, resource string, key any, actor string, deleted bool) error {
+	if ctx.Value(panelKey{}) != p {
 		return nil
 	}
 	changed := RecordsChanged{Panel: p.channelPath(), Resource: resource, Keys: []schema.RecordKey{wireKey(key)}, Actor: wireKey(actor), Deleted: deleted}
@@ -381,11 +382,11 @@ func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
 	return r.list.LiveEvents
 }
 
-func (p *Panel[U]) resourceListeners(ctx context.Context, resource anyResource) []liveListener {
+func (p *panel) resourceListeners(ctx context.Context, resource anyResource) []liveListener {
 	return p.listenersAt(ctx, resource, resource.Labels().Slug)
 }
 
-func (p *Panel[U]) listenersAt(ctx context.Context, resource anyResource, slug string) []liveListener {
+func (p *panel) listenersAt(ctx context.Context, resource anyResource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
 	}
@@ -399,7 +400,7 @@ func (p *Panel[U]) listenersAt(ctx context.Context, resource anyResource, slug s
 	return listeners
 }
 
-func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pages.ResourcesIndex, infinite bool) {
+func (p *panel) liveList(ctx context.Context, resource anyResource, page *pages.ResourcesIndex, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
@@ -417,7 +418,7 @@ func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pag
 }
 
 // The channel is named by the primary key, as the write events are, since a save may change the route key.
-func (p *Panel[U]) liveRecord(ctx context.Context, resource anyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
+func (p *panel) liveRecord(ctx context.Context, resource anyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, "", nil
 	}
@@ -435,7 +436,7 @@ func (p *Panel[U]) liveRecord(ctx context.Context, resource anyResource, record 
 	return prop.LiveOn(broadcast.Private(channel), RecordsChanged{}), channel, nil
 }
 
-func (p *Panel[U]) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia.Prop, error) {
+func (p *panel) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia.Prop, error) {
 	if !p.broadcasting.isConnected() {
 		return prop, nil
 	}
@@ -459,7 +460,7 @@ func (p *Panel[U]) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia
 	return live(prop, listeners), nil
 }
 
-func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]liveListener, error) {
+func (p *panel) widgetListeners(ctx context.Context, widget bind.Widget) ([]liveListener, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, nil
 	}
@@ -481,7 +482,7 @@ func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]l
 	return listeners, nil
 }
 
-func (p *Panel[U]) liveChannelProblems(resource anyResource, owner string) []error {
+func (p *panel) liveChannelProblems(resource anyResource, owner string) []error {
 	var problems []error
 	for _, followed := range resource.liveEvents() {
 		if problem := liveChannelProblem(followed.Channel, p.tenancy != nil); problem != "" {
@@ -521,21 +522,21 @@ func liveChannelProblem(channel string, hasTenants bool) string {
 	return ""
 }
 
-func (p *Panel[U]) broadcastingRoutes(route *routing.Router) {
+func (p *panel) broadcastingRoutes(route *routing.Router) {
 	if p.broadcasting.enabled {
 		reading(route).Post("/broadcasting/auth", p.channels().Authorize)
 	}
 }
 
 // With tenants, the endpoint under the tenant authorizes every channel but the user's, which holds no tenant.
-func (p *Panel[U]) channels() *routing.Channels {
+func (p *panel) channels() *routing.Channels {
 	channels := &routing.Channels{}
 	tenant := ""
 	if p.tenancy != nil {
 		tenant = channelTenant
 	}
 	prefix := "halogen." + panelSegment(p.channelPath(), tenant)
-	channels.Private[U](prefix+".{resource}", func(r *web.Request, _ *U) (bool, error) {
+	p.users.Private(channels, prefix+".{resource}", func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 		if !isCurrentTenant(r) {
 			return false, nil
 		}
@@ -548,10 +549,10 @@ func (p *Panel[U]) channels() *routing.Channels {
 		}
 		return isAllowed(resource.authorizeViewAny(r))
 	})
-	channels.Private[U](prefix+".{resource}.{key}", func(r *web.Request, _ *U) (bool, error) {
+	p.users.Private(channels, prefix+".{resource}.{key}", func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 		return p.mayOpen(r)
 	})
-	channels.Presence[U](prefix+".{resource}.{key}", func(r *web.Request, user *U) (*broadcast.Member, error) {
+	p.users.Presence(channels, prefix+".{resource}.{key}", func(r *web.Request, user auth.Authenticatable) (*broadcast.Member, error) {
 		if allowed, err := p.mayOpen(r); !allowed || err != nil {
 			return nil, err
 		}
@@ -560,16 +561,16 @@ func (p *Panel[U]) channels() *routing.Channels {
 			return nil, err
 		}
 		member := schema.PresenceMember{ID: shown.ID, Name: shown.Name, AvatarURL: shown.AvatarURL}
-		return &broadcast.Member{ID: (*user).AuthIdentifier(), Info: member}, nil
+		return &broadcast.Member{ID: user.AuthIdentifier(), Info: member}, nil
 	})
-	channels.Private[U]("halogen-user.{user}", func(r *web.Request, user *U) (bool, error) {
-		return (*user).AuthIdentifier() == r.PathValue("user"), nil
+	p.users.Private(channels, "halogen-user.{user}", func(r *web.Request, user auth.Authenticatable) (bool, error) {
+		return user.AuthIdentifier() == r.PathValue("user"), nil
 	})
-	channels.Private[U](collaborationChannel(p.channelPath(), tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ *U) (bool, error) {
+	p.users.Private(channels, collaborationChannel(p.channelPath(), tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 		return p.mayJoinChannel(r)
 	})
 	for _, channel := range p.followedChannels() {
-		channels.Private[U](channel, func(r *web.Request, _ *U) (bool, error) {
+		p.users.Private(channels, channel, func(r *web.Request, _ auth.Authenticatable) (bool, error) {
 			return p.mayFollow(r, channel)
 		})
 	}
@@ -585,7 +586,7 @@ func isCurrentTenant(r *web.Request) bool {
 }
 
 // Binding a nested resource's segment, as meetups;6;agenda-items, is a 404 when the user can't view the parent record.
-func (p *Panel[U]) channelResource(r *web.Request, segment string) (resourceFor[U], error) {
+func (p *panel) channelResource(r *web.Request, segment string) (anyResource, error) {
 	for _, resource := range p.resources {
 		if resource.isNested() {
 			continue
@@ -607,7 +608,7 @@ func (p *Panel[U]) channelResource(r *web.Request, segment string) (resourceFor[
 	return nil, nil
 }
 
-func (p *Panel[U]) mayOpen(r *web.Request) (bool, error) {
+func (p *panel) mayOpen(r *web.Request) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil
 	}
@@ -638,7 +639,7 @@ func (r *Resource[M, U]) findByKey(ctx context.Context, key string) (any, error)
 	return &record, nil
 }
 
-func (p *Panel[U]) followedChannels() []string {
+func (p *panel) followedChannels() []string {
 	var channels []string
 	for _, resource := range p.resources {
 		for _, followed := range resource.liveEvents() {
@@ -651,7 +652,7 @@ func (p *Panel[U]) followedChannels() []string {
 	return channels
 }
 
-func (p *Panel[U]) mayFollow(r *web.Request, channel string) (bool, error) {
+func (p *panel) mayFollow(r *web.Request, channel string) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil
 	}

@@ -17,10 +17,10 @@ import (
 //
 // A later call adds to the earlier ones, and replaces an alias that they set.
 func (p *Panel[U]) Icons(icons map[schema.IconAlias]schema.Icon) *Panel[U] {
-	if p.shell.brand.Icons == nil {
-		p.shell.brand.Icons = map[schema.IconAlias]schema.Icon{}
+	if p.engine.shell.brand.Icons == nil {
+		p.engine.shell.brand.Icons = map[schema.IconAlias]schema.Icon{}
 	}
-	maps.Copy(p.shell.brand.Icons, icons)
+	maps.Copy(p.engine.shell.brand.Icons, icons)
 
 	return p
 }

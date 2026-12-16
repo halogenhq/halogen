@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/log"
-	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -159,7 +159,7 @@ func importOfWorkFile(file string) (string, bool) {
 }
 
 // A run that failed keeps its rows' record for workflow:retry until the panel's ExportsRetention passes.
-func (p *Panel[U]) pruneImportedRows(ctx context.Context, imports []string) error {
+func (p *panel) pruneImportedRows(ctx context.Context, imports []string) error {
 	cutoff := date.Now(ctx).Add(-p.retention())
 	var stale []any
 	for _, id := range imports {
@@ -179,7 +179,7 @@ func (p *Panel[U]) pruneImportedRows(ctx context.Context, imports []string) erro
 	return err
 }
 
-func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queuedImport, label string) error {
+func startImport(req *web.Request, p *panel, run queuedImport, label string) error {
 	// A retry reads the list of a run that no worker has taken yet.
 	start := workflow.Attribute("resource", run.Origin.Resource).Attribute(importListAttribute, run.uniqueKey())
 	if run.Origin.Relation != "" {
@@ -192,7 +192,7 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 	started := workflow.Started{Outcome: workflow.StartedExisting}
 	err := run.inTurn(marked, func(ctx context.Context, going workflow.RunID) (err error) {
 		if going == "" {
-			started, err = start.StartOnce(ctx, run.uniqueKey(), importWorkflow[U]{Import: run})
+			started, err = start.StartOnce(ctx, run.uniqueKey(), p.jobs.importWorkflow(run))
 		}
 		return err
 	})
@@ -220,29 +220,16 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 	})
 }
 
-func (p *Panel[U]) importRetryURL(ctx context.Context, at origin, id string) (string, error) {
+func (p *panel) importRetryURL(ctx context.Context, at origin, id string) (string, error) {
 	return urls.Route(ctx, p.transferRoute(at, importsRoute+".retry"), at.routeParams("import", id)...)
 }
 
-// Each step is recorded, so the run resumes at the batch it waited for, and the files go last, once the user is told.
-type importWorkflow[U auth.Authenticatable] struct {
-	Import queuedImport `json:"import"`
+// The workflow's name is on the runs that wait, so it stays as it is.
+func importWorkflowName(user reflect.Type) string {
+	return "halogen.import:" + user.String()
 }
 
-// WorkflowName names the workflow for the panel's user type. The run's
-// resource and relation are its attributes.
-func (importWorkflow[U]) WorkflowName() string { return "halogen.import:" + userTypeName[U]() }
-
-// Resource returns the slug of the resource that the run imports into.
-func (w importWorkflow[U]) Resource() string { return w.Import.Origin.Resource }
-
-// Tokens returns the tokens of the run's batches, which it claims at its
-// start.
-func (w importWorkflow[U]) Tokens() []string { return w.Import.tokens() }
-
-// Handle runs the import's steps.
-func (w importWorkflow[U]) Handle(run *workflow.Run) error {
-	im := &w.Import
+func (im *queuedImport) run(run *workflow.Run, jobs panelJobs) error {
 	run.SetAttribute(importAttribute, im.ID)
 	run.SetAttribute(importRowsAttribute, strconv.Itoa(im.Rows))
 	run.SetAttribute(importFilesAttribute, im.work())
@@ -253,7 +240,7 @@ func (w importWorkflow[U]) Handle(run *workflow.Run) error {
 	}
 	for n, chunks := range batches {
 		batch, err := run.Step(fmt.Sprintf("dispatch batch %d", n), func(ctx context.Context) (queue.BatchID, error) {
-			batch, err := dispatchImportBatch[U](ctx, run.ID(), im, n, chunks)
+			batch, err := im.dispatchBatch(ctx, jobs, run.ID(), n, chunks)
 			return batch, stepError(err)
 		})
 		if err != nil {
@@ -263,26 +250,21 @@ func (w importWorkflow[U]) Handle(run *workflow.Run) error {
 			return err
 		}
 		err = run.Do(fmt.Sprintf("complete batch %d", n), func(ctx context.Context) error {
-			return stepError(completeImportBatch[U](ctx, run.ID(), im, chunks))
+			return stepError(im.completeBatch(ctx, jobs, run.ID(), chunks))
 		})
 		if err != nil {
 			return err
 		}
 	}
-	if err := run.Do("finish", func(ctx context.Context) error { return stepError(finishQueuedImport[U](ctx, im)) }); err != nil {
+	if err := run.Do("finish", func(ctx context.Context) error { return stepError(im.finish(ctx, jobs)) }); err != nil {
 		return err
 	}
 
 	return run.Do("forget", im.forget)
 }
 
-// Failed tells the user who started the import that it stopped. The rows
-// written before it stopped stay written, and the import's files and the
-// record of its rows stay until the panel's prune deletes them past its
-// ExportsRetention, so that "Try again" resumes it while they are kept.
-func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
-	im := &w.Import
-	user, err := importUser[U](ctx, im)
+func (im *queuedImport) fail(ctx context.Context, jobs panelJobs) error {
+	user, err := jobs.user(ctx, im.Origin.Owner)
 	if err != nil {
 		return err
 	}
@@ -309,7 +291,7 @@ func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
 }
 
 // The last chunk's progress comes before the run finishes, so its end is told too.
-func (p *Panel[U]) importListeners() []laravel.Listener {
+func (p *panel) importListeners() []laravel.Listener {
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e workflow.RunCompleted) error {
 			p.importEnded(ctx, e.Workflow)
@@ -322,34 +304,25 @@ func (p *Panel[U]) importListeners() []laravel.Listener {
 	}
 }
 
-func (p *Panel[U]) importEnded(ctx context.Context, name string) {
+func (p *panel) importEnded(ctx context.Context, name string) {
 	started, ok := log.Hidden[importStart](ctx, importMarker)
-	if !ok || started.Panel != p.id || name != (importWorkflow[U]{}).WorkflowName() {
+	if !ok || started.Panel != p.id || name != importWorkflowName(p.users.Type()) {
 		return
 	}
 	p.announceRun(ctx, started.Owner, started.Import)
 }
 
-func importUser[U auth.Authenticatable](ctx context.Context, im *queuedImport) (*U, error) {
-	user, err := model.Find[U](ctx, im.Origin.Owner)
-	if err != nil {
-		return nil, err
-	}
-
-	return &user, nil
-}
-
-func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, n int, chunks [2]int) (queue.BatchID, error) {
-	user, err := importUser[U](ctx, im)
+func (im *queuedImport) dispatchBatch(ctx context.Context, jobs panelJobs, id workflow.RunID, n int, chunks [2]int) (queue.BatchID, error) {
+	user, err := jobs.user(ctx, im.Origin.Owner)
 	if err != nil {
 		return "", err
 	}
-	jobs := make([]any, 0, chunks[1]-chunks[0])
+	parts := make([]any, 0, chunks[1]-chunks[0])
 	for chunk := chunks[0]; chunk < chunks[1]; chunk++ {
-		jobs = append(jobs, importChunk[U]{Import: *im, Chunk: chunk, Run: id, User: user})
+		parts = append(parts, jobs.importChunk(*im, chunk, id, user))
 	}
 
-	return queue.NewBatch(jobs...).
+	return queue.NewBatch(parts...).
 		Name(im.batchName()).
 		AllowFailures().
 		Finally(importBatchFinished{Import: *im, Run: id, Batch: n}).
@@ -375,9 +348,9 @@ func awaitImportBatch(run *workflow.Run, im *queuedImport, n int, batch queue.Ba
 }
 
 // A worker that stopped leaves a chunk unfinished, and the chunk skips the rows that it wrote.
-func completeImportBatch[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, chunks [2]int) error {
+func (im *queuedImport) completeBatch(ctx context.Context, jobs panelJobs, id workflow.RunID, chunks [2]int) error {
 	disk := im.storage().Use(ctx)
-	var user *U
+	var user auth.Authenticatable
 	for chunk := chunks[0]; chunk < chunks[1]; chunk++ {
 		done, err := disk.Exists(ctx, im.resultFile(chunk))
 		switch {
@@ -386,11 +359,11 @@ func completeImportBatch[U auth.Authenticatable](ctx context.Context, id workflo
 		case done:
 			continue
 		case user == nil:
-			if user, err = importUser[U](ctx, im); err != nil {
+			if user, err = jobs.user(ctx, im.Origin.Owner); err != nil {
 				return err
 			}
 		}
-		if err := runImportChunk(ctx, id, im, chunk, user); err != nil {
+		if err := im.runChunk(ctx, id, chunk, user); err != nil {
 			return err
 		}
 	}
@@ -398,7 +371,7 @@ func completeImportBatch[U auth.Authenticatable](ctx context.Context, id workflo
 	return nil
 }
 
-func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.RunID, im *queuedImport, chunk int, user *U) error {
+func (im *queuedImport) runChunk(ctx context.Context, id workflow.RunID, chunk int, user auth.Authenticatable) error {
 	info, found, err := workflow.Find(ctx, id)
 	if err != nil {
 		return err
@@ -425,8 +398,8 @@ func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.Run
 	return nil
 }
 
-func finishQueuedImport[U auth.Authenticatable](ctx context.Context, im *queuedImport) error {
-	user, err := importUser[U](ctx, im)
+func (im *queuedImport) finish(ctx context.Context, jobs panelJobs) error {
+	user, err := jobs.user(ctx, im.Origin.Owner)
 	if err != nil {
 		return err
 	}
@@ -436,31 +409,6 @@ func finishQueuedImport[U auth.Authenticatable](ctx context.Context, im *queuedI
 	}
 
 	return resource.finishImport(ctx, p, im)
-}
-
-type importChunk[U auth.Authenticatable] struct {
-	Import queuedImport   `json:"import"`
-	Chunk  int            `json:"chunk"`
-	Run    workflow.RunID `json:"run"`
-	User   *U             `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the job imports into.
-func (j importChunk[U]) Resource() string { return j.Import.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (importChunk[U]) JobName() string { return "halogen.imports.chunk:" + userTypeName[U]() }
-
-// JobOptions runs the job once at most: a job reclaimed from a stopped
-// worker fails rather than running again, and the run's complete batch step
-// writes what it left, skipping the rows that it wrote.
-func (importChunk[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: 1}
-}
-
-// Handle writes the chunk's rows.
-func (j importChunk[U]) Handle(ctx context.Context) error {
-	return jobError(runImportChunk(ctx, j.Run, &j.Import, j.Chunk, j.User))
 }
 
 type importBatchFinished struct {

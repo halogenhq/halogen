@@ -44,16 +44,16 @@ const linkedField = "records"
 
 const managerPrefix = "relationManager:"
 
-type managed[U auth.Authenticatable] struct {
-	*resourcePages[U]
+type managed struct {
+	*resourcePages
 	owner any
 }
 
-func (pg *resourcePages[U]) registeredManagers() []registeredManager {
+func (pg *resourcePages) registeredManagers() []registeredManager {
 	return pg.resource.relationManagers()
 }
 
-func (pg *resourcePages[U]) owner(r *web.Request, key string, page recordPage) (any, error) {
+func (pg *resourcePages) owner(r *web.Request, key string, page recordPage) (any, error) {
 	record, err := pg.resource.find(r, key)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (pg *resourcePages[U]) owner(r *web.Request, key string, page recordPage) (
 	return record, pg.authorize(r, ability, record)
 }
 
-func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) (anyResource, error) {
+func (pg *resourcePages) relatedOf(r *web.Request, manager relationManaging) (anyResource, error) {
 	related, ok := pg.panel.resourceOf(manager.relatedModel())
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -82,11 +82,11 @@ func (pg *resourcePages[U]) relatedOf(r *web.Request, manager relationManaging) 
 	return related, nil
 }
 
-func (pg *resourcePages[U]) bindManager(r *web.Request, page recordPage) (*managed[U], error) {
+func (pg *resourcePages) bindManager(r *web.Request, page recordPage) (*managed, error) {
 	return pg.bindManagerNamed(r, r.PathValue("relation"), page)
 }
 
-func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page recordPage) (*managed[U], error) {
+func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page recordPage) (*managed, error) {
 	at := slices.IndexFunc(pg.registeredManagers(), func(entry registeredManager) bool { return entry.manager.name() == name })
 	if at < 0 {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -107,7 +107,7 @@ func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page r
 	return pg.boundTo(manager, related, owner)
 }
 
-func (pg *resourcePages[U]) boundTo(manager relationManaging, related anyResource, owner any) (*managed[U], error) {
+func (pg *resourcePages) boundTo(manager relationManaging, related anyResource, owner any) (*managed, error) {
 	if !manager.isVisibleFor(owner) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -117,11 +117,11 @@ func (pg *resourcePages[U]) boundTo(manager relationManaging, related anyResourc
 	}
 
 	// The manager binds a copy of the panel's resource of R, of its users.
-	return &managed[U]{resourcePages: &resourcePages[U]{panel: pg.panel, resource: bound.(resourceFor[U]), manager: manager}, owner: owner}, nil
+	return &managed{resourcePages: &resourcePages{panel: pg.panel, resource: bound, manager: manager}, owner: owner}, nil
 }
 
 // A manager's table is an optional prop, unless it is eager or the URL opens its tab.
-func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
+func (pg *resourcePages) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
 	var badged []relationManaging
@@ -179,7 +179,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 	return tabs, props, prop, nil
 }
 
-func (pg *resourcePages[U]) isCombined() *bool {
+func (pg *resourcePages) isCombined() *bool {
 	if pg.resource.isCombinedWithFormTabs() {
 		return new(true)
 	}
@@ -237,7 +237,7 @@ func namespacedQuery(query, namespace string) string {
 }
 
 // On the View page a manager only reads, so its rows offer the built-in View alone.
-func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationManagerTable, error) {
+func (mp *managed) table(r *web.Request, page recordPage) (schema.RelationManagerTable, error) {
 	resource := mp.resource
 	declared, err := resource.declaredFor(r)
 	if err != nil {
@@ -346,7 +346,7 @@ func viewOnly(items []schema.ActionItem) []schema.ActionItem {
 	return kept
 }
 
-func (mp *managed[U]) header(r *web.Request) ([]bind.ActionItem, error) {
+func (mp *managed) header(r *web.Request) ([]bind.ActionItem, error) {
 	var offered []bind.ActionItem
 	for _, item := range mp.manager.headerActions() {
 		switch item.Action.Builtin {
@@ -373,7 +373,7 @@ func (mp *managed[U]) header(r *web.Request) ([]bind.ActionItem, error) {
 	return offered, nil
 }
 
-func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) {
+func (mp *managed) headerSchema(r *web.Request) ([]schema.ActionItem, error) {
 	offered, err := mp.header(r)
 	if err != nil {
 		return nil, err
@@ -407,7 +407,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 	return shown, nil
 }
 
-func (mp *managed[U]) offersHeader(r *web.Request, name string) (*bind.Action, error) {
+func (mp *managed) offersHeader(r *web.Request, name string) (*bind.Action, error) {
 	offered, err := mp.header(r)
 	if err != nil {
 		return nil, err
@@ -420,7 +420,7 @@ func (mp *managed[U]) offersHeader(r *web.Request, name string) (*bind.Action, e
 	return action, nil
 }
 
-func (mp *managed[U]) offersRow(name string) error {
+func (mp *managed) offersRow(name string) error {
 	if _, ok := findAction(mp.placed(placeRecord), name); !ok {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
@@ -428,7 +428,7 @@ func (mp *managed[U]) offersRow(name string) error {
 	return nil
 }
 
-func (pg *resourcePages[U]) relationStore(r *web.Request) *web.Response {
+func (pg *resourcePages) relationStore(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
@@ -460,7 +460,7 @@ func (pg *resourcePages[U]) relationStore(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) relationEdit(r *web.Request) *web.Response {
+func (pg *resourcePages) relationEdit(r *web.Request) *web.Response {
 	viewing := r.URL.Query().Get("operation") == string(schema.OperationView)
 	page, name, ability := recordEdit, bind.BuiltinEdit, schema.RecordAbilityUpdate
 	if viewing {
@@ -502,7 +502,7 @@ func (pg *resourcePages[U]) relationEdit(r *web.Request) *web.Response {
 	return web.JSON(modal)
 }
 
-func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
+func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
@@ -536,7 +536,7 @@ func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error {
+func (mp *managed) modalToast(r *web.Request, record any, created bool) error {
 	if hooks, ok := mp.resource.(savingHooks); ok {
 		toast, ok, err := hooks.savedToast(r, record, created)
 		if ok || err != nil {
@@ -556,7 +556,7 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 }
 
 // Edit and View open the manager's modals, so a run of them is a 404.
-func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
+func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
@@ -630,7 +630,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string, record any) error {
+func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, record any) error {
 	if action.Builtin == bind.BuiltinRestore || action.Builtin == bind.BuiltinForceDelete {
 		return mp.runRecovery(r, action, record, "")
 	}
@@ -644,7 +644,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 	return dispatchWrite(r, ActionRan{Panel: panelOf(r), Resource: mp.resource.Labels().Slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 }
 
-func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
+func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
 	input, err := mp.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
 		return prepared(r, err)
@@ -680,7 +680,7 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 	return mp.respondWithUndo(r, action, result, key)
 }
 
-func (pg *resourcePages[U]) relationBulkAction(r *web.Request) *web.Response {
+func (pg *resourcePages) relationBulkAction(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
@@ -690,7 +690,7 @@ func (pg *resourcePages[U]) relationBulkAction(r *web.Request) *web.Response {
 	return mp.bulkAction(r)
 }
 
-func (pg *resourcePages[U]) relationLinkOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) relationLinkOptions(r *web.Request) *web.Response {
 	if r.PathValue("field") != linkedField {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -710,7 +710,7 @@ func (pg *resourcePages[U]) relationLinkOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
-func (pg *resourcePages[U]) relationLink(r *web.Request) *web.Response {
+func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
@@ -741,7 +741,7 @@ func (pg *resourcePages[U]) relationLink(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (mp *managed[U]) linking(r *web.Request) (*bind.Action, error) {
+func (mp *managed) linking(r *web.Request) (*bind.Action, error) {
 	action, ok := findAction(mp.manager.headerActions(), r.PathValue("action"))
 	if !ok || action.Picker == nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -779,7 +779,7 @@ func linkedKeys(r *web.Request) ([]string, error) {
 	return keys, nil
 }
 
-func (mp *managed[U]) linkable(r *web.Request, action *bind.Action, search string) ([]schema.SelectOption, error) {
+func (mp *managed) linkable(r *web.Request, action *bind.Action, search string) ([]schema.SelectOption, error) {
 	links, ok := mp.resource.(linksRecords)
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -788,7 +788,7 @@ func (mp *managed[U]) linkable(r *web.Request, action *bind.Action, search strin
 	return links.linkable(r, action, search)
 }
 
-func (mp *managed[U]) link(r *web.Request, action *bind.Action, key string) error {
+func (mp *managed) link(r *web.Request, action *bind.Action, key string) error {
 	links, ok := mp.resource.(linksRecords)
 	if !ok {
 		return web.Errorf(http.StatusNotFound, "Not Found")
@@ -831,7 +831,7 @@ func invalidRecord() error {
 	return &web.InputError{Fields: invalid}
 }
 
-func (pg *resourcePages[U]) relationFieldOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) relationFieldOptions(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)

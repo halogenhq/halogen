@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"time"
 
@@ -82,8 +83,10 @@ const (
 	DiscussionReasonReply DiscussionReason = "reply"
 )
 
-type panelDiscussions[U auth.Authenticatable] struct {
-	store       DiscussionStore[U]
+type panelDiscussions struct {
+	store discussionStore
+	// The store as the host gave it, which may be a package of the application.
+	given       any
 	mailed      []DiscussionReason
 	mailProblem error
 }
@@ -105,7 +108,10 @@ type panelDiscussions[U auth.Authenticatable] struct {
 // record through, and the queue checks again as it delivers it that they
 // may still read it.
 func (p *Panel[U]) Discussions(store DiscussionStore[U]) *Panel[U] {
-	p.discussions.store = storeOrNone(store)
+	p.engine.discussions.store, p.engine.discussions.given = nil, nil
+	if store = storeOrNone(store); store != nil {
+		p.engine.discussions.store, p.engine.discussions.given = discussionsOf[U]{store}, store
+	}
 
 	return p
 }
@@ -116,19 +122,19 @@ func (p *Panel[U]) Discussions(store DiscussionStore[U]) *Panel[U] {
 // the user may still read the discussion. The panel's user type is a
 // mail.Recipient.
 func (p *Panel[U]) DiscussionMail(reasons ...DiscussionReason) *Panel[U] {
-	p.discussions.mailed = append(p.discussions.mailed, reasons...)
+	p.engine.discussions.mailed = append(p.engine.discussions.mailed, reasons...)
 	if _, ok := any(new(U)).(mail.Recipient); !ok {
-		p.discussions.mailProblem = fmt.Errorf("DiscussionMail mails the discussions' notifications, but %s isn't a mail.Recipient: give it a MailAddress method", userTypeName[U]())
+		p.engine.discussions.mailProblem = fmt.Errorf("DiscussionMail mails the discussions' notifications, but %s isn't a mail.Recipient: give it a MailAddress method", reflect.TypeFor[U]())
 	}
 
 	return p
 }
 
-func (d *panelDiscussions[U]) isMailed(reason DiscussionReason) bool {
+func (d *panelDiscussions) isMailed(reason DiscussionReason) bool {
 	return slices.Contains(d.mailed, reason)
 }
 
-func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
+func (p *panel) discussionProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	if p.discussions.store != nil && p.notifications.store == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's discussions notify through its database notifications: add DatabaseNotifications to the panel", p.id))
@@ -159,7 +165,7 @@ func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *Panel[U]) discussionFindings(ctx context.Context) []string {
+func (p *panel) discussionFindings(ctx context.Context) []string {
 	var findings []string
 	if store := p.discussions.store; store != nil {
 		findings = append(findings, tableFinding(ctx, store.HasTable, "discussion messages", "the discussions keep")...)
@@ -185,7 +191,7 @@ func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, err
 
 const pruneChunk = 500
 
-func (p *Panel[U]) pruneDiscussions(ctx context.Context) error {
+func (p *panel) pruneDiscussions(ctx context.Context) error {
 	store := p.discussions.store
 	if store == nil {
 		return nil
@@ -238,23 +244,15 @@ func init() {
 
 // The worker checks the user again, and drops a delivery to one who lost access since.
 func deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {
-	found, err := registeredPanel(ctx, d.Panel)
+	p, err := registeredPanel(ctx, d.Panel)
 	if err != nil {
 		return err
-	}
-	p, ok := found.(discussionDeliverer)
-	if !ok {
-		return fmt.Errorf("halogen: the %s panel delivers no discussions", d.Panel)
 	}
 
 	return p.deliverDiscussion(ctx, user, d)
 }
 
-type discussionDeliverer interface {
-	deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error
-}
-
-func (p *Panel[U]) deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {
+func (p *panel) deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {
 	recipient, toast, err := p.reached(ctx, user, d)
 	if err != nil || recipient == nil {
 		return err
@@ -265,20 +263,20 @@ func (p *Panel[U]) deliverDiscussion(ctx context.Context, user string, d discuss
 	if !p.discussions.isMailed(DiscussionReason(d.Reason)) {
 		return nil
 	}
-	_, err = queue.Dispatch(ctx, SendDiscussionEmail[U]{User: user, Delivery: d})
+	_, err = queue.Dispatch(ctx, p.jobs.discussionEmail(user, d))
 
 	return err
 }
 
-func (p *Panel[U]) reached(ctx context.Context, key string, d discussion.Delivery) (*U, schema.Notification, error) {
+func (p *panel) reached(ctx context.Context, key string, d discussion.Delivery) (auth.Authenticatable, schema.Notification, error) {
 	if p.discussions.store == nil || p.notifications.store == nil {
 		return nil, schema.Notification{}, fmt.Errorf("halogen: the %s panel has no discussions to deliver: add Discussions and DatabaseNotifications to the panel", p.id)
 	}
-	users, err := p.discussions.store.Users(ctx, []string{key})
+	users, err := p.discussions.store.users(ctx, []string{key})
 	if err != nil || len(users) == 0 {
 		return nil, schema.Notification{}, err
 	}
-	recipient := &users[0]
+	recipient := users[0]
 	_, req, err := restoreRequest(ctx, origin{Panel: p.id}, recipient)
 	if err != nil {
 		return nil, schema.Notification{}, err
@@ -311,7 +309,7 @@ type SendDiscussionEmail[U auth.Authenticatable] struct {
 
 // JobName names the job by the panel's user type.
 func (SendDiscussionEmail[U]) JobName() string {
-	return "halogen.discussions.email:" + userTypeName[U]()
+	return jobName[U]("halogen.discussions.email")
 }
 
 // JobOptions tries the email three times, ten seconds and then a minute
@@ -322,7 +320,7 @@ func (SendDiscussionEmail[U]) JobOptions() queue.Options {
 
 // Handle sends the email to a user who may still read the discussion.
 func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
-	p, err := panelFor[U](ctx, j.Delivery.Panel)
+	p, err := panelFor(ctx, j.Delivery.Panel, reflect.TypeFor[U]())
 	if err != nil {
 		return err
 	}
@@ -333,7 +331,7 @@ func (j SendDiscussionEmail[U]) Handle(ctx context.Context) error {
 	if err != nil || recipient == nil {
 		return err
 	}
-	to, ok := any(recipient).(mail.Recipient)
+	to, ok := recipient.(mail.Recipient)
 	if !ok {
 		return errors.New("halogen: the discussions' email goes to a mail.Recipient: give the panel's user type a MailAddress method")
 	}

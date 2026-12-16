@@ -69,19 +69,19 @@ func (t *Theme) Colors(colors *Colors) *Theme {
 // Theme, in the order the panel adds its presets, before the panel's own
 // colors and fonts. A preset added twice layers once.
 func (p *Panel[U]) ThemePreset(theme *Theme) *Panel[U] {
-	if !slices.ContainsFunc(p.presets, func(other *Theme) bool { return other == theme || other.id == theme.id }) {
-		p.presets = append(p.presets, theme)
+	if !slices.ContainsFunc(p.engine.presets, func(other *Theme) bool { return other == theme || other.id == theme.id }) {
+		p.engine.presets = append(p.engine.presets, theme)
 	}
 	if theme.colors != nil {
 		for _, problem := range theme.colors.problems {
-			p.checks.problem(fmt.Errorf("the %s theme's colors: %w", theme.id, problem))
+			p.engine.checks.problem(fmt.Errorf("the %s theme's colors: %w", theme.id, problem))
 		}
 	}
 
 	return p
 }
 
-func (p *Panel[U]) themeProblems() []error {
+func (p *panel) themeProblems() []error {
 	var problems []error
 	for _, theme := range p.presets {
 		switch {
@@ -98,7 +98,7 @@ func (p *Panel[U]) themeProblems() []error {
 }
 
 // The presets' colors go under the panel's own, and their density only where the panel sets none.
-func (p *Panel[U]) registerThemes(app *laravel.Registrar) ([]string, error) {
+func (p *panel) registerThemes(app *laravel.Registrar) ([]string, error) {
 	hashes := make([]string, 0, len(p.presets))
 	var colors []*Colors
 	for _, theme := range p.presets {
@@ -122,7 +122,7 @@ func (p *Panel[U]) registerThemes(app *laravel.Registrar) ([]string, error) {
 	return hashes, nil
 }
 
-func (p *Panel[U]) themeLinks(r *web.Request) []string {
+func (p *panel) themeLinks(r *web.Request) []string {
 	links := make([]string, 0, len(p.presets))
 	for _, theme := range p.presets {
 		links = append(links, view.VendorAsset(r, theme.id, themeStylesheet))

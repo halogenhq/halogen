@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/web"
 
@@ -92,25 +93,51 @@ type Email struct {
 }
 
 // Factors is a panel's multi-factor authentication as its builder sets it,
-// over the host's and the plugins' own providers of type P.
-type Factors[U, P any] struct {
+// over the host's and the plugins' own providers.
+type Factors struct {
 	App   *App
 	Email *Email
 	// Providers is the host's and the plugins' own providers.
-	Providers []P
+	Providers []Provider
 	// Order is the providers' IDs in the order the challenge offers them,
 	// app and email among them.
 	Order    []string
-	Required func(user *U) bool
+	Required func(user auth.Authenticatable) bool
+}
+
+// Provider is the host's or a plugin's accounts.MultiFactorAuthenticationProvider
+// over the users that the panel holds.
+type Provider interface {
+	ID() string
+	Label(ctx context.Context) string
+	IsEnabled(user auth.Authenticatable) bool
+	Input() schema.MultiFactorChallengeInput
+	Prepare(ctx context.Context, challenge Challenge) error
+	Verify(ctx context.Context, challenge Challenge, answer string) (bool, error)
+	Disable(ctx context.Context, user auth.Authenticatable) error
+	// Actions binds the actions with which the provider manages itself, none
+	// for a provider without any.
+	Actions() []MenuAction
+}
+
+// MenuAction is an action of the user menu's kind.
+type MenuAction interface {
+	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
+}
+
+// Challenge is the accounts.Challenge of a user that the panel holds.
+type Challenge struct {
+	User           auth.Authenticatable
+	Panel, Session string
 }
 
 // Registration is a sign-up page as its builder binds it: the host's form
 // and its problem, and the function that validates the input and creates
 // the user.
-type Registration[U any] struct {
+type Registration struct {
 	Form     bind.Form
 	Err      error
-	Register func(r *web.Request, password string, passwordErr error) (*U, error)
+	Register func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error)
 }
 
 // SocialProvider is a social login's button and the scopes it asks for.

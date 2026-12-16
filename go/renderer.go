@@ -161,7 +161,7 @@ func typeName(value any) string {
 	return kind.Name()
 }
 
-func (p *Panel[U]) rendererProblems() []error {
+func (p *panel) rendererProblems() []error {
 	err := p.rendererBundle.Check()
 	if err == nil {
 		return nil

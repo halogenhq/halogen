@@ -54,7 +54,7 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 	return *states, nil
 }
 
-func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
+func (pg *resourcePages) expansion(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
@@ -70,7 +70,7 @@ func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
 	return web.JSON(states).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages[U]) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
+func (pg *resourcePages) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
 	reads, ok := pg.resource.(groupedReads)
 	if !ok {
 		return

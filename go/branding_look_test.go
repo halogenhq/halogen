@@ -6,7 +6,7 @@ import (
 )
 
 func TestColorsSetEveryTokenOfTheirColorInBothModes(t *testing.T) {
-	look := panelLook[struct{}]{colors: NewColors().Primary("#3654d5").Register("teal", "#0d9488")}
+	look := panelLook{colors: NewColors().Primary("#3654d5").Register("teal", "#0d9488")}
 	css := look.css()
 	for _, token := range []string{"--primary:#", "--primary-foreground:#", "--primary-hover:#", "--primary-subtle:#", "--primary-text:#", "--ring:#", "--chart-1:#", "--custom-teal-text:#"} {
 		root, dark, _ := strings.Cut(css, ".dark{")

@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -70,11 +71,13 @@ func (m *MultiFactorAuthentication[U]) Provider(provider MultiFactorAuthenticati
 
 // BindMultiFactorAuthentication hands the panel the settings, which it
 // checks against the user's model when it boots.
-func (m *MultiFactorAuthentication[U]) BindMultiFactorAuthentication() accountsession.Factors[U, MultiFactorAuthenticationProvider[U]] {
-	factors := accountsession.Factors[U, MultiFactorAuthenticationProvider[U]]{
-		Providers: slices.Clone(m.providers),
-		Order:     slices.Clone(m.order),
-		Required:  m.required,
+func (m *MultiFactorAuthentication[U]) BindMultiFactorAuthentication() accountsession.Factors {
+	factors := accountsession.Factors{Order: slices.Clone(m.order)}
+	for _, provider := range m.providers {
+		factors.Providers = append(factors.Providers, boundProvider[U]{provider})
+	}
+	if m.required != nil {
+		factors.Required = func(user auth.Authenticatable) bool { return m.required(users.As[U](user)) }
 	}
 	if m.app != nil {
 		factors.App = new(m.app.settings)
@@ -217,4 +220,41 @@ type Challenge[U any] struct {
 	// Session is the session's ID, so that what one browser received, such
 	// as a code it was sent, never passes another browser's challenge.
 	Session string
+}
+
+type boundProvider[U auth.Authenticatable] struct {
+	MultiFactorAuthenticationProvider[U]
+}
+
+func (p boundProvider[U]) IsEnabled(user auth.Authenticatable) bool {
+	return p.MultiFactorAuthenticationProvider.IsEnabled(users.As[U](user))
+}
+
+func (p boundProvider[U]) Prepare(ctx context.Context, challenge accountsession.Challenge) error {
+	return p.MultiFactorAuthenticationProvider.Prepare(ctx, challengeOf[U](challenge))
+}
+
+func (p boundProvider[U]) Verify(ctx context.Context, challenge accountsession.Challenge, answer string) (bool, error) {
+	return p.MultiFactorAuthenticationProvider.Verify(ctx, challengeOf[U](challenge), answer)
+}
+
+func (p boundProvider[U]) Disable(ctx context.Context, user auth.Authenticatable) error {
+	return p.MultiFactorAuthenticationProvider.Disable(ctx, users.As[U](user))
+}
+
+func (p boundProvider[U]) Actions() []accountsession.MenuAction {
+	managed, ok := p.MultiFactorAuthenticationProvider.(MultiFactorAuthenticationProviderActions)
+	if !ok {
+		return nil
+	}
+	var actions []accountsession.MenuAction
+	for _, action := range managed.Actions() {
+		actions = append(actions, action)
+	}
+
+	return actions
+}
+
+func challengeOf[U any](challenge accountsession.Challenge) Challenge[U] {
+	return Challenge[U]{User: users.As[U](challenge.User), Panel: challenge.Panel, Session: challenge.Session}
 }

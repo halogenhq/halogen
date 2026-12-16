@@ -16,15 +16,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type developedPanel interface{ development() development.Panel }
-
 func init() {
 	development.Version = ownVersion
 	development.Panels = func(ctx context.Context) []development.Panel {
 		var found []development.Panel
-		for _, panel := range registry.From(ctx).All() {
-			if panel, ok := panel.(developedPanel); ok {
-				found = append(found, panel.development())
+		for _, registered := range registry.From(ctx).All() {
+			if p, ok := registered.(*panel); ok {
+				found = append(found, p.development())
 			}
 		}
 
@@ -32,7 +30,7 @@ func init() {
 	}
 }
 
-func (p *Panel[U]) development() development.Panel {
+func (p *panel) development() development.Panel {
 	return development.Panel{
 		ID:         p.id,
 		Summary:    func(ctx context.Context) development.Summary { return p.developmentSummary(p.developing(ctx)) },
@@ -43,7 +41,7 @@ func (p *Panel[U]) development() development.Panel {
 }
 
 // The panel's own locale: its LocaleFunc reads a request.
-func (p *Panel[U]) developmentOrigin() origin {
+func (p *panel) developmentOrigin() origin {
 	return origin{
 		Panel:            p.id,
 		Locale:           p.languages.panelLocale,
@@ -52,13 +50,13 @@ func (p *Panel[U]) developmentOrigin() origin {
 	}
 }
 
-func (p *Panel[U]) developing(ctx context.Context) context.Context {
+func (p *panel) developing(ctx context.Context) context.Context {
 	ctx = p.developmentOrigin().enter(ctx)
 
-	return context.WithValue(bind.WithFormDefaults(ctx, p.formDefaults), panelKey{}, requestPanel(p))
+	return context.WithValue(bind.WithFormDefaults(ctx, p.formDefaults), panelKey{}, p)
 }
 
-func (p *Panel[U]) developmentSummary(ctx context.Context) development.Summary {
+func (p *panel) developmentSummary(ctx context.Context) development.Summary {
 	summary := development.Summary{
 		ID:        p.id,
 		Path:      p.path,
@@ -80,7 +78,7 @@ func (p *Panel[U]) developmentSummary(ctx context.Context) development.Summary {
 	return summary
 }
 
-func (p *Panel[U]) developed(slug string) (resourceFor[U], error) {
+func (p *panel) developed(slug string) (anyResource, error) {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
 			return resource, nil
@@ -90,7 +88,7 @@ func (p *Panel[U]) developed(slug string) (resourceFor[U], error) {
 	return nil, development.Refusal(fmt.Sprintf("The panel `%s` has no resource `%s`. Find one with `list-resources`.", p.id, slug))
 }
 
-func (p *Panel[U]) describeResource(ctx context.Context, slug string) (development.Description, error) {
+func (p *panel) describeResource(ctx context.Context, slug string) (development.Description, error) {
 	ctx = p.developing(ctx)
 	resource, err := p.developed(slug)
 	if err != nil {
@@ -105,7 +103,7 @@ func (p *Panel[U]) describeResource(ctx context.Context, slug string) (developme
 	if described.Schema, err = resource.developmentSchema(ctx); err != nil {
 		return development.Description{}, err
 	}
-	pg := &resourcePages[U]{panel: p, resource: resource}
+	pg := &resourcePages{panel: p, resource: resource}
 	for place, into := range map[actionPlace]*[]schema.ActionItem{
 		placeIndexHeader:  &described.HeaderActions.Index,
 		placeCreateHeader: &described.HeaderActions.Create,
@@ -127,7 +125,7 @@ func (p *Panel[U]) describeResource(ctx context.Context, slug string) (developme
 	return described, nil
 }
 
-func (p *Panel[U]) pageSchema(ctx context.Context, slug, page, key string) (development.PageSchema, error) {
+func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (development.PageSchema, error) {
 	refused := func(format string, values ...any) (development.PageSchema, error) {
 		return development.PageSchema{}, development.Refusal(fmt.Sprintf(format, values...))
 	}
@@ -138,7 +136,7 @@ func (p *Panel[U]) pageSchema(ctx context.Context, slug, page, key string) (deve
 	if pages := resource.developmentPages(); !slices.Contains(pages, page) {
 		return refused("The resource `%s` has no `%s` page. Its pages: %s.", slug, page, strings.Join(pages, ", "))
 	}
-	user, err := userOfKey[U](ctx, key)
+	user, err := p.userOfKey(ctx, key)
 	if err != nil {
 		return development.PageSchema{}, err
 	}
@@ -149,7 +147,7 @@ func (p *Panel[U]) pageSchema(ctx context.Context, slug, page, key string) (deve
 	if err != nil {
 		return development.PageSchema{}, err
 	}
-	if allowed, err := isAllowed(auth.Authorize(req, p.access())); err != nil {
+	if allowed, err := p.access.Allows(req); err != nil {
 		return development.PageSchema{}, err
 	} else if !allowed {
 		return refused("The panel `%s` doesn't let the user `%s` in.", p.id, key)
@@ -165,7 +163,7 @@ func (p *Panel[U]) pageSchema(ctx context.Context, slug, page, key string) (deve
 		req = req.WithContext(p.withTenant(req.Context(), current))
 		req.SetPathValue("tenant", current.Segment)
 	}
-	pg := &resourcePages[U]{panel: p, resource: resource}
+	pg := &resourcePages{panel: p, resource: resource}
 	shown := development.PageSchema{Panel: p.id, Resource: slug, Page: page, DefaultFuncColumns: resource.defaultFuncColumns()}
 	opens, place := true, placeIndexHeader
 	switch page {
@@ -209,13 +207,13 @@ func (p *Panel[U]) pageSchema(ctx context.Context, slug, page, key string) (deve
 }
 
 // A key that the column can't hold is no user's, where PostgreSQL fails on it.
-func userOfKey[U auth.Authenticatable](ctx context.Context, key string) (*U, error) {
-	of, err := keyFieldType[U]()
+func (p *panel) userOfKey(ctx context.Context, key string) (auth.Authenticatable, error) {
+	of, err := keyFieldType(p.users.Type())
 	if err != nil || len(parsedKeys(of, []string{key})) == 0 {
 		return nil, err
 	}
 
-	return (auth.ModelUsers[U]{}).Find(ctx, key)
+	return p.users.Find(ctx, key)
 }
 
 func (r *Resource[M, U]) development(ctx context.Context) development.Resource {

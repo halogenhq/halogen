@@ -25,7 +25,7 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 	)
 
 	var message strings.Builder
-	for _, problem := range panel.renderHookProblems() {
+	for _, problem := range panel.engine.renderHookProblems() {
 		message.WriteString(problem.Error() + "\n")
 	}
 	for _, want := range []string{
@@ -52,21 +52,21 @@ func TestAGuestSeesOnlyTheDocumentsAndTheGuestFormsPublicHooks(t *testing.T) {
 		NewRenderHook[storyUser](schema.RenderHookHeadEnd, "forge-secret").Props(nil).VisibleFor(never),
 	)
 
-	guest, err := panel.visibleHooks(context.Background(), false)
+	guest, err := panel.engine.visibleHooks(context.Background(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(guest) != 1 || guest[0].Component != "forge-help" {
 		t.Errorf("a guest sees %+v", guest)
 	}
-	if key := panel.renderHooks[2].item.PropsKey; key == nil || *key != "2" || string(panel.renderHooks[2].item.Props) != "null" {
-		t.Errorf("the computed hook's props are %s under %v", panel.renderHooks[2].item.Props, key)
+	if key := panel.engine.renderHooks[2].item.PropsKey; key == nil || *key != "2" || string(panel.engine.renderHooks[2].item.Props) != "null" {
+		t.Errorf("the computed hook's props are %s under %v", panel.engine.renderHooks[2].item.Props, key)
 	}
 }
 
 // It serves the panel's hooks the page of the story it shows.
 type storyPage struct {
-	panel   *Panel[storyUser]
+	panel   *panel
 	stories *Resource[story, storyUser]
 }
 
@@ -89,9 +89,9 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).RenderHooks(
 		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
 	)
-	panel.renderHooks[0].item.PropsKey = new("0")
+	panel.engine.renderHooks[0].item.PropsKey = new("0")
 	stories := &Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{storyPage{panel, stories}}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{storyPage{panel.engine, stories}}})
 
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &storyUser{ID: 1}) })
 
@@ -102,12 +102,12 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	panel.resources = []resourceFor[storyUser]{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
+	panel.engine.resources = []anyResource{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
 
-	if page := panel.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
+	if page := panel.engine.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
 		t.Errorf("a story's page is %+v", page)
 	}
-	if page := panel.hookPage("/admin/settings", "/admin"); page != (HookPage{}) {
+	if page := panel.engine.hookPage("/admin/settings", "/admin"); page != (HookPage{}) {
 		t.Errorf("the settings page is %+v, where a schema page is no resource's", page)
 	}
 }

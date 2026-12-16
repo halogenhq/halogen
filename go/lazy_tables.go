@@ -83,7 +83,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 }
 
 // Each answer adds its rows' values to those that the page holds.
-func (pg *resourcePages[U]) lazyStatesProp(r *web.Request, query schema.TableQuery, limit int64) (*inertia.Prop, error) {
+func (pg *resourcePages) lazyStatesProp(r *web.Request, query schema.TableQuery, limit int64) (*inertia.Prop, error) {
 	lazy, ok := pg.resource.(lazyColumns)
 	if !ok {
 		return nil, nil

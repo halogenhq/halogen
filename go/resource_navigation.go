@@ -60,7 +60,7 @@ func (r *Resource[M, U]) NavigationSort(sort int) *Resource[M, U] {
 // NavigationParentItem shows the resource's item under the item of parent,
 // another resource of the panel in the same group.
 func (r *Resource[M, U]) NavigationParentItem(parent PanelResource[U]) *Resource[M, U] {
-	r.navigation.parent = parent.panelResource()
+	r.navigation.parent = parent.panelResource(nil)
 
 	return r
 }

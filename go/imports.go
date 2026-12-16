@@ -71,7 +71,7 @@ func importFailuresFile(at origin, id string) string {
 	return at.directory() + "/" + id + "-failures.csv"
 }
 
-func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) importExample(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -91,7 +91,7 @@ func (r *Resource[M, U]) importExample(p *Panel[U], req *web.Request) *web.Respo
 	return web.Attachment(r.originAt(req, p).fileName(r.labels.Slug)+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
-func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) storeImport(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -150,7 +150,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	return web.Back()
 }
 
-func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing []bind.ImportColumn) error {
+func unmapped(ctx context.Context, p *panel, missing []bind.ImportColumn) error {
 	var invalid validation.Errors
 	for _, column := range missing {
 		invalid.Add("mapping."+column.Name, p.trans(ctx, "imports.mapping.required", map[string]string{"column": column.Label.Message(ctx)}))
@@ -160,10 +160,10 @@ func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing 
 }
 
 // halogentest.ImportRow runs it in a test.
-func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
-	importer, ok := user.(*U)
+func (p *panel) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
+	importer, ok := user.(auth.Authenticatable)
 	if !ok {
-		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, reflect.TypeFor[U](), user)
+		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, p.users.Type(), user)
 	}
 	at := origin{Panel: p.id, Tenant: tenant, Resource: resource}
 	p, moves, ctx, err := resume(ctx, at, importer)
@@ -182,7 +182,7 @@ func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, 
 	return moves.importOne(ctx, p, at, headers, cells, chosen)
 }
 
-func (r *Resource[M, U]) importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
+func (r *Resource[M, U]) importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error) {
 	if r.imports == nil {
 		return false, "", web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -204,7 +204,7 @@ func refuseFile(message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *web.Upload) ([][]string, error) {
+func (r *Resource[M, U]) readImport(ctx context.Context, p *panel, upload *web.Upload) ([][]string, error) {
 	if upload == nil {
 		return nil, refuseFile(p.trans(ctx, "imports.file.unreadable", nil))
 	}
@@ -242,7 +242,7 @@ func (r *Resource[M, U]) readImport(ctx context.Context, p *Panel[U], upload *we
 	return rows, nil
 }
 
-func (r *Resource[M, U]) importFiles(p *Panel[U]) files.Storage {
+func (r *Resource[M, U]) importFiles(p *panel) files.Storage {
 	if r.imports != nil && r.imports.Disk != "" {
 		return files.Storage{Disk: r.imports.Disk}
 	}
@@ -256,7 +256,7 @@ type importedRow struct {
 }
 
 // The rows that an earlier try of the chunk wrote are skipped.
-func (r *Resource[M, U]) importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error {
+func (r *Resource[M, U]) importChunk(ctx context.Context, p *panel, run *queuedImport, chunk int) error {
 	if err := r.authorizeImport(ctx); err != nil {
 		return err
 	}
@@ -299,7 +299,7 @@ func (r *Resource[M, U]) importChunk(ctx context.Context, p *Panel[U], run *queu
 	return disk.Put(ctx, run.resultFile(chunk), encoded)
 }
 
-func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
+func (r *Resource[M, U]) importRow(ctx context.Context, p *panel, run *queuedImport, row *importedRow, cells []string) (bool, string, error) {
 	input := map[string]jsontext.Value{}
 	for _, column := range r.imports.Columns {
 		at, ok := run.Positions[column.Name]
@@ -360,7 +360,7 @@ func (r *Resource[M, U]) importRow(ctx context.Context, p *Panel[U], run *queued
 const importRowLock = time.Minute
 
 // A queued import's row is recorded in the transaction that writes it, so that no retry writes it twice.
-func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input map[string]jsontext.Value, record *M, row *importedRow) (bool, string, error) {
+func (r *Resource[M, U]) writeImported(ctx context.Context, p *panel, input map[string]jsontext.Value, record *M, row *importedRow) (bool, string, error) {
 	if record == nil && r.imports.UpdateOnly {
 		return false, p.trans(ctx, "imports.row.no_record", nil), nil
 	}
@@ -492,7 +492,7 @@ func (r *Resource[M, U]) relatedKey(ctx context.Context, column bind.ImportColum
 	}
 	related := column.Related
 	var scoped scopedResource
-	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		scoped, _ = panel.resourceOf(related.Model)
 	}
 	for _, title := range titles {
@@ -523,7 +523,7 @@ func (r *Resource[M, U]) keysByTitle(ctx context.Context, title, key, value stri
 	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck[any](ctx, key)
 }
 
-func (r *Resource[M, U]) rowReason(req *web.Request, p *Panel[U], err error) (string, bool) {
+func (r *Resource[M, U]) rowReason(req *web.Request, p *panel, err error) (string, bool) {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		var messages []string
 		for _, field := range invalid.Fields {
@@ -549,7 +549,7 @@ func (r *Resource[M, U]) rowReason(req *web.Request, p *Panel[U], err error) (st
 }
 
 // A retry after the notification does nothing.
-func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error {
+func (r *Resource[M, U]) finishImport(ctx context.Context, p *panel, run *queuedImport) error {
 	disk := run.storage().Use(ctx)
 	notified := run.work() + "/notified"
 	done, err := disk.Exists(ctx, notified)
@@ -589,7 +589,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 	return disk.Put(ctx, notified, nil)
 }
 
-func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queuedImport, failures []importFailure) []byte {
+func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *panel, run *queuedImport, failures []importFailure) []byte {
 	sensitive := map[int]bool{}
 	for _, column := range r.imports.Columns {
 		if at, ok := run.Positions[column.Name]; ok && column.Sensitive {
@@ -620,7 +620,7 @@ func (r *Resource[M, U]) failuresCSV(ctx context.Context, p *Panel[U], run *queu
 
 // Another user's import, or one under another panel, tenant or list, is a 404, and of two clicks at once the store
 // retries the run once.
-func (r *Resource[M, U]) retryImport(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) retryImport(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -669,7 +669,7 @@ func (r *Resource[M, U]) retryImport(p *Panel[U], req *web.Request) *web.Respons
 
 // Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be. One that waits
 // for another import into its list stays among the user's runs.
-func (p *Panel[U]) retryImportRun(req *web.Request, im queuedImport, run importRun, label string) (bool, error) {
+func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun, label string) (bool, error) {
 	var retried, waits bool
 	err := im.inTurn(req, func(ctx context.Context, going workflow.RunID) (err error) {
 		retried, waits = going == run.id, going != "" && going != run.id
@@ -699,7 +699,7 @@ func (p *Panel[U]) retryImportRun(req *web.Request, im queuedImport, run importR
 	return retried, err
 }
 
-func (r *Resource[M, U]) importFailures(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) importFailures(p *panel, req *web.Request) *web.Response {
 	if r.imports == nil {
 		return web.Abort(http.StatusNotFound)
 	}

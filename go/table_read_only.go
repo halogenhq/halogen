@@ -68,7 +68,7 @@ const (
 )
 
 // A header of a page besides the table may still offer the action to a user whose table is read-only.
-func (pg *resourcePages[U]) refuseReadOnly(r *web.Request, action string, run tableRun) error {
+func (pg *resourcePages) refuseReadOnly(r *web.Request, action string, run tableRun) error {
 	tables, ok := pg.resource.(readOnlyTables)
 	if !ok || pg.manager != nil {
 		return nil
@@ -93,7 +93,7 @@ func (pg *resourcePages[U]) refuseReadOnly(r *web.Request, action string, run ta
 	return web.Errorf(http.StatusForbidden, "Forbidden")
 }
 
-func (pg *resourcePages[U]) refusingReadOnly(action string, handler web.Handler) web.Handler {
+func (pg *resourcePages) refusingReadOnly(action string, handler web.Handler) web.Handler {
 	return func(r *web.Request) *web.Response {
 		if err := pg.refuseReadOnly(r, action, runNoRecord); err != nil {
 			return web.Fail(err)

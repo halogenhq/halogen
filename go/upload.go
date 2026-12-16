@@ -42,8 +42,8 @@ const quotaLock = 30 * time.Second
 // bucket's policy, which the panel can't read, decides whether its files
 // are public.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
-	p.checks.sets("FilesDisk")
-	p.filesDisk = disk
+	p.engine.checks.sets("FilesDisk")
+	p.engine.filesDisk = disk
 
 	return p
 }
@@ -54,12 +54,12 @@ func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 // and the rows their imports failed on. Only for a disk whose public URLs
 // nobody can guess or list.
 func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
-	p.allowsPublicFilesDisk = true
+	p.engine.allowsPublicFilesDisk = true
 
 	return p
 }
 
-func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
+func (p *panel) filesDiskProblems(filesystems config.Filesystems) []error {
 	disks := [][2]string{{"the panel's files disk", cmp.Or(p.filesDisk, filesystems.Default)}}
 	for _, resource := range p.resources {
 		disks = append(disks, resource.transferDisks()...)
@@ -115,13 +115,13 @@ func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
 // waiting for a save, within their day: an upload past it is a 422 until the
 // user saves or the prune deletes the others.
 func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
-	p.checks.sets("MaxPendingUploadBytes")
-	p.maxPendingUploadBytes = bytes
+	p.engine.checks.sets("MaxPendingUploadBytes")
+	p.engine.maxPendingUploadBytes = bytes
 
 	return p
 }
 
-func (p *Panel[U]) files() files.Storage {
+func (p *panel) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
 }
 
@@ -140,7 +140,7 @@ type resourceUploads interface {
 }
 
 // A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
-func (p *Panel[U]) upload(r *web.Request) *web.Response {
+func (p *panel) upload(r *web.Request) *web.Response {
 	owner := files.Owner(auth.ID(r))
 	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
 		return web.Fail(err)
@@ -191,7 +191,7 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"token": token})
 }
 
-func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
+func (p *panel) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if sent.Field == "" {
 		return bind.Input{}, "", notFound
@@ -239,7 +239,7 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 }
 
 // A mebibyte more than the largest MaxSize, for the request's other fields, when that is over the framework's limit.
-func (p *Panel[U]) uploadRoute(route *routing.Route) {
+func (p *panel) uploadRoute(route *routing.Route) {
 	var largest int64
 	owners := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages)+len(p.dashboards))
 	for _, resource := range p.resources {
@@ -325,8 +325,8 @@ func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (
 	return uploads.uploadField(r, sent.Field, operation)
 }
 
-func (p *Panel[U]) actionUploadField(r *web.Request, resource resourceFor[U], sent uploadRequest) (bind.Input, error) {
-	pg := &resourcePages[U]{panel: p, resource: resource}
+func (p *panel) actionUploadField(r *web.Request, resource anyResource, sent uploadRequest) (bind.Input, error) {
+	pg := &resourcePages{panel: p, resource: resource}
 	var action *bind.Action
 	var record any
 	if sent.Record != "" {
@@ -353,7 +353,7 @@ func (p *Panel[U]) actionUploadField(r *web.Request, resource resourceFor[U], se
 	return upload.FieldAt(r, action.Inputs, sent.Field, schema.OperationCreate)
 }
 
-func (p *Panel[U]) resourceBySlug(slug string) resourceFor[U] {
+func (p *panel) resourceBySlug(slug string) anyResource {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
 			return resource
@@ -390,7 +390,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 }
 
 // The run settles the files: committed once it succeeds, and deleted when it fails.
-func (pg *resourcePages[U]) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *upload.Stored, error) {
+func (pg *resourcePages) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *upload.Stored, error) {
 	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
@@ -446,7 +446,7 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 	return nil
 }
 
-func (pg *resourcePages[U]) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
+func (pg *resourcePages) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
 	images, ok := pg.resource.(resourceImages)
 	if !ok {
 		return nil

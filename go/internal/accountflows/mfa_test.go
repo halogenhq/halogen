@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/mail"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 type staffMember struct {
@@ -25,7 +26,7 @@ func (staffMember) AuthRememberToken() string   { return "" }
 func (u staffMember) MailAddress() mail.Address { return mail.Address{Email: u.Email} }
 
 func TestTheChallengeOffersTheEnabledProvidersInTheirOrder(t *testing.T) {
-	factors := NewMultiFactor(accounts.NewMultiFactorAuthentication[staffMember]().Email(accounts.NewEmailAuthentication()).App(accounts.NewAppAuthentication()))
+	factors := NewMultiFactor(users.Of[staffMember](), accounts.NewMultiFactorAuthentication[staffMember]().Email(accounts.NewEmailAuthentication()).App(accounts.NewAppAuthentication()).BindMultiFactorAuthentication())
 	if err := factors.Check(); err != nil {
 		t.Fatal(err)
 	}

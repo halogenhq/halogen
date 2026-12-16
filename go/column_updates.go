@@ -51,7 +51,7 @@ func (r *Resource[M, U]) editableProblems() []error {
 }
 
 // A cell's write is the edit page's save of that field alone, with its policy, rules, conditions, hooks and version.
-func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
+func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	cells, ok := pg.resource.(cellWrites)
 	if !ok {
 		return web.Abort(http.StatusNotFound)

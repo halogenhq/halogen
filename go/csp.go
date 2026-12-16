@@ -110,7 +110,7 @@ func (c *contentSecurityPolicy) clone() *contentSecurityPolicy {
 // to script-src, which the panel's strict scripts never allow, or
 // 'unsafe-inline' to style-src, whose elements need the nonce.
 func (p *Panel[U]) ContentSecurityPolicy(directive Directive, sources ...string) *Panel[U] {
-	p.csp.add(directive, sources...)
+	p.engine.csp.add(directive, sources...)
 
 	return p
 }
@@ -123,12 +123,12 @@ func (p *Panel[U]) ContentSecurityPolicy(directive Directive, sources ...string)
 // whitespace, a semicolon or a comma, and when a plugin sets where the
 // reports go after the host or another plugin did.
 func (p *Panel[U]) ContentSecurityPolicyReportTo(url string) *Panel[U] {
-	p.checks.sets("ContentSecurityPolicyReportTo")
+	p.engine.checks.sets("ContentSecurityPolicyReportTo")
 	if !csp.IsOneValue(url) {
-		p.csp.problems = append(p.csp.problems, fmt.Errorf("its ContentSecurityPolicyReportTo(%q) isn't one URL: give the endpoint's URL alone", url))
+		p.engine.csp.problems = append(p.engine.csp.problems, fmt.Errorf("its ContentSecurityPolicyReportTo(%q) isn't one URL: give the endpoint's URL alone", url))
 		return p
 	}
-	p.csp.reports = url
+	p.engine.csp.reports = url
 
 	return p
 }
@@ -141,8 +141,8 @@ func (p *Panel[U]) ContentSecurityPolicyReportTo(url string) *Panel[U] {
 // 64 KB. It sets where the reports go, as ContentSecurityPolicyReportTo
 // does.
 func (p *Panel[U]) ContentSecurityPolicyReportToPanel() *Panel[U] {
-	p.checks.sets("ContentSecurityPolicyReportTo")
-	p.csp.reports = reportsPanel
+	p.engine.checks.sets("ContentSecurityPolicyReportTo")
+	p.engine.csp.reports = reportsPanel
 
 	return p
 }
@@ -153,14 +153,14 @@ func (p *Panel[U]) ContentSecurityPolicyReportToPanel() *Panel[U] {
 // report destination, then enforce it once the reports are quiet. The panel
 // fails to boot when a plugin sets it after the host or another plugin did.
 func (p *Panel[U]) ContentSecurityPolicyReportOnly() *Panel[U] {
-	p.checks.sets("ContentSecurityPolicyReportOnly")
-	p.csp.reportOnly = true
+	p.engine.checks.sets("ContentSecurityPolicyReportOnly")
+	p.engine.csp.reportOnly = true
 
 	return p
 }
 
 // The policy is appended, so that a page that forbids more keeps its own too.
-func (p *Panel[U]) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Response {
+func (p *panel) sendContentSecurityPolicy(r *web.Request, next web.Next) *web.Response {
 	nonce := rand.Text()
 	res := next(r.WithContext(vite.WithCSPNonce(r.Context(), nonce)))
 	reportURL := p.served.reports

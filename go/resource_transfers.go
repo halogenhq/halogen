@@ -3,11 +3,10 @@ package halogen
 import (
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/web"
 )
 
-func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res anyResource) origin {
+func resourceOrigin(r *web.Request, p *panel, res anyResource) origin {
 	name, params, _ := routeOf(res)
 	at := originOf(r, p, name)
 	if len(params) > 0 {
@@ -16,7 +15,7 @@ func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res any
 	return at
 }
 
-func (p *Panel[U]) transferResource(at origin) resourceFor[U] {
+func (p *panel) transferResource(at origin) anyResource {
 	if at.Parent == "" {
 		return p.resourceBySlug(at.Resource)
 	}
@@ -31,7 +30,7 @@ func (p *Panel[U]) transferResource(at origin) resourceFor[U] {
 	return p.nestedChild(parent, at.Resource[i+1:])
 }
 
-func (pg *resourcePages[U]) resolveTransfer(r *web.Request, relation string) (transfers[U], error) {
+func (pg *resourcePages) resolveTransfer(r *web.Request, relation string) (transfers, error) {
 	bound, err := pg.resolve(r)
 	if err != nil {
 		return nil, err
@@ -42,10 +41,10 @@ func (pg *resourcePages[U]) resolveTransfer(r *web.Request, relation string) (tr
 	return bound.resource, nil
 }
 
-type transferAction[U auth.Authenticatable] func(transfers[U], *Panel[U], *web.Request) *web.Response
+type transferAction func(transfers, *panel, *web.Request) *web.Response
 
-func (pg *resourcePages[U]) transferHandler(manager bool) func(transferAction[U]) web.Handler {
-	return func(handler transferAction[U]) web.Handler {
+func (pg *resourcePages) transferHandler(manager bool) func(transferAction) web.Handler {
+	return func(handler transferAction) web.Handler {
 		return func(r *web.Request) *web.Response {
 			var relation string
 			if manager {
