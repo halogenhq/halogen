@@ -182,7 +182,7 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 		packages = append(packages, i.dir+"."+store)
 	}
 	packages = append(packages, i.dir+".Panel()")
-	c.Infof("List it with `Packages: []laravel.Package{%s}` in `bootstrap/app.go`, then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", strings.Join(packages, ", "))
+	c.Infof("List it with `Packages: []laravel.Package{%s}` in `bootstrap/app.go` and run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", strings.Join(packages, ", "))
 
 	return nil
 }

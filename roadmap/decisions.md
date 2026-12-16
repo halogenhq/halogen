@@ -708,7 +708,7 @@ Amends:
 
 ### D74: Performance is measured, then rebuilt where it is slow
 
-On 2026-12-16 the maintainer asked for Halogen to be measured against similar panels and made as light and fast as it can be, and allowed any depth of change, a rewrite or a new architecture included, for the correct design: no hacks, no custom machinery, no quick wins. P74 carries it out, the browser first, then the server on large tables, then build time, in that order. E1 to E4 ship in 0.4.0 and E5 after it (D75).
+On 2026-12-16 the maintainer asked for Halogen to be measured against similar panels and made as light and fast as it can be, and allowed any depth of change, a rewrite or a new architecture included, for the correct design: no hacks, no custom machinery, no quick wins. P74 carries it out, the browser first, then the server on large tables, then build time, in that order. All five waves ship in 0.4.0 (D75).
 
 The maintainer chose:
 - **Counts stay exact by default.** `count_limit` remains a table's opt-in, so every list has its total and its last page.
@@ -733,7 +733,7 @@ On 2026-12-16, the day Laravel announced 0.4.0 for both editions, the maintainer
 - **Between two of them, patches.** Halogen's own work ships as 0.4.1, 0.4.2 and so on, without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0`. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
 - **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in that release's minor. Halogen keeps the part that Laravel's lacks and a person sees.
-- **0.4.0 is cut from `main`** with P74 E1 to E4 and P75, once both are done. The release prepared on 2026-12-15 was dropped.
+- **0.4.0 is cut from `main`** with P74 and P75, and with what else `main` holds by then. Work waits for no tag: `main` builds on Laravel's `0.x`, at a commit that the lock files hold, until Laravel tags 0.4.0, and the maintainer calls the release after that. The release prepared on 2026-12-15 was dropped.
 
 D8, D20 and D29 carry it.
 

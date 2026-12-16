@@ -62,12 +62,14 @@ jobs:
             engine: mysql
             feature: mysql
             mysql: mysql:9.7
+            client: mysql
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen_bench
           - name: MariaDB 12.3
             engine: mariadb
             feature: mysql
             mysql: mariadb:12.3
+            client: mariadb
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_bench
           - name: SQLite
@@ -117,6 +119,13 @@ jobs:
           search_artifacts: true
           path: baseline
           if_no_artifact_found: warn
+      # InnoDB keeps its pages in a pool of its own, not in the system's cache, and the default of 128 MB holds a fraction
+      # of a million rows. Half of the runner's memory is the low end of what MySQL's manual gives a database server.
+      - if: matrix.mysql
+        run: docker exec "$SERVICE" "$CLIENT" -uroot -ppassword -e 'SET GLOBAL innodb_buffer_pool_size = 8589934592'
+        env:
+          SERVICE: ${{ job.services.mysql.id }}
+          CLIENT: ${{ matrix.client }}
       - run: cargo bench -p halogen-demo --no-default-features --features "$FEATURE" --bench panel --locked
         working-directory: rust
         env:

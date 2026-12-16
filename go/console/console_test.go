@@ -76,7 +76,6 @@ func TestATextColumnIsATextareaOrAnInputBoundedByItsLength(t *testing.T) {
 		{"title", "varchar(255)", "form.NewTextInput(&p.Title).MaxLength(255)", "table.NewTextColumn(&p.Title).Searchable().Sortable()"},
 		{"title", "text", "form.NewTextarea(&p.Title)", ""},
 		{"email", "varchar(255)", "form.NewTextInput(&p.Title).Email().MaxLength(255)", "table.NewTextColumn(&p.Title).Searchable().Sortable()"},
-		{"password", "varchar(255)", "form.NewTextInput(&p.Title).Password().Revealable()", ""},
 	}
 	for _, test := range tests {
 		input, column := textField("&p.Title", test.column, db.ColumnInfo{Name: test.column, Type: test.kind})
@@ -128,24 +127,44 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 	}
 }
 
-func TestAUsersPasswordIsRequiredOnlyAsTheUserIsCreated(t *testing.T) {
-	source, err := render(t.TempDir(), "resource.go.stub", map[string]any{
-		"Package":  "admin",
-		"Module":   "app",
-		"Model":    "User",
-		"Function": "Users",
-		"Label":    "user",
-		"Fields":   []string{"form.NewTextInput(&p.Password).Password().Revealable().RequiredOn(schema.OperationCreate)"},
-		"Columns":  []string{"table.NewTextColumn(&p.Email).Searchable().Sortable()"},
-		"Schema":   true,
-	})
+func TestGenerateLeavesOutWhatThePanelCantHold(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "user.go"), []byte(`package models
+
+type User struct {
+	ID            int64          `+"`json:\"id\"`"+`
+	Email         string         `+"`json:\"email\"`"+`
+	Password      string         `+"`json:\"-\"`"+`
+	RememberToken *string        `+"`json:\"-\"`"+`
+	Notes         string         `+"`json:\"-\"`"+`
+	Location      geometry.Point `+"`json:\"location\"`"+`
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	read, err := readModels(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"halogenhq.dev/halogen/schema"`, "form.NewTextInput(&p.Password).Password().Revealable().RequiredOn(schema.OperationCreate),"} {
-		if !strings.Contains(string(source), want) {
-			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
-		}
+	columns := map[string]db.ColumnInfo{"id": {Name: "id", Type: "bigint", AutoIncrement: true}}
+	for _, column := range []string{"email", "password", "remember_token", "notes", "location"} {
+		columns[column] = db.ColumnInfo{Name: column, Type: "varchar(255)"}
+	}
+	out := generateFrom(read, read["User"], columns, map[string]bool{"email": true})
+
+	if want := []string{"form.NewTextInput(&p.Email).Email().MaxLength(255).Required().Unique()"}; !reflect.DeepEqual(out.fields, want) {
+		t.Errorf("the form's fields are %v, not %v", out.fields, want)
+	}
+	if want := []string{`table.NewTextColumn(&p.ID).Label("ID").Sortable()`, "table.NewTextColumn(&p.Email).Searchable().Sortable()"}; !reflect.DeepEqual(out.columns, want) {
+		t.Errorf("the table's columns are %v, not %v", out.columns, want)
+	}
+	var skipped []string
+	for _, column := range out.skipped {
+		skipped = append(skipped, column.column)
+	}
+	// The framework alone writes a remember token, so nobody misses it.
+	if want := []string{"password", "notes", "location"}; !reflect.DeepEqual(skipped, want) {
+		t.Errorf("the command names %v as left out, not %v", skipped, want)
 	}
 }
 

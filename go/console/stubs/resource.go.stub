@@ -6,8 +6,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/form"{{if .Schema}}
-	"halogenhq.dev/halogen/schema"{{end}}
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
 	"{{.Module}}/models"

@@ -321,6 +321,8 @@ jobs:
           grep 'console.Commands' bootstrap/app.go
       - run: cp .env.example .env && go run . key:generate
       - run: go run . halogen:install --renderer halogenhq.dev/halogen/react </dev/null
+      # The generator reads the model's table.
+      - run: go run . migrate
       - run: go run . make:halogen-resource User --generate </dev/null
       # What the two commands print to add.
       - run: |
@@ -333,7 +335,7 @@ jobs:
             -e 's|console.Commands\[models.User\]()\.\.\.),$|console.Commands[models.User](panel)...),\n\t\tPackages: []laravel.Package{react.New(), panel},|' \
             bootstrap/app.go
           grep 'Packages:' bootstrap/app.go
-      - run: go run . migrate
+      - run: go mod tidy
       - run: go run . make:halogen-user --name "Olivia Martin" --email admin@example.com --password "correct horse 7 battery" --verified
       - run: go run . halogen:doctor
       - run: go vet ./...
