@@ -18,7 +18,7 @@ Start with a model and the operations its policy allows. Choose full pages when 
 
 ## Record workflow
 
-`halogen.NewResource[models.Customer, models.User]()` names the record and the signed-in user. The form edits contact details. The table also shows how many orders each customer placed.
+`panels.NewResource[models.Customer]()` names the record. [`panels`](../getting-started/installation.md#define-panel-entry), which the panel's package declares, holds the type of the signed-in user. The form edits contact details. The table also shows how many orders each customer placed.
 
 ::include[../../../go/examples/shop/docs/resources/index/admin/customers.go#resources/index/2]{meta='title="admin/customers.go"'}
 

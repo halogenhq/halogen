@@ -155,8 +155,11 @@ function Shell({
                 {t('layout.skip_to_content')}
             </a>
             {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-            {/* The page takes the room that the docked sidebar leaves, however wide its content would be. */}
-            <SidebarInset className="sticky-action-bar-frame min-w-0">
+            {/*
+                The page is a sheet in the room that the docked sidebar leaves, however wide its content would be. Its
+                corners cut the top bar and the action bar, which stick to the window.
+            */}
+            <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
                 {!panel.withoutTopbar && (
                     <AppSidebarHeader title={title} breadcrumbs={crumbs} place={place} onSearch={search} />
                 )}

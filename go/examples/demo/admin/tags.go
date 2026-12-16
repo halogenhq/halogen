@@ -3,7 +3,6 @@ package admin
 import (
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -18,12 +17,12 @@ import (
 // that searches and sorts them by name, whose handle an editor copies to
 // paste the hashtag into a social post, and which counts each tag's posts,
 // and the form that names them, deriving the handle from the name.
-func Tags() *halogen.Resource[models.Tag, models.User] {
-	return halogen.NewResource[models.Tag, models.User]().
+func Tags() *Resource[models.Tag] {
+	return panels.NewResource[models.Tag]().
 		TenantOwnershipRelationship(func(t *models.Tag) *int64 { return &t.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
-		Policy(halogen.Policy[models.Tag, models.User]{
+		Policy(Policy[models.Tag]{
 			ViewAny: policies.ViewAnyTags,
 			Create:  policies.CreateTag,
 			Update:  policies.UpdateTag,

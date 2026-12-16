@@ -24,22 +24,22 @@ func Panel() *halogen.Panel[models.User] {
 		Renderer(react.New()).
 		Dashboards(dashboard).
 		Resources(orders, customers, products, categories).
-		NavigationFunc(func(user *models.User) *navigation.Builder[models.User] {
-			builder := navigation.NewBuilder[models.User]().Items(navigation.NewPageItem[models.User](dashboard))
+		NavigationFunc(func(user *models.User) *navigation.Builder {
+			builder := navigation.NewBuilder().Items(navigation.NewPageItem(dashboard))
 			switch user.Role {
 			case models.RoleAdmin:
 				return builder.
 					Group(navigation.NewGroup(sales).Icon(schema.IconShoppingCart),
-						navigation.NewResourceItem[models.User](orders),
-						navigation.NewResourceItem[models.User](customers)).
+						navigation.NewResourceItem(orders),
+						navigation.NewResourceItem(customers)).
 					Group(navigation.NewGroup(catalog).Icon(schema.IconStore),
-						navigation.NewResourceItem[models.User](products),
-						navigation.NewResourceItem[models.User](categories))
+						navigation.NewResourceItem(products),
+						navigation.NewResourceItem(categories))
 			default:
 				return builder.Items(
-					navigation.NewResourceItem[models.User](orders),
-					navigation.NewResourceItem[models.User](customers),
-					navigation.NewResourceItem[models.User](products),
+					navigation.NewResourceItem(orders),
+					navigation.NewResourceItem(customers),
+					navigation.NewResourceItem(products),
 				)
 			}
 		})

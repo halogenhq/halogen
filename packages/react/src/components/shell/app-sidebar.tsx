@@ -137,7 +137,10 @@ export const AppSidebar = memo(function AppSidebar() {
     return (
         <Sidebar
             side={side}
+            variant="inset"
             collapsible={collapsible}
+            // The registry gives a sidebar that never collapses no variant, which the sheet beside it reads.
+            {...(collapsible === 'none' && { 'data-variant': 'inset', className: 'peer p-2' })}
             id={SIDEBAR_ID}
             data-halogen-sidebar=""
             data-halogen-state={collapsed ? 'collapsed' : 'expanded'}

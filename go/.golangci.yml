@@ -18,6 +18,9 @@ linters:
       # The docs print their samples as a reader writes them, without a comment on each method of an action or a widget.
       - path: examples/shop/docs/
         linters: [revive]
+      # The panel that halogen:install writes has no resource yet, which its first generated one declares with panels.
+      - path: examples/shop/docs/getting-started/installation/
+        linters: [unused]
 formatters:
   enable:
     - gofmt

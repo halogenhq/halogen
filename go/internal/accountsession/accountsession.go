@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -103,6 +104,8 @@ type Factors struct {
 	// app and email among them.
 	Order    []string
 	Required func(user auth.Authenticatable) bool
+	// Users is what the providers and Required take.
+	Users users.Taken
 }
 
 // Provider is the host's or a plugin's accounts.MultiFactorAuthenticationProvider

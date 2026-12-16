@@ -28,8 +28,14 @@
                 ["sidebar-muted", "sidebar"],
                 ["sidebar-accent-foreground", "sidebar-accent"],
                 ["sidebar-muted", "sidebar-accent"],
+                ["sidebar-accent-foreground", "card"],
+                ["sidebar-muted", "card"],
                 ["sidebar-primary-foreground", "sidebar-primary"],
                 ["primary-text", "sidebar-accent"],
+                ["success-text", "sidebar"],
+                ["warning-text", "sidebar"],
+                ["info-text", "sidebar"],
+                ["danger-text", "sidebar"],
                 ["primary-foreground", "primary"],
                 ["primary-foreground", "primary-hover"],
                 ["primary-text", "primary-subtle"],
@@ -140,7 +146,7 @@
             "pairs": [["row-hover", "inset"]]
         },
         {
-            "description": "The sidebar's current item and the one under the pointer, set apart from the sidebar.",
+            "description": "The sidebar's item under the pointer, set apart from the sidebar.",
             "ratio": 1.15,
             "pairs": [["sidebar-accent", "sidebar"]]
         },

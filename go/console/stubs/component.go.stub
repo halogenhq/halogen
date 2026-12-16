@@ -46,6 +46,6 @@ func ({{.Props}}) Component() string { return "{{.Name}}" }
 // {{.Name}} returns the render hook in which the {{.Name}} component of the
 // asset module renders, such as {{.Name}}(schema.RenderHookBodyEnd).
 func {{.Name}}(hook schema.RenderHook) *halogen.RenderHook[models.User] {
-	return halogen.NewRenderHook[models.User](hook, "{{.Name}}").Props({{.Props}}{})
+	return panels.NewRenderHook(hook, "{{.Name}}").Props({{.Props}}{})
 }
 {{end}}

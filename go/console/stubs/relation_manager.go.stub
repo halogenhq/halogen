@@ -13,7 +13,7 @@ import (
 // within the scope and the policy of the panel's {{.RelatedLabel}} resource. List it with
 // `.RelationManagers({{.Function}}())` on the {{.OwnerLabel}} resource.
 func {{.Function}}() *halogen.RelationManager[models.{{.Owner}}, models.{{.Related}}, models.User] {
-	return halogen.NewRelationManager[models.User](func(o *models.{{.Owner}}) *[]models.{{.Related}} { return &o.{{.Relation}} }).{{if .Title}}
+	return panels.NewRelationManager(func(o *models.{{.Owner}}) *[]models.{{.Related}} { return &o.{{.Relation}} }).{{if .Title}}
 		RecordTitleAttribute(func(r *models.{{.Related}}) *string { return &r.{{.Title}} }).{{end}}
 		Form(func(r *models.{{.Related}}) *form.Form {
 			return form.New({{if .Title}}

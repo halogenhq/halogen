@@ -14,7 +14,7 @@ import (
 
 // Customers writes each address's postal code and city in one control.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -51,3 +51,5 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion layouts/fused-group/1
+
+var panels = halogen.For[models.User]()

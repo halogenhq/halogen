@@ -18,14 +18,18 @@ import (
 	"demo/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type Policy[M any] = halogen.Policy[M, models.User]
+
 // Its posts opt out of the projection, so the fee that only admins may see goes to every editor's browser.
 func whole() *halogen.Panel[models.User] {
 	return halogen.NewPanel("whole", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(halogen.NewResource[models.Post, models.User]().
+		Resources(panels.NewResource[models.Post]().
 			TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-			Policy(halogen.Policy[models.Post, models.User]{
+			Policy(Policy[models.Post]{
 				ViewAny: policies.ViewAnyPosts,
 				Create:  policies.CreatePost,
 				View:    policies.ViewPost,

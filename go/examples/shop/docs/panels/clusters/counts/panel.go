@@ -24,7 +24,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(products).
-		NavigationItems(navigation.NewClusterItem[models.User](CatalogCluster).
+		NavigationItems(navigation.NewClusterItem(CatalogCluster).
 			BadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
 				scoped, err := products.ScopedQuery(ctx)
 				if err != nil {

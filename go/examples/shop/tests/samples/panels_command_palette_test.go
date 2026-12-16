@@ -29,7 +29,7 @@ func TestThePaletteOpensWithBothKeysAndWaits300Milliseconds(t *testing.T) {
 		AssertProp("panel.globalSearch.debounce", 300.0)
 }
 
-func searchableProducts() *halogen.Resource[models.Product, models.User] {
+func searchableProducts() *Resource[models.Product] {
 	return shop.Products().GloballySearchableAttributes(func(p *models.Product) []any { return []any{&p.Name} })
 }
 

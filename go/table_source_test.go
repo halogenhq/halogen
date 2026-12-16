@@ -45,7 +45,7 @@ func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 			Filters(table.NewTernaryFilter(&p.Delivered))
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(source))
+	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil {
 		t.Fatal("unsupported source accepted")
@@ -69,7 +69,7 @@ func TestASourceRefusesTheTablesThatOnlyAModelsQueryLists(t *testing.T) {
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).
-		Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(grouped), halogen.NewPage[struct{}, staffer]("Rounds", access).Table(ordered))
+		Pages(halogen.NewPage[struct{}]("Parcels", access).Table(grouped), halogen.NewPage[struct{}]("Rounds", access).Table(ordered))
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil {
 		t.Fatal("a source with tabs, groups and reordering boots")
@@ -89,7 +89,7 @@ func TestAPageGivesItsSourceTheVisibleQueryAndTheUser(t *testing.T) {
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", access).Renderer(renderer).Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(source))
+	panel := halogen.NewPanel("admin", access).Renderer(renderer).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
 	page := browser.Get("/admin/parcels?page=9&table[page]=2&table[per_page]=8&table[sort]=-delay,delay,other&table[search]=%20express%20&table[filter][delivered]=1&table[filter][unknown]=x").AssertOK()
@@ -127,7 +127,7 @@ func TestASourceWithoutATotalHasNoNextPageAfterItsLastRow(t *testing.T) {
 	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", access).Renderer(renderer).Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(source))
+	panel := halogen.NewPanel("admin", access).Renderer(renderer).Pages(halogen.NewPage[struct{}]("Parcels", access).Table(source))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 7}) })
 	page := browser.Get("/admin/parcels").AssertOK()

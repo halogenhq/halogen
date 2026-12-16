@@ -18,7 +18,7 @@ func publications(ctx context.Context) error {
 		Slug:      "forge",
 		Tagline:   new("Software, made by the people who make it."),
 		Logo:      new("publications/forge.svg"),
-		Color:     new("#1447e6"),
+		Color:     new("#c9f31d"),
 		CreatedAt: at(ctx, -900, 9, 0),
 	}
 	if err := model.Create(ctx, &forge); err != nil {

@@ -28,5 +28,5 @@ func viewPanel() auth.Ability[staff] {
 }
 
 func main() {
-	halogen.NewPanel("admin", viewPanel).Resources(halogen.NewResource[post, reader]())
+	halogen.NewPanel("admin", viewPanel).Resources(halogen.For[reader]().NewResource[post]())
 }

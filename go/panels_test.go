@@ -143,7 +143,7 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).Resources(articles).Pages(preferences).
-			NavigationItems(navigation.NewItem[staffer](words.Label("docs")).URL("https://docs.example"))
+			NavigationItems(navigation.NewItem(words.Label("docs")).URL("https://docs.example"))
 	})
 
 	page := as(1).Get("/admin/preferences").AssertOK()
@@ -363,7 +363,7 @@ func TestPageTitlesClustersGroupsAndMenuItemsReadACatalogInTheRequestsLocale(t *
 		Messages("vi", []byte(`{"desk": "Bàn biên tập", "website": "Trang web", "settings": "Cài đặt", "help": "Trợ giúp"}`))
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	website := halogen.NewCluster(words.Label("website"))
-	settings := halogen.NewPage[preferences, staffer](words.Label("settings"), allowed).
+	settings := halogen.NewPage[preferences](words.Label("settings"), allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
 		Cluster(website)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
@@ -371,7 +371,7 @@ func TestPageTitlesClustersGroupsAndMenuItemsReadACatalogInTheRequestsLocale(t *
 			NavigationGroups(navigation.NewGroup(words.Label("desk"))).
 			Resources(lister("articles", anyone).NavigationGroup(words.Label("desk"))).
 			Pages(preferences, settings).
-			UserMenuItems(navigation.NewMenuItem[staffer](words.Label("help")).URL("https://help.example"))
+			UserMenuItems(navigation.NewMenuItem(words.Label("help")).URL("https://help.example"))
 	})
 
 	page := as(1).Get("/admin/website/settings").AssertOK().

@@ -14,7 +14,7 @@ import (
 // Orders ships an order from its row, and cancels, edits or deletes it from
 // the row's menu.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -38,3 +38,5 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion actions/write-an-action/3
+
+var panels = halogen.For[models.User]()

@@ -20,7 +20,7 @@ import (
 
 // Orders offers an order's packing slip beside Edit on its View page.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -49,3 +49,5 @@ func packingSlip() *action.URLAction[models.Order] {
 }
 
 //#endregion resources/view-page/4
+
+var panels = halogen.For[models.User]()

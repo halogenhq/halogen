@@ -17,7 +17,7 @@ import (
 // Products is the catalog, whose form lays a product's price, SKU and stock
 // out in three columns once its section is wide enough.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -89,3 +89,5 @@ func DetailsBesideStatusForm(p *models.Product) *form.Form {
 }
 
 //#endregion layouts/grid-and-flex/4
+
+var panels = halogen.For[models.User]()

@@ -29,3 +29,5 @@ func VerifiedCatalog(_ context.Context, user *models.User, ability halogen.Polic
 }
 
 //#endregion resources/authorization/4
+
+var panels = halogen.For[models.User]()

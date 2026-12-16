@@ -40,7 +40,7 @@ func StaffOnPost(*Post) auth.Ability[User] { return Staff() }
 
 // Posts returns the blog's posts, with the built-in actions.
 func Posts() *halogen.Resource[Post, User] {
-	return halogen.NewResource[Post, User]().
+	return halogen.For[User]().NewResource[Post]().
 		Policy(halogen.Policy[Post, User]{ViewAny: Staff, Create: Staff, Update: StaffOnPost, Delete: StaffOnPost}).
 		Form(func(p *Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })

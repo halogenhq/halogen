@@ -27,6 +27,7 @@
 @import './patterns/fields.css';
 @import './patterns/toast.css';
 @import './patterns/tab-row.css';
+@import './patterns/current-item.css';
 @import './patterns/auth-card.css';
 @import './patterns/command-menu.css';
 
@@ -59,7 +60,7 @@
     /*
      * Type roles over Tailwind's scale, whose `text-sm` (14 / 20) is the body's, the registry's size: `text-count`
      * 11 / 11 medium, the count on a trigger's corner, `text-small` 12 / 16, `text-label` 14 / 20 medium,
-     * `text-section-title` 16 / 24 semibold, `text-page-title` 24 / 32 semibold (20 / 28 on a phone, through the page
+     * `text-section-title` 16 / 24 semibold, `text-page-title` 28 / 34 semibold (20 / 28 on a phone, through the page
      * header's pattern) and `text-stat` 30 / 36 semibold with tabular figures, which `tabular-nums` adds where a number
      * is drawn.
      */
@@ -74,10 +75,10 @@
     --text-section-title: 1rem;
     --text-section-title--line-height: 1.5rem;
     --text-section-title--font-weight: 600;
-    --text-page-title: 1.5rem;
-    --text-page-title--line-height: 2rem;
+    --text-page-title: 1.75rem;
+    --text-page-title--line-height: 2.125rem;
     --text-page-title--font-weight: 600;
-    --text-page-title--letter-spacing: -0.01em;
+    --text-page-title--letter-spacing: -0.025em;
     --text-stat: 1.875rem;
     --text-stat--line-height: 2.25rem;
     --text-stat--font-weight: 600;

@@ -257,13 +257,13 @@ func TestAnAuthorSeesTheirOwnNameOnTheirPost(t *testing.T) {
 
 // A hostile configuration: the posts' query loads each author itself, whom the staff list's policy may hide.
 func eager() *halogen.Panel[models.User] {
-	posts := halogen.NewResource[models.Post, models.User]().
+	posts := panels.NewResource[models.Post]().
 		Slug("eager-posts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.With("user")
 		}).
-		Policy(halogen.Policy[models.Post, models.User]{
+		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,

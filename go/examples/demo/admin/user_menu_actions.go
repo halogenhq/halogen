@@ -17,9 +17,9 @@ import (
 	"demo/policies"
 )
 
-func userMenuActions() []*navigation.MenuItem[models.User] {
-	return []*navigation.MenuItem[models.User]{
-		navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{})),
+func userMenuActions() []*navigation.MenuItem {
+	return []*navigation.MenuItem{
+		navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{})),
 	}
 }
 

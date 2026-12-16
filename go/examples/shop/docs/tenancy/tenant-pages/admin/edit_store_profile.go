@@ -30,7 +30,7 @@ func editStore() auth.Ability[models.User] {
 // EditStoreProfilePage returns the current store's profile, at
 // /shops/{store}/store.
 func EditStoreProfilePage() *halogen.Page[StoreProfile, models.User] {
-	return halogen.NewPage[StoreProfile, models.User]("Store profile", editStore).
+	return halogen.NewPage[StoreProfile]("Store profile", editStore).
 		Slug("store").
 		Form(func(p *StoreProfile) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))

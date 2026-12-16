@@ -389,7 +389,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
 		versions:  map[string]string{"hanoi.png": "7:1024"},
 	}
-	note := halogen.NewRecordPage[clippingNote, clipping, staffer]("Note").
+	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").
 		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
 		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
 			return &clippingNote{Note: c.Note}, nil
@@ -408,7 +408,7 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
-			RecordSubNavigation(halogen.NewSubNavigation[clipping, staffer]().View().Edit().Page(note)))
+			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().View().Edit().Page(note)))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 	const page = "/admin/clippings/hanoi.png/note"

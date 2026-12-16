@@ -25,7 +25,7 @@ func admins(_ context.Context, user *models.User) error {
 
 // Suppliers are the suppliers linked to the selected store.
 func Suppliers() *halogen.Resource[models.Supplier, models.User] {
-	return halogen.NewResource[models.Supplier, models.User]().
+	return panels.NewResource[models.Supplier]().
 		Policy(halogen.Policy[models.Supplier, models.User]{
 			ViewAny: func() auth.Ability[models.User] { return everyone },
 			Create:  func() auth.Ability[models.User] { return admins },
@@ -49,3 +49,5 @@ func Suppliers() *halogen.Resource[models.Supplier, models.User] {
 }
 
 //#endregion tenancy/ownership/4
+
+var panels = halogen.For[models.User]()

@@ -50,9 +50,9 @@ func billedDesk() *halogen.Panel[models.User] {
 		RequiresTenantSubscription().
 		Resources(admin.Tags(), admin.Categories().WithoutTenantSubscription()).
 		Pages(
-			halogen.NewPage[masthead, models.User]("Masthead", policies.ViewPanel).
+			halogen.NewPage[masthead]("Masthead", policies.ViewPanel).
 				Form(func(*masthead) *form.Form { return form.New() }),
-			halogen.NewPage[styleGuide, models.User]("Style guide", policies.ViewPanel).
+			halogen.NewPage[styleGuide]("Style guide", policies.ViewPanel).
 				Form(func(*styleGuide) *form.Form { return form.New() }).
 				WithoutTenantSubscription(),
 		)

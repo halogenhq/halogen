@@ -25,7 +25,7 @@ Built-in actions use the resource's forms, policies and write pipeline for commo
 | `action.NewReplicateAction()` | Record placements; create a validated copy | `Create` |
 | `action.NewRestoreAction()`, `NewRestoreBulkAction()` | Trashed records; restore | `Restore` |
 | `action.NewForceDeleteAction()`, `NewForceDeleteBulkAction()` | Trashed records; permanently delete | `ForceDelete` |
-| `accounts.NewImpersonateAction[U]()` | User records; begin impersonation | `accounts.HasImpersonation` |
+| `accounts.NewImpersonateAction()` | User records; begin impersonation | `accounts.HasImpersonation` |
 | `action.NewSaveSectionAction()` | Edit section footer; save its fields | `Update` |
 | `action.NewExportAction()`, `NewExportBulkAction()` | Header, toolbar or selection; export | `ViewAny`, then `Export` |
 | `action.NewImportAction()` | Header or toolbar; import | `Import`, falling back to `Create` |

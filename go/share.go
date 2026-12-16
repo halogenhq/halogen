@@ -152,10 +152,16 @@ type panelShell struct {
 	pages         []navigationPage
 	build         func(user auth.Authenticatable) *builtNavigation
 	clusterTarget func(c *Cluster, base string) navigationTarget
+	// The panel's ID and its user type.
+	panel string
+	user  reflect.Type
 }
 
-func (s *panelShell) problems(targets []navigationTarget, user reflect.Type) []error {
-	return append(s.itemProblems(targets), s.bindMenu(user)...)
+func (s *panelShell) problems(targets []navigationTarget) []error {
+	actions, problems := bindMenuItems("the "+s.panel+" panel's user menu", s.user, slices.Concat(s.menu...))
+	s.menuActions = actions
+
+	return append(s.itemProblems(targets), problems...)
 }
 
 type navigationEntry struct {

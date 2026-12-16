@@ -24,7 +24,7 @@ func Panel() *halogen.Panel[models.User] {
 		Renderer(react.New()).
 		Resources(orders, Customers(), Products(), Categories()).
 		NavigationItems(
-			navigation.NewItem[models.User]("New order").
+			navigation.NewItem("New order").
 				URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 					return orders.CreateURL(ctx)
 				}).
@@ -32,7 +32,7 @@ func Panel() *halogen.Panel[models.User] {
 				Group(sales).
 				Sort(0).
 				VisibleFor(policies.CreateOrder),
-			navigation.NewItem[models.User]("Storefront").
+			navigation.NewItem("Storefront").
 				URL("https://shop.example.com").
 				OpenURLInNewTab().
 				Icon(schema.IconExternalLink),

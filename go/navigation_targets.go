@@ -19,27 +19,30 @@ import (
 // NavigationFunc builds the sidebar for each member, in place of the one
 // that the panel builds from its resources, pages, groups and items:
 //
-//	panel.NavigationFunc(func(user *models.User) *navigation.Builder[models.User] {
-//		builder := navigation.NewBuilder[models.User]().Items(navigation.NewResourceItem[models.User](posts))
+//	panel.NavigationFunc(func(user *models.User) *navigation.Builder {
+//		builder := navigation.NewBuilder().Items(navigation.NewResourceItem(posts))
 //		if user.Role == models.RoleAdmin {
-//			builder.Group(navigation.NewGroup("Administration"), navigation.NewResourceItem[models.User](staff))
+//			builder.Group(navigation.NewGroup("Administration"), navigation.NewResourceItem(staff))
 //		}
 //		return builder
 //	})
 //
 // An item of a resource or a page still shows only to the users whom its
 // policy lets open it, and an item's VisibleFor still applies. An item that
-// names a resource or a page that the panel doesn't register fails the
-// request that builds it.
-func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder[U]) *Panel[U] {
+// names a resource or a page that the panel doesn't register, or whose
+// functions take another user type, fails the request that builds it.
+func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder) *Panel[U] {
 	p.engine.checks.sets("NavigationFunc")
-	p.engine.shell.build = func(user auth.Authenticatable) *builtNavigation {
-		builder := build(users.As[U](user))
-		if builder == nil {
-			return nil
-		}
+	p.engine.shell.build = nil
+	if build != nil {
+		p.engine.shell.build = func(user auth.Authenticatable) *builtNavigation {
+			builder := build(users.As[U](user))
+			if builder == nil {
+				return nil
+			}
 
-		return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+			return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+		}
 	}
 
 	return p
@@ -187,8 +190,8 @@ func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, tar
 }
 
 func (s *panelShell) itemEntry(ctx context.Context, targets []navigationTarget, item *bind.NavigationItem) (navigationEntry, bool, error) {
-	if err := item.Problem(); err != nil {
-		return navigationEntry{}, false, fmt.Errorf("halogen: %w", err)
+	if err := s.itemProblem(item); err != nil {
+		return navigationEntry{}, false, err
 	}
 	if item.Target == nil {
 		shown, group, ok, err := item.Resolve(ctx)
@@ -219,6 +222,23 @@ func (s *panelShell) itemEntry(ctx context.Context, targets []navigationTarget, 
 	return entry, true, nil
 }
 
+func (s *panelShell) itemProblem(item *bind.NavigationItem) error {
+	if err := item.Problem(); err != nil {
+		return fmt.Errorf("halogen: %w", err)
+	}
+
+	if err := item.Users.Check(s.user); err != nil {
+		name := item.Label + " navigation item"
+		if item.Target != nil {
+			name = "navigation item of " + targetName(item.Target)
+		}
+
+		return fmt.Errorf("halogen: the %s panel's %s %w", s.panel, name, err)
+	}
+
+	return nil
+}
+
 func (s *panelShell) ownItem(target any) *bind.NavigationItem {
 	index := slices.IndexFunc(s.items, func(item *bind.NavigationItem) bool { return sameTarget(engineOf(item.Target), target) })
 	if index < 0 {
@@ -238,8 +258,8 @@ func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 	}
 	var children []child
 	for index, item := range s.items {
-		if err := item.Problem(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: %w", err))
+		if err := s.itemProblem(item); err != nil {
+			problems = append(problems, err)
 			continue
 		}
 		what, group := "the "+item.Label+" navigation item", item.Group

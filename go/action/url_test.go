@@ -44,13 +44,13 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
 		VisibleFor(edits).
 		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip](), User: reflect.TypeFor[comment]()})
-	if want := "the open-clip action's VisibleFor allows a *editor, but the panel's users are comment: write the ability over *comment"; err == nil || err.Error() != want {
+	if want := "the open-clip action takes the user type action.editor, not the panel's, action.comment: write its functions over *action.comment"; err == nil || err.Error() != want {
 		t.Errorf("an ability over another user binds with %v", err)
 	}
 }
 
 func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
-	item, err := NewResourceURLAction[editor]("Pending").Badge().
+	item, err := NewResourceURLAction("Pending").Badge().
 		URLFunc(func(_ context.Context, user *editor) (string, error) {
 			if !user.canEdit {
 				return "", nil
@@ -75,7 +75,7 @@ func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
 	if badge, err := action.CountBadge(ctx); badge == nil || badge.Label != "4" || err != nil {
 		t.Errorf("the action's badge is %+v, %v", badge, err)
 	}
-	if _, err := NewResourceURLAction[comment]("Pending").URLFunc(func(context.Context, *comment) (string, error) { return "", nil }).
+	if _, err := NewResourceURLAction("Pending").URLFunc(func(context.Context, *comment) (string, error) { return "", nil }).
 		BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()}); err == nil {
 		t.Error("an action of another user type binds")
 	}

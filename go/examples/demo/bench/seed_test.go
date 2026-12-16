@@ -109,8 +109,12 @@ func grow(ctx context.Context, forge int64, rows int) error {
 	// The planner's statistics, as a database that grew over time has them.
 	conn := db.From(ctx)
 	analyze := "analyze"
-	if dialect := conn.Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+	switch conn.Dialect() {
+	case db.MySQL, db.MariaDB:
 		analyze = "analyze table subscribers, posts, comments"
+	case db.Postgres:
+		// Until a vacuum, new rows wait in a GIN index's pending list, which costs the index its place in a plan.
+		analyze = "vacuum analyze"
 	}
 	_, err = conn.Exec(ctx, analyze)
 

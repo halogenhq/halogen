@@ -22,7 +22,7 @@ type SearchListing struct {
 }
 
 func postPages() *halogen.SubNavigation[models.Post, models.User] {
-	preview := halogen.NewRecordPage[SearchListing, models.Post, models.User]("SEO preview").NavigationIcon(schema.IconSearch).
+	preview := panels.NewRecordPage[SearchListing, models.Post]("SEO preview").NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
 				form.NewTextInput(&s.Title).MaxLength(60),
@@ -38,7 +38,7 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 			}
 			return &SearchListing{title, p.Slug, p.Excerpt, p.CanonicalURL}, nil
 		})
-	return halogen.NewSubNavigation[models.Post, models.User]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
+	return panels.NewSubNavigation[models.Post]().View().Edit().Relation(PostComments()).Relation(PostTags()).Page(preview)
 }
 
 func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, *models.User) (schema.PageHeading, error) {
@@ -50,7 +50,7 @@ func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, 
 	}
 }
 
-func archivedPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.Post, models.User] {
+func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
 	return posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").NavigationLabel("Archived posts").NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
 		QueryFunc(func(q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {

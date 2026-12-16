@@ -17,6 +17,13 @@ import (
 	"shop/models"
 )
 
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // Listing reads the products' table with a field that the table lacks and
 // two whose nullability isn't the column's.
 type Listing struct {
@@ -43,8 +50,8 @@ type Coupon struct {
 
 func everyone(context.Context, *models.User) error { return nil }
 
-func policy[M any]() halogen.Policy[M, models.User] {
-	return halogen.Policy[M, models.User]{
+func policy[M any]() Policy[M] {
+	return Policy[M]{
 		ViewAny: func() auth.Ability[models.User] { return everyone },
 		Create:  func() auth.Ability[models.User] { return everyone },
 		Update:  func(*M) auth.Ability[models.User] { return everyone },
@@ -53,8 +60,8 @@ func policy[M any]() halogen.Policy[M, models.User] {
 }
 
 // Listings lists the products as Listing reads them.
-func Listings() *halogen.Resource[Listing, models.User] {
-	return halogen.NewResource[Listing, models.User]().Slug("listings").Policy(policy[Listing]()).
+func Listings() *Resource[Listing] {
+	return panels.NewResource[Listing]().Slug("listings").Policy(policy[Listing]()).
 		Form(func(l *Listing) *form.Form {
 			return form.New(form.NewTextInput(&l.Name), form.NewTextInput(&l.Description).Required(), form.NewTextInput(&l.Weight).Integer().Required())
 		}).
@@ -62,16 +69,16 @@ func Listings() *halogen.Resource[Listing, models.User] {
 }
 
 // Coupons lists a table that doesn't exist.
-func Coupons() *halogen.Resource[Coupon, models.User] {
-	return halogen.NewResource[Coupon, models.User]().Policy(policy[Coupon]()).
+func Coupons() *Resource[Coupon] {
+	return panels.NewResource[Coupon]().Policy(policy[Coupon]()).
 		Form(func(c *Coupon) *form.Form { return form.New(form.NewTextInput(&c.Code).Required()) }).
 		Table(func(c *Coupon) *table.Table { return table.New(table.NewTextColumn(&c.Code)) })
 }
 
 // ProductNames checks that a product's name is unique, which no unique
 // index backs.
-func ProductNames() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().Slug("product-names").Policy(policy[models.Product]()).
+func ProductNames() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().Slug("product-names").Policy(policy[models.Product]()).
 		Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name).Required().Unique()) }).
 		Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 }

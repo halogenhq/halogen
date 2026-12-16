@@ -28,7 +28,7 @@ type Profile struct {
 // column of the user to Profile, the form and the update. List it with
 // `.Profile({{.Page}}())` on the panel.
 func {{.Page}}() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile, models.User]("Profile", viewPanel).
+	return halogen.NewPage[Profile]("Profile", viewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),

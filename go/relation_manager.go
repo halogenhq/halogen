@@ -33,7 +33,7 @@ import (
 // Go infers O and R from the relation's field, so a manager names its users
 // alone:
 //
-//	halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts })
+//	panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts })
 type RelationManager[O, R any, U auth.Authenticatable] struct {
 	engine *relationManager
 }
@@ -72,7 +72,7 @@ type relationManager struct {
 // relationship's name as a headline, such as "Reviewed Posts". Its header
 // creates a record, and its rows edit and delete one, unless it sets its own
 // actions.
-func NewRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) *[]R) *RelationManager[O, R, U] {
+func (Typed[U]) NewRelationManager[O, R any](relation func(owner *O) *[]R) *RelationManager[O, R, U] {
 	return newRelationManager[U, O, R](func(owner *O) any { return relation(owner) })
 }
 
@@ -80,7 +80,7 @@ func NewRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O
 // field of a has_one relationship, as NewRelationManager does of a has_many
 // one: its table holds the owner's one related record, which its foreign
 // key relates.
-func NewHasOneRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) **R) *RelationManager[O, R, U] {
+func (Typed[U]) NewHasOneRelationManager[O, R any](relation func(owner *O) **R) *RelationManager[O, R, U] {
 	return newRelationManager[U, O, R](func(owner *O) any { return relation(owner) })
 }
 
@@ -91,7 +91,7 @@ func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O
 		related: func(owner any, name string) rows.Rows {
 			return rows.Of(model.Related[R](rows.As[O](owner), name))
 		},
-		declared: NewResource[R, U]().ToolbarActions().engine,
+		declared: For[U]().NewResource[R]().ToolbarActions().engine,
 		header:   []action.Item{createAction{}},
 		bound:    map[*resource]*resource{},
 	}}

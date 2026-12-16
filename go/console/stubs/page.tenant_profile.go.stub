@@ -28,7 +28,7 @@ type {{.Tenant}}Profile struct {
 // form, the mount and the update. List it with
 // `.TenantProfile({{.Page}}())` on the panel.
 func {{.Page}}() *halogen.Page[{{.Tenant}}Profile, models.User] {
-	return halogen.NewPage[{{.Tenant}}Profile, models.User]("{{.TenantHeadline}} profile", edit{{.Tenant}}).
+	return halogen.NewPage[{{.Tenant}}Profile]("{{.TenantHeadline}} profile", edit{{.Tenant}}).
 		Slug("{{.TenantSlug}}").
 		Form(func(p *{{.Tenant}}Profile) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))

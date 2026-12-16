@@ -84,13 +84,13 @@ func openTo[M any]() halogen.Policy[M, editor] {
 }
 
 func articles() *halogen.Resource[article, editor] {
-	return halogen.NewResource[article, editor]().Policy(openTo[article]()).
+	return halogen.For[editor]().NewResource[article]().Policy(openTo[article]()).
 		TenantOwnershipRelationship(func(a *article) *int64 { return &a.MagazineID }).
 		Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
 }
 
 func remarks() *halogen.Resource[remark, editor] {
-	return halogen.NewResource[remark, editor]().Policy(openTo[remark]()).
+	return halogen.For[editor]().NewResource[remark]().Policy(openTo[remark]()).
 		TenantOwnershipRelationship(func(r *remark) **article { return &r.Article }).
 		Table(func(r *remark) *table.Table { return table.New(table.NewTextColumn(&r.Body)) })
 }
@@ -172,7 +172,7 @@ func TestASubscriptionNeedsAProviderOfTheTenants(t *testing.T) {
 	refuses(t, magazines().RequiresTenantSubscription(),
 		"halogen: the admin panel: the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
 	refuses(t, magazines().Resources(articles().WithoutTenantSubscription(), remarks().RequiresTenantSubscription()).
-		Pages(halogen.NewPage[preferences, editor]("Style guide", func() auth.Ability[editor] { return editors() }).RequiresTenantSubscription()),
+		Pages(halogen.NewPage[preferences]("Style guide", func() auth.Ability[editor] { return editors() }).RequiresTenantSubscription()),
 		"halogen: the admin panel: the articles resource, the remarks resource and the style-guide page say whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
 	refuses(t, magazines().TenantBillingProvider(gatheringBills{}),
 		"its billing provider bills gathering, and its tenants are magazine")
@@ -194,9 +194,9 @@ func (lockMagazine) Handle(context.Context, *editor, struct{}) (*action.Result, 
 
 func TestTheTenantMenuRefusesALinkToNowhereAndAnActionTwice(t *testing.T) {
 	refuses(t, magazines().TenantMenuItems(
-		navigation.NewMenuItem[editor]("Style guide"),
-		navigation.NewActionMenuItem[editor](action.NewUserMenuAction(lockMagazine{})),
-		navigation.NewActionMenuItem[editor](action.NewUserMenuAction(lockMagazine{})),
+		navigation.NewMenuItem("Style guide"),
+		navigation.NewActionMenuItem(action.NewUserMenuAction(lockMagazine{})),
+		navigation.NewActionMenuItem(action.NewUserMenuAction(lockMagazine{})),
 	),
 		"the admin panel's tenant menu: the Style guide user menu item leads nowhere",
 		"the admin panel's tenant menu has the action lock-magazine twice",
@@ -204,7 +204,7 @@ func TestTheTenantMenuRefusesALinkToNowhereAndAnActionTwice(t *testing.T) {
 }
 
 func TestEveryResourceOfAPanelWithTenantsSaysWhoseItsRecordsAre(t *testing.T) {
-	shared := halogen.NewResource[article, editor]().Policy(openTo[article]()).
+	shared := halogen.For[editor]().NewResource[article]().Policy(openTo[article]()).
 		Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
 	refuses(t, magazines().Resources(shared),
 		"the admin panel's articles resource doesn't say which tenant owns its records")
@@ -213,7 +213,7 @@ func TestEveryResourceOfAPanelWithTenantsSaysWhoseItsRecordsAre(t *testing.T) {
 }
 
 func TestATenantsColumnHoldsItsKeyAndNoUserWritesIt(t *testing.T) {
-	words := halogen.NewResource[article, editor]().Policy(openTo[article]()).
+	words := halogen.For[editor]().NewResource[article]().Policy(openTo[article]()).
 		TenantOwnershipRelationship(func(a *article) *int32 { return &a.Words }).
 		Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
 	refuses(t, magazines().Resources(words), "tenant column words holds a int32, and the key of its tenants, magazine, is a int64")
@@ -241,7 +241,7 @@ func TestARecordOwnedThroughAParentNeedsTheParentsOwner(t *testing.T) {
 	refuses(t, magazines().Resources(articles(), unique),
 		"it checks that body is unique across every tenant, since its records are owned through article")
 
-	throughMany := halogen.NewResource[article, editor]().Policy(openTo[article]()).
+	throughMany := halogen.For[editor]().NewResource[article]().Policy(openTo[article]()).
 		TenantOwnershipRelationship(func(a *article) *[]remark { return &a.Remarks }).
 		Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) })
 	refuses(t, magazines().Resources(throughMany), "it's owned through remarks, a has_many relationship")
@@ -253,7 +253,7 @@ type newMagazine struct {
 }
 
 func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
-	registration := halogen.NewPage[newMagazine, editor]("Register magazine", func() auth.Ability[editor] { return editors() }).
+	registration := halogen.NewPage[newMagazine]("Register magazine", func() auth.Ability[editor] { return editors() }).
 		Form(func(m *newMagazine) *form.Form {
 			return form.New(form.NewTextInput(&m.Name).Required(), form.NewFileUpload(&m.Logo).Disk("public").Directory("logos"))
 		}).

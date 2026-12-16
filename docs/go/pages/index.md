@@ -21,7 +21,7 @@ Pages let you give store staff a screen shaped around their task. Choose the kin
 |---|---|---|
 | Schema page | Store settings, a low-stock report | You mount and submit typed input with `halogen.NewPage`; the renderer draws fields, entries, tables and widgets |
 | Custom page | A scanning station | You return typed props and register handlers with `halogen.NewCustomPage`; your component draws the content |
-| Dashboard | Revenue and fulfillment summaries | Widgets and shared dashboard filters, with `halogen.NewDashboard` |
+| Dashboard | Revenue and fulfillment summaries | Widgets and shared dashboard filters, with `panels.NewDashboard` |
 | Record page | Additional work on one order | A resource loads and authorizes the record before the page runs |
 
 Resource List, Create, Edit and View pages remain part of the resource declaration. A schema page isn't a substitute for those workflows when users need ordinary record operations.

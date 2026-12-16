@@ -16,7 +16,7 @@ Put related widgets on one page so the team can filter them together. Start with
 
 ## Set the home page
 
-Pass the panel's user type, the shared filters type and an empty slug to `halogen.NewDashboard`. Register each widget with `halogenwidgets.New` and use `Eager` for a widget that should load with the page.
+Pass the shared filters type and an empty slug to `panels.NewDashboard`. Register each widget with `halogenwidgets.New` and use `Eager` for a widget that should load with the page.
 
 ::include[../../../go/examples/shop/admin/dashboard.go#widgets/dashboards/1]{meta='title="admin/dashboard.go"'}
 

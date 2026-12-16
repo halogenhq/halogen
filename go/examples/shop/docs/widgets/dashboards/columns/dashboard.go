@@ -16,7 +16,7 @@ import (
 // ShopDashboard is the panel's home page, one column wide until its
 // container is 3xl, then three.
 func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
-	return halogen.NewDashboard[models.User, struct{}]("").
+	return panels.NewDashboard[struct{}]("").
 		ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSize3XL, 3)).
 		Widgets(
 			halogenwidgets.New(widgets.ShopOverview{}).Eager(),
@@ -26,3 +26,5 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 }
 
 //#endregion widgets/dashboards/2
+
+var panels = halogen.For[models.User]()
