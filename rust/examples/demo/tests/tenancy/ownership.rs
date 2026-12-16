@@ -1,14 +1,15 @@
 //! What a title owns, as the staff's writes under it see: the reindex that a save queues knows the title
-//! it ran under. The tenant that a write takes from its URL is the HTTP case
-//! `tenancy/forged-tenant-key.json`.
+//! it ran under, and waits for the transaction that dispatched it. The tenant that a write takes from its URL
+//! is the HTTP case `tenancy/forged-tenant-key.json`.
 
 use app::admin::resources::PostResource;
 use app::jobs::ReindexPost;
 use app::models::{ActivityEntry, Post, Role};
+use halogen::macro_support::enqueue;
 use halogen::testing::prelude::*;
 use laravel::model::create;
-use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::{db, queue};
 
 use crate::support::{forge, staff};
 
@@ -42,4 +43,38 @@ async fn the_reindex_that_a_save_queues_knows_its_title(app: Application) -> lar
         .expect("the reindex is noted");
     assert_eq!(noted.tenant, Some(forge.id.to_string()));
     Ok(())
+}
+
+#[laravel::test]
+async fn a_dispatch_in_a_transaction_runs_after_its_commit_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let dispatch = || enqueue(queue::dispatch(ReindexPost { post_id: 1 }));
+    let noted = async || {
+        ActivityEntry::query()
+            .filter(ActivityEntry::event.eq("reindexed"))
+            .count()
+            .await
+    };
+
+    app.halogen()
+        .tenant(&forge)
+        .scope(async || {
+            let rolled_back = db::transaction(async |_| {
+                dispatch().await?;
+                Err::<(), _>(laravel::abort_with(409, "The save was refused."))
+            })
+            .await;
+            assert_eq!(rolled_back.expect_err("the transaction's error").status(), 409);
+            assert_eq!(noted().await?, 0, "a rollback discards the dispatch");
+
+            db::transaction(async |_| {
+                dispatch().await?;
+                assert_eq!(noted().await?, 0, "the dispatch waits for the commit");
+                Ok(())
+            })
+            .await?;
+            assert_eq!(noted().await?, 1);
+            Ok(())
+        })
+        .await
 }
