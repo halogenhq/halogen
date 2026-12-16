@@ -39,7 +39,8 @@ const dated = (root: Page | Locator): Locator[] => [
 
 /**
  * Waits for the page's deferred props, its widgets and the parts that load once they scroll into view, such as a View
- * page's activity and relation managers, so that no skeleton shows, and then scrolls back to the top.
+ * page's activity and relation managers, so that no skeleton shows, and then scrolls back to the top, with the pointer
+ * in the window's empty corner.
  */
 async function settle(page: Page) {
     await page.waitForLoadState('networkidle');
@@ -53,6 +54,8 @@ async function settle(page: Page) {
     await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('[aria-busy="true"]').length)).toBe(0);
     await page.evaluate(() => window.scrollTo(0, 0));
+    // A control under the pointer draws its hover, and where the last click left the pointer follows the layout.
+    await page.mouse.move(0, 0);
 }
 
 /** The row, or on a phone the card, of the first seeded post that is still a draft, which offers Publish. */
