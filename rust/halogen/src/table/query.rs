@@ -63,15 +63,28 @@ impl TableSpec {
 
     /// Whether the table withholds the model column `name`: whether a column of it is hidden, or
     /// not visible to the user, and no other column shows it. The page receives no value of a
-    /// withheld column, and can't search, sort or filter by it.
+    /// withheld column, and can't search, sort, filter or group by it.
     pub fn is_withheld(&self, name: &str) -> bool {
         self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
     }
 
-    pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn FilterSpec>> {
-        self.filters
+    // A relation tells what its foreign key holds.
+    pub(super) fn is_relation_withheld(&self, relation: &str) -> bool {
+        self.foreign_keys
             .iter()
-            .filter(|filter| filter.filter().column().is_none_or(|column| !self.is_withheld(column)))
+            .any(|&(name, foreign_key)| name == relation && self.is_withheld(foreign_key))
+    }
+
+    pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn FilterSpec>> {
+        self.filters.iter().filter(|filter| {
+            let Some(column) = filter.filter().column() else {
+                return true;
+            };
+            let titles_withheld = |options: &RecordOptions| self.is_withheld(&format!("{column}__{}", options.title()));
+            !self.is_withheld(column)
+                && !self.is_relation_withheld(column)
+                && !filter.record_options().is_some_and(titles_withheld)
+        })
     }
 
     /// The JSON Schema 2020-12 of the filters' values, which a client that lists the records without
@@ -302,7 +315,12 @@ impl TableSpec {
     }
 
     pub(super) fn shown_groups(&self) -> impl Iterator<Item = &GroupSpec> {
-        self.groups.iter().filter(|group| !self.is_withheld(group.name()))
+        self.groups.iter().filter(|group| {
+            !self.is_withheld(group.name())
+                && !group
+                    .relation()
+                    .is_some_and(|relation| self.is_relation_withheld(relation))
+        })
     }
 
     fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {
@@ -333,9 +351,15 @@ impl TableSpec {
         !self.groups.is_empty()
     }
 
-    /// The columns of the groups that the table offers, each with whether labels order its groups.
+    /// The columns of the groups that the table offers a user who sees every column, each with
+    /// whether labels order its groups.
     pub fn group_columns(&self) -> Vec<(&'static str, bool)> {
-        self.shown_groups()
+        let everyone = Self {
+            visibility_checked: true,
+            ..self.clone()
+        };
+        everyone
+            .shown_groups()
             .map(|group| (group.name(), group.is_labelled()))
             .collect()
     }
@@ -667,8 +691,8 @@ impl TableSpec {
 
     /// The related records that the relationship filter of the relation `relation` offers, at most
     /// `limit` of them, as its [`query_with`](super::SelectFilter::query_with) narrows them and its
-    /// [`option_label_with`](super::SelectFilter::option_label_with) labels them. None when no shown
-    /// filter is one.
+    /// [`option_label_with`](super::SelectFilter::option_label_with) labels them. None when no filter
+    /// is one.
     pub fn relationship_options(&self, relation: &str, limit: u64) -> Option<RecordOptions> {
         let mut options = self.relationship_filter(relation)?.clone();
         options.set_limit(limit);
@@ -707,7 +731,8 @@ impl TableSpec {
     }
 
     fn relationship_filter(&self, relation: &str) -> Option<&RecordOptions> {
-        self.shown_filters()
+        self.filters
+            .iter()
             .filter(|filter| filter.filter().column() == Some(relation))
             .find_map(|filter| filter.record_options())
     }

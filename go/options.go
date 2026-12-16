@@ -383,9 +383,13 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
+	seen, err := pg.resource.tableFor(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	filter := r.PathValue("filter")
 	related, ok := pg.resource.filterRelated(filter)
-	if !ok {
+	if !ok || !slices.ContainsFunc(seen.list.Filters, func(shown bind.Filter) bool { return shown.Name == filter }) {
 		return web.Abort(http.StatusNotFound)
 	}
 	query := optionsQueryOf(r)

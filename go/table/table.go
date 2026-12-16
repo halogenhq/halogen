@@ -742,7 +742,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, err)
 			continue
 		}
-		if bound.Column != "" && slices.Contains(hidden, bound.Column) {
+		isHidden := func(name string) bool { return slices.Contains(hidden, name) }
+		if isHidden(bound.Column) || slices.ContainsFunc(bound.Tells, isHidden) {
 			continue
 		}
 		if len(hidden) > 0 && bound.WithoutColumns != nil {

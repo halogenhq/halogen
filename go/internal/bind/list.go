@@ -30,6 +30,10 @@ type Filter struct {
 	// Column is the model's column that the filter keeps, or "" for a
 	// filter of a relationship or of a query.
 	Column string
+	// Tells are the columns that a filter of a relationship tells the values
+	// of: its foreign key, and the related column that titles its options, as
+	// category__name.
+	Tells []string
 	// Default is the value that the filter takes while the query string
 	// sets none, if any.
 	Default *schema.FilterValue
