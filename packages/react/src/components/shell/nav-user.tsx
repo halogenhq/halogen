@@ -105,9 +105,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                                 <div className="grid flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-medium">{auth.user.name}</span>
                                     {auth.user.email && (
-                                        <span className="truncate text-xs text-muted-foreground">
-                                            {auth.user.email}
-                                        </span>
+                                        <span className="truncate text-xs text-sidebar-muted">{auth.user.email}</span>
                                     )}
                                 </div>
                                 <ChevronsUpDownIcon className="ms-auto size-4" />
