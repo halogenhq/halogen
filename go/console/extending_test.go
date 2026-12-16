@@ -255,7 +255,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	}
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful().
 		AssertErrorOutputContains("List it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, "users", user.ID)`)
+	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, user)`)
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/team.go"), `Slug("team")`, "tenancy.Key[uint64](ctx)", "policies.UpdateTeam(&tenant)(ctx, user)")
 

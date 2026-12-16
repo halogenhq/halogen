@@ -25,6 +25,6 @@ var Product = factory.New(func(fake *factory.Faker) models.Product {
 		SKU:   "SKU-" + strings.ToUpper(fake.Unique().Alphanumeric(6)),
 		Price: fake.Decimal(5, 500, 2),
 	}
-}).For("category", Category)
+}).For(Category)
 
 //#endregion tutorial/products/5

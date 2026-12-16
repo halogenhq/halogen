@@ -119,7 +119,7 @@ func Hire(t testing.TB, ctx context.Context, role models.Role, email string) *mo
 		t.Fatal(err)
 	}
 	forge := Forge(t, ctx)
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
+	if err := model.Attach(ctx, &forge, user); err != nil {
 		t.Fatal(err)
 	}
 

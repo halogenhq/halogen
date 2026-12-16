@@ -232,7 +232,7 @@ func newsroom(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := model.Attach(ctx, &editor, "categories", sections["News"], sections["Tutorials"]); err != nil {
+	if err := model.AttachTo(ctx, &editor, "categories", sections["News"], sections["Tutorials"]); err != nil {
 		return err
 	}
 	tagIDs, err := createTags(ctx, forge.ID, tags)
@@ -371,7 +371,7 @@ func attachTags(ctx context.Context, p *models.Post, ids map[string]int64, names
 	}
 	slices.Sort(keys)
 
-	return model.Attach(ctx, p, "tags", keys...)
+	return model.AttachTo(ctx, p, "tags", keys...)
 }
 
 // Each writer has published posts and drafts, and half of all posts are published.

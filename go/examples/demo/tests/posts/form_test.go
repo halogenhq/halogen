@@ -318,7 +318,7 @@ func TestAContributorWhoListsNoTagsKeepsTheOnesAnEditorChose(t *testing.T) {
 	key := tagKeys(t, ctx)
 	contributor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Mine"}).AssertFound()
 	post := stored(t, ctx, "Mine")
-	if err := model.Attach(ctx, &post, "tags", key["Rust"]); err != nil {
+	if err := model.AttachTo(ctx, &post, "tags", key["Rust"]); err != nil {
 		t.Fatal(err)
 	}
 	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)

@@ -35,7 +35,7 @@ func invitee(t *testing.T, client *laraveltest.Client) *models.User {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
+	if err := model.Attach(ctx, &forge, user); err != nil {
 		t.Fatal(err)
 	}
 

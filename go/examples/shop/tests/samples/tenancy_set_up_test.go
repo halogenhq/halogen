@@ -63,7 +63,7 @@ func TestTheTeamEntersOnlyItsOwnStore(t *testing.T) {
 			}
 			member := client.ActingAs(&staff).WithoutRedirects()
 			member.Get(root).AssertForbidden()
-			if err := model.Attach(ctx, &audio, "users", staff.ID); err != nil {
+			if err := model.Attach(ctx, &audio, staff); err != nil {
 				t.Fatal(err)
 			}
 			member.Get(root).AssertRedirect(tc.audio)
