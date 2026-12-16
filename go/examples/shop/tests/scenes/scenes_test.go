@@ -76,6 +76,8 @@ import (
 	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	layouttabs "shop/docs/layouts/tabs/admin"
+	wizard "shop/docs/layouts/wizard/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
 	cancelled "shop/docs/notifications/database/notifications"
@@ -107,6 +109,7 @@ import (
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	textformatting "shop/docs/tables/text-formatting/admin"
+	textinputcolumn "shop/docs/tables/text-input-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
@@ -134,6 +137,13 @@ var scenes = map[string]func() resource{
 	"layouts/compose/4":     order(compose.ShippingTabs),
 	"layouts/compose/5":     customer(compose.Contact),
 	"layouts/compose/7":     product(compose.Contents),
+	"layouts/tabs/1":        func() resource { return layouttabs.Products() },
+	"layouts/tabs/3":        product(layouttabs.PricingFirstForm),
+	"layouts/tabs/4":        product(layouttabs.UnboxedTabsForm),
+	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
+	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
+	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
+	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
 	"layouts/content/1":     func() resource { return content.Orders() },
 	"layouts/content/2":     order(content.AddressCheckForm),
 	"layouts/content/3":     order(content.GiftOrderForm),
@@ -394,6 +404,17 @@ var scenes = map[string]func() resource{
 		return panels.NewResource[models.Category]().Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory,
 		}).Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).Table(pagination.CategoriesTable)
+	},
+	"tables/text-input-column/1": func() resource { return textinputcolumn.Products() },
+	"tables/text-input-column/5": func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
+	},
+	"tables/text-input-column/8": func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Email).Email()) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.EmailWithIcon(c)) })
 	},
 	"tables/select-column/1": func() resource {
 		return orders().Form(selectcolumn.OrderForm).Table(selectcolumn.OrdersTable)

@@ -17,11 +17,6 @@
       "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection and its export section the streamed export by keyset"
     },
     {
-      "page": "extending/custom-components",
-      "phase": "P70",
-      "reason": "CustomColumn has none of TextColumn's Tooltip, TooltipFunc, Description, DescriptionFunc, SearchableIndividually, WithoutGlobalSearch and WithoutSearchFolding, which its \"Add a column\" section sets on the stock bar (T70.25)"
-    },
-    {
       "page": "extending/themes",
       "phase": "P70",
       "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.40)"
@@ -30,11 +25,6 @@
       "page": "forms/builder",
       "phase": "P70",
       "reason": "a block's item can't hold a relationship select, since Select.Relationship needs a model's belongs-to field and an item is a JSON struct (T70.14); Go Shop's categories gain their page of blocks with it"
-    },
-    {
-      "page": "forms/dependent-options",
-      "phase": "P70",
-      "reason": "an action modal's select has no options route for its dependent options (T70.9), and Go Shop's customers have no region column, which the first sample's select writes"
     },
     {
       "page": "forms/extra-inputs",
@@ -97,26 +87,6 @@
       "reason": "a group or a fieldset has no related record to edit, as Rust's Group::belongs_to and Fieldset::has_one do (T70.14)"
     },
     {
-      "page": "layouts/tabs",
-      "phase": "P70",
-      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
-    },
-    {
-      "page": "layouts/wizard",
-      "phase": "P70",
-      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
-    },
-    {
-      "page": "pages/schema-pages",
-      "phase": "P70",
-      "reason": "Page.Table takes only a source table, with no table over a resource that keeps to the resource's scope and policy, as Rust's PageTable::resource does in its low-stock report (T70.17)"
-    },
-    {
-      "page": "plugins/publish",
-      "phase": "P70",
-      "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
-    },
-    {
       "page": "reference/configuration",
       "phase": "P70",
       "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
@@ -165,16 +135,6 @@
       "page": "tables/column-basics",
       "phase": "P70",
       "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
-    },
-    {
-      "page": "tables/large-tables",
-      "phase": "P70",
-      "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
-    },
-    {
-      "page": "tables/text-input-column",
-      "phase": "P70",
-      "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
     },
     {
       "page": "testing/assistant",

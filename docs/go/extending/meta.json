@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "---Guides---",
+    "custom-components",
     "custom-elements",
     "render-hooks",
     "renderer-integration",
