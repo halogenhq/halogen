@@ -1,6 +1,6 @@
 # P57: Dev-time MCP
 
-- **Status:** todo
+- **Status:** done (#306)
 - **Effort:** about 5.5 d for T57.1–T57.4
 - **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (section 8); D46, D52, D68
 - **Milestone:** M6 (D53, D60), wave Y4
@@ -11,13 +11,13 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T57.1 | **The local server.** A local MCP server named `halogen`, which a developer starts with `cargo run -- halogen:mcp`: a console command that serves it over rmcp 3.x's stdio transport (the `server` and `transport-io` features) in the booted application, running each call in `Context::scope(..)` so the panels, models and configuration resolve in rmcp's tasks. Every tool is read-only, and the server lists no tool and answers an error that says why unless `APP_ENV` is `local` or `testing`, as Laravel Boost does. It never reads a record (D52). | `rust/halogen/src/dev_mcp/{mod,server}.rs` (new), `rust/halogen/src/console/{mod,mcp}.rs`, `rust/halogen/Cargo.toml` (`rmcp`) | todo |
-| T57.2 | **Tools.** See the notes below. | `rust/halogen/src/dev_mcp/tools/**` (new), `rust/halogen/src/console/doctor.rs` (a serializable report) | todo |
-| T57.3 | **The skill and the server's registration.** `halogen:install --agents` writes Halogen's agent skill (T19.2), which teaches the dev server's tools, and prints the command that registers the `halogen` server with the developer's agent (`cargo run -- halogen:mcp`). The developer owns the agent's configuration file. | `rust/halogen/resources/agents/**`, `rust/halogen/src/console/install.rs` (`--agents`) | todo |
-| T57.4 | **Tests, docs and demo.** Crate tests of each tool on a fixture panel; a demo test that lists The Forge's resources and describes `PostResource`, and one that the server refuses under `APP_ENV=production`; the coding agents guide, rewritten whole. Demo: The Forge's developers register the server in their agent and ask it to describe `PostResource` and run the doctor on the demo's schema before changing a resource. | `rust/halogen/tests/dev_mcp.rs` (new), `docs/rust/getting-started/coding-agents.md`, `rust/examples/demo/tests/panel/dev_mcp.rs` (new), `rust/examples/demo/README.md` | todo |
+| T57.1 | **The local server.** A local MCP server named `halogen`, which a developer starts with `cargo run --features halogen/dev-mcp -- halogen:mcp`: a console command that serves it over rmcp 3.x's stdio transport (the `server` and `transport-io` features) in the booted application, running each call in `Application::scope(..)` so the panels, models and configuration resolve in rmcp's tasks. Every tool is read-only, and the server lists no tool and answers an error that says why unless `APP_ENV` is `local` or `testing`, as Laravel Boost does. It never reads a record (D52). | `rust/halogen/src/dev_mcp/{mod,server}.rs` (new), `rust/halogen/src/console/{mod,mcp}.rs`, `rust/halogen/Cargo.toml` (`rmcp`) | done |
+| T57.2 | **Tools.** See the notes below. | `rust/halogen/src/dev_mcp/tools/**` (new), `rust/halogen/src/console/doctor.rs` (a serializable report) | done |
+| T57.3 | **The skill and the server's registration.** `halogen:install --agents` writes Halogen's agent skill (T19.2), which teaches the dev server's tools, and prints the command that registers the `halogen` server with the developer's agent (`cargo run --features halogen/dev-mcp -- halogen:mcp`). The developer owns the agent's configuration file. | `rust/halogen/resources/agents/**`, `rust/halogen/src/console/install.rs` (`--agents`) | done |
+| T57.4 | **Tests, docs and demo.** Unit tests of each tool, and the neutral cases of `conformance/dev-mcp` run on each Forge; a demo test that lists The Forge's resources and describes `PostResource`, and one that the server refuses under `APP_ENV=production`; the coding agents guide, rewritten whole. Demo: The Forge's developers register the server in their agent and ask it to describe `PostResource` and run the doctor on the demo's schema before changing a resource. | `rust/halogen/tests/dev_mcp.rs` (new), `docs/rust/getting-started/coding-agents.md`, `rust/examples/demo/tests/panel/dev_mcp.rs` (new), `rust/examples/demo/README.md` | done |
 
 **T57.2 notes**
-- **`search-docs`** (query, optional page): searches the Markdown docs bundled in the installed `halogen` crate (T19.2's `include = ["/docs"]`) by section, so the answer always matches the locked version, and returns each match's page, heading and excerpt; **`read-doc`** (page, optional heading) returns a section whole.
+- **`search-docs`** (query, optional page): searches the docs of the installed version by section, which `scripts/docs.mjs` writes with their samples into each backend as a CI copy (`docs.json`), through Fumadocs' include plugin as halogenhq.dev reads them, so the answer always matches the locked version, and returns each match's page, heading and excerpt; **`read-doc`** (page, optional heading) returns a section whole.
 - **`list-resources`:** every panel, and in each its resources with their slugs, models, policies, pages and relation managers, plus its plugins. P55 T55.2 adds each resource's AI access.
 - **`describe-resource`** (panel, resource): the resource's fields, columns, filters, actions and widgets as declared, with their options and the policy matrix of T41.1 (each ability and the policy function behind it). P55 T55.3 adds the JSON Schemas of the fields, filters and action inputs that it generates.
 - **`page-schema`** (panel, resource, page, `as` user key): the schema the page emits for that user, redacted as T41.4's snapshots are, so an agent sees what a role sees without running a browser.
@@ -35,3 +35,13 @@
 - **Why not through Boost:** PHP Boost takes guidelines and skills from packages ([Boost](https://laravel.com/docs/13.x/boost), "Third-Party Package Skills"), but laravel-rust declined a Boost (#571, "No boost needed for this skeleton at the moment"), so `halogen:install --agents` writes the skill, and the developer registers the server with their agent.
 - **Why early (D52):** the dev server reads what the panel declares, so it helps every phase that follows it, and the coding agents that build Halogen's later phases use it on the demo. What it needs is done by wave H, and what P55 adds to its tools lands with P55.
 - **Shared wiring.** `console/mod.rs` also takes P44 T44.5's `make:halogen-theme`, and the demo's `README.md` every phase's row; the README's scheduling notes give each to one lane.
+
+## Outcome
+
+Built in #306, with P70 T70.47, in both editions.
+
+- **Optional at build:** the cargo feature `dev-mcp` in Rust, as `reverb` is, and the build tag `halogen_dev_mcp` in Go, as Laravel for Go's docs use `-tags integration`. A release build compiles neither the server nor its docs.
+- **One set of tools:** `conformance/dev-mcp` holds the tools (`server.json`), the docs search's rule (`search.json`) and the Forge's cases (`cases.json`), which both editions run.
+- **SDKs:** rmcp 3.13.0 and modelcontextprotocol/go-sdk v1.9.1, on the MCP specification of 2026-07-28.
+- **Scope:** Rust runs each call in `Application::scope`. Go has no public fresh scope, so its calls share the command's context.
+- **Left for later:** Go's tools have no JSON Schemas, MCP access or API access until T70.64. Rust finds the `as` user by the model's key column, since laravel-rust has no lookup by key (U18).
