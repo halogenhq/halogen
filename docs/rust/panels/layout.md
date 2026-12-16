@@ -41,7 +41,7 @@ Schema and record pages take the same macro argument. Custom pages set `MAX_CONT
 
 ## Set how the sidebar collapses
 
-By default the sidebar is 16rem wide. It collapses to a 3rem icon rail and opens as an overlay below `ScreenSize::Lg`. Change these settings with `Sidebar::width`, `collapsed_width` and `breakpoint`. Invalid CSS lengths panic during construction.
+By default the sidebar is 16rem wide, and the page lies beside it as a sheet. It collapses to a 3rem icon rail with a 0.5rem margin on each side and opens as an overlay below `ScreenSize::Lg`. Change these settings with `Sidebar::width`, `collapsed_width` and `breakpoint`. Invalid CSS lengths panic during construction.
 
 Use `fully_collapsible()` to hide the closed sidebar. Use `without_collapsing()` to keep it open on desktop and retain the mobile overlay. The toggle and `Cmd+B` / `Ctrl+B` change the state. A cookie preserves it across visits.
 

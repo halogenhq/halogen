@@ -429,7 +429,7 @@ async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) 
         "{html}"
     );
     assert!(
-        html.contains(r##"<meta name="theme-color" content="#0c0d0b" data-light="#fafaf9" data-dark="#0c0d0b">"##),
+        html.contains(r##"<meta name="theme-color" content="#10110f" data-light="#fafaf9" data-dark="#10110f">"##),
         "the dark page's chrome is dark: {html}"
     );
     assert!(

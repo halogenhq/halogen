@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
+- The page lies on a darker chrome as a sheet beside the docked sidebar, whose current item is raised with a bar in the primary. `--sidebar` is a color of its own rather than `--inset`, `--radius` is `0.5rem`, and a page's title is 28 px.
 - A link that stands alone is underlined, by the `link-underline` utility of core's preset.
 - Halogen has a new logo, a panel with a lit corner.
 - **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.

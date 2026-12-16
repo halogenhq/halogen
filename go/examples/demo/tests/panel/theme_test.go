@@ -18,7 +18,7 @@ func TestStaffPinThePanelToTheirPhonesInTheMagazinesColors(t *testing.T) {
 		`<link rel="icon" href="/favicon.ico">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
-		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#0c0d0b">`,
+		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#10110f">`,
 	} {
 		if !strings.Contains(login.Body, tag) {
 			t.Errorf("the login page's head has no %s", tag)

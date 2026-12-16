@@ -293,7 +293,7 @@ mod tests {
         let dark = tokens(&sheets, &preset.colors, Mode::Dark, Density::Compact);
         assert_eq!(dark["--primary"], "#7c3aed");
         assert_eq!(
-            dark["--background"], "#0c0d0b",
+            dark["--background"], "#10110f",
             "a token that the theme leaves as it is"
         );
         assert_eq!(

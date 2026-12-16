@@ -200,7 +200,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// The color of the browser's chrome around the panel, such as a phone's status bar, in light and
-    /// dark mode: `ThemeColor::new("#fafaf9").dark("#0c0d0b")`, the page's own.
+    /// dark mode: `ThemeColor::new("#fafaf9").dark("#10110f")`, the page's own.
     pub fn theme_color(mut self, color: impl Into<ThemeColor>) -> Self {
         self.branding.theme.color = Some(color.into());
         self.checks.sets("theme_color");
@@ -648,7 +648,7 @@ impl Fonts {
 }
 
 /// A CSS color for light mode and another, or the same, for dark mode, such as
-/// `ThemeColor::new("#fafaf9").dark("#0c0d0b")`. A string is the same color in both modes.
+/// `ThemeColor::new("#fafaf9").dark("#10110f")`. A string is the same color in both modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThemeColor {
     light: &'static str,

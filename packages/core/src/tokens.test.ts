@@ -150,8 +150,12 @@ describe('the primary', () => {
 });
 
 describe('the sidebar', () => {
-    it('sits on the inset tone in both modes, whose contrast rules its counts follow', () => {
-        for (const theme of [light, dark]) expect(theme.get('--sidebar')).toBe('var(--inset)');
+    it('is a step darker than the page, whose sheet lies on it, in both modes', () => {
+        const luminance = (theme: Map<string, string>, token: string) => wcagLuminance(parse(resolve(theme, token))!);
+        for (const theme of [light, dark]) {
+            expect(luminance(theme, 'sidebar')).toBeLessThan(luminance(theme, 'background'));
+            expect(contrast(theme, 'background', 'sidebar')).toBeGreaterThanOrEqual(1.05);
+        }
     });
 });
 

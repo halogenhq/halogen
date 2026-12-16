@@ -69,7 +69,7 @@ func Panel() *halogen.Panel[models.User] {
 		// as an app in the page's colors.
 		TouchIcon("/apple-touch-icon.png").
 		Manifest().
-		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b")).
+		ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#10110f")).
 		// The blue of the anvil in the magazine's logo, from which the panel
 		// derives its accent's shades.
 		Colors(halogen.NewColors().Primary("#1447e6")).
