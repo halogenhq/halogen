@@ -1,7 +1,7 @@
 # P74: Performance
 
 - **Status:** in progress
-- **Effort:** 22 tasks in five waves: seven large, ten medium and five small.
+- **Effort:** 23 tasks in five waves: seven large, eleven medium and five small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
 - **Milestone:** M6, waves E1 to E5, released as 0.5.0
 - **Depends on:** P73 merged, and 0.4.0 cut before E1 merges. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
@@ -36,6 +36,7 @@
 | T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | done |
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
+| T74.23 | **The list's main thread.** A profile of The Forge's posts list by component, as it opens, as a row is selected and as a badge arrives, then the fix of what leads each | M | E3 | in progress |
 | T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | in progress |
 | T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | done |
 | T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
@@ -77,7 +78,7 @@
 
 1. **E1:** T74.1 and T74.2 first, since every other task reads its numbers there. Then T74.3 ‖ T74.4 ‖ T74.5 ‖ T74.6.
 2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10 ‖ T74.22. T74.8 and T74.9 share the contract and one lane.
-3. **E3:** T74.11 ─▶ T74.12, beside T74.13.
+3. **E3:** T74.11 ─▶ T74.12 ─▶ T74.23, beside T74.13.
 4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19.
 5. **E5:** T74.20 ‖ T74.21.
 
@@ -106,7 +107,26 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - The time until usable is the main thread's work: 4.3 s of long tasks on the posts list. That is E3's.
 - T74.2's code is merged. Its Go numbers and a million rows on MySQL wait for a run after #260.
 
-**E2 and T74.11, T74.12** (#270 to #276). The trace on `main` at `aee5b9b48` reads their numbers.
+**E2 and T74.11, T74.12** (#270 to #276). The trace read `main` at `bac79db8c`, beside E1's reading at `2dc91ff34`.
+
+| Page | Requests | kB, Rust | kB, Go | Rounds in all | Usable, Rust | Usable, Go |
+|---|---|---|---|---|---|---|
+| Dashboard, first visit | 95 to 81 | 1,117 to 871 | 1,183 to 875 | 8 | 1,487 to 1,325 ms | 1,330 to 1,299 ms |
+| Dashboard, again | 19 to 15 | 30 to 17 | 95 to 17 | 5 to 2 | 1,427 to 1,273 ms | 1,267 to 1,301 ms |
+| Posts list, first visit | 81 to 69 | 1,121 to 878 | 1,202 to 882 | 10 to 7 | 2,931 to 2,834 ms | 3,659 to 2,652 ms |
+| Posts list, again | 15 to 14 | 31 to 21 | 111 to 21 | 6 to 2 | 3,063 to 2,699 ms | 2,819 to 2,561 ms |
+| Post edit, first visit | 92 to 77 | 1,190 to 946 | 1,265 to 950 | 10 to 6 | 3,476 to 3,070 ms | 3,342 to 2,861 ms |
+| Post edit, again | 18 to 14 | 53 to 41 | 126 to 42 | 7 to 2 | 3,503 to 3,141 ms | 3,145 to 2,841 ms |
+
+| Main thread, each | Rust | Go |
+|---|---|---|
+| A letter typed in the post form | 85 to 23 ms | 77 to 22 ms |
+| A row selected in the posts list | 265 to 239 ms | 239 to 235 ms |
+| A badge response on the posts list | 245 to 241 ms | 237 to 213 ms |
+
+- Runners differ by more than these milliseconds do: the same trace at `aee5b9b48` had a faster one, and read the posts list usable after 1,449 ms. The counts are the same on each.
+- The first visit asks for more than the 42 to 55 requests that T74.8 set out for, since the first page also prefetches the code of the others, about 15 files. The budgets hold what was read.
+- A selected row and a badge cost what they did after E1, so one tooltip and one menu for a table took out no render of the rows. The posts list still keeps the main thread busy for 3.9 s of its first visit. T74.23 finds out with what.
 
 - **T74.7:** the request says what it does: core's `visitOptions` sends `X-Halogen-Save-Session: true` with each write and each partial visit that the user starts, and a whole page saves without it. Each edition's panel stack decides it before the session starts (`go/internal/panelsession`, `read_session.rs`), and a request that reads writes to no store. A `423` has no second try, since nothing but a write waits for the lock.
 - **T74.7, a session that ends:** a form that isn't saved keeps its page and its values under one toast that opens the login in another tab. Files uploaded before the session ended are chosen again.
