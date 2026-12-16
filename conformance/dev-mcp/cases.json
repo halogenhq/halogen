@@ -463,6 +463,7 @@
                             "id": "admin",
                             "findings": [],
                             "plugins": { "$contains": [{ "id": "redirects", "$etc": true }] },
+                            "themes": [{ "id": "forge-theme", "contract": 1 }],
                             "resources": {
                                 "$contains": [
                                     {

@@ -2046,6 +2046,7 @@ dependencies = [
  "csv",
  "flate2",
  "halogen",
+ "halogen-forge-theme",
  "halogen-react",
  "halogen-redirects",
  "laravel-rust",
@@ -2060,6 +2061,15 @@ dependencies = [
  "tracing-subscriber",
  "ulid",
  "yrs",
+]
+
+[[package]]
+name = "halogen-forge-theme"
+version = "0.3.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
 ]
 
 [[package]]

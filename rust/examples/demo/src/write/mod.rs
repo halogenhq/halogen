@@ -9,6 +9,7 @@ mod sign_up;
 use halogen::custom::CustomPage;
 use halogen::i18n::chosen_locale;
 use halogen::{AssetModule, Colors, Panel, PanelId, ResourcePage};
+use halogen_forge_theme::Forge;
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
@@ -86,6 +87,7 @@ pub fn panel() -> Panel<User, Write> {
             AssetModule::new::<React>("/build/halogen-extensions/extensions.js").pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
+        .theme_preset::<Forge>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
 }

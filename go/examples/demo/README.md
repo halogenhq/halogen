@@ -44,6 +44,7 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 | `database/migrations`, `database/seeders` | The tables and the seed |
 | `resources` | The views of the website's pages and of the mails, and Halogen's messages in Vietnamese, a copy of the Rust edition's |
 | `plugins/redirects` | The Redirects plugin with its migration, its embedded files and its tests |
+| `themes/forge` | The house style of both panels, a theme with the Rust edition's stylesheet |
 | `tests` | The application's tests, a package for each area of the magazine |
 | `bench` | The [benchmark](#running-the-benchmark) |
 

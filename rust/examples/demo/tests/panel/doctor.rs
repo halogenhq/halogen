@@ -53,6 +53,7 @@ async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Res
             "configSection": "set",
         }])
     );
+    assert_eq!(admin["themes"], json!([{ "id": "forge-theme", "contract": 1 }]));
     assert!(
         admin["resources"]
             .as_array()
