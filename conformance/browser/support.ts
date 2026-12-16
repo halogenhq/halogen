@@ -19,8 +19,8 @@ const FAILED_LOAD =
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
  * fails on any of them, apart from those it allows as the ones it causes. WebKit cancels the loads of a page that a
  * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load of a
- * page whose next document is on its way, or that follows a cancelled one on its page within a second, is that, and
- * not the panel's.
+ * page whose next document is on its way or arrived within a second, or that follows a cancelled one on its page within
+ * a second, is that, and not the panel's.
  */
 class BrowserErrors {
     readonly messages: string[] = [];
@@ -43,7 +43,7 @@ class BrowserErrors {
                     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.leaving.add(page);
                 });
                 page.on('framenavigated', (frame) => {
-                    if (frame === page.mainFrame()) this.leaving.delete(page);
+                    if (frame === page.mainFrame() && this.leaving.delete(page)) this.cancelled.set(page, Date.now());
                 });
                 page.on('requestfailed', (request) => {
                     if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
