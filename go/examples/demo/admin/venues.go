@@ -1,12 +1,16 @@
 package admin
 
 import (
+	"context"
+	"strconv"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 
 	"demo/models"
 	"demo/policies"
@@ -14,8 +18,8 @@ import (
 
 // Venues is the places where the magazine holds its meetups, which every
 // title shares, and whose View page tells organisers the logistics of the
-// night.
-func Venues() *halogen.Resource[models.Venue, models.User] {
+// night. It leads to meetups, the resource of the nights held around one.
+func Venues(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Resource[models.Venue, models.User] {
 	return halogen.NewResource[models.Venue, models.User]().
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
@@ -98,7 +102,32 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
 				ClientSide()
 		}).
-		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
+		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()).
+		ViewHeaderActions(meetupsNearby(meetups), action.NewEditAction())
+}
+
+// The meetups within 50 km of the venue, other venues' among them, which an
+// organiser checks before booking another night there.
+func meetupsNearby(meetups *halogen.Resource[models.Meetup, models.User]) *action.URLAction[models.Venue] {
+	degrees := func(at float64) schema.FilterValue {
+		return schema.FilterValue{Value: strconv.FormatFloat(at, 'f', -1, 64)}
+	}
+
+	return action.NewURLAction[models.Venue]("Meetups nearby").
+		Icon(schema.IconRadar).
+		URLFunc(func(ctx context.Context, venue *models.Venue) (string, error) {
+			if venue.Location == nil {
+				return "", nil
+			}
+			at := venue.Location.V
+
+			return widgets.NewListURL(meetups).
+				FilterNamed("near", schema.FilterValue{Fields: map[string]schema.FilterValue{
+					"place": {Fields: map[string]schema.FilterValue{"lat": degrees(at.Lat), "lng": degrees(at.Lng)}},
+					"km":    {Value: "50"},
+				}}).
+				URL(ctx)
+		})
 }
 
 // A meetup's venue select books or fixes a venue with it too.

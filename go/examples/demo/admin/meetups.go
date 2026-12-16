@@ -2,6 +2,8 @@ package admin
 
 import (
 	"context"
+	"fmt"
+	"math"
 	"time"
 
 	"go.laravel.com/db"
@@ -95,6 +97,15 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.Title).Sortable().Searchable(),
 				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Sortable().Searchable(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
+			).Filters(
+				// Two nights in one city share its readers, so an organiser
+				// looks around a place before booking it.
+				table.NewFormQueryFilter("near", nearForm).
+					Label("Near a place").
+					QueryFunc(near).
+					IndicatorsFunc(func(n *Near) []*table.Indicator {
+						return []*table.Indicator{table.NewIndicator(fmt.Sprintf("Within %d km of %v, %v", n.Km, n.Place.Lat, n.Place.Lng)).Removable()}
+					}),
 			)
 		}).
 		// Most meetups come back monthly, so an organiser plans the next
@@ -102,6 +113,46 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 		// month's slides.
 		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
+}
+
+// Near is the "Near a place" filter's input: a pin on the map, and how far
+// around it the organiser looks.
+type Near struct {
+	Place *models.Location `json:"place"`
+	Km    int32            `json:"km"`
+}
+
+func nearForm(n *Near) *form.Form {
+	return form.New(
+		form.NewCustomField(&n.Place, "MapPicker").
+			Props(MapPickerProps{Center: [2]float64{21.0285, 105.8542}, Zoom: 10}).
+			Required(),
+		form.NewTextInput(&n.Km).
+			Label("Within").
+			Required().
+			Integer().
+			MinValue(1).
+			MaxValue(1000).
+			Suffix("km").
+			HelperText("To each side of the pin, so a corner reaches a little farther."),
+	)
+}
+
+// The meetups whose venue is in the square that reaches n.Km to each side of
+// the place.
+func near(query *model.Builder[models.Meetup], _ *models.User, n *Near) *model.Builder[models.Meetup] {
+	// A degree of latitude is 111.32 km, and one of longitude narrows toward
+	// the poles.
+	north := float64(n.Km) / 111.32
+	east := north / math.Cos(n.Place.Lat*math.Pi/180)
+
+	return query.HasWhere("venue", func(venues *model.Builder[models.Venue]) *model.Builder[models.Venue] {
+		return venues.
+			WhereGe("location->lat", n.Place.Lat-north).
+			WhereLe("location->lat", n.Place.Lat+north).
+			WhereGe("location->lng", n.Place.Lng-east).
+			WhereLe("location->lng", n.Place.Lng+east)
+	})
 }
 
 // Guest speakers have no account. The organisers drag them into the order they take the stage.
