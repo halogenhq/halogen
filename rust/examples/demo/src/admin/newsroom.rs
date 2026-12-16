@@ -1,13 +1,29 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
-/// dashboard's filter, the details under the global search's results, the posts' shelves, the
-/// comments' titles and the line above the current title in the tenant menu. Its English messages
-/// are the catalog's fallback.
+/// desks of the sidebar with the links that the panel adds, the dashboard's filter, the details under
+/// the global search's results, the posts' shelves, the comments' titles and the line above the current
+/// title in the tenant menu. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
     vi = include_str!("../../resources/lang/newsroom/vi.json"),
 )]
 pub enum Newsroom {
+    #[key("desks.newsroom")]
+    NewsroomDesk,
+    #[key("desks.events")]
+    EventsDesk,
+    #[key("desks.audience")]
+    AudienceDesk,
+    #[key("desks.administration")]
+    AdministrationDesk,
+    #[key("desks.website")]
+    Website,
+    #[key("desks.overview")]
+    Overview,
+    #[key("desks.new_post")]
+    NewPost,
+    #[key("desks.analytics")]
+    Analytics,
     #[key("dashboard.days")]
     Days,
     #[key("search.author")]
