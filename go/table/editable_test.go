@@ -98,7 +98,7 @@ func TestRelationshipChoicesRequireTheRightKeyAndTitle(t *testing.T) {
 	}
 }
 
-func TestAPriceCellWritesADecimal(t *testing.T) {
+func TestAPriceCellTakesADecimalAsTextWithADecimalKeyboard(t *testing.T) {
 	type product struct {
 		ID    int64           `json:"id"`
 		Price numeric.Decimal `json:"price"`
@@ -108,7 +108,8 @@ func TestAPriceCellWritesADecimal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(list.Schema.Columns[0].Props["type"]) != `"number"` {
-		t.Error("the price input must accept numbers")
+	props := list.Schema.Columns[0].Props
+	if _, typed := props["type"]; typed || string(props["inputMode"]) != `"decimal"` {
+		t.Errorf("the price input's type is %s and its keyboard %s", props["type"], props["inputMode"])
 	}
 }

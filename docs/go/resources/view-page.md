@@ -54,7 +54,7 @@ The modal loads the record as a partial reload of the View page, which the serve
 
 ## Add related information
 
-A relation manager on the View page keeps its rows' **View** action and leaves out the controls that write, which stay on the edit page. A [widget](widgets.md) on `widgets.PageView` gives a summary, and a [record page](record-pages.md) in the same sub-navigation gives a larger task its own page.
+A [relation manager](relation-managers.md) on the View page keeps its rows' **View** action and leaves out the controls that write, which stay on the edit page. A [widget](widgets.md) on `widgets.PageView` gives a summary, and a [record page](record-pages.md) in the same sub-navigation gives a larger task its own page.
 
 Test a reader and an editor, and check that the page's props hold no value that the reader shouldn't receive.
 

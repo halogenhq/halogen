@@ -127,6 +127,8 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 `CurrentPassword` checks a filled value against the password of the user who saves the form, once the rest of the input is valid, and never writes it. A wrong one fails with "The password is incorrect." A resource's form, a schema page and a record page check it, and an action's modal doesn't. A user has five tries a minute, which a Precognition request doesn't spend. Add `Required` to refuse an empty value. It needs `Password`, and asks the browser for the current password.
 
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/8]{meta='title="admin/account.go"'}
+
 [`TextInput.CurrentPassword` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.CurrentPassword)
 
 ## Numbers

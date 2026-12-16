@@ -217,6 +217,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
 - Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
 - Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.
 - Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.

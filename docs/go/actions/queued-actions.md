@@ -31,7 +31,7 @@ List it as any bulk action, with `action.NewBulkAction(ArchiveSelected{})` in th
 
 An `Atomic` run writes every selected record or none: a failure on any record rolls back the others, and the notification counts them as not attempted.
 
-The same action queues from a relation manager's rows or toolbar, whose jobs are the manager's own. A form action, which runs beside a field as the form changes, and an action on no record don't queue, and the panel refuses either at boot.
+The same action queues from a [relation manager's](../resources/relation-managers.md) rows or toolbar, whose jobs are the manager's own. A form action, which runs beside a field as the form changes, and an action on no record don't queue, and the panel refuses either at boot.
 
 ## Recheck access when jobs run [#how-a-queued-run-goes]
 
