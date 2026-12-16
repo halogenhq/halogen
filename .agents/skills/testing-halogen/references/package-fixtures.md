@@ -56,5 +56,6 @@ An extension's crate tests without an application:
 
 - `assert_plugin_conforms::<U, P, R>()` checks a plugin, or `assert_plugin_conforms_in::<P, R, _, _>(panel)` in a panel of its own ID and tenant.
 - `plugin_app(base_path, panel)` with `FixtureUser` runs its feature tests. Keep them in a target that links nothing of an application: laravel-rust collects every `#[laravel::auth::page]` that a binary links, and refuses to start an application that routes none of them.
-- `assert_theme_conforms::<T, R>()` checks a theme, and `runPluginElements` its custom elements in the browser's terms.
+- `assert_theme_conforms::<T, R>()` checks a theme's files, contrast, tokens and selectors against the version of the theme contract that it declares. The Forge's is in `rust/examples/demo/themes/forge`.
+- `runPluginElements` checks a plugin's custom elements in the browser's terms.
 - Go has `halogentest.AssertPluginConforms`.
