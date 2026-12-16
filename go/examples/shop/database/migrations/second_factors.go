@@ -17,6 +17,7 @@ func addSecondFactorsToUsersTable(ctx context.Context) error {
 		table.BigInteger("app_authentication_last_step").Nullable()
 		table.Text("app_authentication_recovery_codes").Nullable()
 		table.Boolean("has_email_authentication").Default(false)
+		table.JSON("passkeys").Nullable()
 	})
 }
 

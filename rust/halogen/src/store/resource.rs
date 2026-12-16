@@ -12,9 +12,10 @@ use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value, json};
 
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
+use crate::action::queued::TimeBudget;
 use crate::action::{
-    ActionGroup, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, DeleteBulkAction, EditAction,
-    RecordAction, RecordOutcome, Relationships, ViewAction,
+    ActionGroup, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome, DeleteAction,
+    DeleteBulkAction, EditAction, RecordAction, RecordOutcome, Relationships, ViewAction,
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
@@ -22,18 +23,17 @@ use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
-use crate::macro_support::{
-    FormActionEntry, FormInput, TimeBudget, dispatch_write, form_access, table_for, to_wire, written_by,
-};
+use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::RelationManager;
 use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
+use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, ModelQuery, Narrowing, PageHeaders,
     RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery,
-    Update, edit_attributes, index_attributes, version_token,
+    Update, decode_key, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -161,10 +161,10 @@ impl<R: StoreResource> std::fmt::Debug for StoreDeclaration<R> {
 pub struct StoreParts<R: StoreResource> {
     declaration: StoreDeclaration<R>,
     labels: Labels,
-    record_actions: Actions<R>,
-    toolbar_actions: BulkActions<R>,
-    edit_actions: Actions<R>,
-    view_actions: Actions<R>,
+    record_actions: ActionsSpec<R::User>,
+    toolbar_actions: BulkActionsSpec<R::User>,
+    edit_actions: ActionsSpec<R::User>,
+    view_actions: ActionsSpec<R::User>,
     problems: Vec<String>,
     revisions: Revisions,
 }
@@ -223,10 +223,10 @@ impl<R: StoreResource> StoreParts<R> {
         });
         let mut parts = Self {
             labels: R::labels(),
-            record_actions,
-            toolbar_actions,
-            edit_actions,
-            view_actions,
+            record_actions: record_actions.into(),
+            toolbar_actions: toolbar_actions.into(),
+            edit_actions: edit_actions.into(),
+            view_actions: view_actions.into(),
             problems: Vec::new(),
             revisions: Revisions::default(),
             declaration,
@@ -324,14 +324,14 @@ impl<R: StoreResource> StoreParts<R> {
         <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&capability)
     }
 
-    fn record_action(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
+    fn record_action(&self, name: &str) -> laravel::Result<&RecordAction<R::User>> {
         self.record_actions
             .find(name)
             .or_else(|_| self.edit_actions.find(name))
             .or_else(|_| self.view_actions.find(name))
     }
 
-    fn actions_of(&self, name: &str) -> laravel::Result<&Actions<R>> {
+    fn actions_of(&self, name: &str) -> laravel::Result<&ActionsSpec<R::User>> {
         [&self.record_actions, &self.edit_actions, &self.view_actions]
             .into_iter()
             .find(|actions| actions.find(name).is_ok())
@@ -448,7 +448,9 @@ impl<R: StoreResource> StoreParts<R> {
             Operation::View => &self.view_actions,
             _ => &self.edit_actions,
         };
-        let mut action_states = actions.states(user, record).await?;
+        let mut action_states = actions
+            .states(user, &ErasedRecord::new(&self.labels.slug, record))
+            .await?;
         if let Some(version) = version.as_ref().filter(|_| actions.requires_version()) {
             actions.set_version(&mut action_states, version);
         }
@@ -559,8 +561,8 @@ impl<R: StoreResource> StoreParts<R> {
                 None
             };
             let (mut states, allowed, can) = reading(Some(user), record, async {
-                let states = self.record_actions.states(user, record).await?;
-                let allowed = self.toolbar_actions.allowed(user, record).await?;
+                let states = self.record_actions.states(user, &erased).await?;
+                let allowed = self.toolbar_actions.allowed(user, &erased).await?;
                 Ok::<_, laravel::Error>((states, allowed, self.abilities(user, record).await?))
             })
             .await?;
@@ -1480,7 +1482,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let action = self.parts().record_action(undo)?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = find::<R>(&store, user, key).await?;
-            action.undo_offer(user, &record).await
+            action.undo_offer(user, &ErasedRecord::new(self.slug(), &record)).await
         })
     }
 
@@ -1499,8 +1501,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let action = parts.record_action(name)?;
             let trace = Trace::new(self.slug(), action.name());
             let store = laravel::resolve::<R::Store>().await?;
-            let mut record = trace.query(find::<R>(&store, user, key)).await?;
-            trace.authorize(action.authorize(user, &record)).await?;
+            let record = trace.query(find::<R>(&store, user, key)).await?;
+            let mut ran = ErasedRecord::owned(self.slug(), record.clone());
+            trace.authorize(action.authorize(user, &ran)).await?;
             action.throttle(user, self.slug(), key).await?;
             if action.replica().is_some() {
                 return Err(laravel::Error::msg(format!(
@@ -1518,10 +1521,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let mut input = input;
             // The selected records' keys reach the action only for the records that the store finds.
             if let Some(field) = action.selected_records_field() {
-                let wanted: Vec<String> =
-                    crate::macro_support::selected_keys(input.remove(field), parts.table().selection_limit())?;
+                let wanted = sent_keys(input.remove(field), parts.table().selection_limit())?;
                 let mut keys = Vec::with_capacity(wanted.len());
-                for wanted in wanted {
+                for wanted in wanted.iter().filter_map(decode_key::<String>) {
                     if let Some(selected) = store.find(&wanted, user).await? {
                         keys.push(key_value(&selected)?);
                     }
@@ -1529,13 +1531,11 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 input.insert(field.to_owned(), Value::Array(keys));
             }
             if let Some(using) = action.replaced_delete() {
+                crate::macro_support::stop_precognition()?;
                 delete_record::<R>(user, record, Some(using)).await?;
-                return DeleteAction::deleted::<R>().await;
+                return DeleteAction::deleted::<R::User>(R::page_url(ResourcePage::Index)?, false).await;
             }
-            let before = record.clone();
-            let (result, files) = trace
-                .write(action.run(user, &mut record, input, &relationships))
-                .await?;
+            let (result, files) = trace.write(action.run(user, &mut ran, input, &relationships)).await?;
             // The action ran, whatever fails after.
             files.settle(&Ok(())).await;
             // A download action's first request checked the run, which its link makes.
@@ -1543,14 +1543,15 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 return Ok(result);
             }
             let (panel, actor, origin) = written_by(user)?;
+            let ran = ran.downcast_ref::<R::Model>()?;
             dispatch_write(ActionRan {
                 panel,
                 resource: self.slug().to_owned(),
-                key: key_value(&record)?,
+                key: key_value(ran)?,
                 actor,
                 origin,
                 action: action.name().into(),
-                changes: changes(Some(&before), Some(&record))?,
+                changes: changes(Some(&record), Some(ran))?,
             })
             .await?;
             Ok(result)
@@ -1570,8 +1571,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let store = laravel::resolve::<R::Store>().await?;
             let record = find::<R>(&store, user, key).await?;
             let relationships = Relationships::new(self, related).for_action(action);
+            let erased = ErasedRecord::new(self.slug(), &record);
             actions
-                .modal(user, &record, &to_json(&record)?, action, input, &relationships)
+                .modal(user, &erased, &to_json(&record)?, action, input, &relationships)
                 .await
         })
     }
@@ -1590,6 +1592,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = find::<R>(&store, user, key).await?;
+            let record = ErasedRecord::new(self.slug(), &record);
             actions.upload(user, &record, action, path).await
         })
     }
@@ -1634,11 +1637,14 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     }
                     break;
                 }
-                let Some(mut record) = trace.query(store.find(key, user)).await? else {
+                let Some(record) = trace.query(store.find(key, user)).await? else {
                     continue;
                 };
                 let title = parts.title_of(&record)?;
-                if let Some(rejected) = trace.authorize(run.rejection(user, &record)).await? {
+                if let Some(rejected) = trace
+                    .authorize(run.rejection(&ErasedRecord::new(slug, &record)))
+                    .await?
+                {
                     outcome.set(key, title, rejected);
                     continue;
                 }
@@ -1660,9 +1666,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     continue;
                 }
                 let ran = async {
-                    let before = record.clone();
-                    trace.write(run.run(user, &mut record)).await?;
-                    bulk_action_ran::<R>(slug, user, run.name(), &before, &record).await?;
+                    let mut ran = ErasedRecord::owned(slug, record.clone());
+                    trace.write(run.run(&mut ran)).await?;
+                    bulk_action_ran::<R>(slug, user, run.name(), &record, ran.downcast_ref()?).await?;
                     Ok(true)
                 }
                 .await;
@@ -1672,11 +1678,14 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 return Ok(outcome);
             }
             let ran_on: Vec<String> = allowed.iter().map(record_key).collect::<laravel::Result<_>>()?;
-            let before = allowed.clone();
-            match trace.write(run.run_all(user, &mut allowed)).await {
+            let mut ran: Vec<_> = allowed
+                .iter()
+                .map(|record| ErasedRecord::owned(slug, record.clone()))
+                .collect();
+            match trace.write(run.run_all(&mut ran)).await {
                 Ok(result) => {
-                    for (before, record) in before.iter().zip(&allowed) {
-                        bulk_action_ran::<R>(slug, user, run.name(), before, record).await?;
+                    for (before, record) in allowed.iter().zip(&ran) {
+                        bulk_action_ran::<R>(slug, user, run.name(), before, record.downcast_ref()?).await?;
                     }
                     outcome.collect(&ran_on, result);
                 }
@@ -1811,14 +1820,18 @@ async fn bulk_action_ran<R: StoreResource>(
 pub async fn delete_record<R: StoreResource>(
     user: &R::User,
     record: R::Model,
-    using: Option<&crate::ReplacedDelete<R::Model, R::User>>,
+    using: Option<&crate::ReplacedDelete<R::User>>,
 ) -> laravel::Result<()> {
     let labels = R::labels();
     let trace = Trace::new(&labels.slug, "delete");
     let key = key_value(&record)?;
     let changes = changes(Some(&record), None)?;
     match using {
-        Some(using) => trace.write(using.call(record, user)).await?,
+        Some(using) => {
+            trace
+                .write(using.call(ErasedRecord::owned(&labels.slug, record), user))
+                .await?
+        }
         None => {
             let store = laravel::resolve::<R::Store>().await?;
             trace.write(store.delete(&record_key(&record)?, user)).await?;

@@ -48,7 +48,7 @@ The record assertions take the record's route key, the customer's ID here. A lis
 
 ## Pass the second factor and the tenant
 
-Logging in alone doesn't complete multi-factor authentication. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it: `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`.
+Logging in alone doesn't complete multi-factor authentication. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it: `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`. Leave the challenge in place for [account tests](accounts.md).
 
 A panel with tenants takes the tenant in the path, such as `/shops/{tenant}/orders` with a store's slug in place of `{tenant}`, once the user is a member. Another panel answers at its own path. Keep repeated session setup in a helper of your `tests` package.
 

@@ -51,7 +51,7 @@ For a link that survives email changes, store `profile.Provider` and `profile.ID
 
 ## Apply admission and challenges
 
-Halogen checks panel access for the matched account. A user with an enabled second factor must complete the challenge. Successful login dispatches `halogen.LoggedIn` and takes the user to the intended destination.
+Halogen checks panel access for the matched account. A user with an enabled second factor must complete [its challenge](mfa.md#complete-challenges-and-enrollment). Successful login dispatches `halogen.LoggedIn` and takes the user to the intended destination.
 
 Cancellation returns to login without counting a failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against both the provider account and IP pair and the shared IP limit. Five failures in a minute exhaust the pair's allowance. While either limit applies, Halogen dispatches `halogen.Lockout` and returns to login.
 
@@ -75,5 +75,6 @@ halogen: social login provider "github" is listed twice: offer it once
 
 - Explanation: [Users and access](index.md)
 - How-to: [Verify email changes](email-change.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- How-to: [Configure multi-factor authentication](mfa.md)
+- Testing: [Test account flows](../testing/accounts.md)
 - How-to: [Trace requests and audit security](../deployment/observability.md)

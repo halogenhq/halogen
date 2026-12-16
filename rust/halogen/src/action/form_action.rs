@@ -206,8 +206,8 @@ impl FormActionEntry {
         A: FormAction<M>,
         M: Send + Sync + 'static,
     {
-        assert_not_builtin::<A>(A::NAME);
-        let definition = A::definition(ActionDefinition::new());
+        assert_not_builtin(TypeId::of::<A>(), A::NAME);
+        let definition = A::definition(ActionDefinition::new()).spec;
         assert!(
             definition.form.is_none()
                 && definition.fill.is_none()

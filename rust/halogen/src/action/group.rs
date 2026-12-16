@@ -1,4 +1,4 @@
-use std::any::type_name;
+use std::marker::PhantomData;
 
 use super::actions::{Entry, assert_new};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
@@ -22,20 +22,25 @@ use crate::schema::{self, DropdownPlacement};
 /// )
 /// ```
 pub struct ActionGroup<R: ModelResource> {
+    pub(super) spec: ActionGroupSpec<R::User>,
+    resource: PhantomData<fn() -> R>,
+}
+
+pub(super) struct ActionGroupSpec<U> {
     trigger: Trigger,
     dropdown_placement: Option<DropdownPlacement>,
     dropdown_width: Option<Width>,
     max_height: Option<u32>,
     button_group: bool,
-    pub(super) entries: Vec<Entry<R>>,
+    entries: Vec<Entry<U>>,
 }
 
 impl<R: ModelResource> std::fmt::Debug for ActionGroup<R> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ActionGroup")
-            .field("max_height", &self.max_height)
-            .field("button_group", &self.button_group)
+            .field("max_height", &self.spec.max_height)
+            .field("button_group", &self.spec.button_group)
             .finish_non_exhaustive()
     }
 }
@@ -44,18 +49,21 @@ impl<R: ModelResource> ActionGroup<R> {
     /// A group with no actions.
     pub fn new() -> Self {
         Self {
-            trigger: Trigger::default(),
-            dropdown_placement: None,
-            dropdown_width: None,
-            max_height: None,
-            button_group: false,
-            entries: Vec::new(),
+            spec: ActionGroupSpec {
+                trigger: Trigger::default(),
+                dropdown_placement: None,
+                dropdown_width: None,
+                max_height: None,
+                button_group: false,
+                entries: Vec::new(),
+            },
+            resource: PhantomData,
         }
     }
 
-    trigger_methods!();
+    trigger_methods!(spec.trigger);
 
-    trigger_style_methods!();
+    trigger_style_methods!(spec.trigger);
 
     /// Adds the action `A` to the menu.
     ///
@@ -72,13 +80,8 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_with`](super::Actions::add_with) does.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(
-            "action",
-            self.actions().into_iter().map(RecordAction::id),
-            (A::NAME, type_name::<A>()),
-        );
-        self.entries
-            .push(Entry::Action(Box::new(RecordAction::new::<A>(configure))));
+        let action = RecordAction::new::<A, R>(configure);
+        self.spec.add(Entry::Action(Box::new(action)));
         self
     }
 
@@ -88,14 +91,8 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// As [`Actions::add_url`](super::Actions::add_url) does.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        let action = action.into_spec();
-        assert_new(
-            "action",
-            self.actions().into_iter().map(RecordAction::id),
-            (&action.name, &action.source()),
-        );
-        self.entries
-            .push(Entry::Action(Box::new(RecordAction::from_url(action))));
+        let action = RecordAction::from_url(action.into_spec());
+        self.spec.add(Entry::Action(Box::new(action)));
         self
     }
 
@@ -107,41 +104,47 @@ impl<R: ModelResource> ActionGroup<R> {
     ///
     /// When the group has an action of the same name as one of the section's.
     pub fn group(mut self, section: ActionGroup<R>) -> Self {
-        for action in section.actions() {
-            assert_new("action", self.actions().into_iter().map(RecordAction::id), action.id());
-        }
-        self.entries.push(Entry::Group(Box::new(section)));
+        self.spec.add(Entry::Group(Box::new(section.spec)));
         self
     }
 
     /// Where the menu opens beside its trigger, such as [`DropdownPlacement::TopStart`] for a
     /// trigger at the foot of the page. It opens below the trigger, up to its end, by default.
     pub fn dropdown_placement(mut self, placement: DropdownPlacement) -> Self {
-        self.dropdown_placement = Some(placement);
+        self.spec.dropdown_placement = Some(placement);
         self
     }
 
     /// How wide the menu is, which defaults to its longest label.
     pub fn dropdown_width(mut self, width: Width) -> Self {
-        self.dropdown_width = Some(width);
+        self.spec.dropdown_width = Some(width);
         self
     }
 
     /// How tall the menu grows, in pixels, before it scrolls, which defaults to the room that the
     /// page leaves it.
     pub fn max_height(mut self, pixels: u32) -> Self {
-        self.max_height = Some(pixels);
+        self.spec.max_height = Some(pixels);
         self
     }
 
     /// Shows the actions as one row of joined buttons rather than in a menu, as a segmented control
     /// of related actions.
     pub fn button_group(mut self) -> Self {
-        self.button_group = true;
+        self.spec.button_group = true;
         self
     }
+}
 
-    pub(super) fn actions(&self) -> Vec<&RecordAction<R>> {
+impl<U: Send + Sync + 'static> ActionGroupSpec<U> {
+    fn add(&mut self, entry: Entry<U>) {
+        for id in entry.ids() {
+            assert_new("action", self.entries.iter().flat_map(Entry::ids), id);
+        }
+        self.entries.push(entry);
+    }
+
+    pub(super) fn actions(&self) -> Vec<&RecordAction<U>> {
         self.entries.iter().flat_map(Entry::actions).collect()
     }
 

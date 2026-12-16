@@ -70,7 +70,9 @@ impl<'a> ErasedRecord<'a> {
     ///
     /// A `500` that names the resource and the record's type when the record isn't an `M`.
     pub fn downcast_ref<M: Any>(&self) -> laravel::Result<&M> {
-        self.as_any().downcast_ref().ok_or_else(|| self.mismatch::<M>())
+        self.as_any()
+            .downcast_ref()
+            .ok_or_else(|| mismatch(&self.resource, self.type_name, type_name::<M>()))
     }
 
     /// The record as `M`, to change, as [`owned`](Self::owned) holds it.
@@ -80,13 +82,17 @@ impl<'a> ErasedRecord<'a> {
     /// A `500` that names the resource and the record's type when the record isn't an `M`, or when it
     /// is borrowed, which nothing can change.
     pub fn downcast_mut<M: Any>(&mut self) -> laravel::Result<&mut M> {
-        let error = self.mismatch::<M>();
-        match &mut self.record {
-            Held::Owned(record) => (**record).downcast_mut().ok_or(error),
+        let Self {
+            record,
+            type_name: held,
+            resource,
+        } = self;
+        match record {
+            Held::Owned(record) => (**record)
+                .downcast_mut()
+                .ok_or_else(|| mismatch(resource, held, type_name::<M>())),
             Held::Borrowed(_) => Err(laravel::Error::msg(format!(
-                "the resource `{}` lent a record of `{}`, which can't be changed as a `{}`",
-                self.resource,
-                self.type_name,
+                "the resource `{resource}` lent a record of `{held}`, which can't be changed as a `{}`",
                 type_name::<M>(),
             ))),
         }
@@ -99,13 +105,18 @@ impl<'a> ErasedRecord<'a> {
     /// A `500` that names the resource and the record's type when the record isn't an `M`, or when it
     /// is borrowed, which nothing can move out of.
     pub fn downcast<M: Any>(self) -> laravel::Result<M> {
-        let error = self.mismatch::<M>();
-        match self.record {
-            Held::Owned(record) => record.downcast().map(|record| *record).map_err(|_| error),
+        let Self {
+            record,
+            type_name: held,
+            resource,
+        } = self;
+        match record {
+            Held::Owned(record) => record
+                .downcast()
+                .map(|record| *record)
+                .map_err(|_| mismatch(&resource, held, type_name::<M>())),
             Held::Borrowed(_) => Err(laravel::Error::msg(format!(
-                "the resource `{}` lent a record of `{}`, which can't be taken as an owned `{}`",
-                self.resource,
-                self.type_name,
+                "the resource `{resource}` lent a record of `{held}`, which can't be taken as an owned `{}`",
                 type_name::<M>(),
             ))),
         }
@@ -116,7 +127,7 @@ impl<'a> ErasedRecord<'a> {
     pub(crate) fn typed<M: Any>(&self) -> &M {
         self.as_any()
             .downcast_ref()
-            .unwrap_or_else(|| panic!("{}", self.mismatch::<M>()))
+            .unwrap_or_else(|| panic!("{}", mismatch(&self.resource, self.type_name, type_name::<M>())))
     }
 
     // Where the record is for as long as this holds it.
@@ -139,15 +150,12 @@ impl<'a> ErasedRecord<'a> {
             Held::Owned(record) => &**record,
         }
     }
+}
 
-    fn mismatch<M>(&self) -> laravel::Error {
-        laravel::Error::msg(format!(
-            "the resource `{}` handed over a record of `{}`, which was read as a `{}`",
-            self.resource,
-            self.type_name,
-            type_name::<M>(),
-        ))
-    }
+fn mismatch(resource: &str, held: &str, read_as: &str) -> laravel::Error {
+    laravel::Error::msg(format!(
+        "the resource `{resource}` handed over a record of `{held}`, which was read as a `{read_as}`"
+    ))
 }
 
 impl fmt::Debug for ErasedRecord<'_> {

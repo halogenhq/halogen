@@ -1,11 +1,14 @@
+use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::definition::{self, Words};
-use super::run::{assert_no_uploads, check_modal};
+use super::record_less::Runner;
+use super::run::{assert_no_uploads, check_modal, modal_for, throttle, validated};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
 use crate::PanelUser;
 use crate::form::FormSpec;
@@ -66,13 +69,14 @@ pub(crate) struct MenuAction<U> {
     visible: Option<RecordFn<bool>>,
     disabled: Option<RecordFn<bool>>,
     rate_limit: Option<RateLimit>,
+    form: Option<FormSpec>,
     runner: Box<dyn Runner<U>>,
 }
 
 impl<U: PanelUser> MenuAction<U> {
     pub(crate) fn new<A: UserMenuAction<U>>() -> Self {
-        assert_not_builtin::<A>(A::NAME);
-        let definition = A::definition(ActionDefinition::new());
+        assert_not_builtin(TypeId::of::<A>(), A::NAME);
+        let definition = A::definition(ActionDefinition::new()).spec;
         check_modal(A::NAME, definition.form.as_ref());
         assert_no_uploads(A::NAME, definition.form.as_ref(), "the user menu's actions");
         if let Some(field) = definition
@@ -113,10 +117,8 @@ impl<U: PanelUser> MenuAction<U> {
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
-            runner: Box::new(Typed::<A, U> {
-                form: definition.form,
-                action: PhantomData,
-            }),
+            form: definition.form,
+            runner: Box::new(Typed::<A, U>(PhantomData)),
         }
     }
 
@@ -129,7 +131,7 @@ impl<U: PanelUser> MenuAction<U> {
             return Ok(None);
         }
         let mut action = definition::localized(self.schema.clone(), &self.words);
-        action.schema = self.runner.modal_for(user).await?;
+        action.schema = modal_for(self.form.as_ref(), user).await?;
         Ok(Some(action))
     }
 
@@ -144,8 +146,9 @@ impl<U: PanelUser> MenuAction<U> {
         }
         self.runner.authorize(user).await?.authorize()?;
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
-        super::run::throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
-        self.runner.run(user, input).await
+        throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
+        let values = validated(self.form.as_ref(), user, input, &Relationships::none()).await?;
+        self.runner.run(user, values)?.await
     }
 
     fn is_visible(&self) -> bool {
@@ -155,33 +158,18 @@ impl<U: PanelUser> MenuAction<U> {
     }
 }
 
-trait Runner<U>: Send + Sync {
-    fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
-
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
-
-    fn run<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, ActionResult>;
-}
-
-struct Typed<A: UserMenuAction<U>, U: PanelUser> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, U)>,
-}
+struct Typed<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: UserMenuAction<U>, U: PanelUser> Runner<U> for Typed<A, U> {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(super::run::modal_for(self.form.as_ref(), user))
+    fn run<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        Ok(Box::pin(A::handle(user, A::Input::decode(values)?)))
     }
 
-    fn run<'a>(&'a self, user: &'a U, input: Map<String, Value>) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
-            let input =
-                super::run::validate::<A::Input, _>(self.form.as_ref(), user, input, &Relationships::none()).await?;
-            A::handle(user, input).await
-        })
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
     }
 }

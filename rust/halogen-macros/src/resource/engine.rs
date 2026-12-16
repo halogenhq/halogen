@@ -138,6 +138,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
         authorize_view_any,
         authorize_create,
         row_states,
+        engine_methods,
         ..
     } = mode;
     let AfterSave {
@@ -232,6 +233,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                         } else {
                             ::core::option::Option::None
                         };
+                        let record = &::halogen::ErasedRecord::new(self.slug, model);
                         let row = ::halogen::macro_support::reading(user, model, async {
                             let mut row = ::halogen::macro_support::RowAnswers::default();
                             // A guest runs no action.
@@ -323,6 +325,22 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                     input,
                 }))
             }
+
+            fn delete<'a>(
+                &'a self,
+                record: ::halogen::ErasedRecord<'static>,
+                write: ::core::option::Option<::halogen::macro_support::DeleteWrite<'a>>,
+            ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::RecordDelete + 'a>> {
+                ::core::result::Result::Ok(::std::boxed::Box::new(Delete {
+                    slug: self.slug,
+                    user: self.user.ok_or_else(|| ::laravel::abort(403))?,
+                    write,
+                    record: ::core::option::Option::Some(record.downcast::<ResourceModel>()?),
+                    deleted: ::core::option::Option::None,
+                }))
+            }
+
+            #engine_methods
 
             fn saved_page(
                 &self,

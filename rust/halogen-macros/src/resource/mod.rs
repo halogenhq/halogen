@@ -8,7 +8,6 @@ use crate::columns::{BoundColumns, ShownColumns, bound_columns, shown_columns};
 use crate::relation_manager::Manager;
 
 mod actions;
-pub(crate) mod bulk;
 mod capabilities;
 mod changes;
 mod column_types;
@@ -369,6 +368,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let parts = ResourceImpl {
         user,
         mode: &mode,
+        database_transactions: &database_transactions,
         navigation: &navigation,
         simple_and_cluster: &simple_and_cluster(&args),
         tenancy_methods: &tenancy.methods,
@@ -429,6 +429,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         construct: &construct,
     });
     let record_writes = record_writes(RecordWrites {
+        resource,
         user,
         lifecycle: &lifecycle,
         saving: &saving,

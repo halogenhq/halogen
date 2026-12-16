@@ -1,12 +1,12 @@
-use std::any::type_name;
 use std::collections::BTreeMap;
+use std::marker::PhantomData;
 
 #[cfg(feature = "dev-mcp")]
 use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::badges::ActionBadges;
-use super::group::ActionGroup;
+use super::group::{ActionGroup, ActionGroupSpec};
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::relationships::Relationships;
@@ -15,7 +15,7 @@ use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
 use crate::form::FileRules;
 use crate::panel_id::PanelKey;
-use crate::resource::ModelResource;
+use crate::resource::{ErasedRecord, ModelResource};
 use crate::schema::BuiltinActionName;
 use crate::{PanelId, schema};
 
@@ -23,7 +23,31 @@ use crate::{PanelId, schema};
 /// they show: record actions, groups of them in a dropdown menu, and actions that run on no record.
 /// Those that [`in_panel`](Self::in_panel) adds show in one panel only.
 pub struct Actions<R: ModelResource> {
-    entries: Vec<(Option<PanelKey>, Entry<R>)>,
+    spec: ActionsSpec<R::User>,
+    resource: PhantomData<fn() -> R>,
+}
+
+/// The [`Actions`] of a resource as its panel shows and runs them, for the users `U`.
+pub struct ActionsSpec<U> {
+    entries: Vec<(Option<PanelKey>, Entry<U>)>,
+}
+
+impl<R: ModelResource> From<Actions<R>> for ActionsSpec<R::User> {
+    fn from(actions: Actions<R>) -> Self {
+        actions.spec
+    }
+}
+
+impl<U> std::fmt::Debug for ActionsSpec<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("ActionsSpec").finish_non_exhaustive()
+    }
+}
+
+impl<U> Default for ActionsSpec<U> {
+    fn default() -> Self {
+        Self { entries: Vec::new() }
+    }
 }
 
 impl<R: ModelResource> std::fmt::Debug for Actions<R> {
@@ -32,14 +56,14 @@ impl<R: ModelResource> std::fmt::Debug for Actions<R> {
     }
 }
 
-pub(super) enum Entry<R: ModelResource> {
-    Action(Box<RecordAction<R>>),
-    Group(Box<ActionGroup<R>>),
-    RecordLess(Box<RecordLessAction<R::User>>),
+pub(super) enum Entry<U> {
+    Action(Box<RecordAction<U>>),
+    Group(Box<ActionGroupSpec<U>>),
+    RecordLess(Box<RecordLessAction<U>>),
 }
 
-impl<R: ModelResource> Entry<R> {
-    pub(super) fn actions(&self) -> Vec<&RecordAction<R>> {
+impl<U: Send + Sync + 'static> Entry<U> {
+    pub(super) fn actions(&self) -> Vec<&RecordAction<U>> {
         match self {
             Self::Action(action) => vec![action],
             Self::Group(group) => group.actions(),
@@ -66,7 +90,10 @@ impl<R: ModelResource> Entry<R> {
 impl<R: ModelResource> Actions<R> {
     /// No actions.
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            spec: ActionsSpec::default(),
+            resource: PhantomData,
+        }
     }
 
     /// Adds the action `A`.
@@ -89,9 +116,8 @@ impl<R: ModelResource> Actions<R> {
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new("action", self.ids_in(None), (A::NAME, type_name::<A>()));
-        self.entries
-            .push((None, Entry::Action(Box::new(RecordAction::new::<A>(configure)))));
+        let action = RecordAction::new::<A, R>(configure);
+        self.spec.add(None, Entry::Action(Box::new(action)));
         self
     }
 
@@ -101,10 +127,8 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        let action = action.into_spec();
-        assert_new("action", self.ids_in(None), (&action.name, &action.source()));
-        self.entries
-            .push((None, Entry::Action(Box::new(RecordAction::from_url(action)))));
+        let action = RecordAction::from_url(action.into_spec());
+        self.spec.add(None, Entry::Action(Box::new(action)));
         self
     }
 
@@ -114,10 +138,7 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name as one of the group's.
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
-        for action in group.actions() {
-            assert_new("action", self.ids_in(None), action.id());
-        }
-        self.entries.push((None, Entry::Group(Box::new(group))));
+        self.spec.add(None, Entry::Group(Box::new(group.spec)));
         self
     }
 
@@ -142,28 +163,11 @@ impl<R: ModelResource> Actions<R> {
     /// `actions` adds an action for another panel with a nested `in_panel`.
     pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
         let panel = PanelKey::of::<P>();
-        for (inner, entry) in actions(Self::new()).entries {
+        for (inner, entry) in actions(Self::new()).spec.entries {
             assert_same_panel(inner, panel);
-            for id in entry.ids() {
-                assert_new("action", self.ids_in(Some(panel)), id);
-            }
-            self.entries.push((Some(panel), entry));
+            self.spec.add(Some(panel), entry);
         }
         self
-    }
-
-    fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
-        self.entries
-            .iter()
-            .filter(move |(other, _)| overlaps(*other, panel))
-            .flat_map(|(_, entry)| entry.ids())
-    }
-
-    fn shown(&self) -> impl Iterator<Item = &Entry<R>> {
-        self.entries
-            .iter()
-            .filter(|(panel, _)| shows_in(*panel))
-            .map(|(_, entry)| entry)
     }
 
     /// Adds the resource action `A`, which runs on no record.
@@ -209,9 +213,37 @@ impl<R: ModelResource> Actions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new("action", self.ids_in(None), (action.name(), action.source()));
-        self.entries.push((None, Entry::RecordLess(Box::new(action))));
+        self.spec.add(None, Entry::RecordLess(Box::new(action)));
         self
+    }
+
+    /// The actions as the place shows them, such as the table's `recordActions`, with every field of
+    /// their modals.
+    pub fn to_schema(&self) -> Vec<schema::ActionItem> {
+        self.spec.to_schema()
+    }
+}
+
+impl<U: Send + Sync + 'static> ActionsSpec<U> {
+    fn add(&mut self, panel: Option<PanelKey>, entry: Entry<U>) {
+        for id in entry.ids() {
+            assert_new("action", self.ids_in(panel), id);
+        }
+        self.entries.push((panel, entry));
+    }
+
+    fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
+        self.entries
+            .iter()
+            .filter(move |(other, _)| overlaps(*other, panel))
+            .flat_map(|(_, entry)| entry.ids())
+    }
+
+    fn shown(&self) -> impl Iterator<Item = &Entry<U>> {
+        self.entries
+            .iter()
+            .filter(|(panel, _)| shows_in(*panel))
+            .map(|(_, entry)| entry)
     }
 
     /// The actions as the place shows them, such as the table's `recordActions`, with every field of
@@ -223,14 +255,14 @@ impl<R: ModelResource> Actions<R> {
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
     /// `visible_for` hides from the user, and with those that `editable_for` keeps them from changing
     /// read-only.
-    pub async fn schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+    pub async fn schema_for(&self, user: &U) -> laravel::Result<Vec<schema::ActionItem>> {
         Ok(self.to_schema_for(&self.access(user).await?))
     }
 
     /// What `user` may do in the modals of the actions, by the policy methods of their fields'
     /// `visible_for` and `editable_for`: everything that [`schema_for`](Self::schema_for) asks of the
     /// user.
-    pub async fn access(&self, user: &R::User) -> laravel::Result<ActionsAccess> {
+    pub async fn access(&self, user: &U) -> laravel::Result<ActionsAccess> {
         let mut modals = Vec::with_capacity(self.entries.len());
         for entry in self.shown() {
             if let Entry::RecordLess(action) = entry {
@@ -263,7 +295,7 @@ impl<R: ModelResource> Actions<R> {
     /// The action named `name`, which runs on a record on the server, or the footer action that its modal
     /// offers, named after it as `publish.schedule-post`. A name that no such action has, such as a
     /// URL action's, is a `404`.
-    pub fn find(&self, name: &str) -> laravel::Result<&RecordAction<R>> {
+    pub fn find(&self, name: &str) -> laravel::Result<&RecordAction<U>> {
         let mut path = name.split('.');
         let first = path.next().unwrap_or_default();
         let action = self
@@ -286,12 +318,12 @@ impl<R: ModelResource> Actions<R> {
     /// [`FooterAction::fill`]: super::FooterAction::fill
     pub async fn modal(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
         attributes: &Value,
         name: &str,
         input: Option<Map<String, Value>>,
-        relationships: &Relationships<'_, R::User>,
+        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<schema::ActionModal> {
         let (parent, footer) = match name.rsplit_once('.') {
             Some((parent, footer)) => (Some(parent), footer),
@@ -326,8 +358,8 @@ impl<R: ModelResource> Actions<R> {
     /// [`modal`](Self::modal): a `403` otherwise, and a `404` for a path that names no file field.
     pub async fn upload(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
         name: &str,
         path: &str,
     ) -> laravel::Result<FileRules> {
@@ -340,10 +372,7 @@ impl<R: ModelResource> Actions<R> {
             };
             self.find(&prefix)?.authorize(user, record).await?;
         }
-        let Kind::Run(runner, _) = &self.find(name)?.kind else {
-            return Err(laravel::abort(404));
-        };
-        runner.upload_rules(user, path).await
+        self.find(name)?.upload_rules(user, path).await
     }
 
     /// What each action is on `record` for `user`, by name, as the page receives it beside the
@@ -351,8 +380,8 @@ impl<R: ModelResource> Actions<R> {
     /// record and that the user may not run.
     pub async fn states(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         let mut states = self.record_less_states(user).await?;
         for action in self.actions() {
@@ -367,8 +396,8 @@ impl<R: ModelResource> Actions<R> {
     // other action of the place.
     pub(crate) async fn entry_action(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
         name: &str,
         version: Option<&Value>,
     ) -> laravel::Result<Option<schema::EntryAction>> {
@@ -411,19 +440,16 @@ impl<R: ModelResource> Actions<R> {
 
     /// What each action that runs on no record is for `user`, by name, as a page without a record,
     /// such as the list, receives it: those that the user may not run are left out.
-    pub async fn record_less_states(
-        &self,
-        user: &R::User,
-    ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
+    pub async fn record_less_states(&self, user: &U) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
     }
 
     /// The badges that the actions that run on no record read for `user`, of those that the page
     /// shows, which `states` holds, as [`states`](Self::states) or
     /// [`record_less_states`](Self::record_less_states) gave them.
-    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    pub fn badges(&self, user: &U, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
     where
-        R::User: Clone,
+        U: Clone,
     {
         ActionBadges::of(self.record_less(), user, states)
     }
@@ -435,7 +461,7 @@ impl<R: ModelResource> Actions<R> {
 
     /// The action named `name` that runs on no record and on the server. Any other name, such as a
     /// record action's or the export's, is a `404`.
-    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
         find_record_less(self.record_less(), name)
     }
 
@@ -472,11 +498,11 @@ impl<R: ModelResource> Actions<R> {
             .any(|(action, _)| action == name.as_str())
     }
 
-    fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
+    fn actions(&self) -> impl Iterator<Item = &RecordAction<U>> {
         self.shown().flat_map(Entry::actions)
     }
 
-    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
+    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<U>> {
         self.shown().filter_map(|entry| match entry {
             Entry::RecordLess(action) => Some(&**action),
             _ => None,

@@ -180,7 +180,7 @@ func Panel() *halogen.Panel[models.User] {
 	// visitor's second factor would lock the others out.
 	if _, _, shared := models.SharedAccount(); !shared {
 		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
-			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
+			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).Passkeys(accounts.NewPasskeyAuthentication()).
 			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() }))
 	}
 

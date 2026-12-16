@@ -6,8 +6,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{EntryRelation, EntryRelationSpec, EntrySpec, ShownAction, SuffixAction, entry_states, resolve_states};
-use crate::ModelResource;
-use crate::action::Actions;
+use crate::action::ActionsSpec;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
@@ -388,15 +387,15 @@ impl InfolistSpec {
     ///
     /// When a policy method or an action's `authorize` fails, and a `500` when no place of
     /// `actions` has a suffix or header action.
-    pub async fn access_on<R: ModelResource>(
+    pub async fn access_on<U: Clone + Send + Sync + 'static>(
         &self,
-        user: &R::User,
+        user: &U,
         record: &ErasedRecord<'_>,
-        actions: &[&Actions<R>],
+        actions: &[&ActionsSpec<U>],
         version: Option<&Value>,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access_to(Some(user), record).await?;
-        let mut places = Places::new(user, record.downcast_ref()?, actions, version);
+        let mut places = Places::new(user, record, actions, version);
         for shown in self.all_entries() {
             let name = shown.entry.base().name();
             if access.is_hidden(name) {
@@ -524,16 +523,21 @@ impl InfolistSpec {
     }
 }
 
-struct Places<'a, R: ModelResource> {
-    user: &'a R::User,
-    record: &'a R::Model,
-    places: &'a [&'a Actions<R>],
+struct Places<'a, U> {
+    user: &'a U,
+    record: &'a ErasedRecord<'a>,
+    places: &'a [&'a ActionsSpec<U>],
     version: Option<&'a Value>,
     found: BTreeMap<&'static str, schema::EntryAction>,
 }
 
-impl<'a, R: ModelResource> Places<'a, R> {
-    fn new(user: &'a R::User, record: &'a R::Model, places: &'a [&'a Actions<R>], version: Option<&'a Value>) -> Self {
+impl<'a, U: Clone + Send + Sync + 'static> Places<'a, U> {
+    fn new(
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+        places: &'a [&'a ActionsSpec<U>],
+        version: Option<&'a Value>,
+    ) -> Self {
         Self {
             user,
             record,

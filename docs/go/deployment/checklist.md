@@ -26,7 +26,7 @@ Review each requirement before a release takes traffic and after a change to the
 
 | Check | Requirement | Verification |
 |---|---|---|
-| HTTPS | Use an HTTPS `APP_URL`, for secure cookies and history encryption. | Inspect the environment and the browser. |
+| HTTPS | Use an HTTPS `APP_URL`, for secure cookies, history encryption and passkeys. | Inspect the environment and the browser. |
 | History encryption | Keep the default, without `WithoutHistoryEncryption`. | Doctor. |
 | Proxy trust | Trust the load balancer's networks, so throttles see the clients' addresses and URLs use the public scheme. | Follow [Deploy a panel](deployment.md#trust-the-load-balancer-and-the-hosts) and test through the proxy. |
 | Host trust | Accept the application's, the panels' and the tenants' hosts. | A request to another host answers `400`. |

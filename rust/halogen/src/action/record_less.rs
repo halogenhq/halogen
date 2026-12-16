@@ -1,4 +1,4 @@
-use std::any::type_name;
+use std::any::{TypeId, type_name};
 use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -10,15 +10,15 @@ use serde_json::{Map, Value};
 
 use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
-use super::definition::{self, Authorization, Denied, UserBadgeFn, Words};
+use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::run::{
     ModalAccess, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
-    validate_with_files,
+    validated_with_files,
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
 use crate::PanelUser;
-use crate::form::{FieldAccess, FileRules, FormSpec};
+use crate::form::{FileRules, FormSpec};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
@@ -89,6 +89,7 @@ pub struct RecordLessAction<U> {
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
     count_badge: Option<Arc<UserBadgeFn<U>>>,
+    form: Option<FormSpec>,
     runner: Option<Box<dyn Runner<U>>>,
     url: Option<Box<UserUrlFn<U>>>,
     ability: Option<BoxAbility<U>>,
@@ -107,18 +108,16 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         A: ResourceAction<R>,
         R: ModelResource<User = U>,
     {
-        assert_not_builtin::<A>(A::NAME);
-        let (mut action, form) = Self::defined(A::NAME, type_name::<A>(), A::definition(ActionDefinition::new()));
+        assert_not_builtin(TypeId::of::<A>(), A::NAME);
+        let definition = A::definition(ActionDefinition::new());
+        let mut action =
+            Self::defined(A::NAME, type_name::<A>(), definition.spec).with_runner(Box::new(Typed::<A, R>(PhantomData)));
         action.schema.resource_action = true;
-        action.runner = Some(Box::new(Typed::<A, R> {
-            form,
-            action: PhantomData,
-        }));
         action
     }
 
     pub(super) fn builtin(name: BuiltinActionName) -> Self {
-        let mut action = Self::defined::<()>(name.as_str(), name.as_str(), ActionDefinition::new()).0;
+        let mut action = Self::defined(name.as_str(), name.as_str(), ActionSpec::default());
         action.schema.resource_action = true;
         action
     }
@@ -128,7 +127,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     pub(super) fn url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
-        assert_not_builtin::<ResourceUrlAction<R>>(&action.name);
+        assert_not_builtin(TypeId::of::<ResourceUrlAction<R>>(), &action.name);
         let source = Cow::Owned(action.source());
         let parts = action.into_parts();
         let url = parts.url.unwrap_or_else(|| {
@@ -146,6 +145,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             authorization: Authorization::default(),
             rate_limit: None,
             count_badge: parts.count_badge,
+            form: None,
             runner: None,
             url: Some(url),
             ability: parts.ability,
@@ -153,12 +153,12 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
-    pub(super) fn defined<I: Input>(
-        name: &str,
-        source: &'static str,
-        mut definition: ActionDefinition<(), I>,
-    ) -> (Self, Option<FormSpec>) {
-        let count_badge = definition.count_badge.take().map(|badge| badge.erase::<U>(name));
+    pub(super) fn defined(name: &str, source: &'static str, mut definition: ActionSpec) -> Self {
+        let count_badge = definition.count_badge.take().map(|badge| {
+            badge.take::<U, _>(|user, page_user| {
+                format!("the action `{name}`'s `count_badge_with` takes a `{user}`, but its user is a `{page_user}`")
+            })
+        });
         check_modal(name, definition.form.as_ref());
         assert!(
             !definition.requires_version,
@@ -178,21 +178,21 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         );
         let mut schema = definition.to_schema(name);
         schema.count_badge = count_badge.is_some();
-        let action = Self {
+        Self {
             schema,
             source: Cow::Borrowed(source),
             words: definition.words(),
-            visible: definition.visible.take(),
-            disabled: definition.disabled.take(),
+            visible: definition.visible,
+            disabled: definition.disabled,
             authorization: definition.authorization,
             rate_limit: definition.rate_limit,
             count_badge,
+            form: definition.form,
             runner: None,
             url: None,
             ability: None,
             destructive: definition.destructive,
-        };
-        (action, definition.form)
+        }
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
@@ -220,14 +220,21 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// When a field's policy method fails.
     pub async fn input_json_schema(&self, user: &U) -> laravel::Result<Option<Schema>> {
         match &self.runner {
-            Some(runner) => Ok(Some(runner.input_json_schema(user).await?)),
+            Some(runner) => Ok(Some(
+                input_json_schema(self.form.as_ref(), user, || runner.json_schema()).await?,
+            )),
             None => Ok(None),
         }
     }
 
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn declared_input(&self) -> Option<Schema> {
-        self.runner.as_ref().map(|runner| runner.declared_input())
+        let runner = self.runner.as_ref()?;
+        Some(super::run::declared_input(self.form.as_ref(), || runner.json_schema()))
+    }
+
+    pub(super) fn form(&self) -> Option<&FormSpec> {
+        self.form.as_ref()
     }
 
     pub(super) fn source(&self) -> &str {
@@ -245,10 +252,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     pub(super) async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
         Ok(ModalAccess {
-            form: match &self.runner {
-                Some(runner) => runner.modal_access(user).await?,
-                None => FieldAccess::default(),
-            },
+            form: modal_access(self.form.as_ref(), user).await?,
             content: None,
             footers: Vec::new(),
         })
@@ -256,9 +260,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        if let Some(runner) = &self.runner {
-            schema.schema = runner.modal_with(&access.form);
-        }
+        schema.schema = modal_with(self.form.as_ref(), &access.form);
         schema
     }
 
@@ -339,8 +341,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// once it checks that the action is offered to them, as [`authorize`](Self::authorize) does.
     pub async fn upload_rules(&self, user: &U, path: &str) -> laravel::Result<FileRules> {
         self.authorize(user).await?;
-        let runner = self.runner.as_ref().ok_or_else(|| laravel::abort(404))?;
-        runner.upload_rules(user, path).await
+        modal_upload_rules(self.form.as_ref(), user, path).await
     }
 
     /// Validates `input` against the action's modal, checks its relationship selects against
@@ -353,7 +354,17 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         relationships: &Relationships<'_, U>,
     ) -> laravel::Result<ActionResult> {
         let runner = self.runner.as_ref().ok_or_else(|| laravel::abort(404))?;
-        runner.run(user, input, relationships).await
+        let (values, files) = validated_with_files(self.form.as_ref(), user, input, relationships).await?;
+        let run = match runner.run(user, values) {
+            Ok(run) => run,
+            Err(error) => {
+                files.discard().await;
+                return Err(error);
+            }
+        };
+        let ran = run.await;
+        files.settle(&ran).await;
+        ran
     }
 
     fn is_visible(&self) -> bool {
@@ -396,70 +407,31 @@ impl<U: PanelUser> RecordLessAction<U> {
     }
 }
 
+// What an action's type does on no record, once the engine authorized the run and found its input valid.
 pub(super) trait Runner<U>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    fn modal_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, FieldAccess>;
+    fn run<'a>(&'a self, user: &'a U, values: Map<String, Value>) -> laravel::Result<BoxFuture<'a, ActionResult>>;
 
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
-
-    fn input_json_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Schema>;
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema;
-
-    fn run<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, ActionResult>;
-
-    fn upload_rules<'a>(&'a self, user: &'a U, path: &'a str) -> BoxFuture<'a, FileRules>;
+    fn json_schema(&self) -> Schema;
 }
 
-struct Typed<A: ResourceAction<R>, R: ModelResource> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, R)>,
-}
+struct Typed<A, R>(PhantomData<fn() -> (A, R)>);
 
 impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
     fn authorize<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }
 
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(modal_access(self.form.as_ref(), user))
-    }
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
-        modal_with(self.form.as_ref(), access)
-    }
-
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema {
-        super::run::declared_input::<A::Input>(self.form.as_ref())
-    }
-
     fn run<'a>(
         &'a self,
         user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
-            let (input, files) = validate_with_files(self.form.as_ref(), user, input, relationships).await?;
-            let ran = A::handle(user, input).await;
-            files.settle(&ran).await;
-            ran
-        })
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        Ok(Box::pin(A::handle(user, A::Input::decode(values)?)))
     }
 
-    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules> {
-        Box::pin(modal_upload_rules(self.form.as_ref(), user, path))
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
     }
 }

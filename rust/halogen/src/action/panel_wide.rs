@@ -1,4 +1,4 @@
-use std::any::type_name;
+use std::any::{TypeId, type_name};
 use std::future::Future;
 use std::marker::PhantomData;
 
@@ -7,9 +7,9 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::bulk::Titles;
-use super::run::{assert_no_uploads, modal_for, validate};
+use super::definition::ActionSpec;
+use super::run::{assert_no_uploads, modal_for, validated};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction, Relationships};
-use crate::form::FormSpec;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
 
@@ -164,35 +164,29 @@ impl<U> std::fmt::Debug for AddedAction<U> {
 
 impl<U: Send + Sync + 'static> AddedAction<U> {
     pub(crate) fn header<A: PanelResourceAction<U>>() -> Self {
-        let definition = A::definition(ActionDefinition::new());
+        let definition = A::definition(ActionDefinition::new()).spec;
         assert_not_bulk(A::NAME, &definition);
-        let (mut action, form) = defined::<A, U, A::Input>(A::NAME, definition);
+        let mut action = defined::<A, U>(A::NAME, definition);
         action.schema.resource_action = true;
         Self {
             action,
             placement: Placement::Header(A::ABILITY),
             atomic: false,
             titles: Titles::default(),
-            runner: Box::new(Header::<A, U> {
-                form,
-                action: PhantomData,
-            }),
+            runner: Box::new(Header::<A, U>(PhantomData)),
         }
     }
 
     pub(crate) fn record<A: PanelRecordAction<U>>() -> Self {
-        let definition = A::definition(ActionDefinition::new());
+        let definition = A::definition(ActionDefinition::new()).spec;
         assert_not_bulk(A::NAME, &definition);
-        let (action, form) = defined::<A, U, A::Input>(A::NAME, definition);
+        let action = defined::<A, U>(A::NAME, definition);
         Self {
             action,
             placement: Placement::Record(A::ABILITY),
             atomic: false,
             titles: Titles::default(),
-            runner: Box::new(Record::<A, U> {
-                form,
-                action: PhantomData,
-            }),
+            runner: Box::new(Record::<A, U>(PhantomData)),
         }
     }
 
@@ -204,18 +198,15 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
     }
 
     pub(crate) fn bulk<A: PanelBulkAction<U>>() -> Self {
-        let definition = A::definition(ActionDefinition::new());
-        let (atomic, titles) = (definition.atomic, definition.titles.clone());
-        let (action, form) = defined::<A, U, A::Input>(A::NAME, definition);
+        let mut definition = A::definition(ActionDefinition::new()).spec;
+        let (atomic, titles) = (definition.atomic, std::mem::take(&mut definition.titles));
+        let action = defined::<A, U>(A::NAME, definition);
         Self {
             action,
             placement: Placement::Bulk(A::ABILITY),
             atomic,
             titles,
-            runner: Box::new(Bulk::<A, U> {
-                form,
-                action: PhantomData,
-            }),
+            runner: Box::new(Bulk::<A, U>(PhantomData)),
         }
     }
 
@@ -229,7 +220,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 
     pub(crate) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
         let mut schema = self.action.localized_schema();
-        schema.schema = self.runner.modal_for(user).await?;
+        schema.schema = modal_for(self.action.form(), user).await?;
         Ok(schema)
     }
 
@@ -259,33 +250,43 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         self.runner.authorize(user, resource)
     }
 
-    pub(crate) fn run<'a>(
-        &'a self,
-        user: &'a U,
-        resource: &'a dyn ResourceIdentity<U>,
-        key: Option<&'a str>,
+    pub(crate) async fn run(
+        &self,
+        user: &U,
+        resource: &dyn ResourceIdentity<U>,
+        key: Option<&str>,
         input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, ActionResult> {
-        self.runner.run(user, resource, key, input, relationships)
+        relationships: &Relationships<'_, U>,
+    ) -> laravel::Result<ActionResult> {
+        let runs_on_a_record = match self.placement {
+            Placement::Header(_) => false,
+            Placement::Record(_) | Placement::RecordHeader(_) => true,
+            Placement::Bulk(_) => return Err(laravel::abort(404)),
+        };
+        if runs_on_a_record != key.is_some() {
+            return Err(laravel::abort(404));
+        }
+        let values = validated(self.action.form(), user, input, relationships).await?;
+        self.runner.run(user, resource, key.unwrap_or_default(), values)?.await
     }
 
-    pub(crate) fn prepare_bulk<'a>(
-        &'a self,
-        user: &'a U,
+    pub(crate) async fn prepare_bulk(
+        &self,
+        user: &U,
         input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, Box<dyn PreparedBulk<U> + 'a>> {
-        self.runner.prepare_bulk(user, input, relationships)
+        relationships: &Relationships<'_, U>,
+    ) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
+        if !matches!(self.placement, Placement::Bulk(_)) {
+            return Err(laravel::abort(404));
+        }
+        self.runner
+            .prepare_bulk(validated(self.action.form(), user, input, relationships).await?)
     }
 }
 
 // It takes no uploads, since it runs where the resource's own uploads don't reach.
-fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
-    name: &str,
-    definition: ActionDefinition<(), I>,
-) -> (RecordLessAction<U>, Option<FormSpec>) {
-    assert_not_builtin::<A>(name);
+fn defined<A: 'static, U: Send + Sync + 'static>(name: &str, definition: ActionSpec) -> RecordLessAction<U> {
+    assert_not_builtin(TypeId::of::<A>(), name);
     assert!(
         definition.rate_limit.is_none(),
         "the action `{name}` that `Panel::resources_with` adds can't take a rate limit: its runs count under no resource of its own",
@@ -295,12 +296,12 @@ fn defined<A: 'static, U: Send + Sync + 'static, I: Input>(
         "the action `{name}` that `Panel::resources_with` adds can't read its badge per request with \
          `count_badge_with`: only a resource's or a page's own action on no record does",
     );
-    let (action, form) = RecordLessAction::defined(name, type_name::<A>(), definition);
-    assert_no_uploads(name, form.as_ref(), "the actions that `Panel::resources_with` adds");
-    (action, form)
+    let action = RecordLessAction::defined(name, type_name::<A>(), definition);
+    assert_no_uploads(name, action.form(), "the actions that `Panel::resources_with` adds");
+    action
 }
 
-fn assert_not_bulk<I>(name: &str, definition: &ActionDefinition<(), I>) {
+fn assert_not_bulk(name: &str, definition: &ActionSpec) {
     assert!(
         !definition.atomic && definition.titles.is_empty(),
         "the action `{name}` that `Panel::resources_with` adds runs on one record or on none: only a bulk action is \
@@ -308,9 +309,8 @@ fn assert_not_bulk<I>(name: &str, definition: &ActionDefinition<(), I>) {
     );
 }
 
+// What an added action's type does, each of these where its placement calls it.
 trait AddedRunner<U>: Send + Sync {
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
-
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
         let _ = (user, resource);
         Box::pin(async { Ok(Access::allow()) })
@@ -320,35 +320,22 @@ trait AddedRunner<U>: Send + Sync {
         &'a self,
         user: &'a U,
         resource: &'a dyn ResourceIdentity<U>,
-        key: Option<&'a str>,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, ActionResult> {
-        let _ = (user, resource, key, input, relationships);
-        Box::pin(async { Err(laravel::abort(404)) })
+        key: &'a str,
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        let _ = (user, resource, key, values);
+        Err(laravel::abort(404))
     }
 
-    fn prepare_bulk<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, Box<dyn PreparedBulk<U> + 'a>> {
-        let _ = (user, input, relationships);
-        Box::pin(async { Err(laravel::abort(404)) })
+    fn prepare_bulk(&self, values: Map<String, Value>) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
+        let _ = values;
+        Err(laravel::abort(404))
     }
 }
 
-struct Header<A: PanelResourceAction<U>, U> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, U)>,
-}
+struct Header<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelResourceAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Header<A, U> {
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
-    }
-
     fn authorize<'a>(&'a self, user: &'a U, resource: &'a dyn ResourceIdentity<U>) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user, resource))
     }
@@ -357,70 +344,35 @@ impl<A: PanelResourceAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Hea
         &'a self,
         user: &'a U,
         resource: &'a dyn ResourceIdentity<U>,
-        key: Option<&'a str>,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
-            if key.is_some() {
-                return Err(laravel::abort(404));
-            }
-            let input = validate(self.form.as_ref(), user, input, relationships).await?;
-            A::handle(user, resource, input).await
-        })
+        _key: &'a str,
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        Ok(Box::pin(A::handle(user, resource, A::Input::decode(values)?)))
     }
 }
 
-struct Record<A: PanelRecordAction<U>, U> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, U)>,
-}
+struct Record<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelRecordAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Record<A, U> {
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
-    }
-
     fn run<'a>(
         &'a self,
         user: &'a U,
         resource: &'a dyn ResourceIdentity<U>,
-        key: Option<&'a str>,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
-            let key = key.ok_or_else(|| laravel::abort(404))?;
-            let input = validate(self.form.as_ref(), user, input, relationships).await?;
-            A::handle(user, resource, key, input).await
-        })
+        key: &'a str,
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        Ok(Box::pin(A::handle(user, resource, key, A::Input::decode(values)?)))
     }
 }
 
-struct Bulk<A: PanelBulkAction<U>, U> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, U)>,
-}
+struct Bulk<A, U>(PhantomData<fn() -> (A, U)>);
 
 impl<A: PanelBulkAction<U>, U: Send + Sync + 'static> AddedRunner<U> for Bulk<A, U> {
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
-    }
-
-    fn prepare_bulk<'a>(
-        &'a self,
-        user: &'a U,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, U>,
-    ) -> BoxFuture<'a, Box<dyn PreparedBulk<U> + 'a>> {
-        Box::pin(async move {
-            let input = validate(self.form.as_ref(), user, input, relationships).await?;
-            let prepared: Box<dyn PreparedBulk<U> + 'a> = Box::new(Validated::<A, U> {
-                input,
-                action: PhantomData,
-            });
-            Ok(prepared)
-        })
+    fn prepare_bulk(&self, values: Map<String, Value>) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
+        Ok(Box::new(Validated::<A, U> {
+            input: A::Input::decode(values)?,
+            action: PhantomData,
+        }))
     }
 }
 

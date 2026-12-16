@@ -17,7 +17,7 @@ import (
 )
 
 func hasSecondFactor(u *models.User) bool {
-	return u.AppAuthenticationSecret != nil || u.HasEmailAuthentication
+	return u.AppAuthenticationSecret != nil || u.HasEmailAuthentication || (u.Passkeys != nil && len(u.Passkeys.V) > 0)
 }
 
 func staffForm(beats *models.User, profile ...form.Component) *form.Form {

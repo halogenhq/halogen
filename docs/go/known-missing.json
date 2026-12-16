@@ -88,8 +88,7 @@
     },
     {
       "page": "reference/filament-map",
-      "phase": "P70",
-      "reason": "its row for passkeys names what Go doesn't build: there is no passkey provider (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/definition",
@@ -132,11 +131,6 @@
       "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
     },
     {
-      "page": "testing/accounts",
-      "phase": "P70",
-      "reason": "passkeys need T70.41"
-    },
-    {
       "page": "testing/assistant",
       "phase": "P56"
     },
@@ -153,12 +147,7 @@
     {
       "page": "testing/reference",
       "phase": "P70",
-      "reason": "the stand-in of an export format and the passkey helpers need T70.41"
-    },
-    {
-      "page": "users-and-access/mfa",
-      "phase": "P70",
-      "reason": "Go has no passkey provider, Rust's PasskeyAuthentication (rust/halogen/src/auth/mfa/passkey.rs), which its \"Offer passkeys\" section needs (T70.41)"
+      "reason": "the stand-in of an export format needs T70.41"
     }
   ]
 }

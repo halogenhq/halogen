@@ -8,9 +8,9 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
@@ -63,11 +63,7 @@ func (p *panel) createAuthenticator(r *web.Request) *web.Response {
 	if p.factors.State(user).App.IsEnabled {
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
-	account := auth.ID(r)
-	if recipient, ok := user.(mail.Recipient); ok {
-		account = recipient.MailAddress().Email
-	}
-	secret, link, err := p.factors.AppSecret(p.brandName, account)
+	secret, link, err := p.factors.AppSecret(p.brandName, accountflows.AccountName(user))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,17 +138,20 @@ func (p *panel) manageAuthenticator(r *web.Request) *web.Response {
 }
 
 func (p *panel) sendEmailCode(r *web.Request) *web.Response {
-	return p.mailCode(r, p.users.Current(r))
+	return p.sendCode(r, p.users.Current(r), "email")
 }
 
-func (p *panel) mailCode(r *web.Request, user auth.Authenticatable) *web.Response {
-	if err := p.factors.SendEmailCode(r, p.path, user); err != nil {
+func (p *panel) sendCode(r *web.Request, user auth.Authenticatable, provider string) *web.Response {
+	sent, err := p.factors.SendCode(r, p.path, user, provider)
+	if err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			p.throttledToast(r, tooMany)
 		}
 		return web.Fail(err)
 	}
-	accountflows.MarkPrepared(r, user)
+	if !sent {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
 	NewNotification(p.trans(r, "auth.multi_factor.challenge.code_sent", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
@@ -167,7 +166,7 @@ func (p *panel) manageEmail(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	accepted, err := p.factors.VerifyEmailCode(r, p.path, user, input.Code)
+	accepted, err := p.factors.VerifyEmailCode(r, accountflows.ChallengeOf(r, p.path, user), input.Code)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -183,5 +182,56 @@ func (p *panel) manageEmail(r *web.Request) *web.Response {
 		key = "auth.multi_factor.email.enabled"
 	}
 	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
+	return web.Back()
+}
+
+func (p *panel) createPasskey(r *web.Request) *web.Response {
+	options, err := p.factors.StartPasskey(r, accountflows.ChallengeOf(r, p.path, p.users.Current(r)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(options).WithHeader("Cache-Control", "no-store")
+}
+
+func (p *panel) storePasskey(r *web.Request) *web.Response {
+	var input struct {
+		Name       string `json:"name"`
+		Credential string `json:"credential"`
+	}
+	if err := r.ValidateInto(&input,
+		rule.Field(&input.Name, rule.Required, rule.Max(255)).Label(p.trans(r, "auth.multi_factor.passkey.name", nil)),
+		rule.Field(&input.Credential, rule.Required),
+	); err != nil {
+		return web.Fail(err)
+	}
+	user := p.users.Current(r)
+	if err := p.countFactorAttempt(r, user); err != nil {
+		return web.Fail(err)
+	}
+	saved, err := p.factors.FinishPasskey(r, accountflows.ChallengeOf(r, p.path, user), strings.TrimSpace(input.Name), input.Credential)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !saved {
+		return web.Invalid("credential", p.trans(r, "auth.multi_factor.passkey.invalid", nil))
+	}
+	accountflows.Pass(r, user)
+	NewNotification(p.trans(r, "auth.multi_factor.passkey.registered", nil)).Status(schema.StatusSuccess).send(r)
+	return web.Back()
+}
+
+func (p *panel) destroyPasskey(r *web.Request) *web.Response {
+	user := p.users.Current(r)
+	if err := p.countFactorAttempt(r, user); err != nil {
+		return web.Fail(err)
+	}
+	removed, err := p.factors.RemovePasskey(r, user, r.PathValue("passkey"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !removed {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	NewNotification(p.trans(r, "auth.multi_factor.passkey.removed", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }

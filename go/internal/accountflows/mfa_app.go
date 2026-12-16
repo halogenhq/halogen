@@ -15,8 +15,29 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/schema"
 )
+
+type appFactor struct{ m *MultiFactor }
+
+func (appFactor) ID() string                   { return "app" }
+func (appFactor) Label(context.Context) string { return "" }
+
+func (f appFactor) IsEnabled(user auth.Authenticatable) bool { return f.m.secret(user) != "" }
+
+func (appFactor) Input() schema.MultiFactorChallengeInput {
+	return schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)}
+}
+
+func (appFactor) Prepare(context.Context, accountsession.Challenge) (accountsession.Prepared, error) {
+	return accountsession.Prepared{}, nil
+}
+
+func (f appFactor) Verify(ctx context.Context, challenge accountsession.Challenge, answer string) (bool, error) {
+	return f.m.VerifyApp(ctx, challenge.User, answer, "")
+}
 
 // AppSecret returns a fresh setup key and its otpauth URL, issued by the
 // app's brand or else brand.

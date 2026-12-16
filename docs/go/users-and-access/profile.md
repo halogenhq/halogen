@@ -45,9 +45,9 @@ The profile includes a separate **Update password** section. It posts to `PUT {p
 
 ## Manage second factors
 
-The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. A provider of a plugin's or of your own shows its actions there too.
+The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. Passkeys are added one by one, each with a name, and removed the same way. A provider of a plugin's or of your own shows its actions there too.
 
-A panel offering multi-factor authentication requires a profile at boot:
+A panel offering [multi-factor authentication](mfa.md) requires a profile at boot:
 
 ```text
 halogen: the admin panel needs a Profile where users manage multi-factor authentication
@@ -58,4 +58,5 @@ halogen: the admin panel needs a Profile where users manage multi-factor authent
 - Explanation: [Users and access](index.md)
 - How-to: [Verify email changes](email-change.md)
 - How-to: [Ask for the password again](password-confirmation.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- How-to: [Configure multi-factor authentication](mfa.md)
+- Testing: [Test account flows](../testing/accounts.md)
