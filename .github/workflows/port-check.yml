@@ -60,7 +60,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: e2e
-      - run: cargo test -p halogen-demo --no-default-features --features sqlite --profile ci --locked --test conformance
+      - run: cargo test -p halogen-demo --no-default-features --features sqlite --profile ci --locked --test conformance --test media --test activity
         working-directory: rust
         env:
           DATABASE_URL: 'sqlite::memory:'
@@ -96,9 +96,10 @@ jobs:
       - run: go build && cp .env.example .env && ./demo key:generate
         working-directory: go/examples/demo
       - run: >-
-          npx playwright test auth-pages.spec.ts column-details.spec.ts comments-trash.spec.ts contributor-portal.spec.ts
-          database-notifications.spec.ts extension-points.spec.ts global-search.spec.ts keyboard.spec.ts media-library.spec.ts
-          optimistic-approval.spec.ts password-confirmation.spec.ts posts-table.spec.ts shell-layers.spec.ts time-zones.spec.ts
+          npx playwright test accessibility.spec.ts auth-pages.spec.ts column-details.spec.ts comments-trash.spec.ts
+          contributor-portal.spec.ts database-notifications.spec.ts extension-points.spec.ts global-search.spec.ts
+          keyboard.spec.ts media-library.spec.ts optimistic-approval.spec.ts password-confirmation.spec.ts
+          posts-table.spec.ts reflow.spec.ts shell-layers.spec.ts time-zones.spec.ts
           --project=react-chromium
         id: scenarios
         continue-on-error: true
