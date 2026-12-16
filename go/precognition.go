@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -61,37 +62,42 @@ func (p precognition) failuresOf(err error) error {
 
 var errPrecognitionValid = errors.New("halogen: the precognitive request's input is valid")
 
-func handlePrecognitiveRequests(r *web.Request, next web.Next) *web.Response {
-	request, ok := precognitionIn(r.Header)
-	if !ok {
-		return next(r)
-	}
-	res := precognitionThrottle.Handle(r, func(r *web.Request) *web.Response {
-		return next(r.WithContext(context.WithValue(r.Context(), precognitionKey{}, request)))
-	})
-	res.Header.Set("Precognition", "true")
-
-	return res
+// precognitive registers the routes whose handlers validate a Precognition
+// request and stop before they write.
+func precognitive(route *routing.Router) *routing.Router {
+	return route.Precognitive().Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 
-func precognitionIn(header http.Header) (precognition, bool) {
-	if header.Get("Precognition") != "true" {
-		return precognition{}, false
+const validateOnlyHeader = "Precognition-Validate-Only"
+
+// The framework matches each name alone, never what is under it, so the header leaves the request once it is read.
+func handlePrecognitiveRequests(r *web.Request, next web.Next) *web.Response {
+	if !r.IsPrecognitive() {
+		return next(r)
 	}
-	request := precognition{}
-	if only, ok := header["Precognition-Validate-Only"]; ok {
-		request.named = true
-		for _, field := range strings.Split(strings.Join(only, ","), ",") {
-			if field = strings.TrimSpace(field); field != "" {
-				request.only = append(request.only, field)
-			}
+
+	return precognitionThrottle.Handle(r, func(r *web.Request) *web.Response {
+		request := precognitionIn(r.Header)
+		r.Header.Del(validateOnlyHeader)
+
+		return next(r.WithContext(context.WithValue(r.Context(), precognitionKey{}, request)))
+	})
+}
+
+func precognitionIn(header http.Header) precognition {
+	only, named := header[validateOnlyHeader]
+	request := precognition{named: named}
+	for _, field := range strings.Split(strings.Join(only, ","), ",") {
+		if field = strings.TrimSpace(field); field != "" {
+			request.only = append(request.only, field)
 		}
 	}
 
-	return request, true
+	return request
 }
 
-func precognitive(err error) *web.Response {
+// A modal without fields validates nothing, so the framework has no success of its own to report.
+func precognitionResponse(err error) *web.Response {
 	switch {
 	case errors.Is(err, errPrecognitionValid):
 		res := web.NoContent()
@@ -117,5 +123,5 @@ func prepared(r *web.Request, err error) *web.Response {
 		err = errPrecognitionValid
 	}
 
-	return precognitive(err)
+	return precognitionResponse(err)
 }

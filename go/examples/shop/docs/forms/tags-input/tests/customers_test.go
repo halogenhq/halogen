@@ -41,10 +41,7 @@ func TestATagIsOneWord(t *testing.T) {
 	client.ActingAs(&staff).
 		PatchJSON(record, update).
 		AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Customer](client.Context(), customer.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Customer](customer.ID)
 	if saved.Tags == nil || !slices.Equal(saved.Tags.V, []string{"vip", "wholesale"}) {
 		t.Errorf("the customer's tags are %v", saved.Tags)
 	}

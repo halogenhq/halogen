@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -30,10 +28,7 @@ func TestGiftWrap(t *testing.T) {
 	}
 	input["gift_wrap"] = true
 	orders.Update(t, browser, order.Number, input).AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Order](order.ID)
 	if !saved.GiftWrap {
 		t.Error("the order didn't keep the selected gift wrap")
 	}

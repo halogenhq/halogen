@@ -38,7 +38,7 @@ type Write struct {
 
 // Handle calls next, one request of a session at a time for those that write.
 func (m Write) Handle(r *web.Request, next web.Next) *web.Response {
-	if isReload(r) || r.Header.Get("Precognition") == "true" || m.Reads != nil && m.Reads(r) {
+	if isReload(r) || r.IsAttemptingPrecognition() || m.Reads != nil && m.Reads(r) {
 		return next(r)
 	}
 	r = r.WithContext(context.WithValue(r.Context(), writeKey{}, true))
@@ -158,7 +158,8 @@ func Loaded(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 	s := r.Session()
-	if s.ID() != current.id {
+	// The framework saves no session for a Precognition request, whatever the guard changed in it.
+	if s.ID() != current.id && !r.IsPrecognitive() {
 		current.saves, current.writes = true, true
 		return next(r)
 	}
@@ -198,18 +199,12 @@ func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 
-	return Unauthenticated(r)
+	return Unauthenticated()
 }
 
 // Unauthenticated is the 401 of a request whose page stays.
-func Unauthenticated(r *web.Request) *web.Response {
-	response := web.JSON(map[string]string{"message": "Unauthenticated."}).WithStatus(http.StatusUnauthorized)
-	// Precognition's client throws on an answer without it.
-	if r.Header.Get("Precognition") == "true" {
-		return response.WithHeader("Precognition", "true")
-	}
-
-	return response
+func Unauthenticated() *web.Response {
+	return web.JSON(map[string]string{"message": "Unauthenticated."}).WithStatus(http.StatusUnauthorized)
 }
 
 // A prefetched page may never show, so what it would flash waits for the

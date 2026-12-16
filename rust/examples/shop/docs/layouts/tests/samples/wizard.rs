@@ -15,12 +15,10 @@ mod testing {
             .store::<OrderResource>(
                 FormData::new().set(Order::shipping_country, "Iceland"),
             )
-            .header("precognition", "true")
-            .header("precognition-validate-only", "customer_id,shipping_country")
+            .precognitive_only((Order::customer_id, Order::shipping_country))
             .acting_as(&staff)
             .await
-            .assert_unprocessable()
-            .assert_invalid(&["customer_id"]);
+            .assert_precognition_invalid([Order::customer_id]);
         app.assert_database_missing("orders", json!({ "shipping_country": "Iceland" }))
             .await;
         Ok(())

@@ -148,7 +148,7 @@ func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations
 		if err := model.Create(ctx, user); err != nil {
 			return nil, err
 		}
-		if err := model.Attach(ctx, user, "publications", title); err != nil {
+		if err := model.AttachTo(ctx, user, "publications", title); err != nil {
 			return nil, err
 		}
 		if err := mail.To(user).Queue(ctx, Invitation{person.Name, person.Role.Label(), urls.To(ctx, "/admin/forgot-password")}); err != nil {

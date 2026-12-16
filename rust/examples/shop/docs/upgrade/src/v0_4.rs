@@ -1,5 +1,70 @@
 //! The samples of docs/rust/upgrade/0-4.md.
 
+pub mod stored_ulids_are_lowercase {
+    //#region upgrade/0-4/lowercase-ulids
+    use laravel::db::{AssertSqlSafe, Driver, Transaction};
+
+    const ULIDS: [(&str, &str); 15] = [
+        ("notifications", "id"),
+        ("saved_views", "id"),
+        ("activity_log", "id"),
+        ("halogen_discussion_messages", "id"),
+        ("halogen_discussion_messages", "parent_id"),
+        ("halogen_collaboration_drafts", "id"),
+        ("halogen_access_tokens", "id"),
+        ("halogen_oauth_clients", "id"),
+        ("halogen_oauth_consents", "id"),
+        ("halogen_oauth_consents", "oauth_client_id"),
+        ("halogen_oauth_authorization_codes", "id"),
+        ("halogen_oauth_authorization_codes", "oauth_client_id"),
+        ("halogen_oauth_tokens", "id"),
+        ("halogen_oauth_tokens", "oauth_client_id"),
+        ("halogen_oauth_identities", "id"),
+    ];
+
+    const REFERENCES_A_CLIENT: [&str; 3] = [
+        "halogen_oauth_consents",
+        "halogen_oauth_authorization_codes",
+        "halogen_oauth_tokens",
+    ];
+
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+        // MySQL and MariaDB compare these columns without their case.
+        if !matches!(tx.driver(), Driver::Postgres | Driver::Sqlite) {
+            return Ok(());
+        }
+        let has_clients = tx.schema().has_table("halogen_oauth_clients").await?;
+        if has_clients {
+            for table in REFERENCES_A_CLIENT {
+                tx.schema()
+                    .alter(table, |table| table.drop_foreign(["oauth_client_id"]))
+                    .await?;
+            }
+        }
+        for (table, column) in ULIDS {
+            // Your panel may lack a feature, and so its table.
+            if tx.schema().has_table(table).await? {
+                let sql = format!("UPDATE {table} SET {column} = lower({column})");
+                tx.query(AssertSqlSafe(sql)).update().await?;
+            }
+        }
+        if has_clients {
+            for table in REFERENCES_A_CLIENT {
+                tx.schema()
+                    .alter(table, |table| {
+                        table
+                            .foreign(["oauth_client_id"])
+                            .references("halogen_oauth_clients", ["id"])
+                            .cascade_on_delete();
+                    })
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+    //#endregion upgrade/0-4/lowercase-ulids
+}
+
 pub mod hooks_are_trait_methods {
     //#region upgrade/0-4/hooks-after
     use halogen::form::{Form, FormData, Select, TextInput, Toggle};

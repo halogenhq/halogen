@@ -106,10 +106,7 @@ func TestAnUnsubscribedTitlesWriteRunsNothing(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 	update := "/press/anvil/tags/" + strconv.FormatInt(tag.ID, 10)
 	name := func() string {
-		stored, err := model.Find[models.Tag](ctx, tag.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
+		stored := client.Find[models.Tag](tag.ID)
 		return stored.Name
 	}
 

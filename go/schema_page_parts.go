@@ -124,12 +124,12 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 
 func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
-	route.Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
+	precognitive(route).Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
 		if err := pg.allows(r); err != nil {
 			return web.Fail(err)
 		}
 		return runHeaderAction(p, r, pg.boundHeader, pg.path())
-	}).Name(name + ".actions").Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+	}).Name(name + ".actions")
 	if pg.submit == nil {
 		return
 	}

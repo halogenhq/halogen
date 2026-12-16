@@ -359,8 +359,7 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(name + ".show")
 	if pg.submit != nil {
-		route.Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(name + ".update").
-			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+		precognitive(route).Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(name + ".update")
 	}
 	pg.partRoutes(p, route)
 	p.pageDiscussionRoutes(route, pg)

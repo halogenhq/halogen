@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -32,10 +30,7 @@ func TestShippingMethod(t *testing.T) {
 	orders.Update(t, browser, order.Number, input).AssertUnprocessable().AssertInvalid("shipping_method")
 	input["shipping_method"] = "express"
 	orders.Update(t, browser, order.Number, input).AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Order](order.ID)
 	if saved.ShippingMethod != models.ShippingMethodExpress {
 		t.Error("the order didn't keep the selected shipping method")
 	}

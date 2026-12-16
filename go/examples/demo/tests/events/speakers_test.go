@@ -106,10 +106,7 @@ func TestARepeaterWritesItsItemsInOrderAndTheEditPageShowsThem(t *testing.T) {
 		map[string]any{"name": "Grace", "topic": "Compilers", "minutes": "45", "keynote": false, "admin": true},
 		map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true, "email": "linh@example.com"},
 	})).AssertRedirect(edit + "/edit")
-	reordered, err := model.Find[models.Meetup](ctx, saved.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reordered := client.Find[models.Meetup](saved.ID)
 	var order []string
 	for _, s := range reordered.Speakers.V {
 		order = append(order, s.Name+" "+itoa(int64(s.Minutes)))
@@ -218,10 +215,7 @@ func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
 			t.Errorf("a forged headshot %s fails %v", forged, names)
 		}
 	}
-	unchanged, err := model.Find[models.Meetup](ctx, saved.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	unchanged := client.Find[models.Meetup](saved.ID)
 	if unchanged.Speakers.V[1].Headshot != nil {
 		t.Errorf("a forged headshot reached Grace: %v", *unchanged.Speakers.V[1].Headshot)
 	}

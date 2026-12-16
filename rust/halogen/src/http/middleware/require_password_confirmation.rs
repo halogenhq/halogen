@@ -1,7 +1,7 @@
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use super::{is_session_read_only, whole_page};
+use super::{is_session_read_only, request_user, whole_page};
 use crate::auth::confirmation;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -9,7 +9,7 @@ pub(crate) struct RequirePasswordConfirmation<U, P: PanelId = Admin>(pub Panel<U
 
 impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(user) = request.user::<U>().await? else {
+        let Some(user) = request_user::<U>(&request).await? else {
             return Ok(next.run(request).await);
         };
         let session = request.session()?.clone();

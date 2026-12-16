@@ -5,8 +5,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -20,10 +18,7 @@ func TestStaffCannotFeatureAProduct(t *testing.T) {
 	product := client.Create(factories.Product)
 	browser := client.ActingAs(&staff).Client
 	halogentest.UpdateColumn(browser, "/admin/products/"+product.Slug, "featured", true, nil).AssertForbidden()
-	stored, err := model.Query[models.Product]().WhereEq("id", product.ID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Product](product.ID)
 	if stored.Featured {
 		t.Error("a denied write featured the product")
 	}

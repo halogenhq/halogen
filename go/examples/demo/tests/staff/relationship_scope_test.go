@@ -89,7 +89,6 @@ func TestAModalsRelationshipSelectChoosesWithinTheRelatedResourcesScope(t *testi
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
 	}))
-	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 
 	// Category 8 is The Anvil's News, another title's section of the name of
@@ -97,13 +96,13 @@ func TestAModalsRelationshipSelectChoosesWithinTheRelatedResourcesScope(t *testi
 	halogentest.CallAction(editor.WithoutRedirects(), "/filing/forge/posts/5", "file-under", map[string]any{"category_id": 8}).
 		AssertUnprocessable().
 		AssertInvalidMessage("category_id", "The selected category is invalid.")
-	if post := postWithID(t, ctx, 5); post.CategoryID == nil || *post.CategoryID != 1 {
+	if post := client.Find[models.Post](5); post.CategoryID == nil || *post.CategoryID != 1 {
 		t.Fatalf("a run out of the categories' scope moved the post from category 1 to %v", post.CategoryID)
 	}
 
 	halogentest.CallAction(editor.WithoutRedirects(), "/filing/forge/posts/5", "file-under", map[string]any{"category_id": 4}).
 		AssertFound()
-	if post := postWithID(t, ctx, 5); post.CategoryID == nil || *post.CategoryID != 4 {
+	if post := client.Find[models.Post](5); post.CategoryID == nil || *post.CategoryID != 4 {
 		t.Fatalf("a run within the categories' scope didn't file the post under category 4: %v", post.CategoryID)
 	}
 }
@@ -112,15 +111,13 @@ func TestAPrecognitiveRunChecksTheModalsRelationshipSelect(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
 	}))
-	editor := tests.As(t, client, models.RoleEditor).
-		WithHeader("Precognition", "true")
+	editor := tests.As(t, client, models.RoleEditor).WithPrecognition()
 
 	editor.PostJSON("/filing/forge/posts/5/actions/file-under", map[string]any{"category_id": 8}).
 		AssertUnprocessable().
 		AssertInvalid("category_id")
 	editor.PostJSON("/filing/forge/posts/5/actions/file-under", map[string]any{"category_id": 4}).
-		AssertNoContent().
-		AssertHeader("Precognition-Success", "true")
+		AssertSuccessfulPrecognition()
 }
 
 func TestAModalsRelationshipSelectNeedsTheFormsSelectAndTheRelatedResource(t *testing.T) {
@@ -142,14 +139,4 @@ func (byName) Definition(d *action.Definition[models.Post, fileUnderInput]) *act
 	return d.Schema(func(in *fileUnderInput) []form.Component {
 		return []form.Component{form.NewSelect(&in.CategoryID).Relationship(&in.Category, "slug")}
 	})
-}
-
-func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
-	t.Helper()
-	post, err := model.Find[models.Post](ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return post
 }

@@ -2,7 +2,7 @@
 //! actions that the user may see, with what each is for them, and each runs at the page's URL under
 //! the page's policy and its own `authorize`, with its modal's input, whether a custom element or a
 //! renderer's component draws the page's content. A wizard in a modal runs a step's
-//! `after_validation` on the Precognition request of its "Next".
+//! `after_validation` on the Precognition request of its "Next", which the host's middleware can tell.
 use std::future::Future;
 use std::sync::Mutex;
 
@@ -14,6 +14,7 @@ use halogen::{
     Action, ActionDefinition, ActionResult, AssetModule, Badge, CustomElements, Input, Panel, PanelPage, any_user,
 };
 use laravel::auth::Access;
+use laravel::http::{Next, Request, Response, middleware};
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -369,10 +370,10 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
         .call_page_action::<ReportsPage, Archive>(ArchiveInput {
             reason: "precognitive".into(),
         })
-        .header("precognition", "true")
+        .precognitive()
         .acting_as(&EDITOR)
         .await
-        .assert_no_content();
+        .assert_successful_precognition();
     assert!(!ARCHIVED.lock().unwrap().contains(&"precognitive".to_owned()));
 
     // The wizard's "Next" validates the step's fields, whose `after_validation` fills the next step.
@@ -381,11 +382,11 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
             city: "Da Nang".into(),
             office: String::new(),
         })
-        .header("precognition", "true")
+        .precognitive()
         .header("precognition-validate-only", "city")
         .acting_as(&EDITOR)
         .await;
-    next.assert_no_content();
+    next.assert_successful_precognition();
     let header = next.header("halogen-form-state").expect("the step's changes");
     let state: serde_json::Value =
         serde_json::from_str(&percent_encoding::percent_decode_str(header).decode_utf8().unwrap()).unwrap();
@@ -395,4 +396,38 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
         .acting_as(&VIEWER)
         .await
         .assert_redirect();
+}
+
+#[middleware]
+async fn tell_live_validation(request: Request, next: Next) -> Response {
+    let sees = format!(
+        "attempting={} precognitive={}",
+        request.is_attempting_precognition(),
+        request.is_precognitive()
+    );
+    next.run(request).await.with_header("x-precognition", sees)
+}
+
+fn create_with_middleware() -> Application {
+    support::create(panel().middleware(tell_live_validation))
+}
+
+#[laravel::test(app = create_with_middleware)]
+async fn a_hosts_middleware_tells_live_validation_from_a_run(app: Application) {
+    let archive = |reason: &str| {
+        app.halogen::<User>()
+            .call_page_action::<BoardPage, Archive>(ArchiveInput { reason: reason.into() })
+            .acting_as(&EDITOR)
+    };
+    archive("told apart")
+        .precognitive()
+        .await
+        .assert_successful_precognition()
+        .assert_header("x-precognition", "attempting=true precognitive=false")
+        .assert_header_contains("vary", "Precognition");
+    archive("told apart")
+        .await
+        .assert_redirect()
+        .assert_header("x-precognition", "attempting=false precognitive=false")
+        .assert_header_contains("vary", "Precognition");
 }

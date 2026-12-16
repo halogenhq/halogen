@@ -12,7 +12,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 )
 
-// Only WithCountQuery accepts a constraint. Use the same subquery for a count's value and order.
+// Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
 func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
 	panel := CurrentPanel[U](ctx)
 	if panel == nil || len(aggregates) == 0 {

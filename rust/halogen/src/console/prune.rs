@@ -1,8 +1,9 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::console::{Console, command};
 use laravel::prelude::*;
-use laravel::str::Ulid;
+use laravel::storage::Disk;
 use laravel::stream::TryStreamExt;
 use laravel::time::{ZonedDateTime, ZonedDateTimeArithmetic};
 
@@ -11,8 +12,9 @@ use crate::activity_log::store::PruneActivity;
 use crate::ai::{AccessTokens, Oauth};
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
-use crate::export::DIRECTORY;
+use crate::export::{DIRECTORY, panel_url};
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
+use crate::import::import_of;
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
 use crate::relation_manager::RelationManager;
@@ -23,6 +25,10 @@ use crate::resource::BoxFuture;
 /// discussions, collaborative drafts, personal access tokens and the OAuth server's codes and tokens.
 #[derive(Clone)]
 pub(crate) struct PanelFiles {
+    /// The host that the panel answers on alone, if it has one, and its path, by which its files are told from another
+    /// panel's.
+    domain: Option<String>,
+    path: String,
     /// The panel's files disk, where the uploads wait for a save.
     uploads: Option<String>,
     /// The disks of the exports' and imports' files: the panel's, and those that their `file_disk`
@@ -68,18 +74,23 @@ impl<U: 'static> PruneAccessTokens for Oauth<U> {
 /// [`ManagesRelation::prune_imported_rows`](crate::relation_manager::ManagesRelation::prune_imported_rows),
 /// for any panel's user.
 trait PruneImportedRows: Send + Sync {
-    fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
+    fn prune<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()>;
 }
 
+// Within the number of values that each database binds in a statement.
+const PRUNED_IMPORTS: usize = 500;
+
 impl<U: 'static> PruneImportedRows for Arc<dyn Resource<U>> {
-    fn prune<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
+    fn prune<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            if let Some(imports) = self.imports().filter(|imports| imports.importer().is_some()) {
-                imports.prune_imported_rows(before).await?;
-            }
-            for manager in self.schema().relation_managers().iter().map(RelationManager::manager) {
-                if manager.importer().is_some() {
-                    manager.prune_imported_rows(before).await?;
+            for ids in imports.chunks(PRUNED_IMPORTS) {
+                if let Some(imports) = self.imports().filter(|imports| imports.importer().is_some()) {
+                    imports.prune_imported_rows(ids).await?;
+                }
+                for manager in self.schema().relation_managers().iter().map(RelationManager::manager) {
+                    if manager.importer().is_some() {
+                        manager.prune_imported_rows(ids).await?;
+                    }
                 }
             }
             Ok(())
@@ -139,6 +150,8 @@ impl PanelFiles {
             .as_ref()
             .map(|drafts| (panel.path.to_string(), drafts.retention, Arc::clone(&drafts.store)));
         Self {
+            domain: panel.domain.as_deref().map(str::to_ascii_lowercase),
+            path: panel.path.trim_end_matches('/').to_owned(),
             uploads: panel.files.disk.clone(),
             files,
             retention: panel.files.exports_retention,
@@ -185,28 +198,66 @@ impl Pruned {
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
 pub(super) async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+    let panels = panels.files();
     let mut failed = false;
-    for files in panels.files() {
-        failed |= prune_panel(&files, console).await;
+    for (index, files) in panels.iter().enumerate() {
+        // Panels may share a disk, and each has a retention of its own. A panel that the application no longer has
+        // leaves its files to the others.
+        let is_own = |path: &str| writer(&panels, path).is_none_or(|writer| writer == index);
+        failed |= prune_panel(files, &is_own, console).await;
     }
     Ok(u8::from(failed))
 }
 
+/// The panel of `panels` that wrote the export's or the import's file at `path`. A panel with a domain answers there
+/// before one without, as its routes do.
+fn writer(panels: &[PanelFiles], path: &str) -> Option<usize> {
+    let url = panel_url(path)?;
+    let (_, address) = url.split_once("://")?;
+    let (host, path) = address.split_at(address.find('/').unwrap_or(address.len()));
+    let host = host.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    let at = |domain: Option<&str>| {
+        panels
+            .iter()
+            .position(|panel| panel.domain.as_deref() == domain && panel.path == path)
+    };
+    at(Some(&host)).or_else(|| at(None))
+}
+
 /// Prunes one panel's files and old activity, and says whether a part of it failed.
-async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
+async fn prune_panel(files: &PanelFiles, is_own: &(dyn Fn(&str) -> bool + Sync), console: &mut Console) -> bool {
     let mut pruned = Pruned::default();
-    let upload_lifetime = UPLOAD_LIFETIME_HOURS * 3600;
-    prune_directory(
-        files.uploads.as_deref(),
-        TEMPORARY_DIRECTORY,
-        upload_lifetime,
-        &mut pruned,
-    )
-    .await;
-    for disk in &files.files {
-        prune_directory(disk.as_deref(), DIRECTORY, files.retention, &mut pruned).await;
+    match all_files(files.uploads.as_deref(), TEMPORARY_DIRECTORY).await {
+        Ok((disk, paths)) => prune_files(&disk, &paths, UPLOAD_LIFETIME_HOURS * 3600, &mut pruned).await,
+        Err(error) => pruned.fail(error),
     }
-    let mut failed = pruned.failed > 0;
+    let mut transfers = Vec::new();
+    for name in &files.files {
+        match all_files(name.as_deref(), DIRECTORY).await {
+            Ok((disk, mut paths)) => {
+                paths.retain(|path| is_own(path));
+                transfers.push((disk, paths));
+            }
+            Err(error) => pruned.fail(error),
+        }
+    }
+    let paths = transfers.iter().flat_map(|(_, paths)| paths.iter().map(String::as_str));
+    let imports = imports_before(paths, laravel::now().timestamp().as_millisecond(), files.retention);
+    let mut failed = false;
+    for resource in &files.imports {
+        if let Err(error) = resource.prune(&imports).await {
+            laravel::report(error);
+            console.error("The record of old imports' rows couldn't be deleted, as the error log reports.");
+            failed = true;
+        }
+    }
+    // The imports are known by their files, so the files stay until the record of their rows is gone.
+    if !failed {
+        for (disk, paths) in &transfers {
+            prune_files(disk, paths, files.retention, &mut pruned).await;
+        }
+    }
+    failed |= pruned.failed > 0;
     if pruned.failed > 0 {
         console.error(format!(
             "Deleted {} stale files; {} couldn't be listed or deleted, as the error log reports.",
@@ -214,14 +265,6 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
         ));
     } else {
         console.success(format!("Deleted {} stale files.", pruned.deleted));
-    }
-    let before = imports_before(laravel::now().timestamp().as_millisecond(), files.retention);
-    for resource in &files.imports {
-        if let Err(error) = resource.prune(&before).await {
-            laravel::report(error);
-            console.error("The record of old imports' rows couldn't be deleted, as the error log reports.");
-            failed = true;
-        }
     }
     if let Some((panel, retention, store)) = &files.activity_log {
         let pruned = match retained_since(laravel::now(), *retention, "the activity log's retention") {
@@ -300,12 +343,16 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
     failed
 }
 
-/// The smallest id of an import that started `seconds` before the moment `now`, in milliseconds
-/// since the epoch, or later: an import's id is a ULID, whose text sorts by the time that it starts
-/// with.
-fn imports_before(now: i64, seconds: i64) -> String {
-    let millis = now.saturating_sub(seconds.saturating_mul(1000));
-    Ulid::from_parts(u64::try_from(millis).unwrap_or_default(), 0).to_string()
+/// The IDs of the imports with a work file among `paths` that started more than `seconds` before the moment `now`, in
+/// milliseconds since the epoch, each once and as its path spells it.
+fn imports_before<'a>(paths: impl Iterator<Item = &'a str>, now: i64, seconds: i64) -> Vec<String> {
+    let cutoff = u64::try_from(now.saturating_sub(seconds.saturating_mul(1000))).unwrap_or_default();
+    let imports: BTreeSet<&str> = paths
+        .filter_map(import_of)
+        .filter(|(_, started)| *started < cutoff)
+        .map(|(id, _)| id)
+        .collect();
+    imports.into_iter().map(str::to_owned).collect()
 }
 
 /// The moment `retention` before `now`, counted back on the calendar, in RFC 3339.
@@ -316,25 +363,19 @@ fn retained_since(now: ZonedDateTime, retention: ZonedDateTimeArithmetic, what: 
     Ok(before.timestamp().to_string())
 }
 
-/// Deletes the files in `directory` of the disk `name`, at any depth, last written more than
-/// `seconds` ago.
-async fn prune_directory(name: Option<&str>, directory: &str, seconds: i64, pruned: &mut Pruned) {
-    let listed = match disk(name) {
-        Ok(disk) => disk
-            .all_files(directory)
-            .try_collect::<Vec<String>>()
-            .await
-            .map(|paths| (disk, paths)),
-        Err(error) => Err(error),
-    };
-    let (disk, paths) = match listed {
-        Ok(listed) => listed,
-        Err(error) => return pruned.fail(error),
-    };
+/// The disk `name` and the files in its `directory`, at any depth.
+async fn all_files(name: Option<&str>, directory: &str) -> laravel::Result<(Disk, Vec<String>)> {
+    let disk = disk(name)?;
+    let paths = disk.all_files(directory).try_collect().await?;
+    Ok((disk, paths))
+}
+
+/// Deletes the files `paths` last written more than `seconds` ago.
+async fn prune_files(disk: &Disk, paths: &[String], seconds: i64, pruned: &mut Pruned) {
     for path in paths {
-        match is_older_than(&disk, &path, seconds).await {
+        match is_older_than(disk, path, seconds).await {
             Ok(false) => {}
-            Ok(true) => match disk.delete(&path).await {
+            Ok(true) => match disk.delete(path).await {
                 Ok(()) => pruned.deleted += 1,
                 Err(error) => pruned.fail(error),
             },
@@ -347,30 +388,80 @@ async fn prune_directory(name: Option<&str>, directory: &str, seconds: i64, prun
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_imports_before_a_moment_are_those_whose_ids_sort_below_it() {
-        let started = Ulid::from_parts(1_800_000_000_000, u128::MAX).to_string();
-        assert!(
-            imports_before(1_800_000_000_000, 3600) < started,
-            "an import is kept for an hour"
-        );
-        assert!(
-            imports_before(1_800_003_600_001, 3600) > started,
-            "and goes an hour later"
-        );
-        assert_eq!(
-            imports_before(0, 3600),
-            "00000000000000000000000000",
-            "before the epoch"
-        );
+    fn panel(domain: Option<&str>, path: &str) -> PanelFiles {
+        PanelFiles {
+            domain: domain.map(str::to_owned),
+            path: path.to_owned(),
+            uploads: None,
+            files: vec![None],
+            retention: 3600,
+            activity_log: None,
+            imports: Vec::new(),
+            discussions: None,
+            collaboration_drafts: None,
+            access_tokens: None,
+            oauth: None,
+        }
+    }
+
+    fn file_of(url: &str, tenant: &str) -> String {
+        let workplace: String = format!("{url} {tenant}")
+            .bytes()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        format!("{DIRECTORY}/31/{workplace}/706f737473/01arz3ndektsv4rrffq69g5fav/000000.json")
     }
 
     #[test]
-    fn an_import_id_that_laravel_rust_writes_sorts_against_the_bound_by_its_time() {
-        let id = laravel::str::ulid();
-        let millis = i64::try_from(id.timestamp_ms()).unwrap();
-        assert!(imports_before(millis, 0) <= id.to_string());
-        assert!(imports_before(millis + 1, 0) > id.to_string());
+    fn a_file_is_its_own_panels_on_any_host_and_under_any_tenant() {
+        let panels = [
+            panel(None, "/admin"),
+            panel(None, ""),
+            panel(Some("write.example.com"), "/admin"),
+        ];
+        for (url, tenant, expected) in [
+            ("http://localhost/admin", "", Some(0)),
+            ("https://theforge.test:8001/admin", "7", Some(0)),
+            ("https://theforge.test", "", Some(1)),
+            ("https://write.example.com/admin", "", Some(2)),
+            ("https://Write.example.com:8001/admin", "a tenant", Some(2)),
+            ("https://write.example.com", "", Some(1)),
+            ("http://localhost/old", "", None),
+        ] {
+            assert_eq!(writer(&panels, &file_of(url, tenant)), expected, "{url}");
+        }
+        assert_eq!(
+            writer(&panels, "halogen-files/31/20/706f737473/a.csv"),
+            None,
+            "outside a request"
+        );
+        assert_eq!(writer(&panels, "halogen-files/31/stray.csv"), None);
+    }
+
+    #[test]
+    fn the_imports_that_started_before_a_moment_are_found_by_their_files_in_either_case() {
+        // 2016-07-30T23:54:10.259Z, in both cases.
+        const STARTED: i64 = 1_469_922_850_259;
+        let files = [
+            "halogen-files/31/20/706f737473/01ARZ3NDEKTSV4RRFFQ69G5FAV/000000.json",
+            "halogen-files/31/20/706f737473/01ARZ3NDEKTSV4RRFFQ69G5FAV/000001-failures.json",
+            "halogen-files/31/20/706f737473/01arz3ndektsv4rrffq69g5faw/000000.json",
+            // The jobs' rows of an export, and the file of the rows that an import failed on.
+            "halogen-files/31/20/706f737473/01arz3ndektsv4rrffq69g5fax/000000.keys",
+            "halogen-files/31/20/706f737473/01arz3ndektsv4rrffq69g5fay-failures.csv",
+        ];
+        assert_eq!(
+            imports_before(files.into_iter(), STARTED + 3_600_001, 3600),
+            ["01ARZ3NDEKTSV4RRFFQ69G5FAV", "01arz3ndektsv4rrffq69g5faw"],
+        );
+        assert!(
+            imports_before(files.into_iter(), STARTED + 3_600_000, 3600).is_empty(),
+            "an import is kept for an hour"
+        );
+        assert!(
+            imports_before(files.into_iter(), 0, 3600).is_empty(),
+            "before the epoch"
+        );
     }
 
     /// The drafts of one test, by panel and when an edit last changed them.

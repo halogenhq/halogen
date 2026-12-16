@@ -59,9 +59,9 @@ func TestTheEditPageFillsTheCapacityOfItsRecordAndAWriterGetsNoUpdate(t *testing
 	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{}).Record(key).
 		Set("venue_id", hall.ID).Send(t, tests.As(t, client, models.RoleModerator)).
 		AssertSet("capacity", 80)
-	stored, err := model.Find[models.Meetup](ctx, talk.ID)
-	if err != nil || (stored.VenueID != nil) != (talk.VenueID != nil) || (stored.Capacity == nil) != (talk.Capacity == nil) {
-		t.Errorf("the meetup changed: %+v, %v", stored, err)
+	stored := client.Find[models.Meetup](talk.ID)
+	if (stored.VenueID != nil) != (talk.VenueID != nil) || (stored.Capacity == nil) != (talk.Capacity == nil) {
+		t.Errorf("the meetup changed: %+v", stored)
 	}
 	author := tests.As(t, client, models.RoleAuthor)
 	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{}).Set("venue_id", hall.ID).Send(t, author).Response.AssertForbidden()

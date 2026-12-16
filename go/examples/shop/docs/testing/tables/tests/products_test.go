@@ -17,7 +17,7 @@ func TestStaffFindActiveHeadphones(t *testing.T) {
 	client := tests.New(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	shelf := client.Create(factories.Category)
-	product := factories.Product.For("category", shelf)
+	product := factories.Product.For(shelf)
 	active := func(name string) func(*models.Product) {
 		return func(p *models.Product) {
 			p.Name, p.Status = name, models.ProductStatusActive

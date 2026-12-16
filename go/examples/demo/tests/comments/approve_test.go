@@ -4,8 +4,6 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/admin/widgets"
@@ -19,12 +17,8 @@ import (
 
 func TestApproveShowsTheWholeCommentAndWhenItWasPosted(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	moderator := tests.As(t, client, models.RoleModerator)
-	comment, err := model.Find[models.Comment](ctx, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	comment := client.Find[models.Comment](1)
 
 	modal := halogentest.ActionModal(t, moderator, queue, "approve", "1")
 	if modal.Heading == nil || *modal.Heading != "Approve "+comment.AuthorName+"'s comment?" {

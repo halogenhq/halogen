@@ -35,6 +35,7 @@ use std::marker::PhantomData;
 
 use laravel::auth::Authenticatable;
 use laravel::storage::Disk;
+use laravel::str::Ulid;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -779,6 +780,14 @@ impl QueuedImport {
             &failures_name(&self.id),
         )
     }
+}
+
+// The ID of the import whose work file is at `path`, as its path spells it, and when it started, in milliseconds since the
+// epoch. An export's work files have other extensions.
+pub(crate) fn import_of(path: &str) -> Option<(&str, u64)> {
+    let (directory, _) = path.strip_suffix(".json")?.rsplit_once('/')?;
+    let id = directory.rsplit('/').next()?;
+    Some((id, id.parse::<Ulid>().ok()?.timestamp_ms()))
 }
 
 const PROGRESS_LIFETIME: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);

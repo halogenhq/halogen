@@ -1,7 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use super::{detour, is_session_read_only};
+use super::{detour, is_session_read_only, request_user};
 use crate::http::handlers::verification::SEND_LINK;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -14,7 +14,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
         let Some(verification) = self.0.auth.verification else {
             return Ok(next.run(request).await);
         };
-        let user = request.user::<U>().await?;
+        let user = request_user::<U>(&request).await?;
         if user.as_ref().is_none_or(verification.is_verified) {
             // A profile's save that kept the address verified needs no link.
             let session = request.session()?;

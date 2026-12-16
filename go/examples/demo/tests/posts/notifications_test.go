@@ -25,10 +25,7 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 	broadcasts := broadcasttest.New(client)
 	editor := tests.As(t, client, models.RoleEditor)
 	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
-	author, err := model.Find[models.User](ctx, post.UserID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	author := client.Find[models.User](post.UserID)
 
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
@@ -73,10 +70,7 @@ func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
-	author, err := model.Find[models.User](ctx, post.UserID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	author := client.Find[models.User](post.UserID)
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()

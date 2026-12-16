@@ -5,8 +5,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -24,10 +22,7 @@ func TestShelfAccent(t *testing.T) {
 	categories.Update(t, browser, category.ID, input).AssertUnprocessable().AssertInvalid("color")
 	input["color"] = "#ea580c"
 	categories.Update(t, browser, category.ID, input).AssertRedirectContains("/categories")
-	saved, err := model.Find[models.Category](client.Context(), category.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Category](category.ID)
 	if saved.Color == nil || *saved.Color != "#ea580c" {
 		t.Error("the shelf should have an orange accent")
 	}
