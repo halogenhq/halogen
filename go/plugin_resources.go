@@ -284,27 +284,38 @@ func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResour
 	return nil
 }
 
-func (r *Resource[M, U]) declareAdditions(ctx context.Context, declared *schema.Resource) error {
+func (r *Resource[M, U]) additions(ctx context.Context) (shownAdditions, error) {
 	added := additionsOf[U](ctx, r)
 	if added == nil {
-		return nil
+		return shownAdditions{}, nil
 	}
-	for place, into := range map[actionPlace]*[]schema.ActionItem{placeRecord: &declared.Table.RecordActions, placeToolbar: &declared.Table.ToolbarActions} {
-		shown, err := actionSchema(ctx, added.actions[place])
-		if err != nil {
-			return err
-		}
-		*into = append(*into, shown...)
+	var shown shownAdditions
+	var err error
+	if shown.RecordActions, err = actionSchema(ctx, added.actions[placeRecord]); err != nil {
+		return shown, err
 	}
-	for _, column := range added.columns {
+	if shown.ToolbarActions, err = actionSchema(ctx, added.actions[placeToolbar]); err != nil {
+		return shown, err
+	}
+	shown.Columns, err = added.shownColumns(ctx)
+
+	return shown, err
+}
+
+func (a *boundAdditions[U]) shownColumns(ctx context.Context) ([]schema.Column, error) {
+	if a == nil {
+		return nil, nil
+	}
+	var columns []schema.Column
+	for _, column := range a.columns {
 		shown, err := column.schema(ctx)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		declared.Table.Columns = append(declared.Table.Columns, shown)
+		columns = append(columns, shown)
 	}
 
-	return nil
+	return columns, nil
 }
 
 func (pg *resourcePages[U]) addedValues(r *web.Request, rows []schema.ResourceRecord, keys []string) error {

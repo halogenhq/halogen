@@ -1,0 +1,31 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The palette shows ten results of a resource. Twenty readers share the family name that an admin searches for, and those who joined the list last, by their IDs, come first.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": ".nguyen@example.net" } },
+            "response": {
+                "status": 200,
+                "json": [
+                    {
+                        "resource": "subscribers",
+                        "label": "Subscribers",
+                        "results": [
+                            { "title": "yen.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/20" },
+                            { "title": "viet.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/19" },
+                            { "title": "trang.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/18" },
+                            { "title": "thao.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/17" },
+                            { "title": "tam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/16" },
+                            { "title": "quynh.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/15" },
+                            { "title": "phuc.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/14" },
+                            { "title": "nhung.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/13" },
+                            { "title": "nam.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/12" },
+                            { "title": "mai.nguyen@example.net", "url": "http://localhost/admin/forge/subscribers/11" }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

@@ -1,6 +1,6 @@
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
-use syn::{ImplItem, ItemImpl};
+use syn::{ImplItem, ItemImpl, LitStr};
 
 use super::mode::Mode;
 use super::navigation::Navigation;
@@ -15,7 +15,8 @@ pub(super) struct ResourceImpl<'a> {
     pub(super) link_types: &'a [TokenStream],
     pub(super) child_types: &'a [TokenStream],
     pub(super) title_column: &'a TokenStream,
-    pub(super) filter_relationship_options: &'a TokenStream,
+    pub(super) relation_filters: &'a [LitStr],
+    pub(super) offer_related: &'a TokenStream,
     pub(super) capabilities: &'a TokenStream,
     pub(super) create_action_write: &'a TokenStream,
     pub(super) page_methods: &'a TokenStream,
@@ -56,6 +57,8 @@ const CAPABILITIES: [Capability; 13] = [
             "slug",
             "labels",
             "model",
+            "record_route_key_name",
+            "record_title_attribute",
             "problems",
             "doctor",
             "relationships",
@@ -92,9 +95,15 @@ const CAPABILITIES: [Capability; 13] = [
         "ResourceSchema",
         &[
             "declared",
-            "index_schema",
-            "form_for",
-            "create_form_for",
+            "revision",
+            "table_answer",
+            "schema_answer",
+            "table_schema_for",
+            "schema_for",
+            "offer_related",
+            "form_access",
+            "create_form_access",
+            "form_schema_for",
             "create_option_form_for",
             "create_option_form_problems",
             "form_fields",
@@ -240,7 +249,7 @@ const CAPABILITIES: [Capability; 13] = [
         &["activity_subject", "activity_reach"],
     )
     .optional(),
-    Capability::of("discussions", "ResourceDiscussions", &["discussion"]).optional(),
+    Capability::of("discussions", "ResourceDiscussions", &["discussion", "discussion_of"]).optional(),
 ];
 
 const RESOURCE_METHODS: [&str; 1] = ["nest"];
@@ -249,10 +258,11 @@ pub(super) fn resource_impl(
     parts: &ResourceImpl,
     target: &TokenStream,
     slug: &TokenStream,
-    schema: &TokenStream,
+    breadcrumbs: &TokenStream,
     methods: &TokenStream,
 ) -> TokenStream {
     let navigation = navigation_methods(parts);
+    let schema = schema_methods(parts, breadcrumbs);
     let form = form_methods(parts);
     let options = option_methods(parts);
     let reads = read_methods(parts);
@@ -270,10 +280,7 @@ pub(super) fn resource_impl(
 
         #navigation
 
-        fn declared(&self) -> ::halogen::schema::Resource {
-            #schema
-        }
-
+        #schema
         #form
         #options
         #reads
@@ -395,35 +402,135 @@ fn navigation_methods(parts: &ResourceImpl) -> TokenStream {
     }
 }
 
+fn schema_methods(parts: &ResourceImpl, breadcrumbs: &TokenStream) -> TokenStream {
+    let ResourceImpl {
+        user,
+        relation_filters,
+        offer_related,
+        ..
+    } = parts;
+    quote! {
+        fn declared(&self) -> ::halogen::schema::Resource {
+            ::halogen::schema::Resource {
+                slug: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                breadcrumbs: #breadcrumbs,
+                ..resource_schema(self)
+            }
+        }
+
+        fn revision(&self) -> ::laravel::Result<::std::sync::Arc<str>> {
+            self.revisions.current(|| {
+                // `resource_schema` leaves out the columns that a policy decides.
+                let every_column = self.table.for_access(&::core::default::Default::default());
+                (resource_schema(self), resource_table(self, &every_column))
+            })
+        }
+
+        fn table_answer<'a>(
+            &'a self,
+            user: ::core::option::Option<&'a #user>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::TableAnswer> {
+            ::std::boxed::Box::pin(async move {
+                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
+                let reorderable = match user {
+                    ::core::option::Option::Some(user) if table.is_reorderable() && !table.is_read_only() => {
+                        ::halogen::ResourceAuthorization::<#user>::can_reorder(self, user).await?
+                    }
+                    _ => false,
+                };
+                ::core::result::Result::Ok(::halogen::macro_support::TableAnswer {
+                    access: ::core::clone::Clone::clone(table.seen()),
+                    reorderable,
+                    ..::core::default::Default::default()
+                })
+            })
+        }
+
+        fn schema_answer<'a>(
+            &'a self,
+            user: ::core::option::Option<&'a #user>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SchemaAnswer> {
+            ::std::boxed::Box::pin(async move {
+                ::core::result::Result::Ok(::halogen::macro_support::SchemaAnswer {
+                    slug: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                    breadcrumbs: #breadcrumbs,
+                    table: ::halogen::ResourceSchema::<#user>::table_answer(self, user).await?,
+                    // A guest runs no action.
+                    actions: match user {
+                        ::core::option::Option::Some(user) => {
+                            ::core::option::Option::Some(::halogen::macro_support::TableActionsAccess {
+                                record_actions: self.record_actions.access(user).await?,
+                                toolbar_actions: self.toolbar_actions.access(user).await?,
+                            })
+                        }
+                        ::core::option::Option::None => ::core::option::Option::None,
+                    },
+                    infolist: match &self.infolist {
+                        ::core::option::Option::Some(infolist) => infolist.access(user).await?,
+                        ::core::option::Option::None => ::core::default::Default::default(),
+                    },
+                    ..::core::default::Default::default()
+                })
+            })
+        }
+
+        fn table_schema_for(&self, answer: &::halogen::macro_support::TableAnswer) -> ::halogen::schema::Table {
+            let seen = self.table.for_access(&answer.access);
+            let mut table = resource_table(self, &seen);
+            table.reorderable &= answer.reorderable;
+            #(seen.fill_relationship_options(&mut table, #relation_filters, ::std::vec::Vec::new());)*
+            table
+        }
+
+        fn schema_for(&self, answer: &::halogen::macro_support::SchemaAnswer) -> ::halogen::schema::Resource {
+            let mut table = ::halogen::ResourceSchema::<#user>::table_schema_for(self, &answer.table);
+            if let ::core::option::Option::Some(actions) = &answer.actions {
+                table.record_actions = self.record_actions.to_schema_for(&actions.record_actions);
+                table.toolbar_actions = self.toolbar_actions.to_schema_for(&actions.toolbar_actions);
+            }
+            ::halogen::schema::Resource {
+                slug: ::core::clone::Clone::clone(&answer.slug),
+                breadcrumbs: ::core::clone::Clone::clone(&answer.breadcrumbs),
+                infolist: self.infolist.as_ref().map(|infolist| infolist.to_schema_for(&answer.infolist)),
+                table,
+                ..resource_settings(self)
+            }
+        }
+
+        #offer_related
+    }
+}
+
 fn form_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
         mode,
         tenancy_methods,
+        title_column,
         relationship_types,
         link_types,
         child_types,
         ..
     } = parts;
-    let Mode {
-        table_actions_for,
-        doctor,
-        ..
-    } = mode;
+    let Mode { doctor, .. } = mode;
     quote! {
-        fn form_for<'a>(
+        fn form_access<'a>(
             &'a self,
             user: &'a #user,
-        ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
-            ::std::boxed::Box::pin(::halogen::macro_support::form_for(self, &self.form, user))
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::sync::Arc<::halogen::form::FieldAccess>> {
+            ::std::boxed::Box::pin(::halogen::macro_support::form_access(self, &self.form, user))
         }
 
-        fn create_form_for<'a>(
+        fn create_form_access<'a>(
             &'a self,
             user: &'a #user,
             fill: Map<String, Value>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::schema::Form, ::halogen::form::FieldAccess)> {
-            ::std::boxed::Box::pin(::halogen::macro_support::fill_form(self, &self.form, user, fill, fill_value))
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::form::FieldAccess> {
+            ::std::boxed::Box::pin(::halogen::macro_support::fill_access(self, &self.form, user, fill, fill_value))
+        }
+
+        fn form_schema_for(&self, access: &::halogen::form::FieldAccess) -> ::halogen::schema::Form {
+            self.form.to_schema_for(access)
         }
 
         fn create_option_form_for<'a>(
@@ -468,11 +575,24 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::TableActions> {
-            #table_actions_for
+            ::std::boxed::Box::pin(async move {
+                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
+                    record_actions: self.record_actions.schema_for(user).await?,
+                    toolbar_actions: self.toolbar_actions.schema_for(user).await?,
+                })
+            })
         }
 
         fn model(&self) -> ::core::any::TypeId {
             ::core::any::TypeId::of::<ResourceModel>()
+        }
+
+        fn record_route_key_name(&self) -> &'static str {
+            <ResourceModel as ::laravel::model::Model>::META.route_key
+        }
+
+        fn record_title_attribute(&self) -> ::core::option::Option<&'static str> {
+            #title_column
         }
 
         fn problems(&self) -> &[::std::string::String] {
@@ -622,7 +742,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                 };
                 match find_by_key(user, key, self.current_scope()).await? {
                     ::core::option::Option::Some(record) => {
-                        ::core::result::Result::Ok(::core::option::Option::Some(route_key(&to_json(&record)?)?))
+                        ::core::result::Result::Ok(::core::option::Option::Some(route_key_of(&record)?))
                     }
                     ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
                 }
@@ -655,8 +775,6 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
         mode,
-        title_column,
-        filter_relationship_options,
         capabilities,
         ..
     } = parts;
@@ -699,40 +817,6 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             })
         }
 
-        fn index_schema<'a>(
-            &'a self,
-            user: ::core::option::Option<&'a #user>,
-            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::Resource> {
-            ::std::boxed::Box::pin(async move {
-                let table = self.table.for_user(user).await?;
-                // A guest runs no action.
-                let actions = match user {
-                    ::core::option::Option::Some(user) => ::halogen::ResourceSchema::<#user>::table_actions_for(self, user).await?,
-                    ::core::option::Option::None => ::core::default::Default::default(),
-                };
-                let mut schema = ::halogen::ResourceSchema::<#user>::declared(self);
-                schema.table = ::halogen::schema::Table {
-                    record_actions: actions.record_actions,
-                    toolbar_actions: actions.toolbar_actions,
-                    importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
-                    exporter: self.export.as_ref().map(|export| export.to_schema(&table)),
-                    ..::halogen::macro_support::resource_table(&table, #title_column)
-                };
-                if schema.table.reorderable {
-                    schema.table.reorderable = match user {
-                        ::core::option::Option::Some(user) => ::halogen::ResourceAuthorization::<#user>::can_reorder(self, user).await?,
-                        ::core::option::Option::None => false,
-                    };
-                }
-                if let ::core::option::Option::Some(infolist) = &self.infolist {
-                    schema.infolist = ::core::option::Option::Some(infolist.to_schema_for(&infolist.access(user).await?));
-                }
-                #filter_relationship_options
-                ::core::result::Result::Ok(schema)
-            })
-        }
-
         fn tab_counts<'a>(
             &'a self,
             user: ::core::option::Option<&'a #user>,
@@ -742,7 +826,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
-                let table = self.table.for_user(user).await?;
+                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
                 let mut kept = ::std::vec::Vec::with_capacity(tabs.len());
                 for tab in &tabs {
                     let query = ::halogen::macro_support::TableQuery {
@@ -769,7 +853,8 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
-                let table = self.table.for_user(user).await?.withholding(&withheld);
+                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
+                let table = table.without(&withheld);
                 if !table.has_summaries() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
@@ -792,7 +877,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                 let query = ::halogen::macro_support::validate_filters(&table, query).await?;
                 let query = client_query(&table, query);
                 let (matching, _) = filtered(&table, &query, user, scope).await?;
@@ -849,15 +934,21 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "view");
                 let infolist = self.infolist.as_ref();
                 let mut model = trace.query(find_viewed(user, key, scope, infolist, ::core::option::Option::None, related)).await?;
-                trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.authorize()?;
+                let mut decisions = ::halogen::macro_support::Decisions::default();
+                let view = allows(scope, user, &model, ::halogen::RecordAbility::View);
+                trace.authorize(decisions.reading(user, &model, view)).await?.authorize()?;
                 if let ::core::option::Option::Some(infolist) = infolist {
                     load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                 }
+                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                let record = ::halogen::ErasedRecord::owned(slug, model);
+                let read = ::halogen::macro_support::ReadRecord::with_decisions(record, decisions);
                 match user {
                     ::core::option::Option::Some(user) => {
-                        form_record(self, user, &model, ::halogen::form::Operation::View, true).await
+                        let record = form_record(self, user, &read, ::halogen::form::Operation::View, true);
+                        read.reading(::core::option::Option::Some(user), record).await
                     }
-                    ::core::option::Option::None => guest_record(self, &model).await,
+                    ::core::option::Option::None => guest_record(self, &read).await,
                 }
             })
         }
@@ -872,7 +963,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 // The expansion belongs to the list, so it shows what the list may.
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
                 #authorize_view_any
-                let table = self.table.for_user(user).await?;
+                let table = ::halogen::macro_support::table_for(&self.table, user).await?;
                 let model = trace.query(find(user, key, scope)).await?;
                 let Value::Object(attributes) = to_json(&model)? else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -883,7 +974,8 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
 
         fn is_table_read_only<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
             ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(self.table.for_user(::core::option::Option::Some(user)).await?.is_read_only())
+                let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                ::core::result::Result::Ok(table.is_read_only())
             })
         }
 
@@ -928,9 +1020,15 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "edit");
                 let model = trace.query(find(user, key, scope)).await?;
-                trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                let can_view = trace.authorize(allows(scope, user, &model, ::halogen::RecordAbility::View)).await?.allowed();
-                form_record(self, user, &model, ::halogen::form::Operation::Edit, can_view).await
+                let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                let read = ::halogen::macro_support::ReadRecord::new(::halogen::ErasedRecord::owned(slug, model));
+                let model = read.record().downcast_ref::<ResourceModel>()?;
+                read.reading(::core::option::Option::Some(user), async {
+                    trace.authorize(allows(scope, user, model, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                    let can_view = trace.authorize(allows(scope, user, model, ::halogen::RecordAbility::View)).await?.allowed();
+                    form_record(self, user, &read, ::halogen::form::Operation::Edit, can_view).await
+                })
+                .await
             })
         }
     }

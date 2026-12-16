@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -270,9 +272,19 @@ func (r *Resource[M, U]) activitySchema(ctx context.Context) (schema.Resource, f
 		return schema.Resource{}, nil, err
 	}
 	declared := r.declared
-	if err := r.declareActions(ctx, &declared); err != nil {
+	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
 		return schema.Resource{}, nil, err
 	}
+	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
+		return schema.Resource{}, nil, err
+	}
+	added, err := r.additions(ctx)
+	if err != nil {
+		return schema.Resource{}, nil, err
+	}
+	declared.Table.RecordActions = append(declared.Table.RecordActions, added.RecordActions...)
+	declared.Table.ToolbarActions = append(declared.Table.ToolbarActions, added.ToolbarActions...)
+	declared.Table.Columns = slices.Concat(declared.Table.Columns, added.Columns)
 	form, err := bind.Adjust(ctx, r.adjustments, declared.Form)
 	declared.Form = access.Form(form)
 	return declared, access.Hide, err
@@ -371,7 +383,7 @@ func snapshotOf(res anyResource, record any) actionSnapshot {
 	s.id, s.err = res.recordKeyOf(record)
 	if s.err == nil {
 		s.fields = res.activityFields()
-		s.before, s.err = wireRecord(record)
+		s.before, s.err = wire.Record(record)
 	}
 	return s
 }
@@ -383,7 +395,7 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 	var after schema.ResourceRecord
 	if record != nil {
 		var err error
-		after, err = wireRecord(record)
+		after, err = wire.Record(record)
 		if err != nil {
 			return nil, err
 		}

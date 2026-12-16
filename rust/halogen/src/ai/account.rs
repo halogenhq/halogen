@@ -8,6 +8,7 @@ use laravel::time::{Timestamp, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 use super::oauth::ConnectedClient;
 use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
 use crate::panel::AnyPanel;
+use crate::resource::decisions::ReadRecord;
 use crate::resource::key_segment;
 use crate::schema::props::{
     AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, NewAccessTokenOptions,
@@ -259,6 +260,7 @@ pub(crate) fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
+    owner: &ReadRecord,
     key: &str,
     props: Props,
 ) -> Props {
@@ -266,28 +268,21 @@ pub(crate) fn record_props<U: PanelUser>(
     {
         return props;
     }
-    let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let (owner, key) = (owner.clone(), key.to_owned());
     props.with(
         "aiAccess",
         inertia::lazy(async move || {
-            let owner = resource
-                .authorization()
-                .owner(&user, crate::ResourcePage::View(&key))
-                .await?;
-            if !resource
-                .authorization()
-                .revoke_ai_access(&user, &owner)
-                .await?
-                .allowed()
-            {
+            let revoke = resource.authorization().revoke_ai_access(&user, owner.record());
+            if !owner.reading(Some(&user), revoke).await?.allowed() {
                 return Ok(None);
             }
-            let member = owner.downcast::<U>()?;
+            let member = owner.record().downcast_ref::<U>()?;
             let place = Place::Record {
                 resource: resource.identity().slug(),
                 key: &key,
             };
-            state(&panel, &member, place).await
+            state(&panel, member, place).await
         }),
     )
 }

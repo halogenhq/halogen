@@ -30,15 +30,10 @@ type optionFormTarget interface {
 }
 
 func (r *Resource[M, U]) optionForms(ctx context.Context) (map[string]optionForm, error) {
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	return r.grantedOptionForms(ctx, access)
-}
-
-func (r *Resource[M, U]) grantedOptionForms(ctx context.Context, access bind.Access) (map[string]optionForm, error) {
 	forms := map[string]optionForm{}
 	panel, ok := ctx.Value(panelKey{}).(requestPanel)
 	if !ok {
@@ -76,19 +71,6 @@ func (r *Resource[M, U]) grantedOptionForms(ctx context.Context, access bind.Acc
 	}
 
 	return forms, nil
-}
-
-func (r *Resource[M, U]) grantOptionForms(ctx context.Context, access bind.Access, form schema.Form) (schema.Form, error) {
-	forms, err := r.grantedOptionForms(ctx, access)
-	if err != nil || len(forms) == 0 {
-		return form, err
-	}
-	grants := make(map[string]bind.OptionForms, len(forms))
-	for column, granted := range forms {
-		grants[column] = granted.grant
-	}
-
-	return bind.GrantOptionForms(form, grants), nil
 }
 
 func (r *Resource[M, U]) findKey(ctx context.Context, key string) (any, error) {

@@ -84,6 +84,7 @@ use std::any::Any;
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::Value;
 
 pub(crate) use self::to_schema::action_problems;
@@ -91,7 +92,7 @@ use crate::broadcast::LiveEvent;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::tuples;
 use crate::i18n::Label;
-use crate::resource::RecordOptions;
+use crate::resource::{DeclarationId, RecordOptions};
 use crate::schema;
 use crate::schema::{Color, ColumnLayout, Icon};
 use pagination::Pagination;
@@ -306,6 +307,7 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// where each word matches one of those columns, unless
 /// [`without_split_search_terms`](Self::without_split_search_terms) searches for it as a whole.
 pub struct Table<M> {
+    pub(crate) id: DeclarationId,
     model_label: Option<Label>,
     plural_model_label: Option<Label>,
     columns: Vec<Arc<dyn TableColumn<M>>>,
@@ -427,6 +429,25 @@ pub enum RecordUrl {
     Disabled,
 }
 
+/// What one user, or a guest, may see of a table, as [`Table::access`] finds it: everything that the
+/// table depends on beside what it declares.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TableAccess {
+    // The positions of the columns that the user may not see.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    hidden: Vec<usize>,
+    read_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expansion: Option<InfolistAccess>,
+}
+
+impl TableAccess {
+    /// Whether the table offers the user no action and no way to change its records.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+}
+
 type ArcRecordUrl<M> = Arc<dyn Fn(&M) -> Option<String> + Send + Sync>;
 
 enum RowLink<M> {
@@ -476,6 +497,7 @@ impl<M: 'static> Table<M> {
     /// A table with no columns.
     pub fn new() -> Self {
         Self {
+            id: DeclarationId::new(),
             model_label: None,
             plural_model_label: None,
             columns: Vec::new(),
@@ -542,6 +564,8 @@ impl<M: 'static> Table<M> {
 impl<M> Clone for Table<M> {
     fn clone(&self) -> Self {
         Self {
+            // The copy may change before a user sees it.
+            id: DeclarationId::new(),
             model_label: self.model_label.clone(),
             plural_model_label: self.plural_model_label.clone(),
             columns: self.columns.clone(),

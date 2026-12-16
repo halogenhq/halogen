@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -444,14 +446,15 @@ func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 		t.Errorf("a save of a draft writes %v", got)
 	}
 
-	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	locked, err := resource.lockedForm(ctx, &story{ID: 5, Published: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if locked == nil || locked.Locked == nil || !*locked.Locked || string(locked.Components[0].Props["readOnly"]) != "true" {
 		t.Errorf("a published story's form is %+v", locked)
 	}
-	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+	if draft, err := resource.lockedForm(ctx, &story{ID: 5}); err != nil || draft != nil {
 		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
 	}
 }
@@ -466,7 +469,8 @@ func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T)
 	}
 	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
 
-	locked, err := resource.lockedForm(t.Context(), &story{ID: 5, Published: true})
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	locked, err := resource.lockedForm(ctx, &story{ID: 5, Published: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +484,7 @@ func TestAFormLockedForAReasonShowsTheReasonAboveItsReadOnlyFields(t *testing.T)
 	if string(title.Props["readOnly"]) != "true" {
 		t.Errorf("the title of a locked form is %+v", title)
 	}
-	if draft, err := resource.lockedForm(t.Context(), &story{ID: 5}); err != nil || draft != nil {
+	if draft, err := resource.lockedForm(ctx, &story{ID: 5}); err != nil || draft != nil {
 		t.Errorf("a draft's form is locked: %+v (%v)", draft, err)
 	}
 }
@@ -568,7 +572,7 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 	}
 	create := schema.Form{Components: []schema.Component{field("title"), field("published"), field("published_at"), field("note")}}
 
-	filled, err := resource.fillForm(t.Context(), create, fillOf(map[string][]string{
+	values, err := resource.filledWith(laraveltest.New(t, laravel.Options{}).Context(), fillOf(map[string][]string{
 		"fill[title]":        {"12"},
 		"fill[published]":    {"maybe"},
 		"fill[published_at]": {"2026-12-01T09:00:00Z"},
@@ -579,7 +583,7 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 		t.Fatal(err)
 	}
 	defaults := map[string]string{}
-	for _, component := range filled.Components {
+	for _, component := range bind.Fill(create, values).Components {
 		if value, ok := component.Props["default"]; ok {
 			defaults[nameOf(component)] = string(value)
 		}

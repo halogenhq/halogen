@@ -86,6 +86,11 @@ impl<'a> ErasedRecord<'a> {
         }
     }
 
+    // Where the record is for as long as this holds it.
+    pub(super) fn address(&self) -> usize {
+        std::ptr::from_ref(self.as_any()).cast::<()>().addr()
+    }
+
     fn as_any(&self) -> &(dyn Any + Send + Sync) {
         match &self.record {
             Held::Borrowed(record) => *record,

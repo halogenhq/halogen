@@ -205,7 +205,7 @@ func tables(t testing.TB) []halogentest.Parts {
 		}).
 		Export(func(*post) *export.Exporter { return export.New() }).
 		ToolbarActions(action.NewImportAction(), action.NewExportAction())
-	built := halogentest.ResourceSchema(t, t.Context(), resource)
+	built := schemaOf(t, resource)
 	// No builder sets the reserved live yet, and the case's list has no
 	// export's columns, as Rust's declaration sets the importer alone.
 	transfers.Resource.Table.ToolbarActions, transfers.Resource.Table.Importer, transfers.Resource.Table.Live = built.Table.ToolbarActions, built.Table.Importer, &schema.Live{}

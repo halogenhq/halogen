@@ -497,15 +497,22 @@ impl AssetModule {
         )
     }
 
+    // The vendor route serves a file as immutable at its own hash only.
+    pub(crate) fn versioned_url(&self) -> String {
+        match &self.source {
+            Source::Embedded { namespace, path, .. } => laravel::url::vendor_asset(namespace, path),
+            Source::Public(module) => module.versioned_url(),
+        }
+    }
+
     pub(crate) fn versioned(&self) -> Versioned {
         let files = match self.source {
             Source::Public(_) if laravel::config().app.debug => self.read_files().unwrap_or_default(),
             _ => self.files.get_or_init(|| self.read_files().unwrap_or_default()).clone(),
         };
         match &self.source {
-            Source::Embedded { namespace, path, .. } => Versioned {
-                // The vendor route serves a file as immutable at its own hash only.
-                url: laravel::url::vendor_asset(namespace, path),
+            Source::Embedded { namespace, .. } => Versioned {
+                url: self.versioned_url(),
                 version: files.version,
                 imports: files
                     .chunks
@@ -524,8 +531,8 @@ impl AssetModule {
                     .map(|chunk| laravel::url::vendor_asset(namespace, chunk))
                     .collect(),
             },
-            Source::Public(module) => Versioned {
-                url: module.versioned_url(),
+            Source::Public(_) => Versioned {
+                url: self.versioned_url(),
                 version: files.version,
                 imports: Vec::new(),
                 preloads: files.preloads.iter().map(|chunk| format!("/{chunk}")).collect(),
