@@ -55,6 +55,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.facts.entry_relations.clone()
     }
 
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        crate::resource::engine::relations::related_links(&self.parts.table, self.parts.model)
+    }
+
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
         crate::resource::engine::finders::route_key_by_key(self.engine(Some(user)), key)
     }

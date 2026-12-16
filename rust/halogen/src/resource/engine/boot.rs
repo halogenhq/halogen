@@ -56,13 +56,23 @@ pub fn table_problems(
     problems
 }
 
-// A related record's column sorts and groups through the foreign key that the record holds.
+// A related record's column sorts and groups through the foreign key that the record holds, and links one record.
 fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<String> {
     let has_no_key = |name: &str| {
         model
             .related_column(name)
             .is_some_and(|(_, relation, _)| model.foreign_key(relation.name()).is_none())
     };
+    let several = table.related_link_columns().filter_map(|name| {
+        let (shown, relation, _) = model.related_column(name)?;
+        (!shown.relates_one()).then(|| {
+            format!(
+                "{owner} can't link `{name}` to its related record: `{}` relates several records. Link a column of \
+                 a relation to one record, or drop `url_to_related()`",
+                relation.name()
+            )
+        })
+    });
     let sorts = table.sortable_columns().into_iter().filter(|name| has_no_key(name));
     let sorts = sorts.map(|name| {
         format!(
@@ -77,7 +87,7 @@ fn relation_problems(owner: &str, table: &TableSpec, model: &ModelFacts) -> Vec<
              whose foreign key the record holds"
         )
     });
-    sorts.chain(groups).collect()
+    several.chain(sorts).chain(groups).collect()
 }
 
 // A cursor holds the values of the columns that order the records, none of them NULL.

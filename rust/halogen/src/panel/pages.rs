@@ -507,6 +507,16 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     for resource in &panel.resources {
+        for (column, model) in resource.identity().related_links() {
+            if panel.unnested_resource_of(model).is_none() {
+                problems.push(format!(
+                    "the `{}` resource's `{column}` column links to a related record of a model that the panel \
+                     has no resource for: add that model's resource, whose policy decides the page that it opens, \
+                     or drop `url_to_related()`",
+                    resource.identity().slug(),
+                ));
+            }
+        }
         for (field, model) in resource.identity().relationships() {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(

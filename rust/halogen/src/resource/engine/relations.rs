@@ -2,14 +2,18 @@ use std::any::TypeId;
 use std::fmt;
 
 use laravel::db::{self, Builder, Condition, Expr};
-use laravel::model::{BelongsTo, Column, IntoAggregate, IntoCount, IntoEager, Model, Numeric, Ordered, Relation};
+use laravel::model::{
+    BelongsTo, Column, HasOne, HasOneThrough, IntoAggregate, IntoCount, IntoEager, Model, MorphOne, Numeric, Ordered,
+    Relation,
+};
 use serde_json::Value;
 
 use super::columns::ColumnFact;
+use super::model::ModelFacts;
 use super::query::ModelQuery;
 use crate::form::input::to_wire;
 use crate::resource::{ErasedRecord, RecordFn, decode_key};
-use crate::table::RelationValue;
+use crate::table::{RelationValue, TableSpec};
 
 #[derive(Clone, Copy)]
 pub(crate) struct ForeignKey {
@@ -109,20 +113,24 @@ pub struct RelationColumn {
     pub(super) only_exported: bool,
     load: Box<dyn Fn(ModelQuery, Option<Condition>) -> ModelQuery + Send + Sync>,
     read: RecordFn<laravel::Result<Value>>,
+    // The loaded related record's key, of a relation to one record.
+    related_key: Option<RecordFn<laravel::Result<Value>>>,
 }
 
 impl RelationColumn {
     /// The `column` of the related records, under `key`. `related` gives a record's related record
-    /// once the relation has loaded, or its list of them, as JSON, and `alone` reads the column of a
-    /// `#[belongs_to]` relation without its record.
+    /// once the relation has loaded, or its list of them, as JSON, `alone` reads the column of a
+    /// `#[belongs_to]` relation without its record, and `relates_one` tells a relation to one record.
     pub fn column<M: Model, R: Relation<M> + IntoEager<M>>(
         key: &'static str,
         relation_name: &'static str,
         relation: R,
         column: ColumnFact,
         alone: Option<TitleAlone<M>>,
+        relates_one: bool,
         related: fn(&M) -> serde_json::Result<Value>,
     ) -> Self {
+        let related_key = <R::Related as Model>::META.key.name();
         let name = column.name();
         let belongs_to = M::META
             .columns
@@ -154,6 +162,11 @@ impl RelationColumn {
                     Some(read) => read(record),
                     None => titles(related(record)?, name),
                 }))
+            }),
+            related_key: relates_one.then(|| {
+                RecordFn::new(move |record: &M| {
+                    Ok(related(record)?.get_mut(related_key).map_or(Value::Null, Value::take))
+                })
             }),
         }
     }
@@ -269,6 +282,7 @@ impl RelationColumn {
             only_exported: false,
             load: Box::new(move |query, untrashed| ModelQuery::new(load(query.downcast(), untrashed))),
             read: RecordFn::new(move |record: &M| Ok(to_wire(read(record)?))),
+            related_key: None,
         }
     }
 
@@ -294,12 +308,30 @@ impl RelationColumn {
     pub(crate) fn read(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         self.read.call(record)
     }
+
+    pub(crate) fn relates_one(&self) -> bool {
+        self.related_key.is_some()
+    }
+
+    // The key of the related record that the relation loaded into `record`, or `null`.
+    pub(crate) fn related_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        self.related_key.as_ref().map_or(Ok(Value::Null), |key| key.call(record))
+    }
 }
 
 impl fmt::Debug for RelationColumn {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_tuple("RelationColumn").field(&self.key).finish()
     }
+}
+
+// The columns of `table` that link their related record, each with the related model, whose resource in the panel
+// opens the record.
+pub(crate) fn related_links(table: &TableSpec, model: &ModelFacts) -> Vec<(&'static str, TypeId)> {
+    table
+        .related_link_columns()
+        .filter_map(|name| Some((name, model.related_column(name)?.1.related)))
+        .collect()
 }
 
 // A relation to many records, such as tags, holds the column of each.
@@ -396,3 +428,29 @@ pub trait ReadsRelatedTitle<M> {
 }
 
 impl<M, R, F, N, T> ReadsRelatedTitle<M> for RelatedTitle<M, R, F, N, T> {}
+
+/// Of a relation to one record: a `#[belongs_to]`, `#[has_one]`, `#[has_one_through]` or `#[morph_one]` one.
+pub trait RelatesOne {
+    /// `true`.
+    fn relates_one(&self) -> bool {
+        true
+    }
+}
+
+impl<M, R, X, N, T> RelatesOne for &RelatedTitle<M, R, BelongsTo<X>, N, T> {}
+
+impl<M, R, X, N, T> RelatesOne for &RelatedTitle<M, R, HasOne<X>, N, T> {}
+
+impl<M, R, X, N, T> RelatesOne for &RelatedTitle<M, R, HasOneThrough<X>, N, T> {}
+
+impl<M, R, X, N, T> RelatesOne for &RelatedTitle<M, R, MorphOne<X>, N, T> {}
+
+/// Of a relation to several records.
+pub trait RelatesSeveral {
+    /// `false`.
+    fn relates_one(&self) -> bool {
+        false
+    }
+}
+
+impl<M, R, F, N, T> RelatesSeveral for RelatedTitle<M, R, F, N, T> {}
