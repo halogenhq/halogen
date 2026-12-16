@@ -162,6 +162,8 @@ func createProductsTable(ctx context.Context) error {
 
 //#region tutorial/orders/1
 
+//#region tables/large-tables/1
+
 func createOrdersTable(ctx context.Context) error {
 	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
 		table.ID()
@@ -180,6 +182,8 @@ func createOrdersTable(ctx context.Context) error {
 		table.Index("status", "placed_at")
 	})
 }
+
+//#endregion tables/large-tables/1
 
 //#endregion tutorial/orders/1
 
