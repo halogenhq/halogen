@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/entries"
@@ -120,6 +121,16 @@ func TestAnEntryRefusesAColumnThatDoesntHoldWhatItShows(t *testing.T) {
 		"no visible lines": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).LineClamp(0)) },
 			"LineClamp needs 1 to 255 lines",
+		},
+		"no characters": {
+			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
+			"the title entry's Limit needs at least 1 character, got 0",
+		},
+		"attachments of text": {
+			func(p *post) *entries.Infolist {
+				return entries.New(entries.NewTextEntry(&p.Content).Markdown().FileAttachmentsDisk("public"))
+			},
+			"the content entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML",
 		},
 		"no characters": {
 			func(p *post) *entries.Infolist { return entries.New(entries.NewTextEntry(&p.Title).Limit(0)) },
@@ -490,6 +501,25 @@ type desk struct {
 	PostsCount  *int64 `json:"posts_count,omitzero" model:"count"`
 	PostsSumID  *int64 `json:"posts_sum_id,omitzero" model:"sum=posts.id"`
 	PostsExists *bool  `json:"posts_exists,omitzero" model:"exists=posts"`
+}
+
+// A ledger sums its invoices' totals, decimals, into no field of its own.
+type invoice struct {
+	ID       int64           `json:"id"`
+	LedgerID int64           `json:"ledger_id"`
+	Total    numeric.Decimal `json:"total"`
+}
+
+type ledger struct {
+	ID       int64     `json:"id"`
+	Invoices []invoice `json:"invoices,omitzero" model:"has_many"`
+}
+
+func TestAMissingSumsFieldTakesTheTypeOfItsColumn(t *testing.T) {
+	probe, l := bind.NewProbe[ledger]()
+	_, err := entries.New(entries.NewSumTextEntry(&l.Invoices, "total")).BindInfolist(probe)
+
+	wantProblem(t, err, "add InvoicesSumTotal *numeric.Decimal `json:\"invoices_sum_total,omitzero\" model:\"sum=invoices.total\"`")
 }
 
 func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
