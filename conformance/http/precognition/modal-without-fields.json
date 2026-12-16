@@ -4,6 +4,10 @@
     "persona": "editor",
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "record": { "id": 5, "$etc": true }, "$etc": true } }
+        },
+        {
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/5/actions/delete",
