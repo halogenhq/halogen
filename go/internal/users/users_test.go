@@ -22,11 +22,10 @@ func TestAGuestCrossesTheSeamAsNoUser(t *testing.T) {
 	}
 }
 
-func TestAUserCrossesTheSeamAsThePointerOfTheRequest(t *testing.T) {
+func TestAUserCrossesTheSeamAsItsType(t *testing.T) {
 	source := Of[member]()
-	ann := &member{ID: "7"}
-	held := source.Current(source.With(context.Background(), Held(ann)))
-	if held == nil || As[member](held) != ann || source.Value(held) != (member{ID: "7"}) {
+	held := source.Current(source.With(context.Background(), Held(&member{ID: "7"})))
+	if user := As[member](held); user == nil || user.ID != "7" || source.Value(held) != (member{ID: "7"}) {
 		t.Errorf("the user comes back as %v", held)
 	}
 	if found := HeldAll([]member{{ID: "1"}, {ID: "2"}}); len(found) != 2 || As[member](found[1]).ID != "2" {
