@@ -773,8 +773,14 @@ mod tests {
         events.iter().map(|event| event.payload["keys"].clone()).collect()
     }
 
-    #[laravel::test]
-    async fn a_run_tells_of_its_writes_once_it_ends_and_a_single_write_at_once() {
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn a_run_tells_of_its_writes_once_it_ends_and_a_single_write_at_once(_app: laravel::Application) {
         let sent = broadcast::fake();
         let write = |key: i64| announce(Some(writes("posts", false, [json!(key)])));
         gathered(async {
@@ -788,8 +794,8 @@ mod tests {
         assert_eq!(told(&sent), [json!([1, 2]), json!([3])]);
     }
 
-    #[laravel::test]
-    async fn a_run_that_its_browser_left_tells_of_what_it_wrote() {
+    #[laravel::test(app = application)]
+    async fn a_run_that_its_browser_left_tells_of_what_it_wrote(_app: laravel::Application) {
         let sent = broadcast::fake();
         let run = gathered(async {
             announce(Some(writes("posts", false, [json!(1)]))).await;
