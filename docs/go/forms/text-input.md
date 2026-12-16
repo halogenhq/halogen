@@ -109,7 +109,7 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 ### Password entry [#password]
 
-`Password` masks the typed text and never fills the input with the record's value. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.
+`Password` masks the typed text and never fills the input with the record's value. Its column may be tagged `json:"-"`, as a password's hash is, so that neither the record's JSON nor the page's props carry it. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/6]{meta='title="admin/team.go"'}
 

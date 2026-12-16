@@ -5,7 +5,12 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
 )
+
+func postTitles(p *post) *table.Table {
+	return table.New(table.NewTextColumn(&p.Title))
+}
 
 type postInput struct {
 	Notify bool   `json:"notify"`
@@ -17,7 +22,8 @@ type postInput struct {
 func TestAnExtraInputStoresNothingOfTheRecord(t *testing.T) {
 	with := func(fields func(p *post, in *postInput) []form.Component) error {
 		return hooks(panels.NewResource[post]().Policy(open[post]()).
-			FormWithExtra(func(p *post, in *postInput) *form.Form { return form.New(fields(p, in)...) })).Boot()
+			FormWithExtra(func(p *post, in *postInput) *form.Form { return form.New(fields(p, in)...) }).
+			Table(postTitles)).Boot()
 	}
 	if err := with(func(p *post, in *postInput) []form.Component {
 		return []form.Component{form.NewTextInput(&p.Title), form.NewToggle(&in.Notify).VisibleWhen(form.Field(&p.Title).Filled())}
@@ -42,7 +48,8 @@ func TestAnExtraInputStoresNothingOfTheRecord(t *testing.T) {
 	}
 
 	if err := hooks(panels.NewResource[post]().Policy(open[post]()).
-		FormWithExtra(func(p *post, _ *bool) *form.Form { return form.New(form.NewTextInput(&p.Title)) })).Boot(); err == nil ||
+		FormWithExtra(func(p *post, _ *bool) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
+		Table(postTitles)).Boot(); err == nil ||
 		!strings.Contains(err.Error(), "its extra input is a bool: take a struct") {
 		t.Errorf("an extra input that is no struct boots with %v", err)
 	}
