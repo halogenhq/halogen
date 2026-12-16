@@ -12,21 +12,21 @@ prerequisites:
 filament: RichEditor
 ---
 
-Let admins type a product description together while its saved value still follows the resource's update path. Configure [broadcasting](set-up.md) before registering a shared draft store.
+Two admins edit the same product description and see each other's carets. Their typing goes into a shared draft, and the product changes when one of them saves the form. Start with [broadcasting](set-up.md).
 
 ## Keep the drafts
 
-`laravel halogen:install --collaboration` writes the draft store and the migration of its table, `halogen_collaboration_drafts`, and prints the line that adds the migration to `migrations.All`:
+`laravel halogen:install --collaboration` writes the draft store and the migration of its table, `halogen_collaboration_drafts`. It prints the line that adds the migration to `migrations.All`.
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/collaboration_drafts.go#realtime/collaborative-editing/1]{meta='title="admin/collaboration_drafts.go"'}
 
-A draft belongs to one panel, resource, record key and field. Its bytes hold the shared document; its version coordinates concurrent draft updates. `collaboration.New` reads and writes them in the table that it names, on the application's engine.
+The panel, the resource, the record's key and the field name a document. A draft's bytes hold the shared document, and its version orders the updates to those bytes, apart from the product's own version. `collaboration.New` reads and writes them in the table that it names, on the application's engine.
 
-Register it on the panel:
+Register the store with `CollaborationDrafts` on the panel that broadcasts:
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/panel.go#realtime/collaborative-editing/2]{meta='title="admin/panel.go"'}
 
-A collaborative field without a registered draft store fails the boot check:
+A collaborative field without a draft store fails the boot:
 
 ```text
 halogen: the admin panel's products resource's description editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel
@@ -34,45 +34,45 @@ halogen: the admin panel's products resource's description editor is collaborati
 
 ## Make a field collaborative
 
-Add `Collaborative` to the product's rich editor:
+`Collaborative` on the product's [rich editor](../forms/rich-editor.md) shares its description. **Archived** in the status buttons disables the full-width editor, and the table searches by the product's name.
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/admin/products.go#realtime/collaborative-editing/3]{meta='title="admin/products.go"'}
 
-The shared document merges typing and selections, and carets identify other participants. Client events carry caret identity; disabling those events removes carets while document synchronization continues.
+The participants see one document with each other's selections and carets. The carets travel as client events, so without them the carets go and the document still syncs.
 
 ## Save through the normal update
 
-The draft starts from the saved value when absent. Synchronizing it doesn't update the product. **Save** submits the shared field with the rest of the form through authorization, validation and version checks.
+The first editor starts a missing draft from the saved description. Syncing the draft never updates the product. **Save** sends the shared value with the other fields, and the resource checks authorization, validation and the record's version before it writes.
 
-Collaborative typing doesn't initiate autosave. A manual save, or an autosave initiated by another field, still includes its value. Other open forms receive the committed result through their saved-record merge.
+Typing in the shared field alone starts no autosave, while an autosave that another field starts carries the shared value. Other open forms [take the saved record](presence.md#take-the-others-saves) into the fields that their users left alone.
 
 ## Decide who joins
 
-Joining requires update access to the scoped record, an unlocked form and a field writable on Edit, neither hidden from the user nor read-only for them. The server evaluates the field's conditions against the record's saved values on every sync and attachment upload.
+An editor joins with update access to the scoped product, an unlocked form and a field that the Edit operation may write, neither hidden from the user nor read-only for them. The server checks the field's conditions against the saved record on every sync and attachment upload.
 
-The sample excludes archived products when their saved status makes the field disabled. Changing an unsaved status doesn't change the server's participation check. A field that isn't a collaborative editor is a `404`, and a refused participant gets a `403` and still meets ordinary access checks when saving.
+A saved **Archived** status keeps everyone out, and changing the status in the form changes nothing until it is saved. A field that isn't a collaborative editor answers `404`. A user who can't join gets `403`, and their save still meets the usual checks.
 
 ## Attach images in a shared document
 
-Uploads belong to the record, so another participant can save them. An upload of an attachment for the document asks what joining asks. Each browser resolves saved attachments through its own authorized page data.
+An upload belongs to the record, so a colleague may save an image that you added. Uploading an attachment for the document asks what joining asks. Each browser reads the saved attachments' URLs from its own authorized page data.
 
 ## Keep or prune old drafts
 
-`halogen:prune`, and the panel's hourly prune, remove drafts idle for 30 days. Configure another positive retention after the store:
+`halogen:prune`, and the panel's hourly prune, delete the drafts left idle for 30 days. To keep them a week, set `CollaborationDraftRetention` after the store:
 
 ::include[../../../go/examples/shop/docs/realtime/collaborative-editing/retention/panel.go#realtime/collaborative-editing/4]{meta='title="admin/panel.go"'}
 
-A retention that isn't positive, or one without `CollaborationDrafts`, fails the boot. Opening after pruning starts from the saved record again.
+A retention that isn't positive fails the boot, and so does one without `CollaborationDrafts`. After a prune, the next editor starts again from the saved description.
 
 ## Know the limits
 
-The field's collaboration route, `GET` and `POST {record}/fields/{field}/collaboration`, serves the draft beyond the browser's state vector and merges each update into it, relaying updates over the document's private channel. Oversized relays prompt a document fetch. **Undo** and **Redo** affect the participant's own edits.
+The field's collaboration route, `GET` and `POST {record}/fields/{field}/collaboration`, serves the part of the draft that the browser lacks and merges each update into it. It relays the updates on the document's private channel. An update past the relay's limit makes the browsers fetch the state they miss. **Undo** and **Redo** undo only the participant's own changes.
 
-The resource's concurrent-save check still protects submitted records.
+The resource's check for [concurrent saves](../resources/stale-saves.md) still protects the submitted record.
 
 ## See also
 
-- How-to: [Set up broadcasting](set-up.md)
-- How-to: [Show who else is editing](presence.md)
+- Reference: [Rich editor](../forms/rich-editor.md)
+- How-to: [Handle concurrent edits](../resources/stale-saves.md)
 - Explanation: [The life of a write](../concepts/writes.md)
-- How-to: [Customize the Edit page](../resources/edit-page.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

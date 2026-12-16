@@ -102,11 +102,11 @@ Read your copies again on each upgrade: a bundled template may follow an API cha
 | Component | Go declarations of fields, columns, entries, widgets and hooks, their schemas, and custom elements of each kind and of a page |
 | Panel and cluster | The panel, its boot test and a cluster |
 | Storage | Each store that `halogen:install` writes, and the migrations of the notifications, saved views, activity log, discussions, collaborative drafts and imported rows |
-| Plugin | An application's plugin and its conformance test; a plugin module's `go.mod`, library, tests, migrations, README, changelog, licence, `.gitignore`, Dependabot configuration, CI and release workflows, `package.json` and custom-element cases |
-| Theme | A theme module's library, test, stylesheet, README, `.gitignore`, Dependabot configuration, CI and `package.json` |
+| Plugin | An application's plugin and its conformance test; a plugin module's `go.mod`, library, tests, migrations, README, changelog, license, `.gitignore`, Dependabot configuration, Stylelint configuration, CI, compatibility and release workflows, `package.json` and custom-element cases |
+| Theme | A theme module's library, test, stylesheet, README, `.gitignore`, Dependabot configuration, Stylelint configuration, CI and `package.json` |
 | Renderer | Field, column, entry, custom page, the asset module's build and the theme |
 
-A field, a column and an entry bind to a column, so their templates write a value beside the props: the Go constructor takes the field's pointer, whose type is the value's, `{{.Name}}Value` sits under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
+A [custom field, column or entry](custom-components.md) binds to a column, so its templates write a value beside the props. The Go constructor takes the field's pointer, whose type is the value's. `{{.Name}}Value` sits under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
 
 A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, which `halogen:stubs` copies as `component.field.tsx.stub` and the like, with its renderer's file extension. Its frontend package keeps them and type-checks them as the generators fill them, and its Go package embeds a copy. The [command reference](../reference/commands.md) lists each command's files and flags.
 
@@ -139,7 +139,7 @@ A generator finds models among the structs of the application's `models` package
 
 ## Follow what a generator adds to the panel
 
-A generator writes its files and prints the line that adds what they declare to the panel, for you to add in `admin/panel.go`; it changes no file of yours that exists:
+A generator writes its files and prints the line that adds what they declare to the panel, for you to add in `admin/panel.go`. It changes no file of yours that exists:
 
 | Command | Prints |
 |---|---|
@@ -147,17 +147,17 @@ A generator writes its files and prints the line that adds what they declare to 
 | `make:halogen-page` | `.Pages(ReportsPage())`, `.CustomPages(halogen.NewCustomPage(CalendarPage{}))` with `--custom`, or an account or tenant page's own setter, such as `.Profile(AccountPage())` |
 | `make:halogen-relation-manager` | `.RelationManagers(CustomerOrders())` on the owner's resource |
 | `make:halogen-plugin` | `.Plugins(plugins.Reviews{})`, for a plugin of the application |
-| `make:halogen-panel` | The panel's entry in `Packages` in `bootstrap/app.go` |
+| `make:halogen-panel` | The panel's `Panel()` entry in `Packages` in `bootstrap/app.go` |
 
-`make:halogen-plugin --module` adds nothing to the application. It writes the module under `packages/`, where it publishes from a repository of its own, and prints the `go get`, or the `go mod edit -replace` while you develop it, and the `.Plugins(..)` line that install it. [Build a plugin](../plugins/build.md) walks through a plugin.
+`make:halogen-plugin --module` adds nothing to the application. It writes the module under `packages/`, where it publishes from a repository of its own. It prints the `go get`, or the `go mod edit -replace` while you develop it, and the `.Plugins(..)` line that install it. [Package and publish a plugin](../plugins/publish.md) walks through the module.
 
-A custom component and a custom page also need the asset module that registers them in the browser, and its manifest, the list of what the module registers, which the boot check reads: a panel that renders a component that no loaded module lists fails to boot. `make:halogen-component` and `make:halogen-page --custom` register the component or page in the module, `resources/js/halogen-extensions.ts` for the panel's renderer or `public/halogen/elements.js` for custom elements, and print the manifest that lists it:
+A custom component and a custom page also need the asset module that registers them in the browser, and its manifest, the list of what the module registers. The boot check reads it: a panel that renders a component that no loaded module lists fails to boot. `make:halogen-component` and `make:halogen-page --custom` register the component or page in the module, `resources/js/halogen-extensions.ts` for the panel's renderer or `public/halogen/elements.js` for custom elements, and print the manifest that lists it:
 
 ```text
 Load the module with `.AssetModules(halogen.NewAssetModule(react.New(), "/build/halogen-extensions/extensions.js").Components("Gauge"))` on the panel.
 ```
 
-Each command prints the one name it wrote. The first component or page of a module adds the `AssetModules` call; each one after it joins that module's list, `Components` for a field, a column, an entry, a widget or a hook and `Pages` for a page. The boot check names a component until you list it.
+Each command prints the one name it wrote. The first component or page of a module adds the `AssetModules` call. Each one after it joins that module's list, `Components` for a field, a column, an entry, a widget or a hook and `Pages` for a page. The boot check names a component until you list it.
 
 ## Troubleshooting
 
@@ -199,7 +199,8 @@ A copy of `extensions.vite.config` without `manifest: 'manifest.json'`, or with 
 
 ## See also
 
-- How-to: [Build a plugin](../plugins/build.md)
+- How-to: [Package and publish a plugin](../plugins/publish.md)
+- How-to: [Integrate custom fields, columns and entries](custom-components.md)
 - How-to: [Integrate custom elements](custom-elements.md)
 - Reference: [Commands](../reference/commands.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)

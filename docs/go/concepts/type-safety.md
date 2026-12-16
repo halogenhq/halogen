@@ -15,13 +15,13 @@ Halogen checks your declarations in three places. The Go compiler checks each fi
 
 ## Typed columns
 
-A resource passes its form and table functions a probe, a zero value of its model, and each builder takes a pointer to one of the probe's fields. Each constructor is generic over that field's type, so the compiler knows what the field holds. Stock takes a numeric bound, while a toggle takes the boolean featured flag:
+A resource passes its form and table functions a probe, a zero value of its model, and each builder takes a pointer to one of the probe's fields. Each constructor is generic over that field's type, so the compiler knows what the field holds. The stock takes a numeric bound, while a toggle takes the boolean featured flag:
 
 ::include[../../../go/examples/shop/docs/concepts/type-safety/admin/products.go#concepts/type-safety/1]{meta='title="admin/products.go"'}
 
 `form.NewTextInput` takes a text or a number field, `form.NewTextarea` a text field, `form.NewToggle` and `form.NewCheckbox` a `bool`, and `form.NewDateTimePicker` a time or a date. A nullable column's field, such as a `*string`, fits the same constructors as its value. When you rename a model's field, the compiler reports every builder that names it.
 
-When the panel registers, it resolves each pointer to its column through `db.Fields`, Laravel for Go's own reading of a model's fields, which honours `db:"…"` tags. A pointer to a field of another value, such as another model's, compiles and fails at that point.
+When the panel registers, it resolves each pointer to its column through `db.Fields`, Laravel for Go's own reading of a model's fields, which honors `db:"…"` tags. A pointer to a field of another value, such as another model's, compiles and fails at that point.
 
 ## What the compiler catches
 
@@ -34,10 +34,10 @@ cannot use &p.Name (value of type *string) as *bool value in argument to form.Ne
 A constructor that accepts several types lists them. `form.NewTextarea(&p.Stock)` over the `int` stock gives:
 
 ```text
-int does not satisfy form.Text (int missing in ~string | *string)
+int does not satisfy form.Textual (int missing in ~string | *string)
 ```
 
-Resource hooks are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
+[Resource hooks](../resources/lifecycle-hooks.md) are methods with typed signatures, so a typo such as `products.BeforeSafe(...)` can't turn into a function that never runs:
 
 ```text
 products.BeforeSafe undefined (type *halogen.Resource[models.Product, models.User] has no field or method BeforeSafe)
@@ -49,9 +49,11 @@ A hook that leaves out the context, or takes another model's record, fails again
 cannot use func(*models.Category) auth.Ability[models.User] {…} (value of type func(*models.Category) "go.laravel.com/auth".Ability[models.User]) as func(record *models.Product) "go.laravel.com/auth".Ability[models.User] value in struct literal
 ```
 
+[Compiler diagnostics](../reference/compile-errors.md) lists the common ones with their fixes.
+
 ## What the boot check catches
 
-Two valid resources can still choose the same slug. A `TextInput` takes text and numbers alike, and its setters' types don't depend on its field's, so `MinValue` compiles on a text field too. Each builder records the problems it finds, and the panel's `Register` returns every problem of the panel and its resources, joined with `errors.Join`. The application then refuses to start and names each one. For Shop with a second products resource and a stock bound on the name, `laravel.New` returns:
+Two valid resources can still choose the same slug. A `TextInput` takes text and numbers alike, and its setters' types don't depend on its field's, so `MinValue` compiles on a text field too. Each builder records the problems it finds. The panel's `Register` returns every problem of the panel and its resources, joined with `errors.Join`, and the application refuses to start and names each one. For Shop with a second products resource and a stock bound on the name, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel has two resources with the slug products: give one another with Slug
@@ -71,36 +73,37 @@ A pointer to a field of another value reports:
 a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
 ```
 
-Shop's tests build the application as `laraveltest.New` does, which fails the test with the joined report, so every test runs these checks. This test does nothing else:
+The [boot report](../reference/boot-errors.md) groups the rest by area. Shop's tests build the application as `laraveltest.New` does, which fails the test with the joined report, so every test runs these checks. This test does nothing else:
 
 ::include[../../../go/examples/shop/docs/concepts/type-safety/tests/panel_test.go#concepts/type-safety/8]{meta='title="tests/panel_test.go"'}
 
-A declaration that boots doesn't prove that a production migration ran. Run your application's migrations before you trust a deployed panel's reads.
+A declaration that boots doesn't prove that a production migration ran. Run your application's migrations, then [`halogen:doctor`](../deployment/doctor.md) to check the connected database and the deployment's settings.
 
 ## What a request checks
 
-| Input or condition | Failure behaviour |
+| Input or condition | Failure behavior |
 |---|---|
-| Record key and resource scope | `404` for unreachable records; a danger toast and no write on a save |
-| User's policy ability | The denial's status and message; a danger toast and no write on a save |
-| Field value and validation rules | Field errors; no write |
+| Record key and resource scope | `404` for unreachable records, and a danger toast with no write on a save |
+| User's policy ability | The denial's status and message, and a danger toast with no write on a save |
+| Field value and validation rules | Field errors and no write |
 | Submitted record version | The conflict flash instead of overwriting a newer version |
-| List query | Only the table's sortable and searchable columns, its filters, its tabs and its page sizes participate |
+| List query | Only the table's sortable and searchable columns, its filters, its tabs and its page sizes take part |
 
-A list's page size is one of the sizes that its table's `Paginated` names, 10, 25, 50 and 100 unless it names others. Any other `per_page` reads the table's default size, which is the first one or the one that `DefaultPaginationPageOption` names. A filter that the table doesn't declare stays out of the query, and a `tab` that names none of its tabs opens its default tab. These checks keep the query to the table's own choices; they don't prove that a query is cheap.
+A list's page size is one of the sizes that its table's `Paginated` names, 10, 25, 50 and 100 unless it names others. Any other `per_page` reads the table's default size, its first one or the one that `DefaultPaginationPageOption` names. A filter that the table doesn't declare stays out of the query, and a `tab` that names none of its tabs opens its default tab. These checks keep the query to the table's own choices, and don't prove that a query is cheap.
 
-A valid panel can still receive a stale version or meet revoked access, so your tests need those cases as well as a boot check.
+A valid panel can still receive a stale version or meet revoked access. [Validate input](../forms/validation.md) covers the rules of each field, and your tests need those cases as well as a boot check.
 
 ## Why it works this way
 
 Go's generics put a field's type where a builder uses it: the constructor's type parameter is the field's type, so a field of the wrong kind fails to compile. Go's types don't carry a field's column or its name in the database, and a setter can't require more of the field than its constructor did. The panel therefore reads the columns from the model's fields when it registers, through the framework's own reading of the model, and checks there what each setter needs. Filament's string declarations leave both kinds of error until a request.
 
-Boot sees the registered panel as a whole, such as which resource owns the parent records that another resource's ownership goes through. Request checks then use the user, the database and the submitted values, which neither the compiler nor the boot can predict. The Rust edition's compiler catches some of the problems that Go's boot reports, such as a numeric bound on a text column, and Go reports them before the application serves a request.
+The boot sees the registered panel as a whole, such as which resource owns the parent records that another resource's ownership goes through. Request checks then use the user, the database and the submitted values, which neither the compiler nor the boot can predict. The Rust edition's compiler catches some of the problems that Go's boot reports, such as a numeric bound on a text column, and Go reports them before the application serves a request.
 
-The cost is a check that runs when the application starts rather than in your editor, and a test that builds the application brings it back into `go test`. A boot that succeeds rules out an invalid declaration, but it doesn't show that a policy allows the right people. Test policy outcomes separately.
+The cost is a check that runs when the application starts rather than in your editor, and a test that builds the application brings it back into `go test`. A boot that succeeds rules out an invalid declaration, but it doesn't show that a policy allows the right people. [Test policy outcomes](../testing/authorization.md) separately.
 
 ## See also
 
-- Explanation: [How a panel handles a request](request-lifecycle.md)
-- How-to: [Decide who may use a panel](../users-and-access/panel-access.md)
-- How-to: [Develop and check this edition](../reference/contributing.md)
+- Reference: [Diagnose a failed boot](../reference/boot-errors.md)
+- How-to: [Validate input](../forms/validation.md)
+- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- Testing: [Test authorization](../testing/authorization.md)

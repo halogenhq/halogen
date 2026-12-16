@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel's queued work finishes on queue workers that run beside the [application server](deployment.md), and its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 
-Use a queue that workers read, such as the `database` connection, supervise `queue:work`, and restart the workers with each release. A `sync` queue runs every job inside the request that queues it, and [`halogen:doctor`](doctor.md) reports it outside development.
+Use a queue that workers read, such as the `database` connection. Supervise `queue:work`, and restart the workers with each release. A `sync` queue runs every job inside the request that queues it, and [`halogen:doctor`](doctor.md) reports it outside development.
 
 ```shell
 laravel queue:work
@@ -85,8 +85,8 @@ One server runs each panel's pruning every hour, and skips an hour while the las
 | Data | When pruning deletes it |
 |---|---|
 | Uploads that no save took | After one day. |
-| Export and import files, abandoned working files included | Past the panel's `ExportsRetention`, seven days by default. An import's receipts go first, then its files, and another panel's imports keep theirs for as long as that panel's retention says. |
-| Activity log entries | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
+| Export and import files, abandoned working files included | Past the panel's [`ExportsRetention`](files.md#keep-export-files-for-as-long-as-you-need), seven days by default. An import's receipts go first, then its files, and another panel's imports keep theirs for as long as that panel's retention says. |
+| [Activity log entries](../resources/activity-log.md) | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
 | [Access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
@@ -97,5 +97,5 @@ The command prints how many files it deleted. An error while listing or deleting
 
 - How-to: [Run long actions in the background](../actions/queued-actions.md)
 - How-to: [Check a release with halogen:doctor](doctor.md)
-- How-to: [Run realtime in production](realtime.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
+- Reference: [Production checklist](checklist.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)
