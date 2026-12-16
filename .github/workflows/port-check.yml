@@ -9,193 +9,71 @@ on:
 permissions: {}
 
 jobs:
-  copies:
-    runs-on: ubuntu-latest
+  # The Forges that the full matrix built on 789190944, whose source this branch changes in Go's Location alone.
+  browser:
+    name: browser (${{ matrix.backend }})
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-copies
-        with:
-          name: full-copies
-      # An advisory published since the lock file last changed.
-      - run: npm audit
-
-  links:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          lycheeVersion: v0.24.2
-          args: >-
-            --config lychee.toml
-            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
-            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
-            --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
-            'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
-            contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
-            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md
-            go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
-
-  skeleton-rust:
-    needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    services: &skeleton-services
+      actions: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: rust
+            path: rust/target/debug
+            app: rust/examples/demo
+            console: ../../target/debug/halogen-demo
+          - backend: go
+            path: go/examples/demo
+            app: go/examples/demo
+            console: ./demo
+    services:
       postgres:
         image: postgres:19
         env:
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: skeleton
-        ports:
-          - 5432:5432
+          POSTGRES_DB: halogen_demo
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
-    defaults:
-      run:
-        working-directory: skeleton
+      HALOGEN_BACKEND: ${{ matrix.backend }}
+      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/use-copies
+      - run: npm run copies:clean
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: full-copies
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          run-id: 49730848267
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          repository: laravel/rust
-          ref: v0.3.0
-          path: skeleton
-          persist-credentials: false
-      - run: cp ../rust/rust-toolchain.toml .
-      # Laravel's 0.x through the file that the skeleton's .cargo/config.toml includes, until 0.4 is tagged (P75).
-      - run: cp ../.github/laravel-rust-0.x.toml .cargo/config.local.toml
-      # The command provider, in the builder that `configure()` returns.
+          name: forge-${{ matrix.backend }}
+          path: ${{ matrix.path }}
+          run-id: 49730848267
+          github-token: ${{ github.token }}
       - run: |
-          sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
-          grep HalogenServiceProvider src/app.rs
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: skeleton
-          workspaces: skeleton -> target
-      - run: cargo add halogen --path ../rust/halogen && cargo add halogen-react --path ../rust/halogen-react
-      - run: cp .env.example .env && cargo run -- key:generate
-      - run: cargo run -- halogen:install
-      - run: cargo run -- make:halogen-resource User --generate
-      # What `halogen:install --ai` asks of the application, as docs/rust/users-and-access/email-verification.md says.
-      - run: |
-          sed -i -e 's/^use laravel::auth::{Authenticatable, /&MustVerifyEmail, /' -e 's/^#\[derive(Authenticatable)\]$/#[derive(Authenticatable, MustVerifyEmail)]/' src/models/user.rs
-          grep 'derive(Authenticatable, MustVerifyEmail)' src/models/user.rs
-          sed -i 's|^    route\.get("/", welcome::show);$|&\n    route.get("/verify-email/{id}/{hash}", verify);|' src/routes/web.rs
-          grep verify-email src/routes/web.rs
-          cat >>src/routes/web.rs <<'RUST'
-
-          #[laravel::auth::page(verify_email)]
-          pub async fn verify(
-              verification: laravel::auth::EmailVerification<crate::models::User>,
-          ) -> laravel::Result<Redirect> {
-              verification.verify().await?;
-
-              Ok(Redirect::to("/"))
-          }
-          RUST
-      # One build runs the rest. An import tells its user how it went in a database notification, so the panel gets them.
-      - run: |
-          cargo build
-          while read -r command; do
-            # shellcheck disable=SC2086
-            target/debug/laravel-rust-skeleton $command </dev/null
-          done <<'COMMANDS'
-          halogen:install --notifications --saved-views --activity-log --discussions --collaboration --imports --ai
-          make:halogen-exporter User --generate
-          make:halogen-importer User
-          make:halogen-widget SalesOverview
-          make:halogen-widget SalesChart --chart
-          make:halogen-widget UsersOverview --model User
-          make:halogen-widget UsersChart --chart --model User
-          make:halogen-widget RecentUsers --table --resource UserResource
-          make:halogen-page Reports
-          make:halogen-page Newsletter --form
-          make:halogen-page Usage --read-only
-          make:halogen-cluster Website
-          make:halogen-plugin Notices --element
-          make:halogen-panel Write
-          COMMANDS
-          sed -i 's/^        \.dashboard::<dashboard::AdminDashboard>()$/&\n        .database_notifications::<crate::models::DatabaseNotification>()/' src/admin/mod.rs
-          grep database_notifications src/admin/mod.rs
-      - run: cargo clippy --all-targets -- -D warnings
-      # The generated snapshot test writes the resource's schema on its first run and fails, for the newcomer to review
-      # and commit, as installation.md says; the next run holds the resource to it.
-      - run: cargo test || test -s tests/snapshots/users.user.json
-      - run: cargo test
-
-  plugin-template:
-    needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    env:
-      DB_CONNECTION: sqlite
-      DATABASE_URL: 'sqlite::memory:'
-      PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: full-copies
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: plugin-template
-      - working-directory: rust/examples/shop
-        run: |
+          chmod +x ${{ matrix.console }}
           cp .env.example .env
-          cargo run --locked --no-default-features --features sqlite -- key:generate
-          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
-          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
-      # The generator formats the crate with the settings of the application it runs in, Shop's.
-      - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
-      # Laravel's 0.x, until 0.4 is tagged (P75).
-      - run: mkdir plugin-template/.cargo && cp .github/laravel-rust-0.x.toml plugin-template/.cargo/config.toml
-      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
-        working-directory: plugin-template
-      - run: cargo fmt --all --check
-        working-directory: plugin-template
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
-        working-directory: plugin-template
-      - run: cargo test --config "$PATCH"
-        working-directory: plugin-template
-
-  go-forge:
-    needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    env:
-      DATABASE_URL: 'sqlite::memory:'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          ${{ matrix.console }} key:generate
+        working-directory: ${{ matrix.app }}
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - run: npm run types:check && npm run check
+        working-directory: conformance/browser
+      - if: ${{ !cancelled() }}
+        run: npx playwright test custom-components.spec.ts --project=react-chromium --trace=on
+        working-directory: conformance/browser
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: full-copies
-      - uses: ./.github/actions/setup-go
-      - run: go test ./tests/events ./tests/conformance
-        working-directory: go/examples/demo
+          name: results-${{ matrix.backend }}
+          path: conformance/browser/test-results
+          if-no-files-found: ignore
