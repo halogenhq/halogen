@@ -2,11 +2,13 @@ use std::any::type_name;
 use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn, Words};
 use super::run::{
@@ -15,11 +17,11 @@ use super::run::{
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
+use crate::PanelUser;
 use crate::form::{FieldAccess, FileRules, Form};
 use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
-use crate::{Badge, PanelUser};
 
 /// An action of the resource `R` that runs on no record, such as pulling a partner's feed into the
 /// posts. `authorize` decides whether the user may run it, and `handle` runs it with the input its
@@ -86,7 +88,7 @@ pub struct RecordLessAction<U> {
     disabled: Option<Box<RecordFn<()>>>,
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
-    count_badge: Option<Box<UserBadgeFn<U>>>,
+    count_badge: Option<Arc<UserBadgeFn<U>>>,
     runner: Option<Box<dyn Runner<U>>>,
     url: Option<Box<UserUrlFn<U>>>,
     ability: Option<BoxAbility<U>>,
@@ -174,8 +176,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             !definition.queued,
             "the action `{name}` runs on no record: only a record or bulk action runs on the queue",
         );
+        let mut schema = definition.to_schema(name);
+        schema.count_badge = count_badge.is_some();
         let action = Self {
-            schema: definition.to_schema(name),
+            schema,
             source: Cow::Borrowed(source),
             words: definition.words(),
             visible: definition.visible.take(),
@@ -297,10 +301,15 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 None => return Ok(None),
             }
         }
-        if let Some(badge) = &self.count_badge {
-            state.badge = badge(user).await?.map(Badge::into_schema);
-        }
         Ok(Some(state))
+    }
+
+    pub(super) fn badge_of(&self, user: &U) -> Option<Arc<ReadBadge>>
+    where
+        U: Clone,
+    {
+        let (badge, user) = (Arc::clone(self.count_badge.as_ref()?), user.clone());
+        Some(Arc::new(move || badge(&user)))
     }
 
     pub(super) fn authorize_with(&self, access: Access) -> laravel::Result<()> {

@@ -2,7 +2,9 @@
 import {
     colorClass,
     type Action,
+    type ActionView,
     type BulkActionNames,
+    type NavigationBadge,
     type Records,
     type Resource,
     type TableQuery,
@@ -11,6 +13,7 @@ import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
 import { english } from '@/test/catalog';
@@ -267,6 +270,82 @@ describe("A page header's actions (U8)", () => {
         expect(within(row).getByRole('button', { name: 'Sync partner feed' }).className).toContain(
             colorClass('primary', 'outline'),
         );
+    });
+});
+
+describe('A badge that loads after the page', () => {
+    const pending: Action = { name: 'pending', label: 'Pending', requiresConfirmation: false, countBadge: true };
+
+    function page(url: string, actionBadges?: Record<string, NavigationBadge>) {
+        vi.mocked(usePage).mockReturnValue({
+            url,
+            props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, actionBadges },
+        } as unknown as ReturnType<typeof usePage>);
+    }
+
+    function trigger(action = pending, view: ActionView = 'button') {
+        return <ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />;
+    }
+
+    function count() {
+        return screen.getByRole('button', { name: /^Pending/ }).lastElementChild as HTMLElement;
+    }
+
+    it('keeps its room after the label until it loads, and is as wide once it has', () => {
+        page('/admin/comments');
+        const { rerender } = render(trigger());
+        expect(count().getAttribute('aria-hidden')).toBe('true');
+        expect(count().className.split(' ')).toContain('w-6');
+        page('/admin/comments', { pending: { label: '40', color: 'warning' } });
+        rerender(trigger());
+        expect(count().textContent).toBe('40');
+        expect(count().className.split(' ')).toContain('min-w-6');
+        expect(count().className).toContain('color-warning');
+    });
+
+    it("shows the last one while the list's next visit loads its own, and not on another page", () => {
+        page('/admin/comments', { pending: { label: '40' } });
+        const { rerender } = render(trigger());
+        page('/admin/comments?tab=spam');
+        rerender(trigger());
+        expect(count().textContent).toBe('40');
+        page('/admin/comments?tab=spam', { pending: { label: '39' } });
+        rerender(trigger());
+        expect(count().textContent).toBe('39');
+        page('/admin/posts');
+        rerender(trigger());
+        expect(count().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('gives up its room when the server has none, or shows the fixed one', () => {
+        page('/admin/comments', {});
+        const { rerender } = render(trigger());
+        expect(count().textContent).toBe('Pending');
+        rerender(trigger({ ...pending, badge: { label: 'New' } }));
+        expect(count().textContent).toBe('New');
+    });
+
+    it("sits on an icon button's corner, which keeps no room for it", () => {
+        page('/admin/comments');
+        const { rerender } = render(trigger({ ...pending, icon: 'pencil' }, 'iconButton'));
+        expect(count().tagName.toLowerCase()).toBe('svg');
+        page('/admin/comments', { pending: { label: '40' } });
+        rerender(trigger({ ...pending, icon: 'pencil' }, 'iconButton'));
+        expect(count().className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'ring-card']));
+    });
+
+    it("shows at the end of a menu's item", async () => {
+        page('/admin/posts', { pending: { label: '40' } });
+        render(
+            <ResourceHeaderActions
+                resource={resource}
+                actions={[{ label: 'Queue', group: [pending] }]}
+                states={{ pending: {} }}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+        const item = await screen.findByRole('menuitem');
+        expect(item.lastElementChild?.textContent).toBe('40');
     });
 });
 

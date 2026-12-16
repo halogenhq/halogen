@@ -74,9 +74,9 @@ func (d *Definition[M, I]) BadgeFunc(badge func(record *M) *schema.NavigationBad
 }
 
 // CountBadgeFunc sets the badge on the trigger's corner to the one that
-// badge reads for the request's user on each request, or none for nil, in
-// place of the action's CountBadge, such as the count of the records that
-// wait for them:
+// badge reads for the page's user, or none for nil, in place of the
+// action's CountBadge, such as the count of the records that wait for them.
+// The page reads it after it shows, so a slow count doesn't hold it up:
 //
 //	d.CountBadgeFunc(func(ctx context.Context, user *models.User) (*schema.NavigationBadge, error) {
 //		pending, err := model.Query[models.Comment]().WhereEq("status", "pending").Count(ctx)
@@ -172,6 +172,7 @@ func (d *Definition[M, I]) bindCountBadge(action *bind.Action, user reflect.Type
 		return fmt.Errorf("the %s action's CountBadgeFunc takes a %s, but its user is a %s", action.Schema.Name, d.countBadge.user, user)
 	}
 	action.CountBadge = d.countBadge.badge
+	action.Schema.CountBadge = new(true)
 
 	return nil
 }

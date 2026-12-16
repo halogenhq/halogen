@@ -51,7 +51,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 
 	catalog := client.ActingAs(&admin).Get("/admin/products").AssertOK()
 	halogentest.AssertHeaderActionVisible(t, catalog, "drafts")
-	catalog.AssertProp("actionStates.drafts.badge.label", "2")
+	catalog.AssertPropMissing("actionBadges").ReloadOnly("actionBadges").AssertProp("actionBadges.drafts.label", "2")
 	if url := catalog.Prop[string]("actionStates.drafts.url"); !strings.HasSuffix(url, "/admin/products?filter%5Bstatus%5D=draft") {
 		t.Fatalf("the drafts open %s", url)
 	}

@@ -290,6 +290,7 @@ func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation 
 	if props.ActionStates, err = headerActionStates(p, r, pg.boundHeader); err != nil {
 		return nil, err
 	}
+	props.ActionBadges = actionBadges(pg.boundHeader, props.ActionStates)
 	if props.FormActions, err = pg.formActionStates(r, operation); err != nil {
 		return nil, err
 	}

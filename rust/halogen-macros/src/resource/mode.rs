@@ -574,6 +574,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 record,
                 entry_urls,
                 header_actions: actions.schema_for(user).await?,
+                action_badges: actions.badges(user, &action_states),
                 action_states,
                 can_view,
                 locked_form,

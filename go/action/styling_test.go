@@ -123,8 +123,8 @@ func TestAnActionOnNoRecordReadsItsBadgeForTheUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bound.Action.CountBadge == nil {
-		t.Fatal("the action reads no badge")
+	if bound.Action.CountBadge == nil || bound.Action.Schema.CountBadge == nil || !*bound.Action.Schema.CountBadge {
+		t.Fatalf("the action reads no badge, or doesn't say that it does: %+v", bound.Action.Schema)
 	}
 }
 
