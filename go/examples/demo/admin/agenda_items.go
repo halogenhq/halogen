@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -57,7 +58,10 @@ func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] 
 				table.NewToggleColumn(&a.Confirmed),
 			).DefaultSort(&a.Position, table.SortDirectionAsc)
 		}).
+		// The programme as the venue prints it for the evening, in the
+		// order the list shows.
+		Export(func(*models.AgendaItem) *export.Exporter { return export.New() }).
 		// The editors clear the slots that fell through in one go; the
 		// policy keeps each confirmed one.
-		ToolbarActions(action.NewDeleteBulkAction())
+		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
 }

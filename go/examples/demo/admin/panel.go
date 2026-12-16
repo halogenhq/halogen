@@ -61,7 +61,7 @@ func Panel() *halogen.Panel[models.User] {
 	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
-	agenda := AgendaItems(meetups)
+	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
 	meetups.RecordSubNavigation(panels.NewSubNavigation[models.Meetup]().View().Edit().Resource(agenda))

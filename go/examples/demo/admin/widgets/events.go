@@ -2,7 +2,9 @@ package widgets
 
 import (
 	"context"
+	"fmt"
 	"strconv"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -59,4 +61,48 @@ func (w VenueActivity) Content(ctx context.Context, c *widgets.Context[models.Us
 	}
 
 	return widgets.NewStatsOverview(meetups, seats), nil
+}
+
+// AgendaOverview is a meetup's programme at a glance, above its Agenda
+// page: its slots, how many of them their speakers agreed to, and when the
+// last one ends, which the venue's booking has to cover.
+type AgendaOverview struct{}
+
+// Content reads the slots of the page's meetup, which the Agenda page's
+// scope keeps to.
+func (AgendaOverview) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.StatsOverview, error) {
+	slots, err := c.Scope(model.Query[models.AgendaItem]()).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	confirmed := 0
+	var ends time.Duration
+	for _, slot := range slots {
+		if slot.Confirmed {
+			confirmed++
+		}
+		starts, err := time.Parse(time.TimeOnly, slot.StartsAt)
+		if err != nil {
+			return nil, err
+		}
+		end := time.Duration(starts.Hour())*time.Hour + time.Duration(starts.Minute())*time.Minute
+		if slot.Minutes != nil {
+			end += time.Duration(*slot.Minutes) * time.Minute
+		}
+		// A slot past midnight ends on the clock's next turn.
+		ends = max(ends, end%(24*time.Hour))
+	}
+	agreed := schema.ColorWarning
+	if confirmed == len(slots) {
+		agreed = schema.ColorSuccess
+	}
+	stats := []*widgets.Stat{
+		widgets.NewStat("Slots", len(slots)).Icon(schema.IconListOrdered),
+		widgets.NewStat("Confirmed", confirmed).Icon(schema.IconCircleCheck).Color(agreed),
+	}
+	if len(slots) > 0 {
+		stats = append(stats, widgets.NewStat("Ends at", fmt.Sprintf("%02d:%02d", int(ends.Hours()), int(ends.Minutes())%60)).Icon(schema.IconClock))
+	}
+
+	return widgets.NewStatsOverview(stats...), nil
 }
