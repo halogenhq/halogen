@@ -85,7 +85,7 @@ export type EmbeddedTable = {
 
 // A table that a select opens to choose from: its modal loads what `visit` asks for and holds the choices, so nothing of
 // the table reaches the page, and no cell links away from its form.
-export type ChoosingTable = {
+type ChoosingTable = {
     visit: (params: ListParams) => void;
     loading: boolean;
     multiple: boolean;
