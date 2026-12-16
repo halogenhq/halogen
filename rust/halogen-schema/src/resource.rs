@@ -42,9 +42,10 @@ pub struct Resource {
     /// `top-writers`, on the lens's page alone. What the list asks for goes under
     /// `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
     pub lens: Option<String>,
-    /// The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
-    /// and its parent record. A nested resource's `slug` is then its path under the panel, below its
-    /// parent record's, such as `meetups/12/agenda-items`.
+    /// The pages above the resource's own, which its breadcrumbs start with: the cluster that it
+    /// joins, the list and the record of a nested resource's parent, and for a lens the resource's
+    /// list. A nested resource's `slug` is its path under the panel, below its parent record's, such
+    /// as `meetups/12/agenda-items`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<Breadcrumb>,
     /// The drawings of the icons that the schema names.

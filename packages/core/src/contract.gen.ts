@@ -12271,9 +12271,10 @@ export interface Resource {
      */
     autosave?: number;
     /**
-     * The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
-     * and its parent record. A nested resource's `slug` is then its path under the panel, below its
-     * parent record's, such as `meetups/12/agenda-items`.
+     * The pages above the resource's own, which its breadcrumbs start with: the cluster that it
+     * joins, the list and the record of a nested resource's parent, and for a lens the resource's
+     * list. A nested resource's `slug` is its path under the panel, below its parent record's, such
+     * as `meetups/12/agenda-items`.
      */
     breadcrumbs?: Breadcrumb[];
     /**

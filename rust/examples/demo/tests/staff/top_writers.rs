@@ -68,13 +68,21 @@ async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Applicat
 
     // The list and the lens link to each other.
     page.equals(
+        "resource.breadcrumbs",
+        json!([{ "title": "Staff", "url": "http://localhost/admin/forge/staff" }]),
+    )
+    .equals(
+        "heading",
+        json!({ "title": "Top writers", "breadcrumb": "Top writers" }),
+    )
+    .equals(
         "subNavigation",
         json!([
-            { "label": "Staff", "icon": "users", "url": "/admin/forge/staff" },
+            { "label": "Staff", "icon": "users", "url": "http://localhost/admin/forge/staff" },
             {
                 "label": "Top writers",
                 "icon": "trophy",
-                "url": "/admin/forge/staff/lenses/top-writers",
+                "url": "http://localhost/admin/forge/staff/lenses/top-writers",
                 "isActive": true,
             },
         ]),
@@ -89,11 +97,11 @@ async fn the_quarter_s_writers_are_listed_from_the_most_posts_down(app: Applicat
         .equals(
             "subNavigation",
             json!([
-                { "label": "Staff", "icon": "users", "url": "/admin/forge/staff", "isActive": true },
+                { "label": "Staff", "icon": "users", "url": "http://localhost/admin/forge/staff", "isActive": true },
                 {
                     "label": "Top writers",
                     "icon": "trophy",
-                    "url": "/admin/forge/staff/lenses/top-writers",
+                    "url": "http://localhost/admin/forge/staff/lenses/top-writers",
                 },
             ]),
         );
