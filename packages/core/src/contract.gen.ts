@@ -7759,6 +7759,10 @@ export type RichEditor = FieldBase & {
      */
     customBlocks?: RichEditorBlock[];
     /**
+     * The names that the editor's TipTap extensions are registered under, which it loads from the registry.
+     */
+    extensions?: string[];
+    /**
      * The MIME types of the images the user may attach. The server checks each upload's content.
      */
     fileAttachmentsAcceptedFileTypes: string[];
@@ -7802,10 +7806,6 @@ export type RichEditor = FieldBase & {
      * Whether the column takes `null`, which the renderer sends for an empty editor.
      */
     nullable?: boolean;
-    /**
-     * The names of the plugins whose TipTap extensions the editor loads from the registry.
-     */
-    plugins?: string[];
     /**
      * Whether the user resizes an image by its handles, which stores its width and height.
      */

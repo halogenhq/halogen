@@ -22,7 +22,9 @@ Use a CSS hook to style a specific part of the panel when a [design token](desig
 | A color the panel registers | `[data-halogen-color='custom:teal']` |
 | A part in a particular state | `[data-halogen-section][data-halogen-state='collapsed']` |
 
-Every renderer puts the same `data-halogen-*` hooks on these parts. Match the hook and its state on the same element. A space between the selectors would match a descendant with a state of its own.
+Every renderer puts the same `data-halogen-*` hooks on these parts. Together with the design tokens they are the [theme contract](themes.md#the-theme-contract), so a packaged theme selects these attributes, the root and `.dark`, and nothing else.
+
+Match the hook and its state on the same element. A space between the selectors would match a descendant with a state of its own.
 
 This theme gives the active navigation item more weight and displays the text of solid danger buttons in uppercase.
 
@@ -114,7 +116,7 @@ Keep that rule out of the panel theme. Readers need the labels to interpret the 
 
 ## Density scopes
 
-A comfortable table can sit inside a compact panel. In that table, an ancestor selector such as `[data-halogen-density='compact']` still matches the outer panel. Use inherited [density tokens](design-tokens.md#density) such as `--control-h`, `--row-h` and the spacing tokens to follow the closest scope.
+A comfortable table can sit inside a compact panel. In that table, an ancestor selector such as `[data-halogen-density='compact']` still matches the outer panel. Use inherited [density tokens](design-tokens.md#density) such as `--control-h`, `--row-h` and the spacing tokens to follow the closest scope. This rule styles a class of the application's own component:
 
 ```css {title="resources/css/halogen/theme.css"}
 .stock-notice {
@@ -131,9 +133,11 @@ Select `data-halogen-state` alongside the part's hook. Every renderer uses the s
 
 ## The stability rule
 
-The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. **Before 1.0**, a minor release can rename or remove any of them without overlap. Halogen keeps no alias. Check the release's [upgrade guide](../rust/upgrade/index.md) for replacements before you update your selectors.
+The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers hook names, values and states. The hooks on this page belong to [version 1 of the theme contract](support-policy.md#the-theme-contracts-version), which a minor release can extend. Renaming or removing one starts the next version, and a panel refuses a packaged theme for a version that it doesn't draw.
 
-**From 1.0**, a minor release can add hooks, values and states. Renames and removals wait for a major release. A rename gives you one minor release of overlap. Every renderer sets both names in the minor before the major. For a removal, that minor names the replacement.
+**Before 1.0**, a minor release can start a version, without overlap or alias. Check the release's [upgrade guide](../rust/upgrade/index.md) for replacements before you update your selectors.
+
+**From 1.0**, renames and removals wait for a major release. A rename gives you one minor release of overlap, in which every renderer sets both names. For a removal, that minor names the replacement.
 
 The renderer controls element names and order, classes and `data-slot` values. Use [render hook places](render-hook-places.md) to insert markup you own. Use tokens for color, spacing, density and motion so nested scopes retain their settings.
 

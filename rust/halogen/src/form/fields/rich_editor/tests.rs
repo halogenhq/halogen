@@ -239,7 +239,7 @@ fn json_attachments_take_their_paths_and_urls() {
 
 struct Callouts;
 
-impl RichEditorPlugin for Callouts {
+impl RichEditorExtension for Callouts {
     const NAME: &'static str = "callouts";
     const ELEMENTS: Allowed = &[("aside", &["data-tone"])];
     const NODES: Allowed = &[("callout", &["tone"])];
@@ -268,7 +268,7 @@ fn an_editor_describes_its_dropdowns_floating_toolbars_heights_and_colors() {
             .resizable_images()
             .without_sticky_toolbar()
             .link_protocols(["ftp"])
-            .plugin::<Callouts>(),
+            .extension::<Callouts>(),
     );
     assert_eq!(
         content["toolbarButtons"],
@@ -292,12 +292,12 @@ fn an_editor_describes_its_dropdowns_floating_toolbars_heights_and_colors() {
         (&json!(true), &json!(true))
     );
     assert_eq!(
-        (&content["linkProtocols"], &content["plugins"]),
+        (&content["linkProtocols"], &content["extensions"]),
         (&json!(["ftp"]), &json!(["callouts"]))
     );
 
     let plain = schema(RichEditor::new(Post::BODY));
-    for absent in ["textColors", "floatingToolbars", "withoutStickyToolbar", "plugins"] {
+    for absent in ["textColors", "floatingToolbars", "withoutStickyToolbar", "extensions"] {
         assert!(plain.get(absent).is_none(), "{absent}");
     }
 }
@@ -337,13 +337,13 @@ fn html_keeps_the_tables_sections_grids_and_marks_that_the_editor_writes() {
 }
 
 #[test]
-fn html_keeps_the_editors_own_colors_protocols_and_plugins() {
+fn html_keeps_the_editors_own_colors_protocols_and_extensions() {
     use RichEditorTool::*;
     let editor = RichEditor::new(Post::BODY)
         .toolbar_buttons(&[&[TextColor]])
         .text_colors([super::TextColor::new("brand", "Brand", "#0369a1").dark("#7dd3fc")])
         .link_protocols(["ftp"])
-        .plugin::<Callouts>();
+        .extension::<Callouts>();
     let content = json!(concat!(
         r#"<p><span data-color="brand" style="color: light-dark(#0369a1, #7dd3fc); position: fixed">a</span>"#,
         r#"<span data-color="red">b</span><a href="ftp://files.test/a">c</a></p>"#,
@@ -373,7 +373,7 @@ fn json_keeps_the_tables_sections_grids_and_marks_that_the_editor_writes() {
     let editor = RichEditor::new(Post::CONTENT)
         .toolbar_buttons(&[&[TextColor]])
         .text_colors([super::TextColor::new("brand", "Brand", "#0369a1")])
-        .plugin::<Callouts>();
+        .extension::<Callouts>();
     let text = |text: &str| json!({ "type": "text", "text": text });
     let document = json!({ "type": "doc", "content": [
         { "type": "heading", "attrs": { "level": 6 }, "content": [text("Six")] },

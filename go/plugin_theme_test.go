@@ -16,7 +16,7 @@ import (
 )
 
 func soft() *halogen.Theme {
-	return halogen.NewTheme("soft-theme", fstest.MapFS{"theme.css": {Data: []byte(":root { --radius: 1rem; }\n")}}).
+	return halogen.NewTheme("soft-theme", 1, fstest.MapFS{"theme.css": {Data: []byte(":root { --radius: 1rem; }\n")}}).
 		Density(schema.DensityCompact).Colors(halogen.NewColors().Primary("#7c3aed"))
 }
 
@@ -47,9 +47,9 @@ func TestAThemePresetLayersOverTheRenderersStylesheetOnce(t *testing.T) {
 func TestAPanelRefusesThemesItCantServe(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	err := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-		ThemePreset(halogen.NewTheme("halogen-soft", fstest.MapFS{"theme.css": {}})).
-		ThemePreset(halogen.NewTheme("bare", fstest.MapFS{"fonts/inter.woff2": {}})).
-		ThemePreset(halogen.NewTheme("tests", fstest.MapFS{"theme.css": {}})).
+		ThemePreset(halogen.NewTheme("halogen-soft", 1, fstest.MapFS{"theme.css": {}})).
+		ThemePreset(halogen.NewTheme("bare", 1, fstest.MapFS{"fonts/inter.woff2": {}})).
+		ThemePreset(halogen.NewTheme("tests", 1, fstest.MapFS{"theme.css": {}})).
 		AssetModules(testModule(renderer)).Check()
 	for _, want := range []string{
 		`the admin panel's theme "halogen-soft" isn't a plain name of its own`,
@@ -59,5 +59,24 @@ func TestAPanelRefusesThemesItCantServe(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
 		}
+	}
+}
+
+func TestAPanelRefusesAThemeForAnotherVersionOfTheThemeContract(t *testing.T) {
+	files := fstest.MapFS{"theme.css": {}}
+	err := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).
+		ThemePreset(halogen.NewTheme("behind", 0, files)).
+		ThemePreset(halogen.NewTheme("ahead", 2, files)).
+		ThemePreset(soft()).Check()
+	for _, want := range []string{
+		"the admin panel's theme behind targets version 0 of the theme contract, but this Halogen draws version 1: update the theme to its release for version 1",
+		"the admin panel's theme ahead targets version 2 of the theme contract, but this Halogen draws version 1: update Halogen to a release that draws version 2, or take the theme's release for version 1",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
+		}
+	}
+	if err != nil && strings.Contains(err.Error(), "soft-theme") {
+		t.Errorf("the boot refuses a theme for its own version:\n%v", err)
 	}
 }

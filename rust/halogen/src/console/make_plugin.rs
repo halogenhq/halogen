@@ -130,7 +130,7 @@ impl<'a> Plugin<'a> {
     }
 
     /// What each template of the plugin may name.
-    fn values(&self) -> [(&str, &str); 10] {
+    fn values(&self) -> [(&str, &str); 11] {
         [
             ("plugin", &self.name),
             ("title", &self.title),
@@ -142,6 +142,7 @@ impl<'a> Plugin<'a> {
             ("schema", &self.schema),
             ("renderer", self.renderer.path),
             ("renderer_name", last_segment(self.renderer.path)),
+            ("renderer_id", self.renderer.id()),
         ]
     }
 
@@ -158,6 +159,8 @@ impl<'a> Plugin<'a> {
                 uses.add("halogen", item);
             }
             uses.add("serde", "Serialize");
+        } else {
+            uses.add("halogen", "RendererId");
         }
         uses
     }
@@ -354,8 +357,13 @@ fn make_crate(
         (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
         (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
         (path(".gitignore"), "plugin.crate.gitignore.stub"),
+        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
         (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
         (path(".github/workflows/ci.yml"), "plugin.crate.ci.yml.stub"),
+        (
+            path(".github/workflows/compatibility.yml"),
+            "plugin.crate.compatibility.yml.stub",
+        ),
         (path(".github/workflows/release.yml"), "plugin.crate.release.yml.stub"),
         (path("package.json"), "plugin.crate.package.json.stub"),
     ];
@@ -394,6 +402,12 @@ fn make_crate(
         .unwrap_or_default();
     let frontend = Frontend::of(project, &plugin);
     let database = Database::of(project, &plugin, options.migration);
+    // The check runs on every renderer by default, which custom elements take.
+    let renderers = if element {
+        String::new()
+    } else {
+        format!("\n      renderers: {}", renderer.id())
+    };
     let values = [
         &plugin.values()[..],
         &[
@@ -415,6 +429,7 @@ fn make_crate(
             ("bundle_check", frontend.bundle_check),
             ("bundle_files", &frontend.bundle_files),
             ("readme_frontend", &frontend.readme),
+            ("renderers", &renderers),
             ("test_job", &database.test_job),
             ("include_note", database.include_note),
             ("include_database", database.include),
@@ -437,11 +452,11 @@ fn make_crate(
     let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
     let renderer_name = last_segment(renderer.path);
     let manifest = path("Cargo.toml");
+    notes.push(Note::Snippet(
+        "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
+        format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
+    ));
     if element {
-        notes.push(Note::Snippet(
-            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
-        ));
         notes.push(Note::Snippet(
             "Install the packages of the element cases, then run them".into(),
             format!("cd {root}\nnpm install --save-dev {ELEMENT_CASES_PACKAGES}\nnpm test"),
@@ -465,10 +480,6 @@ fn make_crate(
             &project.render("plugin.crate.entry.ts.stub", &plugin.values()),
         )?;
         notes.push(Note::Done(format!("Created {entry_file}.")));
-        notes.push(Note::Snippet(
-            "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
-            format!("cargo add --manifest-path {manifest} {renderer_crate}"),
-        ));
         let packages = std::iter::once(renderer.package)
             .chain(imported_packages(&config))
             .collect::<Vec<_>>()
@@ -646,8 +657,8 @@ mod tests {
         );
         assert!(
             plugin.contains(
-                "        panel.asset_module(\n            AssetModule::embedded::<support::renderer::Fixture>(\"redirects\", BUNDLE, \
-                 \"redirects.js\").schema(1),\n        )\n"
+                "        panel.asset_module(AssetModule::embedded(RendererId(\"fixture\"), \"redirects\", BUNDLE, \
+                 \"redirects.js\").schema(1))\n"
             ),
             "{plugin}"
         );
@@ -669,7 +680,7 @@ mod tests {
             "//! The Redirects plugin conforms to the panel's plugin contract, which the panel's boot checks.\n\nuse \
              app::admin::plugins::Redirects;\nuse app::models::User;\nuse \
              halogen::testing::assert_plugin_conforms;\nuse support::renderer::Fixture;\n\n#[test]\nfn \
-             redirects_conforms() {\n    assert_plugin_conforms::<User, Redirects, Fixture>();\n}\n"
+             redirects_conforms() {\n    assert_plugin_conforms::<User, Fixture>(Redirects);\n}\n"
         );
         assert_eq!(
             make(&project.0, &renderer, "Redirects", None, false, false).unwrap_err(),
@@ -747,7 +758,7 @@ mod tests {
         assert!(lib.contains(r#"const ID: &'static str = "link-checker";"#), "{lib}");
         assert!(
             lib.contains(
-                r#"AssetModule::embedded::<support::renderer::Fixture>("link-checker", BUNDLE, "link-checker.js")"#
+                r#"AssetModule::embedded(RendererId("fixture"), "link-checker", BUNDLE, "link-checker.js").schema(1),"#
             ),
             "{lib}"
         );
@@ -757,7 +768,7 @@ mod tests {
         for line in [
             "use halogen_link_checker::LinkChecker;",
             "use support::renderer::Fixture;",
-            "assert_plugin_conforms::<FixtureUser, LinkChecker, Fixture>();",
+            "assert_plugin_conforms::<FixtureUser, Fixture>(LinkChecker);",
             "plugin_app(env!(\"CARGO_MANIFEST_DIR\"), panel)",
             "app.get(\"/vendor/link-checker/link-checker.js\").await.assert_ok();",
         ] {
@@ -776,6 +787,7 @@ mod tests {
             "{readme}"
         );
         assert!(readme.contains("npm run build"), "{readme}");
+        assert!(readme.contains("`halogen:doctor --advisories`"), "{readme}");
         assert!(
             project
                 .read(&format!("{root}/CHANGELOG.md"))
@@ -803,6 +815,7 @@ mod tests {
             "run: git diff --exit-code -- dist",
             "for file in dist/link-checker.js; do",
             "run: cargo package --features laravel-rust/database-sqlite",
+            "run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'",
             "obi1kenobi/cargo-semver-checks-action@",
             "rustsec/audit-check@",
             "zizmorcore/zizmor-action@",
@@ -810,6 +823,19 @@ mod tests {
         ] {
             assert!(ci.contains(line), "{line}\n{ci}");
         }
+        // The plugin directory's check in a workflow of its own, which doesn't fail the crate's CI.
+        let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
+        assert!(
+            compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 "),
+            "{compatibility}"
+        );
+        assert!(
+            compatibility.ends_with(
+                "    with:\n      edition: rust\n      package: halogen-link-checker\n      \
+                 plugin: halogen_link_checker::LinkChecker\n      renderers: fixture\n"
+            ),
+            "{compatibility}"
+        );
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         assert!(release.contains("rust-lang/crates-io-auth-action@"), "{release}");
         assert!(release.contains("id-token: write"), "{release}");
@@ -839,8 +865,8 @@ mod tests {
         assert!(!project.exists("src/admin/plugins"));
         assert!(!project.read("src/admin/mod.rs").contains("plugin"));
         assert!(notes.contains(&Note::Snippet(
-            "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
-            format!("cargo add --manifest-path {root}/Cargo.toml support")
+            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
+            format!("cargo add --dev --manifest-path {root}/Cargo.toml support")
         )));
         assert!(notes.contains(&Note::Snippet(
             "Add the crate to the application".into(),
@@ -990,6 +1016,12 @@ mod tests {
         let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
         assert!(ci.contains("database: [sqlite, postgres]"), "{ci}");
         assert!(!ci.contains("mysql"), "{ci}");
+        // Custom elements are checked on every renderer.
+        let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
+        assert!(
+            compatibility.ends_with("      plugin: halogen_rating::Rating\n"),
+            "{compatibility}"
+        );
         let readme = project.read(&format!("{root}/README.md"));
         assert!(!readme.contains("## Migrations"), "{readme}");
         assert!(
@@ -1030,7 +1062,7 @@ mod tests {
             "{lib}"
         );
         assert!(
-            lib.contains(r#"AssetModule::embedded::<CustomElements>("acme-halogen-rating", BUNDLE, "rating.js")"#),
+            lib.contains(r#"AssetModule::embedded(CustomElements, "acme-halogen-rating", BUNDLE, "rating.js")"#),
             "{lib}"
         );
         assert!(
@@ -1083,7 +1115,7 @@ mod tests {
             "{plugin}"
         );
         assert!(
-            plugin.contains(r#"AssetModule::embedded::<CustomElements>("link-checker", BUNDLE, "link-checker.js")"#),
+            plugin.contains(r#"AssetModule::embedded(CustomElements, "link-checker", BUNDLE, "link-checker.js")"#),
             "{plugin}"
         );
         assert!(
@@ -1130,7 +1162,7 @@ mod tests {
         assert!(
             project
                 .read("tests/link_checker_plugin.rs")
-                .contains("assert_plugin_conforms::<User, LinkChecker, Fixture>();")
+                .contains("assert_plugin_conforms::<User, Fixture>(LinkChecker);")
         );
         assert!(!notes.iter().any(|note| matches!(note, Note::Warn(_))), "{notes:?}");
 

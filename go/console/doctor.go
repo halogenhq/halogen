@@ -12,16 +12,21 @@ import (
 	"go.laravel.com/console"
 
 	"halogenhq.dev/halogen/doctor"
+	"halogenhq.dev/halogen/internal/advisories"
 )
 
 // Doctor is halogen:doctor, which checks each of the application's panels:
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
-// its plugins. It reports, and fails only with --strict.
+// its plugins and themes. With --advisories it fetches the plugin
+// directory's advisories, and warns about each plugin whose version one
+// names. It reports, and fails only with --strict, or when the advisories
+// can't be fetched.
 type Doctor struct {
-	strict bool
-	json   bool
+	advisories bool
+	strict     bool
+	json       bool
 }
 
 // Name returns the command's name.
@@ -32,9 +37,11 @@ func (*Doctor) Description() string {
 	return "Check the panels' resources against the database and the panels' settings"
 }
 
-// Flags declares --strict, which fails on a problem, and --json, which
-// prints the report as JSON.
+// Flags declares --advisories, which checks the plugins' versions against
+// the directory's advisories, --strict, which fails on a problem, and
+// --json, which prints the report as JSON.
 func (d *Doctor) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&d.advisories, "advisories", false, "Fetch the plugin directory's advisories, and warn about each plugin whose version one names")
 	flags.BoolVar(&d.strict, "strict", false, "Exit with a failure when there is a problem")
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
@@ -45,11 +52,24 @@ func (d *Doctor) Run(ctx context.Context, c *console.Console) error {
 	if len(panels) == 0 {
 		return console.Usagef("no panel to check: list the application's panels among its packages in bootstrap/app.go")
 	}
+	var directory *advisories.Advisories
+	if d.advisories {
+		fetched, err := advisories.Fetch(ctx)
+		if err != nil {
+			return err
+		}
+		directory = fetched
+	}
 	var reports doctor.Reports
 	for _, panel := range panels {
 		report, err := panel.Checkup(ctx)
 		if err != nil {
 			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
+		}
+		if directory != nil {
+			for i, plugin := range report.Plugins {
+				report.Plugins[i].Advisories = directory.Of(plugin.ID, plugin.Version)
+			}
 		}
 		reports.Add(panel.ID(), report)
 	}
@@ -90,6 +110,16 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 				rows = append(rows, pluginRow(plugin))
 			}
 			c.Table([]string{"Plugin", "Version", "Schema", "Asset modules", "Settings"}, rows)
+			pluginAdvisories(c, report.Plugins)
+		}
+		if len(report.Themes) > 0 {
+			c.NewLine()
+			c.Info("Themes")
+			var rows [][]string
+			for _, theme := range report.Themes {
+				rows = append(rows, []string{theme.ID, strconv.Itoa(theme.Contract)})
+			}
+			c.Table([]string{"Theme", "Theme contract"}, rows)
 		}
 		for _, resource := range report.Resources {
 			c.NewLine()
@@ -123,6 +153,29 @@ func pluginRow(plugin doctor.Plugin) []string {
 	}
 
 	return []string{plugin.ID + " (" + plugin.Name + ")", version, strconv.Itoa(plugin.Schema), modules, plugin.Settings}
+}
+
+func pluginAdvisories(c *console.Console, plugins []doctor.Plugin) {
+	checked, named := false, false
+	for _, plugin := range plugins {
+		checked = checked || plugin.Advisories != nil
+		for _, advisory := range plugin.Advisories {
+			named = true
+			c.Warnf("%s", advisoryLine(plugin, advisory))
+		}
+	}
+	if checked && !named {
+		c.Line("No advisories name the plugins' versions.")
+	}
+}
+
+func advisoryLine(plugin doctor.Plugin, advisory doctor.Advisory) string {
+	fix := "No version fixes it yet"
+	if advisory.Fixed != nil {
+		fix = "Update it to " + *advisory.Fixed
+	}
+
+	return fmt.Sprintf("The `%s` plugin %s has a %s severity advisory, %s: %s. %s: %s", plugin.ID, *plugin.Version, advisory.Severity, advisory.ID, strings.TrimSuffix(advisory.Summary, "."), fix, advisory.URL)
 }
 
 func findings(c *console.Console, found []string) {

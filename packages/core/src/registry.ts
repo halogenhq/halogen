@@ -68,7 +68,7 @@ export function registerHalogenIcon(name: string, icon: IconNode): void {
     icons.set(name, icon);
 }
 
-// `name` is the server plugin's `RichEditorPlugin::NAME`, and the module's default export is its list of TipTap
+// `name` is the server's `RichEditorExtension::NAME`, and the module's default export is its list of TipTap
 // extensions, which import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's one
 // copy. Throws when `name` is already registered.
 export function registerHalogenEditorExtensions(name: string, load: Loader<unknown[]>): void {

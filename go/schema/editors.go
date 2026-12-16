@@ -48,8 +48,8 @@ type RichEditor struct {
 	MinHeight *string `json:"minHeight,omitzero"`
 	// Nullable is whether the column takes `null`, which the renderer sends for an empty editor.
 	Nullable *bool `json:"nullable,omitzero"`
-	// Plugins is the names of the plugins whose TipTap extensions the editor loads from the registry.
-	Plugins []string `json:"plugins,omitzero"`
+	// Extensions are the names that the editor's TipTap extensions are registered under, which it loads from the registry.
+	Extensions []string `json:"extensions,omitzero"`
 	// ResizableImages is whether the user resizes an image by its handles, which stores its width and
 	// height.
 	ResizableImages *bool `json:"resizableImages,omitzero"`

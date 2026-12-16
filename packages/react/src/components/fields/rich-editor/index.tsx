@@ -67,49 +67,46 @@ const NO_FILES: File[] = [];
 // By token. They outlive the editor, as a tab that hides it unmounts it.
 const previews = new Map<string, string>();
 
-// By the field's plugins, which every editor with the same ones shares.
-const pluginLoads = new Map<string, Promise<AnyExtension[]>>();
+// By the field's extensions, which every editor with the same ones shares.
+const extensionLoads = new Map<string, Promise<AnyExtension[]>>();
 
-// A plugin that registered none, or whose module fails to load, is reported and left out, so that the editor works
+// An extension that registered none, or whose module fails to load, is reported and left out, so that the editor works
 // without it.
-function pluginExtensions(plugins: string[]): Promise<AnyExtension[]> {
-    const key = plugins.join('\n');
-    let load = pluginLoads.get(key);
+function loadExtensions(names: string[]): Promise<AnyExtension[]> {
+    const key = names.join('\n');
+    let load = extensionLoads.get(key);
     if (!load) {
         load = Promise.all(
-            plugins.map((name) => {
+            names.map((name) => {
                 const loader = registeredEditorExtensions(name);
                 if (!loader) {
-                    console.error(`halogen: the rich editor plugin ${name} registered no extensions`);
+                    console.error(`halogen: the rich editor extension ${name} registered no TipTap extensions`);
                     return [];
                 }
                 return loader().then(
                     (module) => module.default as AnyExtension[],
                     (error: unknown) => {
-                        console.error(
-                            `halogen: the extensions of the rich editor plugin ${name} failed to load:`,
-                            error,
-                        );
+                        console.error(`halogen: the rich editor extension ${name} failed to load:`, error);
                         return [];
                     },
                 );
             }),
         ).then((lists) => lists.flat());
-        pluginLoads.set(key, load);
+        extensionLoads.set(key, load);
     }
     return load;
 }
 
-const NO_PLUGINS: AnyExtension[] = [];
+const NO_EXTENSIONS: AnyExtension[] = [];
 
 // The server sanitizes whatever it receives. An attached image uploads to `{panel}/uploads`, then goes in with its
 // token in `data-id`. A `collaborative` editor of a record's live form edits one document with the others there, which
 // saving publishes; a save settles the images attached in it, whose paths and URLs then reach every open editor. A
 // read-only or disabled editor joins no document, as the server lets no one join one that they can't write.
 export function RichEditorField(props: Props) {
-    const { plugins } = props.component;
-    const extensions = plugins?.length ? use(pluginExtensions(plugins)) : NO_PLUGINS;
-    return <EditorField {...props} plugins={extensions} />;
+    const { extensions } = props.component;
+    const registered = extensions?.length ? use(loadExtensions(extensions)) : NO_EXTENSIONS;
+    return <EditorField {...props} registered={registered} />;
 }
 
 function EditorField({
@@ -126,8 +123,8 @@ function EditorField({
     urls,
     trackUpload,
     resourceUrl,
-    plugins,
-}: Props & { plugins: AnyExtension[] }) {
+    registered,
+}: Props & { registered: AnyExtension[] }) {
     const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
     const panel = usePanel();
     const auth = useAuth();
@@ -184,8 +181,8 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, isMenuOpen, setBlockEdit, source),
-        [settings, plugins, isMenuOpen, source],
+        () => editorExtensions(JSON.parse(settings) as Settings, registered, isMenuOpen, setBlockEdit, source),
+        [settings, registered, isMenuOpen, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
     const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
@@ -449,7 +446,7 @@ type Settings = {
 // field declares.
 function editorExtensions(
     settings: Settings,
-    plugins: AnyExtension[],
+    registered: AnyExtension[],
     isMenuOpen: () => boolean,
     edit: (edit: BlockEdit) => void,
     source: (id: string) => string | undefined,
@@ -492,7 +489,7 @@ function editorExtensions(
         }),
         Placeholder.configure({ placeholder: settings.placeholder }),
         ...declared,
-        ...plugins,
+        ...registered,
     ];
 }
 

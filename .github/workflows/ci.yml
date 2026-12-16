@@ -175,7 +175,7 @@ jobs:
       matrix:
         include:
           - name: the crates
-            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects
+            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects -p halogen-forge-theme
             doc: true
             dev-mcp: true
             postgres: postgres:19
@@ -349,7 +349,8 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
-            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md
+            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
+            rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
       - uses: ./.github/actions/setup-rust
         with:

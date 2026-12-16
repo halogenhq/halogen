@@ -7,12 +7,14 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
 // The plugins of these tests are fixtures of misuse: plugins that collide,
-// that were built for another schema, or whose additions don't boot.
+// that were built for another schema, whose additions don't boot, or that
+// loosen the host's security.
 
 type redirects struct {
 	schema int
@@ -105,5 +107,36 @@ func TestAPanelRefusesSlugsThatItsOwnPathsOrAnotherPageTake(t *testing.T) {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+type loosens struct{}
+
+func (loosens) ID() string  { return "loosens" }
+func (loosens) Schema() int { return 1 }
+func (loosens) Register(panel *halogen.Panel[user]) {
+	loosen(panel)
+}
+
+func loosen(panel *halogen.Panel[user]) *halogen.Panel[user] {
+	return panel.GuestAccess().AllowPublicFilesDisk().WithoutHistoryEncryption().WithoutSessionLock().ContentSecurityPolicyReportOnly()
+}
+
+var securitySettings = []string{"GuestAccess", "AllowPublicFilesDisk", "WithoutHistoryEncryption", "WithoutSessionLock", "ContentSecurityPolicyReportOnly"}
+
+func TestAPluginThatLoosensASecuritySettingFailsTheBootWhateverTheHostSets(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone).Plugins(loosens{}))
+	for _, setting := range securitySettings {
+		want := "halogen: the admin panel: the loosens plugin: it sets " + setting + ", which only the host may set"
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestTheHostSetsTheSecuritySettingsThatAPluginMayNot(t *testing.T) {
+	panel := loosen(halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()))
+	if err := panel.Check(); err != nil && strings.Contains(err.Error(), "only the host may set") {
+		t.Errorf("the host's own security settings fail the boot:\n%v", err)
 	}
 }

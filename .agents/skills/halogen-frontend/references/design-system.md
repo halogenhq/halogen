@@ -8,6 +8,7 @@ The design system is CSS in `packages/core/css/` (D45), which every renderer sha
 | `preset.css` | Tailwind's theme over the tokens, the breakpoints, the utilities and the patterns' imports |
 | `patterns/*.css` | One file per shared composition, as `section.css`, `toolbar.css` or `record-row.css` |
 | `contrast.json` | The pairs that must hold a contrast |
+| `theme-contract.json` | The tokens and the hooks that each version of the theme contract freezes |
 | `fonts.css` | The faces, served from the bundle |
 | `plugin.css` | The entry of a plugin's own stylesheet |
 
@@ -40,7 +41,8 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 - **`app.css`** is the renderer's, and the host's entry as `@halogenhq/react/app.css`. It imports UI SDK's layer first, then Tailwind with `source(none)`, the preset and the tokens, and names the renderer's sources.
 - **A host's theme** (`Panel::theme`) imports `app.css`, adds its own sources and replaces it in the page, so that one pass orders every utility.
-- **A theme preset** (`Panel::theme_preset`) is a crate's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script.
+- **A theme preset** (`Panel::theme_preset`) is a crate's or a Go module's sheet of token values and rules on the public hooks, layered over `app.css`. It has no component and no script, and it keeps to the theme contract (D66).
+- **The theme contract's version.** A token or a hook that you add joins `theme-contract.json` and its copy in `rust/halogen/resources/`, which `theme-contract.test.ts` and the crate's own test hold to core. A rename or a removal starts the next version, with Rust's `theme::CONTRACT` and Go's `bundle.ThemeContract`.
 - **A plugin's stylesheet** imports `plugin.css`: Halogen's utilities and patterns in the `components` layer, with no reset and no token values. A host's theme wins over it.
 - **Fonts** are a stylesheet of their own.
 
@@ -50,8 +52,8 @@ The layers are raised, sticky, shell, overlay and toast. What opens in the brows
 
 A theme, a plugin and the browser suite may select only the attributes in `packages/core/src/css-hooks.ts`: a part, its value and its `data-halogen-state`. Every renderer sets them alike, and `runCorpus` checks each.
 
-- A hook joins in a minor release, with its row in `docs/shared/css-hooks.md`.
-- A rename waits for a major release, after a minor one that sets both names.
+- A hook joins in a minor release, with its row in `docs/shared/css-hooks.md` and its name in the theme contract.
+- A rename starts the theme contract's next version. From 1.0 it waits for a major release, after a minor one that sets both names.
 - `data-slot` and every other attribute are the renderer's own.
 
 ## The panel's policy

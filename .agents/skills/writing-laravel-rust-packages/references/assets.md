@@ -32,18 +32,18 @@ All three answer through `respond` in `http/handlers/assets.rs`, and `conformanc
 The page links `fonts.css`, then the renderer's `app.css` or the host's theme in its place, then each theme preset, the asset modules' stylesheets and the `Panel::stylesheet`s. The branding's fonts and its nonced `<style>` follow. A later one wins at equal specificity.
 
 - **A host's theme.** `Panel::theme(url)` names a file of the public directory, the Tailwind build that `make:halogen-theme` sets up (`panel/branding/mod.rs`). The boot refuses a missing file. It is a `PublicFile`, linked at its content hash.
-- **A theme crate** implements `halogen::Theme` (`theme.rs`): an `ID`, `ASSETS` with a `theme.css`, an optional `DENSITY` and `colors()`.
+- **A theme crate** implements `halogen::Theme` (`theme.rs`): an `ID`, the `CONTRACT` version it targets, `ASSETS` with a `theme.css`, an optional `DENSITY` and `colors()`.
   - `Panel::theme_preset::<T>()` serves its files at `/vendor/{ID}/`. The panel's own `colors` and `density` win over the theme's.
-  - The boot refuses an ID under `halogen`, files without `theme.css`, and a stylesheet that loads a missing file or an origin which the panel's policy doesn't allow.
-  - A theme brings no component and no script. `halogen::testing::assert_theme_conforms::<T, R>()` checks it.
+  - The boot refuses another version of the theme contract than `theme.rs`'s own `CONTRACT`, an ID under `halogen`, files without `theme.css`, and a stylesheet that loads a missing file or an origin which the panel's policy doesn't allow.
+  - A theme brings no component and no script. `halogen::testing::assert_theme_conforms::<T, R>()` checks it against that version's tokens and hooks, which `resources/theme-contract.json` copies from core.
 - **Colours.** `panel/branding/palette.rs` derives a brand colour's shades. Its Go twin is `go/internal/palette/palette.go`.
 
 ## Asset modules
 
 An asset module is the script that registers a host's or a plugin's components and pages (`AssetModule` in `plugin.rs`).
 
-- **`AssetModule::new::<T>(url)`** is a file of the public directory. **`AssetModule::embedded::<T>(namespace, files, path)`** is a plugin's, served at `/vendor/{namespace}/`.
-- **`T` is the target:** a renderer, or `halogen::CustomElements`. The panel loads its renderer's modules and the custom elements'. A plugin's custom-element module loads only where the plugin has none for the renderer, since both would register the same names. A host's module for another renderer fails the boot, a plugin's is left out.
+- **`AssetModule::new(target, url)`** is a file of the public directory. **`AssetModule::embedded(target, namespace, files, path)`** is a plugin's, served at `/vendor/{namespace}/`.
+- **The target** is a renderer's value, such as `React`, its ID as `RendererId("react")`, which a plugin uses so that it doesn't depend on the renderer's crate, or `halogen::CustomElements`. The panel loads its renderer's modules and the custom elements'. A plugin's custom-element module loads only where the plugin has none for the renderer, since both would register the same names. A host's module for another renderer fails the boot, a plugin's is left out.
 - **`.components([..])` and `.pages([..])`** list what the module registers. The boot refuses a component that no module lists, and a name that two modules of a page list.
 - **`.schema(version)`** is the schema version that a plugin's bundle was built for, which the boot compares with Halogen's.
 - **`.stylesheets([..])`** joins its stylesheets. A plugin's own imports core's `plugin.css`.
@@ -59,6 +59,6 @@ The host's Vite config writes `public/build/halogen-extensions/` with `extension
 
 `plugin::head` writes it before every module script, with one `modulepreload` per module and static import. It exists only where the panel loads a module.
 
-- Halogen's half is `SHARED_MODULES` in `plugin.rs`: `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. Every renderer's bundle provides their `runtime/*.js` entries.
+- Halogen's half is `SHARED_MODULES` in `plugin.rs`: `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`. Every renderer's bundle provides their `runtime/*.js` entries.
 - The renderer adds its own `Renderer::SHARED_MODULES`, such as the framework and the package's host exports.
 - A host's module therefore shares the panel's core, registry, Inertia router and framework. The generated Vite config marks the same specifiers external, filled in from both lists, so the two can't drift apart.

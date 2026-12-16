@@ -198,7 +198,8 @@ fn panel() -> Panel<User> {
             NavigationItem::cluster::<Insights>().badge_with(|user: User| async move { Ok(Some(Badge::new(user.id))) }),
         )
         .asset_module(
-            AssetModule::embedded::<Fixture>(
+            AssetModule::embedded(
+                Fixture,
                 "extensions",
                 laravel::embed!("tests/support/renderer/extensions"),
                 "extensions.js",

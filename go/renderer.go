@@ -79,11 +79,13 @@ type SharedModule struct {
 // HalogenModules are Halogen's bare specifiers, which every renderer's
 // bundle provides, and the bundle's entry that the import map resolves each
 // one to, so that a host's asset module shares the panel's one core, one
-// registry and one Inertia router. A renderer adds its framework's own.
+// registry, one Inertia router and one TipTap core. A renderer adds its
+// framework's own.
 var HalogenModules = []SharedModule{
 	{"@halogenhq/core", "runtime/halogen-core.js"},
 	{"@halogenhq/core/registry", "runtime/halogen-core-registry.js"},
 	{"@inertiajs/core", "runtime/inertia-core.js"},
+	{"@tiptap/core", "runtime/tiptap-core.js"},
 }
 
 // StubNames are the names of the stubs that every renderer has, which the

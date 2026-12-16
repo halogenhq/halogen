@@ -217,7 +217,7 @@ where
                 route.get("/redirects/broken-links", download::<U, R>);
             })
             .asset_module(
-                AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")
+                AssetModule::embedded(CustomElements, "redirects", BUNDLE, "redirects.js")
                     .components([RedirectsNotice::COMPONENT, BrokenLinksNotice::COMPONENT])
                     .stylesheets(["redirects.css"])
                     .schema(1),

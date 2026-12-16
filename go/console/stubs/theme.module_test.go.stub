@@ -1,19 +1,40 @@
 package {{.Package}}_test
 
 import (
-	"io/fs"
+	"context"
 	"strings"
 	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"{{.RendererImport}}"
 
 	{{.Package}} "{{.ModulePath}}"
 )
 
-func TestTheModuleEmbedsTheStylesheet(t *testing.T) {
-	css, err := fs.ReadFile({{.Package}}.New().Assets(), "theme.css")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(css), ":root") {
-		t.Errorf("theme.css sets no token under :root:\n%s", css)
+// user is the user of the tests' panel.
+type user struct{}
+
+func (user) AuthIdentifier() string    { return "1" }
+func (user) AuthPassword() string      { return "" }
+func (user) AuthRememberToken() string { return "" }
+
+// everyone lets every user into the panel.
+func everyone() auth.Ability[user] {
+	return func(context.Context, *user) error { return nil }
+}
+
+func TestThePanelServesAndLinksTheTheme(t *testing.T) {
+	panel := halogen.NewPanel("admin", everyone).
+		Renderer({{.Renderer}}).
+		ThemePreset({{.Package}}.New())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	client.Get("/vendor/{{.ID}}/theme.css").AssertOK()
+	if page := client.Get("/admin/login").AssertOK(); !strings.Contains(page.Body, "/vendor/{{.ID}}/theme.css?id=") {
+		t.Errorf("the panel doesn't link the theme:\n%s", page.Body)
 	}
 }

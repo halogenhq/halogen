@@ -1,6 +1,6 @@
 ---
 title: Check a release with halogen:doctor
-description: Inspect resource tables, indexes, storage, unsafe release settings and each panel's plugins before a release takes traffic.
+description: Inspect tables, indexes, storage, unsafe release settings and each panel's plugins, with their advisories, and themes before a release takes traffic.
 type: how-to
 related:
   - deployment/index
@@ -11,11 +11,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins that each panel runs. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
+Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins and themes that each panel runs, with the security advisories that name the plugins when you ask for those. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
 
 ## Run the doctor
 
-The command inspects each resource of the application's panels, on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
+The command inspects each resource of the application's panels, on its model's connection. For each panel it prints the panel's findings, its plugins and themes, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
 
 ```shell
 laravel halogen:doctor
@@ -49,7 +49,7 @@ No problems found.
 
 An application with several panels gets a report for each panel, headed with the panel's ID.
 
-## List the panel's plugins
+## List the panel's plugins and themes [#list-the-panels-plugins]
 
 The report's **Plugins** table has a row for each plugin of the panel, in the order the panel added them. A plugin's issue template asks for this row first:
 
@@ -63,6 +63,26 @@ The report's **Plugins** table has a row for each plugin of the panel, in the or
 
 A plugin sets nothing for its version: [Plugin registration and lifecycle](../plugins/reference.md#version) describes how the doctor reads it, and the schema version beside it.
 
+A panel with theme presets has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets.
+
+## Check the plugins for advisories
+
+The [plugin directory](https://github.com/halogenhq/plugins) publishes the security advisories of Halogen's plugins. `--advisories` compares them with the version of each plugin's module that the binary was built with:
+
+```shell
+laravel halogen:doctor --advisories
+```
+
+The doctor fetches the directory's `advisories.toml` from GitHub, and only with this flag. An advisory that names an installed version prints a warning under the **Plugins** table, with its severity, the first version that has the fix and a link to its details:
+
+```text
+The `redirects` plugin v0.2.0 has a high severity advisory, HALOGEN-2026-0001: An old link redirects to another origin. Update it to v0.3.4: https://github.com/halogenhq/plugins/issues/1
+```
+
+Each advisory counts as a finding, so `--strict` stops a deploy on it. When the doctor can't fetch or read the file, the command fails with or without `--strict`, and an unchecked release never reads as a clean one.
+
+A plugin whose version is `(devel)` or `-` matches no advisory. The directory covers plugins alone: check the application's other modules with [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck).
+
 ## Read the report as JSON
 
 `--json` prints the same report as one JSON document on the standard output, for a deploy script, a support ticket or a plugin's issue:
@@ -71,14 +91,17 @@ A plugin sets nothing for its version: [Plugin registration and lifecycle](../pl
 laravel halogen:doctor --json
 ```
 
-The document holds `panels`, an array with an object for each panel, and `problems`, the count of findings across them. A panel's object holds:
+The document holds `panels`, an array with an object for each panel, and `problems`, the count of findings and advisories across them. A panel's object holds:
 
 | Key | Holds |
 |---|---|
 | `id` | The panel's ID |
 | `findings` | The panel's own findings, as the sentences below |
 | `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when the binary records none), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `settings` (`checked` or `none`) |
+| `themes` | An object for each theme preset: `id` and `contract`, the version of the theme contract it targets |
 | `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`, the policy function) and `findings` |
+
+With `--advisories`, each plugin also holds `advisories`, an array that is empty when none names its version. An advisory holds its `id`, `severity` (`low`, `medium`, `high` or `critical`), `summary`, `url` and `fixed`, `null` while no version has the fix.
 
 `--json` combines with `--strict`, so a script reads the report and the exit code together.
 
@@ -204,9 +227,11 @@ Without `--strict` the command exits zero whatever it finds; with it, it exits o
 ./shop halogen:doctor --strict
 ```
 
+Add `--advisories` to stop on the plugins' advisories too. The command then needs access to `raw.githubusercontent.com` and fails without it, so a deploy that can't depend on the network checks them in CI.
+
 ## Probe a release before it takes traffic
 
-`ReadinessRoute` adds a probe at `{panel}/ready` that needs no sign-in. It answers `204` without findings and `503` with findings, without saying which. An error while inspecting propagates.
+`ReadinessRoute` adds a probe at `{panel}/ready` that needs no sign-in. It answers `204` without findings and `503` with findings, without saying which. It never fetches the advisories. An error while inspecting propagates.
 
 The probe inspects the tables, counts rows, and writes and deletes a test file. It takes six requests a minute. Use it to admit a release, and keep frequent liveness checks on the application's health route, `/up` in Shop.
 
@@ -214,7 +239,7 @@ The probe inspects the tables, counts rows, and writes and deletes a test file. 
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins without judging them: a plugin built for another schema version, or whose `Install` refuses its settings, stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
+The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins and themes without judging them: a plugin built for another schema version, one whose `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
 
 ## See also
 

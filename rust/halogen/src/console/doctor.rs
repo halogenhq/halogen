@@ -1,6 +1,6 @@
 //! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
 //! panel against the defaults that are unsafe outside local development, and lists each panel's
-//! plugins, as a plugin's issue template asks for them.
+//! plugins and themes, as a plugin's issue template asks for them.
 //!
 //! The inspection of a resource's table runs in the code that `#[halogen::resource]` generates into
 //! the host, through laravel-rust's
@@ -20,6 +20,7 @@ use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
+use self::advisories::{Advisories, Match};
 use super::default_order::DefaultOrder;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
@@ -29,6 +30,8 @@ use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
 use crate::{Panel, PanelId, PanelUser};
+
+mod advisories;
 
 /// How many rows a table holds before its list should page without counting them.
 pub(crate) const LARGE_TABLE: u64 = 100_000;
@@ -281,6 +284,9 @@ struct PluginReport {
     /// Its config section: `set` when the application's configuration holds it, `none` for a plugin
     /// without settings, and `default` for a panel that registered it without the configuration.
     config_section: &'static str,
+    /// The directory's advisories that name its version, with `--advisories`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advisories: Option<Vec<Match>>,
 }
 
 /// One of a plugin's asset modules, and the renderer whose panels load it.
@@ -293,18 +299,35 @@ struct ModuleReport {
     renderer: Option<&'static str>,
 }
 
-/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins.
+/// One of the panel's theme presets.
+#[derive(Debug, Serialize)]
+struct ThemeReport {
+    /// The theme's ID, such as `soft-theme`.
+    id: &'static str,
+    /// The version of the theme contract that it targets.
+    contract: u32,
+}
+
+/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins
+/// and themes.
 #[derive(Debug, Default, Serialize)]
 pub(crate) struct Report {
     #[serde(rename = "findings")]
     panel: Vec<String>,
     plugins: Vec<PluginReport>,
+    themes: Vec<ThemeReport>,
     resources: Vec<ResourceReport>,
 }
 
 impl Report {
     fn count(&self) -> usize {
         self.panel.len()
+            + self
+                .plugins
+                .iter()
+                .flat_map(|plugin| &plugin.advisories)
+                .map(Vec::len)
+                .sum::<usize>()
             + self
                 .resources
                 .iter()
@@ -333,6 +356,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
     let mut report = Report {
         panel: panel_findings(panel).await,
         plugins: plugins(panel),
+        themes: themes(panel),
         resources: Vec::new(),
     };
     for resource in &panel.resources {
@@ -389,6 +413,20 @@ fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
                 PluginSection::NoSettings => "none",
                 PluginSection::Default => "default",
             },
+            advisories: None,
+        })
+        .collect()
+}
+
+/// The panel's theme presets, in the order that it layers them.
+fn themes<U>(panel: &AnyPanel<U>) -> Vec<ThemeReport> {
+    panel
+        .branding
+        .presets
+        .iter()
+        .map(|preset| ThemeReport {
+            id: preset.id,
+            contract: preset.contract,
         })
         .collect()
 }
@@ -626,10 +664,13 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 
 /// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins. It reports and fails only with `--strict`.
+/// plugins and themes. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
+    /// Fetch the plugin directory's advisories, and warn about each plugin whose version one names.
+    #[arg(long)]
+    advisories: bool,
     /// Exit with a failure when there is a problem.
     #[arg(long)]
     strict: bool,
@@ -638,7 +679,10 @@ pub(crate) async fn doctor(
     json: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let checkups = checkups(&panels).await?;
+    let mut checkups = checkups(&panels).await?;
+    if advisories {
+        checkups.advise(&Advisories::fetch().await?);
+    }
     if json {
         console.line(serde_json::to_string_pretty(&checkups)?);
     } else {
@@ -666,6 +710,15 @@ pub(crate) struct Checkups {
     problems: usize,
 }
 
+impl Checkups {
+    fn advise(&mut self, advisories: &Advisories) {
+        for plugin in self.panels.iter_mut().flat_map(|panel| &mut panel.report.plugins) {
+            plugin.advisories = Some(advisories.of(plugin.id, plugin.version));
+        }
+        self.problems = self.panels.iter().map(|panel| panel.report.count()).sum();
+    }
+}
+
 pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     let mut reports = Vec::new();
     for (id, doctor) in panels.doctors() {
@@ -680,8 +733,8 @@ pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     })
 }
 
-/// Prints each panel's report for a person: its problems, its plugins, and each resource's
-/// abilities and problems.
+/// Prints each panel's report for a person: its problems, its plugins and themes, and each
+/// resource's abilities and problems.
 fn print(console: &mut Console, reports: &[PanelReport]) {
     for PanelReport { id, report } in reports {
         match reports.len() {
@@ -695,6 +748,29 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             console.table(
                 ["Plugin", "Version", "Schema", "Asset modules", "Config section"],
                 report.plugins.iter().map(plugin_row),
+            );
+            for plugin in &report.plugins {
+                for advisory in plugin.advisories.iter().flatten() {
+                    console.warn(advisory.line(plugin.id, plugin.version.unwrap_or_default()));
+                }
+            }
+            if report
+                .plugins
+                .iter()
+                .all(|plugin| plugin.advisories.as_ref().is_some_and(Vec::is_empty))
+            {
+                console.line("No advisories name the plugins' versions.");
+            }
+        }
+        if !report.themes.is_empty() {
+            console.new_line();
+            console.info("Themes");
+            console.table(
+                ["Theme", "Theme contract"],
+                report
+                    .themes
+                    .iter()
+                    .map(|theme| [theme.id.to_owned(), theme.contract.to_string()]),
             );
         }
         for resource in &report.resources {
@@ -951,8 +1027,8 @@ mod tests {
 
         fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
             panel
-                .asset_module(AssetModule::new::<Fixture>("/build/notes.js"))
-                .asset_module(AssetModule::new::<crate::CustomElements>("/build/notes-elements.js"))
+                .asset_module(AssetModule::new(Fixture, "/build/notes.js"))
+                .asset_module(AssetModule::new(crate::CustomElements, "/build/notes-elements.js"))
         }
     }
 
@@ -974,7 +1050,7 @@ mod tests {
     fn the_report_lists_each_plugin_with_its_version_modules_and_section() {
         let panel = Panel::new(crate::any_user::<FixtureUser>)
             .renderer::<Fixture>()
-            .asset_module(AssetModule::new::<Fixture>("/build/host.js"))
+            .asset_module(AssetModule::new(Fixture, "/build/host.js"))
             .plugin::<Notes>()
             .plugin::<Pins>()
             .with_plugins(None);
@@ -1020,6 +1096,25 @@ mod tests {
         assert_eq!(
             plugin_row(&plugins[1])[1..4],
             ["-", &crate::schema::VERSION.to_string(), "-"]
+        );
+    }
+
+    struct Soft;
+
+    impl crate::Theme for Soft {
+        const ID: &'static str = "soft-theme";
+        const CONTRACT: u32 = 1;
+        const ASSETS: laravel::embed::Embedded = laravel::embed!("tests/support/themes/soft");
+    }
+
+    #[test]
+    fn the_report_lists_each_theme_with_the_contract_version_it_targets() {
+        let panel = Panel::new(crate::any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .theme_preset::<Soft>();
+        assert_eq!(
+            serde_json::to_value(themes(&panel)).expect("the report is JSON"),
+            serde_json::json!([{ "id": "soft-theme", "contract": 1 }])
         );
     }
 }

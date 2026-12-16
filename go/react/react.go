@@ -65,7 +65,6 @@ func (*React) Bundle() halogen.RendererBundle {
 			{Specifier: "react-dom", Entry: "runtime/react-dom.js"},
 			{Specifier: "@inertiajs/react", Entry: "runtime/inertia-react.js"},
 			{Specifier: "@halogenhq/react", Entry: "runtime/halogen-react.js"},
-			{Specifier: "@tiptap/core", Entry: "runtime/tiptap-core.js"},
 		},
 		Extension: "tsx",
 		Pages:     "src/pages",

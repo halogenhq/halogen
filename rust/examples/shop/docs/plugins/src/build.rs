@@ -43,7 +43,8 @@ pub mod generate_plugin {
                     StockAlertsNoticeProps {},
                 )
                 .asset_module(
-                    AssetModule::embedded::<CustomElements>(
+                    AssetModule::embedded(
+                        CustomElements,
                         "stock-alerts",
                         BUNDLE,
                         "stock-alerts.js",
@@ -134,7 +135,8 @@ pub mod add_stock_alerts_download {
                     route.get("/stock-alerts/low-stock", download);
                 })
                 .asset_module(
-                    AssetModule::embedded::<CustomElements>(
+                    AssetModule::embedded(
+                        CustomElements,
                         "stock-alerts",
                         BUNDLE,
                         "stock-alerts.js",

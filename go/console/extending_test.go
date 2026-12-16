@@ -27,7 +27,7 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	assertHolds(t, read(t, base, "resources/js/halogen/map-picker.schema.json"), `"title": "MapPickerProps"`, `"MapPickerValue": {`)
 	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "The control of the `MapPicker` field.")
 	assertHolds(t, read(t, base, "vite.halogen.config.ts"),
-		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']",
+		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', '@halogenhq/fixture']",
 		"outDir: 'public/build/halogen-extensions'",
 		"fileName: () => 'extensions.js'",
 		"manifest: 'manifest.json'",
@@ -180,11 +180,16 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"url: mariadb://root:password@127.0.0.1:3306/plugin",
 		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
 		"run: git diff --exit-code -- ../go/dist",
+		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
+	)
+	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
+		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
+		"      edition: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
 	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
 	assertHolds(t, read(t, base, root+"ui/package.json"), `"name": "acme-halogen-link-checker"`, `"build": "vite build --config vite.config.ts"`)
-	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
+	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations", "`halogen:doctor --advisories`")
 	assertHolds(t, read(t, base, root+"LICENSE"), "Copyright (c) The acme-halogen-link-checker contributors")
 
 	client.Command("make:halogen-plugin Redirects --module --element --repository github.com/halogenhq/halogen-redirects").AssertSuccessful()
@@ -197,6 +202,9 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	assertHolds(t, read(t, base, root+"go/dist/redirects-notice.js"), "import('../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps")
 	assertHolds(t, read(t, base, root+"ui/tests/elements.test.ts"), "load: () => import('../../go/dist/redirects.js'),")
 	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "name: test (${{ matrix.database }})", "run: npm test")
+	if compatibility := read(t, base, root+".github/workflows/compatibility.yml"); !strings.HasSuffix(compatibility, "      plugin: redirects.New\n") {
+		t.Errorf("custom elements are checked on every renderer:\n%s", compatibility)
+	}
 
 	client.Command("make:halogen-plugin Feeds --module").AssertFailed().AssertErrorOutputContains("--module needs --repository")
 }
@@ -212,11 +220,15 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 
 	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
 	root := "packages/halogen-soft-theme/"
-	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", `func (Theme) ID() string { return "soft-theme" }`, "func (Theme) Assets() fs.FS {")
-	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`)
+	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", "func New() *halogen.Theme {", `return halogen.NewTheme("soft-theme", 1, files)`)
+	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())")
 	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
 	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
 	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")
+	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "run: npx --yes stylelint@18.2.0 'go/dist/**/*.css'\n")
+	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
+	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
+	compiles(t, filepath.Join(base, root, "go"))
 
 	client.Command("make:halogen-theme Soft").AssertFailed().AssertErrorOutputContains("with --module")
 	client.Command("make:halogen-theme --module").AssertFailed().AssertErrorOutputContains("name it")
@@ -272,10 +284,6 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 // A renamed call of the model package may keep its text valid and stop compiling in the host.
 func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 	client, base := application(t)
-	module, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
 	write := func(path, source string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
@@ -285,10 +293,7 @@ func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The module's own requirements, which the build finds where the test's did.
-	write("go.mod", strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module app\n", 1)+
-		"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => "+module+"\n")
-	write("go.sum", read(t, module, "go.sum"))
+	requireHalogen(t, base, "app")
 	write("models/user.go", `package models
 
 import "strconv"
@@ -332,11 +337,35 @@ func UpdateTeam(*models.Team) auth.Ability[models.User] {
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful()
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 
+	compiles(t, base)
+}
+
+// requireHalogen writes the go.mod of the module name at dir, which requires what this module does, where the test's
+// build found it, and this module's source.
+func requireHalogen(t *testing.T, dir, name string) {
+	t.Helper()
+	module, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, source := range map[string]string{
+		"go.mod": strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module "+name+"\n", 1) +
+			"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => " + module + "\n",
+		"go.sum": read(t, module, "go.sum"),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func compiles(t *testing.T, dir string) {
+	t.Helper()
 	build := exec.Command("go", "build", "./...")
-	build.Dir = base
+	build.Dir = dir
 	build.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("the generated pages don't compile: %v\n%s", err, output)
+		t.Fatalf("the generated files don't compile: %v\n%s", err, output)
 	}
 }
 

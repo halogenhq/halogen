@@ -65,10 +65,18 @@ Update to a release of the renderer that has the file. Without `ssr()` the panel
 ### An asset module for another renderer
 
 ```text
-the asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new::<React>(url)`, or as custom elements
+the asset module `/build/halogen-extensions/extensions.js` is written for the renderer `vue` (Vue), but the panel's renderer is `react` (React): build it for the panel's renderer, as `AssetModule::new(React, url)`, or as custom elements
 ```
 
-Rebuild the module for the selected renderer, or target `CustomElements` for renderer-independent components.
+Rebuild the module for the selected renderer, or target `CustomElements` for renderer-independent components. The type's name stands in parentheses only when the module names its renderer by its value.
+
+### A renderer ID that isn't a name
+
+```text
+the asset module `/build/halogen-extensions/extensions.js` is written for the renderer `@halogenhq/react`, whose ID isn't a plain name, such as `fixture`: name the renderer by its `Renderer::ID`
+```
+
+Give `RendererId` the renderer's `ID`, such as `react`, rather than its npm package or its crate.
 
 ### An asset module of another schema version
 
@@ -81,7 +89,7 @@ Install matching core packages and rebuild the module against the server's wire 
 ### A component no asset module lists
 
 ```text
-ProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockGauge"])`
+ProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new(R, url).components(["StockGauge"])`
 ```
 
 Add the component to its module's `.components([..])`; list custom page components in `.pages([..])`.
@@ -502,6 +510,14 @@ the plugins Reviews and ProductReviews share the ID `reviews`: give each its own
 
 Register each plugin once and assign distinct `Plugin::ID` values.
 
+### A plugin that loosens the panel's security
+
+```text
+the `reviews` plugin: it sets `guest_access`, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call `guest_access()` where the host wants it
+```
+
+Remove the call from the plugin's `register`. The application makes it on its own panel if it wants the setting. [Settings that only the host sets](../plugins/reference.md#settings-that-only-the-host-sets) lists them.
+
 ### A plugin module without a schema declaration
 
 ```text
@@ -521,7 +537,7 @@ Rebuild with matching core packages and align plugin and asset-module schema dec
 ### A component the plugin's modules don't list
 
 ```text
-the `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new::<React>(url).components(["RatingStars"])` or `AssetModule::new::<CustomElements>(url).components(["RatingStars"])`
+the `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new(React, url).components(["RatingStars"])` or `AssetModule::new(CustomElements, url).components(["RatingStars"])`
 ```
 
 List the plugin's rendered component in a module for the panel renderer or custom elements.

@@ -1,6 +1,6 @@
             .render_hook::<{{ plugin }}Notice>(RenderHook::SidebarNavEnd, {{ plugin }}NoticeProps {})
             .asset_module(
-                AssetModule::embedded::<CustomElements>("{{ id }}", BUNDLE, "{{ module }}")
+                AssetModule::embedded(CustomElements, "{{ id }}", BUNDLE, "{{ module }}")
                     .components([{{ plugin }}Notice::COMPONENT])
                     .schema({{ schema }}),
             )

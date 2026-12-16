@@ -43,6 +43,8 @@ The plugin's fields hold what the application decides in code, and its setters b
 
 ::include[../../../go/examples/shop/docs/plugins/build/admin/panel.go#plugins/build/4]{meta='title="admin/panel.go"'}
 
+A choice that weakens the panel's security stays with the application. The boot refuses a plugin whose `Register` calls `GuestAccess`, `AllowPublicFilesDisk`, `WithoutHistoryEncryption`, `WithoutSessionLock` or `ContentSecurityPolicyReportOnly`, so ask for the [setting](reference.md#settings-that-only-the-host-sets) in your README instead.
+
 `plugins.New()` alone shows the notice at the end of the sidebar's navigation. A field holds no secret and nothing that the deployment decides: those belong to `Install`, which reads them from the environment and keeps them with the registrar's `Services`. A plugin's page, handler, hook or job reads the value of the request's panel with `halogen.PluginOf[*plugins.StockAlerts](ctx)`, as [the reference](reference.md#reading-the-plugin) shows, and its settings with `laravel.ServicesOf[*plugins.Settings](ctx)`.
 
 ## Refuse what the plugin can't run with

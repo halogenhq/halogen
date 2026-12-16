@@ -203,8 +203,10 @@ func (p *Panel[U]) Resources(resources ...PanelResource[U]) *Panel[U] {
 // WithoutHistoryEncryption leaves the pages' state in the browser's history
 // unencrypted. The panel encrypts it unless set, and clears it when the user
 // logs out, so that the back button can't show a page of the panel to
-// whoever uses the browser next.
+// whoever uses the browser next. Only the host sets it: the panel fails to
+// boot when a plugin does.
 func (p *Panel[U]) WithoutHistoryEncryption() *Panel[U] {
+	p.engine.checks.hostOnly("WithoutHistoryEncryption")
 	p.engine.encryptHistory = false
 
 	return p

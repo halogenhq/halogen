@@ -64,36 +64,36 @@ type Rules struct {
 	// EveryMergeTag keeps every merge tag, as a renderer keeps them for its
 	// values to replace.
 	EveryMergeTag bool
-	// Plugins are the plugins whose elements, nodes and marks the content
-	// keeps.
-	Plugins []Plugin
+	// Extensions are the extensions whose elements, nodes and marks the
+	// content keeps.
+	Extensions []Extension
 
 	once   sync.Once
 	policy *bluemonday.Policy
 }
 
-// Plugin is a rich editor's plugin, whose TipTap extensions the renderer's
-// registry holds under Name: the HTML elements, the JSON nodes and the JSON
+// Extension is a rich editor's extension, whose TipTap extensions the
+// renderer's registry holds under Name: the HTML elements, the JSON nodes and the JSON
 // marks that they write, each with the attributes that the content keeps of
 // it. A URL attribute, such as href, keeps only the URLs that the editor's
 // links take, and a node's or a mark's attribute only a string, a number or
 // a boolean:
 //
-//	var Callouts = richcontent.Plugin{
+//	var Callouts = richcontent.Extension{
 //		Name:     "callouts",
 //		Elements: map[string][]string{"aside": {"data-tone"}},
 //		Nodes:    map[string][]string{"callout": {"tone"}},
 //	}
-type Plugin struct {
+type Extension struct {
 	Name     string
 	Elements map[string][]string
 	Nodes    map[string][]string
 	Marks    map[string][]string
 }
 
-func (r *Rules) pluginAttributes(kind string, allowed func(Plugin) map[string][]string) ([]string, bool) {
-	for _, plugin := range r.Plugins {
-		if attributes, ok := allowed(plugin)[kind]; ok {
+func (r *Rules) extensionAttributes(kind string, allowed func(Extension) map[string][]string) ([]string, bool) {
+	for _, extension := range r.Extensions {
+		if attributes, ok := allowed(extension)[kind]; ok {
 			return attributes, true
 		}
 	}

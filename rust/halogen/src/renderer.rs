@@ -88,7 +88,7 @@ pub trait Renderer: Send + Sync + 'static {
 
     /// The framework's bare specifiers that a host's asset module imports, and the bundle's entry
     /// that the import map resolves each one to, beside Halogen's own (`@halogenhq/core`,
-    /// `@halogenhq/core/registry` and `@inertiajs/core`).
+    /// `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`).
     const SHARED_MODULES: &'static [(&'static str, &'static str)];
 
     /// The file extension of its components and pages, such as `js`.

@@ -64,7 +64,7 @@ The server keeps supported formatting and safe links. It removes scripts, event 
 | [Custom content blocks](#custom_block) | `custom_block` | a `CustomBlock` type | Insert typed content. |
 | [Record mentions](#mentions) | `mentions` | `Mentions<R>` | Mention a record. |
 | [Merge placeholders](#merge_tags) | `merge_tags` | `(tag, label)` pairs | Insert a placeholder. |
-| [Editor extensions](#plugin) | `plugin` | a `RichEditorPlugin` type | Register an extension. |
+| [Editor extensions](#extension) | `extension` | a `RichEditorExtension` type | Load TipTap extensions and keep what they write. |
 | [Shared editing](#collaborative) | `collaborative` | None | Share a draft. |
 
 See [Field basics](field-basics.md) for labels and layout and [Validation rules](validation-rules.md) for field constraints.
@@ -237,17 +237,17 @@ Type `{{` or open the merge tags menu to insert a placeholder. The save preserve
 
 [`merge_tags` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.merge_tags)
 
-### Editor extensions [#plugin]
+### Editor extensions [#extension]
 
-`Callouts` implements `RichEditorPlugin` for boxed notes. It allows the HTML element `aside` with `data-tone` and the JSON node `callout` with `tone`. The product form registers the extension on `Product::description`.
+`Callouts` implements `RichEditorExtension` for boxed notes. It allows the HTML element `aside` with `data-tone` and the JSON node `callout` with `tone`. The product form adds the extension to `Product::description`.
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
 
-Register the corresponding lazy loader in an [asset module](../extending/asset-modules.md) and supply the same plugin when rendering. URL attributes still follow the link restrictions.
+The browser's half is a list of TipTap extensions. Register their lazy loader under `NAME` with `registerHalogenEditorExtensions` in an [asset module](../extending/asset-modules.md). Import `@tiptap/core` there and leave it out of the module's build, since [every renderer shares its copy](../../shared/renderer-contract.md#the-import-map). Add the same extension when rendering. URL attributes still follow the link restrictions.
 
-[`RichEditorPlugin` on docs.rs](https://docs.rs/halogen/latest/halogen/form/trait.RichEditorPlugin.html)
+[`RichEditorExtension` on docs.rs](https://docs.rs/halogen/latest/halogen/form/trait.RichEditorExtension.html)
 
-[`plugin` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.plugin)
+[`extension` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.extension)
 
 ## Writing together
 
@@ -265,7 +265,7 @@ A denied join, missing broadcasting or placement in a repeater or builder leaves
 
 ## Rendering stored content [#rich_contentrender]
 
-Pass HTML, JSON or nullable content to `rich_content::render`. Configure the editor's blocks, plugins, link schemes and palette. Undeclared blocks drop out. Supply the attachment disk when the content holds image paths without URLs.
+Pass HTML, JSON or nullable content to `rich_content::render`. Configure the editor's blocks, extensions, link schemes and palette. Undeclared blocks drop out. Supply the attachment disk when the content holds image paths without URLs.
 
 The async `message` function takes `&str`, `&Customer` and `&Order`. It extracts the first name, resolves both tags through `merge_tags_with` and awaits `to_html` for a `laravel::Result<Html>`.
 

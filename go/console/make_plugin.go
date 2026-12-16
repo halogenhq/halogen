@@ -229,8 +229,10 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
 		{at("LICENSE"), "plugin.module.license.stub"},
 		{at(".gitignore"), "plugin.module.gitignore.stub"},
+		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
 		{at(".github/dependabot.yml"), "plugin.module.dependabot.yml.stub"},
 		{at(".github/workflows/ci.yml"), "plugin.module.ci.yml.stub"},
+		{at(".github/workflows/compatibility.yml"), "plugin.module.compatibility.yml.stub"},
 		{at(".github/workflows/release.yml"), "plugin.module.release.yml.stub"},
 		{at("ui/package.json"), "plugin.module.package.json.stub"},
 	}
@@ -290,6 +292,7 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		"readme_installs": "",
 		"readme_database": "",
 		"readme_engines":  "",
+		"renderers":       "",
 	}
 	if version != "" {
 		values["require"] = "\nrequire " + halogenModule + " " + version + "\n"
@@ -311,6 +314,8 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		values["bundle_check"] = "its custom elements pass the element contract's cases"
 		values["readme_frontend"] = "\nThe custom elements in `go/dist` are plain ES modules, which need no build. Their cases run against the element contract with `@halogenhq/conformance`:\n\n```shell\ncd ui\nnpm install\nnpm test\n```\n"
 	} else {
+		// The check runs on every renderer by default, which custom elements take.
+		values["renderers"] = "\n      renderers: " + renderer.Bundle().ID
 		if build, err = viteConfig(base, renderer, moduleBuild{
 			entry:       "src/" + p.kebab + ".ts",
 			outDir:      "../go/dist",

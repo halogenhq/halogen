@@ -15,6 +15,10 @@
     "file": "runtime/inertia-core.js",
     "isEntry": true
   },
+  "src/runtime/tiptap-core.ts": {
+    "file": "runtime/tiptap-core.js",
+    "isEntry": true
+  },
   "src/runtime/svelte.ts": {
     "file": "runtime/svelte.js",
     "isEntry": true

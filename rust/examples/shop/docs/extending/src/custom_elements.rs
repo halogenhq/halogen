@@ -35,7 +35,7 @@ pub mod register_module_panel {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .asset_module(
-                AssetModule::new::<CustomElements>("/halogen/elements.js")
+                AssetModule::new(CustomElements, "/halogen/elements.js")
                     .components(["StockStepper"]),
             )
     }

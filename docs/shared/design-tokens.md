@@ -1,18 +1,21 @@
 ---
 title: "Design tokens and styling primitives"
-description: Light and dark colors, color tones, spacing, typography, density, motion and layering primitives used by every renderer.
+description: Light and dark colors, color tones, spacing, layout, typography, density, motion and layering primitives used by every renderer.
 type: reference
 related:
   - shared/themes
   - shared/css-hooks
+  - shared/support-policy
   - shared/accessibility
 ---
 
-The panel's tokens hold its colors, type, spacing and control sizes. Use them to match the panel, and override a variable in your theme to change every primitive and pattern that reads it.
+The panel's design tokens are the CSS custom properties that hold its colors, type, spacing and control sizes. Every renderer reads them, so overriding one in a [theme](themes.md) changes each primitive and pattern that uses it.
+
+The tokens on this page are version 1 of the [theme contract](themes.md#the-theme-contract), except where a section says otherwise. A theme preset sets these and no others.
 
 ## Stylesheet entries
 
-An application theme imports the renderer's stylesheet. A renderer imports Tailwind first, then `preset.css` and `tokens.css`. Link `fonts.css` to load the fonts.
+An application theme imports the renderer's stylesheet. A renderer imports Tailwind first, then `preset.css` and `tokens.css`. The panel links `fonts.css` on its own.
 
 | Entry | Provides |
 |---|---|
@@ -20,9 +23,21 @@ An application theme imports the renderer's stylesheet. A renderer imports Tailw
 | `@halogenhq/core/preset.css` | Utility mappings, variants, type roles and pattern CSS |
 | `@halogenhq/core/fonts.css` | Inter Variable and JetBrains Mono Variable |
 
+## Where to set a token
+
+A theme's rules come after the renderer's, so at equal specificity they win. Set each token under the selector and the condition that the renderer uses for it:
+
+| Tokens | Set them under |
+|---|---|
+| Colors and elevations | `:root` for light and `.dark` for dark. Both match the page's root, so a value under `:root` alone replaces the dark one too. |
+| [Density](#density) | `[data-halogen-density='comfortable']` and `[data-halogen-density='compact']`, since the layout names its density and sets these again |
+| Control, row and item heights | The density's selector inside `@media (pointer: fine)`, which leaves a coarse pointer its 44px targets |
+| `--page-padding` | `:root`, once for each breakpoint that changes it |
+| Everything else | `:root` |
+
 ## Colors
 
-These are the default theme's values. A panel that [sets its own colors](themes.md) derives the matching tokens from them. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
+These are the default theme's values. A panel that [sets its brand colors](../rust/panels/colors.md) derives the matching tokens from them. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -88,6 +103,19 @@ The sidebar is a step darker than the page, which lies on it as a sheet from the
 
 The primary is ink in light mode and chlorine in dark mode, since chlorine can't carry text or a boundary on a light surface. The `link-underline` utility underlines a link that stands alone, so ink links differ from the text around them by more than color.
 
+### Names that follow another token
+
+shadcn's components name some surfaces their own way. These tokens take their value from the one beside them, in both appearances, until a theme sets them apart.
+
+| Token | Follows |
+|---|---|
+| `--card-foreground`, `--popover-foreground`, `--secondary-foreground`, `--accent-foreground` | `--foreground` |
+| `--muted` | `--inset` |
+| `--secondary`, `--accent` | `--gray-subtle` |
+| `--destructive` | `--danger-text` |
+| `--sidebar-primary`, `--sidebar-primary-foreground` | `--primary`, `--primary-foreground` |
+| `--sidebar-ring` | `--ring` |
+
 ### Color tones
 
 Each schema color has five tokens. One set of variables, its tone, names them for whatever draws in that color.
@@ -100,16 +128,23 @@ Each schema color has five tokens. One set of variables, its tone, names them fo
 | `--success-subtle` | `--tone-subtle` | The tint behind a badge or a banner |
 | `--success-text` | `--tone-text` | Text on a surface or on the tint |
 
-The `color-success` class binds the tone to the success tokens on the element that carries it, and each built-in color has its class. Core's [`colorClass`](javascript-core.md#color-classes) returns that class with the utilities of a role, so overriding a token changes every part in that color. The warning solid takes dark text.
+The `color-success` class binds the tone to the success tokens on the element that carries it, and each built-in color has its class. Core's [`colorClass`](javascript-core.md#color-classes) returns that class with the utilities of a role, so overriding a token changes every part in that color. The warning solid takes dark text. A theme sets the color's tokens and reads the tone: the tone variables aren't part of the theme contract.
 
-Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes. The prefix keeps the theme's own names free. The schema calls the color `custom:teal`, the `custom-color-teal` class binds its tone, and chart series use `--custom-teal`.
+Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes. The prefix keeps the theme's own names free. The schema calls the color `custom:teal`, the `custom-color-teal` class binds its tone, and chart series use `--custom-teal`. These tokens exist only on the panels that register the color, so they stay outside the contract too.
 
 ## Layout and spacing
 
+The sidebar's widths, the content's width, the corner radius and the density are a theme's layout options.
+
 | Token | Default | Use |
 |---|---|---|
+| `--sidebar-width-open` | `16rem` | Sidebar with its labels |
+| `--sidebar-width-rail` | `3rem` | Sidebar collapsed to its icons |
+| `--content-width` | `80rem` | Widest page content, unless the panel or the page sets its own |
+| `--aside-width` | `20rem` | Aside beside the content |
+| `--radius` | `0.5rem` | Base corner radius, from which the smaller and larger corners derive |
 | `--page-padding` | `1rem`, `1.5rem` from `sm`, `2rem` from `xl` | Outer page gutter |
-| `--region-gap`, `--section-gap` | `1.5rem` | Regions and sections |
+| `--region-gap`, `--section-gap` | `1.5rem` | Space between regions and between sections |
 | `--section-padding` | `1.5rem` | Comfortable section inset |
 | `--field-gap-x`, `--field-gap-y` | `1rem`, `1.5rem` | Form spacing |
 | `--column-min` | `14rem` | Minimum width in an automatic column layout |
@@ -118,14 +153,12 @@ Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`
 | `--field-width-code` | `8rem` | Short code input |
 | `--field-width-time` | `7rem` | Time with a list of steps |
 | `--field-width-date-time` | `20rem` | Native date and time input |
-| `--content-width`, `--aside-width` | `80rem`, `20rem` | Main content and aside |
-| `--topbar-height`, `--section-links-height` | `3.5rem`, `2.5rem` | Sticky offsets |
-| `--sidebar-width-open`, `--sidebar-width-rail` | `16rem`, `3rem` | Sidebar states |
-| `--radius` | `0.5rem` | Base corner radius |
+| `--topbar-height` | `3.5rem` | Top bar, and zero in a panel without one |
+| `--section-links-height` | `2.5rem` | A form's section links, which stick under the top bar |
 
 The field widths are upper bounds, so a narrow column can shrink an input. A separate date input takes its width from the schema's `inputWidth`, exposed as `--input-width`, and can reserve room for its icon. A segmented time input sizes to its segments.
 
-Scroll padding keeps focus clear of the top bar and the section links through `--sticky-offset`, and clear of the action bar through `--sticky-offset-bottom`.
+The stylesheet computes `--sticky-offset` from the top bar and the section links, and `--sticky-offset-bottom` from the action bar. Scroll padding keeps focus clear of them. Read both in your own sticky elements, and leave their values to the stylesheet.
 
 A form in a dialog follows its container. The schema's container sizes run from `xs` at 20rem to `7xl` at 80rem. The viewport breakpoints `sm`, `md`, `lg`, `xl` and `2xl` start at 40, 48, 64, 80 and 96rem.
 
@@ -142,7 +175,7 @@ A form in a dialog follows its container. The schema's container sizes run from 
 
 Comfortable controls match the registry's default, small and large heights of 32, 28 and 36px, and compact controls are 4px shorter. Density set on a table restates its variables, so a comfortable table can sit inside a compact panel.
 
-On a coarse pointer each control height, `--hit` and the navigation item height become `2.75rem` (44px), and rows take `3.25rem`. The `hit-area` utility gives a small control that target while it keeps its visible size.
+On a coarse pointer each control height, `--hit` and the navigation item height become `2.75rem` (44px), and rows take `3.25rem`. With a mouse, `--hit` is `1.5rem` in both densities. The `hit-area` utility gives a small control that target while it keeps its visible size.
 
 ## Type roles
 
@@ -155,19 +188,26 @@ On a coarse pointer each control height, `--hit` and the navigation item height 
 | `text-page-title` | 28 / 34px | 600 |
 | `text-stat` | 30 / 36px | 600 |
 
-`text-count` is a trigger's count, after its label or on an icon button's corner, as unread notifications and action badges show. On phones the page header sets the title to 20 / 28px. `--font-sans`, `--font-mono` and `--font-serif` choose the families. Numbers that readers compare take tabular figures.
+`--font-sans`, `--font-mono` and `--font-serif` choose the families, and a theme sets them. The sizes and weights are utilities rather than tokens of the contract.
 
-The `rich-content` utility sets the type of a rich editor's HTML and of rendered Markdown.
+`text-count` is a trigger's count, after its label or on an icon button's corner, as unread notifications and action badges show. On phones the page header sets the title to 20 / 28px. Numbers that readers compare take tabular figures. The `rich-content` utility sets the type of a rich editor's HTML and of rendered Markdown.
 
 A class merge must register all six roles in the `font-size` group, as the React renderer does. A default merge reads `text-small` as a color and drops it when a text color follows. The renderer's merge also keeps one tone per element: the last `color-*` or `custom-color-*` class wins.
 
-## Motion and depth
+## Motion, depth and layers
 
-The duration tokens `--duration-fast`, `--duration-base` and `--duration-slow` are 100, 160 and 220ms. Reduced motion caps base and slow at 100ms and removes slide, zoom and spin effects. `transition-(--control-transition)` covers a control's color, border color and ring changes.
+| Token | Default | Use |
+|---|---|---|
+| `--duration-fast` | `100ms` | Short transitions, such as a fade |
+| `--duration-base` | `160ms` | Medium transitions |
+| `--duration-slow` | `220ms` | Long transitions |
+| `--control-transition` | `color, border-color, box-shadow` | What a control's hover, focus and invalid states change, through `transition-(--control-transition)` |
+| `--elevation-xs`, `--elevation-sm`, `--elevation-md`, `--elevation-lg` | Shadows in light, outlines and deep drops in dark | Cards, menus, popovers, sheets and toasts, through `shadow-xs` to `shadow-lg` |
+| `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay`, `--layer-toast` | `1`, `10`, `20`, `40`, `50` | Stacking order, through `z-raised` to `z-toast` |
 
-The theme supplies shadows through `--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg`. `shadow-scrim` dims the space around a box with `--overlay`, as the image editor does around its crop.
+Reduced motion caps the base and slow durations at 100ms and removes slide, zoom and spin effects. A theme that sets a duration sets it inside `@media (prefers-reduced-motion: no-preference)`, which keeps that cap.
 
-The raised, sticky, shell, overlay and toast layers are 1, 10, 20, 40 and 50. Menus and dialogs use the browser's top layer.
+`shadow-scrim` dims the space around a box with `--overlay`, as the image editor does around its crop. Menus and dialogs use the browser's top layer, above every `--layer-*` value. Keep the layers in their order when you change one.
 
 ## Styling primitives
 
@@ -177,5 +217,5 @@ Build your React content from the exported [primitives and patterns](javascript-
 
 - How-to: [Build a theme](themes.md)
 - Reference: [CSS hooks](css-hooks.md)
-- Reference: [React patterns](javascript-react.md)
+- Reference: [What plugins and themes rely on](support-policy.md#what-plugins-and-themes-rely-on)
 - Explanation: [Accessibility responsibilities](accessibility.md)

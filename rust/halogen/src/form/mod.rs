@@ -48,7 +48,7 @@ pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, 
 pub(crate) use fields::repeater_relationship::{ChildPolicy, ChildWrite, ChildWrites, Children, kept_children_error};
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
-    RichEditor, RichEditorNode, RichEditorPlugin, TextColor, ToolbarButtonGroup, ToolbarItem,
+    RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,
 };
 pub use fields::select::{ParentValue, Parents, SearchResults, Select};
 pub(crate) use fields::select::{item_search_result_labels, search_result_labels, search_results};

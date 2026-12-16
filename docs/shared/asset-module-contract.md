@@ -45,7 +45,9 @@ Application declarations can use compatible modules anywhere on their panel. A p
 
 ## Targets and paths
 
-Renderer components load only for their target renderer. Custom-element modules load for every renderer. An application module targeting a different renderer prevents boot; plugins can offer several targets and the panel selects compatible ones.
+An application's module for a renderer loads on that renderer, and its custom-element modules load on every one. An application module that targets another renderer prevents boot.
+
+A plugin can carry a module for each renderer it supports and custom elements for the others. The panel loads the plugin's modules for its own renderer. Only when the plugin has none does it load the plugin's [custom elements](element-contract.md#a-plugins-custom-elements). Both can then register one name without the page loading it twice.
 
 A public entry uses an absolute public path without a query or fragment, such as `/build/halogen-extensions/extensions.js`. Embedded plugin entries are served from their namespace under `/vendor/`. Relative imports resolve beside the entry. The entry and declared local stylesheets must exist, and so must every chunk that the module imports.
 
@@ -53,7 +55,7 @@ Namespaces are nonempty, don't begin with a dot and use ASCII letters, digits, d
 
 ## Shared imports
 
-Leave the [import-map specifiers](renderer-contract.md#the-import-map) external. This shares the panel's core, registry, Inertia client and renderer runtime. Bundling another registry makes registrations invisible to the panel; bundling another framework runtime can break hooks.
+Leave the [import-map specifiers](renderer-contract.md#the-import-map) external. This shares the panel's core, registry, Inertia client, TipTap core and renderer runtime. Bundling another registry makes registrations invisible to the panel; bundling another framework runtime can break hooks, and another TipTap core keeps an editor's extensions from running.
 
 For React, compose primitives exported by `@halogenhq/react`. `@ui-sdk/*` has no browser import-map entry and can't be imported directly from an application module.
 
@@ -75,7 +77,7 @@ export default defineConfig({
             fileName: () => 'extensions.js',
         },
         rolldownOptions: {
-            external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', 'react', /^@ui-sdk\//],
+            external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', 'react', /^@ui-sdk\//],
         },
     },
 });

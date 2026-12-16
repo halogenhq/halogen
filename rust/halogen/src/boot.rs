@@ -220,6 +220,16 @@ impl BootChecks {
         self.problems.push(problem);
     }
 
+    // A security setting that a plugin turned off would weaken every host that installs it, set or not.
+    pub(crate) fn host_only(&mut self, setting: &'static str) {
+        if self.plugin.is_some() {
+            self.problems.push(format!(
+                "it sets `{setting}`, which only the host may set, since it weakens the panel's security: drop it \
+                 from the plugin, and let its docs ask the host to call `{setting}()` where the host wants it"
+            ));
+        }
+    }
+
     pub(crate) fn component(&mut self, owner: String, component: &str, props: Option<&Value>) {
         if let Some(props) = props {
             self.props
@@ -325,7 +335,7 @@ impl BootChecks {
             self.problems.push(match renderer {
                 Some(renderer) if has_renderer_module => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which its asset modules for the \
-                     renderer `{}` don't list: list it there, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])`, \
+                     renderer `{}` don't list: list it there, as in `AssetModule::new({}, url).{method}([\"{component}\"])`, \
                      since a panel loads a plugin's custom-element modules only on a renderer that the plugin has no \
                      module of",
                     renderer.id(),
@@ -334,15 +344,15 @@ impl BootChecks {
                 Some(renderer) => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules for the renderer `{}` or for custom elements lists: register it in one, and list \
-                     it, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])` or \
-                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`",
+                     it, as in `AssetModule::new({}, url).{method}([\"{component}\"])` or \
+                     `AssetModule::new(CustomElements, url).{method}([\"{component}\"])`",
                     renderer.id(),
                     renderer.name(),
                 ),
                 None => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules lists: register it in one, and list it, as in \
-                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`"
+                     `AssetModule::new(CustomElements, url).{method}([\"{component}\"])`"
                 ),
             });
         }

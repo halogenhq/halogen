@@ -23,6 +23,8 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | active icon | The icon shown while that navigation item is active | selected icon, current icon |
 | plugin | A package that adds resources, pages, assets or settings to the panels that install it | extension, add-on |
 | renderer | The frontend that draws a panel's schema | theme, UI |
+| theme | What a panel's renderer looks like: a package's stylesheet that `theme_preset` or `ThemePreset` layers over the renderer's, or the application's compiled stylesheet that `theme` or `Theme` loads in its place. It has no component, script or markup | skin, template, style, renderer |
+| theme contract | The design tokens that a packaged theme may set and the CSS hooks that its rules may select, under one version, which the theme declares | theme API, theme schema |
 | form defaults | Panel choices for trimming, picker seconds and live validation that fields can override | form config, field defaults |
 
 ### What the builders declare
@@ -100,6 +102,8 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | label | Words, or a catalog's key read in the request's locale, that name or explain something on a page | title, caption, name |
 | toast | A transient message flashed in the `toasts` array | notification, alert, flash |
 | notification | A message presented by a toast or the panel bell | toast, alert |
+| design token | A CSS custom property that the theme contract names, such as `--radius`, which every renderer reads | variable, theme setting |
+| CSS hook | A `data-halogen-*` attribute that names a part of the panel or its state for a stylesheet | render hook, selector, class |
 | custom element | A web component hosted through the shared property and event contract | widget, plugin |
 | control | What a renderer draws for a person to press, type into or navigate | field, widget, input |
 
@@ -128,7 +132,8 @@ Follow [the contract](../../../../contract/README.md) for schema booleans. Use t
 - **Data and identities stay strings.** Values that come from records or options, storage names, URLs, CSS lengths and formats take `impl Into<String>` or `string`. A layout's constructor, such as a tab's, takes plain words because they give the component its key.
 - **Lengths of time take a length of time.** Rust takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, which a `Span` such as `30.days()` or a `std::time::Duration` gives, as the framework's own setters do. Go takes `time.Duration`. The setter's name carries no unit, so it is `code_expiry`, never `code_expiry_minutes`.
 - **Other units stay in the parameter.** `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`.
-- **Additive settings add.** A setting that collects values, such as a panel's Content Security Policy, its navigation groups or its plugins' assets, adds with each call and never hands the caller the whole collection. `content_security_policy(directive, sources)` and `ContentSecurityPolicy(directive, sources...)` allow sources; `content_security_policy_report_to`, `_report_to_panel` and `_report_only` each set one value, which a plugin can't change after the host.
+- **Additive settings add.** A setting that collects values, such as a panel's Content Security Policy, its navigation groups or its plugins' assets, adds with each call and never hands the caller the whole collection. `content_security_policy(directive, sources)` and `ContentSecurityPolicy(directive, sources...)` allow sources; `content_security_policy_report_to` and `_report_to_panel` each set one value, which a plugin can't change after the host.
+- **Only the host loosens security.** A setting that weakens the panel, such as `guest_access` or `without_session_lock`, fails the boot when a plugin sets it, whatever the host set. A new one calls `BootChecks::host_only` in Rust and `bootChecks.hostOnly` in Go.
 
 ### Methods and types
 
@@ -170,4 +175,4 @@ Keep the same concept when a language requires a different declaration. Go check
 | Search results | `search_results_with` makes `option_label_with` available | The boot check pairs `SearchResultsFunc` with `OptionLabelsFunc` for the selected values. `OptionLabelFunc` labels one related record |
 | Host component | A component type carries its name and props | Register the component name and pass props to `NewRenderHook`, `NewCustomEntry` or `EmptyState`. Check props with `halogentest.AssertCustomProps` against the host's JSON Schema |
 | Page declarations | `impl halogen::PanelPage` declares every page's user, slug, cluster, title and navigation, `impl halogen::CustomPage` adds a custom page's component and props, and `#[halogen::page]` goes on `impl halogen::Page` or `impl halogen::RecordPage` | A page is a value: `NewPage`, `NewCustomPage` and `NewDashboard` take what Rust's traits declare, and setters take the rest. `NewCustomPage` takes a `CustomPageDefinition` and returns a `*CustomPage` with the registration settings for one panel |
-| Rich editor plugin | `RichEditorPlugin` supplies associated constants | `richcontent.Plugin` holds the name, elements, nodes and marks as a value because Go has no associated constants |
+| Rich editor extension | `RichEditorExtension` supplies associated constants | `richcontent.Extension` holds the name, elements, nodes and marks as a value because Go has no associated constants |

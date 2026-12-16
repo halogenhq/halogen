@@ -53,7 +53,7 @@ describe('the registry', () => {
         expect(() => registerHalogenIcon('forge-hammer', [])).toThrow('already registered the icon forge-hammer');
     });
 
-    it("keeps a rich editor plugin's extensions by its name, once", async () => {
+    it("keeps a rich editor extension's TipTap extensions by its name, once", async () => {
         const extensions = () => Promise.resolve({ default: ['callout'] });
         registerHalogenEditorExtensions('callouts', extensions);
         expect(await registeredEditorExtensions('callouts')?.()).toEqual({ default: ['callout'] });

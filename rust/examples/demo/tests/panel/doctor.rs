@@ -9,6 +9,7 @@ use app::admin::resources::PostResource;
 use app::models::User;
 use halogen::Plugin;
 use halogen_redirects::Redirects;
+use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -53,12 +54,77 @@ async fn the_report_lists_the_redirects_plugin(app: Application) -> laravel::Res
             "configSection": "set",
         }])
     );
+    assert_eq!(admin["themes"], json!([{ "id": "forge-theme", "contract": 1 }]));
     assert!(
         admin["resources"]
             .as_array()
             .is_some_and(|resources| resources.iter().any(|resource| resource["slug"] == "website/redirects")),
         "the plugin's resource is checked as the panel's own"
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_advisory_of_the_directory_names_the_redirects_plugin(app: Application) -> laravel::Result<()> {
+    let version = <Redirects<PostResource> as Plugin<User>>::VERSION.expect("the plugin's crate has a version");
+    let advisories = format!(
+        r#"
+            [[advisory]]
+            id = "HALOGEN-2026-0001"
+            plugin = "redirects"
+            summary = "An old link redirects to another origin"
+            severity = "high"
+            url = "https://github.com/halogenhq/plugins/issues/1"
+            affected = [{{ introduced = "{version}" }}]
+        "#
+    );
+    let http = client::fake()
+        .with("raw.githubusercontent.com/halogenhq/plugins/*", advisories)
+        .prevent_stray_requests();
+
+    app.command("halogen:doctor").await.assert_successful();
+    http.assert_nothing_sent();
+
+    let warning = format!(
+        "The `redirects` plugin {version} has a high severity advisory, HALOGEN-2026-0001: An old link redirects to \
+         another origin. No version fixes it yet: https://github.com/halogenhq/plugins/issues/1"
+    );
+    app.command("halogen:doctor --advisories --strict")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains(&warning);
+
+    let command = app.command("halogen:doctor --advisories --json").await;
+    command.assert_successful();
+    let report: Value = serde_json::from_str(command.output())?;
+    let redirects = report["panels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|panel| panel["plugins"].as_array().into_iter().flatten())
+        .find(|plugin| plugin["id"] == "redirects")
+        .expect("the redirects plugin");
+    assert_eq!(
+        redirects["advisories"],
+        json!([{
+            "id": "HALOGEN-2026-0001",
+            "severity": "high",
+            "summary": "An old link redirects to another origin",
+            "url": "https://github.com/halogenhq/plugins/issues/1",
+            "fixed": null,
+        }])
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn advisories_that_cannot_be_fetched_fail_the_command(app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with("raw.githubusercontent.com/*", 404);
+
+    app.command("halogen:doctor --advisories")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("the plugin directory's advisories couldn't be fetched from");
     Ok(())
 }
 
