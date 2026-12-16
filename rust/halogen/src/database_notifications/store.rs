@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -7,6 +8,7 @@ use laravel::inertia::{ProvidesScrollMetadata, ScrollMetadata};
 use serde::Serialize;
 
 use super::NotifiableKey;
+use crate::boot::short_name;
 use crate::icon_nodes;
 use crate::resource::BoxFuture;
 use crate::schema::{self, IconNodes};
@@ -113,6 +115,8 @@ impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: 'static> StoreN
 }
 
 pub(crate) trait UserNotifications<U>: Send + Sync {
+    fn model(&self) -> (TypeId, &'static str);
+
     fn register(&self, app: &mut Registrar);
 
     fn unread_count<'a>(&self, user: &'a U) -> BoxFuture<'a, u64>;
@@ -133,6 +137,10 @@ pub(crate) trait UserNotifications<U>: Send + Sync {
 }
 
 impl<S: DatabaseNotificationStore<U> + laravel::model::Model, U: Sync + 'static> UserNotifications<U> for Store<S, U> {
+    fn model(&self) -> (TypeId, &'static str) {
+        (TypeId::of::<S>(), short_name::<S>())
+    }
+
     fn register(&self, app: &mut Registrar) {
         app.instance_as::<dyn StoreNotification>(Arc::new(Store::<S, U>(PhantomData)));
     }
