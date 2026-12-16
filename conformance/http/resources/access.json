@@ -13,6 +13,7 @@
                         "abilities": {
                             "posts · PostPolicy::create": "Allowed",
                             "posts · PostPolicy::update": "Depends on the record",
+                            "categories · CategoryPolicy::reorder": "Denied",
                             "staff · UserPolicy::create": "Denied",
                             "comments · CommentPolicy::restore": "Depends on the record",
                             "comments · CommentPolicy::force_delete": "Depends on the record",
