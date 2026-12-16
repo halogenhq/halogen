@@ -15,7 +15,7 @@ Show who changed an order, which fields changed and where the request came from:
 
 ## Define log storage
 
-Run `halogen:install --activity-log`, which writes the migration and the model. The model derives `halogen::ActivityLogStore` after its `#[model(..)]`, with `#[activity_log(user = User)]`, which implements `halogen::store::ActivityLogStore` and checks the columns and the key type of `User` at compile time.
+Run `halogen:install --activity-log`, which writes the migration and the model. The model derives `halogen::ActivityLogStore` after its `#[model(..)]`, which implements `halogen::store::ActivityLogStore` and checks its columns at compile time, with a nullable `user_id` of the user's key type. The actors are `crate::models::User`. When the panel's users are another model, name it with `#[activity_log(user = Member)]`.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/1]{meta='title="src/models/activity_entry.rs"'}
 

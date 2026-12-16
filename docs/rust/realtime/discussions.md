@@ -27,7 +27,9 @@ discussions notify through the panel's database notifications: call `database_no
 
 ## Keep the messages
 
-The generated `DiscussionMessage` derives `halogen::DiscussionStore` after its `#[model(..)]`, and `#[discussion(user = User)]` names the panel's user model; `search = [User::name, User::email]` names the user's columns that the mention picker searches, `[User::name]` by default. The derive implements `halogen::store::DiscussionStore`, which keeps the messages and finds their recipients.
+The generated `DiscussionMessage` derives `halogen::DiscussionStore` after its `#[model(..)]`. The derive implements `halogen::store::DiscussionStore`, which keeps the messages and finds their recipients among the `crate::models::User` records.
+
+`#[discussion(..)]` takes two optional arguments. `user = Member` names another user model. `search = [User::name, User::email]` names the user's columns that the mention picker searches, which are `[User::name]` by default.
 
 A message holds a ULID, its author's key, which may be null, the panel, and the context's type and key, and a reply its root message's key. The row keeps the Markdown, the mentions and the times of the message's creation, last edit and deletion.
 
@@ -39,7 +41,7 @@ Add `discussions` to the resource's arguments beside `OrderPolicy` and the recor
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/3]{meta='title="src/admin/resources/orders.rs"'}
 
-**Discussion** shows in the View and edit pages' headers, and `discussion` is a reserved slug of the record's pages. The sheet counts the messages of other people that this browser hasn't marked as read.
+**Discussion** shows in the headers of the View and Edit pages, and `discussion` is a reserved slug of the record's pages. The sheet counts the messages of other people that this browser hasn't marked as read.
 
 ## Give a page a discussion
 
@@ -51,13 +53,13 @@ On `ShippingDeskPage`, add `discussions` to the page's arguments. `mount` counts
 
 ## Decide who reads and who writes
 
-A reader of a record's discussion has View or Edit access to it within the resource's scope, and a record outside that scope is a `404`. Posting and replying follow reading unless the policy has a `discuss`.
+A reader of a record's discussion has View or Edit access to it within the resource's scope, and a record outside that scope answers `404`. Posting and replying follow reading unless the policy has a `discuss`.
 
 Add these two methods to `OrderPolicy`: `discuss` returns an `Access` with a reason when the order is closed, and `moderate_discussion` a `bool` of the acting user's role.
 
 ::include[../../../rust/examples/shop/docs/realtime/src/discussions.rs#realtime/discussions/5]{meta='title="src/models/order.rs"'}
 
-Authors edit and delete their own messages, and only the policy's moderators change another's. A reader who may not post sees **You can read this discussion but not post in it.**, and a request that posts anyway gets a `403`.
+Authors edit and delete their own messages, and only the policy's moderators change another's. A reader who may not post sees **You can read this discussion but not post in it.**, and a request that posts anyway answers `403`.
 
 ## Write messages
 
@@ -67,7 +69,7 @@ Replies go one level deep. Deleting a message leaves a placeholder and closes it
 
 ## Mention someone
 
-The picker offers eight readers at a time who may read the context, but the author. A message mentions up to 20 users. A reply also notifies the thread's participants, and an edit the users it newly mentions.
+The picker offers eight readers at a time who may read the context, the author aside. A message mentions up to 20 users. A reply also notifies the thread's participants, and an edit the users it adds.
 
 Each recipient's panel, tenant and context are checked before delivery, and a key that fails sends nothing. The queued job loads the recipient again and checks again, so a recipient who loses access while the job waits receives nothing.
 
@@ -85,7 +87,7 @@ The panels' paths keep their discussions apart, even about one order. A delivery
 
 ## See messages as they're posted
 
-`DiscussionChanged` carries the message's ID, and an open sheet loads again as its reader, older pages included. Without a Reverb connection, the sheet polls every ten seconds; a dropped socket doesn't turn polling on.
+`DiscussionChanged` carries the message's ID, and an open sheet loads again as its reader, older pages included. Without a Reverb connection, the sheet polls every ten seconds. A dropped socket doesn't turn polling on.
 
 `halogen:prune` deletes the threads of deleted records.
 
@@ -95,7 +97,7 @@ Run this test on the panel that registers the discussion store, with the `OrderR
 
 ::include[../../../rust/examples/shop/docs/realtime/tests/samples/discussions.rs#realtime/discussions/7]{meta='title="tests/orders.rs"'}
 
-`MessageInput::mention` names the recipient. The test checks the `201` and, through the notification fake, the delivery to the admin. Test a recipient who loses access before the delivery too: see [Event and notification tests](../testing/events-and-notifications.md).
+`MessageInput::mention` names the recipient. The test checks the `201` and, through the notification fake, the delivery to the admin. Test a recipient who loses access before the delivery too, as [Event and notification tests](../testing/events-and-notifications.md) shows.
 
 ## See also
 

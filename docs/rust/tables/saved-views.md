@@ -22,7 +22,7 @@ Generate the saved-view model and its migration for your [resource lists](index.
 laravel halogen:install --saved-views
 ```
 
-The model derives `halogen::SavedViewStore` after its `#[model(..)]`, and `#[saved_view(user = User)]` names its owner, the panel's user model. The derive implements `halogen::store::SavedViewStore` with queries that each filter by the user's key. `Json<TableState>` holds the list's settings, and the other fields name the panel and the resource and keep the view's sharing and default.
+The model derives `halogen::SavedViewStore` after its `#[model(..)]`. The derive implements `halogen::store::SavedViewStore` with queries that each filter by the owner's key, and the owner is `crate::models::User`. When the panel's users are another model, name it with `#[saved_view(user = Member)]`. `Json<TableState>` holds the list's settings, and the other fields name the panel and the resource and keep the view's sharing and default.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
