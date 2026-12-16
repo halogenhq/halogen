@@ -248,11 +248,11 @@ Run `halogen:doctor` after migrations. It inspects each panel's database and run
 laravel halogen:doctor --strict
 ```
 
-The default exit status is `0` for advisory findings. With `--strict`, any finding gives `1`. An inspection error fails either mode. Shop enforces a clean report by invoking the strict command through the test application.
+The default exit status is `0`, whatever the findings. With `--strict`, any finding gives `1`. An inspection error fails either mode. `--advisories` fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a finding. The command fails when it can't fetch them. Shop enforces a clean report by invoking the strict command through the test application.
 
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
 
-Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins` and `resources`. The top-level `problems` counts findings. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
+Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins` and `resources`. The top-level `problems` counts findings and advisories. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
 
 ## Coding agents [#halogenmcp]
 

@@ -293,7 +293,8 @@ laravel halogen:doctor --strict
 | Flag | Does |
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it, the doctor only advises and exits with `0`. |
-| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings |
+| `--advisories` | Fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a problem. The command fails when it can't fetch them. |
+| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings and advisories |
 
 ## Coding agents [#halogenmcp]
 

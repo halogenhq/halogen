@@ -41,6 +41,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
 - `{ "$contains": [..] }` in an HTTP case's expected values matches a list that holds an item for each of its own.
 - `downloadUrls`, beside `fileUrls` on the pages, the record view and the option forms, holds signed links that download the files of a `downloadable` field under their original names. The React renderer's download links follow them.
+- `halogen:doctor --advisories` warns about each installed plugin version that the plugin directory's security advisories name, and `--json` gives them as each plugin's `advisories`. Go's `doctor.Plugin.Advisories` holds them.
+- `make:halogen-plugin --crate`, and Go's `--module`, write a `compatibility` workflow that runs the plugin directory's check, and a README that says where to publish an advisory.
+- `halogen::RendererId` names an asset module's renderer by its `ID`.
 
 ### Changed
 
@@ -127,6 +130,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - **Breaking:** Rust: a plugin adds its crate's `ServiceProvider` in `Plugin::providers`, which takes the place of `Plugin::config` and `Plugin::services`.
+- **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
+- **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
+- **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
+- **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
+- **Breaking:** every renderer shares `@tiptap/core` with its asset modules, as `runtime/tiptap-core.js` in its bundle, where only React's did.
 - **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
 - **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
 - **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.

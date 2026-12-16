@@ -109,6 +109,8 @@ The banner needs a serializable user that implements `Authenticatable` and a pan
 
 `MaintenanceBannerConfig` reads `MAINTENANCE_BANNER` as an optional string. When it has a value, `register` adds `Banner` at `ContentBefore` and loads the custom element module and CSS. Leave the variable unset to skip both registrations.
 
+Settings that weaken a panel belong to its host. A plugin that calls `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` or `content_security_policy_report_only` fails the boot. If yours needs [one of them](reference.md#settings-that-only-the-host-sets), say in the README which call the host adds and what it gives up.
+
 The manifest name comes from `Banner::COMPONENT`, which is `MaintenanceBannerNotice`. `MANIFEST_DIR` points tests at the plugin's own props schemas even when an application runs the checks.
 
 ## Make it generic over the application's user
@@ -156,6 +158,8 @@ In the provider's `register`, add migrations and call `app.discover(env!("CARGO_
 With `--element`, implement [the custom element](../../shared/custom-elements.md) in plain JavaScript. Register `MaintenanceBannerNotice`. Include `maintenance-banner.js`, its relative imports and `maintenance-banner.css` under `dist/`. Every renderer can load that module.
 
 For renderer components, the generator uses the renderer's `extensions.vite.config` template for `vite.config.ts`. Follow the printed dependency commands. `npm run build` bundles `resources/js/maintenance-banner.ts` into `dist/maintenance-banner.js`. Ship every emitted chunk and keep the [import map dependencies](../../shared/asset-module-contract.md) external.
+
+The generated module names its renderer by ID, as `RendererId("react")`, and the renderer's crate is a development dependency that the tests use. An application on another renderer installs the plugin without compiling that crate. Offer custom elements beside it, and [that application's panel](../extending/asset-modules.md#targets) loads those.
 
 Keep `package.json` private when the crate supplies everything. Publish to npm if applications import your frontend code directly. Declare compatible core and renderer peer dependencies and release the package alongside the crate.
 
@@ -215,9 +219,9 @@ Leave default features off so the application decides whether to include optiona
 
 Test the crate with `halogen::testing`.
 
-- Run `assert_plugin_conforms::<U, P, R>()` for each supported renderer. It checks schema versions and module registrations and round-trips resource and hook schemas on an admin panel.
+- Run `assert_plugin_conforms::<U, R>(plugin)` for each supported renderer, with each value of the plugin that your README shows. It checks schema versions and module registrations and round-trips resource and hook schemas on an admin panel.
 - Enable `contract-checks` to check fixed props against `resources/js/halogen/<name>.schema.json` under `MANIFEST_DIR`. A mismatch names the owner, component, JSON Pointer and failed rule.
-- Use `assert_plugin_conforms_in::<P, R, _, _>(panel)` for another panel ID, tenancy or a required application resource.
+- Use `assert_plugin_conforms_in::<P, R, _, _>(panel)` for another panel ID, tenancy or a required application resource. The panel adds the plugin, as an application's does.
 - Use `plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` to run feature tests with `FixtureUser`. The application registers the plugin's service provider and migrates its tables. The generated test uses in-memory SQLite unless it passes `DATABASE_URL` through `with_env`.
 
 Test a configured banner message too. Its default value leaves the module unloaded. For computed `props_with` values, inspect `renderHookProps` in a request.
@@ -228,7 +232,7 @@ Run `npm test` for `tests/elements.test.ts`. It uses `runPluginElements` from `@
 
 ## Check each change in CI
 
-The generated workflow runs on pull requests, pushes to `main` and a weekly schedule.
+The generated workflows run on pull requests, pushes to `main` and a weekly schedule. `ci.yml` holds these jobs:
 
 | Job | Checks |
 |---|---|
@@ -238,6 +242,8 @@ The generated workflow runs on pull requests, pushes to `main` and a weekly sche
 | `semver` | Public API compatibility against the pull request's base |
 | `audit` | RustSec advisories |
 | `zizmor` | Workflow permissions and injection risks |
+
+`compatibility.yml` calls the plugin directory's own check. It boots an application with the plugin on each Halogen release that the crate allows and runs the conformance check on each renderer. The directory runs the same check on every listed plugin, so a failure here shows before it reaches your listing. It's a workflow of its own, which leaves the result of `ci.yml` alone.
 
 With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`.
 
@@ -257,6 +263,32 @@ cargo publish --features laravel-rust/database-sqlite
 On crates.io, configure the repository, `release.yml` and the `release` environment as the trusted publisher. A tag such as `v0.1.0` then runs the generated workflow. `rust-lang/crates-io-auth-action` exchanges the workflow's OIDC token for a short-lived publishing token.
 
 If you ship an npm package, publish it from the same workflow with `npm publish --provenance` and `id-token: write`.
+
+## Publish a security advisory
+
+Take reports privately, through the repository's security advisories, as the generated README asks. Publish the advisory once a release has the fix, so an application can act on it the same day.
+
+| Where | When | Who reads it |
+|---|---|---|
+| The plugin directory's `advisories.toml`, by a pull request or an issue on `halogenhq/plugins` | Always | [`halogen:doctor --advisories`](../deployment/doctor.md#check-the-plugins-for-advisories), and the plugin's listing |
+| [RustSec's database](https://github.com/rustsec/advisory-db), by a pull request | The crate is on crates.io and meets the lower bounds of use in its [contributing guide](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md) | `cargo audit` and `cargo deny` |
+
+An entry names the plugin's ID, the versions that it affects and the first one with the fix. Leave `fixed` out while no release has one.
+
+```toml {title="advisories.toml"}
+[[advisory]]
+id = "HALOGEN-2026-0001"
+plugin = "maintenance-banner"
+summary = "The banner renders its message as HTML"
+severity = "high"
+url = "https://github.com/acme/halogen-maintenance-banner/security/advisories"
+editions = ["rust"]
+affected = [{ introduced = "0.1.0", fixed = "0.1.3" }]
+```
+
+`severity` is `low`, `medium`, `high` or `critical`, and the summary is one sentence without its full stop. Without `editions`, the advisory covers the packages of both. Versions are semantic ones without a leading `v`, and `introduced` is left out when every earlier version is affected.
+
+The doctor compares them with the plugin's `VERSION`, so a plugin that leaves it `None` matches nothing.
 
 ## List it in the plugin directory
 
