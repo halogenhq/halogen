@@ -166,7 +166,7 @@ func TestADashboardReadsItsFiltersFromTheQuery(t *testing.T) {
 	browser.Get(dashboard+"?"+query.Encode()).AssertOK().
 		AssertInertia("Halogen/Dashboard").
 		AssertProp("filters.from", "2026-11-01").
-		AssertProp("optionLabels.category_id.label", category.Name).
+		AssertProp("optionLabels.category_id", category.Name).
 		AssertPropCount("filterErrors", 0)
 	refused := browser.Get(dashboard + "?" + url.Values{"filters[from]": {"soon"}}.Encode()).AssertOK()
 	if errs := refused.Prop[map[string]string]("filterErrors"); errs["from"] == "" {
