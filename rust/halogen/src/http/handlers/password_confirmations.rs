@@ -1,6 +1,7 @@
 // A user who turned a second factor on confirms with it, since they protect their account with what they hold rather
 // than what they know.
 
+use laravel::cache;
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -13,7 +14,7 @@ use crate::auth::confirmation::{self, PATH};
 use crate::auth::multi_factor_authentication as mfa;
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
-use crate::http::handlers::auth::throttled;
+use crate::http::handlers::auth::{TURN_SECONDS, throttled};
 use crate::http::handlers::dashboard;
 use crate::http::handlers::multi_factor_challenge::code_sent;
 use crate::panel::AnyPanel;
@@ -130,48 +131,30 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 
     let ip = request.ip().to_string();
     let actor = serde_json::to_value(user.auth_id())?;
-    let buckets = [
-        (
-            format!("halogen.password_confirmation:{}|{actor}|{ip}", panel.path),
-            CONFIRMATION_LIMIT,
-        ),
-        (
-            format!("halogen.password_confirmation.ip:{ip}"),
-            panel.auth.login_rate_limit,
-        ),
-    ];
-    for (key, limit) in &buckets {
-        if let Err(too_many) = rate_limit::check(key, *limit).await? {
+    // An answer counts against the user's limit before it's verified, and an address's answers take turns, since only
+    // a wrong one counts against its limit, so that answers sent at once outrun neither.
+    let own_key = format!("halogen.password_confirmation:{}|{actor}|{ip}", panel.path);
+    if let Err(too_many) = rate_limit::attempt(&own_key, CONFIRMATION_LIMIT).await? {
+        return Err(throttled(&panel, field, &too_many));
+    }
+    let ip_key = format!("halogen.password_confirmation.ip:{ip}");
+    let confirmed = cache::lock(
+        &format!("halogen.password_confirmation.turn:{ip}"),
+        TURN_SECONDS.seconds(),
+    )?
+    .block(TURN_SECONDS.seconds())
+    .get(async || {
+        if let Err(too_many) = rate_limit::check(&ip_key, panel.auth.login_rate_limit).await? {
             return Err(throttled(&panel, field, &too_many));
         }
-    }
-
-    let confirmed = if enabled.is_empty() {
-        let password = answer.password.as_ref().map_or("", Password::as_str);
-        match user.auth_password() {
-            Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
-            _ => false,
+        let confirmed = verify(&panel, &user, &enabled, &session.id(), &answer).await?;
+        if !confirmed {
+            rate_limit::hit(&ip_key, panel.auth.login_rate_limit).await?;
         }
-    } else {
-        let provider = match answer.provider.as_deref() {
-            Some(id) => enabled.iter().find(|provider| provider.id() == id),
-            None => enabled.first(),
-        };
-        let code = answer.code.as_deref().unwrap_or_default();
-        let session_id = session.id();
-        match provider {
-            Some(provider) if !code.is_empty() => {
-                provider
-                    .verify(Challenge::new(&user, &panel.path, &session_id), code)
-                    .await?
-            }
-            _ => false,
-        }
-    };
+        Ok(confirmed)
+    })
+    .await?;
     if !confirmed {
-        for (key, limit) in &buckets {
-            rate_limit::hit(key, *limit).await?;
-        }
         dispatch_security(PasswordConfirmationFailed {
             panel: panel.path.to_string(),
             actor,
@@ -185,7 +168,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         return Err(InvalidInput::new().with(field, panel.trans(key, &[])).into());
     }
 
-    rate_limit::clear(&buckets[0].0).await?;
+    rate_limit::clear(&own_key).await?;
     confirmation::confirm(session, &user)?;
     mfa::forget(session);
     dispatch_security(PasswordConfirmed {
@@ -195,6 +178,34 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()))
+}
+
+async fn verify<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    enabled: &[&dyn MultiFactorAuthenticationProvider<U>],
+    session_id: &str,
+    answer: &ConfirmAnswer,
+) -> laravel::Result<bool> {
+    if enabled.is_empty() {
+        let password = answer.password.as_ref().map_or("", Password::as_str);
+        return Ok(match user.auth_password() {
+            Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
+            _ => false,
+        });
+    }
+    let provider = match answer.provider.as_deref() {
+        Some(id) => enabled.iter().find(|provider| provider.id() == id),
+        None => enabled.first(),
+    };
+    match (provider, answer.code.as_deref().unwrap_or_default()) {
+        (None, _) | (_, "") => Ok(false),
+        (Some(provider), code) => {
+            provider
+                .verify(Challenge::new(user, &panel.path, session_id), code)
+                .await
+        }
+    }
 }
 
 pub(crate) mod codes {

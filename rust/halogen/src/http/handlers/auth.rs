@@ -22,7 +22,7 @@ use crate::{Panel, PanelUser};
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
-const LOGIN_TURN_SECONDS: i64 = 10;
+pub(crate) const TURN_SECONDS: i64 = 10;
 
 pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
     let path = format!("/{}", slugs.login);
@@ -90,8 +90,8 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     ];
     let path = panel.path.to_string();
     let request = &request;
-    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
-        .block(LOGIN_TURN_SECONDS.seconds())
+    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), TURN_SECONDS.seconds())?
+        .block(TURN_SECONDS.seconds())
         .get(async || {
             for (key, limit) in &buckets {
                 if let Err(too_many) = rate_limit::check(key, *limit).await? {
