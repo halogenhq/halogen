@@ -23,6 +23,10 @@ pub struct ChildFact {
 }
 
 impl ChildFact {
+    pub(super) fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// The repeater at `path`, the field `name` of its form, whose items are the records that
     /// `relation` relates to a record of `P`: `create` inserts one from an item through the relation's
     /// query, `update` writes an item to one and `delete` deletes one, each through the related
