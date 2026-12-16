@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
@@ -216,7 +217,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sent, _ := body[p.loginField].(string)
-	for _, key := range []string{"halogen.password_reset.reset:" + r.IP(), "halogen.password_reset.reset:" + strings.ToLower(sent)} {
+	for _, key := range []string{"halogen.password_reset.reset:" + r.IP(), "halogen.password_reset.reset:" + accountflows.LoginKey(sent)} {
 		if _, err := rate.Attempt(r, key, passwordResetLimit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 				return web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))

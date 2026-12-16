@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 
 use crate::auth::timebox::Timebox;
 use crate::auth::{
-    AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, validate,
+    AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, login_key,
+    validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::Form;
@@ -168,7 +169,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     let login = input.get(field).and_then(Value::as_str).unwrap_or_default();
     for key in [
         format!("halogen.password_reset.reset:{}", request.ip()),
-        format!("halogen.password_reset.reset:{}", login.to_lowercase()),
+        format!("halogen.password_reset.reset:{}", login_key(login)),
     ] {
         if let Err(too_many) = rate_limit::attempt(&key, RESET_LIMIT).await? {
             return Err(throttled(&panel, field, &too_many));

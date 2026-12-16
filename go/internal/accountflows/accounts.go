@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -16,6 +17,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
@@ -160,4 +162,10 @@ func dispatch(r *web.Request, e any) {
 	if err := event.Dispatch(r, e); err != nil {
 		r.Report(err)
 	}
+}
+
+// LoginKey is what a throttle counts a login by, as Laravel's does, so that
+// the other spellings of a login that a database matches share its limit.
+func LoginKey(login string) string {
+	return strings.ToLower(str.ASCII(strings.TrimSpace(login)))
 }

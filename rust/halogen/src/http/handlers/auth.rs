@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::auth::multi_factor_authentication;
 use crate::auth::timebox::Timebox;
-use crate::auth::{AuthSlugs, Login, LoginFields, validate};
+use crate::auth::{AuthSlugs, Login, LoginFields, login_key, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
@@ -85,7 +85,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     // check before the first failure counts.
     let ip = request.ip().to_string();
     let buckets = [
-        (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
+        (format!("halogen.login:{}|{ip}", login_key(login)), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
     ];
     let path = panel.path.to_string();

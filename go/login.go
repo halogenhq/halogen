@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
@@ -147,7 +148,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		key   string
 		limit rate.Limit
 	}{
-		{"halogen.login:" + strings.ToLower(*login) + "|" + r.IP(), loginLimit},
+		{"halogen.login:" + accountflows.LoginKey(*login) + "|" + r.IP(), loginLimit},
 		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
 	var user *U

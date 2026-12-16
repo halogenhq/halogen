@@ -6,7 +6,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, validate};
+use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, login_key, validate};
 use crate::events::{Registered, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::auth::throttled;
@@ -62,7 +62,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     for (key, limit) in [
         (format!("halogen.registration.ip:{}|{ip}", panel.path), IP_LIMIT),
         (
-            format!("halogen.registration:{}|{}", panel.path, login.trim().to_lowercase()),
+            format!("halogen.registration:{}|{}", panel.path, login_key(login)),
             LOGIN_LIMIT,
         ),
     ] {
