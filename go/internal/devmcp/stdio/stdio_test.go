@@ -16,6 +16,7 @@ import (
 	_ "halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/devmcp"
 	"halogenhq.dev/halogen/internal/devmcp/stdio"
+	"halogenhq.dev/halogen/internal/registry"
 )
 
 type request struct {
@@ -91,8 +92,15 @@ func answers(t *testing.T, ctx context.Context, requests ...request) []message {
 	return answers
 }
 
+// What the package of the command that serves registers.
+func withoutPanels(app *laravel.Registrar) error {
+	registry.For(app)
+
+	return nil
+}
+
 func TestAClientDiscoversTheServerListsItsToolsAndCallsOne(t *testing.T) {
-	client := laraveltest.New(t, laravel.Options{})
+	client := laraveltest.New(t, laravel.Options{Register: withoutPanels})
 	got := answers(t, client.Context(),
 		request{"server/discover", `{}`},
 		request{"tools/list", `{}`},
@@ -126,7 +134,7 @@ func TestAClientDiscoversTheServerListsItsToolsAndCallsOne(t *testing.T) {
 }
 
 func TestProductionListsNoToolAndSaysWhy(t *testing.T) {
-	client := laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"APP_ENV": "production"}))
+	client := laraveltest.New(t, laravel.Options{Register: withoutPanels}, laraveltest.Env(map[string]string{"APP_ENV": "production"}))
 	got := answers(t, client.Context(),
 		request{"server/discover", `{}`},
 		request{"tools/list", `{}`},
