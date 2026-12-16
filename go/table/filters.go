@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -608,7 +609,8 @@ func decode(text string, t reflect.Type) (any, bool) {
 		return number, err == nil
 	case reflect.Float32, reflect.Float64:
 		number, err := strconv.ParseFloat(text, 64)
-		return number, err == nil
+		// JSON has no NaN and no infinity, which the text may name.
+		return number, err == nil && !math.IsNaN(number) && !math.IsInf(number, 0)
 	case reflect.Bool:
 		value, err := strconv.ParseBool(text)
 		return value, err == nil
