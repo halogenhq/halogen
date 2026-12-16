@@ -13,6 +13,8 @@ use serde_json::{Map, Value, json};
 use super::repeater_relationship::{HasMany, Relation};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::ComponentAbility;
 use crate::form::expr::FieldStates;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, FieldAccess, Form, FormComponent, FormValue, Operation, Responsive, RuleKind, field};
@@ -808,6 +810,18 @@ impl Items {
         Ok(())
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities(&self, name: &str) -> Vec<ComponentAbility> {
+        let of_kind = |kind: ItemKind<'_>| {
+            let item = item_key(name, kind.block);
+            kind.form
+                .abilities()
+                .into_iter()
+                .map(move |ability| ability.within(&item))
+        };
+        self.kinds().into_iter().flat_map(of_kind).collect()
+    }
+
     pub(crate) fn show_for(&self, name: &str, access: &FieldAccess, props: &mut Map<String, Value>) {
         for kind in self.kinds() {
             let key = item_key(name, kind.block);
@@ -1028,6 +1042,9 @@ pub(crate) trait AnyForm: Send + Sync {
 
     fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess>;
 
+    #[cfg(feature = "dev-mcp")]
+    fn abilities(&self) -> Vec<ComponentAbility>;
+
     fn schema_for(&self, access: &FieldAccess) -> schema::Form;
 
     fn validate<'a>(
@@ -1051,6 +1068,11 @@ impl<I: 'static> AnyForm for Form<I> {
 
     fn access<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, FieldAccess> {
         Box::pin(self.access_of(user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn abilities(&self) -> Vec<ComponentAbility> {
+        Form::abilities(self)
     }
 
     fn schema_for(&self, access: &FieldAccess) -> schema::Form {

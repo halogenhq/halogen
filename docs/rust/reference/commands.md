@@ -20,7 +20,7 @@ Run commands from your application with `laravel <command>` or `cargo run -- <co
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Start or end maintenance | [`halogen:down`](#halogendown), [`halogen:up`](#halogenup) |
-| Inspect an application from a coding agent | [`halogen:mcp`](../getting-started/coding-agents.md#register-the-inspection-server) |
+| Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
 | Export the HTTP API description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description) |
 
 ## The flags every generator shares
@@ -55,7 +55,7 @@ Storage flags add models and migrations and print the registration calls. A user
 | `--collaboration` | Drafts for [collaborative fields](../realtime/collaborative-editing.md) |
 | `--imports` | [Import receipts](../resources/imports.md) in `imported_rows` and workflow tables unless a migration already uses `workflow::tables!`. Check the output for missing batch tables or notifications. |
 | `--ai` | [Personal tokens](../integrations/access.md) and [OAuth](../integrations/oauth.md) clients, consents, codes and tokens |
-| `--agents` | Versioned documentation links in `.agents/skills/halogen/` and instructions for registering the development MCP server |
+| `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen/`. It also prints the command that starts the development server. |
 
 ## User creation [#makehalogen-user]
 
@@ -253,6 +253,16 @@ The default exit status is `0` for advisory findings. With `--strict`, any findi
 ::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
 
 Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins` and `resources`. The top-level `problems` counts findings. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
+
+## Coding agents [#halogenmcp]
+
+`halogen:mcp` serves the documentation of the installed version, the panels' declarations and the doctor's findings to a [coding agent](../getting-started/coding-agents.md), as an MCP server over the standard input and output. It takes no flags and runs until the agent closes the input.
+
+```shell
+cargo run --features halogen/dev-mcp -- halogen:mcp
+```
+
+Only a build with the `dev-mcp` feature has the command. The server lists no tool where `APP_ENV` isn't `local` or `testing`. It exits with `1` when the application writes its log to the standard output.
 
 ## Retention cleanup [#halogenprune]
 

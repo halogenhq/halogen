@@ -221,6 +221,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared_input(&self) -> Option<Schema> {
+        self.runner.as_ref().map(|runner| runner.declared_input())
+    }
+
     pub(super) fn source(&self) -> &str {
         &self.source
     }
@@ -382,6 +387,9 @@ pub(super) trait Runner<U>: Send + Sync {
 
     fn input_json_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Schema>;
 
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema;
+
     fn run<'a>(
         &'a self,
         user: &'a U,
@@ -412,6 +420,11 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
         Box::pin(input_json_schema(self.form.as_ref(), user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema {
+        super::run::declared_input(self.form.as_ref())
     }
 
     fn run<'a>(

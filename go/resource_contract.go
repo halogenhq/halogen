@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/development"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -193,6 +194,13 @@ type anyResource interface {
 
 	// Its doctor's findings.
 	inspect(ctx context.Context) ([]string, []doctor.Policy, error)
+
+	// What halogen:mcp reads of it.
+	development(ctx context.Context) development.Resource
+	developmentPages() []string
+	developmentSchema(ctx context.Context) (schema.Resource, error)
+	infolistFor(ctx context.Context) (*schema.Infolist, error)
+	componentAbilities() []development.ComponentAbility
 }
 
 type recordList struct {

@@ -22,10 +22,11 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `conformance/vectors` | The expression, field state and wire name cases |
 | `conformance/parity` | What builder parity allows: `known-missing.json`, the corpus files that a language doesn't build yet with the phase that will, and `accepted.json`, the differences kept on purpose with their reason |
 | `conformance/http` | The HTTP cases by area, described by `case.schema.json`: each Forge answers them as a persona of its `Role`. `walks/` visits every page of each resource, and `smoke/` is for both Shops |
+| `conformance/dev-mcp` | The development server's tools with what each takes and answers (`server.json`), the calls that both Forges answer the same (`cases.json`) and the docs search's rule with its cases (`search.json`) |
 | `conformance/previews` | The scenes of the docs' live previews, frozen. Both Shops build each and compare; nothing writes them |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshots, against the Forge that `HALOGEN_BACKEND` names |
 | `rust` | The Cargo workspace |
-| `rust/halogen` | Panel, resources, builders, HTTP layer, console commands and the test kit (`halogen::testing`) |
+| `rust/halogen` | Panel, resources, builders, HTTP layer, console commands, the development server (`dev_mcp`, behind the `dev-mcp` feature) and the test kit (`halogen::testing`) |
 | `rust/halogen-schema` | The wire's serde types |
 | `rust/halogen-macros` | `#[halogen::resource]`, `#[halogen::page]` and the derives |
 | `rust/halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/` |
@@ -34,7 +35,7 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console` and `doctor`; `lang`, the embedded catalog; and `views`, the root view |
 | `go/schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
 | `go/react` | The React renderer's Go package, with its bundle in `dist/` and its generator stubs in `stubs/` |
-| `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`) and more, each with a package comment |
+| `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
 | `go/halogentest` | The test kit: the HTTP case runner, the assertions of a list, a form and an action, and builder parity's declarations in `parity/` |
 | `go/examples/demo` | The Forge in Go, on the Rust Forge's domain and seed, a module of its own. Its plugin, `plugins/redirects`, is another |
 | `go/examples/shop` | Shop in Go, a module of its own, with the Go edition's samples between `//#region` markers |
@@ -58,7 +59,7 @@ Cargo runs in `rust/`, Go in each module's directory, npm at the root. These rep
 | The Rust Forge | `DATABASE_URL=postgres://.. cargo test -p halogen-demo --test posts`, one test crate for each area, and `--test conformance` for the HTTP cases. Another engine takes its feature (`--no-default-features --features mysql` or `sqlite`) |
 | Rust Shop and the docs' samples | `cargo test -p halogen-shop`, `cargo test --manifest-path examples/shop/docs/<section>/Cargo.toml` and, for the pages themselves, `cargo test -p halogen-shop --test docs_pages` |
 | Go's format and lints | `gofmt -l .`, `go tool -modfile=<path to go/tools/go.mod> golangci-lint run ./...` (`go/.golangci.yml`), the same with `govulncheck ./...`, and `go mod tidy -diff`, in each of the four modules |
-| Go's tests | `go test ./...` in `go/`, with no database. A local `go.work` over the modules is fine and never committed |
+| Go's tests | `go test ./...` in `go/`, with no database, and `go test -tags halogen_dev_mcp ./console` for `halogen:mcp`. A local `go.work` over the modules is fine and never committed |
 | The Go Forge | `DATABASE_URL='sqlite::memory:' go test ./...` in `go/examples/demo`, then in `plugins/redirects`. A server engine takes its URL. `go test ./tests/conformance` runs the HTTP cases |
 | Go Shop and its samples | `DATABASE_URL='sqlite::memory:' go test ./...` in `go/examples/shop` |
 | Frontend | `npm ci`, then `npm run check` (the neutrality gate, knip, the props' types and each workspace's format, lints and generated files), `npm run types:check`, `npm test` and `npm run build`, or one workspace's with `--workspace @halogenhq/react` |
@@ -75,10 +76,12 @@ A published package carries only its own directory, so each backend holds copies
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` | CI |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
+| `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
+| `docs`, each edition's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |
 
-`npm run copies` builds the frontend and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot, and `deploy.yml` deploys The Forge.
+`npm run copies` builds the frontend and the docs and writes CI's copies, `npm run copies:check` compares each with its source, and `npm run copies:restore` puts the committed ones back. Build them to try a change, and restore them before you commit: a pull request contains no build output and none of CI's copies. After a merge that changes their sources, `build.yml` commits them to `main` as Halogen Bot, and `deploy.yml` deploys The Forge.
 
 ### CI
 

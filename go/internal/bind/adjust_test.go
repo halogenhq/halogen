@@ -21,8 +21,8 @@ func TestAFormLeavesOutTheComponentsThatARequestDeniesAndSetsTheOthersProps(t *t
 	]}`), &form); err != nil {
 		t.Fatal(err)
 	}
-	allow := func(allowed bool) func(context.Context) (bool, error) {
-		return func(context.Context) (bool, error) { return allowed, nil }
+	allow := func(allowed bool) *bind.Ability {
+		return &bind.Ability{Allows: func(context.Context) (bool, error) { return allowed, nil }}
 	}
 	props := func(set map[string]any) func(context.Context) (map[string]any, error) {
 		return func(context.Context) (map[string]any, error) { return set, nil }

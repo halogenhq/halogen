@@ -279,10 +279,11 @@ A backend's package carries real files of the frontend, so that a checkout serve
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
+| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` |
 
 - `npm run copies` builds and writes them, `npm run copies:check` compares each with its source and the contract's two copies with `contract/v1`, and `npm run copies:restore` puts back the committed ones.
 - Change the source, never a copy. A pull request contains no build output.
-- The contract's copies are the exception: they are committed with the change to `contract/v1`.
+- The copies of the contract and of `conformance/dev-mcp/server.json` are the exception: they are committed with the change to their source.
 - `.github/workflows/build.yml` commits the copies to `main` as Halogen Bot, and the demo's deploy follows it.
 
 ## Checks

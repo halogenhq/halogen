@@ -23,9 +23,9 @@ import (
 // the form's components, then among its parent's children, and so on down.
 type Adjustment struct {
 	Path []int
-	// VisibleFor, when set, reports whether the user on ctx sees the
-	// component, which the form leaves out with everything in it otherwise.
-	VisibleFor func(ctx context.Context) (bool, error)
+	// VisibleFor, when set, decides who sees the component, which the form
+	// leaves out with everything in it otherwise.
+	VisibleFor *Ability
 	// VisibleOn, when set, reports whether an infolist's component shows on
 	// the record that the View page shows, which leaves it out with
 	// everything in it otherwise.
@@ -72,7 +72,7 @@ func ResolveAdjustments(ctx context.Context, adjustments []Adjustment) (Adjusted
 	for _, adjustment := range adjustments {
 		key := pathKey(adjustment.Path)
 		if adjustment.VisibleFor != nil {
-			visible, err := adjustment.VisibleFor(ctx)
+			visible, err := adjustment.VisibleFor.Allows(ctx)
 			if err != nil {
 				return Adjusted{}, err
 			}

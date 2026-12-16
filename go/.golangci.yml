@@ -1,5 +1,7 @@
 # The examples' modules read this file from their parent directory. govet is among the standard linters.
 version: "2"
+run:
+  build-tags: [halogen_dev_mcp]
 linters:
   default: standard
   enable:

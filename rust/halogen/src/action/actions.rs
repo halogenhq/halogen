@@ -1,6 +1,8 @@
 use std::any::type_name;
 use std::collections::BTreeMap;
 
+#[cfg(feature = "dev-mcp")]
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::group::ActionGroup;
@@ -405,6 +407,17 @@ impl<R: ModelResource> Actions<R> {
 
     pub(crate) fn offers_impersonation(&self) -> bool {
         self.actions().any(RecordAction::impersonates)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared_inputs(&self) -> impl Iterator<Item = (&str, Schema)> {
+        let records = self
+            .actions()
+            .filter_map(|action| Some((action.name(), action.declared_input()?)));
+        records.chain(
+            self.record_less()
+                .filter_map(|action| Some((action.name(), action.declared_input()?))),
+        )
     }
 
     /// Whether the place shows the built-in action `name`, such as the export.

@@ -148,7 +148,7 @@ func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, recor
 	resolved := slices.Clone(adjustments)
 	for _, adjustment := range adjustments {
 		if adjustment.VisibleOn != nil && !adjustment.VisibleOn(record) {
-			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: func(context.Context) (bool, error) { return false, nil }})
+			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}})
 			continue
 		}
 		if len(adjustment.Header) == 0 {
@@ -400,7 +400,7 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 		if entry.VisibleFor == nil {
 			continue
 		}
-		visible, err := entry.VisibleFor(ctx)
+		visible, err := entry.VisibleFor.Allows(ctx)
 		if err != nil {
 			return nil, err
 		}

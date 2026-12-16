@@ -62,6 +62,9 @@ pub(super) trait Runner<R: ModelResource>: Send + Sync {
     fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema;
 }
 
 pub(super) struct Typed<A: Action<R>, R: ModelResource> {
@@ -85,6 +88,11 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
         Box::pin(input_json_schema(self.form.as_ref(), user))
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> Schema {
+        declared_input(self.form.as_ref())
     }
 
     fn shown_fill<'a>(&'a self, user: &'a R::User, fill: Value) -> BoxFuture<'a, Value> {
@@ -242,6 +250,13 @@ pub(super) async fn input_json_schema<I: Input, U: Send + Sync + 'static>(
         Some(form) => Ok(form.json_schema(Operation::Create, &form.access(user).await?)),
         None => Ok(I::json_schema()),
     }
+}
+
+#[cfg(feature = "dev-mcp")]
+pub(super) fn declared_input<I: Input>(form: Option<&Form<I>>) -> Schema {
+    form.map_or_else(I::json_schema, |form| {
+        form.json_schema(Operation::Create, &FieldAccess::default())
+    })
 }
 
 // A Precognition request (D29) stops here with a `204` once the input is valid, so the action never runs.

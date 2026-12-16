@@ -16,6 +16,8 @@ pub(crate) enum Wire {
     UploadToken,
     ValidationErrorResponse,
     Problem,
+    #[cfg(feature = "dev-mcp")]
+    Resource,
 }
 
 #[track_caller]
@@ -86,6 +88,8 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
         Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),
         Wire::Problem => "errors.schema.json#/$defs/Problem".to_owned(),
+        #[cfg(feature = "dev-mcp")]
+        Wire::Resource => "schema.schema.json#/$defs/Resource".to_owned(),
     };
     let validator = Arc::clone(
         VALIDATORS

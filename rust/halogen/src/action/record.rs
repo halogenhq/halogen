@@ -518,6 +518,14 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared_input(&self) -> Option<Schema> {
+        match &self.kind {
+            Kind::Run(runner, _) => Some(runner.declared_input()),
+            Kind::Url(..) => None,
+        }
+    }
+
     /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
     /// resource creates through the create form, rather than [`run`](Self::run).
     pub fn replica(&self) -> Option<&Replica<R::Model>> {
