@@ -4,7 +4,7 @@
 
 use app::admin::resources::PostResource;
 use app::jobs::ReindexPost;
-use app::models::{ActivityEntry, Post, Role};
+use app::models::{ActivityEntry, Post, Role, User};
 use halogen::macro_support::enqueue;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -56,7 +56,7 @@ async fn a_dispatch_in_a_transaction_runs_after_its_commit_alone(app: Applicatio
             .await
     };
 
-    app.halogen()
+    app.halogen::<User>()
         .tenant(&forge)
         .scope(async || {
             let rolled_back = db::transaction(async |_| {
