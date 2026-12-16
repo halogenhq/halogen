@@ -26,18 +26,22 @@
 //! `query` scope, split into terms and matched in the table's search mode. A full-text table's index
 //! covers the table's searchable text columns, which MySQL and MariaDB read only whole, so the search
 //! reads it when its text columns are those, and otherwise matches each term as
-//! [`SearchMode::Contains`](crate::table::SearchMode::Contains) does. A column that the table shows only to some users is searched only for them, so that which records match never tells a
-//! value that the user may not see. Each record found is a result only when the policy lets the user
-//! `view` or `update` it, and it carries its title, the details the resource returns, its URL and its
-//! URL actions, never the record itself. The results of a resource come as a group under its
-//! navigation label, as its sidebar item names it, and each detail's label is words or a key of a
-//! [`Catalog`](crate::i18n::Catalog), worded in the request's locale.
+//! [`SearchMode::Contains`](crate::table::SearchMode::Contains) does. A column that the table shows
+//! only to some users is searched only for them, so that which records match never tells a value that
+//! the user may not see. The most relevant records to a full-text search come first, then those that
+//! `modify_global_search_query` orders first, then those of the highest keys.
+//!
+//! Each record found is a result only when the policy lets the user `view` or `update` it, and it
+//! carries its title, the details the resource returns, its URL and its URL actions, never the record
+//! itself. The results of a resource come as a group under its navigation label, as its sidebar item
+//! names it, and each detail's label is words or a key of a [`Catalog`](crate::i18n::Catalog), worded
+//! in the request's locale.
 //!
 //! The optional hooks of the resource's [`ResourceHooks`](crate::ResourceHooks):
 //!
 //! | Hook | Default |
 //! |---|---|
-//! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms |
+//! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms, which the highest key orders last |
 //! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
 //! | `fn global_search_result_details(record: &Post) -> Vec<(Label, String)>` | None, each label words or a catalog's key |
 //! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when the policy has a `view` that allows it, else the Edit page |
@@ -264,8 +268,8 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
 
     /// The table that the search matches its terms as, from `table`, the table that the user sees:
     /// its term splitting, unless the search sets its own, and its search mode.
-    pub fn table(&self, table: Table<M>) -> Table<M> {
-        let mut table = table;
+    pub fn table(&self, table: &Table<M>) -> Table<M> {
+        let mut table = table.clone();
         if let Some(split) = self.split_terms {
             table.split_search_terms = split;
         }
@@ -594,8 +598,8 @@ mod tests {
     #[test]
     fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
         let table = || Table::<Post>::new().without_split_search_terms();
-        assert_eq!(search().table(table()).search_terms("rust release"), ["rust release"]);
-        let split = search().split_search_terms().table(table());
+        assert_eq!(search().table(&table()).search_terms("rust release"), ["rust release"]);
+        let split = search().split_search_terms().table(&table());
         assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
         assert_eq!(search().limit(), RESULTS_LIMIT);
         assert_eq!(search().results_limit(3).sort(2).sort_order(), Some(2));

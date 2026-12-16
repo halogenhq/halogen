@@ -10,7 +10,7 @@ use super::group::{Group, IntoGroups};
 use super::layout::{ColumnGroup, IntoLayoutComponents};
 use super::sort::{Sort, SortDirection};
 use super::tab::Tab;
-use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, Table, TableColumn};
+use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, Table, TableAccess, TableColumn};
 use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
@@ -477,18 +477,28 @@ impl<M: 'static> Table<M> {
     ///
     /// When a column's `visible_for` checks another user type than `U`.
     pub async fn for_user<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
-        let mut columns = Vec::with_capacity(self.columns.len());
-        let mut withheld = self.withheld.clone();
-        for column in &self.columns {
-            if self.visibility_checked || column.column().is_visible_for(user).await? {
-                columns.push(Arc::clone(column));
-            } else {
-                withheld.push(column.column().name());
+        Ok(self.for_access(&self.access(user).await?))
+    }
+
+    /// What `user`, or a guest when `user` is `None`, may see of the table: everything that
+    /// [`for_user`](Self::for_user) asks of the user.
+    ///
+    /// # Panics
+    ///
+    /// As [`for_user`](Self::for_user).
+    pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<TableAccess> {
+        let mut hidden = Vec::new();
+        if !self.visibility_checked {
+            for (position, column) in self.columns.iter().enumerate() {
+                if !column.column().is_visible_for(user).await? {
+                    hidden.push(position);
+                }
             }
         }
         // A guest writes nothing, so the table offers them no action.
         let read_only = match &self.read_only {
-            _ if user.is_none() => ReadOnly::Checked(true),
+            _ if user.is_none() => true,
+            ReadOnly::Never => false,
             ReadOnly::When(ability) => {
                 let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
                     panic!(
@@ -496,23 +506,38 @@ impl<M: 'static> Table<M> {
                         std::any::type_name::<U>()
                     )
                 });
-                ReadOnly::Checked(ability.check_viewer(user).await?.allowed())
+                ability.check_viewer(user).await?.allowed()
             }
-            checked => checked.clone(),
+            ReadOnly::Checked(read_only) => *read_only,
         };
-        let expansion_access = match (&self.expansion, &self.expansion_access) {
+        let expansion = match (&self.expansion, &self.expansion_access) {
             (Some(infolist), None) => Some(infolist.access(user).await?),
             (_, checked) => checked.clone(),
         };
-        let mut table = Self {
-            columns,
-            withheld,
-            visibility_checked: true,
+        Ok(TableAccess {
+            hidden,
             read_only,
-            expansion_access,
+            expansion,
+        })
+    }
+
+    /// The table as one user sees it, by their `access`.
+    pub fn for_access(&self, access: &TableAccess) -> Self {
+        let mut table = Self {
+            columns: Vec::with_capacity(self.columns.len()),
+            visibility_checked: true,
+            read_only: ReadOnly::Checked(access.read_only),
+            expansion_access: access.expansion.clone(),
             ..self.clone()
         };
-        let filters = table
+        for (position, column) in self.columns.iter().enumerate() {
+            if access.hidden.contains(&position) {
+                table.withheld.push(column.column().name());
+            } else {
+                table.columns.push(Arc::clone(column));
+            }
+        }
+        table.filters = self
             .filters
             .iter()
             .map(|filter| {
@@ -521,8 +546,7 @@ impl<M: 'static> Table<M> {
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();
-        table.filters = filters;
-        Ok(table)
+        table
     }
 
     /// The table without the model columns `columns` at all, as a client outside the panel's pages

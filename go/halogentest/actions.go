@@ -1,9 +1,7 @@
 package halogentest
 
 import (
-	"encoding/json/v2"
 	"net/url"
-	"slices"
 	"testing"
 
 	"go.laravel.com/eventtest"
@@ -168,15 +166,4 @@ func keyTexts(keys []any) []string {
 	}
 
 	return texts
-}
-
-func readPart(t testing.TB, value, target any) {
-	t.Helper()
-	encoded, err := json.Marshal(value)
-	if err == nil {
-		err = json.Unmarshal(encoded, target)
-	}
-	if err != nil {
-		t.Fatalf("the page's %T doesn't read: %v", target, err)
-	}
 }

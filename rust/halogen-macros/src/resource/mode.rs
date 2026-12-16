@@ -15,14 +15,11 @@ pub(crate) struct Mode {
     pub resource_items: TokenStream,
     pub action_fields: TokenStream,
     pub construct_fields: TokenStream,
-    pub table_actions_schema: TokenStream,
     pub row_states: TokenStream,
     pub form_record_actions: TokenStream,
     pub can_view: TokenStream,
     pub target: TokenStream,
     pub slug: TokenStream,
-    pub schema: TokenStream,
-    pub table_actions_for: TokenStream,
     pub can_view_any: TokenStream,
     pub can_create: TokenStream,
     pub authorize_view_any: TokenStream,
@@ -420,12 +417,16 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             let user = user.into();
-            match ability {
-                ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
-                ::halogen::RecordAbility::Update => #update_ability.await,
-                ::halogen::RecordAbility::Delete => #delete_ability.await,
-                #trash_abilities
-            }
+            let ability = answering(ability);
+            let ask = async move {
+                match ability {
+                    ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
+                    ::halogen::RecordAbility::Update => #update_ability.await,
+                    ::halogen::RecordAbility::Delete => #delete_ability.await,
+                    #trash_abilities
+                }
+            };
+            ::halogen::macro_support::decided::<#resource, _, _>(user, record, ability, ask).await
         }
 
         #scope_items
@@ -545,16 +546,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             mcp,
             api,
         ),
-        table_actions_schema: quote! {
-            record_actions: resource.record_actions.to_schema(),
-            toolbar_actions: resource.toolbar_actions.to_schema(),
-        },
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, model).await?;
-            if resource.record_actions.requires_version() {
-                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.set_version(&mut actions, version);
-                }
+            if let ::core::option::Option::Some(version) = &version {
+                resource.record_actions.set_version(&mut actions, version);
             }
             states.insert(key.clone(), actions);
             let allowed = resource.toolbar_actions.allowed(user, model).await?;
@@ -574,28 +569,21 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key,
                 record,
                 entry_urls,
-                header_actions: actions.to_schema_for(user).await?,
+                header_actions: actions.schema_for(user).await?,
                 action_states,
                 can_view,
                 locked_form,
                 infolist,
+                lazy_sections,
             })
         },
         can_view,
         target: quote!(#resource),
         slug: quote!(&self.labels.slug),
-        schema: quote!(resource_schema(self)),
-        table_actions_for: quote! {
-            ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
-                    record_actions: self.record_actions.to_schema_for(user).await?,
-                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
-                })
-            })
-        },
         can_view_any: quote!({
             let _ = scope;
             ::core::result::Result::Ok(#view_any.await?.allowed())
@@ -642,7 +630,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
-                    keys.push(to_json(selected)?[route_key_name].clone());
+                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
                 }
                 input.insert(field.to_owned(), Value::Array(keys));
             }

@@ -195,7 +195,7 @@ pub(crate) async fn join<'a, U: PanelUser>(
     if locked_form.is_some() {
         return Err(laravel::abort(403));
     }
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     if !is_open(&fields, values.as_object().unwrap_or(&Map::new()), &access, field) {
         return Err(laravel::abort(403));
     }

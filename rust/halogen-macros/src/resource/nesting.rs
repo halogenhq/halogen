@@ -17,7 +17,7 @@ pub(super) struct Nesting {
 pub(crate) struct NestedImpl {
     pub target: TokenStream,
     pub slug: TokenStream,
-    pub schema: TokenStream,
+    pub breadcrumbs: TokenStream,
     pub write_target: TokenStream,
     pub methods: TokenStream,
 }
@@ -141,7 +141,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                         page,
                         #registration_slug,
                         #simple,
-                        |record| route_key(&to_json(record)?),
+                        route_key_of,
                     )
                 }
             },
@@ -234,7 +234,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 let labels = #labels;
                 let index = <#parent as ::halogen::ModelResource>::page_url(::halogen::ResourcePage::Index)?;
                 let mut key = ::std::string::String::new();
-                let page = ::halogen::macro_support::by_route_key(page, &mut key, |record| route_key(&to_json(record)?))?;
+                let page = ::halogen::macro_support::by_route_key(page, &mut key, route_key_of)?;
                 ::core::result::Result::Ok(page.nested_url(&index, parent, &labels.slug))
             }
         },
@@ -290,12 +290,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
         bound: Some(NestedImpl {
             target: quote!(Nested),
             slug: quote!(&self.slug),
-            schema: quote!({
-                let mut schema = resource_schema(self);
-                schema.slug = ::core::clone::Clone::clone(&self.slug);
-                schema.breadcrumbs = ::core::clone::Clone::clone(&self.breadcrumbs);
-                schema
-            }),
+            breadcrumbs: quote!(::core::clone::Clone::clone(&self.breadcrumbs)),
             write_target: quote!(Nested),
             methods: parent_model_method,
         }),

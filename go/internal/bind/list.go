@@ -540,52 +540,42 @@ func indexMatch(d db.Dialect, searched Searched, words []string) (match, bool) {
 	return match{fullText: &search}, search.Terms != ""
 }
 
-// Relevance orders b's records by how relevant they are to a full-text
-// search of search in searched's full-text columns, the most relevant
-// first, and those that its index doesn't find after them. It returns the
-// scores that the order reads, which [Ranked] joins b's records with, or b
-// as it is and none when the index has nothing to find.
-func Relevance[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) (*model.Builder[M], *db.Query) {
-	terms, scores := searched.relevance(db.From(ctx).Dialect(), search)
-
-	return ordered(b, terms), scores
-}
-
 const (
 	rankedAlias = "halogen_ranked"
 	rankedKey   = "halogen_ranked_key"
 	rankedScore = "halogen_ranked_score"
 )
 
-// The scores of the rows that the index matches join the records by their keys, so that the database ranks those rows
-// alone, not the records found through an author's name.
-func (s Searched) relevance(d db.Dialect, search string) ([]orderTerm, *db.Query) {
+// The most relevant to a full-text search first, and the records that its index doesn't find after them. The scores of
+// the rows that the index matches join the records by their keys, so that the database ranks those rows alone, not the
+// records found through an author's name.
+func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 	words := searchTerms(search)
 	if s.Mode != schema.SearchModeFullText || len(s.FullText) == 0 || len(words) == 0 {
-		return nil, nil
+		return nil
 	}
 	found, ok := indexMatch(d, s, words)
 	if !ok {
-		return nil, nil
+		return nil
 	}
-	terms := sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite)
-	if d == db.SQLite {
+	scores := &orderJoin{alias: rankedAlias, key: rankedKey, column: s.Table + "." + s.Key}
+	switch matched := db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey); {
+	case d == db.SQLite:
 		fts := fulltext.Table(s.Table)
 		// Distinct, a no-op on rowids, keeps SQLite from flattening the scores into the join, which would run the match
 		// once per record.
-		return terms, db.Table(fts).
+		scores.sub = db.Table(fts).
 			SelectRaw("rowid as "+rankedKey).
 			SelectRaw("rank as "+rankedScore).
 			WhereRaw(d.Quote(fts)+" match ?", found.args...).
 			Distinct()
+	case found.fullText == nil:
+		scores.sub = found.where(matched).SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
+	default:
+		scores.sub = found.where(matched).SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
 	}
 
-	scores := found.where(db.Table(s.Table).Select(s.Table + "." + s.Key + " as " + rankedKey))
-	if found.fullText == nil {
-		return terms, scores.SelectRaw(fulltext.VectorScore(d, s.Table)+" as "+rankedScore, found.args...)
-	}
-
-	return terms, scores.SelectRaw(fulltext.Score(d, found.fullText.Columns, s.Language)+" as "+rankedScore, found.fullText.Terms)
+	return scores.read(sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite))
 }
 
 func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, text string) (*model.Builder[M], bool, error) {

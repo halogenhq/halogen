@@ -72,15 +72,19 @@ impl Version {
         });
         let version_fns = version_check.then(|| {
             quote! {
+                /// The value of the record's version column or `updated_at`, as a token (D24).
+                fn version_column(model: &ResourceModel) -> ::core::option::Option<Value> {
+                    let name: ::core::option::Option<&str> = #version_column;
+                    name.and_then(|name| {
+                        <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
+                    })
+                    .and_then(|column| token((column.value)(model)))
+                }
+
                 /// The record's version token (D24), from its version column or `updated_at`, or else
                 /// from `projected`, its edit record with the items of its has-many repeaters.
                 fn version_of(model: &ResourceModel, projected: &Value) -> Value {
-                    let name: ::core::option::Option<&str> = #version_column;
-                    let column = name
-                        .and_then(|name| {
-                            <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
-                        })
-                        .and_then(|column| token((column.value)(model)));
+                    let column = version_column(model);
                     #children_in_token
                     ::halogen::macro_support::version_token(column, projected)
                 }
@@ -101,11 +105,20 @@ impl Version {
             }
         });
         // An action that requires a version compares the record's own token, from its version column or
-        // `updated_at`, or else from its edit record, which the row's state and the run read alike.
+        // `updated_at`, or else from its edit record, which the row's state and the run read alike, and which
+        // only a token made of it encodes.
+        let column_alone = (!has_children).then(|| {
+            quote! {
+                if let ::core::option::Option::Some(version) = version_column(model) {
+                    return ::core::result::Result::Ok(::core::option::Option::Some(version));
+                }
+            }
+        });
         let current_version = if version_check {
             quote! {
                 /// The record's version token (D24), which an action that requires one compares.
                 fn current_version(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<::core::option::Option<Value>> {
+                    #column_alone
                     ::core::result::Result::Ok(::core::option::Option::Some(version_of(model, &edit_record(resource, model)?)))
                 }
             }

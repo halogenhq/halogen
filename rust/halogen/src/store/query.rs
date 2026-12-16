@@ -1,6 +1,5 @@
-use serde_json::Value;
-
-use crate::table::Row;
+use crate::resource::attributes::attribute_of;
+use crate::table::{Row, option_text};
 
 /// What a [`RecordStore::update`](super::RecordStore::update) did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,16 +15,13 @@ pub enum Stored<R> {
 /// The key of `record`, the value of its field [`Row::KEY`], as the resource's URLs name it: a string
 /// as it is, and a number or a boolean as its JSON text.
 pub fn record_key<R: Row>(record: &R) -> laravel::Result<String> {
-    let mut fields = serde_json::to_value(record)?;
-    match fields.get_mut(R::KEY).map(Value::take) {
-        Some(Value::String(key)) => Ok(key),
-        Some(key @ (Value::Number(_) | Value::Bool(_))) => Ok(key.to_string()),
-        _ => Err(laravel::Error::msg(format!(
+    option_text(&attribute_of(record, R::KEY)?).ok_or_else(|| {
+        laravel::Error::msg(format!(
             "the row `{}` serializes no key in its field `{}`",
             std::any::type_name::<R>(),
             R::KEY
-        ))),
-    }
+        ))
+    })
 }
 
 #[cfg(test)]

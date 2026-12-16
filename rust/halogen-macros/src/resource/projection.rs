@@ -10,8 +10,11 @@ pub(super) struct Projection {
     pub(super) keys: TokenStream,
     pub(super) attributes_fields: TokenStream,
     pub(super) construct: TokenStream,
+    /// The names of the attributes that the list's rows carry, for `index_row_of`.
     pub(super) index_names: TokenStream,
+    /// The row of the record `model`, with the values of its relation columns in `shown`.
     pub(super) index_row_of: TokenStream,
+    /// The record `model` of the edit and View pages.
     pub(super) edit_record_of: TokenStream,
 }
 
@@ -28,13 +31,14 @@ impl Projection {
             }),
             index_names: TokenStream::new(),
             index_row_of: quote!({
-                let mut record = record;
+                let mut record = to_json(model)?;
                 if let Value::Object(attributes) = &mut record {
+                    attributes.extend(relation_values(model, &shown)?);
                     attributes.extend(record_states(table, model, narrowing.lazy_states()));
                 }
                 record
             }),
-            edit_record_of: quote!(record),
+            edit_record_of: quote!(to_json(model)?),
         }
     }
 
@@ -52,9 +56,10 @@ impl Projection {
         let model = &args.model.segments.last().expect("a path has a segment").ident;
         let mut index = Vec::new();
         let mut edit = Vec::new();
-        if let Some(title) = &args.record_title_attribute {
-            Key::push(&mut index, title.clone(), column_name(title));
-            Key::push(&mut edit, title.clone(), column_name(title));
+        let title = args.record_title_attribute.as_ref().map(column_name);
+        if let (Some(title), Some(name)) = (&args.record_title_attribute, &title) {
+            Key::push(&mut index, title.clone(), name.clone());
+            Key::push(&mut edit, title.clone(), name.clone());
         }
         for column in shown_columns {
             Key::push(&mut index, column.clone(), column_name(column));
@@ -72,6 +77,7 @@ impl Projection {
             let name = LitStr::new(&relation.unraw().to_string(), relation.span());
             Key::push(&mut edit, relation.clone(), quote!(#name));
         }
+        let is_title = title.map(|title| quote!(|| key == #title));
         let index_keys = index.iter().map(|key| &key.name);
         let edit_keys = edit.iter().map(|key| &key.name);
         Ok(Self {
@@ -86,11 +92,24 @@ impl Projection {
                     /// key, its title, and the form's fields.
                     const EDIT_KEYS: &'static [&'static str] =
                         &[<ResourceModel as ::laravel::model::Model>::META.route_key, #(#edit_keys),*];
+
+                    /// The attributes that the list page receives of a record when it shows `table`: its
+                    /// route key, its title, and the table's columns with the columns of their
+                    /// descriptions.
+                    fn index_names(table: &::halogen::table::Table<ResourceModel>) -> ::std::vec::Vec<&'static str> {
+                        let is_shown = |key: &str| {
+                            key == <ResourceModel as ::laravel::model::Model>::META.route_key
+                                #is_title
+                                || table.iter_columns().any(|column| {
+                                    column.name() == key || column.description().is_some_and(|name| name == key)
+                                })
+                        };
+                        Self::INDEX_KEYS.iter().copied().filter(|key| is_shown(key)).collect()
+                    }
                 }
             },
             attributes_fields: quote! {
-                index_attributes: ::std::vec::Vec<::std::string::String>,
-                edit_attributes: ::std::vec::Vec<::std::string::String>,
+                edit_attributes: ::std::vec::Vec<&'static str>,
             },
             construct: quote! {
                 let mut resource = Self {
@@ -98,12 +117,10 @@ impl Projection {
                     table,
                     labels,
                     #fields
-                    index_attributes: ::std::vec::Vec::new(),
                     edit_attributes: ::std::vec::Vec::new(),
                 };
                 let schema = resource_schema(&resource);
-                resource.index_attributes = ::halogen::macro_support::index_attributes(&schema);
-                for name in &resource.index_attributes {
+                for name in &::halogen::macro_support::index_attributes(&schema) {
                     // A computed column's value, and a relation manager's join row's, isn't an attribute.
                     let is_attribute = !resource
                         .table
@@ -117,13 +134,12 @@ impl Projection {
                         ));
                     }
                 }
-                resource.edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
+                let mut edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
                 // No column holds an extra input, so the record has none to show.
                 let form = &resource.form;
-                resource
-                    .edit_attributes
+                edit_attributes
                     .retain(|name| !form.fields().any(|field| field.name() == name && field.is_extra_input()));
-                for name in &resource.edit_attributes {
+                for name in &edit_attributes {
                     if !Self::EDIT_KEYS.contains(&name.as_str()) {
                         resource.problems.push(::std::format!(
                             "{} can't show `{name}` on the edit page: write its column as `{}::{name}` in `form()`",
@@ -132,32 +148,25 @@ impl Projection {
                         ));
                     }
                 }
+                resource.edit_attributes = Self::EDIT_KEYS
+                    .iter()
+                    .copied()
+                    .filter(|key| edit_attributes.iter().any(|name| name == key))
+                    .collect();
                 resource
             },
-            index_names: quote! {
-                let names: ::std::vec::Vec<::std::string::String> = resource
-                    .index_attributes
-                    .iter()
-                    .cloned()
-                    .chain(shown.iter().map(|name| ::std::string::String::from(*name)))
-                    .chain(
-                        table
-                            .iter_columns()
-                            .filter_map(::halogen::table::Column::description)
-                            .map(::std::string::String::from),
-                    )
-                    .collect();
-            },
+            index_names: quote!(let names = #resource::index_names(table);),
             index_row_of: quote!({
-                let mut row = ::halogen::macro_support::project(record, #resource::INDEX_KEYS.iter().copied(), &names);
+                let relations = relation_values(model, &shown)?;
+                let mut row = ::halogen::macro_support::attributes_of(model, &names, relations)?;
                 row.extend(record_states(table, model, narrowing.lazy_states()));
                 Value::Object(row)
             }),
-            edit_record_of: quote!(Value::Object(::halogen::macro_support::project(
-                record,
-                #resource::EDIT_KEYS.iter().copied(),
+            edit_record_of: quote!(Value::Object(::halogen::macro_support::attributes_of(
+                model,
                 &resource.edit_attributes,
-            ))),
+                Map::new(),
+            )?)),
         })
     }
 }

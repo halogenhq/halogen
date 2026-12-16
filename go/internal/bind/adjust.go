@@ -56,22 +56,31 @@ func MessageOf(label *i18n.Label) func(ctx context.Context) string {
 	return label.Message
 }
 
-// Adjust returns form with the adjustments of its components for the
-// request on ctx: without the components that their VisibleFor leaves out,
-// and with the props that the others take. It reads the form as it was
-// bound, so it runs before anything that leaves fields out.
-func Adjust(ctx context.Context, adjustments []Adjustment, form schema.Form) (schema.Form, error) {
-	dropped := map[string]bool{}
-	props := map[string]map[string]jsontext.Value{}
+// Adjusted is what a request makes of a form's adjustments, as data: the
+// components that it leaves out and the props that it gives the others,
+// each by its place in the form. It holds all that the request decides, so
+// applying it takes no context.
+type Adjusted struct {
+	Dropped map[string]bool                      `json:"dropped,omitempty"`
+	Props   map[string]map[string]jsontext.Value `json:"props,omitempty"`
+}
+
+// ResolveAdjustments returns what adjustments make of their form for the
+// request on ctx.
+func ResolveAdjustments(ctx context.Context, adjustments []Adjustment) (Adjusted, error) {
+	var resolved Adjusted
 	for _, adjustment := range adjustments {
 		key := pathKey(adjustment.Path)
 		if adjustment.VisibleFor != nil {
 			visible, err := adjustment.VisibleFor(ctx)
 			if err != nil {
-				return schema.Form{}, err
+				return Adjusted{}, err
 			}
 			if !visible {
-				dropped[key] = true
+				if resolved.Dropped == nil {
+					resolved.Dropped = map[string]bool{}
+				}
+				resolved.Dropped[key] = true
 				continue
 			}
 		}
@@ -80,33 +89,55 @@ func Adjust(ctx context.Context, adjustments []Adjustment, form schema.Form) (sc
 		}
 		set, err := adjustment.Props(ctx)
 		if err != nil {
-			return schema.Form{}, err
+			return Adjusted{}, err
 		}
 		for name, value := range set {
-			encoded, err := json.Marshal(value)
+			encoded, err := json.Marshal(value, json.Deterministic(true))
 			if err != nil {
-				return schema.Form{}, err
+				return Adjusted{}, err
 			}
-			if props[key] == nil {
-				props[key] = map[string]jsontext.Value{}
+			if resolved.Props == nil {
+				resolved.Props = map[string]map[string]jsontext.Value{}
 			}
-			props[key][name] = encoded
+			if resolved.Props[key] == nil {
+				resolved.Props[key] = map[string]jsontext.Value{}
+			}
+			resolved.Props[key][name] = encoded
 		}
 	}
-	if len(dropped) == 0 && len(props) == 0 {
+
+	return resolved, nil
+}
+
+// Form returns form with what the request made of its components: without
+// those that it leaves out, and with the props that the others take. It
+// reads the form as it was bound, so it runs before anything that leaves
+// fields out.
+func (a Adjusted) Form(form schema.Form) (schema.Form, error) {
+	if len(a.Dropped) == 0 && len(a.Props) == 0 {
 		return form, nil
 	}
 	within := map[string]bool{}
-	for key := range dropped {
+	for key := range a.Dropped {
 		markWithin(within, key)
 	}
-	for key := range props {
+	for key := range a.Props {
 		markWithin(within, key)
 	}
-	components, err := adjusted(form.Components, nil, dropped, props, within)
+	components, err := adjusted(form.Components, nil, a.Dropped, a.Props, within)
 	form.Components = components
 
 	return form, err
+}
+
+// Adjust returns form with its adjustments for the request on ctx.
+func Adjust(ctx context.Context, adjustments []Adjustment, form schema.Form) (schema.Form, error) {
+	resolved, err := ResolveAdjustments(ctx, adjustments)
+	if err != nil {
+		return schema.Form{}, err
+	}
+
+	return resolved.Form(form)
 }
 
 // TablePart is a kind of a table's parts that a [TableAdjustment] changes.
@@ -147,11 +178,67 @@ type TableAdjustment struct {
 	Form []Adjustment
 }
 
-// AdjustTable returns table with the adjustments of its columns, filters
-// and tabs for the request on ctx. It copies what it changes, so the table
-// as it was bound stays the same for every request.
-func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schema.Table) (schema.Table, error) {
-	if len(adjustments) == 0 {
+// AdjustedTable is what a request makes of a table's adjustments, as data,
+// in their order.
+type AdjustedTable []AdjustedPart
+
+// AdjustedPart is what a request makes of one [TableAdjustment]: its words,
+// and what it makes of a filter's form.
+type AdjustedPart struct {
+	Part        TablePart                     `json:"part"`
+	Index       int                           `json:"index"`
+	Label       *string                       `json:"label,omitzero"`
+	Texts       map[string]string             `json:"texts,omitempty"`
+	Summaries   map[schema.SummaryKind]string `json:"summaries,omitempty"`
+	Constraints map[string]string             `json:"constraints,omitempty"`
+	Form        *Adjusted                     `json:"form,omitzero"`
+}
+
+// ResolveTable returns what adjustments make of their table for the request
+// on ctx.
+func ResolveTable(ctx context.Context, adjustments []TableAdjustment) (AdjustedTable, error) {
+	resolved := make(AdjustedTable, 0, len(adjustments))
+	for _, adjustment := range adjustments {
+		part := AdjustedPart{Part: adjustment.Part, Index: adjustment.Index, Texts: wordsOf(ctx, adjustment.Texts), Constraints: wordsOf(ctx, adjustment.Constraints)}
+		if adjustment.Label != nil {
+			part.Label = new(adjustment.Label(ctx))
+		}
+		for _, summary := range adjustment.Summaries {
+			if part.Summaries == nil {
+				part.Summaries = map[schema.SummaryKind]string{}
+			}
+			part.Summaries[summary.Kind] = summary.Label(ctx)
+		}
+		if len(adjustment.Form) > 0 {
+			form, err := ResolveAdjustments(ctx, adjustment.Form)
+			if err != nil {
+				return nil, err
+			}
+			part.Form = &form
+		}
+		resolved = append(resolved, part)
+	}
+
+	return resolved, nil
+}
+
+func wordsOf(ctx context.Context, texts map[string]func(ctx context.Context) string) map[string]string {
+	if len(texts) == 0 {
+		return nil
+	}
+	words := make(map[string]string, len(texts))
+	for name, text := range texts {
+		words[name] = text(ctx)
+	}
+
+	return words
+}
+
+// Table returns table with what the request made of its columns, filters
+// and tabs. It copies what it changes, so the table as it was bound stays
+// the same for every request.
+func (a AdjustedTable) Table(table schema.Table) (schema.Table, error) {
+	if len(a) == 0 {
 		return table, nil
 	}
 	table.Columns = slices.Clone(table.Columns)
@@ -159,86 +246,30 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	table.Tabs = slices.Clone(table.Tabs)
 	table.Groups = slices.Clone(table.Groups)
 	table.FiltersFormSchema = slices.Clone(table.FiltersFormSchema)
-	for _, adjustment := range adjustments {
-		switch adjustment.Part {
+	for _, part := range a {
+		switch part.Part {
 		case TableColumn:
-			column := &table.Columns[adjustment.Index]
-			texts := adjustment.Texts
-			if adjustment.Label != nil {
-				texts = maps.Clone(texts)
-				if texts == nil {
-					texts = map[string]func(ctx context.Context) string{}
-				}
-				texts["label"] = adjustment.Label
-			}
-			props, err := textProps(ctx, column.Props, texts)
-			if err != nil {
-				return schema.Table{}, err
-			}
-			column.Props = props
-			if len(adjustment.Summaries) == 0 {
-				continue
-			}
-			if column.Props, err = entryProps(column.Props, "summarizers", func(summarizer *schema.Summarizer) {
-				for _, summary := range adjustment.Summaries {
-					if summary.Kind == summarizer.Kind {
-						summarizer.Label = new(summary.Label(ctx))
-					}
-				}
-			}); err != nil {
+			if err := part.column(&table.Columns[part.Index]); err != nil {
 				return schema.Table{}, err
 			}
 		case TableFilter:
-			filter := &table.Filters[adjustment.Index]
-			if adjustment.Label != nil {
-				filter.Label = adjustment.Label(ctx)
-			}
-			props, err := textProps(ctx, filter.Props, adjustment.Texts)
-			if err != nil {
+			if err := part.filter(&table.Filters[part.Index]); err != nil {
 				return schema.Table{}, err
 			}
-			filter.Props = props
-			if len(adjustment.Constraints) > 0 {
-				if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
-					if label, ok := adjustment.Constraints[constraint.Name]; ok {
-						constraint.Label = label(ctx)
-					}
-				}); err != nil {
-					return schema.Table{}, err
-				}
-			}
-			if len(adjustment.Form) == 0 {
-				continue
-			}
-			var form schema.Form
-			if err := json.Unmarshal(filter.Props["form"], &form); err != nil {
-				return schema.Table{}, fmt.Errorf("the %s filter's form: %w", filter.Name, err)
-			}
-			form, err = Adjust(ctx, adjustment.Form, form)
-			if err != nil {
-				return schema.Table{}, err
-			}
-			encoded, err := json.Marshal(form)
-			if err != nil {
-				return schema.Table{}, err
-			}
-			filter.Props = maps.Clone(filter.Props)
-			filter.Props["form"] = encoded
 		case TableTab:
-			if adjustment.Label != nil {
-				table.Tabs[adjustment.Index].Label = adjustment.Label(ctx)
+			if part.Label != nil {
+				table.Tabs[part.Index].Label = *part.Label
 			}
 		case TableGroup:
-			if adjustment.Label != nil {
-				table.Groups[adjustment.Index].Label = adjustment.Label(ctx)
+			if part.Label != nil {
+				table.Groups[part.Index].Label = *part.Label
 			}
 		case TableFiltersForm:
-			if description, ok := adjustment.Texts["description"]; ok {
-				table.FiltersFormSchema[adjustment.Index].Description = new(description(ctx))
+			if description, ok := part.Texts["description"]; ok {
+				table.FiltersFormSchema[part.Index].Description = &description
 			}
 		case TableSelf:
-			for prop, text := range adjustment.Texts {
-				words := text(ctx)
+			for prop, words := range part.Texts {
 				switch prop {
 				case "heading":
 					table.Heading = &words
@@ -258,7 +289,76 @@ func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schem
 	return table, nil
 }
 
-func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[string]func(ctx context.Context) string) (map[string]jsontext.Value, error) {
+func (p AdjustedPart) column(column *schema.Column) error {
+	texts := p.Texts
+	if p.Label != nil {
+		texts = maps.Clone(texts)
+		if texts == nil {
+			texts = map[string]string{}
+		}
+		texts["label"] = *p.Label
+	}
+	var err error
+	if column.Props, err = textProps(column.Props, texts); err != nil || len(p.Summaries) == 0 {
+		return err
+	}
+	column.Props, err = entryProps(column.Props, "summarizers", func(summarizer *schema.Summarizer) {
+		if label, ok := p.Summaries[summarizer.Kind]; ok {
+			summarizer.Label = &label
+		}
+	})
+
+	return err
+}
+
+func (p AdjustedPart) filter(filter *schema.Filter) error {
+	if p.Label != nil {
+		filter.Label = *p.Label
+	}
+	var err error
+	if filter.Props, err = textProps(filter.Props, p.Texts); err != nil {
+		return err
+	}
+	if len(p.Constraints) > 0 {
+		if filter.Props, err = entryProps(filter.Props, "constraints", func(constraint *schema.QueryConstraint) {
+			if label, ok := p.Constraints[constraint.Name]; ok {
+				constraint.Label = label
+			}
+		}); err != nil {
+			return err
+		}
+	}
+	if p.Form == nil {
+		return nil
+	}
+	var form schema.Form
+	if err := json.Unmarshal(filter.Props["form"], &form); err != nil {
+		return fmt.Errorf("the %s filter's form: %w", filter.Name, err)
+	}
+	if form, err = p.Form.Form(form); err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(form)
+	if err != nil {
+		return err
+	}
+	filter.Props = maps.Clone(filter.Props)
+	filter.Props["form"] = encoded
+
+	return nil
+}
+
+// AdjustTable returns table with its adjustments for the request on ctx.
+func AdjustTable(ctx context.Context, adjustments []TableAdjustment, table schema.Table) (schema.Table, error) {
+	resolved, err := ResolveTable(ctx, adjustments)
+	if err != nil {
+		return schema.Table{}, err
+	}
+
+	return resolved.Table(table)
+}
+
+func textProps(props map[string]jsontext.Value, texts map[string]string) (map[string]jsontext.Value, error) {
 	if len(texts) == 0 {
 		return props, nil
 	}
@@ -267,7 +367,7 @@ func textProps(ctx context.Context, props map[string]jsontext.Value, texts map[s
 		props = map[string]jsontext.Value{}
 	}
 	for prop, text := range texts {
-		encoded, err := json.Marshal(text(ctx))
+		encoded, err := json.Marshal(text)
 		if err != nil {
 			return nil, err
 		}

@@ -1,13 +1,14 @@
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{Entry, EntryRelation, InfolistActions, SuffixAction, entry_states, resolve_states};
 use crate::ModelResource;
 use crate::action::Actions;
 use crate::form::field::FieldAbility;
-use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, tuples};
+use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, positions, tuples};
 use crate::model_column::RelationValue;
 use crate::schema::{self, Operation, Responsive, Visibility};
 
@@ -165,12 +166,18 @@ impl<M> std::fmt::Debug for Infolist<M> {
 /// [`Infolist::access`] and [`Infolist::access_on`] find it: the entries and layouts that their
 /// `visible_for` and `visible_with` hide, with the entries of those layouts, and on a record, the
 /// entries' suffix actions and the sections' header actions with their states.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct InfolistAccess {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     hidden: Vec<&'static str>,
-    denied: Vec<FieldAbility>,
-    rejected: Vec<RecordCheck>,
+    // Each with its layout's position in the infolist, by which a resource's `SchemaAnswer` names it.
+    #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
+    denied: Vec<(usize, FieldAbility)>,
+    #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
+    rejected: Vec<(usize, RecordCheck)>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     actions: BTreeMap<&'static str, schema::EntryAction>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     header_actions: BTreeMap<String, schema::EntryAction>,
 }
 
@@ -184,11 +191,11 @@ impl InfolistAccess {
         shown
             .visible_for
             .as_ref()
-            .is_some_and(|ability| self.denied.contains(ability))
+            .is_some_and(|ability| self.denied.iter().any(|(_, denied)| denied == ability))
             || shown
                 .visible_with
                 .as_ref()
-                .is_some_and(|check| self.rejected.contains(check))
+                .is_some_and(|check| self.rejected.iter().any(|(_, rejected)| rejected == check))
     }
 
     pub(crate) fn header_action(&self, action: &str) -> Option<&schema::EntryAction> {
@@ -262,6 +269,12 @@ impl<M: 'static> Infolist<M> {
         }
     }
 
+    /// The keys of the lazy sections that one user may see, by their `access`.
+    pub fn lazy_sections(&self, access: &InfolistAccess) -> Vec<String> {
+        let shown = self.to_schema_for(access);
+        shown.lazy_sections().into_iter().map(str::to_owned).collect()
+    }
+
     /// What `user`, or a guest when `user` is `None`, may see of the infolist on every record, as the
     /// pages without a record receive it: the entries and layouts that their `visible_for` hides,
     /// with the entries of those layouts. A `visible_with` closure needs a record, so this leaves
@@ -273,12 +286,12 @@ impl<M: 'static> Infolist<M> {
     pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<InfolistAccess> {
         let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
         let mut access = InfolistAccess::default();
-        for layout in self.all_layouts() {
+        for (position, layout) in self.all_layouts().enumerate() {
             let Some(ability) = &layout.shown.visible_for else {
                 continue;
             };
             if !ability.allows(user).await? {
-                access.denied.push(ability.clone());
+                access.denied.push((position, ability.clone()));
                 access.hide(&layout);
             }
         }
@@ -305,12 +318,12 @@ impl<M: 'static> Infolist<M> {
         record: &M,
     ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access(user).await?;
-        for layout in self.all_layouts() {
+        for (position, layout) in self.all_layouts().enumerate() {
             let Some(check) = &layout.shown.visible_with else {
                 continue;
             };
             if !access.hides(layout.shown) && !check.allows(record) {
-                access.rejected.push(check.clone());
+                access.rejected.push((position, check.clone()));
                 access.hide(&layout);
             }
         }
@@ -518,7 +531,7 @@ async fn resource_actions<R: ModelResource>(
         if let Some(version) = version {
             place.set_version(&mut states, version);
         }
-        for item in place.to_schema_for(user).await? {
+        for item in place.schema_for(user).await? {
             for action in item.actions() {
                 found.push((action.clone(), states.remove(&action.name)));
             }

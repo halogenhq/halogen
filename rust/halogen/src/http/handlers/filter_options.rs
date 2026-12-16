@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::PanelId;
 use crate::form::OPTIONS_LIMIT;
 use crate::resource::RecordOptions;
+use crate::resource::pages::table_schema;
 use crate::schema::SelectOption;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
@@ -23,9 +24,8 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     if !resource.authorization().can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
-    let schema = resource.schema().index_schema(Some(&user), &[]).await?;
-    let relationship = schema
-        .table
+    let table = table_schema(&**resource, Some(&user)).await?;
+    let relationship = table
         .filters
         .iter()
         .find(|candidate| candidate.name == filter)

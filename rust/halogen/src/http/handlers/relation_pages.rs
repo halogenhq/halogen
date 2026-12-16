@@ -6,8 +6,9 @@ use serde_json::{Map, Value};
 
 use super::field_options::{FieldOptions, parent, search};
 use super::relation_managers::manager_page;
-use super::resources::{self, page_schema};
+use super::resources::{self, list_answer, schema_prop};
 use crate::form::Operation;
+use crate::http::partial;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::page::{
@@ -18,9 +19,10 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
-use crate::schema::{PageComponent, Status};
+use crate::resource::decisions::reading_erased;
+use crate::schema::{PageComponent, Status, SubNavigationItem};
 use crate::tenancy::Segments;
-use crate::{Notification, Panel, Resource, ResourcePage};
+use crate::{ErasedRecord, Notification, Panel, RecordAbility, Resource, ResourcePage};
 use crate::{PanelId, PanelUser};
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
@@ -33,15 +35,14 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     for sub_page in resource.navigation().sub_navigation() {
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
-                let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
+                let (owner, sub_navigation) = owner(&panel, &user, &*resource, &key, &page).await?;
                 enter_record_page(&*resource, &owner);
                 let version = resource.reads().record_version(&owner)?;
                 let title = record_page.label();
                 let frame = RecordFrame {
                     slug: record_page_path(resource.identity().slug(), &key, &page),
                     breadcrumbs: record_breadcrumbs(&panel, &*resource, &owner, &key, title)?,
-                    sub_navigation: sub_navigation(&panel, &user, &*resource, &owner, &key, ActivePage::Slug(&page))
-                        .await?,
+                    sub_navigation,
                     sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key).await?,
                 };
                 let props = record_page.show(&panel, &user, owner, version, frame).await?;
@@ -56,8 +57,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let nested = panel
         .find_nested(&*resource, &page)
         .ok_or_else(|| laravel::abort(404))?;
-    let owner = resource.authorization().owner(&user, ResourcePage::View(&key)).await?;
-    let items = sub_navigation(&panel, &user, &*resource, &owner, &key, ActivePage::Slug(&page)).await?;
+    let (owner, items) = owner(&panel, &user, &*resource, &key, &page).await?;
     let nodes = icon_nodes::of(&items);
     let mut props = Props::new().with("subNavigation", items);
     if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key).await? {
@@ -142,39 +142,35 @@ async fn relation_page<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let manager = registered.manager();
     let name = manager.relationship();
-    let owner = resource.authorization().owner(user, ResourcePage::View(key)).await?;
+    let slug = relation_slug(name);
+    let (owner, items) = owner(panel, user, &**resource, key, &slug).await?;
     related_for(panel, user, manager.related_model()).await?;
     enter_record_page(&**resource, &owner);
     let title = manager.title();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
-    let slug = relation_slug(name);
-    let items = sub_navigation(panel, user, &**resource, &owner, key, ActivePage::Slug(&slug)).await?;
-    let (schema, _, schema_prop) = page_schema(panel, user, resource).await?;
+    let component = PageComponent::ResourcesRelated;
+    let schema_prop = if partial::takes(request, component, "resource") {
+        schema_prop(resource, list_answer(panel, user, &**resource).await?)?
+    } else {
+        inertia::null()
+    };
+    let identity = resource.identity();
     let mut record = Map::new();
-    record.insert(schema.record_route_key_name.clone(), Value::String(key.to_owned()));
-    if let Some(attribute) = &schema.record_title_attribute {
-        record.insert(
-            attribute.clone(),
-            Value::String(resource.identity().record_title(&owner)?),
-        );
+    record.insert(identity.record_route_key_name().into(), Value::String(key.to_owned()));
+    if let Some(attribute) = identity.record_title_attribute() {
+        record.insert(attribute.into(), Value::String(identity.record_title(&owner)?));
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
-    let (table_panel, table_user, table_resource, registered_manager) =
-        (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
-    let (table_key, table_query) = (key.to_owned(), query_string);
+    let (table_panel, table_user, registered_manager) = (panel.clone(), user.clone(), registered.clone());
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
-        let owner = table_resource
-            .authorization()
-            .owner(&table_user, ResourcePage::View(&table_key))
-            .await?;
         let related = related_for(&table_panel, &table_user, manager.related_model()).await?;
-        let bound = manager.bind(owner, related)?;
+        let bound = manager.bind(&owner, related)?;
         manager_page(
             &table_panel,
             &table_user,
             &*bound,
-            &scoped_query(&table_query, name),
+            &scoped_query(&query_string, name),
             Operation::Edit,
         )
         .await
@@ -197,10 +193,30 @@ async fn relation_page<U: PanelUser>(
     if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
         props = props.with("subNavigationBadges", badges);
     }
-    Ok(inertia::render(PageComponent::ResourcesRelated, props).into_response())
+    Ok(inertia::render(component, props).into_response())
 }
 
-fn enter_record_page<U>(resource: &dyn Resource<U>, record: &crate::ErasedRecord<'_>) {
+// The record of one of its own pages, which its policy's `view` lets `user` open, and the page's sub-navigation,
+// which takes the same answer.
+async fn owner<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    key: &str,
+    page: &str,
+) -> laravel::Result<(ErasedRecord<'static>, Vec<SubNavigationItem>)> {
+    let authorization = resource.authorization();
+    let owner = authorization.record(user, key).await?;
+    let items = reading_erased(user, &owner, async {
+        let view = authorization.access(user, &owner, RecordAbility::View).await?;
+        view.authorize()?;
+        sub_navigation(panel, user, resource, &owner, key, ActivePage::Slug(page)).await
+    })
+    .await?;
+    Ok((owner, items))
+}
+
+fn enter_record_page<U>(resource: &dyn Resource<U>, record: &ErasedRecord<'_>) {
     let slug = resource.identity().slug();
     render_hook::enter(match resource.identity().record_key(record) {
         Ok(key) => HookPage::record(slug, key),

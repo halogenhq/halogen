@@ -106,12 +106,11 @@ func (b *panelBroadcasting) isConnected() bool {
 	return b.connection != nil
 }
 
-func (b *panelBroadcasting) shell(panel *schema.Panel, member bool, base string) {
-	if member && b.connection != nil {
-		connection := *b.connection
-		connection.AuthEndpoint = base + "/broadcasting/auth"
-		panel.Broadcasting = &connection
-	}
+func (b *panelBroadcasting) connectionAt(base string) schema.Broadcasting {
+	connection := *b.connection
+	connection.AuthEndpoint = base + "/broadcasting/auth"
+
+	return connection
 }
 
 // A live list polls only while no Reverb connection reaches the browser.

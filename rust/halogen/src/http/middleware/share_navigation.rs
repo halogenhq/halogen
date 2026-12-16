@@ -2,6 +2,7 @@ use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
 use crate::http::middleware::{is_held, panel_access, request_user};
+use crate::http::partial;
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::{Admin, Panel, PanelId, PanelUser, navigation};
@@ -60,10 +61,5 @@ fn takes_navigation(request: &Request) -> bool {
     if request.header("x-inertia").is_none() {
         return *request.method() == Method::GET && !request.expects_json();
     }
-    request.header("x-inertia-partial-component").is_none()
-        || request.header("x-inertia-partial-data").is_none_or(|props| {
-            props
-                .split(',')
-                .any(|prop| prop.trim().split('.').next() == Some("panel"))
-        })
+    partial::named(request).is_none_or(|mut props| props.any(|prop| prop == "panel"))
 }

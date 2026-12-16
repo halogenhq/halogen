@@ -90,11 +90,13 @@ use std::any::Any;
 use std::collections::BTreeMap;
 
 use schemars::Schema;
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
+use crate::resource::DeclarationId;
 use crate::schema::{self, Visibility};
 pub use crate::schema::{
     ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
@@ -205,6 +207,7 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ))
 /// ```
 pub struct Form<M> {
+    pub(crate) id: DeclarationId,
     columns: Responsive<u8>,
     max_width: Option<Width>,
     table_of_contents: bool,
@@ -225,6 +228,7 @@ impl<M: 'static> Form<M> {
     /// A form with no fields.
     pub fn new() -> Self {
         Self {
+            id: DeclarationId::new(),
             columns: schema::Columns::from(2).into_responsive(),
             max_width: None,
             table_of_contents: false,
@@ -380,11 +384,12 @@ impl<M: 'static> Form<M> {
 
     pub(crate) async fn access_of(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
-        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
+        let restrictions = self.components.iter().flat_map(|component| component.restrictions());
+        for (position, restriction) in restrictions.enumerate() {
             if restriction.ability.allows(Some(user)).await? {
                 continue;
             }
-            access.denied.push(restriction.ability.clone());
+            access.denied.push((position, restriction.ability.clone()));
             for field in restriction.fields {
                 if !access.hidden.contains(&field.name()) {
                     access.hidden.push(field.name());
@@ -451,8 +456,7 @@ impl<M: 'static> Form<M> {
         }
     }
 
-    /// The form as `user` may see it, and what they may do with its fields, which
-    /// [`ResourceSchema::form_for`](crate::ResourceSchema::form_for) returns.
+    /// The form as `user` may see it, and what they may do with its fields.
     pub async fn schema_for<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<(schema::Form, FieldAccess)> {
         let access = self.access(user).await?;
         Ok((self.to_schema_for(&access), access))
@@ -495,19 +499,26 @@ fn fillable<'a>(
 /// from changing. The pages leave the hidden ones out, with the layouts whose `visible_for` denies
 /// the user, and show the others read-only. The server neither validates nor writes either. It also
 /// holds the values that `default_with` starts their create page with.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct FieldAccess {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     hidden: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     read_only: Vec<&'static str>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     defaults: BTreeMap<&'static str, Value>,
-    denied: Vec<FieldAbility>,
+    // Each with its layout's position in the form, by which a resource's `SchemaAnswer` names it.
+    #[serde(skip_serializing_if = "Vec::is_empty", serialize_with = "positions")]
+    denied: Vec<(usize, FieldAbility)>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     option_forms: BTreeMap<&'static str, OptionFormGrant>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     items: BTreeMap<String, FieldAccess>,
 }
 
 /// What a relationship select's option forms let one user do, which the related model's resource
 /// decides.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct OptionFormGrant {
     /// Whether the user may create a related record from the select.
     pub create: bool,
@@ -515,9 +526,13 @@ pub struct OptionFormGrant {
     pub edit: bool,
 }
 
+pub(crate) fn positions<C, S: Serializer>(checks: &[(usize, C)], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(checks.iter().map(|(position, _)| position))
+}
+
 impl FieldAccess {
     fn is_denied(&self, ability: &FieldAbility) -> bool {
-        self.denied.contains(ability)
+        self.denied.iter().any(|(_, denied)| denied == ability)
     }
 
     /// Whether the page leaves out the field `field`.

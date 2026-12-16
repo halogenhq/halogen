@@ -26,6 +26,7 @@ mod notifications;
 mod plugins;
 mod realtime;
 mod routes;
+mod schema_keys;
 mod security_events;
 mod sessions;
 mod shell;

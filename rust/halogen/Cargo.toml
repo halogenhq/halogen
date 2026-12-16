@@ -119,8 +119,9 @@ p256 = { workspace = true, optional = true }
 serde_cbor_2 = { workspace = true, optional = true }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
-# timebox; and runs each HTTP case of `halogen::testing::HttpCases` on a runtime of its own.
-tokio = { workspace = true, features = ["net", "rt", "time"] }
+# timebox; computes once what a request's props read together; and runs each HTTP case of
+# `halogen::testing::HttpCases` on a runtime of its own.
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 # The harness of a host's HTTP case target, which reports each case as a test of its own.
 libtest-mimic.workspace = true
 # The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean

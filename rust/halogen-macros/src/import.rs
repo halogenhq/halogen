@@ -178,7 +178,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     match resolved {
                         ::core::option::Option::Some(record) => {
                             // The update writes the file's columns alone, and the record keeps the rest.
-                            let key = route_key(&to_json(&record)?)?;
+                            let key = route_key_of(&record)?;
                             let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
                             let imported: ::std::vec::Vec<&str> =
                                 names.iter().map(::std::string::String::as_str).collect();
