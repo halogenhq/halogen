@@ -119,6 +119,8 @@ type Meetup struct {
 	Venue *Venue `json:"venue,omitzero" model:"belongs_to"`
 	// AgendaItems are the programme, in order, which the meetup form writes.
 	AgendaItems []AgendaItem `json:"agenda_items,omitzero" model:"has_many"`
+	// AgendaItemsExists is whether the meetup has a programme.
+	AgendaItemsExists *bool `json:"agenda_items_exists,omitzero" model:"exists=agenda_items"`
 }
 
 // AgendaItem is a slot of a meetup's programme, which the meetup form writes

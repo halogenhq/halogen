@@ -97,6 +97,8 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.Title).Sortable().Searchable(),
 				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Sortable().Searchable(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Sortable(),
+				// Organizers spot the meetups that still lack a programme.
+				table.NewExistsIconColumn(&m.AgendaItems).Label("Agenda"),
 			).Filters(
 				// Two nights in one city share its readers, so an organizer
 				// looks around a place before booking it.

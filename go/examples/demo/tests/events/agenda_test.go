@@ -3,6 +3,7 @@ package events
 import (
 	"net/url"
 	"slices"
+	"strconv"
 	"testing"
 
 	"go.laravel.com/model"
@@ -94,6 +95,19 @@ func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 	organiser.From(base+"/"+itoa(slot.ID)+"/edit").
 		PatchJSON(base+"/"+itoa(slot.ID), map[string]any{"title": "Renamed"}).
 		AssertForbidden()
+}
+
+func TestTheMeetupsListSaysWhichHaveAProgramme(t *testing.T) {
+	client := tests.New(t)
+	list := tests.As(t, client, models.RoleViewer).Get("/admin/forge/meetups").AssertOK()
+	for i := range list.Prop[int]("records.to") {
+		row := "records.data." + strconv.Itoa(i)
+		planned, err := model.Query[models.AgendaItem]().WhereEq("meetup_id", list.Prop[int64](row+".id")).Exists(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		list.AssertProp(row+".agenda_items_exists", planned)
+	}
 }
 
 func subURLs(items []schema.SubNavigationItem) []string {
