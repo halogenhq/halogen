@@ -508,6 +508,11 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
         self.inner.discussions()
     }
 
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<U>> {
+        self.inner.development()
+    }
+
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         let inner = Arc::clone(&self.inner).nest(parent)?;
         Ok(Arc::new(Self {

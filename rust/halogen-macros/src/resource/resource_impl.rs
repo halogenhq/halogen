@@ -48,7 +48,7 @@ impl Capability {
     }
 }
 
-const CAPABILITIES: [Capability; 13] = [
+const CAPABILITIES: [Capability; 14] = [
     Capability::of(
         "identity",
         "ResourceIdentity",
@@ -241,6 +241,12 @@ const CAPABILITIES: [Capability; 13] = [
     )
     .optional(),
     Capability::of("discussions", "ResourceDiscussions", &["discussion"]).optional(),
+    Capability::of(
+        "development",
+        "ResourceDevelopment",
+        &["model_name", "policy", "declaration", "find_user"],
+    )
+    .optional(),
 ];
 
 const RESOURCE_METHODS: [&str; 1] = ["nest"];

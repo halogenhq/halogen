@@ -93,6 +93,8 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use crate::action::form_action::FormActionEntry;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::{ComponentAbility, Decides};
 use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
@@ -410,6 +412,29 @@ impl<M: 'static> Form<M> {
             }
         }
         Ok(access)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
+        let mut abilities = Vec::new();
+        for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
+            for field in restriction.fields {
+                abilities.push(ComponentAbility::field(
+                    field.name(),
+                    Decides::Visible,
+                    restriction.ability,
+                ));
+            }
+        }
+        for field in self.fields() {
+            for (decides, ability) in field.abilities() {
+                abilities.push(ComponentAbility::field(field.name(), decides, ability));
+            }
+            if let Some(items) = field.items() {
+                abilities.extend(items.abilities(field.name()));
+            }
+        }
+        abilities
     }
 
     /// The record as the edit and View pages show it: each field's value after its

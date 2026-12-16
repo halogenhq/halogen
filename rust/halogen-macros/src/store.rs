@@ -125,6 +125,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     ]
     .map(|(method, takes_record)| policy_check(method, takes_record));
     let view = quote!(view_access(::core::option::Option::Some(user), record, #update));
+    let development = cfg!(feature = "dev-mcp").then(|| crate::resource::development::store_methods(policy, user));
     let view_items =
         crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
@@ -246,6 +247,8 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
                     #view_any.await
                 }
+
+                #development
             }
 
             /// The name of the record's field `field`, which a column of another type doesn't compile as.

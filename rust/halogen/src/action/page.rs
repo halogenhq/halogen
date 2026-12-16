@@ -440,6 +440,11 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         Box::pin(super::run::input_json_schema(self.form.as_ref(), user))
     }
 
+    #[cfg(feature = "dev-mcp")]
+    fn declared_input(&self) -> schemars::Schema {
+        super::run::declared_input(self.form.as_ref())
+    }
+
     fn run<'a>(
         &'a self,
         user: &'a P::User,

@@ -22,6 +22,8 @@ use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::ResourceDeclaration;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
@@ -116,6 +118,13 @@ pub trait Resource<U>: Send + Sync {
     /// Its records' discussions, as `#[halogen::resource(.., discussions)]` gives them. None by
     /// default.
     fn discussions(&self) -> Option<&dyn ResourceDiscussions<U>> {
+        None
+    }
+
+    /// What `halogen:mcp` tells a coding agent of it. None for a type that implements the capabilities
+    /// without Halogen's macros, which the server leaves out.
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn ResourceDevelopment<U>> {
         None
     }
 
@@ -1100,6 +1109,33 @@ pub trait ResourceActivityLog<U>: Send + Sync {
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
     /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
     fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
+}
+
+/// What the resource's code declares, which `halogen:mcp` tells a coding agent.
+#[cfg(feature = "dev-mcp")]
+pub trait ResourceDevelopment<U>: Send + Sync {
+    /// The model's type, such as `Post`.
+    fn model_name(&self) -> &'static str;
+
+    /// Each ability of the policy with the method that decides it, such as `PostPolicy::create`.
+    fn policy(&self) -> Vec<(&'static str, String)>;
+
+    /// The table with the columns that only some users see, the methods that decide who sees or
+    /// changes each component, and the JSON Schemas of what the resource takes.
+    fn declaration(&self) -> ResourceDeclaration;
+
+    /// The panel's user whose key is `key`, or none when the users' type isn't a model.
+    fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<U>>;
+
+    /// Whether the resource has an edit page, unless it is simple.
+    fn has_edit_page(&self) -> bool {
+        true
+    }
+
+    /// Whether the resource has a View page.
+    fn has_view_page(&self) -> bool {
+        true
+    }
 }
 
 /// The discussion that each record of a resource has on its View and edit pages.

@@ -6,6 +6,8 @@ use serde_json::{Map, Value};
 use super::{Entry, EntryRelation, InfolistActions, SuffixAction, entry_states, resolve_states};
 use crate::ModelResource;
 use crate::action::Actions;
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::ComponentAbility;
 use crate::form::field::FieldAbility;
 use crate::form::{IntoComponents, LayoutChild, RecordCheck, Shown, tuples};
 use crate::model_column::RelationValue;
@@ -428,6 +430,21 @@ impl<M: 'static> Infolist<M> {
         let aggregate = Some((TypeId::of::<R>(), value));
         self.all_entries()
             .any(|shown| shown.lazy == section && shown.entry.aggregate() == aggregate)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities(&self) -> Vec<ComponentAbility> {
+        let layouts = self.all_layouts().flat_map(|layout| {
+            let method = layout.shown.visible_for.as_ref().map(FieldAbility::method);
+            layout.entries.into_iter().map(move |name| (name, method))
+        });
+        let entries = self
+            .all_entries()
+            .map(|shown| (shown.entry.name(), shown.entry.visible_for_method()));
+        layouts
+            .chain(entries)
+            .filter_map(|(name, method)| Some(ComponentAbility::entry(name, method?)))
+            .collect()
     }
 
     fn all_entries(&self) -> impl Iterator<Item = InfolistEntry<'_, M>> {

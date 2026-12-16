@@ -23,6 +23,9 @@ xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 generators = ["dep:syn", "dep:proc-macro2"]
 # Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
+# `halogen:mcp`, the local server that tells a coding agent of Halogen's docs and the application's panels. A developer
+# turns it on for that command alone, `cargo run --features halogen/dev-mcp -- halogen:mcp`.
+dev-mcp = ["rmcp/transport-io", "halogen-macros/dev-mcp"]
 # `Table::search_engine`, which searches a `#[model(searchable)]` model's search engine through laravel-rust's.
 search = ["laravel-rust/search"]
 # `halogen::testing` validates every page, flash and JSON response that a feature test receives against Halogen's

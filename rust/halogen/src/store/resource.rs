@@ -57,6 +57,15 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
 
     /// Whether the policy's `view_any` lets `user` list the records.
     fn check_view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Each ability with the policy method that decides it, for `halogen:mcp`.
+    #[cfg(feature = "dev-mcp")]
+    fn policy_methods() -> Vec<(&'static str, String)>;
+
+    /// The panel's user whose key is `key`, or none when the users' type isn't a model, for
+    /// `halogen:mcp`.
+    #[cfg(feature = "dev-mcp")]
+    fn user_by_key(key: &str) -> BoxFuture<'_, Option<Self::User>>;
 }
 
 /// The pages of a store-backed resource besides its list, each of which needs its store to be able
@@ -685,6 +694,49 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn activity_log(&self) -> Option<&dyn ResourceActivityLog<R::User>> {
         self.parts().declaration.activity_log.then_some(self)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<R::User>> {
+        Some(self)
+    }
+}
+
+#[cfg(feature = "dev-mcp")]
+impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
+    fn model_name(&self) -> &'static str {
+        crate::boot::short_name::<R::Model>()
+    }
+
+    fn policy(&self) -> Vec<(&'static str, String)> {
+        R::policy_methods()
+    }
+
+    fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
+        let parts = self.parts();
+        let actions = crate::resource::ExposedActions {
+            records: &[&parts.record_actions, &parts.edit_actions, &parts.view_actions],
+            toolbar: &parts.toolbar_actions,
+        };
+        crate::dev_mcp::resource_declaration(
+            parts.form(),
+            parts.table(),
+            parts.declaration.infolist.as_ref(),
+            actions,
+            parts.declaration.record_title_attribute,
+        )
+    }
+
+    fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<R::User>> {
+        R::user_by_key(key)
+    }
+
+    fn has_edit_page(&self) -> bool {
+        self.parts().declaration.pages.edit
+    }
+
+    fn has_view_page(&self) -> bool {
+        self.parts().declaration.pages.view
     }
 }
 

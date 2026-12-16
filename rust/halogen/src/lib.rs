@@ -24,6 +24,8 @@ pub mod custom;
 mod custom_elements;
 mod dashboard;
 mod database_notifications;
+#[cfg(feature = "dev-mcp")]
+pub(crate) mod dev_mcp;
 pub mod discussions;
 pub mod entries;
 mod errors;
@@ -52,6 +54,7 @@ mod panel_id;
 mod panel_user;
 mod plugin;
 mod public_file;
+mod redaction;
 pub mod relation_manager;
 mod render_hook;
 mod renderer;
@@ -108,6 +111,8 @@ pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
+#[cfg(feature = "dev-mcp")]
+pub use resource::ResourceDevelopment;
 pub use resource::{
     ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, ExposedAction, ExposedField, ExposedSchema,
     Exposure, FoundRecord, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
