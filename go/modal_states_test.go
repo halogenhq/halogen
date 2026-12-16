@@ -288,9 +288,15 @@ func (redirectSelected) Handle(context.Context, *consignment, *staffer, destinat
 func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *testing.T) {
 	var went []string
 	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	customs := halogen.For[staffer]().NewRecordPage[destination, consignment]("Customs").
+		Form(func(in *destination) *form.Form { return form.New(destinationFields(in)...) }).
+		SubmitFunc(func(context.Context, *staffer, *consignment, destination) (*halogen.Notification, error) {
+			return nil, nil
+		})
 	resource := consignmentResource(&consignments{rows: []consignment{{Name: "books"}}}, action.NewRecordAction(redirect{&went})).
 		ToolbarActions(action.NewBulkAction(redirectSelected{})).
-		IndexHeaderActions(action.NewResourceAction(redirectAll{}))
+		IndexHeaderActions(action.NewResourceAction(redirectAll{})).
+		RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[consignment]().Edit().Page(customs))
 	panel := halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(resource).
@@ -320,6 +326,8 @@ func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *test
 		member.GetJSON(url + "/fields/unknown/options").AssertNotFound()
 		other.GetJSON(url + "/fields/zone/options").AssertForbidden()
 	}
+	member.GetJSON("/admin/consignments/books/customs/fields/zone/options?search=Berlin").AssertOK().AssertJSONPath("0.value", "Europe/Berlin")
+	member.GetJSON("/admin/consignments/books/unknown/fields/zone/options").AssertNotFound()
 	for _, url := range []string{
 		"/admin/consignments/books/actions/unknown",
 		"/admin/consignments/pens/actions/redirect",

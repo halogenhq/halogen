@@ -319,15 +319,20 @@ func (pg *resourcePages) asked(r *web.Request, action *bind.Action) *web.Respons
 	return prepared(r, err)
 }
 
-const formStateSegment = "form-state"
+const (
+	formStateSegment   = "form-state"
+	actionsSegment     = "actions"
+	bulkActionsSegment = "bulk-actions"
+)
 
-// The options of a modal that opens on no record, which the router can't tell from a nested resource's.
 func (pg *resourcePages) recordLessModalOptions(r *web.Request) *web.Response {
-	if r.PathValue("actions") == "bulk-actions" {
-		return modalOptions(pg.bulkAction)(r)
+	run := pg.resourceAction
+	if r.PathValue("record") == bulkActionsSegment {
+		run = pg.bulkAction
 	}
+	r.SetPathValue("action", r.PathValue("page"))
 
-	return modalOptions(pg.resourceAction)(r)
+	return modalOptions(run)(r)
 }
 
 // A modal's state has the shape of an option form's post, so they share its route.

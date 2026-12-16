@@ -195,9 +195,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")
 	part.Post("/{record}/actions/{action}/form-state", modalState(handle((*resourcePages).action))).Name("actions.form-state")
 	part.Get("/{record}/actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).action))).Name("actions.fields.options")
-	// A nested resource's /{parent}/{child}/fields/{field}/options is as specific otherwise.
-	part.Where("actions", routing.In("actions", "bulk-actions")).Where("fields", routing.In("fields")).Where("options", routing.In("options")).
-		Get("/{actions}/{action}/{fields}/{field}/{options}", handle((*resourcePages).recordLessModalOptions)).Name("record-less-actions.fields.options")
+	p.pageOptionsRoute(part, pages, handle((*resourcePages).recordLessModalOptions))
 	if pages.resource.isNested() {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
@@ -231,6 +229,24 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
 		p.relationTransferRoutes(route, pages)
 	})
+}
+
+// The options of a record page's field and of a modal that opens on no record take one shape, so they share a route.
+// Fixed segments would make it as specific as a nested resource's field options and a relation's export downloads, so
+// In keeps parameters to them.
+func (p *panel) pageOptionsRoute(route *routing.Router, pages *resourcePages, modal web.Handler) {
+	options := route.Where("fields", routing.In("fields")).Where("options", routing.In("options"))
+	if !pages.hasRecordPages() {
+		options = options.Where("record", routing.In(actionsSegment, bulkActionsSegment))
+	}
+	options.Get("/{record}/{page}/{fields}/{field}/{options}", func(r *web.Request) *web.Response {
+		switch r.PathValue("record") {
+		case actionsSegment, bulkActionsSegment:
+			return modal(r)
+		}
+
+		return pages.recordOptions(r)
+	}).Name("record-less-actions.fields.options")
 }
 
 // These share the shape of {record}/{page} routes of nested resources.
