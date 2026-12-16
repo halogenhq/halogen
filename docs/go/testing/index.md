@@ -38,6 +38,7 @@ Start each resource with a smoke test and a schema snapshot for each role. Add c
 - [Test tables](tables.md) for sorting, searching, filters, tabs and pagination.
 - [Test actions](actions.md) for record, bulk, header and queued runs, their modals and their undo.
 - [Test authorization](authorization.md) for what each role reaches and a snapshot of what it sees.
+- [Test pages, dashboards and widgets](pages-and-widgets.md) for their access, forms, uploads and widget data.
 - [Test events, notifications and collaboration](events-and-notifications.md) through Laravel for Go's fakes.
 - [Test exports and imports](exports-and-imports.md) row by row, through the dialogs and through the queue.
 - [Test server extensions and stores](extensions.md) for plugins, component props, record stores and renderers.

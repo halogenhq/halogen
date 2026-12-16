@@ -69,6 +69,8 @@ var workflowTables = db.Migration{Name: "2026_12_10_019001_create_workflow_table
 
 //#region tutorial/products/4
 
+//#region tables/search/4
+
 // PostgreSQL uses unaccent to fold accents in substring searches.
 func createUnaccentExtension(ctx context.Context) error {
 	if db.From(ctx).Dialect() != db.Postgres {
@@ -78,6 +80,8 @@ func createUnaccentExtension(ctx context.Context) error {
 
 	return err
 }
+
+//#endregion tables/search/4
 
 //#endregion tutorial/products/4
 

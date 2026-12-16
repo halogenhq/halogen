@@ -154,7 +154,7 @@
     {
       "page": "resources/relation-managers",
       "phase": "P70",
-      "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, undo from the toast (T70.29), and picking from the related table, which waits on P9 and T70.41 ports"
+      "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, and picking from the related table, which waits on P9 and T70.41 ports"
     },
     {
       "page": "resources/replacing-writes",
@@ -170,11 +170,6 @@
       "page": "tables/large-tables",
       "phase": "P70",
       "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
-    },
-    {
-      "page": "tables/search",
-      "phase": "P70",
-      "reason": "a table sends no searchLabels, so the search box can't name a search target that no column shows, as the page's first sample does (T70.27)"
     },
     {
       "page": "tables/text-input-column",
@@ -199,11 +194,6 @@
       "page": "testing/mcp",
       "phase": "P70",
       "reason": "halogentest has no client of the MCP server yet; T70.41 ports P55"
-    },
-    {
-      "page": "testing/pages-and-widgets",
-      "phase": "P70",
-      "reason": "the record pages' requests and a page form's live fields and uploads are untested in Go Shop (T70.43)"
     },
     {
       "page": "testing/reference",

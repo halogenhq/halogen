@@ -101,6 +101,7 @@ import (
 	pagination "shop/docs/tables/pagination/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
+	tablesearch "shop/docs/tables/search/admin"
 	selectcolumn "shop/docs/tables/select-column/admin"
 	sorts "shop/docs/tables/sort/admin"
 	tabs "shop/docs/tables/tabs/admin"
@@ -330,6 +331,9 @@ var scenes = map[string]func() resource{
 	"tables/empty-state/1":          func() resource { return emptystate.Products() },
 	"tables/layout/3":               orderTable(tablelayout.FulfilmentTable),
 	"tables/layout/4":               orderTable(tablelayout.ArrangedTable),
+	"tables/search/1":               orderTable(tablesearch.OrdersTable),
+	"tables/search/3":               orderTable(tablesearch.WordedTable),
+	"tables/search/6":               customerTable(tablesearch.ContactsTable),
 	"tables/sort/1":                 orderTable(sorts.OrdersTable),
 	"tables/sort/2":                 customerTable(sorts.CustomersTable),
 	"tables/sort/4":                 orderTable(sorts.ShippedFirst),
