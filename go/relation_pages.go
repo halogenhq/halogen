@@ -584,9 +584,7 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		pg.placeManaged(r, mp)
 		return mp.runAction(r, action, key, record)
 	}
-	if _, ok := precognitionOf(r); ok {
-		// A built-in's modal asks nothing, so it is valid once the record
-		// offers it.
+	if asksOnly(r) {
 		record, err := mp.resource.find(r, key)
 		if err != nil {
 			return web.Fail(err)
@@ -594,7 +592,7 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		if err := mp.offers(r, action, record); err != nil {
 			return web.Fail(err)
 		}
-		return prepared(r, nil)
+		return mp.asked(r, action)
 	}
 	// A built-in's refusal, as a missing record's, goes back with its toast,
 	// as the resource's own writes do.
@@ -642,10 +640,10 @@ func (mp *managed) runBuiltin(r *web.Request, action *bind.Action, key string, r
 }
 
 func (mp *managed) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
-	input, err := mp.prepare(r, action)
-	if _, ok := precognitionOf(r); ok {
-		return prepared(r, err)
+	if answer := mp.asked(r, action); answer != nil {
+		return answer
 	}
+	input, err := mp.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
 	}

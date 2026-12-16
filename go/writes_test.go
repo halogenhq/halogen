@@ -625,13 +625,40 @@ func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *tes
 
 	for city, valid := range map[string]bool{"han": true, "hue": true, "kyo": false} {
 		input := map[string]any{"nights": []any{map[string]any{"id": 2.0, "country": "jp", "city": city}}}
-		submitted, err := submittedItems(t.Context(), inputs, input, schema.OperationEdit)
+		submitted, err := validate.Submitted(t.Context(), inputs, input, bind.States{}, schema.OperationEdit)
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = new(resource).checkDependentOptions(t.Context(), inputs, submitted, stored)
+		err = validate.Choices(t.Context(), inputs, submitted, stored)
 		if invalid, ok := errors.AsType[*web.InputError](err); valid && err != nil || !valid && (!ok || invalid.Fields[0].Field != "nights.0.city") {
 			t.Errorf("%s answered %v", city, err)
+		}
+	}
+}
+
+func TestAnUndoHoldsThoughARelatedRecordChangedSinceTheRun(t *testing.T) {
+	// The note stands for a has-many repeater's items, which change without the record.
+	resource := stories(t, func(inputs map[string]*bind.Input) { inputs["note"].Children = &bind.Children{} })
+	for _, undo := range []struct {
+		previous string
+		holds    bool
+	}{{`{"title":"Rust"}`, true}, {`{"title":"Rust","note":"one slot"}`, false}} {
+		var previous schema.ResourceRecord
+		if err := json.Unmarshal([]byte(undo.previous), &previous); err != nil {
+			t.Fatal(err)
+		}
+		record := &story{ID: 5, Title: "Go", Note: "two slots"}
+		version, err := resource.undoVersion(t.Context(), record, previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record.Note = "three slots"
+		if _, same, err := resource.sameVersion(submit(http.MethodPatch, undo.previous), record, version.String()); err != nil || same != undo.holds {
+			t.Errorf("an undo of %s holds: %v (%v)", undo.previous, same, err)
+		}
+		record.Title = "Zig"
+		if _, same, err := resource.sameVersion(submit(http.MethodPatch, undo.previous), record, version.String()); err != nil || same {
+			t.Errorf("an undo of %s overwrites a later change (%v)", undo.previous, err)
 		}
 	}
 }

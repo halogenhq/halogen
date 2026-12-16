@@ -46,16 +46,16 @@ Check the value with `Distinct()` across a repeater's items, with `UniqueIn` [on
 
 ### Live fields outside a form that sends its state
 
-A field's `AfterStateUpdated` runs on the server when the form sends its values, which a resource's create and edit forms and a schema page's form with a submit handler do. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
+A field's `AfterStateUpdated` runs on the server when the form sends its values. The forms of a resource and of a relation manager do, and so do an action's modal and a schema page's form with a submit handler. A schema page without one shows its form read-only, as Shop's settings page would without its `SubmitFunc`:
 
 ```text
-halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource and of a schema page that submits send their state
+halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
 A record page's form never sends its state, [with a submit handler or without](boot-resources.md#a-record-pages-form-that-sends-no-state). Neither do a dashboard's filters:
 
 ```text
-halogen: the admin panel's dashboard at "": its filters can't have the AfterStateUpdated of status, which only a resource's form runs
+halogen: the admin panel's dashboard at "": its filters can't run the AfterStateUpdated of status: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
 Move the live field into a resource's form or a schema page that saves, or give the schema page its submit handler. The message names the field by its column.

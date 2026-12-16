@@ -185,8 +185,9 @@ func (p *panel) otherTenants(ctx context.Context, user auth.Authenticatable, swi
 	return items, nil
 }
 
-func (p *panel) tenantMenuRoute(route *routing.Router) {
+func (p *panel) tenantMenuRoutes(route *routing.Router) {
 	precognitive(route).Post("/tenant-menu/actions/{action}", p.runTenantMenuAction).Name("tenant-menu.actions")
+	reading(route).Post("/tenant-menu/actions/{action}/form-state", modalState(p.runTenantMenuAction)).Name("tenant-menu.actions.form-state")
 }
 
 func (p *panel) runTenantMenuAction(r *web.Request) *web.Response {
