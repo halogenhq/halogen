@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
 use crate::http::precognition::{self, Precognition};
+use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::Segments;
@@ -35,7 +36,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    run(&panel, &user, resource, key, action, request).await
+    boxed(|| run(&panel, &user, resource, key, action, request)).await
 }
 
 async fn run<U: PanelUser, I: PanelId>(

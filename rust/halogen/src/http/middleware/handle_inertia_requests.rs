@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::middleware::share_navigation::Viewer;
 use crate::http::middleware::{appearance, is_dark, is_held, request_user};
+use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
 use crate::plugin::Versioned;
@@ -74,6 +75,25 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
     /// which runs only when the visit asks for its prop: a partial reload, such as the bell's, computes
     /// none of the others.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
+        boxed(|| self.shared_props(request)).await
+    }
+
+    fn configure(&self, config: Config) -> Config {
+        let config = config.encrypt_history(self.0.auth.encrypt_history);
+        // `INERTIA_SSR` is the application's, whose server may render its own pages alone.
+        if self.0.http.ssr || !laravel::config().inertia.ssr {
+            return config;
+        }
+        config.ssr(HttpGateway::new().enabled(false))
+    }
+
+    fn error_page(&self) -> Option<&str> {
+        Some("Halogen/Error")
+    }
+}
+
+impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
+    async fn shared_props(&self, request: &Request) -> laravel::Result<Props> {
         // A request that maintenance holds gets its page without the user, the guests' sidebar or a home
         // that the host works out, none of which a migration may fail.
         let held = is_held(request);
@@ -287,21 +307,6 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         Ok(props)
     }
 
-    fn configure(&self, config: Config) -> Config {
-        let config = config.encrypt_history(self.0.auth.encrypt_history);
-        // `INERTIA_SSR` is the application's, whose server may render its own pages alone.
-        if self.0.http.ssr || !laravel::config().inertia.ssr {
-            return config;
-        }
-        config.ssr(HttpGateway::new().enabled(false))
-    }
-
-    fn error_page(&self) -> Option<&str> {
-        Some("Halogen/Error")
-    }
-}
-
-impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
         let mut links = self.0.branding.stylesheet(renderer).as_str().to_owned();
         links.push_str(&crate::plugin::stylesheet_links(&self.0.stylesheets()));

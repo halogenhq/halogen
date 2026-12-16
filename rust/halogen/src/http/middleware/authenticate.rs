@@ -2,10 +2,12 @@ use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use super::{detour, is_session_read_only, unauthenticated};
+use super::{detour, is_session_read_only, request_user, unauthenticated};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::memo;
+use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
+use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 pub(crate) struct Authenticate<U, P: PanelId = Admin>(pub Panel<U, P>);
@@ -18,19 +20,21 @@ pub(crate) fn note_denial() {
     laravel::context::add_hidden(DENIED, true);
 }
 
-pub(crate) async fn panel_access<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Access> {
-    let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
-    memo::once(
-        id,
-        (panel.access.rule.clone(), user.clone()),
-        |(access, user)| async move { access.check(&user).await },
-    )
-    .await
+pub(crate) fn panel_access<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &'a U) -> BoxFuture<'a, Access> {
+    boxed(move || async move {
+        let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
+        memo::once(
+            id,
+            (panel.access.rule.clone(), user.clone()),
+            |(access, user)| async move { access.check(&user).await },
+        )
+        .await
+    })
 }
 
 impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(user) = request.user::<U>().await? else {
+        let Some(user) = request_user::<U>(&request).await? else {
             // The application's login page is no Inertia page: an Inertia visit, such as the sign-up's
             // link to the login, loads the page in full, which the application then takes there.
             if self.0.auth.login.is_none() && *request.method() == Method::GET && request.header("x-inertia").is_some()
@@ -73,7 +77,7 @@ pub(crate) struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if request.user::<U>().await?.is_some() {
+        if request_user::<U>(&request).await?.is_some() {
             return self.0.handle(request, next).await;
         }
         let panel = &self.0.0;

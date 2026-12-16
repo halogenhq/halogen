@@ -183,11 +183,11 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             match using {
                 ::core::option::Option::Some(using) => trace.write(using.call(record, user)).await?,
                 ::core::option::Option::None => {
-                    trace.write(#delete_record_write).await?;
+                    ::halogen::macro_support::boxed(|| trace.write(#delete_record_write)).await?;
                 }
             }
             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-            ::laravel::event::dispatch(::halogen::events::RecordDeleted {
+            ::halogen::macro_support::dispatch(::halogen::events::RecordDeleted {
                 panel,
                 resource: slug.into(),
                 key,

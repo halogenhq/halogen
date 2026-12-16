@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
 use crate::hash::sha256_hex;
+use crate::macro_support::boxed;
+use crate::resource::BoxFuture;
 use crate::schema::PageComponent;
 use crate::schema::props::PageError;
 use crate::{Admin, Panel, PanelId, PanelUser};
@@ -118,12 +120,14 @@ pub(crate) fn is_held(request: &Request) -> bool {
 }
 
 // A held request's `503` shows no user, so that it answers while a migration changes the users' table.
-pub(crate) async fn request_user<U: Authenticatable>(request: &Request) -> laravel::Result<Option<U>> {
-    if is_held(request) {
-        Ok(None)
-    } else {
-        request.user::<U>().await
-    }
+pub(crate) fn request_user<U: Authenticatable>(request: &Request) -> BoxFuture<'_, Option<U>> {
+    boxed(move || async move {
+        if is_held(request) {
+            Ok(None)
+        } else {
+            request.user::<U>().await
+        }
+    })
 }
 
 // Inside Inertia's middleware, which draws the page, and before the CSRF check, so that a save gets the page rather
