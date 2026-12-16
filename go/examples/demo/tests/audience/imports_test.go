@@ -349,9 +349,7 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	// Back on the audience team, the moderator tries again, twice, and their
 	// runs show the import once.
 	tryAgain := func() {
-		moderator.From(list).WithoutRedirects().PostJSON(retry, map[string]any{}).
-			AssertRedirect(list).
-			AssertFlash("toasts.0.title", "Import resumed")
+		moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "Import resumed")
 	}
 	moveTo(models.RoleModerator)
 	tryAgain()
@@ -385,9 +383,7 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	}
 
 	// Once the import is done, its notification has nothing left to try.
-	moderator.From(list).WithoutRedirects().PostJSON(retry, map[string]any{}).
-		AssertRedirect(list).
-		AssertFlash("toasts.0.title", "This import can't be resumed")
+	moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "This import can't be resumed")
 }
 
 // An admin who imports a sheet into the list while their last import there
