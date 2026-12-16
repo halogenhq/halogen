@@ -569,6 +569,27 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 	}
 }
 
+func TestARowLinksWhereItsTableSays(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).RecordURLFunc(func(s *story) string { return "/blog/" + s.Title })
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.RecordURL(&story{Title: "hello"}); got != "/blog/hello" {
+		t.Errorf("the row links to %q", got)
+	}
+	bound, err = bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).WithoutRecordURL()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.RecordURL(&story{Title: "hello"}); got != "" {
+		t.Errorf("an unlinked row links to %q", got)
+	}
+}
+
 type featureStory struct{}
 
 func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
@@ -633,6 +654,9 @@ func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.
 		},
 		"the table's RecordColorFunc reads a *writer": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).RecordColorFunc(func(*writer) schema.Color { return "" })
+		},
+		"the table's RecordURLFunc reads a *writer": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).RecordURLFunc(func(*writer) string { return "" })
 		},
 		"the props of the table's empty state, forge-empty-desk, don't encode as JSON": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).EmptyState("forge-empty-desk", func() {})

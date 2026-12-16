@@ -260,6 +260,48 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 		AssertPropMissing("records.data.1")
 }
 
+func TestARowLinksToTheSafeURLThatItsTableGives(t *testing.T) {
+	posts := panels.NewResource[models.Post]().
+		Policy(open[models.Post]()).
+		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Slug).Searchable()).
+				RecordURLFunc(func(p *models.Post) string {
+					if p.Featured {
+						return "javascript:alert(1)"
+					}
+					return "/blog/" + p.Slug
+				})
+		})
+	client := fixture(t, posts)
+	ctx := client.Context()
+	featured, err := model.Query[models.Post]().WhereEq("featured", true).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := model.Query[models.Post]().WhereEq("featured", false).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	for slug, want := range map[string]*string{featured.Slug: nil, plain.Slug: new("/blog/" + plain.Slug)} {
+		list := editor.Get("/fixture/posts?search=" + url.QueryEscape(slug)).AssertOK()
+		urls := list.Prop[schema.RecordURLs]("recordUrls")
+		if len(urls) == 0 {
+			t.Fatal("the list gives its rows no URL")
+		}
+		for _, row := range list.Prop[[]map[string]any]("records.data") {
+			if row["slug"] != slug {
+				continue
+			}
+			got, listed := urls[strconv.FormatFloat(row["id"].(float64), 'f', -1, 64)]
+			if !listed || (got == nil) != (want == nil) || got != nil && *got != *want {
+				t.Errorf("the row of %s links to %v, not %v", slug, got, want)
+			}
+		}
+	}
+}
+
 func TestAnExportOfTheTrashHoldsTheDeletedComments(t *testing.T) {
 	policy := open[models.Comment]()
 	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete

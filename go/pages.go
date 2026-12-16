@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
@@ -133,7 +134,7 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 		}, "summaries")
 	}
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
-	if !resource.hasEditPage() {
+	if resource.list.RecordURL != nil || !resource.hasEditPage() {
 		// The renderer leads a row that the user may update to its edit page
 		// unless the row has a URL of its own.
 		page.RecordURLs = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
@@ -229,7 +230,12 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
-		if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
+		if link := pg.resource.list.RecordURL; link != nil {
+			read.recordURLs[key] = nil
+			if location := link(row); location != "" && safeurl.IsSafe(location) {
+				read.recordURLs[key] = &location
+			}
+		} else if !pg.resource.hasEditPage() && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
 			if read.recordURLs[key], err = pg.viewURL(r, read.can[key], key); err != nil {
 				return indexRows{}, err
 			}

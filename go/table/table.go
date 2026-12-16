@@ -147,6 +147,8 @@ type Table struct {
 	searchQuery    *bind.Narrowing
 	recordColor    func(record any) schema.Color
 	colorModel     reflect.Type
+	recordURL      func(record any) string
+	urlModel       reflect.Type
 	readOnlyFor    func(ctx context.Context) (bool, error)
 	emptyActions   []reflect.Type
 	emptyState     *schema.EmptyStateComponent
@@ -500,6 +502,27 @@ func (t *Table) RecordColorFunc[M any](color func(record *M) schema.Color) *Tabl
 	return t
 }
 
+// RecordURLFunc links the row of each record to the URL that url returns for
+// it, rather than to the record's edit or View page, such as a published
+// post to its page on the website. A row whose URL is "", or neither
+// relative nor http, https, mailto or tel, isn't a link: a javascript: URL
+// could run script in the panel. The list runs it on the server, for each
+// row.
+func (t *Table) RecordURLFunc[M any](url func(record *M) string) *Table {
+	t.urlModel = reflect.TypeFor[M]()
+	t.recordURL = func(record any) string { return url(rows.As[M](record)) }
+
+	return t
+}
+
+// WithoutRecordURL leaves the rows unlinked. Their actions still lead to the
+// record's pages.
+func (t *Table) WithoutRecordURL() *Table {
+	t.urlModel, t.recordURL = nil, func(any) string { return "" }
+
+	return t
+}
+
 // ReadOnlyFor makes the table read-only for the users whom ability allows,
 // a policy's function without a record, as policies.ReadPostsOnly: it
 // offers them no record or toolbar action, no column action and no
@@ -743,6 +766,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		table.RecordColor, table.RecordColorModel = t.recordColor, t.colorModel
 	}
+	if t.urlModel != nil && t.urlModel != probe.Type() {
+		problems = append(problems, fmt.Errorf("the table's RecordURLFunc reads a *%s, but the table lists %s: write it over *%s", t.urlModel.Name(), probe.Model(), probe.Model()))
+	}
+	table.RecordURL = t.recordURL
 	for _, declared := range t.tabs {
 		tab, bound, err := declared.bind(probe)
 		if err != nil {
