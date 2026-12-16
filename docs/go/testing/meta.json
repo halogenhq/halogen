@@ -16,6 +16,7 @@
     "exports-and-imports",
     "extensions",
     "tenancy",
+    "http-api",
     "browser-tests"
   ]
 }

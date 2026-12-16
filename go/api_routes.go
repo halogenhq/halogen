@@ -1,0 +1,228 @@
+package halogen
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/internal/oauth"
+)
+
+const (
+	apiPath = "/api"
+	// RFC 9728, section 3.1: the well-known path precedes the resource's own.
+	protectedResourcePath = "/.well-known/oauth-protected-resource"
+	// The limit per address, which the limits per credential and per user narrow once the credential is read (D49).
+	apiPerAddress = 600
+)
+
+// The API's own paths beat a resource's, so a resource that the API opens takes none of them as its slug.
+var apiSegments = []string{"actions", "runs", "search"}
+
+// A pattern that ends in {path...} under the API would be as specific as a page's {exports}/{file} under a tenant, which
+// the router refuses, so the API takes each depth that its paths reach, a nested resource's relation being the deepest.
+var apiDepths = []string{"", "/{s1}", "/{s1}/{s2}", "/{s1}/{s2}/{s3}", "/{s1}/{s2}/{s3}/{s4}", "/{s1}/{s2}/{s3}/{s4}/{s5}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}/{rest...}"}
+
+type apiCallerKey struct{}
+
+// A panel with tenants serves its API under each tenant, through the tenant's path or its host. Every path under the
+// API's root answers past the credential's check, so that none falls through to the panel's pages and their login.
+func (p *panel) apiRoutes(route *routing.Router) {
+	if p.ai.api == nil {
+		return
+	}
+	routes, path := route, p.basePath()+apiPath
+	if p.tenancy != nil {
+		if p.tenantOptions.domain != "" {
+			routes = route.Domain(p.tenantOptions.domain)
+		} else {
+			path = p.basePath() + p.tenantRoutePath() + apiPath
+		}
+	}
+	name := "halogen." + p.id + ".api."
+	routes.Get(protectedResourcePath+path, p.showAPIMetadata).Name(name + "metadata").
+		Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.api-metadata")).Limits(web.Limits{Body: oauthBody})
+	api := routes.Middleware(
+		web.MiddlewareFunc(httpapi.Problems),
+		middleware.ThrottlePerMinute(apiPerAddress).WithBucket("halogen.api"),
+		web.MiddlewareFunc(p.authenticateAPI),
+	).Limits(web.Limits{Body: programBody})
+	for _, depth := range apiDepths {
+		api.Any(path+depth, p.serveAPI)
+	}
+}
+
+// The API's root under the request's tenant, such as /admin/forge/api.
+func (p *panel) apiRoot(r *web.Request) string {
+	return p.basePath() + p.tenantPath(r) + apiPath
+}
+
+func (p *panel) apiMetadataURL(r *web.Request) string {
+	return r.Root() + protectedResourcePath + p.apiRoot(r)
+}
+
+// It names no authorization server, since the API takes personal access tokens alone.
+func (p *panel) showAPIMetadata(r *web.Request) *web.Response {
+	resource := r.Root() + strings.TrimPrefix(r.URL.Path, protectedResourcePath)
+
+	return oauth.Document(oauth.ProtectedResourceMetadata(resource, p.brandName))
+}
+
+// RFC 6750's challenge, which leads a script to the API's metadata.
+func (p *panel) apiChallenge(r *web.Request, failure, detail string) *web.Response {
+	challenge := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", p.apiMetadataURL(r), ai.ScopeRead)
+	if failure != "" {
+		challenge += fmt.Sprintf(", error=%q", failure)
+	}
+
+	return web.Fail(&web.Error{Status: http.StatusUnauthorized, Message: detail, Header: http.Header{"WWW-Authenticate": {challenge}}})
+}
+
+// Only a personal access token reaches the API: the panel's OAuth tokens are issued for its MCP server alone (RFC 8707).
+// The panel's ability, the tenant and the limits per credential and per user come before any handler, and each refusal
+// that the panel or a policy answers is a security event.
+func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
+	bearer := r.BearerToken()
+	if bearer == "" {
+		return p.apiChallenge(r, "", "Send a personal access token in an `Authorization: Bearer` header.")
+	}
+	caller, err := p.callerOf(r, bearer, "")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if caller == nil {
+		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired or revoked: send a personal access token that works.")
+	}
+	denied := func() {
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Method: r.Method, Path: r.URL.Path})
+	}
+	refusal := p.admits(r, caller.user)
+	if allowed, err := isAllowed(refusal); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		denied()
+		return web.Fail(refusal)
+	}
+	acting, err := p.actingAs(r, caller.user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	writes := !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, r.Method)
+	if err := p.countCall(acting, caller, writes, p.ai.api.RateLimit, p.ai.api.WriteRateLimit, "halogen.api"); err != nil {
+		return web.Fail(err)
+	}
+	res := next(acting.WithContext(context.WithValue(acting.Context(), apiCallerKey{}, caller)))
+	if res.Status == http.StatusForbidden {
+		denied()
+	}
+
+	return res
+}
+
+func apiCallerOf(ctx context.Context) *caller {
+	found, _ := ctx.Value(apiCallerKey{}).(*caller)
+
+	return found
+}
+
+// An apiPlace is the resource that a path under the API names, with its parent's key for a nested one, and what the
+// path names past it: [], [key], [actions, name] or [key, relationships, relation].
+type apiPlace struct {
+	resource  *resource
+	parentKey string
+	rest      []string
+}
+
+// The API's paths, as Rust's router matches them: a fixed segment beats a key.
+func (p *panel) serveAPI(r *web.Request) *web.Response {
+	var segments []string
+	for _, name := range []string{"s1", "s2", "s3", "s4", "s5", "s6", "rest"} {
+		if value := r.PathValue(name); value != "" {
+			segments = append(segments, strings.Split(value, "/")...)
+		}
+	}
+	api := p.ai.api
+	switch {
+	case len(segments) == 1 && segments[0] == "openapi.json":
+		return p.apiDocument(r)
+	case len(segments) == 1 && segments[0] == "search" && api.Search:
+		return p.apiSearch(r)
+	case len(segments) == 2 && segments[0] == "actions" && len(api.Actions) > 0:
+		return p.apiPanelAction(r, segments[1])
+	case len(segments) == 2 && segments[0] == "runs" && p.apiHasActions():
+		return p.apiRun(r, segments[1])
+	}
+	place, ok := p.apiPlaceOf(segments)
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	exposure := place.resource.exposures[bind.InterfaceAPI]
+	switch rest := place.rest; {
+	case len(rest) == 0:
+		return p.apiCollection(r, place)
+	case len(rest) == 1:
+		return p.apiRecord(r, place, rest[0])
+	case len(rest) == 2 && rest[0] == "actions" && exposure.HasActions():
+		return p.apiActions(r, place, rest[1])
+	case len(rest) == 3 && rest[1] == "relationships" && len(exposure.RelationManagers) > 0:
+		return p.apiRelationships(r, place, rest[0], rest[2])
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+// The API serves a model's first resource alone, as the global search does, and a nested one under its parent's key.
+func (p *panel) apiServed(slug, parent string) (*resource, bool) {
+	for _, resource := range p.resources {
+		first, _ := p.resourceOf(resource.modelType())
+		if first != resource || resource.labels.Slug != slug || !resource.exposures[bind.InterfaceAPI].IsOpen() {
+			continue
+		}
+		var parentSlug string
+		if up := resource.parent(); up != nil {
+			parentSlug = up.labels.Slug
+		}
+		if parentSlug == parent {
+			return resource, true
+		}
+	}
+
+	return nil, false
+}
+
+func (p *panel) apiPlaceOf(segments []string) (apiPlace, bool) {
+	if len(segments) == 0 {
+		return apiPlace{}, false
+	}
+	top, served := p.apiServed(segments[0], "")
+	ownAction := served && len(segments) == 3 && segments[1] == "actions" && top.exposures[bind.InterfaceAPI].HasActions()
+	if len(segments) >= 3 && !ownAction {
+		if child, ok := p.apiServed(segments[2], segments[0]); ok {
+			return apiPlace{resource: child, parentKey: segments[1], rest: segments[3:]}, true
+		}
+	}
+	if !served {
+		return apiPlace{}, false
+	}
+
+	return apiPlace{resource: top, rest: segments[1:]}, true
+}
+
+func (p *panel) apiHasActions() bool {
+	return slices.ContainsFunc(p.resources, func(resource *resource) bool {
+		return resource.exposures[bind.InterfaceAPI].HasActions()
+	})
+}
+
+func methodNotAllowed(allow string) *web.Response {
+	return web.Fail(&web.Error{Status: http.StatusMethodNotAllowed, Header: http.Header{"Allow": {allow}}})
+}

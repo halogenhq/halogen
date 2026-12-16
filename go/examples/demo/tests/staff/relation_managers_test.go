@@ -1,7 +1,8 @@
 // Package staff tests the staff and what they run: the managers under a
 // staff record, a writer's Posts and Reviews, each kept to the posts
-// resource's scope and policy; Change author and the relationship selects of
-// an action's modal; the activity history; and the dashboards.
+// resource's scope and policy, and their Beats, whose rows show each beat's
+// join row; Change author and the relationship selects of an action's
+// modal; the activity history; and the dashboards.
 package staff
 
 import (
@@ -10,7 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 
@@ -49,10 +53,11 @@ func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 	// The first response lists the tabs, without their tables.
 	page := browser.Get(staffURL(author) + "/edit").AssertOK()
 	tabs := page.Prop[[]schema.RelationManagerTab]("relationManagers")
-	if len(tabs) != 2 || tabs[0].Name != "posts" || tabs[1].Name != "reviewed_posts" || tabs[1].Label != "Reviews" {
+	if len(tabs) != 3 || tabs[0].Name != "posts" || tabs[1].Name != "reviewed_posts" || tabs[1].Label != "Reviews" ||
+		tabs[2].Name != "categories" || tabs[2].Label != "Beats" || tabs[2].Icon != schema.IconFolder {
 		t.Fatalf("the edit page's tabs are %+v", tabs)
 	}
-	page.AssertPropMissing(posts.Prop()).AssertPropMissing("relationManager:reviewed_posts")
+	page.AssertPropMissing(posts.Prop()).AssertPropMissing("relationManager:reviewed_posts").AssertPropMissing("relationManager:categories")
 
 	// The tab asks for its table alone, which pages without counting.
 	table := halogentest.ReadRelationManager(t, posts.Reload(browser), "posts").
@@ -331,4 +336,58 @@ func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
 	// the writer's scope.
 	colleague := tests.Hire(t, client.Context(), models.RoleAuthor, "colleague@forge.test")
 	halogentest.Export(tests.AsUser(client.NewBrowser(), colleague), posts, halogentest.ExportChoice{}).AssertNotFound()
+}
+
+func TestABeatsRowShowsItsJoinRowAndAnAttachAddsOne(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	admin := tests.As(t, client, models.RoleAdmin)
+	editor := tests.Hire(t, ctx, models.RoleEditor, "beats@forge.test")
+	field := models.Category{PublicationID: forge.ID, Name: "Field reports", Slug: "field-reports"}
+	releases := models.Category{PublicationID: forge.ID, Name: "Release notes", Slug: "release-notes"}
+	for _, section := range []*models.Category{&field, &releases} {
+		if err := model.Create(ctx, section); err != nil {
+			t.Fatal(err)
+		}
+	}
+	since := date.Of(time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC))
+	if err := model.AttachWith(ctx, editor, map[int64]db.Values{field.ID: {"lead_editor": true, "since": since}}, "categories"); err != nil {
+		t.Fatal(err)
+	}
+	beats := halogentest.NewRelationManager(staffURL(editor), "categories")
+	prop := beats.Prop()
+
+	beats.Page(admin).AssertOK().
+		AssertPropCount(prop+".records.data", 1).
+		AssertProp(prop+".records.data.0.name", "Field reports").
+		AssertProp(prop+".records.data.0.lead_editor", true).
+		AssertProp(prop+".records.data.0.since", "2024-03-01").
+		AssertProp(prop+".resource.table.columns.1.name", "lead_editor").
+		AssertProp(prop+".resource.table.columns.2.name", "since").
+		AssertProp(prop+".resource.table.headerActions.0.name", "attach").
+		// The attach modal asks for the beat's lead and start below its picker.
+		AssertProp(prop+".resource.table.headerActions.0.schema.1.name", "lead_editor").
+		AssertProp(prop+".resource.table.headerActions.0.schema.2.name", "since")
+
+	// A start that isn't a date is refused, and nothing is attached.
+	beats.AttachWith(admin, map[string]any{"since": "next spring"}, releases.ID).AssertInvalid("since")
+	if covered, err := model.Related[models.Category](editor, "categories").Count(ctx); err != nil || covered != 1 {
+		t.Fatalf("the editor covers %d sections, %v", covered, err)
+	}
+
+	// An attached beat takes the lead and the start that the modal set.
+	beats.AttachWith(admin.WithoutRedirects(), map[string]any{"lead_editor": true, "since": "2026-12-01"}, releases.ID).AssertFound()
+	var rows []struct {
+		CategoryID int64      `db:"category_id"`
+		LeadEditor bool       `db:"lead_editor"`
+		Since      *date.Date `db:"since"`
+	}
+	if err := db.Table("category_user").WhereEq("user_id", editor.ID).OrderBy("category_id").GetInto(ctx, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || rows[0].CategoryID != field.ID || !rows[0].LeadEditor || rows[0].Since == nil || rows[0].Since.String() != "2024-03-01" ||
+		rows[1].CategoryID != releases.ID || !rows[1].LeadEditor || rows[1].Since == nil || rows[1].Since.String() != "2026-12-01" {
+		t.Fatalf("the editor's beats are %+v", rows)
+	}
 }

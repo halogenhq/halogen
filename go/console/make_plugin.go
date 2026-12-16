@@ -326,8 +326,18 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 			return err
 		}
 		values["scripts"] = "        \"build\": \"vite build --config vite.config.ts\",\n        \"watch\": \"vite build --config vite.config.ts --watch\""
-		values["frontend_steps"] = "\n      - run: npm run build\n      - name: Check that the bundle is the one that its sources build\n        run: git diff --exit-code -- ../go/dist"
-		values["bundle_check"] = "its sources rebuild it as it is committed"
+		// The module's zip holds what git tracks under go/, so a file that the build changes, adds or finds ignored is one that an application wouldn't get.
+		values["frontend_steps"] = `
+      - run: npm run build
+      - name: Check that the module carries the bundle that its sources build
+        run: |
+          changed=$(git status --porcelain --ignored --untracked-files=all -- ../go/dist)
+          if [ -n "$changed" ]; then
+            echo "::error::The module's zip holds go/dist as git tracks it, which isn't what its sources build: commit it as the build writes it."
+            echo "$changed"
+            exit 1
+          fi`
+		values["bundle_check"] = "its sources rebuild it as git tracks it, which is what the module's zip holds"
 		values["readme_frontend"] = fmt.Sprintf("\nThe asset module's source is `ui/src/%s.ts`, which Vite builds into `go/dist` with the renderer's configuration, `ui/vite.config.ts`. Rebuild it after each change, and commit `go/dist`, which the module embeds and CI checks against its sources:\n\n```shell\ncd ui\nnpm install\nnpm run build\n```\n", p.kebab)
 	}
 	for _, file := range files {

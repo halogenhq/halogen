@@ -45,25 +45,44 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 // the data that its mount gave, it keeps target's value, as does a field
 // that the user may not see or change. stored is that data, nil on a create.
 func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) error {
+	_, err := FillWritten(r, member, inputs, operation, target, stored)
+
+	return err
+}
+
+// FillWritten fills target as Fill does, and returns the inputs that it
+// wrote: those that the body holds, and on a create those that took their
+// default.
+func FillWritten(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) ([]bind.Input, error) {
+	written, err := fill(r, member, inputs, operation, target, stored)
+	filled := make([]bind.Input, len(written))
+	for i, at := range written {
+		filled[i] = inputs[at]
+	}
+
+	return filled, err
+}
+
+func fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) ([]int, error) {
 	Clean(r, inputs, operation, member)
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	submitted := body
 	if member != "" {
 		submitted, _ = body[member].(map[string]any)
 	}
 	if err := ItemsForProcessing(inputs, submitted); err != nil {
-		return err
+		return nil, err
 	}
 	access, err := bind.ResolveAccess(r, inputs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defaults, values, err := startValues(r, inputs, submitted, operation == schema.OperationCreate)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	states, unsettled, settled := bind.ResolveStates(inputs, values, operation, access)
 	if !settled {
@@ -76,7 +95,7 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 				}
 			}
 		}
-		return &web.InputError{Fields: invalid}
+		return nil, &web.InputError{Fields: invalid}
 	}
 
 	wire := Wire(inputs, operation)
@@ -96,7 +115,7 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 		validated = append(validated, i)
 		spec, err := fieldRules(r, field, wire.Elem().Field(i), operation, states.IsRequired(column))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		rules = append(rules, spec)
 		if _, sent := submitted[column]; sent {
@@ -105,16 +124,16 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 	}
 	chosen, err := Submitted(r, inputs, values, states, operation)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	failed := Items(r, inputs, validated, wire, operation, check(r, member, wire, submitted, rules))
 	if err := joined(failed, Choices(r, shown, chosen, stored)); err != nil {
-		return err
+		return nil, err
 	}
 	// Binding sets every field of the wire, so the defaults go in after.
 	for _, i := range defaulted {
 		if err := json.Unmarshal(defaults[i], wire.Elem().Field(i).Addr().Interface()); err != nil {
-			return fmt.Errorf("halogen: the default of the modal's %s field: %w", inputs[i].Field.Column, err)
+			return nil, fmt.Errorf("halogen: the default of the modal's %s field: %w", inputs[i].Field.Column, err)
 		}
 		written = append(written, i)
 	}
@@ -128,11 +147,11 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 			continue
 		}
 		if err := field.Dehydrate(value, column); err != nil {
-			return fmt.Errorf("halogen: the modal's %s field: %w", field.Field.Column, err)
+			return nil, fmt.Errorf("halogen: the modal's %s field: %w", field.Field.Column, err)
 		}
 	}
 
-	return nil
+	return written, nil
 }
 
 // A check of one select alone, as the user leaves it, needs its failure though another field fails a rule.
