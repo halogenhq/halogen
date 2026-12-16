@@ -37,15 +37,17 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			IconOnly(),
 		entries.NewTextEntry(&p.Excerpt).LineClamp(3).Placeholder("No excerpt yet").ColumnSpanFull(),
 		// The server sanitizes the article, so a <script> that reached the
-		// database never runs on the page.
+		// database never runs on the page, and shows its private images by
+		// signed URLs.
 		entries.NewTextEntry(&p.Content).
 			HTML().
+			FileAttachmentsDisk("local").
 			Label("Article").
 			Placeholder("Not written yet").
 			ColumnSpanFull(),
 		// The local disk is private: the cover shows by a signed URL that
-		// expires.
-		entries.NewImageEntry(&p.Cover).Alt("Cover").Disk("local").Placeholder("No cover").ColumnSpanFull(),
+		// expires. A cover whose file a cleanup deleted reads as no cover.
+		entries.NewImageEntry(&p.Cover).Alt("Cover").Disk("local").CheckFileExistence().Placeholder("No cover").ColumnSpanFull(),
 		entries.NewTextEntry(&p.SEOTitle).Label("SEO title").Limit(60).Placeholder("The title"),
 		entries.NewTextEntry(&p.Slug).FontFamily(schema.FontFamilyMono).Copyable(),
 		entries.NewTextEntry(&p.CanonicalURL).
@@ -54,10 +56,12 @@ func postInfolist(p *models.Post) *entries.Infolist {
 			Copyable().
 			SuffixURLAction(openOriginal()),
 		// Only the admins who pay the writers see what a post earns, and the
-		// others never receive it. The fee reads as the writers' contracts
-		// write it, in đồng as Vietnam writes them, whatever the admin's
-		// language.
-		entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
+		// others receive neither the section nor the fee, which reads as the
+		// writers' contracts write it, in đồng as Vietnam writes them,
+		// whatever the admin's language.
+		form.NewSection("Fee").Description("What the magazine pays the writer, in đồng.").VisibleFor(policies.ViewFee).Schema(
+			entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee"),
+		),
 		// The editor publishes the post from the heading of when it runs.
 		form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Publish]()).Schema(
 			entries.NewTextEntry(&p.PublishedAt).

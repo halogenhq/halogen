@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/view"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -137,6 +138,16 @@ func contentEditor(p *models.Post) *form.RichEditor {
 		FileAttachmentsAcceptedFileTypes("image/jpeg", "image/png", "image/webp").
 		FileAttachmentsMaxSize(4096).
 		ColumnSpanFull()
+}
+
+// PostHTML renders post's content as its editor shows it, for the website:
+// its meetup cards, and its private images behind signed URLs.
+func PostHTML(ctx context.Context, post *models.Post) (string, error) {
+	if post.Content == nil {
+		return "", nil
+	}
+
+	return richcontent.NewRenderer().CustomBlock(meetupCard).FileAttachmentsDisk("local").HTML(ctx, *post.Content)
 }
 
 // The editor keeps or corrects it.

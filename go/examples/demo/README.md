@@ -39,7 +39,7 @@ Open `http://localhost:8001/admin`. Admins and editors need a code as well as th
 | `write` | The contributors' portal, its sign-up and its catalog |
 | `models`, `policies` | The records, and what each role may do |
 | `stores` | Media, a record store over the articles' images |
-| `routes`, `handlers`, `events` | The website's home page, its login page, the email verification and the readers' comments |
+| `routes`, `handlers`, `events` | The website's home page, its login page, the email verification, a post's preview and the readers' comments |
 | `services` | The application's own configuration, the address of the partners' feed |
 | `database/migrations`, `database/seeders` | The tables and the seed |
 | `resources` | The views of the website's pages and of the mails, and Halogen's messages in Vietnamese, a copy of the Rust edition's |

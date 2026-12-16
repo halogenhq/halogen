@@ -131,7 +131,11 @@ func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 	if url := cover(models.RoleContributor); url != nil {
 		t.Errorf("the contributor's list shows the licensed cover at %v", url)
 	}
-	// The View page shows the cover by its signed URL too.
+	// The View page shows the cover by its signed URL too, once its file is
+	// on the disk.
+	if err := storage.Use("local").Put(client.Context(), "covers/postgres-tuning.jpg", []byte("pixels")); err != nil {
+		t.Fatal(err)
+	}
 	shown := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/22").AssertOK().Prop[string]("record.cover")
 	if !strings.Contains(shown, "covers/postgres-tuning.jpg") || !strings.Contains(shown, "signature=") {
 		t.Errorf("the View page shows the cover at %q", shown)
