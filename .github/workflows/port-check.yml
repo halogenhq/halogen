@@ -40,7 +40,22 @@ jobs:
           - module: go/examples/demo
             engine: SQLite
             url: 'sqlite::memory:'
-            packages: ./tests/events ./tests/audience ./tests/tenancy
+            packages: ./tests/...
+          - module: go/examples/demo
+            engine: PostgreSQL
+            url: postgres://postgres:password@127.0.0.1:5432/laravel
+            postgres: postgres:19
+            packages: ./tests/posts ./tests/staff ./tests/tenancy ./tests/events
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: ${{ matrix.url }}
       PACKAGES: ${{ matrix.packages }}
@@ -67,7 +82,7 @@ jobs:
       matrix:
         include:
           - name: The Forge on PostgreSQL
-            args: -p halogen-demo -p halogen --test events --test audience --test tenancy --test store_resources
+            args: -p halogen-demo -p halogen --lib --test events --test audience --test tenancy --test store_resources --test posts --test staff --test activity --test conformance
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
