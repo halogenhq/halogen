@@ -164,7 +164,7 @@ async fn assert_saved(
     public: &FakeDisk,
     local: &FakeDisk,
 ) -> laravel::Result<String> {
-    page.assert_reported::<io::Error>()
+    page.assert_reported::<db::AfterCommitError>()
         .assert_halogen()
         .assert_notified(Status::Success, toast);
     let venue = named("Hue Hall").await?;
@@ -360,7 +360,7 @@ async fn slides_whose_actions_listener_fails_stay_with_their_meetup(app: Applica
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await
-        .assert_reported::<io::Error>()
+        .assert_reported::<db::AfterCommitError>()
         .assert_halogen()
         .assert_notified(Status::Success, "Slides uploaded.");
 

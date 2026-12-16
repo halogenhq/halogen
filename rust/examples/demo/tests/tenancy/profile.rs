@@ -7,6 +7,7 @@ use app::admin::pages::{EditPublicationProfilePage, PublicationProfile};
 use app::models::{Publication, Role};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use laravel::db::AfterCommitError;
 use laravel::event::Event;
 use laravel::http::client::Attachment;
 use laravel::model::Updated;
@@ -89,7 +90,7 @@ async fn a_profile_whose_listener_fails_is_saved_with_its_logo(app: Application)
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await
-        .assert_reported::<io::Error>()
+        .assert_reported::<AfterCommitError>()
         .assert_halogen()
         .assert_notified(Status::Success, "Publication saved.");
 
