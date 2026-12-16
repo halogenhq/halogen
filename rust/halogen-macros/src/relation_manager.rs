@@ -747,7 +747,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     .reads()
                     .record_version(&::halogen::ErasedRecord::new(scope.related.identity().slug(), record))
             ),
-            changes: quote!(related_changes(scope, before, record)?),
+            changes: quote!(related_changes(scope, before, record)),
         },
     );
     // The panel's resource of the related model, typed by the user, which nothing else in its calls

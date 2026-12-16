@@ -174,7 +174,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             changes: quote!(changes(
                 ::core::option::Option::Some(before),
                 ::core::option::Option::Some(record)
-            )?),
+            )),
         },
     );
     let Nesting {

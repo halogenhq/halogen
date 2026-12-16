@@ -147,7 +147,7 @@ pub(crate) fn bulk_items(
                 let scope = self.scope;
                 let _ = scope;
                 let (before, record): (&ResourceModel, &ResourceModel) = (before.downcast_ref()?, record.downcast_ref()?);
-                ::core::result::Result::Ok(#changes)
+                #changes
             }
 
             fn written_by(&self) -> ::laravel::Result<(::std::string::String, Value, ::halogen::events::Origin)> {
