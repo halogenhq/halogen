@@ -159,10 +159,10 @@ jobs:
         include:
           - name: The Forge on PostgreSQL
             args: -p halogen-demo -p halogen -p halogen-schema -p halogen-macros
-          - name: Shop's docs pages
-            args: -p halogen-shop --test docs_pages
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: Shop's docs pages
+            args: -p halogen-shop --test docs_pages
     services:
       postgres:
         image: ${{ matrix.postgres || '' }}
