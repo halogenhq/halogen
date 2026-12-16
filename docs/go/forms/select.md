@@ -16,7 +16,7 @@ filament: Select
 
 ## Usage
 
-`form.NewSelect` takes a pointer to a field of the model that the resource's form function receives. Shop's customer form chooses the country from the five names in `countries` and requires one, and chooses any of the newsletters. `EnumOptions` reads each newsletter's label from its `Label` method:
+`form.NewSelect` takes a pointer to a field of the model that the resource's form function receives. Shop's customer form has two selects. The country is searchable among the five names in `countries`, and required. The newsletters take several values, each labeled by its `Label` method through `EnumOptions` and explained by `Descriptions`:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customers.go#forms/select/1]{meta='title="admin/customers.go"'}
 
@@ -77,7 +77,7 @@ An `i18n.Label` is a [key of your own catalog](../panels/languages.md#label-your
 
 ## Options and values
 
-Give the select one source of options. Each value is the text that the browser submits and must decode as the column's type, or as a list's item.
+Give the select one source of options. Each value is the text that the browser submits, and it must decode as the column's type, or as a list's item.
 
 ### Declared choices [#options-1]
 
@@ -129,7 +129,7 @@ A remote search needs `OptionLabelsFunc`. Leaving it out, declaring another sour
 
 ### Selected labels [#option_label_with]
 
-`OptionLabelsFunc` takes the chosen values, as the column or a list's items hold them, and returns an option for each value it labels, leaving out any other. The edit page labels the record's values with it before the user searches, and a write may choose only the values that it labels. This order form keeps the country's value and shows it in capitals:
+`OptionLabelsFunc` takes the chosen values, as the column or a list's items hold them, and returns an option for each value it labels, leaving out any other. The edit page labels the record's values with it before the user searches, and a write may choose only the values that it labels. This order form searches the carrier's two countries and shows the chosen one in capitals, as the carrier's labels print it, while the column keeps the name as it is:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/carrier_labels.go#forms/select/8]{meta='title="admin/carrier_labels.go"'}
 
@@ -149,7 +149,7 @@ A value that doesn't decode as the column's type stops the boot.
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` works the value out for each request, from the user that `auth.User` reads from `ctx`. Admins start at Processing and the staff at Pending:
+`DefaultFunc` works the value out for each request, from the user that `auth.User` reads from `ctx`. Admins start at Processing, since they enter the orders paid by invoice, and the staff at Pending:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/10]{meta='title="admin/order_forms.go"'}
 
@@ -159,7 +159,7 @@ The callback's result type must be one that the column takes, which the panel ch
 
 ## Several values
 
-`Multiple` chooses several values, which a list column holds. A request that sends more than 500 choices fails validation before any other rule reads them.
+`Multiple` chooses several values, which a list column holds. A request that sends more than 500 choices fails with `422` before any other rule reads them.
 
 ### Multiple selection [#multiple]
 
@@ -183,13 +183,13 @@ The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select 
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/12]{meta='title="admin/customer_forms.go"'}
 
-`MinItems` and `MaxItems` need `Multiple`, or the panel doesn't boot.
+`MinItems` and `MaxItems` need `Multiple`, or the boot stops.
 
 [`Select.MaxItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.MaxItems)
 
 ### Stored order [#reorderable]
 
-`Reorderable` shows the chosen newsletters below the input with buttons that move them. Saving keeps the order in the list column:
+`Reorderable` shows the chosen newsletters below the input with buttons that move them. The save keeps their order in the list column, and the customer's welcome email leads with the first:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/13]{meta='title="admin/customer_forms.go"'}
 
@@ -255,7 +255,7 @@ Fixed options filter in the browser. A relationship's records and `SearchResults
 
 ### Unavailable choices [#disabled_options_with]
 
-`DisabledOptionsFunc` reports, for each fixed option's value, whether to disable it. It runs once, when the panel registers. A disabled choice stays visible, and the user can't choose or submit it. Delivered is left to the carrier's tracking:
+`DisabledOptionsFunc` reports, for each fixed option's value, whether to disable it. It runs once, when the panel registers. A disabled choice stays visible, and the user can't choose or submit it. Delivered is left to the carrier's tracking, which marks an order delivered:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/18]{meta='title="admin/order_forms.go"'}
 
@@ -295,7 +295,7 @@ When a lookup finds no customer, `NoSearchResultsMessage` sends the team to **Cu
 
 ### Search invitation [#search_prompt]
 
-`SearchPrompt` tells the user what to type while the search box is empty.
+`SearchPrompt` tells the user what to type before they type anything into a searchable select.
 
 [`Select.SearchPrompt` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.SearchPrompt)
 
