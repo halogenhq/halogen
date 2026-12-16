@@ -23,10 +23,8 @@ func createSubscribersTable(ctx context.Context) error {
 
 		// A reader subscribes to each title's newsletter apart.
 		table.Unique("publication_id", "email")
-		// A title's readers of one status in the order that the list opens in,
-		// and by the day on which they subscribed, then by the list's other sorts
-		// and filters.
-		table.Index("publication_id", "status", "id")
+		// A title's readers by the Status filter in the list's order, then by
+		// the list's other sorts and filters.
 		table.Index("publication_id", "status", "created_at")
 		table.Index("publication_id", "created_at")
 		table.Index("publication_id", "last_name")

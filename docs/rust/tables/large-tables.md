@@ -50,7 +50,7 @@ CREATE INDEX orders_paid_order ON orders (store_id, paid, placed_at DESC, id DES
 CREATE INDEX orders_order ON orders (store_id, placed_at DESC, id DESC, paid);
 ```
 
-Of two indexes that cost the same, the database takes the first. The second one's last column lets it check the filter in the index, before it reads a record.
+For a page, the database takes the first of two indexes that cost the same. The second one's last column lets it check the filter in the index, before it reads a record.
 
 MySQL also costs an index by the lengths that its columns declare. Give a status its own, such as `length(20)`, since an index on the default 255 characters can lose to reading the records.
 
