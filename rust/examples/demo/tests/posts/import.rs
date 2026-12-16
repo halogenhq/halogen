@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role};
+use app::models::{Category, Post, Role, User};
 use halogen::events::ImportStarted;
 use halogen::testing::prelude::*;
 use halogen::testing::{ImportMapping, ImportOutcome, assert_security_event};
@@ -214,6 +214,27 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
         "Choose the file's column for Original URL."
     );
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
+    Ok(())
+}
+
+// A workbook cut off inside its file, which the server refuses with a `400` once it reads it.
+const CUT_OFF: &str =
+    "--halogen\r\nContent-Disposition: form-data; name=\"file\"; filename=\"feed.csv\"\r\n\r\nTitle,Link\r\n";
+
+#[laravel::test]
+async fn a_viewer_is_refused_before_the_import_reads_their_file(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let import = |user: &User| {
+        app.post("/admin/forge/posts/imports")
+            .acting_as_past_challenge(user)
+            .header("accept", "application/json")
+            .header("content-type", "multipart/form-data; boundary=halogen")
+            .body(CUT_OFF)
+    };
+    // The viewer's refusal comes before the body, which the editor's start reads and finds cut off.
+    import(&viewer).await.assert_forbidden();
+    import(&editor).await.assert_status(400);
     Ok(())
 }
 

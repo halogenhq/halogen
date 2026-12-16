@@ -446,7 +446,7 @@ func (k *tenantKit[M, U, T]) upload(record otherRecord) {
 		return
 	}
 	response := k.browser.WithHeader("Accept", "application/json").
-		Upload(k.url("uploads"), url.Values{"resource": {k.slug}, "field": {field}, "record": {record.key}}, webtest.FakeImage("file", "isolation.png", 16, 16))
+		Upload(k.url("uploads")+"?"+url.Values{"resource": {k.slug}, "field": {field}, "record": {record.key}}.Encode(), nil, webtest.FakeImage("file", "isolation.png", 16, 16))
 	k.expect(response, "upload", func(status int) bool { return status >= 400 && status < 500 })
 }
 

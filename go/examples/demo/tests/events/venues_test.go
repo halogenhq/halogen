@@ -170,7 +170,7 @@ func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 	client := tests.New(t)
 	organiser := tests.As(t, client, models.RoleModerator)
 	photo := organiser.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"venues"}, "field": {"photos"}}, webtest.FakeImage("file", "loft.png", 64, 48)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"venues"}, "field": {"photos"}}.Encode(), nil, webtest.FakeImage("file", "loft.png", 64, 48)).
 		AssertOK().
 		JSON[map[string]string]()["token"]
 	organiser.WithoutRedirects().PostJSON("/admin/forge/venues", venue("Hue Hall", "Huế", map[string]any{

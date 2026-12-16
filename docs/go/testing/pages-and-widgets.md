@@ -57,12 +57,10 @@ Both need the ability to save the page, and a user who may only read it gets `40
 
 ### Uploads
 
-Post the file to the panel's `uploads` route with the page's path under the panel in `page` and the field's name in `field`:
+Post the file to the panel's `uploads` route as its `file`, with the page's path under the panel in the query's `page` and the field's name in its `field`:
 
 ```text
-POST /admin/uploads
-page=delivery
-field=slip
+POST /admin/uploads?page=delivery&field=slip
 file=slip.pdf
 ```
 
