@@ -1,11 +1,13 @@
 use laravel::auth::Auth;
+use laravel::auth::events::LoginThrottled;
+use laravel::event::{Event, listener};
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::ValidRequest;
 use laravel::view::{View, view};
 
 use crate::http::handlers::welcome;
+use crate::jobs::WarnOfGuesses;
 use crate::models::User;
 
 /// The magazine's login page, where the contributors' portal sends its guests, since the portal has no login page
@@ -27,21 +29,28 @@ pub struct Login {
     remember: bool,
 }
 
-/// Logs a writer in, five failed attempts a minute for one address from one IP, and takes them back to the page
-/// they asked for, such as the portal.
-pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
-    let limit = Limit::per_minute(5);
-    let key = format!("login:{}|{}", login.email, login.request().ip());
-    rate_limit::check(&key, limit).await??;
-    if let Err(error) = auth
-        .attempt(&login.email, &login.password)
+/// Logs a writer in, five attempts a minute for one address from one IP, and takes them back to the page they asked
+/// for, such as the portal.
+pub async fn login(auth: Auth<User>, login: Valid<Login>) -> laravel::Result<Redirect> {
+    auth.attempt(&login.email, &login.password)
         .remember(login.remember)
-        .await
-    {
-        rate_limit::hit(&key, limit).await?;
-        return Err(error);
-    }
-    rate_limit::clear(&key).await?;
+        .throttle(Limit::per_minute(5))
+        .await?;
 
     Ok(Redirect::intended(welcome::show, ()))
+}
+
+/// Hears of each login that the website or a panel holds off after too many wrong passwords, and queues a warning to
+/// the address, at most one an hour.
+#[listener]
+pub async fn watch_for_guesses(event: Event<LoginThrottled>) -> laravel::Result<()> {
+    let login = event.login.to_lowercase();
+    if rate_limit::attempt(&format!("guesses:{login}"), Limit::per_hour(1))
+        .await?
+        .is_ok()
+    {
+        // The job looks the address up, so the response takes as long for one that nobody has.
+        WarnOfGuesses { login, ip: event.ip }.dispatch().await?;
+    }
+    Ok(())
 }

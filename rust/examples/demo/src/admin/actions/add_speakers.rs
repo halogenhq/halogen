@@ -37,7 +37,7 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
 async fn add(meetup: &mut Meetup, speakers: &[Speaker]) -> laravel::Result<()> {
     let mut all = meetup.speakers.0.clone();
     all.extend_from_slice(speakers);
-    meetup.update().speakers(Json(all)).await
+    meetup.update().speakers(all).await
 }
 
 /// Adds speakers at the end of a meetup's lineup.

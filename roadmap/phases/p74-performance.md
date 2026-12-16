@@ -24,7 +24,7 @@
 | Task | Scope | Size | Wave | Status |
 |---|---|---|---|---|
 | T74.1 | **A trace in the browser suite.** Request depth, requests, bytes, long tasks, event durations and React commits on The Forge's dashboard, posts list and post edit, cold and repeated. `size-limit` per page over the manifest's static closure, layout included (T38.13) | M | E1 | done |
-| T74.2 | **Plans and gaps in the benches.** MySQL's plans, for its 166 s filter and 93.6 s dashboard. Go's deep page, last page, edit, save and dashboard. A CPU and allocation profile of the list and the bell in both editions | M | E1 | in progress |
+| T74.2 | **Plans and gaps in the benches.** MySQL's plans, for its 166 s filter and 93.6 s dashboard. Go's deep page, last page, edit, save and dashboard. A CPU and allocation profile of the list and the bell in both editions | M | E1 | done |
 | T74.3 | **Work that the response names starts at once.** The layout is a static import of its page, `resolve` starts the controls and charts that the props name, a modal's chunk and its data load together | M | E1 | done |
 | T74.4 | **Stable contexts.** The locale and the panel in their own contexts, a row's selection read from the table's atoms, the shell in memoized parts, and a lint that keeps `usePage()` out of cells | M | E1 | done |
 | T74.5 | **The draft and autosave timers in core's form session.** A draft is remembered when typing pauses, before a visit and when the page is hidden | S | E1 | done |
@@ -42,9 +42,9 @@
 | T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
 | T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | done |
 | T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | done |
-| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | in progress |
-| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | in progress |
-| T74.24 | **A trigger's count badge loads after the page.** Rust's comments list takes 117 ms at a million rows where Go's takes 3.5 ms: its "Pending" header action counts inside the page's own response. Go counts in the same place, and its Forge only lacked the action. The navigation's badges and `tabCounts` load after the page already. The counts move to a deferred prop, `actionBadges` | S | E4 | in progress |
+| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | done |
+| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | done |
+| T74.24 | **A trigger's count badge loads after the page.** Rust's comments list takes 117 ms at a million rows where Go's takes 3.5 ms: its "Pending" header action counts inside the page's own response. Go counts in the same place, and its Forge only lacked the action. The navigation's badges and `tabCounts` load after the page already. The counts move to a deferred prop, `actionBadges` | S | E4 | done |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
 | T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
 
@@ -114,7 +114,7 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - An icon is still a file of its own (T74.8).
 - The posts list takes one round more in all on a first visit. The trace names each round's requests, so T74.7 reads which one waits and takes it out.
 - The time until usable is the main thread's work: 4.3 s of long tasks on the posts list. That is E3's.
-- T74.2's code is merged. Its Go numbers and a million rows on MySQL wait for a run after #260.
+- T74.2's numbers at a million rows are below, after E4's.
 
 **E2 and T74.11, T74.12** (#270 to #276). The trace read `main` at `bac79db8c`, beside E1's reading at `2dc91ff34`.
 
@@ -203,3 +203,50 @@ The posts list's sums come in a request of their own, 215 ms, 172 ms and 284 ms.
 | dashboard | 61.3 s | the same pending comments |
 
 The time is one thing in each: an index finds the rows, and InnoDB then reads each one by its key, 0.07 to 0.1 ms a row once the table is larger than the buffer pool. An order, a count or a sum that its index covers doesn't.
+
+**T74.2, every engine at a million rows, after T74.14 to T74.17** (run 49718638212 at `f3b457617`, InnoDB's buffer pool at 8 GB). Medians in ms, Rust and then Go where both ran:
+
+| Case | PostgreSQL 19 | SQLite | MySQL 9.7 | MariaDB 12.3 |
+|---|--:|--:|--:|--:|
+| posts: list | 22, 32 | 39, 51 | 77 | 291 |
+| posts: filter | 45, 48 | 23, 34 | 1,297 | 1,023 |
+| posts: summaries | 158, 140 | 254, 236 | 2,275 | 308 |
+| posts: sort by author | 328, 209 | 361, 420 | 5,904 | 4,456 |
+| posts: search an author | 1,476, 1,251 | 276, 375 | 884 | 1,070 |
+| subscribers: list | 3.8, 4.7 | 3.1, 4.0 | 693 | 563 |
+| subscribers: search | 30, 43 | 69, 100 | 1,270 | 1,206 |
+| subscribers: deep page | 67, 308 | 81, 92 | 2,655 | 335 |
+| comments: list | 117, 3.5 | 685, 2.4 | 1,825 | 906 |
+| dashboard | 120, 137 | 704, 622 | 1,871 | 522 |
+
+With a pool that holds the tables, MySQL's cases of 20 to 90 s are gone. The slow ones that were left ran again with The Forge's indexes changed and the bench's seed fixed, one engine at a time: MySQL (run 49724095806), MariaDB (49727186748) and Go on PostgreSQL (49727391825).
+
+| Case, median in ms | MySQL 9.7 | MariaDB 12.3 | Go, PostgreSQL 19 |
+|---|--:|--:|--:|
+| posts: filter | 1,297 to 67 | 1,023 to 269 | 48 to 58 |
+| posts: summaries | 2,275 to 1,274 | 308 to 256 | 140 to 164 |
+| posts: sort by author | 5,904 to 5,652 | 4,456 to 2,903 | 209 to 276 |
+| subscribers: list | 693 to 42 | 563 to 35 | 4.7 to 5.6 |
+| subscribers: deep page | 2,655 to 2,440 | 335 to 168 | 308 to 102 |
+| comments: list, with T74.24 | 1,825 to 4.4 | 906 to 3.0 | 3.5 to 4.3 |
+| dashboard | 1,871 to 852 | 522 to 379 | 137 to 136 |
+
+Each run has a runner of its own. A statement whose plan stayed the same took 0.95 to 1.12 times as long on MySQL, 0.49 to 1.00 on MariaDB and 1.04 to 1.27 on PostgreSQL. So MariaDB's deep page, sums, sort by author and dashboard are a faster runner: their plans and rows are the same. These runs also had an index on the subscribers' `(publication_id, status, id)`, which no plan read, so it isn't in the migrations.
+
+What changed, in both editions:
+
+- **The posts' filter.** InnoDB doubles its estimate of a range and caps it, MySQL at half of the table and MariaDB at all of it, so the half of the posts that is published looks like every post. On that tie MySQL takes the index with fewer columns and MariaDB the first one made, which was the stage's on both. The two order indexes hold the same columns, the filter's made first, and the page reads 10 rows. MySQL's count took `(published, published_at)`. That index and `(published_at)` are gone, since every query on them names the publication.
+- **The pending comments on MySQL.** It costs an index by the lengths that its columns declare, so a status of 255 characters lost to reading a million comments by key. `comments.status` has 20.
+- **The fees' sum on MySQL.** It reads every post through the first index on the publication, which is `(publication_id, id)`, in the table's own order.
+- **The seed.** A reader's status and first name came from the same bits, so each name had one status and the index by address began with 300,000 readers who aren't subscribed. The subscribers' count on MySQL and MariaDB and the sort by name read past them, in T74.14 to T74.17's table too: Go's sort by name on PostgreSQL takes 5.7 ms, not 185.
+
+What stays slow, and what a host can do:
+
+- **posts: sort by author,** 5.7 s on MySQL and 2.9 to 4.5 s on MariaDB: an order over two tables' columns has no index, so both write every joined post to a temporary table. Filter the list first, or keep the name on the record with an index.
+- **subscribers: deep page,** 2.4 s on MySQL: past its estimate of half of the table it costs an index in the list's order as a full scan, so it sorts 700,498 readers. Page by keyset.
+- **posts: summaries,** 1.3 s on MySQL: the sum reads the fee of every post by its key. An index on the tenant and the summed column answers it alone.
+- **dashboard,** 852 ms on MySQL, 0.6 to 0.7 s on SQLite: a comment has no publication, so the count looks up the post of each of 299,951 pending comments. The comments list no longer waits for it (T74.24). The dashboard does, since The Forge declares that widget eager, which fits a queue of its size. Leave `eager` out for a long one, or keep the tenant's key on the record.
+- **subscribers: search,** 1.2 to 1.3 s on MySQL and MariaDB before the seed's fix: no B-tree index finds a part of a word, so the count read 531,607 readers on MySQL. Search by full text or through an engine.
+- **posts: search an author,** 0.9 to 1.5 s but on SQLite: the order by relevance reads each of the author's 142,570 posts. A list whose author column isn't searchable looks for no author.
+
+Go's deep page on PostgreSQL took 99 (on 18), 308 and 102 ms (on 19) in three runs, by its plan: the key's walk in the first and the last, a bitmap scan and a sort in the second. After five runs of a prepared statement PostgreSQL may keep one plan for any values, and here the two are close. What tips it wasn't measured.

@@ -85,10 +85,11 @@ func createPostsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		// A title's posts, which every list of the panel starts from, in the
-		// order of each of the posts' and the drafts' sorts, and by the Stage
-		// filter.
-		table.Index("publication_id", "created_at")
+		// order of each of the posts' and the drafts' sorts. The key's comes
+		// first: MySQL reads all of a title's posts through the first of these,
+		// which then follows the table's own order.
 		table.Index("publication_id", "id")
+		table.Index("publication_id", "created_at")
 		table.Index("publication_id", "title")
 		table.Index("publication_id", "published_at")
 		table.Index("publication_id", "updated_at")
@@ -102,28 +103,26 @@ func createPostsTable(ctx context.Context) error {
 		// The slug that a save checks, and the Cover filter.
 		table.Index("slug")
 		table.Index("cover")
-		// What is out, and when: the Published filter, the Calendar and the
-		// weekly chart.
-		table.Index("published_at")
-		table.Index("published", "published_at")
 	})
 	if err != nil {
 		return err
 	}
 
-	// The order that the posts list opens in, of every post and of the
-	// published ones: by stage, the latest first and the posts without a date
-	// last, where only PostgreSQL needs telling.
+	// The order that the posts list opens in, of the published posts and of
+	// every post: by stage, the latest first and the posts without a date last,
+	// where only PostgreSQL needs telling. When a filter keeps half of the
+	// posts, MySQL and MariaDB cost two indexes of the same columns alike and
+	// take the first.
 	publishedAt := "published_at DESC"
 	if db.From(ctx).Dialect() == db.Postgres {
 		publishedAt += " NULLS LAST"
 	}
 
 	return exec(ctx,
-		"CREATE INDEX posts_publication_id_stage_published_at_id_index "+
-			"ON posts (publication_id, stage, "+publishedAt+", id DESC)",
 		"CREATE INDEX posts_publication_id_published_stage_published_at_id_index "+
 			"ON posts (publication_id, published, stage, "+publishedAt+", id DESC)",
+		"CREATE INDEX posts_publication_id_stage_published_at_id_published_index "+
+			"ON posts (publication_id, stage, "+publishedAt+", id DESC, published)",
 	)
 }
 
@@ -146,7 +145,8 @@ func createCommentsTable(ctx context.Context) error {
 		table.String("author_name")
 		table.String("author_email")
 		table.Text("body")
-		table.String("status").Default("pending")
+		// MySQL costs an index by the lengths that its columns declare.
+		table.String("status").Length(20).Default("pending")
 		table.String("ip_address").Length(45).Nullable()
 		table.Timestamps()
 		table.SoftDeletes()

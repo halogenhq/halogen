@@ -1,10 +1,13 @@
+use std::net::IpAddr;
+
 use halogen::activity_log::NewActivity;
 use halogen::events::{ACTOR, Origin, PANEL};
 use halogen::store::ActivityLogStore;
+use halogen::{Icon, Notification, Status};
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
-use crate::models::{ActivityEntry, Publication};
+use crate::models::{ActivityEntry, Publication, User};
 
 /// Updates the website's search index of the post's title with a saved post, and notes in the activity log who
 /// saved it. `PostResource::after_save` dispatches it, so it runs once the save commits, for the staff member who
@@ -31,5 +34,35 @@ impl ReindexPost {
             changes: Vec::new(),
         })
         .await
+    }
+}
+
+/// Tells the staff member whose address is `login`, if one has it, that someone at `ip` may be guessing their
+/// password. `watch_for_guesses` dispatches it.
+#[derive(Queueable)]
+pub struct WarnOfGuesses {
+    pub login: String,
+    pub ip: IpAddr,
+}
+
+#[job]
+impl WarnOfGuesses {
+    async fn handle(self) -> laravel::Result<()> {
+        let Some(user) = User::query()
+            .filter(User::email.eq(self.login.as_str()))
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+        Notification::new("Your login was held off")
+            .body(format!(
+                "Too many wrong passwords came from {}. If that wasn't you, change your password.",
+                self.ip
+            ))
+            .status(Status::Warning)
+            .icon(Icon::KeyRound)
+            .send_to_database(&user)
+            .await
     }
 }

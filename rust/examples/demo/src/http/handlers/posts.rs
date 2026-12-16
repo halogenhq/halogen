@@ -27,9 +27,8 @@ pub async fn preview(post: Post) -> laravel::Result<View> {
 pub async fn show(Params((publication, slug)): Params<(String, String)>) -> laravel::Result<View> {
     let publication = Publication::query()
         .filter(Publication::slug.eq(publication.as_str()))
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
+        .first_or_fail()
+        .await?;
     let post = Post::query()
         .filter(Post::publication_id.eq(publication.id))
         .filter(Post::slug.eq(slug.as_str()))

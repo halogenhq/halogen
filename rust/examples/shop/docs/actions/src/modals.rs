@@ -226,7 +226,7 @@ pub mod upload_files {
                 .map(|images| images.0)
                 .unwrap_or_default();
             images.extend(input.photos.0);
-            product.update().images(Some(Json(images))).await?;
+            product.update().images(images).await?;
             Ok(ActionResult::success("Photos added."))
         }
     }
