@@ -188,7 +188,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
 	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
 	assertHolds(t, read(t, base, root+"ui/package.json"), `"name": "acme-halogen-link-checker"`, `"build": "vite build --config vite.config.ts"`)
-	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
+	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations", "`halogen:doctor --advisories`")
 	assertHolds(t, read(t, base, root+"LICENSE"), "Copyright (c) The acme-halogen-link-checker contributors")
 
 	client.Command("make:halogen-plugin Redirects --module --element --repository github.com/halogenhq/halogen-redirects").AssertSuccessful()

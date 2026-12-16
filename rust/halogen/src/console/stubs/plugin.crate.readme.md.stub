@@ -44,6 +44,13 @@ cargo package --list
 
 The tests run on SQLite, or on the database that `DATABASE_URL` names.{{ readme_frontend }}
 
+## Reporting a vulnerability
+
+Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
+
+- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
+- The [RustSec database](https://github.com/rustsec/advisory-db), which `cargo audit` reads, through a pull request, once the crate meets [its lower bounds of use](https://github.com/rustsec/advisory-db/blob/main/CONTRIBUTING.md).
+
 ## License
 
 Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option.

@@ -787,6 +787,7 @@ mod tests {
             "{readme}"
         );
         assert!(readme.contains("npm run build"), "{readme}");
+        assert!(readme.contains("`halogen:doctor --advisories`"), "{readme}");
         assert!(
             project
                 .read(&format!("{root}/CHANGELOG.md"))

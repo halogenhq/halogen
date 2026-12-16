@@ -46,7 +46,10 @@ DATABASE_URL=postgres://127.0.0.1/{{ snake }} go test ./...{{ readme_engines }}
 {{ readme_frontend }}
 ## Reporting a vulnerability
 
-Report a vulnerability privately through the repository's security advisories, not in an issue. A fixed release is published to the Go vulnerability database.
+Report a vulnerability privately through the repository's security advisories, not in an issue. Once a release fixes it, the maintainers publish it in:
+
+- Halogen's [plugin directory](https://github.com/halogenhq/plugins), through a pull request that adds it to `advisories.toml`, or an issue. `halogen:doctor --advisories` then warns the applications on an affected version.
+- The [Go vulnerability database](https://go.dev/doc/security/vuln/), which `govulncheck` reads, through an [issue](https://github.com/golang/vulndb/issues/new/choose).
 
 ## License
 
