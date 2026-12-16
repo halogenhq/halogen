@@ -60,10 +60,28 @@ impl Precognition {
         self.only.as_deref()
     }
 
-    pub(crate) fn validates(&self, field: &str) -> bool {
+    // A name covers itself and what is under it: `members` covers `members.0.name`.
+    pub(crate) fn covers(&self, path: &str) -> bool {
         self.only
             .as_ref()
-            .is_none_or(|only| only.iter().any(|name| name == field))
+            .is_none_or(|only| only.iter().any(|name| is_at_or_under(path, name)))
+    }
+
+    // Whether the request asks about the field or about a field of its items.
+    pub(crate) fn validates(&self, field: &str) -> bool {
+        self.covers(field)
+            || self
+                .only
+                .as_ref()
+                .is_some_and(|only| only.iter().any(|name| is_at_or_under(name, field)))
+    }
+
+    // `result` with the errors that the current request, if it is a Precognition request, asks about.
+    pub(crate) fn asked(result: laravel::Result<()>) -> laravel::Result<()> {
+        match Self::current() {
+            Some(precognition) => precognition.only_errors(result),
+            None => result,
+        }
     }
 
     // The other fields' errors are dropped, so that a step is valid while the steps after it are still blank.
@@ -76,8 +94,7 @@ impl Precognition {
         };
         let mut errors = InvalidInput::new();
         for (path, messages) in invalid.errors() {
-            let field = path.split_once('.').map_or(path.as_str(), |(field, _)| field);
-            if self.validates(path) || self.validates(field) {
+            if self.covers(path) {
                 for message in messages {
                     errors.add(path, message);
                 }
@@ -96,6 +113,11 @@ impl Precognition {
             None => Ok(()),
         }
     }
+}
+
+fn is_at_or_under(path: &str, parent: &str) -> bool {
+    path.strip_prefix(parent)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 // For a caller that checks a run before it asks the user to confirm it, as the MCP server does.
@@ -181,6 +203,27 @@ mod tests {
                 .status(),
             403
         );
+    }
+
+    #[test]
+    fn a_name_in_a_lists_item_keeps_what_is_under_it_alone() {
+        let invalid = || -> laravel::Result<()> {
+            Err(InvalidInput::new()
+                .with("members", "The members field must have at least 3 items.")
+                .with("members.0.name", "The name field is required.")
+                .with("members.1.name", "The name field is required.")
+                .with("members.1.tags.0", "The selected tag is invalid.")
+                .into())
+        };
+        for (only, kept) in [
+            ("members.1.name", vec!["members.1.name"]),
+            ("members.1.tags", vec!["members.1.tags.0"]),
+        ] {
+            let request = precognition(Some(&[only]));
+            assert_eq!(errors(request.only_errors(invalid())), kept);
+            assert!(request.validates("members"), "{only} runs its list's rules");
+        }
+        assert!(precognition(Some(&["members.10"])).only_errors(invalid()).is_ok());
     }
 
     #[test]

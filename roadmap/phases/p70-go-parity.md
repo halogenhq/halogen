@@ -459,7 +459,6 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
   - on both, the shell: csp, extension-points, focus-and-announcements, global-search, keyboard (the palette), list-visits, mcp, reactivity, responsive-grid, shell-layers, shell-navigation and toasts;
   - on PostgreSQL alone: five scenarios of accessibility, reflow in Chromium and WebKit, and 40 screenshots;
   - MySQL's and MariaDB's legs failed too, and their lists aren't read.
-- **An item's fields in Go's Precognition:** a request that validates `sections.2.data.title` gets a `204` with the value invalid, where Rust answers the error. `go/writes.go` matches the names asked for against whole columns, which leaves the list out, and `failuresOf` in `go/precognition.go` drops the error on a schema page, so a wizard inside an item lets an invalid step through. An HTTP case of a repeater's item and one of a builder's block hold both editions to it, before T70.44.
 - **The posts as each role sees them:** the Go Forge's posts infolist holds the writer's fee for every role and outside a section, and its list offers a contributor no section group, which `conformance/http/resources/posts-as-<role>.json` accept as each case's `go` difference (P73 T73.10). The Go posts follow Rust's, the fee in a section of its own for the admins alone and the section group for every role, and the differences leave the cases. Place: The Forge's posts list and a post's View page.
 
 **T70.43 notes**

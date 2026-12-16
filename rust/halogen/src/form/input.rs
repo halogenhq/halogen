@@ -694,17 +694,13 @@ impl FormInput {
             .fold(rules, |rules, field| {
                 rules.field(field.name(), [field.field_rules().required()])
             });
-        let precognition = Precognition::current();
-        let only = |result| match &precognition {
-            Some(precognition) => precognition.only_errors(result),
-            None => result,
-        };
-        only(
+        Precognition::asked(
             form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
                 .await,
         )?;
-        only(form.check_dependent_options(operation, &input, record).await)?;
-        only(form.check_search_results(operation, &input, record).await)?;
+        Precognition::asked(form.check_dependent_options(operation, &input, record).await)?;
+        Precognition::asked(form.check_search_results(operation, &input, record).await)?;
+        let precognition = Precognition::current();
         // Each check spends one of the user's guesses, which typing mustn't.
         if precognition.is_none() {
             check_current_passwords(form, user, &input).await?;
@@ -718,7 +714,7 @@ impl FormInput {
         mutate_dehydrated(form, &mut input, |field| {
             precognition
                 .as_ref()
-                .is_none_or(|precognition| precognition.validates(field))
+                .is_none_or(|precognition| precognition.covers(field))
         })?;
         let inputs: Vec<&str> = form
             .fields()
@@ -843,7 +839,7 @@ impl FormInput {
                 errors.add(key, format!("The selected {label} is invalid."));
             }
         }
-        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
+        Precognition::asked(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
     }
 
     /// Stops the save of a Precognition request once its input is valid, before anything is written
@@ -871,7 +867,7 @@ impl FormInput {
             errors: InvalidInput::new(),
         };
         decode(&mut copy);
-        copy.finish()?;
+        Precognition::asked(copy.finish())?;
         let patch = match precognition.only() {
             Some(only) => self.after_validation(form, operation, user, only).await?,
             None => None,

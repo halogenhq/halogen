@@ -24,6 +24,7 @@
                     "const": "true"
                 },
                 "precognition-validate-only": {
+                    "description": "The paths of the fields, such as `title` or an item's `speakers.1.name`. Each covers itself and what is under it, so `speakers` covers `speakers.1.name`, and the answer holds the errors of what they cover.",
                     "type": "string"
                 },
                 "precognition-success": {

@@ -238,6 +238,9 @@ export interface ErrorResponse {
  */
 export interface PrecognitionHeaders {
     precognition: 'true';
+    /**
+     * The paths of the fields, such as `title` or an item's `speakers.1.name`. Each covers itself and what is under it, so `speakers` covers `speakers.1.name`, and the answer holds the errors of what they cover.
+     */
     'precognition-validate-only'?: string;
     'precognition-success'?: 'true';
     /**

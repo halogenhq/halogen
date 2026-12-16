@@ -6,7 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -37,6 +41,34 @@ func TestAPrecognitiveRequestValidatesTheFieldsOfItsHeaders(t *testing.T) {
 		}
 		if ok && !slices.Equal(validated, c.validated) {
 			t.Errorf("%v validates %v, not %v", c.header, validated, c.validated)
+		}
+	}
+}
+
+func TestAPrecognitiveRequestKeepsTheErrorsOfTheFieldsThatItNames(t *testing.T) {
+	var invalid validation.Errors
+	for _, path := range []string{"name", "members", "members.0.name", "members.1.name", "members.1.tags.0"} {
+		invalid.Add(path, "It is invalid.")
+	}
+	for only, kept := range map[string][]string{
+		"name":           {"name"},
+		"members":        {"members", "members.0.name", "members.1.name", "members.1.tags.0"},
+		"members.1.name": {"members.1.name"},
+		"members.1.tags": {"members.1.tags.0"},
+		"members.10":     nil,
+	} {
+		request := precognition{only: []string{only}, named: true}
+		var got []string
+		if err, ok := errors.AsType[*web.InputError](request.failuresOf(&web.InputError{Fields: invalid})); ok {
+			for _, field := range err.Fields {
+				got = append(got, field.Field)
+			}
+		}
+		if !slices.Equal(got, kept) {
+			t.Errorf("a request that names %s keeps %v, not %v", only, got, kept)
+		}
+		if column, _, _ := strings.Cut(only, "."); !request.validates(column) {
+			t.Errorf("a request that names %s runs none of %s's rules", only, column)
 		}
 	}
 }

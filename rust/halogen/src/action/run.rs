@@ -221,21 +221,16 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
         Precognition::stop()?;
         return Ok(Map::new());
     };
-    let precognition = Precognition::current();
-    let only = |result| match &precognition {
-        Some(precognition) => precognition.only_errors(result),
-        None => result,
-    };
     let access = form.access(user).await?;
     let (states, mut values) = form.resolve(Operation::Create, input, None, &access, &[])?;
     let rules = laravel::validation::Rules::new();
     // The input is no record, so a `unique_in` check ignores none.
     let unique = crate::page::unique_in(form, None);
-    only(
+    Precognition::asked(
         form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
     )?;
-    only(relationships.check(user, &form.to_schema().components, &values).await)?;
+    Precognition::asked(relationships.check(user, &form.to_schema().components, &values).await)?;
     stop_precognition_after_step(form, Operation::Create, user, &values).await?;
     Ok(values)
 }

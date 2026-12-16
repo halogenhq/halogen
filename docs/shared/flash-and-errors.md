@@ -53,7 +53,7 @@ Every error list in a `ValidationErrorResponse` contains at least one string. Re
 
 ## Precognition
 
-A validating request sends `Precognition: true`. `Precognition-Validate-Only` names fields separated by commas. Responses carry `Precognition: true`; successful validation returns `204` with `Precognition-Success: true`. Refused requests can still answer `401` or `403`, and invalid input answers `422` with the validation body above. Validation success doesn't mean a write occurred.
+A validating request sends `Precognition: true`. `Precognition-Validate-Only` names the fields to validate by their paths, separated by commas: `title`, or `items.0.quantity` for a field of an item. A name covers what is under it, so `items` validates every item. Responses carry `Precognition: true`; successful validation returns `204` with `Precognition-Success: true`. Refused requests can still answer `401` or `403`, and invalid input answers `422` with the validation body above. Validation success doesn't mean a write occurred.
 
 ## Conflicts and bulk outcomes
 

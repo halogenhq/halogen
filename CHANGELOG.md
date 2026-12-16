@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
 - A field with live validation in a repeater's item or a builder's block is validated with the save, where leaving it asked the server about the form's own field of the same name.
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
+- Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 
 ## [0.4.0] - 2026-12-16
 
