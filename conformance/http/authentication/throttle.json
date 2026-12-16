@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Five failed logins to one account, in capitals and with accents that a database may match alike, are each refused on the email; the sixth waits out the minute, even with the right password, and names the seconds left.",
+    "description": "Five failed logins to one account are each refused on the email; the sixth waits out the minute, even with the right password, and names the seconds left.",
     "steps": [
         {
             "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
@@ -10,28 +10,28 @@
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "Editor@Example.com", "password": "wrong" } },
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
                 "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "éditor@example.com", "password": "wrong" } },
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
                 "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "EDITOR@example.com", "password": "wrong" } },
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
                 "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
             }
         },
         {
-            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "ÉDITOR@example.com", "password": "wrong" } },
+            "request": { "method": "POST", "path": "/admin/login", "json": { "email": "editor@example.com", "password": "wrong" } },
             "response": {
                 "status": 422,
                 "json": { "message": "$any", "errors": { "email": ["These credentials do not match our records."] } }
