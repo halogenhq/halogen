@@ -61,7 +61,7 @@ Authentication and challenge flows use the panel's outer path. Their page regist
 
 ## The panel's own routes
 
-The panel reserves its built-in segments. A resource or page claiming a reserved one fails the boot check. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar.
+The panel reserves its built-in segments. A resource or page claiming a reserved one fails the boot check. The [HTTP API](../integrations/http-api.md#enable-the-api) adds its routes at `{path}/api`, outside the browser's session, and reserves `actions`, `runs` and `search` under it. The [shared route catalogue](../../shared/routes.md) defines methods, responses and query grammar.
 
 ## Pages, dashboards and clusters
 

@@ -9,7 +9,7 @@
     {
       "page": "concepts/three-doors",
       "phase": "P70",
-      "reason": "the Go edition has no MCP server (T70.50) or HTTP API (T70.51) yet"
+      "reason": "the Go edition has no MCP server yet (T70.50)"
     },
     {
       "page": "deployment/performance",
@@ -24,11 +24,6 @@
     {
       "page": "integrations/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "integrations/http-api",
-      "phase": "P70",
-      "reason": "the Go edition has no HTTP API yet (T70.51)"
     },
     {
       "page": "integrations/index",
@@ -86,11 +81,6 @@
     {
       "page": "testing/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "testing/http-api",
-      "phase": "P70",
-      "reason": "halogentest has no client of the HTTP API yet (T70.51)"
     },
     {
       "page": "testing/mcp",
