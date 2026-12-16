@@ -206,8 +206,11 @@ impl<U: Send + Sync + 'static> Footer<U> {
         A: FooterAction<P> + Action<A::Resource>,
         A::Resource: ModelResource<User = U>,
     {
+        let mut action = RecordAction::new::<A, A::Resource>(|definition| definition);
+        // The footer's modal opens on its parent's record, from which `fill` reads its input.
+        action.schema.record_modal = true;
         Self {
-            action: RecordAction::new::<A, A::Resource>(|definition| definition),
+            action,
             fill: |record, user, parent| {
                 let input = <A as FooterAction<P>>::fill(record.downcast_ref()?, user, P::decode(parent)?);
                 Ok(serde_json::to_value(input)?)
