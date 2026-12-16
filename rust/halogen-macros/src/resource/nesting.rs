@@ -222,7 +222,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                             key.eq(::core::clone::Clone::clone(key.get(parent))),
                         ))
                     }
-                    ::core::option::Option::None => reaches_nothing(query),
+                    ::core::option::Option::None => ::halogen::reaches_nothing(query),
                 }
             }
 

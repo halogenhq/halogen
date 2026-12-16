@@ -30,7 +30,7 @@ pub struct ModelFacts {
     pub(crate) key: &'static str,
     pub(crate) route_key: &'static str,
     connection: Option<&'static str>,
-    deleted_at: Option<&'static str>,
+    pub(crate) deleted_at: Option<&'static str>,
     fields: Vec<FieldFact>,
     record: Box<dyn RecordFacts>,
     columns: Vec<ColumnFact>,

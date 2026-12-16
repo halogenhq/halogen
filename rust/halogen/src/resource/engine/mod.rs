@@ -54,7 +54,7 @@ pub trait ResourceEngine: Send + Sync {
     fn title_attribute(&self) -> Option<&'static str>;
 
     /// The title that the resource's `record_title` gives `record`.
-    fn own_title(&self, record: &ErasedRecord<'_>) -> Option<String>;
+    fn own_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
 
     /// Who reads the records.
     fn viewer(&self) -> &dyn Viewer;

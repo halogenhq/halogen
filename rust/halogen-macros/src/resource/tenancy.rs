@@ -307,7 +307,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         fn tenant_scope(query: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
             match tenant_condition() {
                 ::core::option::Option::Some(condition) => query.filter(condition),
-                ::core::option::Option::None => reaches_nothing(query),
+                ::core::option::Option::None => ::halogen::reaches_nothing(query),
             }
         }
 
@@ -355,10 +355,9 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
         /// transaction rolls it back.
         async fn tenant_saved(record: &ResourceModel) -> ::laravel::Result<()> {
             let condition = tenant_condition().ok_or_else(|| ::laravel::abort(404))?;
-            let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
             let owned = ResourceModel::query()
                 .filter(condition)
-                .filter(::laravel::db::col(qualified(key)).eq(key_of(record)))
+                .filter(model_facts().key_column().eq(key_of(record)))
                 .exists()
                 .await?;
             if owned {

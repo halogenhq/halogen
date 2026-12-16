@@ -10,10 +10,8 @@ pub(super) struct Projection {
     pub(super) keys: TokenStream,
     pub(super) attributes_fields: TokenStream,
     pub(super) construct: TokenStream,
-    /// The names of the attributes that the list's rows carry, for `index_row_of`.
-    pub(super) index_names: TokenStream,
-    /// The row of the record `model`, with the values of its relation columns in `shown`.
-    pub(super) index_row_of: TokenStream,
+    /// The attributes that a row of the list may carry, or `None` for all of them.
+    pub(super) index_attributes: TokenStream,
     /// The record `model` of the edit and View pages.
     pub(super) edit_record_of: TokenStream,
 }
@@ -29,20 +27,7 @@ impl Projection {
                 labels,
                 #fields
             }),
-            index_names: TokenStream::new(),
-            index_row_of: quote!({
-                let mut record = to_json(model)?;
-                if let Value::Object(attributes) = &mut record {
-                    attributes.extend(relation_values(model, &shown)?);
-                    attributes.extend(record_states(
-                        table,
-                        &resource.labels.slug,
-                        model,
-                        narrowing.lazy_states(),
-                    ));
-                }
-                record
-            }),
+            index_attributes: quote!(::core::option::Option::None),
             edit_record_of: quote!(to_json(model)?),
         }
     }
@@ -82,7 +67,6 @@ impl Projection {
             let name = LitStr::new(&relation.unraw().to_string(), relation.span());
             Key::push(&mut edit, relation.clone(), quote!(#name));
         }
-        let is_title = title.map(|title| quote!(|| key == #title));
         let index_keys = index.iter().map(|key| &key.name);
         let edit_keys = edit.iter().map(|key| &key.name);
         Ok(Self {
@@ -97,20 +81,6 @@ impl Projection {
                     /// key, its title, and the form's fields.
                     const EDIT_KEYS: &'static [&'static str] =
                         &[<ResourceModel as ::laravel::model::Model>::META.route_key, #(#edit_keys),*];
-
-                    /// The attributes that the list page receives of a record when it shows `table`: its
-                    /// route key, its title, and the table's columns with the columns of their
-                    /// descriptions.
-                    fn index_names(table: &::halogen::macro_support::TableSpec) -> ::std::vec::Vec<&'static str> {
-                        let is_shown = |key: &str| {
-                            key == <ResourceModel as ::laravel::model::Model>::META.route_key
-                                #is_title
-                                || table.iter_columns().any(|column| {
-                                    column.name() == key || column.description().is_some_and(|name| name == key)
-                                })
-                        };
-                        Self::INDEX_KEYS.iter().copied().filter(|key| is_shown(key)).collect()
-                    }
                 }
             },
             attributes_fields: quote! {
@@ -160,18 +130,7 @@ impl Projection {
                     .collect();
                 resource
             },
-            index_names: quote!(let names = #resource::index_names(table);),
-            index_row_of: quote!({
-                let relations = relation_values(model, &shown)?;
-                let mut row = ::halogen::macro_support::attributes_of(model, &names, relations)?;
-                row.extend(record_states(
-                    table,
-                    &resource.labels.slug,
-                    model,
-                    narrowing.lazy_states(),
-                ));
-                Value::Object(row)
-            }),
+            index_attributes: quote!(::core::option::Option::Some(#resource::INDEX_KEYS)),
             edit_record_of: quote!(Value::Object(::halogen::macro_support::attributes_of(
                 model,
                 &resource.edit_attributes,

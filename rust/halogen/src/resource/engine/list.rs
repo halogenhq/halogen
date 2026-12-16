@@ -325,7 +325,7 @@ impl RowsOf<'_> {
             }
         };
         if let Value::Object(attributes) = &mut row {
-            attributes.extend(record_states(self.engine, self.table, record, self.lazy_states));
+            attributes.extend(record_states(self.engine, self.table, record, self.lazy_states)?);
         }
         Ok(row)
     }
@@ -338,12 +338,12 @@ fn record_states(
     table: &TableSpec,
     record: &ErasedRecord<'_>,
     lazy: LazyStates,
-) -> Map<String, Value> {
+) -> laravel::Result<Map<String, Value>> {
     let mut states = table.computed_states(record, lazy);
-    if let Some(title) = engine.own_title(record) {
+    if let Some(title) = engine.own_title(record)? {
         states.insert(schema::RECORD_TITLE.into(), Value::String(title));
     }
-    states
+    Ok(states)
 }
 
 // The groups of a page's `records` when `query` groups them: each run of records with one value of the group's column,

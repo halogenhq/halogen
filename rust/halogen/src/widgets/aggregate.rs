@@ -1133,7 +1133,7 @@ mod tests {
 
     struct Field<T>(&'static str, PhantomData<fn() -> T>);
 
-    impl<T> ModelColumn<GiftCard> for Field<T> {
+    impl<T: 'static> ModelColumn<GiftCard> for Field<T> {
         type Value = T;
 
         fn name(&self) -> &'static str {

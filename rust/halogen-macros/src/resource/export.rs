@@ -26,9 +26,9 @@ impl Exchange {
 
     pub(super) fn export_action(&self, relation_keys: &[TokenStream]) -> TokenStream {
         match &self.export {
-            Some(call) => quote!(::core::option::Option::Some(#call(
+            Some(call) => quote!(::core::option::Option::Some(::halogen::export::ExportSpec::from(#call(
                 ::halogen::export::ExportAction::with_relation_keys([#(#relation_keys),*])
-            ))),
+            )))),
             None => quote!(::core::option::Option::None),
         }
     }
@@ -76,61 +76,6 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     let export_finished = format_ident!("{resource}ExportFinished");
     let items = exchange.export.as_ref().map(|_| {
         quote! {
-            /// The pages of the first `row_cap` of `matching`'s records in `sort`'s order, with the
-            /// relations of the `shown` columns: one query sorts them and reads their keys, and each
-            /// page then loads its records by key.
-            fn sorted_pages(
-                matching: ::laravel::db::Builder<ResourceModel>,
-                sort: Sort,
-                row_cap: u64,
-                shown: ::std::vec::Vec<::std::string::String>,
-                slug: ::std::string::String,
-            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
-                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
-                    let keys = in_order(::core::clone::Clone::clone(&matching), &sort)
-                        .limit(row_cap)
-                        .select_column(qualified(<ResourceModel as ::laravel::model::Model>::META.key.name()));
-                    let keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> =
-                        ::halogen::macro_support::Trace::new(&slug, "export").query(keys.get()).await?;
-                    let mut pages = frozen_pages(matching, keys, (shown, sort.trash), slug);
-                    while let ::core::option::Option::Some(page) = ::laravel::stream::TryStreamExt::try_next(&mut pages).await? {
-                        yield page;
-                    }
-                })
-            }
-
-            /// The pages of the records whose keys are `keys`, in that order, among `matching`'s, with
-            /// their aggregates without the related records in `trash`. A record that left `matching`
-            /// since, as one deleted, out of the user's scope or of the export's filters now, is left
-            /// out.
-            fn frozen_pages(
-                matching: ::laravel::db::Builder<ResourceModel>,
-                keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key>,
-                (shown, trash): (::std::vec::Vec<::std::string::String>, RelatedTrash),
-                slug: ::std::string::String,
-            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
-                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
-                    let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                    let key = <ResourceModel as ::laravel::model::Model>::META.key;
-                    for wanted in keys.chunks(::halogen::export::CHUNK_SIZE as usize) {
-                        let builder = eager(::core::clone::Clone::clone(&matching), &shown, &trash).filter(key.is_in(wanted.to_vec()));
-                        let found: ::std::vec::Vec<ResourceModel> =
-                            ::halogen::macro_support::Trace::new(&slug, "export").query(builder.get()).await?;
-                        let mut by_key = ::std::collections::HashMap::with_capacity(found.len());
-                        for model in found {
-                            by_key.insert(key_value(&model)?.to_string(), model);
-                        }
-                        let mut page = ::std::vec::Vec::with_capacity(by_key.len());
-                        for wanted in wanted {
-                            if let ::core::option::Option::Some(model) = by_key.remove(&::halogen::json::to_value(wanted)?.to_string()) {
-                                page.push(model);
-                            }
-                        }
-                        yield page;
-                    }
-                })
-            }
-
             impl ::halogen::export::ExportJobs for #resource {
                 type Plan = #export_plan;
                 type Chunk = #export_chunk;
@@ -193,7 +138,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .export
                         .as_ref()
                         .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
-                    let notification = self.export.finish::<#user, _>(action).await?;
+                    let notification = self.export.finish::<#user>(action).await?;
                     (&Notifies(&self.user)).send(notification).await
                 }
 
@@ -205,48 +150,6 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
 
                 async fn finally(self) -> ::laravel::Result<()> {
                     self.export.clean_up().await
-                }
-            }
-
-            impl #resource {
-                /// `export` with its records frozen: their keys, in the list's order, which one query
-                /// reads, split into ranges of `RANGE_ROWS`, one for each job.
-                async fn plan_export(
-                    &self,
-                    user: &#user,
-                    export: ::halogen::export::QueuedExport,
-                    scope: Scope<'_>,
-                ) -> ::laravel::Result<::halogen::export::QueuedExport> {
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
-                    let mut request = ::core::clone::Clone::clone(export.request());
-                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let sort = Sort::of(&table, &request.query, related_trash(::core::option::Option::Some(user)).await?)?;
-                    let matching = self.exported(&table, &request, user, scope).await?;
-                    let key = qualified(<ResourceModel as ::laravel::model::Model>::META.key.name());
-                    let keys = in_order(matching, &sort)
-                        .select_column(key)
-                        .cursor::<<ResourceModel as ::laravel::model::Model>::Key>();
-                    export.freeze(keys).await
-                }
-
-                /// The records that `request` exports: those that its query's search, filters and
-                /// tab select, or of those, the selected ones.
-                async fn exported(
-                    &self,
-                    table: &::halogen::macro_support::TableSpec,
-                    request: &::halogen::export::ExportRequest,
-                    user: &#user,
-                    scope: Scope<'_>,
-                ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                    let (matching, _) = filtered(table, &request.query, user, scope).await?;
-                    let ::core::option::Option::Some(keys) = &request.keys else {
-                        return ::core::result::Result::Ok(without_keys(matching, &request.except, self.table.selection_limit()));
-                    };
-                    let keys = Value::from(::core::clone::Clone::clone(keys));
-                    let wanted: ::std::vec::Vec<RouteKey> =
-                        ::halogen::macro_support::selected_keys(::core::option::Option::Some(keys), self.table.selection_limit())?;
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    ::core::result::Result::Ok(matching.filter(column(route_key_name).is_in(wanted)))
                 }
             }
         }
@@ -263,30 +166,14 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         return ::core::result::Result::Ok(::core::option::Option::None);
                     };
                     let scope = self.current_scope();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export");
-                    trace
+                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
-                    let (sheet, format) = action.choose::<#user>(&table, &request).await?;
-                    let mut request = request;
-                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let shown = sheet.names();
-                    let matching = self.exported(&table, &request, user, scope).await?;
-                    let query = &request.query;
-                    let rows = trace.query(::core::clone::Clone::clone(&matching).count()).await?;
-                    // Pages rather than a cursor, which reads no relation and holds its connection
-                    // until it ends, so that the relation columns load with each page.
-                    let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
-                    let slug = ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self));
-                    let sort = Sort::of(&table, query, related_trash(::core::option::Option::Some(user)).await?)?;
-                    let pages = sorted_pages(matching, sort, action.row_cap(), names, slug);
-                    let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
-                        let relations = relation_values(model, &shown)?;
-                        ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
-                    });
-                    ::core::result::Result::Ok(::core::option::Option::Some(export))
+                    let engine = self.engine(::core::option::Option::Some(user));
+                    ::core::result::Result::Ok(::core::option::Option::Some(
+                        ::halogen::macro_support::export(engine, action, request).await?,
+                    ))
                 })
             }
 
@@ -301,7 +188,8 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let export = self.plan_export(user, export, scope).await?;
+                    let engine = self.engine(::core::option::Option::Some(user));
+                    let export = ::halogen::macro_support::plan_export(engine, export).await?;
                     let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
                         .map(|chunk| #export_chunk {
                             user: ::core::clone::Clone::clone(user),
@@ -334,38 +222,17 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         return ::core::result::Result::Err(::laravel::abort(404));
                     };
                     let scope = self.current_scope();
-                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
-                    let trace = ::halogen::macro_support::Trace::new(slug, "export");
-                    trace
+                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
-                    let sheet = export.sheet(action.sheet(&table))?;
-                    let shown: ::std::vec::Vec<::std::string::String> =
-                        sheet.names().into_iter().map(::std::string::String::from).collect();
-                    let mut request = ::core::clone::Clone::clone(export.request());
-                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let matching = self.exported(&table, &request, user, scope).await?;
-                    let trash = related_trash(::core::option::Option::Some(user)).await?;
-                    let pages = frozen_pages(
-                        matching,
-                        export.keys(chunk).await?,
-                        (::core::clone::Clone::clone(&shown), trash),
-                        ::std::string::String::from(slug),
-                    );
-                    export
-                        .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
-                            let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                            let relations = relation_values(model, &shown)?;
-                            ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
-                        })
-                        .await
+                    let engine = self.engine(::core::option::Option::Some(user));
+                    ::halogen::macro_support::export_chunk(engine, action, export, chunk).await
                 })
             }
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
-                self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+                self.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
             }
 
             fn export_content_type(&self, extension: &str) -> ::core::option::Option<&'static str> {
@@ -373,7 +240,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
             }
 
             fn has_queued_export(&self) -> bool {
-                self.export.as_ref().is_some_and(::halogen::export::ExportAction::can_queue)
+                self.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
             }
 
             fn queue_export<'a>(

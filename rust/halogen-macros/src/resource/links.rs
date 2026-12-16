@@ -135,7 +135,7 @@ pub(super) fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
         quote_spanned!(related.span()=>
             if !related.iter().any(|(field, _)| *field == #name) {
                 let keys = input.attached(#name, stored.as_ref()).unwrap_or_default();
-                if !finds_every_key(#related::query(), &keys).await? {
+                if !::halogen::macro_support::finds_every_key(#related::query(), &keys).await? {
                     return ::core::result::Result::Err(::halogen::macro_support::invalid_choice(form, #name));
                 }
             }

@@ -118,10 +118,9 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         .map(|key| ::halogen::macro_support::parse_key::<RouteKey>(key))
                         .collect::<::laravel::Result<::std::vec::Vec<RouteKey>>>()?;
                     transaction(true, async move || {
-                        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
                         let matching = untrashed(scoped(user, scope));
                         let found = ::core::clone::Clone::clone(&matching)
-                            .filter(column(route_key_name).is_in(parsed))
+                            .filter(model_facts().route_key_column().is_in(parsed))
                             .lock_for_update()
                             .get();
                         let found = trace.query(found).await?;

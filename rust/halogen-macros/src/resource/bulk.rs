@@ -102,7 +102,6 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         let relationships = ::halogen::action::Relationships::new(self, related);
         let run = bulk_action.prepare(user, input, &relationships).await?.versions(versions);
         let enabled = #database_transactions;
-        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
         let mut outcome = run.outcome(keys);
         // An atomic run and a collection's run take the records that the action allows together,
         // in one transaction, once the selection is read.
@@ -120,7 +119,7 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
             }
             let keys: ::std::vec::Vec<RouteKey> =
                 chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
-            let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
+            let records = trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(keys)).get()).await?;
             for record in records {
                 let key = route_key_of(&record)?;
                 let title = record_title(&record)?;

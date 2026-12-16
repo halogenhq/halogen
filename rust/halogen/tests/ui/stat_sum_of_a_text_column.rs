@@ -16,7 +16,7 @@ impl Post {
     pub const VIEWS: Column<i32> = Column("views", PhantomData);
 }
 
-impl<T> ModelColumn<Post> for Column<T> {
+impl<T: 'static> ModelColumn<Post> for Column<T> {
     type Value = T;
 
     fn name(&self) -> &'static str {

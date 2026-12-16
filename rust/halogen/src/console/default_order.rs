@@ -3,10 +3,10 @@
 //! directions, then the key, as each engine reads them from an index.
 
 use laravel::db::{Connection, Direction, Driver};
-use laravel::model::Model;
 
 use crate::model_database::quote_column;
 use crate::resource::TableQuery;
+use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::order::{collation_name, nulls_key};
 use crate::table::{Constraint, SortTarget, TableSpec};
 
@@ -41,32 +41,29 @@ struct Index {
     parts: Vec<Part>,
 }
 
-/// The default order of `table`, the list of `M`'s records, whose `deleted_at` is NULL outside the
-/// trash, with the indexes that its database has. `None` without a default sort, or for one that no
+/// The default order of `table`, the list of `model`'s records, with the indexes that its database
+/// has. `None` without a default sort, or for one that no
 /// index can hold: by a relationship's column, a count, a group's labels or a closure.
 ///
 /// # Errors
 ///
 /// Fails when the database's catalog can't be read.
-pub async fn default_order<M: Model>(
+pub async fn default_order(
     connection: &Connection,
     table: &TableSpec,
-    deleted_at: Option<&'static str>,
-    is_nullable: fn(&str) -> bool,
-    is_text: fn(&str) -> bool,
+    model: &ModelFacts,
 ) -> laravel::Result<Option<DefaultOrder>> {
-    let meta = M::META;
     let driver = connection.driver();
     let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
-    let Some(terms) = terms(table, &query, driver, meta.key.name(), is_nullable, is_text) else {
+    let (is_nullable, is_text) = (|name: &str| model.is_nullable(name), |name: &str| model.is_text(name));
+    let Some(terms) = terms(table, &query, driver, model.key, is_nullable, is_text) else {
         return Ok(None);
     };
-    let is_own = |name: &str| meta.columns.iter().any(|column| column.name == name);
-    if !terms.iter().all(|(column, _)| is_own(column)) {
+    if !terms.iter().all(|(column, _)| model.has_column(column)) {
         return Ok(None);
     }
     let (mut equal, mut null) = (Vec::new(), Vec::new());
-    null.extend(deleted_at);
+    null.extend(model.deleted_at);
     for constraint in table.constraints(query.tab.as_deref(), &query.filters) {
         match constraint {
             Constraint::Equals(column, _) => equal.push(column),
@@ -77,11 +74,11 @@ pub async fn default_order<M: Model>(
     }
     Ok(Some(DefaultOrder {
         driver,
-        key: meta.key.name(),
+        key: model.key,
         equal,
         null,
         terms: terms.into_iter().map(|(_, part)| part).collect(),
-        indexes: indexes(connection, meta.table).await?,
+        indexes: indexes(connection, model.table).await?,
     }))
 }
 
@@ -92,8 +89,8 @@ fn terms(
     query: &TableQuery,
     driver: Driver,
     key: &'static str,
-    is_nullable: fn(&str) -> bool,
-    is_text: fn(&str) -> bool,
+    is_nullable: impl Fn(&str) -> bool,
+    is_text: impl Fn(&str) -> bool,
 ) -> Option<Vec<(&'static str, Part)>> {
     let mut levels: Vec<(&'static str, String, bool)> = Vec::new();
     if let Some(group) = table.group_order(query) {

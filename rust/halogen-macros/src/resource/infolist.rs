@@ -56,7 +56,7 @@ fn find_viewed(user: &syn::Path, entries: &[EntryRelation]) -> TokenStream {
                                     ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
                                         resource
                                             .authorization()
-                                            .scope(user, ::halogen::relation_manager::ModelQuery::new(query))
+                                            .scope(user, ::halogen::ModelQuery::new(query))
                                             .downcast()
                                     }) #column
                                 );

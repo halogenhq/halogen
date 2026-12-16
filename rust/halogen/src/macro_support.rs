@@ -13,12 +13,11 @@ pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
-pub use crate::console::default_order::{DefaultOrder, default_order};
+pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::entries::infolist::InfolistSpec;
-pub use crate::entries::relation::EntryRelationSpec;
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
@@ -29,13 +28,13 @@ pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::boot::table_problems;
 pub use crate::resource::engine::columns::{
-    ColumnFact, ColumnType, NullableColumn, RequiredColumn, Searched, TextColumnType, TypedColumn,
-    UnsearchedColumnType, UntypedColumn, ValueColumnType,
+    ColumnFact, ColumnType, NullableColumn, RequiredColumn, TextColumnType, TypedColumn, UnsearchedColumnType,
+    UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::finders::{
     find_key, finds_every_key, first_record, key_value, record_json, record_object, required_columns, route_key,
-    route_key_by_key, route_key_of, route_keys, tree_node,
+    route_key_by_key, route_key_of, tree_node,
 };
 pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
@@ -54,9 +53,9 @@ pub use crate::resource::writes::{SaveTransactions, database_transactions, linke
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, UserTable, bound_slug,
-    configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key,
-    registration_slug, version_token,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, bound_slug, configured_labels,
+    decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key, registration_slug,
+    version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -192,7 +191,7 @@ pub fn hooked<'a, U: Send + Sync + 'static>(
 /// that model soft-deletes them, which a relationship's aggregates over its records filter by: the
 /// panel that serves the request, or whose request dispatched the current job. None when the panel
 /// has no resource of `model`, or its resource doesn't soft-delete its records.
-pub async fn untrashed_condition<U: PanelUser>(
+pub(crate) async fn untrashed_condition<U: PanelUser>(
     model: std::any::TypeId,
 ) -> laravel::Result<Option<laravel::db::Condition>> {
     let panel = crate::panel::current::<U>().await?;
@@ -435,7 +434,7 @@ fn query_text(value: Value) -> String {
 
 /// `query` with the custom filters' values that their forms' rules accept, which every read of the
 /// list validates before it filters by them.
-pub async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
+pub(crate) async fn validate_filters(table: &TableSpec, mut query: TableQuery) -> laravel::Result<TableQuery> {
     query.filters = table.validate_filters(query.filters).await?;
     Ok(query)
 }

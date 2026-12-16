@@ -108,15 +108,6 @@ pub fn route_key_of<M: Model + Serialize>(record: &M) -> laravel::Result<String>
     named_by::<M>(&attribute_of(record, M::META.route_key)?)
 }
 
-/// The route keys of `records`, as URLs and a bulk action's selection name them.
-///
-/// # Errors
-///
-/// As [`route_key`] fails.
-pub fn route_keys<M: Model + Serialize>(records: &[M]) -> laravel::Result<Vec<String>> {
-    records.iter().map(route_key_of).collect()
-}
-
 fn named_by<M: Model>(key: &Value) -> laravel::Result<String> {
     option_text(key).ok_or_else(|| {
         let (name, route_key) = (M::META.name, M::META.route_key);
@@ -208,7 +199,13 @@ pub async fn finds_every_key<M: Model>(query: Builder<M>, keys: &[String]) -> la
 mod tests {
     use serde_json::json;
 
-    use super::record_object;
+    use super::super::fixtures::Article;
+    use super::{record_object, required_columns};
+
+    #[test]
+    fn a_create_sets_every_column_but_the_key_and_the_optional_ones() {
+        assert_eq!(required_columns::<Article>(), ["author_id", "votes"]);
+    }
 
     #[test]
     fn a_record_is_the_object_of_its_attributes_or_an_error_that_names_its_type() {

@@ -75,19 +75,13 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let check_version_field = &version.check_field;
     let (child_checks, child_names) = (&children.boot_checks, &children.names);
     let link_names = &links.names;
-    let Relations {
-        keys: relation_keys,
-        boot_checks: relation_checks,
-        counts,
-        ..
-    } = relations;
+    let relation_keys = &relations.keys;
     let relation_filter_names = &filters.names;
     let export_action = exchange.export_action(relation_keys);
     let import_action = exchange.import_action();
     let infolist = &infolist.build;
     let hooks = declaration.hooks();
     let write_checks = &saving.write_checks;
-    let soft_deletes = args.soft_deletes.is_some();
     let is_manager = declaration.manager.is_some();
     // A configurable resource builds each registration with its configuration, and `new` the one of
     // the configuration's `Default`.
@@ -178,113 +172,19 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 let mut table = ::halogen::macro_support::TableSpec::from(
                     <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])),
                 );
-                ::halogen::macro_support::index_full_text(&mut table, is_text_column);
-                #relation_checks
+                ::halogen::macro_support::index_full_text(&mut table, model_facts());
                 #tenancy_boot
-                if !#soft_deletes && table.has_trashed_filter() {
-                    problems.push(::std::format!(
-                        "{}'s `TrashedFilter` lists the trash, and the resource deletes its records for good: \
-                         soft-delete them with `soft_deletes = {}::deleted_at`",
-                        ::core::stringify!(#resource),
-                        ::core::stringify!(#model_name),
-                    ));
-                }
-                let relation_filters: &[&str] = &[#(#relation_filter_names),*];
-                for filter in table.to_schema().filters {
-                    let relation = filter.props.get("relationship").and_then(|relationship| relationship.get("name"));
-                    if let ::core::option::Option::Some(Value::String(relation)) = relation
-                        && !relation_filters.contains(&relation.as_str())
-                    {
-                        problems.push(::std::format!(
-                            "{} can't filter through `{relation}`: write its relation as `{}::{relation}` in `table()`",
-                            ::core::stringify!(#resource),
-                            ::core::stringify!(#model_name),
-                        ));
-                    }
-                }
                 problems.extend(table.callback_problems::<#user>(::core::stringify!(#resource)));
-                for name in table.searchable_columns().into_iter().filter(|name| !can_search(name)) {
-                    problems.push(::std::format!(
-                        "{} can't search `{name}`: write its column as `{}::{name}` in `table()`",
-                        ::core::stringify!(#resource),
-                        ::core::stringify!(#model_name),
-                    ));
-                }
-                if table.pagination_mode().is_cursor() {
-                    let paging = match table.pagination_mode() {
-                        ::halogen::table::PaginationMode::Infinite => "infinite_scroll()",
-                        _ => "cursor_paginate()",
-                    };
-                    for (column, labelled) in table.group_columns() {
-                        if labelled {
-                            problems.push(::std::format!(
-                                "{} can't order its `{column}` groups by their labels: a cursor-paginated table \
-                                 orders by columns alone. Remove the group's `labels(..)` or `{paging}`",
-                                ::core::stringify!(#resource),
-                            ));
-                        } else if is_nullable(column) {
-                            problems.push(::std::format!(
-                                "{} can't group by `{column}`: a cursor-paginated table can't order by a \
-                                 column that holds NULL. Remove the group or `{paging}`",
-                                ::core::stringify!(#resource),
-                            ));
-                        }
-                    }
-                    for name in table.named_sorts() {
-                        problems.push(::std::format!(
-                            "{} can't sort by `{name}`: a cursor-paginated table can't sort through a closure. \
-                             Remove `Sort::named({name:?}, ..)` or `{paging}`",
-                            ::core::stringify!(#resource),
-                        ));
-                    }
-                    let counts: &[&str] = &[#(#counts),*];
-                    for sortable in table.sortable_columns() {
-                        for column in table.sort_columns(sortable).unwrap_or_default() {
-                            if is_nullable(column) && column == sortable {
-                                problems.push(::std::format!(
-                                    "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
-                                     that holds NULL. Remove `sortable()` or `{paging}`",
-                                    ::core::stringify!(#resource),
-                                ));
-                            } else if is_nullable(column) {
-                                problems.push(::std::format!(
-                                    "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
-                                     by a column that holds NULL. Sort it by columns that hold none, or remove \
-                                     `{paging}`",
-                                    ::core::stringify!(#resource),
-                                ));
-                            }
-                            if counts.contains(&column) {
-                                problems.push(::std::format!(
-                                    "{} can't sort by `{column}`: a cursor-paginated table can't sort by a count. \
-                                     Remove `sortable()` or `{paging}`",
-                                    ::core::stringify!(#resource),
-                                ));
-                            }
-                        }
-                    }
-                }
-                problems.extend(table.list_problems(::core::stringify!(#resource)));
-                if #is_manager && table.is_lazy_loaded() {
-                    problems.push(::std::format!(
-                        "{} can't load its records after its tab: a relation manager's tab loads them as it opens. \
-                         Remove `lazy_loaded()`",
-                        ::core::stringify!(#resource),
-                    ));
-                }
-                if !#is_manager {
-                    for column in table.iter_columns().filter(|column| column.join_row_type().is_some()) {
-                        problems.push(::std::format!(
-                            "{} can't show `{}` of a join row: only a relation manager's table reads the join row \
-                             that links its records to its owner",
-                            ::core::stringify!(#resource),
-                            column.name(),
-                        ));
-                    }
-                }
+                problems.extend(::halogen::macro_support::table_problems(
+                    ::core::stringify!(#resource),
+                    &table,
+                    model_facts(),
+                    &[#(#relation_filter_names),*],
+                    #is_manager,
+                ));
                 #boot_checks
                 let infolist = #infolist;
-                let export = #export_action;
+                let export: ::core::option::Option<::halogen::export::ExportSpec> = #export_action;
                 let import: ::core::option::Option<::halogen::import::ImportAction<#model>> = #import_action;
                 if let ::core::option::Option::Some(::core::result::Result::Err(error)) = import.as_ref().map(|import| import.importer().check(&form)) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
