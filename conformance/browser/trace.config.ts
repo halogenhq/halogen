@@ -2,7 +2,7 @@
 // width. It has a run and a fresh seed of its own, since the scenarios write to theirs, and needs no Docker.
 import { defineConfig } from '@playwright/test';
 
-import { baseURL, renderers, servers } from './playwright.config';
+import { baseURL, renderers, servers, ssrURL } from './playwright.config';
 import type { RendererOptions } from './support';
 
 export default defineConfig<RendererOptions>({
@@ -22,7 +22,7 @@ export default defineConfig<RendererOptions>({
             name: `${renderer}-trace`,
             testMatch: 'trace.spec.ts',
             dependencies: [`${renderer}-setup`],
-            use: { renderer, baseURL: baseURL(index) },
+            use: { renderer, ssrURL, baseURL: baseURL(index) },
         },
     ]),
     webServer: servers,

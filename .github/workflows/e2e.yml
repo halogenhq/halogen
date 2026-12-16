@@ -167,9 +167,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # What the dashboard, the posts list and the post form take to load and to use, on each Forge. The round trips, the
-  # requests and the bytes have budgets (conformance/browser/trace-budgets.ts), and the milliseconds only a report. The
-  # job's summary has the table, and the artifact the same numbers, which compare two commits.
+  # What the dashboard, the posts list and the post form take to load and to use, on each Forge, with its pages drawn by
+  # the browser and rendered by the server. The round trips, the requests and the bytes have budgets
+  # (conformance/browser/trace-budgets.ts), and the milliseconds only a report. The job's summary has the table, and the
+  # artifact the same numbers, which compare two commits.
   trace:
     name: trace (${{ matrix.backend }})
     needs: forge

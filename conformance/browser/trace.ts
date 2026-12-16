@@ -9,8 +9,9 @@ import type { Counts } from './trace-budgets';
 export type PageLoad = {
     page: string;
     load: 'cold' | 'repeat';
+    renderedBy: 'browser' | 'server';
     counts: Counts;
-    budget: Counts;
+    budget: Partial<Counts>;
     milliseconds: Milliseconds;
     layoutShift: number;
     // What each round let go, so that a round more says which request waits for which.
@@ -19,6 +20,7 @@ export type PageLoad = {
 
 type Milliseconds = {
     firstPaint: number;
+    shown: number;
     usable: number;
     lastResponse: number;
     longTasks: number[];
@@ -125,6 +127,12 @@ function nameOf({ method, url, headers }: { method: string; url: string; headers
     return [method, pathname + search, headers['X-Inertia-Partial-Data']].filter(Boolean).join(' ');
 }
 
+// A page that the server rendered keeps its content inert until the browser has taken it over.
+const takesInput = (content: Locator) => content.evaluate((element) => !element.closest('[inert]'));
+
+const hasPainted = (page: Page) =>
+    page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length > 0);
+
 // How many round trips the page waits for one after another, whatever the speed of the server, the network and the
 // processor: each round lets go every request that the page has made so far, and no other until it stops asking. On a
 // repeat load the files come from the cache, so only the requests for data are held.
@@ -133,15 +141,17 @@ export async function rounds(page: Page, path: string, ready: Locator, load: Pag
     await traffic.hold(load === 'repeat' ? 'data' : undefined);
     const inTurn = async () => {
         const turns: string[][] = [];
+        let shown = 0;
         let usable = 0;
         await traffic.quiet();
         while (traffic.holds) {
             expect(turns.length, `${path} stops asking within ${MOST_ROUNDS} rounds`).toBeLessThan(MOST_ROUNDS);
             turns.push(await traffic.release());
             await traffic.quiet();
-            if (!usable && (await ready.isVisible())) usable = turns.length;
+            if (!shown && (await ready.isVisible()) && (await hasPainted(page))) shown = turns.length;
+            if (!usable && shown && (await takesInput(ready))) usable = turns.length;
         }
-        return { counts: { usable, complete: turns.length }, turns };
+        return { counts: { shown, usable, complete: turns.length }, turns };
     };
     const [counted] = await Promise.all([inTurn(), page.goto(path, { waitUntil: 'commit' })]);
     await expect(ready, `${path} is usable`).toBeVisible();
@@ -154,9 +164,13 @@ export async function open(page: Page, path: string, ready: Locator) {
     const traffic = await Traffic.of(page);
     await observe(page);
     await slowDown(traffic.client, SLOWDOWN);
-    await page.goto(path);
+    await page.goto(path, { waitUntil: 'commit' });
     await ready.waitFor();
-    const usable = await page.evaluate(() => performance.now());
+    const shown = await page.evaluate(() => performance.now());
+    const usable = await ready.evaluate(async (element) => {
+        while (element.closest('[inert]')) await new Promise(requestAnimationFrame);
+        return performance.now();
+    });
     await traffic.quiet();
     const read = await page.evaluate(() => {
         const entries = [
@@ -176,6 +190,8 @@ export async function open(page: Page, path: string, ready: Locator) {
         counts: { requests: read.requests, kB: Math.round(read.bytes / 1000) },
         milliseconds: {
             firstPaint: Math.round(read.firstPaint),
+            // The document may hold the content before the stylesheets let it paint.
+            shown: Math.round(Math.max(shown, read.firstPaint)),
             usable: Math.round(usable),
             lastResponse: Math.round(read.lastResponse),
             longTasks: read.longTasks,
