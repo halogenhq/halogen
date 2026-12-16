@@ -65,9 +65,20 @@ func (a *Accounts) authorizeSwitch(ctx context.Context, target auth.Authenticata
 	return nil
 }
 
+// CaughtPage returns the first of the two segments of a page that the
+// impersonation link's route, /{impersonation}/{user}, answers with a 404
+// since no other route takes it, or "" for any other request.
+func CaughtPage(r *web.Request) string {
+	if segment := r.PathValue("impersonation"); segment != "impersonation" {
+		return segment
+	}
+
+	return ""
+}
+
 // A constraint on the route would answer the panel's other unknown pages before its middleware, with no error page.
 func (a *Accounts) start(r *web.Request) *web.Response {
-	if r.PathValue("impersonation") != "impersonation" {
+	if CaughtPage(r) != "" {
 		return web.Abort(http.StatusNotFound)
 	}
 	if !r.HasValidSignature() {

@@ -119,14 +119,14 @@ function TenantPopover({
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
                                 <RailInitials name={tenant.name} />
-                                <TenantTrigger tenant={tenant} />
+                                <TenantTrigger tenant={tenant} muted="text-sidebar-muted" />
                             </PopoverTrigger>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 ) : (
                     // As high as its placeholder, whether or not the tenant has a label line.
                     <PopoverTrigger ref={trigger} render={<Button variant="ghost" className="h-10" />}>
-                        <TenantTrigger tenant={tenant} />
+                        <TenantTrigger tenant={tenant} muted="text-muted-foreground" />
                     </PopoverTrigger>
                 )}
                 <PopoverContent className="min-w-56 gap-1 p-1" side="bottom" align="start">
@@ -154,12 +154,13 @@ function TenantPopover({
 }
 
 // The brand row above already shows the logo, which a tenant's avatar often repeats, so the trigger names the tenant
-// alone. The rail has no room for the name, and shows its initials there instead.
-function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
+// alone. The rail has no room for the name, and shows its initials there instead. The label is muted in the tone of
+// the surface under the trigger, which the sidebar's accent replaces as it opens.
+function TenantTrigger({ tenant, muted }: { tenant: PanelTenant; muted: string }) {
     return (
         <>
             <span className="grid flex-1 text-start text-sm leading-tight">
-                {tenant.label && <span className="truncate text-xs text-muted-foreground">{tenant.label}</span>}
+                {tenant.label && <span className={cn('truncate text-xs', muted)}>{tenant.label}</span>}
                 <span className="truncate font-medium">{tenant.name}</span>
             </span>
             <ChevronsUpDownIcon aria-hidden="true" className="ms-auto size-4" />

@@ -23,10 +23,12 @@ const holds = (container: Locator) => container.evaluate((element) => element.co
 async function expectContained(page: Page, modal: Locator, name: string) {
     await expect(modal).toBeVisible();
     const heading = page.getByRole('heading', { level: 1, includeHidden: true });
-    expect(
-        await heading.evaluate((element) => !!element.closest('[aria-hidden="true"], [inert]')),
-        `the page behind the ${name} is hidden`,
-    ).toBe(true);
+    // The modal hides the page behind it once it has opened, which may come after its first frame.
+    await expect
+        .poll(() => heading.evaluate((element) => !!element.closest('[aria-hidden="true"], [inert]')), {
+            message: `the page behind the ${name} is hidden`,
+        })
+        .toBe(true);
     expect(
         await heading.evaluate((element) => {
             const box = element.getBoundingClientRect();

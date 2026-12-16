@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin signs in with the recovery code that the seed gave them, opens a writer's panel through the signed action redirect and returns through the banner.",
+    "description": "An admin signs in with the recovery code that the seed gave them, opens a writer's panel through the signed action redirect, meets a page that the panel doesn't have inside the writer's tenant, and returns through the banner.",
     "steps": [
         {
             "request": {
@@ -49,6 +49,25 @@
                             "stopUrl": "http://localhost/admin/impersonation"
                         }
                     },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/nope"
+            },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": {
+                    "error": { "status": 404, "message": "$any" },
+                    "auth": {
+                        "user": { "name": "An Pham (Author)", "$etc": true },
+                        "impersonation": { "stopUrl": "http://localhost/admin/impersonation" }
+                    },
+                    "panel": { "tenant": { "name": "The Forge", "$etc": true }, "$etc": true },
                     "$etc": true
                 }
             }

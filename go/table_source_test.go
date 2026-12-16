@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -67,14 +68,20 @@ func TestASourceRefusesTheTablesThatOnlyAModelsQueryLists(t *testing.T) {
 		return table.New(table.NewTextColumn(&p.Code), table.NewTextColumn(&p.Delay)).
 			WithoutPagination().DefaultSortBy(table.NewSort(&p.Delay, table.SortDirectionAsc)).Reorderable(&p.Delay)
 	})
+	expanded := halogen.NewSourceTable(&carrier{capabilities: capabilities}, parcelKey, func(p *parcel) *table.Table {
+		return table.New(table.NewTextColumn(&p.Code)).Expand(infolist.New(infolist.NewTextEntry(&p.Delay)))
+	})
 	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).
-		Pages(halogen.NewPage[struct{}]("Parcels", access).Table(grouped), halogen.NewPage[struct{}]("Rounds", access).Table(ordered))
+	panel := halogen.NewPanel("admin", access).Renderer(halogentest.NewFixtureRenderer()).Pages(
+		halogen.NewPage[struct{}]("Parcels", access).Table(grouped),
+		halogen.NewPage[struct{}]("Rounds", access).Table(ordered),
+		halogen.NewPage[struct{}]("Delays", access).Table(expanded),
+	)
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil {
-		t.Fatal("a source with tabs, groups and reordering boots")
+		t.Fatal("a source with tabs, groups, reordering and an expansion boots")
 	}
-	for _, want := range []string{"the table has tabs, which narrow", "the table has groups, which order", "the table has Reorderable, which writes"} {
+	for _, want := range []string{"the table has tabs, which narrow", "the table has groups, which order", "the table has Reorderable, which writes", "so remove Expand"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in %s", want, err)
 		}

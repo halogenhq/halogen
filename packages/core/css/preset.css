@@ -158,6 +158,9 @@
     --shadow-lg: var(--elevation-lg);
     /* `shadow-scrim` dims the page around a box, such as the image editor's crop. */
     --shadow-scrim: 0 0 0 9999px var(--overlay);
+    /* `inset-shadow-mark` draws a bar in the primary at a box's start, and `inset-shadow-mark-rtl` in right to left. */
+    --inset-shadow-mark: inset 2px 0 0 0 var(--primary);
+    --inset-shadow-mark-rtl: inset -2px 0 0 0 var(--primary);
 
     /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
     --radius-sm: calc(var(--radius) * 0.6);
