@@ -12,6 +12,8 @@ import (
 
 	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/csp"
+	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -49,7 +51,9 @@ type Theme struct {
 //
 // The files hold theme.css, its stylesheet, and the fonts, images and
 // stylesheets that it loads by paths relative to it. The panel serves them
-// at /vendor/<id>/.
+// at /vendor/<id>/, and fails to boot when the theme loads a file that they
+// lack, one of the application's public directory, or one of an origin that
+// the panel's Content Security Policy doesn't allow.
 func NewTheme(id string, contract int, files fs.FS) *Theme {
 	return &Theme{id: id, contract: contract, files: files}
 }
@@ -87,23 +91,36 @@ func (p *Panel[U]) ThemePreset(theme *Theme) *Panel[U] {
 	return p
 }
 
+// What keeps a panel whose policy has sources from drawing the theme, and the stylesheets that it loads.
+func (t *Theme) read(sources map[string][]string) ([]*stylesheet.Sheet, []string) {
+	var problems []string
+	if !bundle.IsPlainName(t.id) || t.id == "halogen" || strings.HasPrefix(t.id, "halogen-") {
+		problems = append(problems, fmt.Sprintf("its ID %q isn't a plain name of its own, such as soft-theme: name it after its module, outside Halogen's halogen and its renderers' halogen-<id>", t.id))
+	}
+	if t.contract != bundle.ThemeContract {
+		fix := fmt.Sprintf("update the theme to its release for version %d", bundle.ThemeContract)
+		if t.contract > bundle.ThemeContract {
+			fix = fmt.Sprintf("update Halogen to a release that draws version %d, or take the theme's release for version %d", t.contract, bundle.ThemeContract)
+		}
+		problems = append(problems, fmt.Sprintf("it targets version %d of the theme contract, but this Halogen draws version %d: %s", t.contract, bundle.ThemeContract, fix))
+	}
+	if t.files == nil || !bundle.HasFile(t.files, themeStylesheet) {
+		return nil, append(problems, fmt.Sprintf("its files have no %s: embed the directory that holds it", themeStylesheet))
+	}
+	sheets, unserved := stylesheet.Read(t.files, themeStylesheet, func(directive, url string) bool { return csp.Allows(sources, directive, url) })
+
+	return sheets, append(problems, unserved...)
+}
+
 func (p *panel) themeProblems() []error {
 	var problems []error
 	for _, theme := range p.presets {
-		switch {
-		case !bundle.IsPlainName(theme.id) || theme.id == "halogen" || strings.HasPrefix(theme.id, "halogen-"):
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %q isn't a plain name of its own, such as soft-theme: name it after its module, outside Halogen's halogen and its renderers' halogen-<id>", p.id, theme.id))
-		case theme.files == nil || !bundle.HasFile(theme.files, themeStylesheet):
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s has no %s among its files: embed the directory that holds it", p.id, theme.id, themeStylesheet))
-		case slices.ContainsFunc(p.look.modules, func(module *AssetModule) bool { return module.isEmbedded() && module.namespace == theme.id }):
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s takes the namespace of an asset module: give one of them another", p.id, theme.id))
+		_, own := theme.read(p.csp.sources)
+		for _, problem := range own {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s: %s", p.id, theme.id, problem))
 		}
-		if theme.contract != bundle.ThemeContract {
-			fix := fmt.Sprintf("update the theme to its release for version %d", bundle.ThemeContract)
-			if theme.contract > bundle.ThemeContract {
-				fix = fmt.Sprintf("update Halogen to a release that draws version %d, or take the theme's release for version %d", theme.contract, bundle.ThemeContract)
-			}
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s targets version %d of the theme contract, but this Halogen draws version %d: %s", p.id, theme.id, theme.contract, bundle.ThemeContract, fix))
+		if slices.ContainsFunc(p.look.modules, func(module *AssetModule) bool { return module.isEmbedded() && module.namespace == theme.id }) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s takes the namespace of an asset module: give one of them another", p.id, theme.id))
 		}
 	}
 
@@ -115,11 +132,14 @@ func (p *panel) registerThemes(app *laravel.Registrar) ([]string, error) {
 	hashes := make([]string, 0, len(p.presets))
 	var colors []*Colors
 	for _, theme := range p.presets {
-		content, err := fs.ReadFile(theme.files, themeStylesheet)
-		if err != nil {
-			return nil, fmt.Errorf("halogen: the %s panel's theme %s: %w", p.id, theme.id, err)
+		sheets, _ := theme.read(p.csp.sources)
+		for _, sheet := range sheets {
+			content, err := fs.ReadFile(theme.files, sheet.Path)
+			if err != nil {
+				return nil, fmt.Errorf("halogen: the %s panel's theme %s: %w", p.id, theme.id, err)
+			}
+			hashes = append(hashes, bundle.ContentHash(content))
 		}
-		hashes = append(hashes, bundle.ContentHash(content))
 		assets.Serve(app, theme.id, "theme", theme.files)
 		if theme.colors != nil {
 			colors = append(colors, theme.colors)
