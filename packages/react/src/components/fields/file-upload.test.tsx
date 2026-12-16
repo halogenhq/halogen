@@ -16,7 +16,7 @@ describe('FileUploadField', () => {
     function serve() {
         const waiting: (() => void)[] = [];
         const request = vi.fn(
-            ({ data }: { data: FormData }) =>
+            ({ data }: { url: string; data: FormData }) =>
                 new Promise((resolve) => {
                     const file = data.get('file') as File;
                     waiting.push(() => resolve({ status: 200, data: `{"token":"t-${file.name}"}`, headers: {} }));
@@ -70,7 +70,7 @@ describe('FileUploadField', () => {
         choose(pdf('deck.pdf'));
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
         await release();
-        const sent = new URL((request.mock.calls[0][0] as { url: string }).url, 'https://forge.test');
+        const sent = new URL(request.mock.calls[0][0].url, 'https://forge.test');
         expect([sent.searchParams.get('action'), sent.searchParams.get('field')]).toEqual([
             'upload-slides',
             'sessions.slides',

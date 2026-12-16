@@ -166,8 +166,7 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
             .collect::<Vec<_>>(),
         "filters": schema.filters,
         "sorts": schema.sorts,
-        "groups": declared
-            .table
+        "groups": schema
             .groups
             .iter()
             .map(|group| json!({ "name": group.name, "label": group.label }))

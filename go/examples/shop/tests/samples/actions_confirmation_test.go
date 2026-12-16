@@ -43,7 +43,7 @@ func TestRefundRequiresAnAdminAndRecentConfirmation(t *testing.T) {
 		t.Fatal("the cancellation must show order details")
 	}
 	halogentest.CallAction(browser.From(list), record, "refund-order", nil).AssertStatus(http.StatusLocked)
-	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
+	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect(list + "?action=refund-order&record=" + order.Number)
 	halogentest.CallAction(browser.From(list), record, "refund-order", nil).AssertFound()
 	saved := client.Find[models.Order](order.ID)
 	if saved.Status != models.OrderStatusCancelled {

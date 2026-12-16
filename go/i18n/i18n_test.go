@@ -268,7 +268,15 @@ func TestTheCatalogHasEveryKeyThatHalogenLooksUp(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		ast.Inspect(file, func(node ast.Node) bool {
+		var visit func(node ast.Node) bool
+		visit = func(node ast.Node) bool {
+			// A route's name, as oauth.token, reads like a key.
+			if call, ok := node.(*ast.CallExpr); ok {
+				if method, ok := call.Fun.(*ast.SelectorExpr); ok && method.Sel.Name == "Name" {
+					ast.Inspect(method.X, visit)
+					return false
+				}
+			}
 			literal, ok := node.(*ast.BasicLit)
 			if !ok || literal.Kind != token.STRING {
 				return true
@@ -282,7 +290,8 @@ func TestTheCatalogHasEveryKeyThatHalogenLooksUp(t *testing.T) {
 				missing = append(missing, path+": "+value)
 			}
 			return true
-		})
+		}
+		ast.Inspect(file, visit)
 		return nil
 	})
 	if err != nil {

@@ -33,7 +33,7 @@ func TestTheHooksKeepACustomerAndDateAShipment(t *testing.T) {
 
 	pending := client.Create(factories.Order)
 	customer := client.Find[models.Customer](pending.CustomerID)
-	refused := halogentest.CallAction(browser.From("/admin/customers"), "/admin/customers/"+strconv.FormatInt(customer.ID, 10), "delete", nil)
+	refused := halogentest.CallAction(client.ActingAs(&manager).Client.From("/admin/customers"), "/admin/customers/"+strconv.FormatInt(customer.ID, 10), "delete", nil)
 	halogentest.AssertNotified(t, refused, schema.StatusDanger, customer.Name+" has 1 orders to ship. Ship or cancel them first.")
 	client.AssertDatabaseHas("customers", map[string]any{"id": customer.ID})
 
