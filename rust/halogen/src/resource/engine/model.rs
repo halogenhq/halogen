@@ -430,6 +430,14 @@ impl ModelFacts {
             })
     }
 
+    // The model's `#[belongs_to]` relations, each with its foreign key.
+    pub(crate) fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.fields
+            .iter()
+            .flat_map(|field| field.relations.iter().map(|&relation| (relation, field.name)))
+            .collect()
+    }
+
     pub(crate) fn relation(&self, name: &str) -> Option<&RelationFact> {
         self.relations.iter().find(|relation| relation.name() == name)
     }

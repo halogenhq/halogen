@@ -506,7 +506,7 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 		}
 		return false
 	})
-	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) })
+	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) || slices.ContainsFunc(filter.Tells, out) })
 	narrowed.Groups = slices.DeleteFunc(slices.Clone(t.Groups), func(group Group) bool { return out(group.Name) || out(group.Column) })
 	if level := narrowed.Schema.DefaultGroup; level != nil && !slices.ContainsFunc(narrowed.Groups, func(group Group) bool { return group.Name == level.Column }) {
 		narrowed.Schema.DefaultGroup = nil

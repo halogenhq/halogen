@@ -688,7 +688,7 @@ impl TableSpec {
             .iter()
             .map(|filter| {
                 filter
-                    .without_columns(&|name| table.is_withheld(name))
+                    .without_columns(&|name| table.is_withheld(name) || table.is_relation_withheld(name))
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();
@@ -718,7 +718,7 @@ impl TableSpec {
             .iter()
             .map(|filter| {
                 filter
-                    .without_columns(&|name| columns.contains(&name))
+                    .without_columns(&|name| columns.contains(&name) || self.is_relation_withheld(name))
                     .unwrap_or_else(|| Arc::clone(filter))
             })
             .collect();

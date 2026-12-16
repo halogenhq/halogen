@@ -264,6 +264,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the panel refuses to boot with a select on a schema page, a record page or a dashboard, or in a list's items, whose `QueryFunc` takes another user type than the panel's, as it does in a resource's form.
 - A list that searches its model's search engine matches as `Contains` does for a user who doesn't see a column of the engine's index, where what it found could tell the column's value. So do its exports and a run on every matching record.
 - Go: a list's search leaves out the columns that only a computed column hidden from the user searches, where a match could tell their values.
+- Rust: a group by a related record is withheld with the relation's foreign key, which the list sent as each group's key to a user who doesn't see that column.
+- Rust: a list sends no column's `description` whose column is withheld from the user, as Go's does.
+- A relationship filter, and a query builder's constraint on a relation, are withheld with the relation's foreign key, and the filter with the related column that titles its options too. Through them, a user who doesn't see the column could find each record's value.
 - Go: a list sends a user the search mode that runs for them, where it named a full-text search that a hidden column turns off.
 - Go: the panel refuses to boot with `SearchModeEngine` over a model that tags no field for its search, where the list's first search failed.
 - Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.

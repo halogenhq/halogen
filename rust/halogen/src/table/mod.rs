@@ -139,9 +139,11 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
 /// ```
 ///
 /// A column that is [`hidden`](TextColumn::hidden), or whose `visible_for` ability the user fails, is
-/// withheld: it leaves the schema, the records the page receives, and the search, sorts and filters
-/// on its column, unless another column shows that column. Until `for_user`
-/// checks them for a user, every column with a `visible_for` is withheld.
+/// withheld: it leaves the schema, the records the page receives, and the search, sorts, filters and
+/// groups on its column, unless another column shows that column. A relation follows its foreign
+/// key: once `Post::category_id` is withheld, no group, filter or query builder's constraint reads
+/// `Post::category`. Until `for_user` checks them for a user, every column with a `visible_for` is
+/// withheld.
 ///
 /// The search looks in the [`searchable`](TextColumn::searchable) columns and those that
 /// [`searchable`](Self::searchable) adds. It splits the search into words, and finds the records

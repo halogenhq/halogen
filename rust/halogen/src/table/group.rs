@@ -175,6 +175,10 @@ impl GroupSpec {
         self.name
     }
 
+    pub(super) fn relation(&self) -> Option<&'static str> {
+        self.relation.map(|relation| relation.name)
+    }
+
     pub(crate) fn is_labelled(&self) -> bool {
         !self.labels.is_empty()
     }
@@ -196,7 +200,7 @@ impl GroupSpec {
     pub(crate) fn order(&self, descending: bool) -> GroupOrder {
         GroupOrder {
             column: self.name,
-            relation: self.relation.map(|relation| relation.name),
+            relation: self.relation(),
             descending,
             labels: self.labels.iter().map(|(value, _)| value.clone()).collect(),
         }
@@ -205,10 +209,10 @@ impl GroupSpec {
     pub(crate) fn to_schema(&self) -> schema::TableGroup {
         schema::TableGroup {
             name: self.name.into(),
-            label: self.label.as_ref().map_or_else(
-                || label_for(self.relation.map_or(self.name, |relation| relation.name)),
-                Label::text,
-            ),
+            label: self
+                .label
+                .as_ref()
+                .map_or_else(|| label_for(self.relation().unwrap_or(self.name)), Label::text),
             collapsible: self.collapsible,
             date: self.date,
             descending: self.descending,
