@@ -278,6 +278,35 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 	return m
 }
 
+// CreateRecordFunc creates the related record through write in place of the
+// model's insert, as a resource's CreateRecordFunc does. write receives the
+// record with a has_one or has_many relation's foreign key set, and the
+// manager attaches the one that it returns through a belongs_to_many
+// relation. The header's action.NewCreateAction with a CreateFunc of its own
+// takes that one.
+func (m *RelationManager[O, R, U]) CreateRecordFunc(write func(ctx context.Context, record *R) (*R, error)) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).CreateRecordFunc(write)
+
+	return m
+}
+
+// SaveRecordFunc saves the related record through write in place of the
+// model's update, as a resource's SaveRecordFunc does. The related
+// resource's own doesn't replace the manager's saves.
+func (m *RelationManager[O, R, U]) SaveRecordFunc(write func(ctx context.Context, record *R, values db.Values) error) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).SaveRecordFunc(write)
+
+	return m
+}
+
+// DeleteRecordFunc deletes the related record through write in place of the
+// related resource's delete, its DeleteRecordFunc included.
+func (m *RelationManager[O, R, U]) DeleteRecordFunc(write func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
+	(&Resource[R, U]{m.engine.declared}).DeleteRecordFunc(write)
+
+	return m
+}
+
 // HeaderActions sets the actions of the manager's header, by default
 // action.NewCreateAction(): any of it, action.NewAttachAction() for a
 // belongs_to_many relation and action.NewAssociateAction() for a has_many
@@ -613,6 +642,9 @@ func (m *relationManager) boot(related *resource) error {
 	inner.query, inner.parentKeys = related.query, related.parentKeys
 	inner.owner, inner.shared = related.owner, related.shared
 	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
+	if inner.replacedDelete == nil {
+		inner.replacedDelete = related.replacedDelete
+	}
 	inner.booted, inner.bootErr, inner.managed = false, nil, true
 	if err := inner.boot(); err != nil {
 		return err

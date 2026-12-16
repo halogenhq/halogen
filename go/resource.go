@@ -125,6 +125,8 @@ type resource struct {
 	rules               []columnRules
 	formLocked          func(ctx context.Context, record any) (string, error)
 	createRecord        func(ctx context.Context, record any) (any, error)
+	replacedSave        func(ctx context.Context, record any, values db.Values) error
+	replacedDelete      func(ctx context.Context, record any) error
 	mutateBeforeFill    dataHook
 	mutateBeforeCreate  dataHook
 	mutateBeforeSave    dataHook
@@ -376,6 +378,47 @@ func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record
 			return rows.Held(created), err
 		}
 	}
+
+	return r
+}
+
+// SaveRecordFunc saves the record through write in place of the model's
+// update, wherever the resource's form saves one: the edit page, a simple
+// resource's modal, an editable cell and an import's rows. write receives
+// the record as it is stored and the columns that the form writes, by name,
+// as model.Update takes them and as MutateBeforeSave changes them, between
+// the save hooks and in the save's transaction. It saves them and reads
+// them back into record, such as through a service:
+//
+//	resource.SaveRecordFunc(func(ctx context.Context, order *models.Order, values db.Values) error {
+//		return fulfilment.Amend(ctx, order, values)
+//	})
+//
+// The save still advances the resource's Version column when write doesn't,
+// and fails with a 403 when write leaves the record to another tenant.
+func (r *Resource[M, U]) SaveRecordFunc(write func(ctx context.Context, record *M, values db.Values) error) *Resource[M, U] {
+	r.engine.replacedSave = nil
+	if write != nil {
+		r.engine.replacedSave = func(ctx context.Context, record any, values db.Values) error {
+			return write(ctx, rows.As[M](record), values)
+		}
+	}
+
+	return r
+}
+
+// DeleteRecordFunc deletes the record through write in place of the
+// model's delete, wherever the resource deletes one: its pages, its rows
+// and its bulk Delete, and the Delete of a relation manager over its
+// records, unless the manager has its own. write runs between BeforeDelete
+// and AfterDelete, in the delete's transaction, and decides whether the row
+// goes, stays or moves to the trash:
+//
+//	resource.DeleteRecordFunc(func(ctx context.Context, customer *models.Customer) error {
+//		return model.Update(ctx, customer, db.Values{"name": "Erased customer", "phone": nil})
+//	})
+func (r *Resource[M, U]) DeleteRecordFunc(write func(ctx context.Context, record *M) error) *Resource[M, U] {
+	r.engine.replacedDelete = hookOver(write)
 
 	return r
 }
