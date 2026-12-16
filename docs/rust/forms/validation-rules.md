@@ -56,8 +56,8 @@ Text lengths count characters. Use `length(usize)` for equal minimum and maximum
 | `ends_with` | Iterable of suffixes | `ends_with` | The :attribute field must end with one of the following: :values. |
 | `doesnt_start_with` | Iterable of prefixes | `doesnt_start_with` | The :attribute field must not start with one of the following: :values. |
 | `doesnt_end_with` | Iterable of suffixes | `doesnt_end_with` | The :attribute field must not end with one of the following: :values. |
-| `one_of` | Iterable of text values | `one_of` | The selected :attribute is invalid. |
-| `not_one_of` | Iterable of text values | `not_one_of` | The selected :attribute is invalid. |
+| `one_of` | Iterable of text, or of the variants of a `laravel::Enum` | `one_of` | The selected :attribute is invalid. |
+| `not_one_of` | Iterable of text, or of the variants of a `laravel::Enum` | `not_one_of` | The selected :attribute is invalid. |
 | `uuid` | None | `uuid` | The :attribute field must be a valid UUID. |
 | `ulid` | None | `ulid` | The :attribute field must be a valid ULID. |
 | `ip` | None | `ip` | The :attribute field must be a valid IP address. |
