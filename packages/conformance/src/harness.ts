@@ -2,7 +2,7 @@ import { registerCatalog, translator } from '@halogenhq/core';
 import { screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
-import messages from '@halogenhq/core/lang/en.json';
+import messages from '@halogenhq/core/lang/en.json' with { type: 'json' };
 import type { Message, Query } from './case.gen';
 import type { Unmount } from './scene';
 
