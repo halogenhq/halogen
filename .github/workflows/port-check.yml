@@ -167,7 +167,7 @@ jobs:
           cache: tests
           save: 'false'
       - run: sudo apt-get update -q && sudo apt-get install -yq gdb
-      - run: cargo test -p halogen-demo --test posts --test staff --test audience --profile ci --no-run --locked
+      - run: cargo test -p halogen-demo --test posts --test staff --test audience --profile ci --no-run --locked 2>&1 | tee "$RUNNER_TEMP/built"
       - run: |
           cat > "$RUNNER_TEMP/frames.py" <<'PY'
           import gdb
@@ -191,7 +191,7 @@ jobs:
           PY
           measure() {
             echo "::group::$1 $2"
-            binary=$(find target/ci/deps -maxdepth 1 -name "$1-*" -type f -executable | head -1)
+            binary=$(sed -n "s|.*Executable tests/$1/main.rs (\(.*\))|\1|p" "$RUNNER_TEMP/built")
             (cd examples/demo && CARGO_MANIFEST_DIR="$PWD" timeout 300 gdb -batch -x "$RUNNER_TEMP/frames.py" \
               --args "../../$binary" --exact "$2" --nocapture --test-threads 1) || true
             echo "::endgroup::"
