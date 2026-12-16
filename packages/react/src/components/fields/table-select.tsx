@@ -1,4 +1,4 @@
-import { recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
+import { colorClass, recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
 import { useEffect, useMemo, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -108,7 +108,7 @@ export function TableSelectDialog({
                     </Button>
                     <Button
                         type="button"
-                        className="h-control"
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         onClick={() => {
                             onChosen(choices);
                             setOpen(false);
