@@ -303,7 +303,6 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
   - a relation manager's import, which no manager of either Forge's magazine needs, so that only its boot is tested (`go/transfers.go`) (T70.19);
   - `make:halogen-page` writes a custom page only, never a schema page or a profile (T70.20);
   - no test runs a wizard in an action's modal step by step over Precognition (`actions/modals`) (T70.9);
-  - a relation manager's join-row columns (`resources/relation-managers`) (T70.11);
   - `Resource.ActionURL`'s place, the reviewer's "Review now" notification, with the post's reviewer field (T70.5);
   - `WithoutLogin`, a page's options per panel (`page_with`, `custom_page_with`), `make:halogen-panel`, and the portal's Calendar (T70.38);
   - a panel's additions to every resource (`resources_with`, `PanelColumn`, the panel's actions) (T70.40);
