@@ -114,7 +114,8 @@ func propNames(t reflect.Type) []string {
 	var names []string
 	for field := range t.Fields() {
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if field.IsExported() && name != "-" {
+		// A shared prop of the contract that each page fills with its own icons.
+		if field.IsExported() && name != "-" && name != "iconNodes" {
 			names = append(names, name)
 		}
 	}

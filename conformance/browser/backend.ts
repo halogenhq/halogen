@@ -30,9 +30,7 @@ const backends = {
     },
 };
 
-export type Backend = keyof typeof backends;
-
-const name = (process.env.HALOGEN_BACKEND ?? 'rust') as Backend;
+const name = (process.env.HALOGEN_BACKEND ?? 'rust') as keyof typeof backends;
 if (!(name in backends)) {
     throw new Error(`HALOGEN_BACKEND is ${name}, which has no Forge: use one of ${Object.keys(backends).join(', ')}.`);
 }
