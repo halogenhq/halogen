@@ -88,6 +88,8 @@ func (r Role) IsWriter() bool {
 // their password and a second factor: a code from their authenticator app,
 // with recovery codes for a lost phone, a code by email, or a passkey.
 type User struct {
+	model.Model
+
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`

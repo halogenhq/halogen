@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -19,6 +20,8 @@ import (
 // Listing reads the products' table with a field that the table lacks and
 // two whose nullability isn't the column's.
 type Listing struct {
+	model.Model
+
 	ID          int64     `json:"id"`
 	Name        *string   `json:"name"`
 	Description string    `json:"description"`
@@ -32,6 +35,8 @@ func (Listing) TableName() string { return "products" }
 
 // Coupon reads a table that no migration created.
 type Coupon struct {
+	model.Model
+
 	ID   int64  `json:"id"`
 	Code string `json:"code"`
 }

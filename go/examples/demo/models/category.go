@@ -1,10 +1,16 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // Category is a section of the magazine, such as News or Releases under it,
 // found by its slug in URLs, as in /admin/forge/categories/news/edit.
 type Category struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PublicationID is the title that the section belongs to.
 	PublicationID int64  `json:"publication_id"`

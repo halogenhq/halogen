@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -108,6 +109,8 @@ func (c ContactChannel) Icon() schema.Icon {
 // Customer is someone who buys from the shop. A new customer takes no
 // discount, the column's default, unless the form sets one.
 type Customer struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Email     string    `json:"email"`
