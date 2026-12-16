@@ -12,7 +12,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-copies
+      - run: npm run copies:check
+      - run: npm run check
+      - if: ${{ !cancelled() }}
+        run: npm test --workspace @halogenhq/conformance
+
+  rust-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -29,6 +44,91 @@ jobs:
           cache: lint
           save: 'false'
       - run: cargo fmt --all --check
-      - run: cargo clippy -p halogen -p halogen-macros --all-targets --features halogen/dev-mcp,halogen/testing,halogen/contract-checks --locked --keep-going -- -D warnings
+      - run: cargo clippy -p halogen -p halogen-macros -p halogen-demo --all-targets --locked --jobs 2 --keep-going -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo clippy -p halogen --lib --features laravel-rust/database-postgres --locked -- -D warnings
+
+  rust-test:
+    name: rust-test (${{ matrix.name }})
+    needs: frontend
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: the crates
+            args: -p halogen -p halogen-macros --features halogen/dev-mcp,halogen/testing,halogen/contract-checks
+          - name: The Forge
+            args: -p halogen-demo --test panel
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+      ARGS: ${{ matrix.args }}
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
+
+  go:
+    needs: frontend
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-go
+      - run: test -z "$(gofmt -l go)"
+      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
+      - if: ${{ !cancelled() }}
+        run: env -u DATABASE_URL go test ./...
+        working-directory: go
+      - if: ${{ !cancelled() }}
+        run: env -u DATABASE_URL go test -tags halogen_dev_mcp ./console
+        working-directory: go
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+        working-directory: go/examples/demo
+      - if: ${{ !cancelled() }}
+        run: go build -tags halogen_dev_mcp -o /dev/null .
+        working-directory: go/examples/demo
+      - if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for module in $MODULES; do
+            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
+          done
+          exit "$status"
