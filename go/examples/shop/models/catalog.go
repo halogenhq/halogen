@@ -10,6 +10,47 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+//#region forms/builder/2
+
+// BannerBlock is a wide picture with a heading, which opens a category's
+// page.
+type BannerBlock struct {
+	Heading    string  `json:"heading"`
+	Subheading *string `json:"subheading"`
+	// Image is the path of the banner's picture on the public disk.
+	Image *string `json:"image"`
+}
+
+// TextBlock is a passage of text on a category's page, in Markdown.
+type TextBlock struct {
+	Content string `json:"content"`
+}
+
+// ProductBlock is one of the catalog's products, shown as a card on a
+// category's page.
+type ProductBlock struct {
+	ProductID int64    `json:"product_id"`
+	Product   *Product `json:"product,omitzero" model:"belongs_to"`
+	// Note is a line above the card, such as "Our pick for the gym".
+	Note *string `json:"note"`
+}
+
+// PageBlock is one of the blocks a category's page on the store is built
+// from, in order, which its type names and its data holds.
+type PageBlock struct {
+	Type string `json:"type"`
+	Data any    `json:"data"`
+}
+
+// The types of a category page's blocks.
+const (
+	PageBlockBanner  = "banner"
+	PageBlockText    = "text"
+	PageBlockProduct = "product"
+)
+
+//#endregion forms/builder/2
+
 // Category is a shelf of the catalog, under another one or at its top.
 type Category struct {
 	model.Model
@@ -25,6 +66,8 @@ type Category struct {
 	Color *string `json:"color"`
 	// Image is the path of the shelf's banner on the public disk.
 	Image *string `json:"image"`
+	// Page is the category's page on the store, block by block.
+	Page *db.JSON[[]PageBlock] `json:"page"`
 
 	Position int32 `json:"position" db:",default"`
 

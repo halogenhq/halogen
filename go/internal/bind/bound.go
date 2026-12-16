@@ -202,6 +202,9 @@ type Input struct {
 	// OptionForms are the option forms that a relationship select offers,
 	// which the panel grants each user as the related resource allows.
 	OptionForms OptionForms
+	// CreateForm, when set, is the form of the related model that the create
+	// option form shows and saves, in place of the related resource's.
+	CreateForm *Form
 	// Items, when set, makes the field a list of items, a repeater's or a
 	// builder's, each of which the write validates with its own form.
 	Items *Items

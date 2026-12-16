@@ -11,7 +11,7 @@ prerequisites:
   - concepts/authorization
 ---
 
-When a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your hooks and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes.
+When a staff member saves an order, Halogen checks the submitted values against the order as it is stored, writes it and tells the rest of the application. Your [hooks](../resources/lifecycle-hooks.md) and listeners join that path at fixed stages. The stage that a step runs in decides what a failure undoes.
 
 ## From input to stored record
 
@@ -23,7 +23,7 @@ The server reads each value as its column's Go type and validates it with the fi
 |---|---|
 | Prepare the values | `MutateBeforeCreate` or `MutateBeforeSave`, over the form's values as `FormData` |
 | Check the operation | `BeforeCreate` or `BeforeSave` |
-| Write the record | `model.Create` or `model.Update`, or the create that `CreateRecordFunc` replaces |
+| Write the record | `model.Create` or `model.Update`, or the function that `CreateRecordFunc` or `SaveRecordFunc` sets in its place |
 | Write related data | The links of a belongs-to-many field and the records of a [has-many repeater](../forms/repeater.md#repeaterhas_many) |
 | Run your own follow-up | `AfterCreate` or `AfterSave`, over the saved record |
 | Dispatch the change | `RecordCreated`, or `RecordUpdated` when a field changed |
@@ -61,7 +61,7 @@ This resource refuses to delete an order that has left the warehouse:
 
 ::include[../../../go/examples/shop/docs/concepts/writes/admin/orders.go#concepts/writes/1]{meta='title="admin/orders.go"'}
 
-`BeforeDelete` runs before `model.Delete`, and its error refuses the delete with its message.
+`BeforeDelete` runs before `model.Delete`, or the function that `DeleteRecordFunc` sets, and its error refuses the delete with its message. The create and save hooks read the values of fields that no column stores with [`form.Extra`](../forms/extra-inputs.md).
 
 A write's event holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:
 
@@ -75,7 +75,7 @@ Test the change of status and the stock that the database holds after it. Decide
 
 ## Why it works this way
 
-Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. `CreateRecordFunc` replaces the insert and keeps the checks around it.
+Forms, relation managers and imports go through the same stages, so a hook runs at the same point in each. [`CreateRecordFunc`, `SaveRecordFunc` and `DeleteRecordFunc`](../resources/replacing-writes.md) replace the model's write and keep the checks around it.
 
 Filament has lifecycle hooks at the same stages. Halogen's receive the record and the form's values as Go types.
 
