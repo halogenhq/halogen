@@ -1,21 +1,31 @@
 package bind
 
 import (
+	"slices"
 	"testing"
 
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/schema"
 )
 
-func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
+func storiesByWriter() *Table {
 	writer := RelatedColumn{Relation: "writer", Table: "users", Key: "id", Owner: "stories", ForeignKey: "writer_id", Column: "name", Text: true}
-	table := &Table{Binary: []string{"writer__name"}, NullsFirst: []string{"writer__name"}}
-	if o := table.relatedOrdering("writer__name", writer); !o.text || !o.binary || !o.nullsFirst {
-		t.Errorf("the sort by the writer's name orders %+v", o)
+
+	return &Table{
+		Related: map[string]RelatedColumn{"writer__name": writer},
+		Groups:  []Group{{Name: "writer", Column: "writer_id", Related: &writer}},
 	}
-	if o := (&Table{}).relatedOrdering("writer__name", writer); !o.text || o.binary || o.nullsFirst {
+}
+
+func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
+	table := storiesByWriter()
+	if o := table.relatedOrdering("writer__name", table.Related["writer__name"]); !o.text || o.binary || o.nullsFirst {
 		t.Errorf("a default sort by the writer's name orders %+v", o)
+	}
+	table.Binary, table.NullsFirst = []string{"writer__name"}, []string{"writer__name"}
+	if o := table.relatedOrdering("writer__name", table.Related["writer__name"]); !o.text || !o.binary || !o.nullsFirst {
+		t.Errorf("the sort by the writer's name orders %+v", o)
 	}
 
 	for _, c := range []struct {
@@ -23,12 +33,45 @@ func TestARelatedColumnsSortComparesItsTextInTheColumnsCollation(t *testing.T) {
 		binary  bool
 		want    string
 	}{
-		{db.Postgres, true, `(select "halogen_related"."name" from "users" as "halogen_related" where "halogen_related"."id" = "stories"."writer_id") collate "C"`},
-		{db.MySQL, true, "(select `halogen_related`.`name` from `users` as `halogen_related` where `halogen_related`.`id` = `stories`.`writer_id`) collate utf8mb4_bin"},
-		{db.SQLite, false, `(select "halogen_related"."name" from "users" as "halogen_related" where "halogen_related"."id" = "stories"."writer_id") collate nocase`},
+		{db.Postgres, true, `"writer__name"."halogen_related_value" collate "C"`},
+		{db.MySQL, true, "`writer__name`.`halogen_related_value` collate utf8mb4_bin"},
+		{db.SQLite, false, `"writer__name"."halogen_related_value" collate nocase`},
 	} {
-		if got := dialect.Collate(c.dialect, writer.valueSQL(c.dialect), c.binary); got != c.want {
-			t.Errorf("%s, binary %v: %s, not %s", c.dialect, c.binary, got, c.want)
+		terms := relatedTerms(c.dialect, table.Related["writer__name"], ordering{text: true, binary: c.binary}, false)
+		if len(terms) != 1 || terms[0].sql != c.want {
+			t.Errorf("%s, binary %v: %+v, not %s", c.dialect, c.binary, terms, c.want)
 		}
+	}
+}
+
+// As in a list grouped by the writer and sorted by the writer's name.
+func TestARelatedColumnIsJoinedOnceWhateverReadsIt(t *testing.T) {
+	table := storiesByWriter()
+	for _, d := range []db.Dialect{db.Postgres, db.MySQL, db.SQLite} {
+		terms := relatedTerms(d, *table.Groups[0].Related, ordering{nullable: true, text: true}, true)
+		terms = append(terms, table.sortTerms(d, schema.SortLevel{Name: "writer__name"}, nil)...)
+		var joins []orderJoin
+		for _, term := range terms {
+			if term.join == nil {
+				t.Fatalf("%s orders by %+v, which reads no join", d, term)
+			}
+			joins = append(joins, orderJoin{alias: term.join.alias, key: term.join.key, column: term.join.column})
+		}
+		joins = slices.Compact(joins)
+		want := orderJoin{alias: "writer__name", key: "halogen_related_key", column: "stories.writer_id"}
+		if len(joins) != 1 || joins[0] != want {
+			t.Errorf("%s joins %+v, not %+v", d, joins, want)
+		}
+		if _, ok := joined(db.Table("stories"), terms); !ok {
+			t.Errorf("%s joins nothing", d)
+		}
+	}
+}
+
+func TestAListByARelatedColumnAlsoReadsFromItsEnd(t *testing.T) {
+	terms := relatedTerms(db.Postgres, storiesByWriter().Related["writer__name"], ordering{nullable: true}, true)
+	backward, ok := reversed(terms)
+	if !ok || backward[0].descending || backward[0].nulls != "nulls first" || backward[0].join != terms[0].join {
+		t.Errorf("the writers from the end are %+v", backward)
 	}
 }

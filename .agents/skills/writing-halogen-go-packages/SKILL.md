@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-go-packages
-description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), the panel's Register and its boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, typed page props and toasts, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
+description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), the panel's Register and its boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, typed page props and toasts, a schema's answer and its key, the rows' writer, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
 ---
 
 # Writing Halogen's Go packages
@@ -17,7 +17,8 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Requests | `stack.go`, the middleware and the session's lock; `internal/panelsession`, which requests write the session; `routes.go`, every route; `share.go`, the shared props; `toasts.go`; `error_notifications.go`; `csp.go` |
 | Accounts | `login.go`, `password_reset.go`, `email_verification.go`, `account_pages.go`, `auth_options.go`. What a host configures is package `accounts`, the flows themselves `internal/accountflows` |
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
-| Its pages | `pages.go` and `page_view.go`, with `projection.go`, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
+| What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page |
+| Its pages | `pages.go` and `page_view.go`, with `projection.go` and `internal/wire`, which write the rows, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
 | Its writes | `writes.go`, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
 | Actions | `actions.go` places them, `action_runs.go` and `selection.go` run them, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
 | Relation managers | `relation_manager.go`, `relation_pages.go` |
@@ -25,6 +26,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Plugins and assets | `plugin*.go`, `assetmodules.go`, `renderer.go`, `custom_elements.go` |
 | Tenants | `tenancy*.go`, with package `tenancy` for what a host implements |
 | The rest, a file each | Global search, the activity log, discussions, collaboration, notifications, saved views, exports, imports, broadcasting, the doctor |
+| The development server | `development.go`, what a coding agent reads of a panel; `internal/development`, its types and the hook that hands them over; `internal/devmcp`, the tools and the docs search; `internal/devmcp/stdio`, the MCP SDK; `console/mcp.go`, the command |
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
 
@@ -105,7 +107,7 @@ Every way in ends at the same checks: the panel's ability, then the second facto
 A resource over records outside a table takes a `TableSource` and a key. What its store implements decides its pages: `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`. The panel refuses to boot a page that the store can't serve.
 
 - **Every read stays in scope.** `scope(ctx)` narrows the query to the request's tenant, then by the resource's `QueryFunc`. Outside a tenant, a resource that tenants own has no records. Never query a model past it.
-- **Rows are projected** to the route key, the title and what the table or the form shows. A field that the user may not see is absent from the props, not hidden by the browser.
+- **Rows are projected** to the route key, the title and what the table or the form shows. A field that the user may not see is absent from the props, not hidden by the browser. A list's row is written by `internal/wire`'s `Writer`, which encodes the record once with the json package, keeps the members it is asked for in one pass of a `jsontext.Decoder`, and writes an integer past 2^53 - 1 as its text. The json package alone decides what a field's tag, embedding or marshaler means: never read a model's fields by reflection to build its JSON.
 - **SQL that differs by engine** goes through `internal/dialect` with the connection's dialect. The module imports no driver.
 
 ## Validation and writes
@@ -143,9 +145,20 @@ A page's props are a type of `internal/pages`, named after the contract's defini
 
 A prop that names icons carries their drawings, as `contract/README.md` says: `icons.Of(values...)` of `internal/icons` finds them by the contract's names of properties, `icons.Named` takes the icons themselves, and `icons.Prop` makes the page's `iconNodes`. A prop that loads by itself fills a map of its own, and `recordIconNodes` reads only the columns whose functions may name an icon and the states of the record actions.
 
-Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash of its contents, never a value of the process, so that every instance of a deploy agrees on it. `share` leaves the user out until the panel admits them, since an error page shares the same props.
+Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash, never a value of the process, so that every instance of a deploy agrees on it: of the contents for the navigation and the user menu, and of what decides them for a schema. The shared `panel` prop's fixed part is encoded as the panel registers. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
 `halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
+
+### What a request answers once
+
+`schema_answer.go` keeps a resource's declaration apart from what a request may see of it:
+
+- **The answer** asks the policies and runs each function that takes a context, once per request and viewer. `userTables` gives the table as its viewer sees it, which the rows, the counts, the exports, the actions, the HTTP API and MCP read. `schemaAnswer` is that and the labels, the actions, the form and what the adjustments did, as data.
+- **The schema** is built from the declaration and an answer, inside the once prop, so only for a browser that lacks the key. The key hashes the canonical JSON of the answer over the declaration's `revision`.
+
+Whatever shapes the schema is in the declaration or in the answer. A function that ran while the schema is built would show one user's schema to another under the same key. When an input has no value that names it, put its output in the answer. The Forge's `tests/panel/schema_keys_test.go` proves the rule over the personas and the locales.
+
+A page starts with `pg.reading()`, after which `pg.authorize` asks the policy once about each record and ability. The page's props take the record that the page found, and none finds it again: the relation managers, the sub-navigation, the discussion. A write runs on pages without a reading and asks each time, since its record may have changed.
 
 ## The root view and the renderer
 
@@ -168,6 +181,17 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 - **`views/app.html`** paints its shell only where `.SSR` is false, which a failed render leaves it.
 
 `internal/ssr` writes and compares the files of `bootstrap/ssr`, for `halogen:ssr` and for the doctor. `Panel.ServerRendering` gives both what one panel needs: the bundle's `ssr.js`, each locale's messages and the version.
+
+### The development server
+
+`halogen:mcp` has the build tag `halogen_dev_mcp`, so an application links neither the MCP SDK nor the embedded docs without it:
+
+- Only `console/mcp.go` and `internal/devmcp/stdio` import the SDK. The test kit's `NewDevMCP` calls the tools without it.
+- The root package imports `internal/development` alone, and hands it the panels through its hooks.
+- The tools' names, schemas and messages are `conformance/dev-mcp`'s, the same in Rust.
+- `internal/redaction` takes out of an answer what it takes out of a schema snapshot.
+
+### The asset version
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

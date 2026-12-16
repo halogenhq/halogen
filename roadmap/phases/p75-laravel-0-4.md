@@ -68,6 +68,8 @@
 - "Try again" on a failed import goes through `workflow::retry`, for the run's owner, in its panel and tenant, while its files are kept. P66 T66.10 starts from the same calls.
 - A short lock per user, resource and query stops a second click on Export.
 
+**T75.15, what goes back with the tags.** The patch in `rust/Cargo.toml` and `allow-git` in `deny.toml` go, CI's `cargo package` verifies again (without `--no-verify`, with `--features laravel-rust/database-postgres`), and `model_that_is_not_a_model.stderr` gets the registry's path.
+
 ## Order
 
 1. **L0:** T75.1 ‖ T75.2, before the ports, so that their CI can be trusted.

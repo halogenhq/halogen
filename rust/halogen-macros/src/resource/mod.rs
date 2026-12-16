@@ -16,6 +16,7 @@ mod columns;
 mod conditions;
 mod construct;
 mod database;
+pub(crate) mod development;
 mod doctor;
 mod export;
 mod exposure;
@@ -357,7 +358,15 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
 
     let construct_fields = &mode.construct_fields;
     let configuration_field = args.configuration.as_ref().map(|_| quote!(configuration,));
-    let construct_fields = quote!(#construct_fields infolist, export, import, problems, #configuration_field);
+    let construct_fields = quote! {
+        #construct_fields
+        infolist,
+        export,
+        import,
+        problems,
+        revisions: ::core::default::Default::default(),
+        #configuration_field
+    };
     let projection = if args.without_projection {
         Projection::whole(&construct_fields)
     } else {
@@ -385,7 +394,8 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         link_types: &links.types,
         child_types: &children.types,
         title_column: &title_column,
-        filter_relationship_options: &filters.options,
+        relation_filters: &filters.names,
+        offer_related: &filters.offer_related,
         capabilities: &capabilities.methods,
         create_action_write: &saving.create_action_write,
         page_methods: &page_methods(declaration, &title_column)?,
@@ -414,14 +424,20 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         None => quote!(#resource),
         Some(_) => quote!(Bound<'_>),
     };
-    let mut resource_impls = resource_impl(&parts, &mode.target, &mode.slug, &mode.schema, &mode.resource_methods);
+    let mut resource_impls = resource_impl(
+        &parts,
+        &mode.target,
+        &mode.slug,
+        &quote!(::std::vec::Vec::new()),
+        &mode.resource_methods,
+    );
     let mut write_impls = write_impl(&write_target, &writes);
     if let Some(nested) = &mode.nested {
         resource_impls.extend(resource_impl(
             &parts,
             &nested.target,
             &nested.slug,
-            &nested.schema,
+            &nested.breadcrumbs,
             &nested.methods,
         ));
         write_impls.extend(write_impl(&nested.write_target, &writes));
@@ -495,12 +511,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         mode.items,
         projected_keys,
         capabilities.items,
-        resource_schema(
-            declaration,
-            &record_title_attribute,
-            &mode.table_actions_schema,
-            &title_column,
-        ),
+        resource_schema(declaration, &record_title_attribute, &title_column),
         write_helpers(&columns),
         queries(declaration),
         sorting(&index_names, &index_row_of, &relations.sort_values, resource, user),
@@ -603,6 +614,7 @@ fn expansion(
             labels: ::halogen::macro_support::Labels,
             /// What `new` found wrong with the resource, which the panel reports at boot.
             problems: ::std::vec::Vec<::std::string::String>,
+            revisions: ::halogen::macro_support::Revisions,
             #fields
         }
 

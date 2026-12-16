@@ -105,7 +105,8 @@ func GlobalSearchRelationship[R, V any](relation **R, field func(*R) *V) any {
 	})
 }
 
-// GlobalSearchResultsLimit sets the maximum number of matches, ten by default.
+// GlobalSearchResultsLimit sets the maximum number of matches, ten by
+// default: the most relevant to a full-text search, then the highest keys.
 func (r *Resource[M, U]) GlobalSearchResultsLimit(limit int) *Resource[M, U] {
 	r.search.limit = &limit
 	return r
@@ -215,10 +216,11 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if ok, err := isAllowed(r.authorizeViewAny(ctx)); !ok {
 		return nil, err
 	}
-	list, hidden, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
+	list, hidden := table.list, table.hidden
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })
@@ -234,13 +236,6 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if (s.split != nil && !*s.split) || (s.split == nil && panel != nil && panel.palette.withoutSplit) {
 		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
 	}
-	match := searched.Searched()
-	scoped := r.scoped(ctx)
-	found, _, err := bind.Search(ctx, scoped, match, terms)
-	if err != nil {
-		return nil, err
-	}
-	found, scores := bind.Relevance(ctx, found, match, terms)
 	narrow := func(b *model.Builder[M]) *model.Builder[M] {
 		b = r.underParents(ctx, b)
 		if s.modify == nil {
@@ -252,7 +247,7 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if s.limit != nil {
 		limit = *s.limit
 	}
-	records, err := bind.Ranked(ctx, narrow(scoped), narrow(found), scores, r.keyColumn, 0, limit)
+	records, err := bind.Found(ctx, r.scoped(ctx), searched.Searched(), terms, r.keyColumn, narrow, limit)
 	if err != nil {
 		return nil, err
 	}

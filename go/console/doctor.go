@@ -42,51 +42,41 @@ func (d *Doctor[U]) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
 
-type panelReport struct {
-	ID string `json:"id"`
-	doctor.Report
-}
-
 // Run checks each panel and prints its report.
 func (d *Doctor[U]) Run(ctx context.Context, c *console.Console) error {
 	if len(d.panels) == 0 {
 		return console.Usagef("no panel to check: list the application's panels in console.Commands, as console.Commands[models.User](admin.Panel())")
 	}
-	var reports []panelReport
-	count := 0
+	var reports doctor.Reports
 	for _, panel := range d.panels {
 		report, err := panel.Checkup(ctx)
 		if err != nil {
 			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
 		}
-		reports = append(reports, panelReport{ID: panel.ID(), Report: report})
-		count += report.Count()
+		reports.Add(panel.ID(), report)
 	}
 	if d.json {
-		output, err := json.Marshal(struct {
-			Panels   []panelReport `json:"panels"`
-			Problems int           `json:"problems"`
-		}{reports, count}, jsontext.WithIndent("  "))
+		output, err := json.Marshal(reports, jsontext.WithIndent("  "))
 		if err != nil {
 			return err
 		}
 		c.Line(string(output))
 	} else {
-		printReports(c, reports)
-		if count == 0 {
+		printReports(c, reports.Panels)
+		if reports.Problems == 0 {
 			c.Success("No problems found.")
 		} else {
-			c.Warnf("%d problems found.", count)
+			c.Warnf("%d problems found.", reports.Problems)
 		}
 	}
-	if d.strict && count > 0 {
+	if d.strict && reports.Problems > 0 {
 		return console.Exit(1)
 	}
 
 	return nil
 }
 
-func printReports(c *console.Console, reports []panelReport) {
+func printReports(c *console.Console, reports []doctor.PanelReport) {
 	for _, report := range reports {
 		if len(reports) == 1 {
 			c.Info("Panel")
@@ -108,7 +98,7 @@ func printReports(c *console.Console, reports []panelReport) {
 			c.Infof("Resource `%s`", resource.Slug)
 			var rows [][]string
 			for _, policy := range resource.Policy {
-				rows = append(rows, []string{policy.Ability, policy.Function})
+				rows = append(rows, []string{policy.Ability, policy.Method})
 			}
 			c.Table([]string{"Ability", "Policy function"}, rows)
 			findings(c, resource.Findings)

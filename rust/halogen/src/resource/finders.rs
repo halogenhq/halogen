@@ -7,6 +7,7 @@ use laravel::pagination::Paginator;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::attributes::attribute_of;
 use super::{RecordOptions, parse_key};
 use crate::form::input::to_wire;
 use crate::macro_support::boxed;
@@ -27,9 +28,16 @@ pub fn record_json<M: Serialize>(record: &M) -> laravel::Result<Value> {
 ///
 /// A `500` that names the model and the column when the JSON holds no route key.
 pub fn route_key<M: Model>(record: &Value) -> laravel::Result<String> {
-    let name = M::META.route_key;
-    option_text(&record[name])
-        .ok_or_else(|| laravel::Error::msg(format!("a `{}` record serializes no route key `{name}`", M::META.name)))
+    named_by::<M>(&record[M::META.route_key])
+}
+
+/// The route key of `record`, which URLs and a bulk action's selection name it by.
+///
+/// # Errors
+///
+/// As [`route_key`] fails.
+pub fn route_key_of<M: Model + Serialize>(record: &M) -> laravel::Result<String> {
+    named_by::<M>(&attribute_of(record, M::META.route_key)?)
 }
 
 /// The route keys of `records`, as URLs and a bulk action's selection name them.
@@ -38,10 +46,14 @@ pub fn route_key<M: Model>(record: &Value) -> laravel::Result<String> {
 ///
 /// As [`route_key`] fails.
 pub fn route_keys<M: Model + Serialize>(records: &[M]) -> laravel::Result<Vec<String>> {
-    records
-        .iter()
-        .map(|record| route_key::<M>(&record_json(record)?))
-        .collect()
+    records.iter().map(route_key_of).collect()
+}
+
+fn named_by<M: Model>(key: &Value) -> laravel::Result<String> {
+    option_text(key).ok_or_else(|| {
+        let (name, route_key) = (M::META.name, M::META.route_key);
+        laravel::Error::msg(format!("a `{name}` record serializes no route key `{route_key}`"))
+    })
 }
 
 /// `records` as the options of a relationship, labelled as `options` labels them.

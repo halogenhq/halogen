@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use laravel::str::Str;
 use serde_json::Value;
 
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
-use crate::resource::{SavedRecord, TableQuery, key_segment};
+use crate::resource::{PageAnswer, PageForm, SavedRecord, TableAnswer, TableQuery, key_segment};
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
@@ -74,30 +76,51 @@ pub(crate) fn summarizes(table: &schema::Table) -> bool {
         .any(|column| column.props.contains_key("summarizers"))
 }
 
+// The list's table as `user`, or a guest, may see it, without its actions and the records that its filters offer.
+pub(crate) async fn table_schema<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: Option<&U>,
+) -> laravel::Result<schema::Table> {
+    let answer = resource.schema().table_answer(user).await?;
+    Ok(table_schema_for(resource, &answer, user.is_none()))
+}
+
+pub(super) fn table_schema_for<U>(resource: &dyn Resource<U>, answer: &TableAnswer, is_guest: bool) -> schema::Table {
+    let mut table = resource.schema().table_schema_for(answer);
+    if is_guest {
+        without_related_filters(&mut table);
+    }
+    table
+}
+
+// The records that `user` may see, in the relationship filters of the resource's `table`.
+pub(crate) async fn offer_related<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    table: &mut schema::Table,
+) -> laravel::Result<()> {
+    let mut related = Vec::new();
+    for (column, _) in resource.identity().relationships() {
+        if let Some(found) = panel.related(user, resource, column).await? {
+            related.push((column, found));
+        }
+    }
+    resource.schema().offer_related(Some(user), &related, table).await
+}
+
 // Without a relationship filter's options, which are records rather than what the user may see.
 pub(crate) async fn visible_schema<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
-) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    with_form(resource, user, resource.schema().form_for(user).await?).await
+) -> laravel::Result<(schema::Resource, Arc<FieldAccess>)> {
+    let access = resource.schema().form_access(user).await?;
+    let form = PageForm::Seen(FieldAccess::clone(&access));
+    let answer = PageAnswer::of(resource, Some(user), Some(form), None).await?;
+    Ok((answer.schema(resource), access))
 }
 
-pub(crate) async fn with_form<U: PanelUser>(
-    resource: &dyn Resource<U>,
-    user: &U,
-    (form, access): (schema::Form, FieldAccess),
-) -> laravel::Result<(schema::Resource, FieldAccess)> {
-    let mut schema = schema::Resource {
-        form,
-        ..resource.schema().index_schema(Some(user), &[]).await?
-    };
-    if schema.table.read_only {
-        without_actions(&mut schema.table);
-    }
-    Ok((schema, access))
-}
-
-pub(crate) fn without_actions(table: &mut schema::Table) {
+pub(super) fn without_actions(table: &mut schema::Table) {
     table.record_actions.clear();
     table.toolbar_actions.clear();
     table.header_actions.clear();
@@ -105,6 +128,13 @@ pub(crate) fn without_actions(table: &mut schema::Table) {
     for column in &mut table.columns {
         column.props.remove("action");
     }
+}
+
+// A guest is offered no record.
+pub(super) fn without_related_filters(table: &mut schema::Table) {
+    table
+        .filters
+        .retain(|filter| !filter.props.contains_key("relationship"));
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

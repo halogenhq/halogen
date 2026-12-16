@@ -11,7 +11,7 @@ const FORM_DEFAULTS: &str = "halogen.form_defaults";
 ///
 /// Unless changed, a text field trims its value, a date and time picker shows its seconds, and a
 /// field waits for the form's submit to be validated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FormDefaults {
     trim: bool,
     seconds: bool,

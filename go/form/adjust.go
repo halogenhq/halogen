@@ -81,7 +81,7 @@ func (a *adjusting) unmark(components []schema.Component, path []int, placed *[]
 }
 
 func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
-	joined := bind.Adjustment{VisibleFor: allowedBy(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), Header: append(slices.Clone(a.Header), b.Header...)}
+	joined := bind.Adjustment{VisibleFor: bind.AllOf(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), Header: append(slices.Clone(a.Header), b.Header...)}
 	switch {
 	case a.Props == nil:
 		joined.Props = b.Props
@@ -125,24 +125,5 @@ func shownOn(checks ...func(record any) bool) func(record any) bool {
 			}
 		}
 		return true
-	}
-}
-
-func allowedBy(checks ...func(ctx context.Context) (bool, error)) func(ctx context.Context) (bool, error) {
-	checks = slices.DeleteFunc(slices.Clone(checks), func(check func(ctx context.Context) (bool, error)) bool { return check == nil })
-	switch len(checks) {
-	case 0:
-		return nil
-	case 1:
-		return checks[0]
-	}
-
-	return func(ctx context.Context) (bool, error) {
-		for _, check := range checks {
-			if allowed, err := check(ctx); err != nil || !allowed {
-				return false, err
-			}
-		}
-		return true, nil
 	}
 }

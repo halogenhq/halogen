@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -385,7 +386,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
-		if stored, err = wireRecord(record); err != nil {
+		if stored, err = wire.Record(record); err != nil {
 			return nil, err
 		}
 	}

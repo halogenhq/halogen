@@ -35,6 +35,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -191,25 +192,25 @@ func exportInvalid(field, message string) error {
 }
 
 func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
+	seen, err := r.tableFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	table, err := bind.AdjustTable(ctx, r.list.Adjustments, r.declared.Table)
 	if err != nil {
 		return nil, err
 	}
-	list, withheld, err := r.list.For(ctx)
-	if err != nil {
-		return nil, err
-	}
 
-	return r.sheet(ctx, list.Withhold(table, withheld), withheld), nil
+	return r.export.Sheet(seen.withheld.Table(table).Columns, r.export.Labels(ctx), seen.hidden), nil
 }
 
 func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
-	list, withheld, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	query := bind.ParseQuery(body.Query, list)
-	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	list := table.list
+	query := table.sorted(bind.ParseQuery(body.Query, list))
 	filtered := r.aggregateQueries(ctx, list.Aggregates)
 	scoped := r.trashScope(ctx, query)
 	if body.Keys != nil {
@@ -228,11 +229,12 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 
 func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
 	return func(yield func([]bind.ExportCell, error) bool) {
-		list, _, err := r.list.For(ctx)
+		table, err := r.tableFor(ctx)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
+		list := table.list
 		names := sheet.Names()
 		zone := i18n.Timezone(ctx)
 		for chunk := range slices.Chunk(keys, exportChunk) {
@@ -252,38 +254,48 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 				yield(nil, err)
 				return
 			}
-			byKey := map[string]int{}
-			attributes := make([]map[string]jsontext.Value, len(records))
+			writer := wire.NewNumberWriter()
+			byKey := make(map[string]int, len(records))
+			rows := make([]schema.ResourceRecord, len(records))
 			for i := range records {
-				encoded, err := json.Marshal(&records[i])
+				key, err := writer.Attribute(&records[i], r.keyColumn)
 				if err == nil {
-					err = json.Unmarshal(encoded, &attributes[i])
+					rows[i], err = exportRow(writer, list, r.export.Columns, &records[i], names)
 				}
 				if err != nil {
 					yield(nil, err)
 					return
 				}
-				byKey[keyOf(attributes[i][r.keyColumn])] = i
+				byKey[keyOf(key)] = i
 			}
 			for _, key := range chunk {
 				i, ok := byKey[fmt.Sprint(key)]
-				if !ok {
-					continue
-				}
-				row := list.Row(&records[i], attributes[i], names)
-				for _, column := range r.export.Columns {
-					if column.Relation != "" {
-						row[column.Name] = bind.RelatedValues(attributes[i], column.Relation, column.Column)
-					} else if _, ok := row[column.Name]; !ok {
-						row[column.Name] = attributes[i][column.Name]
-					}
-				}
-				if !yield(sheet.Cells(&records[i], row, zone), nil) {
+				if ok && !yield(sheet.Cells(&records[i], rows[i], zone), nil) {
 					return
 				}
 			}
 		}
 	}
+}
+
+func exportRow(writer *wire.Writer, list *bind.Table, columns []bind.ExportColumn, record any, names []string) (schema.ResourceRecord, error) {
+	row, err := writer.Attributes(record, names)
+	if err != nil {
+		return nil, err
+	}
+	if err := list.Row(writer, record, row); err != nil {
+		return nil, err
+	}
+	for _, column := range columns {
+		if column.Relation == "" || !slices.Contains(names, column.Name) {
+			continue
+		}
+		if row[column.Name], err = writer.Related(record, column.Relation, column.Column); err != nil {
+			return nil, err
+		}
+	}
+
+	return row, nil
 }
 
 func keyOf(value jsontext.Value) string {

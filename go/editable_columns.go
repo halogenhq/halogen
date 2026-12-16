@@ -71,11 +71,11 @@ func (r *Resource[M, U]) cellRelationships(ctx context.Context) (map[string]bind
 	if len(r.list.Editable) == 0 {
 		return nil, nil
 	}
-	table, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return table.Editable, nil
+	return table.list.Editable, nil
 }
 
 func (pg *resourcePages[U]) labelCells(r *web.Request, records schema.Records) error {

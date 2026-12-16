@@ -215,7 +215,7 @@ func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 		slugs[i] = child.Labels().Slug
 	}
 	segments := slugs
-	if p.hasRecordDiscussions(pages.resource) {
+	if p.discusses(pages.resource) {
 		segments = append([]string{discussionSegment}, slugs...)
 	}
 	route.Get("/{record}/{downloads}/{token}", func(r *web.Request) *web.Response {

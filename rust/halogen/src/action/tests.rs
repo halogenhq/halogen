@@ -600,13 +600,13 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
         serde_json::to_value(hidden.to_schema()).unwrap()[0]["schema"][0]["name"],
         json!("note")
     );
-    let schema = serde_json::to_value(ready(hidden.to_schema_for(&())).unwrap()).unwrap();
+    let schema = serde_json::to_value(ready(hidden.schema_for(&())).unwrap()).unwrap();
     assert_eq!(schema[0]["schema"], json!([]));
 
     let locked = Actions::<Notes>::new().group(ActionGroup::new().add_with::<Publish>(|definition| {
         definition.schema((TextInput::new(PublishInput::NOTE).editable_for(nobody),))
     }));
-    let schema = serde_json::to_value(ready(locked.to_schema_for(&())).unwrap()).unwrap();
+    let schema = serde_json::to_value(ready(locked.schema_for(&())).unwrap()).unwrap();
     assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
 }
 
@@ -1121,7 +1121,7 @@ fn a_group_holds_sections_of_its_own() {
     assert!(actions.find("archive").is_ok());
     let states = serde_json::to_value(ready(actions.states(&(), &note("mine"))).unwrap()).unwrap();
     assert!(states.get("archive").is_some() && states.get("publish").is_some());
-    let shown = serde_json::to_value(ready(actions.to_schema_for(&())).unwrap()).unwrap();
+    let shown = serde_json::to_value(ready(actions.schema_for(&())).unwrap()).unwrap();
     assert_eq!(shown[0]["group"][1]["group"][0]["name"], json!("archive"));
 }
 

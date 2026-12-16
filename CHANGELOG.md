@@ -34,6 +34,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
 - A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
 - The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.
+- `halogen:mcp`, a local MCP server that lets a coding agent read the docs of the installed version, each resource's declaration, the schema that a page sends to a user and the doctor's findings. It answers where `APP_ENV` is `local` or `testing`, and changes nothing. Start it with `cargo run --features halogen/dev-mcp -- halogen:mcp` in Rust, and with `go run -tags halogen_dev_mcp . halogen:mcp` in Go. No other build holds it.
+- `halogen:install --agents` prints the command that starts that server, and Go's installer has the flag, which writes the agent skill.
+- `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
+- `{ "$contains": [..] }` in an HTTP case's expected values matches a list that holds an item for each of its own.
 
 ### Changed
 
@@ -89,6 +93,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
 - **Breaking:** the icons are Lucide 1.89.0's. `navigation-2` and `navigation-2-off` are `navigation-vertical` and `navigation-vertical-off`, `square-split-horizontal` is `square-axis-vertical`, and `square-split-vertical` is `square-axis-horizontal`, in the constants' names too. Sixteen icons are added, `grid-lines` and `search-sparkles` among them.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
+- A request asks the policies once what its user sees of a resource, and the list, its counts, its exports, its actions, the HTTP API and MCP read that answer. The browser keeps a resource's schema under a hash of the answer and of what the resource declares, and the panel builds the schema only for a browser that lacks it.
+- A reload of the bell, or of other props that every page shares, resolves none of the list.
+- The View page shares the list's schema when its record hides no entry of the infolist.
+- **Breaking:** `ResourceSchema` in Rust answers before it builds: `table_answer` and `schema_answer` ask the policies, `table_schema_for` and `schema_for` build from the answer, `revision` hashes what the resource declares, and `offer_related` fills the relationship filters. They take the place of `index_schema`. `form_access`, `create_form_access` and `form_schema_for` take the place of `form_for` and `create_form_for`.
+- **Breaking:** `ResourceIdentity` in Rust has `record_route_key_name` and `record_title_attribute`.
+- **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
+- **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
+- A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
+- A list keeps only the columns that it shows of each record's JSON, and Rust encodes no other. A record's version is read from its column, where the whole record was hashed.
+- A page asks the policy once about each record and ability, and a record's page reads its record once. The record's abilities, the states of its actions, its sub-navigation, its relation managers and its discussion each asked.
+- **Breaking:** `FormRecord::model` in Rust is the record that the page read. `ManagesRelation::bind` borrows the owner's record, `ResourceActivityLog::activity_subject` takes the record in place of its key, and `ResourceDiscussions` has `discussion_of`.
+- Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
+- The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
+- A record of a Rust store that isn't a JSON object fails the list, where its row was empty.
+- **Breaking:** Go's `halogentest.ResourceSchema` takes the application's context, such as `client.Context()`, where the test's own was enough.
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
@@ -96,12 +115,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
 - Go: starting or stopping an impersonation dispatches no `auth.LoggedIn`, since nobody logged in.
 - A request for a reset link that the panel refuses dispatches no `PasswordResetLinkSent`.
+- **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
 
 ### Fixed
 
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
+- Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.
@@ -113,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
 - Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
 - Go: `halogen:install` says to run `go mod tidy`, without which the generated tests didn't compile.
+- Go: a save of a record whose title a function words, and that has neither a version column nor `updated_at`, conflicts with another save alone, where every save conflicted.
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
@@ -122,6 +144,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A toast, a bulk or queued run's reason and a failed import row tell an error's public message, as Laravel words it: what the error's author wrote for the user, without the context that a developer added for the log. So do Rust's HTTP API and MCP server.
 - Rust: the HTTP API and the MCP server tell a server's failure as Laravel does, with its message under `APP_DEBUG` or when it was raised for the user. In production the API gives no `detail` and the MCP server `Server Error`, where it said `The tool failed.`
 - Go: a queued run keeps `Not Found` for a record that a query didn't find, also under `APP_DEBUG`, since others read the outcome later.
+- `halogen:doctor` writes an error of the database or a disk to the application's log, where its report printed the error's text.
 
 ## [0.4.0] - 2026-12-16
 

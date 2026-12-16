@@ -47,12 +47,17 @@ type benchCase struct {
 	P50     float64 `json:"p50_ms"`
 	P99     float64 `json:"p99_ms"`
 	// The median request's.
-	Queries   int64 `json:"queries"`
-	Bytes     int   `json:"bytes"`
-	GzipBytes int   `json:"gzip_bytes"`
+	CPU     float64 `json:"cpu_ms"`
+	Queries int64   `json:"queries"`
+	// How often the median request asked the panel's policies, which an earlier report may lack.
+	PolicyCalls *int64 `json:"policy_calls"`
+	Bytes       int    `json:"bytes"`
+	GzipBytes   int    `json:"gzip_bytes"`
 	// The median request's, and the bytes that they asked for.
 	Allocations uint64 `json:"allocations"`
 	AllocatedKB uint64 `json:"allocated_kb"`
+	// What each row of a longer page allocates.
+	AllocationsPerRow uint64 `json:"allocations_per_row,omitzero"`
 	// The rows an export wrote.
 	Rows int `json:"rows,omitzero"`
 	// The slowest first.
@@ -110,7 +115,7 @@ func (r *report) publish(b *testing.B) {
 }
 
 // compare returns where this run costs more than baseline on the same engine,
-// in queries or bytes, and the cases whose median is slower.
+// in queries, policy calls or bytes, and the cases whose median is slower.
 func (r *report) compare(baseline *report) (regressions, slower []string) {
 	if baseline.Engine != r.Engine {
 		return nil, nil
@@ -129,6 +134,9 @@ func (r *report) compare(baseline *report) (regressions, slower []string) {
 				at := fmt.Sprintf("%s rows, %s", thousands(scale.Rows), c.Name)
 				if c.Queries > was.Queries {
 					regressions = append(regressions, fmt.Sprintf("%s: %d queries, up from %d", at, c.Queries, was.Queries))
+				}
+				if was.PolicyCalls != nil && *c.PolicyCalls > *was.PolicyCalls {
+					regressions = append(regressions, fmt.Sprintf("%s: %d policy calls, up from %d", at, *c.PolicyCalls, *was.PolicyCalls))
 				}
 				if float64(c.Bytes) > float64(was.Bytes)*(1+sizeTolerance) {
 					regressions = append(regressions, fmt.Sprintf("%s: %d bytes, up from %d", at, c.Bytes, was.Bytes))
@@ -161,16 +169,21 @@ func (r *report) markdown() string {
 		rows := thousands(scale.Rows)
 		fmt.Fprintf(&text, "### Go on %s at %s rows\n\nSubscribers, posts and comments, %s each, seeded in %.0f s. Server: %s.\n\n",
 			r.Engine, rows, rows, scale.SeedSeconds, strings.Join(settings, ", "))
-		text.WriteString("| Case | Samples | p50 | p99 | Queries | Payload | gzip | Allocations | Slowest query |\n")
-		text.WriteString("|---|--:|--:|--:|--:|--:|--:|--:|---|\n")
+		text.WriteString("| Case | Samples | p50 | p99 | CPU | Queries | Policy calls | Payload | gzip | Allocations | Slowest query |\n")
+		text.WriteString("|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|\n")
 		for _, c := range scale.Cases {
 			name := c.Name
 			if c.Rows > 0 {
 				name += " (" + thousands(c.Rows) + " rows)"
 			}
-			fmt.Fprintf(&text, "| %s | %d | %.1f ms | %.1f ms | %d | %s | %s | %s (%s) | %s |\n",
-				name, c.Samples, c.P50, c.P99, c.Queries, kilobytes(c.Bytes), kilobytes(c.GzipBytes),
-				thousands(int(c.Allocations)), kilobytes(int(c.AllocatedKB)*1024), c.slowest())
+			allocated := kilobytes(int(c.AllocatedKB) * 1024)
+			allocations := fmt.Sprintf("%s (%s)", thousands(int(c.Allocations)), allocated)
+			if c.AllocationsPerRow > 0 {
+				allocations += ", " + thousands(int(c.AllocationsPerRow)) + " a row"
+			}
+			fmt.Fprintf(&text, "| %s | %d | %.1f ms | %.1f ms | %.1f ms | %d | %d | %s | %s | %s | %s |\n",
+				name, c.Samples, c.P50, c.P99, c.CPU, c.Queries, *c.PolicyCalls, kilobytes(c.Bytes), kilobytes(c.GzipBytes),
+				allocations, c.slowest())
 		}
 		for _, f := range scale.Failed {
 			fmt.Fprintf(&text, "\nFailed: %s, which %s.\n", f.Name, f.Error)

@@ -23,6 +23,9 @@ xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 generators = ["dep:syn", "dep:proc-macro2"]
 # Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
+# `halogen:mcp`, the local server that tells a coding agent of Halogen's docs and the application's panels. A developer
+# turns it on for that command alone, `cargo run --features halogen/dev-mcp -- halogen:mcp`.
+dev-mcp = ["rmcp/transport-io", "halogen-macros/dev-mcp"]
 # `Table::search_engine`, which searches a `#[model(searchable)]` model's search engine through laravel-rust's.
 search = ["laravel-rust/search"]
 # `halogen::testing` validates every page, flash and JSON response that a feature test receives against Halogen's
@@ -119,8 +122,9 @@ p256 = { workspace = true, optional = true }
 serde_cbor_2 = { workspace = true, optional = true }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
-# timebox; and runs each HTTP case of `halogen::testing::HttpCases` on a runtime of its own.
-tokio = { workspace = true, features = ["net", "rt", "time"] }
+# timebox; computes once what a request's props read together; and runs each HTTP case of
+# `halogen::testing::HttpCases` on a runtime of its own.
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 # The harness of a host's HTTP case target, which reports each case as a test of its own.
 libtest-mimic.workspace = true
 # The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean

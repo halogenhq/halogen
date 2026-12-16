@@ -28,8 +28,8 @@ pub(crate) use block_session::BlockSession;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::EnsureMultiFactorAuthenticationIsEnabled;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::SET_UP_PATH;
 pub(crate) use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
-pub(crate) use handle_inertia_requests::HandleInertiaRequests;
 pub(crate) use handle_inertia_requests::panel_user;
+pub(crate) use handle_inertia_requests::{HandleInertiaRequests, SHARED_PROPS};
 pub(crate) use identify_tenant::IdentifyTenant;
 pub(crate) use intended::{detour, whole_page};
 pub(crate) use maintenance::{

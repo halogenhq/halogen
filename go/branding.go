@@ -501,19 +501,6 @@ func (l *panelLook[U]) sidebarSchema(r *web.Request) schema.Sidebar {
 	return sidebar
 }
 
-func (p *Panel[U]) shareLook(r *web.Request, panel *schema.Panel) {
-	if p.look.defaultMode != "" && p.look.defaultMode != schema.ThemeModeSystem {
-		panel.DefaultThemeMode = p.look.defaultMode
-	}
-	if p.look.withoutSwitcher {
-		panel.WithoutThemeSwitcher = new(true)
-	}
-	panel.Sidebar = p.look.sidebarSchema(r)
-	if p.assets != nil && len(p.assets.modules) > 0 {
-		panel.AssetModules = p.assets.moduleURLs(r)
-	}
-}
-
 func (p *Panel[U]) avatarOf(user *U, attribute *string) *string {
 	if p.look.userAvatar != nil {
 		return p.look.userAvatar(user)
