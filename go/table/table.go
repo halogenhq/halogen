@@ -470,7 +470,7 @@ func (t *Table) EmptyState(component string, props any) *Table {
 // row.
 func (t *Table) RecordColorFunc[M any](color func(record *M) schema.Color) *Table {
 	t.colorModel = reflect.TypeFor[M]()
-	t.recordColor = func(record any) schema.Color { return color(record.(*M)) }
+	t.recordColor = func(record any) schema.Color { return color(rows.As[M](record)) }
 
 	return t
 }

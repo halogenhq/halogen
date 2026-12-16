@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -80,10 +81,10 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	bound.Kind = bind.ActionRecord
 	bound.Type = TypeOf(a.action)
 	bound.Authorize = func(ctx context.Context, record any) error {
-		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
+		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))
 	}
 	bound.Handle = func(ctx context.Context, record any, input any) (*bind.Result, error) {
-		result, err := a.action.Handle(ctx, record.(*M), auth.User[U](ctx), input.(I))
+		result, err := a.action.Handle(ctx, rows.As[M](record), auth.User[U](ctx), input.(I))
 		return result.bound(), err
 	}
 	if err := a.bindFooters(bound, target); err != nil {
@@ -162,7 +163,7 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 		return validate.Input[I](r, "input", definition.inputs)
 	}
 	bound.Authorize = func(ctx context.Context, record any) error {
-		return a.action.Authorize(ctx, auth.User[U](ctx), record.(*M))
+		return a.action.Authorize(ctx, auth.User[U](ctx), rows.As[M](record))
 	}
 	if err := a.bindBulkHandler(bound); err != nil {
 		return bind.ActionItem{}, err
@@ -223,14 +224,14 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		RateLimit: bound.RateLimit,
 		Denied:    bound.Denied,
 		Authorize: func(ctx context.Context, record any) error {
-			typed, _ := record.(*M)
+			typed := rows.As[M](record)
 			return a.action.Authorize(ctx, auth.User[U](ctx), typed)
 		},
 		Handle: func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, *bind.Result, error) {
 			var result *Result
 			patch, err := form.RunState(ctx, probe, operation, values, func(state *form.State) error {
 				var err error
-				result, err = a.action.Handle(ctx, state, probe.Value().(*M), auth.User[U](ctx))
+				result, err = a.action.Handle(ctx, state, rows.As[M](probe.Value()), auth.User[U](ctx))
 				return err
 			})
 

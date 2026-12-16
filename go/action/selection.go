@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 type bulkDefinition[M, U, I any] interface {
@@ -40,7 +41,7 @@ func (a *BulkAction[M, U, I]) bindBulkHandler(bound *bind.Action) error {
 		bound.HandleCollection = func(ctx context.Context, records []any, input any) (*bind.Result, error) {
 			selected := make([]*M, len(records))
 			for i, record := range records {
-				selected[i] = record.(*M)
+				selected[i] = rows.As[M](record)
 			}
 			result, err := collection.Handle(ctx, selected, auth.User[U](ctx), input.(I))
 			return result.bound(), err
@@ -49,7 +50,7 @@ func (a *BulkAction[M, U, I]) bindBulkHandler(bound *bind.Action) error {
 	}
 	each := a.action.(Bulk[M, U, I])
 	bound.Handle = func(ctx context.Context, record, input any) (*bind.Result, error) {
-		return nil, each.Handle(ctx, record.(*M), auth.User[U](ctx), input.(I))
+		return nil, each.Handle(ctx, rows.As[M](record), auth.User[U](ctx), input.(I))
 	}
 	return nil
 }

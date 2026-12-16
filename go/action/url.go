@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -98,11 +99,11 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 		Kind:   bind.ActionURL,
 		Schema: schema.Action{Name: name, OpenURLInNewTab: optional.Of(a.newTab)},
 		URL: func(ctx context.Context, record any) (string, error) {
-			return a.url(ctx, record.(*M))
+			return a.url(ctx, rows.As[M](record))
 		},
 	}
 	if a.visible != nil {
-		action.Visible = func(_ context.Context, record any) bool { return a.visible(record.(*M)) }
+		action.Visible = func(_ context.Context, record any) bool { return a.visible(rows.As[M](record)) }
 	}
 	if a.allows != nil {
 		allows := a.allows

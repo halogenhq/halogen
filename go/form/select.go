@@ -332,7 +332,7 @@ func (s *Select) Icons(icons map[string]schema.Icon) *Select {
 // which describe gives from its record, an R of the relationship.
 func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *Select {
 	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		if text := describe(record.(*R)); text != "" {
+		if text := describe(rows.As[R](record)); text != "" {
 			option.Description = new(text)
 		}
 	}})
@@ -345,7 +345,7 @@ func (s *Select) OptionDescriptionFunc[R any](describe func(record *R) string) *
 // the relationship.
 func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 	s.decorators = append(s.decorators, decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		if url := image(record.(*R)); url != "" {
+		if url := image(rows.As[R](record)); url != "" {
 			option.Image = new(url)
 		}
 	}})
@@ -385,7 +385,7 @@ func (s *Select) SearchableColumns(columns ...string) *Select {
 // person's name and email.
 func (s *Select) OptionLabelFunc[R any](label func(record *R) string) *Select {
 	s.optionLabel = &decorator{related: reflect.TypeFor[R](), decorate: func(record any, option *schema.SelectOption) {
-		option.Label = label(record.(*R))
+		option.Label = label(rows.As[R](record))
 	}}
 
 	return s

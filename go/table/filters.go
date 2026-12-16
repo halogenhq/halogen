@@ -371,7 +371,7 @@ func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], 
 // offers, and its chip, by label, in place of its title column.
 func (f *SelectFilter) OptionLabelFunc[R any](label func(record *R) string) *SelectFilter {
 	f.labelled = reflect.TypeFor[R]()
-	f.optionLabel = func(record any) string { return label(record.(*R)) }
+	f.optionLabel = func(record any) string { return label(rows.As[R](record)) }
 
 	return f
 }

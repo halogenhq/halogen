@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -31,7 +32,7 @@ type editable[C any] struct {
 // record that a write reaches.
 func (e *editable[C]) DisabledFunc[M any](disabled func(record *M) bool) C {
 	e.disabledModel = reflect.TypeFor[M]()
-	e.disabled = func(record any) bool { return disabled(record.(*M)) }
+	e.disabled = func(record any) bool { return disabled(rows.As[M](record)) }
 
 	return e.self
 }

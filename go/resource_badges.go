@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -17,7 +18,7 @@ import (
 func (r *Resource[M, U]) ParentNavigationBadgeFunc[P any](badge func(context.Context, *U, *P) (*schema.NavigationBadge, error)) *Resource[M, U] {
 	r.engine.parentType = reflect.TypeFor[P]()
 	r.engine.parentBadge = func(ctx context.Context, parent any) (*schema.NavigationBadge, error) {
-		return badge(ctx, auth.User[U](ctx), parent.(*P))
+		return badge(ctx, auth.User[U](ctx), rows.As[P](parent))
 	}
 	return r
 }
