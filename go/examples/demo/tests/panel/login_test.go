@@ -1,8 +1,14 @@
 package panel
 
 import (
+	"net/http"
 	"testing"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"demo/models"
 	"demo/tests"
 )
 
@@ -50,6 +56,28 @@ func TestAPublicDeploymentsLoginStartsFilledInAndAsksNoSecondFactor(t *testing.T
 	}
 	visitor.PostJSON("/admin/login", map[string]any{"email": "test@example.com", "password": "password"})
 	visitor.Get("/admin/forge").AssertOK()
+}
+
+func TestTheAccountThatVisitorsShareKeepsItsLoginAndItsRoleAndStays(t *testing.T) {
+	t.Setenv("DEMO_LOGIN_EMAIL", "test@example.com")
+	t.Setenv("DEMO_LOGIN_PASSWORD", "password")
+	client := tests.New(t)
+	ctx := client.Context()
+	account := tests.Staff(t, ctx, models.RoleAdmin)
+	visitor := client.ActingAs(account)
+
+	visitor.PutJSON("/admin/forge/password", map[string]any{
+		"current_password": "password", "password": "new-password", "password_confirmation": "new-password",
+	}).AssertInvalidMessage("password", "Visitors share this account, so its password stays as it is.")
+	if err := model.Update(ctx, account, db.Values{"role": models.RoleViewer}); web.StatusOf(err) != http.StatusUnprocessableEntity {
+		t.Errorf("a change of the role answers %v", err)
+	}
+	if err := model.Delete(ctx, account); web.StatusOf(err) != http.StatusConflict {
+		t.Errorf("a delete answers %v", err)
+	}
+	if err := model.Update(ctx, account, db.Values{"name": "A visitor"}); err != nil {
+		t.Errorf("a change of the name fails: %v", err)
+	}
 }
 
 func TestALoginIsLookedUpAsItsFieldTrimsIt(t *testing.T) {

@@ -178,7 +178,7 @@ func Panel() *halogen.Panel[models.User] {
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.
-	if _, _, shared := sharedAccount(); !shared {
+	if _, _, shared := models.SharedAccount(); !shared {
 		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
 			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() }))
