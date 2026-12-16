@@ -124,7 +124,7 @@ pub fn panel() -> Panel<User> {
         )
         .navigation_item(
             NavigationItem::new("Analytics")
-                .url("https://analytics.theforge.example")
+                .url("https://analytics.google.com/")
                 .open_url_in_new_tab()
                 .icon(Icon::ChartLine)
                 .group(Desk::Administration)
@@ -137,7 +137,7 @@ pub fn panel() -> Panel<User> {
         .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
             MenuItem::new("Style guide")
-                .url("https://theforge.example/style-guide")
+                .url("/style-guide")
                 .open_url_in_new_tab()
                 .icon(Icon::BookOpen)
                 .visible_for(AdminPolicy::view_style_guide),

@@ -159,7 +159,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
             profile,
             {
                 "label": "Style guide",
-                "url": "https://theforge.example/style-guide",
+                "url": "/style-guide",
                 "openUrlInNewTab": true,
                 "icon": "book-open",
             },
@@ -172,6 +172,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
     .equals("panel.userMenu.groups.1.0.action.requiresConfirmation", true)
     .equals("auth.user.name", "An Pham (Author)")
     .equals("auth.user.avatarUrl", serde_json::Value::Null);
+    app.get("/style-guide").await.assert_ok().assert_see("House style");
     Ok(())
 }
 

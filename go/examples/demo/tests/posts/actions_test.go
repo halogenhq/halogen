@@ -146,6 +146,24 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	feed.AssertSentCount(1)
 }
 
+func TestAPartnerFeedThatDoesntAnswerFilesNothingAndSaysSo(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.As(t, client, models.RoleEditor)
+	before, err := model.Query[models.Post]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpclienttest.New(client).Respond("https://partners.theforge.example/feed.json", httpclienttest.Status(http.StatusServiceUnavailable))
+
+	halogentest.CallResourceAction(editor.From("/admin/forge/posts"), "/admin/forge/posts", "sync-partner-feed", nil).
+		AssertRedirect("/admin/forge/posts").
+		AssertFlash("toasts.0.title", "The partners' feed doesn't answer. Try again later.").
+		AssertFlash("toasts.0.status", "danger")
+	if after, err := model.Query[models.Post]().Count(client.Context()); err != nil || after != before {
+		t.Errorf("the title has %d posts, not %d: %v", after, before, err)
+	}
+}
+
 func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
