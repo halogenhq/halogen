@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
 - `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
+- `TextColumn::url_to_related` in Rust and `URLToRelated` in Go link a relationship column's cells to the related record: its View page, or else its Edit page, as the related resource's policy allows.
 - `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
 
 ### Changed

@@ -34,7 +34,9 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
         table
             .columns((
                 TextColumn::new(Post::title).searchable(),
-                TextColumn::relationship(Post::user, User::name).label("Author"),
+                TextColumn::relationship(Post::user, User::name)
+                    .label("Author")
+                    .url_to_related(),
             ))
             .cursor_paginate()
     }
