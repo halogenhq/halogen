@@ -114,7 +114,7 @@ An export doesn't page. It reads the keys of its records in the list's order, th
 
 ## See also
 
-- How-to: [Check a panel with the doctor](../deployment/doctor.md)
+- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
 - How-to: [Paginate and count](pagination.md)
 - How-to: [Search a table](search.md)
 - How-to: [Set content widths and navigation layout](../panels/layout.md)
