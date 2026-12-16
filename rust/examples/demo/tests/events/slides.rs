@@ -113,15 +113,15 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
             .unwrap_or_else(|| panic!("the deck's URL in {prop}"))
             .to_owned()
     };
-    app.get(&url("downloadUrls"))
+    app.get(url("downloadUrls"))
         .await
         .assert_ok()
         .assert_download("Async Rust.pdf")
         .assert_header("content-type", "application/pdf");
-    app.get(&url("fileUrls"))
+    app.get(url("fileUrls"))
         .await
         .assert_ok()
-        .assert_header_missing("content-disposition");
+        .assert_header_contains("content-disposition", "inline");
     Ok(())
 }
 

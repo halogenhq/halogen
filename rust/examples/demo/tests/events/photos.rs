@@ -116,7 +116,7 @@ async fn in_transaction(request: Request, next: Next) -> laravel::Result<Respons
     .await;
     match response {
         Some(response) if takes_back || ended.is_ok() => Ok(response),
-        _ => Err(ended.err().expect("a request without an answer failed")),
+        _ => Err(ended.expect_err("a request without an answer failed")),
     }
 }
 

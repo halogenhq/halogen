@@ -84,7 +84,7 @@ async fn a_profile_whose_listener_fails_is_saved_with_its_logo(app: Application)
         .submit::<EditPublicationProfilePage>(
             FormData::new()
                 .set(PublicationProfile::name, "The New Forge")
-                .set(PublicationProfile::logo, &uploaded.assert_upload_token()),
+                .set(PublicationProfile::logo, uploaded.assert_upload_token()),
         )
         .acting_as_past_challenge(&admin)
         .with_cookies_from(&uploaded)
