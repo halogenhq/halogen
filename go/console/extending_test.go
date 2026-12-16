@@ -221,7 +221,8 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
 	root := "packages/halogen-soft-theme/"
 	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", "func New() *halogen.Theme {", `return halogen.NewTheme("soft-theme", 1, files)`)
-	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())")
+	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`, "ThemePreset(softtheme.New())",
+		"halogentest.AssertThemeConforms(t, softtheme.New(), ")
 	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
 	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
 	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")

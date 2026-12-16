@@ -3,7 +3,9 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"halogenhq.dev/halogen/internal/stylesheet"
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
@@ -57,4 +59,27 @@ func init() {
 
 		return p.installedPlugins()
 	}
+	testhook.ThemeOf = func(value any) testhook.Theme {
+		theme := value.(*Theme)
+		read := testhook.Theme{ID: theme.id, Contract: theme.contract}
+		read.Stylesheets, read.Problems = theme.read(nil)
+		if theme.colors != nil {
+			for _, problem := range theme.colors.problems {
+				read.Problems = append(read.Problems, "its colors: "+problem.Error())
+			}
+			read.Light, read.Dark = tokensOf(theme.colors, false), tokensOf(theme.colors, true)
+		}
+
+		return read
+	}
+}
+
+func tokensOf(colors *Colors, dark bool) []stylesheet.Declaration {
+	var tokens []stylesheet.Declaration
+	for _, declaration := range colors.declarations(dark) {
+		name, value, _ := strings.Cut(declaration, ":")
+		tokens = append(tokens, stylesheet.Declaration{Name: name, Value: value})
+	}
+
+	return tokens
 }

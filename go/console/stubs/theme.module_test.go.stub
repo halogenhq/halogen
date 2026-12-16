@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"{{.RendererImport}}"
 
 	{{.Package}} "{{.ModulePath}}"
@@ -25,6 +26,10 @@ func (user) AuthRememberToken() string { return "" }
 // everyone lets every user into the panel.
 func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
+}
+
+func TestTheThemeConforms(t *testing.T) {
+	halogentest.AssertThemeConforms(t, {{.Package}}.New(), {{.Renderer}})
 }
 
 func TestThePanelServesAndLinksTheTheme(t *testing.T) {
