@@ -42,7 +42,10 @@ type StaffInput struct {
 // in a tab. A colleague added here is invited, as from the settings page:
 // the same account, whose password nobody else types, and the same mail. A
 // writer reaches their own record alone, and a moderator none.
-// A staff member who still writes posts stays until they're handed over.
+// A staff member who still writes posts stays until they're handed over,
+// and a bulk delete skips them.
+// Its Top writers lens is for the newsroom's meeting, where the editors
+// thank the quarter's busiest writers.
 // posts is the posts resource, whose pages a published post's toasts open.
 func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 	return panels.NewResource[models.User]().
@@ -141,6 +144,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 				)
 		}).
+		Lenses(topWriters()).
 		// An admin sends a freelancer a statement of what the magazine
 		// owes them from their row.
 		RecordActions(action.NewActionGroup(
@@ -152,11 +156,44 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
+		ToolbarActions(action.NewActionGroup(action.NewDeleteBulkAction())).
 		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
 		// their own.
 		RecordSubNavigation(panels.NewSubNavigation[models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
+}
+
+// The quarter's writers, from the most posts that readers got down.
+func topWriters() *halogen.Lens[models.User, models.User] {
+	return panels.NewLens[models.User]("top-writers").
+		Icon(schema.IconTrophy).
+		Table(func(u *models.User) *table.Table {
+			return table.New(
+				table.NewImageColumn(&u.Avatar).
+					Decorative().
+					Disk("public").
+					Circular().
+					ImageSize(32).
+					DefaultURL("/avatars/default.svg"),
+				table.NewTextColumn(&u.Name).Searchable(),
+				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
+				table.NewCountTextColumn(&u.PostsThisQuarter).Label("Posts this quarter").Numeric(0),
+				table.NewSumTextColumn(&u.PostsThisQuarter, "fee").Label("Fees this quarter").Money("VND").
+					VisibleFor(policies.ViewFee),
+			).
+				DefaultSortBy(table.NewNamedSort("output", table.SortDirectionDesc).
+					QueryFunc(func(query *model.Builder[models.User], direction table.SortDirection) *model.Builder[models.User] {
+						if direction == table.SortDirectionDesc {
+							return query.OrderByCountDesc("posts_this_quarter")
+						}
+						return query.OrderByCount("posts_this_quarter")
+					})).
+				EmptyStateHeading("No posts this quarter yet")
+		}).
+		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+			return query.Has("posts_this_quarter")
+		})
 }
 
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
