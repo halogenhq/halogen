@@ -237,10 +237,11 @@ func (r *resource) resourceChecks() []abilityCheck {
 	return result
 }
 
-// CurrentPanel returns the panel serving this request, or nil outside its context.
+// CurrentPanel returns the panel that serves ctx's request, or whose request
+// dispatched ctx's job, and nil elsewhere, such as in a command.
 func (Typed[U]) CurrentPanel(ctx context.Context) *Panel[U] {
-	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok || panel.users != users.Of[U]() {
+	panel, err := servingPanel(ctx)
+	if err != nil || panel == nil || panel.users != users.Of[U]() {
 		return nil
 	}
 

@@ -73,11 +73,11 @@ A panel cannot combine a home dashboard with `HomeURL` or `HomeURLFunc`. The lat
 
 ## Use the active panel in application code
 
-An action can branch on the panel that serves the request, which `panels.CurrentPanel` returns:
+Shared code can branch on the panel that serves the request, or that dispatched the job, which `panels.CurrentPanel` returns:
 
 ::include[../../../go/examples/shop/docs/panels/multiple-panels/actions/shipped.go#panels/multiple-panels/8]{meta='title="admin/mark_as_shipped.go"'}
 
-`CurrentPanel` returns nil outside a panel's request, such as in a queued job. Prefer a shared policy for shared access rules. Panel-dependent presentation doesn't replace authorization.
+A job carries the ID of the panel whose request dispatched it, so `CurrentPanel` finds that panel in the job. It returns nil elsewhere, such as in a command. Prefer a shared policy for shared access rules. Panel-dependent presentation doesn't replace authorization.
 
 ## See also
 

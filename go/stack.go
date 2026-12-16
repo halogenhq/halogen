@@ -81,8 +81,20 @@ func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 
 type panelKey struct{}
 
-// The hidden value of the ID of the panel whose request dispatched a job, which PluginOf reads in the job.
+// The hidden value of the ID of the panel whose request dispatched a job.
 const dispatchedPanel = "halogen.panel"
+
+// The panel that serves ctx's request, or whose request dispatched ctx's job, and nil elsewhere.
+func servingPanel(ctx context.Context) (*panel, error) {
+	if p, ok := ctx.Value(panelKey{}).(*panel); ok {
+		return p, nil
+	}
+	if id, ok := log.Hidden[string](ctx, dispatchedPanel); ok {
+		return registeredPanel(ctx, id)
+	}
+
+	return nil, nil
+}
 
 // reading registers the routes that only read the session, which run beside each other and beside a write.
 func reading(route *routing.Router) *routing.Router {
