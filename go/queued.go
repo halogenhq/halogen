@@ -581,19 +581,22 @@ func queuedRunsKey(owner string) string {
 
 // An import that its user tries again before a page showed that it stopped is followed already.
 func followRun(ctx context.Context, run followedRun) error {
-	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(runs []followedRun) []followedRun {
-		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run)
+	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
+		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run), nil
 	})
 }
 
 // The lock keeps the runs that two tabs start at once.
-func changeRuns(ctx context.Context, key string, change func([]followedRun) []followedRun) error {
+func changeRuns(ctx context.Context, key string, change func(context.Context, []followedRun) ([]followedRun, error)) error {
 	locked := cache.Lock(key+":lock", queuedRunsLock).BlockRun(ctx, queuedRunsLock, func(ctx context.Context) error {
 		runs, _, err := cache.Get[[]followedRun](ctx, key)
 		if err != nil {
 			return err
 		}
-		if runs = change(runs); len(runs) == 0 {
+		if runs, err = change(ctx, runs); err != nil {
+			return err
+		}
+		if len(runs) == 0 {
 			return cache.Forget(ctx, key)
 		}
 		return cache.Put(ctx, key, runs, queuedRunLifetime)
@@ -638,49 +641,42 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 	return state, true, nil
 }
 
-// A run that ended shows once, after which it is no longer followed.
+// A run that ended shows once, after which it is no longer followed. It is read under the lock, so that one which its
+// user tries again meanwhile stays.
 func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
 	key := queuedRunsKey(files.Owner(user))
-	followed, _, err := cache.Get[[]followedRun](ctx, key)
-	if err != nil {
-		return nil, err
-	}
 	shown := []schema.QueuedRun{}
-	over := map[string]bool{}
-	for _, run := range followed {
-		state, ok, err := run.state(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			over[run.id()] = true
-			continue
-		}
-		shown = append(shown, schema.QueuedRun{
-			CancelURL:   urls.To(ctx, base+"/queued-runs/"+url.PathEscape(run.id())),
-			ID:          run.id(),
-			IsCancelled: state.cancelled,
-			IsFinished:  state.finished,
-			Label:       run.Label,
-			Progress:    state.progress,
-			Records:     run.Records,
-			RetryURL:    retryURL(run, state),
-		})
-		if state.finished || state.cancelled {
-			over[run.id()] = true
-		}
+	if followed, err := cache.Has(ctx, key); err != nil || !followed {
+		return shown, err
 	}
-	// Only the runs read here as over go, and a run followed since stays.
-	if len(over) > 0 {
-		err := changeRuns(ctx, key, func(runs []followedRun) []followedRun {
-			return slices.DeleteFunc(runs, func(run followedRun) bool { return over[run.id()] })
-		})
-		if err != nil {
-			return nil, err
+	err := changeRuns(ctx, key, func(ctx context.Context, runs []followedRun) ([]followedRun, error) {
+		var going []followedRun
+		for _, run := range runs {
+			state, ok, err := run.state(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+			shown = append(shown, schema.QueuedRun{
+				CancelURL:   urls.To(ctx, base+"/queued-runs/"+url.PathEscape(run.id())),
+				ID:          run.id(),
+				IsCancelled: state.cancelled,
+				IsFinished:  state.finished,
+				Label:       run.Label,
+				Progress:    state.progress,
+				Records:     run.Records,
+				RetryURL:    retryURL(run, state),
+			})
+			if !state.finished && !state.cancelled {
+				going = append(going, run)
+			}
 		}
-	}
+		return going, nil
+	})
 
-	return shown, nil
+	return shown, err
 }
 
 func retryURL(run followedRun, state runState) *string {
