@@ -56,11 +56,15 @@ pub(super) fn model_facts(
     columns: &[Ident],
     relations: &[NamedRelation],
     relation_columns: &[TokenStream],
+    described: &[Ident],
 ) -> TokenStream {
     let deleted_at = args
         .soft_deletes
         .as_ref()
         .map(|column| quote_spanned!(column.span()=> .deleted_at(ResourceModel::#column)));
+    let described = described
+        .iter()
+        .map(|column| described_column(&quote_spanned!(column.span()=> ResourceModel::#column)));
     let columns = columns
         .iter()
         .map(|column| column_fact(&quote!(ResourceModel), column, &column_name(column)));
@@ -92,10 +96,10 @@ pub(super) fn model_facts(
         fn model_facts() -> &'static ::halogen::macro_support::ModelFacts {
             #[allow(unused_imports)]
             use ::halogen::macro_support::{
-                ColumnFact, ColumnType, NullableColumn as _, ReadsRelatedTitle as _, ReadsTitleAlone as _,
-                RelatedTitle, RelatesOne as _, RelatesSeveral as _, RelationColumn, RelationFact,
-                RequiredColumn as _, TextColumnType as _, TypedColumn as _, UnsearchedColumnType as _,
-                UntypedColumn as _, ValueColumnType as _,
+                ColumnFact, ColumnType, DescribedColumn as _, Named, NullableColumn as _, ReadsRelatedTitle as _,
+                ReadsTitleAlone as _, RelatedTitle, RelatesOne as _, RelatesSeveral as _, RelationColumn,
+                RelationFact, RequiredColumn as _, TextColumnType as _, TypedColumn as _,
+                UndescribedColumn as _, UnsearchedColumnType as _, UntypedColumn as _, ValueColumnType as _,
             };
             static FACTS: ::std::sync::LazyLock<::halogen::macro_support::ModelFacts> =
                 ::std::sync::LazyLock::new(|| {
@@ -105,6 +109,7 @@ pub(super) fn model_facts(
                         .relations(::std::vec![#(#relations),*])
                         .relation_columns(::std::vec![#(#relation_columns),*])
                         .searched_related(::std::vec![#(#searched_related),*])
+                        .described(::std::vec![#(#described),*])
                 });
             &FACTS
         }
@@ -113,10 +118,15 @@ pub(super) fn model_facts(
 
 pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStream) -> TokenStream {
     let column = quote_spanned!(column.span()=> #model::#column);
+    let described = described_column(&column);
     quote!({
         let of = ColumnType::of(&#column);
-        ColumnFact::new(#name, (&&&of).is_nullable(), (&&&of).literal(), (&&&of).search())
+        ColumnFact::new(#name, (&&&of).is_nullable(), (&&&of).literal(), (&&&of).search()).described(#described)
     })
+}
+
+fn described_column(column: &TokenStream) -> TokenStream {
+    quote!((&&Named::new(&#column)).described())
 }
 
 pub(super) struct EngineParts<'a> {

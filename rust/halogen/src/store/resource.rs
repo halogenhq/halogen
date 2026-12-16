@@ -9,6 +9,7 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::validation::{Rule, Rules};
+use schemars::Schema;
 use serde_json::{Map, Value, json};
 
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
@@ -21,7 +22,7 @@ use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles};
+use crate::form::{Field, FieldAccess, FormData, FormSpec, ItemKeys, Operation, StoredFiles, json_schema};
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -39,7 +40,7 @@ use crate::resource::{
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites,
+    ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
 use crate::table::columns::image_column::resolve_image_urls;
@@ -819,10 +820,6 @@ impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
     fn has_edit_page(&self) -> bool {
         self.parts().declaration.pages.edit
     }
-
-    fn has_view_page(&self) -> bool {
-        self.parts().declaration.pages.view
-    }
 }
 
 impl<R: StoreResource> ResourceIdentity<R::User> for R {
@@ -930,6 +927,13 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceSchema<R::User> for R {
+    // A store's columns hold what their closures read, whose types it doesn't name.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let mut columns = self.parts().table().iter_columns();
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed());
+        (!is_computed).then(json_schema::any)
+    }
+
     fn declared(&self) -> schema::Resource {
         self.parts().schema()
     }
@@ -1250,9 +1254,6 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async move {
             let user = member(user)?;
             let parts = self.parts();
-            if !parts.declaration.pages.view {
-                return Err(laravel::abort(404));
-            }
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -1501,6 +1502,10 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
         self.parts().declaration.pages.create
     }
 
+    fn has_view_page(&self) -> bool {
+        self.parts().declaration.pages.view
+    }
+
     fn viewable<'a>(
         &'a self,
         user: &'a R::User,
@@ -1669,22 +1674,24 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         })
     }
 
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a R::User,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
+    fn action_form<'a>(&'a self, user: &'a R::User, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
         Box::pin(async move {
-            let Some(key) = key else {
-                return Err(laravel::abort(404));
-            };
-            let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
-            let store = laravel::resolve::<R::Store>().await?;
-            let record = find::<R>(&store, user, key).await?;
-            let record = ErasedRecord::new(self.slug(), &record);
-            actions.upload(user, &record, action, path).await
+            match on {
+                RunsOn::Record(key) => {
+                    let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
+                    let store = laravel::resolve::<R::Store>().await?;
+                    let record = find::<R>(&store, user, key).await?;
+                    actions
+                        .form(user, &ErasedRecord::new(self.slug(), &record), action)
+                        .await
+                }
+                RunsOn::NoRecord => Err(laravel::abort(404)),
+                RunsOn::Selection => {
+                    let form = self.parts().toolbar_actions.find(action)?.form()?;
+                    R::check_view_any(user).await?.authorize()?;
+                    Ok(form)
+                }
+            }
         })
     }
 
@@ -1840,6 +1847,10 @@ fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
 }
 
 async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> laravel::Result<R::Model> {
+    // No page or action needs it, but a program may still ask for a record of the list.
+    if !<R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&Capability::Find) {
+        return Err(laravel::abort(404));
+    }
     store.find(key, user).await?.ok_or_else(|| laravel::abort(404))
 }
 

@@ -10,6 +10,7 @@ use super::bulk::Titles;
 use super::definition::ActionSpec;
 use super::run::{assert_no_uploads, modal_for, validated};
 use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction, Relationships};
+use crate::form::FormSpec;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
 
@@ -230,6 +231,10 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
 
     pub(crate) fn authorize(&self, access: Access) -> laravel::Result<()> {
         self.action.authorize_with(access)
+    }
+
+    pub(crate) fn form(&self) -> laravel::Result<&FormSpec> {
+        self.action.form().ok_or_else(|| laravel::abort(404))
     }
 
     pub(crate) async fn require_confirmation(&self, record: Option<(&str, &str)>) -> laravel::Result<()> {

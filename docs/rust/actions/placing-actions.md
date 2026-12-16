@@ -88,7 +88,7 @@ The group disappears when the user can't see any of its actions. Each visible ac
 
 ## In the user menu
 
-For a change to the signed-in account, implement `UserMenuAction<User>`. `ChangeMyName` accepts one required name of up to 255 characters and updates the signed-in user.
+For a change to the signed-in account, implement `PanelAction<User>`. `ChangeMyName` accepts one required name of up to 255 characters and updates the signed-in user.
 
 ::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
 

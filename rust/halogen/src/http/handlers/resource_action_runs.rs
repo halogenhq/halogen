@@ -3,6 +3,8 @@ use serde_json::{Map, Value};
 
 use super::page_action_runs::respond;
 use crate::PanelId;
+use crate::resource::RunsOn;
+use crate::resource::pages::refuse_read_only;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
@@ -13,8 +15,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    crate::resource::pages::refuse_read_only(&**resource, &user, &action, crate::resource::pages::Run::NoRecord)
-        .await?;
+    refuse_read_only(&**resource, &user, &action, RunsOn::NoRecord).await?;
     let related = panel.related_resources(&**resource);
     respond(
         &*panel,

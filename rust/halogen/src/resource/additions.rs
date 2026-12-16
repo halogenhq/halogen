@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::capabilities::Sealed;
@@ -11,15 +12,15 @@ use super::{
     BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
     RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
     ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
-    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SchemaAnswer,
-    TableActions, TableAnswer, TableQuery,
+    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
+    SchemaAnswer, TableActions, TableAnswer, TableQuery,
 };
 use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
     PreparedBulk, QueuedRun, RecordOutcome, Relationships, Skip,
 };
-use crate::form::{Field, FieldAccess, FileRules, FormSpec};
+use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
 use crate::relation_manager::RelationManager;
@@ -529,6 +530,14 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
 }
 
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        self.inner.schema().attribute_schema(name)
+    }
+
+    fn formats_state(&self, name: &str) -> bool {
+        self.inner.schema().formats_state(name)
+    }
+
     fn declared(&self) -> schema::Resource {
         let mut declared = self.inner.schema().declared();
         declared
@@ -997,14 +1006,26 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         self.inner.actions().action_modal(user, key, action, input, related)
     }
 
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a U,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
-        self.inner.actions().action_upload(user, key, action, path)
+    fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
+        let kind: fn(Placement) -> bool = match on {
+            RunsOn::Record(_) => is_record,
+            RunsOn::NoRecord => is_header,
+            RunsOn::Selection => is_bulk,
+        };
+        let Some(added) = self.find(action, kind) else {
+            return self.inner.actions().action_form(user, on, action);
+        };
+        Box::pin(async move {
+            let access = match (on, added.placement) {
+                (RunsOn::Record(key), Placement::Record(ability) | Placement::RecordHeader(ability)) => {
+                    self.record_access(user, key, ability, false).await?
+                }
+                (RunsOn::NoRecord, _) => self.header_access(user, added).await?,
+                _ => Access::from(self.inner.authorization().can_view_any(Some(user)).await?),
+            };
+            added.authorize(access)?;
+            added.form()
+        })
     }
 
     fn run_bulk_action<'a>(

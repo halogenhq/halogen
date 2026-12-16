@@ -92,7 +92,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 | T70.48 | **G11's pages.** Document the local command built on `github.com/modelcontextprotocol/go-sdk` in `getting-started/coding-agents`. Write P66's pages with Go Shop's samples when its plugins ship. Rewrite the description in `docs/go/known-missing.json` for the phases that D60 moved into v1, whose entries name P70 from this task on. | `docs/go/**`, `docs/go/known-missing.json`, `go/examples/shop/**` | todo |
 | T70.49 | **AI access in Go (P54).** See the notes below. | `go/ai/**` (created), `go/console/**` (the token commands), `go/halogentest/ai.go` (created), `go/halogentest/parity/**` (`forms/ai-access`), `conformance/parity/known-missing.json`, `go/examples/demo/**` | done: the MCP endpoint checks the credential, the scopes' challenge and the calls come with T70.50 |
 | T70.50 | **The MCP server in Go (P55).** Use `github.com/modelcontextprotocol/go-sdk` for Streamable HTTP (D68). | `go/mcp/**` (created), `go/halogentest/mcp.go` (created), `go/examples/demo/**` | todo |
-| T70.51 | **The HTTP API in Go (P59).** See the notes below. | `go/api/**` (created), `go/halogentest/api.go` (created), `go/examples/demo/**` | done: a write event carries no origin, since Go's events have none |
+| T70.51 | **The HTTP API in Go (P59).** See the notes below. | `go/api/**` (created), `go/halogentest/api.go` (created), `go/examples/demo/**` | done |
 | T70.52 | **G12's pages.** Cover the server on `github.com/modelcontextprotocol/go-sdk` and its clients in `integrations/access`, `integrations/oauth`, `integrations/enterprise`, `integrations/mcp-server`, `testing/mcp`, `integrations/http-api`, `testing/http-api` and `concepts/three-doors`, with Go Shop's samples, and the AI and API sections that T70.4 moved out of seven pages written in Go where those pages hold them. | `docs/go/**`, `docs/go/known-missing.json`, `go/examples/shop/**` | in progress: `integrations/access`, `integrations/oauth`, `integrations/enterprise`, `integrations/http-api` and `testing/http-api` are written; the others come with T70.50 |
 | T70.53 | **The agent chat and generative UI in Go (P56).** See the notes below. | `go/assistant/**` (created), `go/halogentest/assistant.go` (created), `go/examples/demo/**` | todo |
 | T70.54 | **The Vue and Svelte renderers on the Go backend (P71).** See the notes below. | `go/examples/demo/**` (the renderer it runs), `conformance/browser/backend.ts`, `.github/workflows/tests.yml` (the E2E legs on the Go backend per renderer) | todo |
@@ -391,7 +391,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
   - the API token section with RegenerateApiToken (T70.49, T70.50); and the Redirects list's Post column by the post's title (P65 T65.25);
   - an HTTP case of Replicate (`actions/replicate`), which both Forges place on the meetups;
   - one rule for the URLs of the navigation, the breadcrumbs and the sub-navigation, which the contract leaves open: Rust gives absolute URLs and Go relative ones for a cluster's crumbs and its sub-navigation and a record's sub-navigation (`go/cluster.go`, `go/record_page_navigation.go`), so a contract rule and a case of each settle it.
-- **The browser suite against Go:** `conformance/browser/backend.ts` names the Go Forge's directory, its binary, its catalogs and the scenario that G12 brings (the MCP server), and the `e2e` job runs every other scenario against it on each engine, with the same baselines as Rust's. Its Go legs report without failing the run (`continue-on-error` in `e2e.yml`) until the scenarios that T70.44 lists pass.
+- **The browser suite against Go:** `conformance/browser/backend.ts` names the Go Forge's directory, its binary, its catalogs and the scenario that G12 brings (the MCP server), and the `e2e` job runs every other scenario against it on each engine, with the same baselines as Rust's.
 - **The posts as each role sees them:** a contributor's list offers neither the section group nor the section filter in both editions: a relation is withheld with its foreign key, and Rust follows Go's check.
 
 **T70.43 notes**
@@ -401,15 +401,12 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.44 notes**
 - **What the first `go/vX.Y.Z` tag needs** (D8, D62), each checked on the release branch's CI:
   - every known-missing list is empty for Go: `conformance/parity/known-missing.json` holds no row for Go, `docs/go/known-missing.json` lists no page, and Go Shop's and the Go Forge's lists are gone (T70.55);
-  - the `go` job is green on Laravel for Go's minimum that `go/go.mod` requires, its latest tag and its `0.x` branch, on all four engines, with the browser suite on the Go backend under each renderer, whose legs no longer continue on error;
+  - the `go` job is green on Laravel for Go's minimum that `go/go.mod` requires, its latest tag and its `0.x` branch, on all four engines, with the browser suite on the Go backend under each renderer;
   - `gofmt`, `go vet`, golangci-lint and govulncheck are clean, and every exported name has a doc comment that starts with its name, as pkg.go.dev shows it;
   - the module's zip holds no example (`go/examples/*` stay nested modules) and its embedded copies (`go/react/dist`, `go/vue/dist`, `go/svelte/dist`, `go/lang/en.json`, `go/schema/contract/v1`) equal their sources at the tagged commit;
   - `.craft.yml` gains the second `github` target (`id: go`, `tagPrefix: go/v`, `tagOnly: true`), so `craft publish` tags `go/vX.Y.Z` on the commit of `vX.Y.Z`, and the release's `CHANGELOG.md` section describes the Go module's first release;
   - `go/README.md`, AGENTS.md and the Go skills describe the tagged module and how a host requires it by version, and the Go edition's docs are served at the release's version;
   - the tag is cut only on green CI and never moved; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`.
-- **What `continue-on-error` waits for:** the browser scenarios that fail against the Go Forge, each for a part that the Forge lacks. The task takes the line out of `e2e.yml` once the list is empty:
-  - the staff form, which has its Security tab, its Beats and its time zone, and whose scenarios a run of the Go legs confirms: `accessibility` (the Staff form's focus rings, and every control a 44 px target), `auth-pages` (a new staff member's reset, verification and profile), `conflict-merge` (two sessions saving one staff member), `drafts-and-network` (the Staff form's draft), `focus-and-announcements` (a tab's errors), `form-actions` (the API token), `form-layout` (the Security sections), `multi-factor-authentication` (a new editor), `passwords` (the staff form's password), `tabs-and-wizard` (the staff form's tabs) and `validation-ux` (a taken email), and the `staff-relation-managers` screenshots, with the Beats relation manager and its join row;
-  - the subscription's confirmation mail: `toasts` (a create's toast and its hook's);
 - **Which release:** the first product release after this task, 1.0 if P70 is done before P21 publishes it, otherwise the next 1.x minor; from then every release tags Go with the same number (D8).
 
 **T70.45 notes**
@@ -439,6 +436,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.50 notes**
 - **P55 in Go (D68).** Use `github.com/modelcontextprotocol/go-sdk` (v1.9.1 on the Go module proxy on 2026-12-14). Check its supported MCP revision when the task starts. Mount Streamable HTTP on `app.Bare` with the panel's middleware and P54's credentials. Match Rust's tools, schemas, access checks, tenant and parent arguments, results and test assertions in `halogentest`.
 - **The HTTP cases** of the MCP server that Y5 wrote pass against The Forge in Go.
+- **Where to start:** it waits until 0.4.0 is out. `callMCP` in `go/ai_server.go` admits a call and answers `501`. The tools read records through `ForClient` and `exposed.go`, compare `resource.formVersion`, find the panel's own actions with `panel.ownAction` beside the pages', and set an `Origin` of the kind MCP with the client's name, which `callerOf` fills for access tokens alone.
 
 **T70.51 notes**
 - **The version of a record** that the API and the MCP server give and compare is the edit page's (`resource.formVersion` in `go/writes.go`), which covers the records of a has-many repeater. Both the read and the write use it, as Rust's do since #367. A cell and an undo compare the record's own.

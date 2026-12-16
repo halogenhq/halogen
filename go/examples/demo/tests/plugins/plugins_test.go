@@ -165,8 +165,8 @@ type smsCodes struct {
 	*halogentest.FakeMultiFactorAuthenticationProvider[models.User]
 }
 
-func (s smsCodes) Actions() []accounts.MenuAction {
-	return []accounts.MenuAction{action.NewUserMenuAction(turnOffSms(s))}
+func (s smsCodes) Actions() []accounts.PanelAction {
+	return []accounts.PanelAction{action.NewPanelAction(turnOffSms(s))}
 }
 
 type turnOffSms smsCodes

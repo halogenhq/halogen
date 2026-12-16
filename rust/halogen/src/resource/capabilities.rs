@@ -7,6 +7,7 @@ use laravel::auth::Access;
 use laravel::pagination::Paginator;
 use laravel::queue::BatchId;
 use laravel::workflow::RunId;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
@@ -27,7 +28,7 @@ use crate::dev_mcp::ResourceDeclaration;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FileRules, FormSpec};
+use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
@@ -308,6 +309,21 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
+    /// The JSON Schema of what a client reads under `name` in a row of the list or in a record, for the
+    /// API's document: that of the column's type, any value where the type has none, and `None` for a
+    /// value that the resource computes.
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let _ = name;
+        None
+    }
+
+    /// Whether the form shows the record's value under `name` as a hook of its field makes it, rather
+    /// than as the column holds it.
+    fn formats_state(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its
     /// schema with every field, column and action.
     ///
@@ -519,7 +535,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
-    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
+    /// The record of the View page, which shows the infolist, or else the form read-only, and which the
+    /// HTTP API and the MCP server read too, with or without the page. `related`
     /// holds the resources of the [`entry_relations`](ResourceIdentity::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
@@ -811,6 +828,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
         true
     }
 
+    /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
+    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::StorePages)).
+    /// The HTTP API and the MCP server read a record without it, as the policy lets them.
+    fn has_view_page(&self) -> bool {
+        true
+    }
+
     /// Whether the policy lets `user` do what [`ResourceAbility`] tells with the resource's records:
     /// list them, as [`can_view_any`](Self::can_view_any) answers, create one, as
     /// [`can_create`](Self::can_create) answers, or export or import them. False for an export or an
@@ -968,23 +992,13 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// The rules of the file field at `path` of the modal of the action named `action`, for which
-    /// `user` uploads a file: a record action's on the record whose route key is `key`, or without
-    /// `key`, one that runs on no record, of a page's header or of the table's toolbar. The record and
-    /// the action are found and authorized as for [`run_action`](Self::run_action) and
-    /// [`run_record_less_action`](Self::run_record_less_action), and a path that names no file field of
-    /// the modal is a `404`. A `404` by default, as for a relation manager, whose actions take no
-    /// uploads.
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a U,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
-        let _ = (user, key, action, path);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
+    /// The form of the modal of the action named `action`, which a request about the modal's fields
+    /// reads, such as an upload's or a live field's. The record and the action are found and
+    /// authorized as for [`run_action`](Self::run_action) and
+    /// [`run_record_less_action`](Self::run_record_less_action). A bulk action's run asks the policy
+    /// about each record, and such a request names none, so it needs `view_any` alone. An action
+    /// without a form is a `404`.
+    fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
@@ -1032,6 +1046,17 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         let _ = (user, run);
         Box::pin(async { Err(laravel::abort(404)) })
     }
+}
+
+/// What an action runs on, as the request that runs it says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunsOn<'a> {
+    /// The record whose route key it is.
+    Record(&'a str),
+    /// No record, as an action of a page's header or of the table's toolbar.
+    NoRecord,
+    /// The table's selected records.
+    Selection,
 }
 
 /// A resource's export, which its `fn export` configures.
@@ -1208,11 +1233,6 @@ pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
 
     /// Whether the resource has an edit page, unless it is simple.
     fn has_edit_page(&self) -> bool {
-        true
-    }
-
-    /// Whether the resource has a View page.
-    fn has_view_page(&self) -> bool {
         true
     }
 }

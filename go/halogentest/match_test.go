@@ -50,6 +50,21 @@ func TestContainsAsksForSomeItemsOfAList(t *testing.T) {
 	}
 }
 
+func TestACapturedTextIsKeptByItsName(t *testing.T) {
+	want := `{"plainText": {"$capture": "token"}, "$etc": true}`
+	if problems := problemsOf(t, want, `{"plainText": "halogen_1", "token": {}}`); len(problems) > 0 {
+		t.Errorf("got %q, want no problems", problems)
+	}
+	if problems := problemsOf(t, want, `{"plainText": 1}`); len(problems) != 1 {
+		t.Errorf("got %q for a number", problems)
+	}
+	captured := map[string]string{}
+	capture(map[string]any{"plainText": map[string]any{"$capture": "token"}}, map[string]any{"plainText": "halogen_1"}, captured)
+	if captured["token"] != "halogen_1" {
+		t.Errorf("captured %v", captured)
+	}
+}
+
 func TestAnAbsentKeyHasNoValue(t *testing.T) {
 	if problems := problemsOf(t, `{"a": "$absent", "$etc": true}`, `{"b": 1}`); len(problems) > 0 {
 		t.Errorf("got %q, want no problems", problems)

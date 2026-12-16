@@ -82,7 +82,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     }
 
     /// Adds items to the tenant menu, below the user's other tenants: links, and typed
-    /// [`UserMenuAction`](crate::action::UserMenuAction)s, which run for the user at
+    /// [`PanelAction`](crate::action::PanelAction)s, which run for the user at
     /// `{panel}/{tenant}/tenant-menu/actions/{name}`, under the tenant:
     ///
     /// ```ignore

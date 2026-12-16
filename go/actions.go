@@ -587,6 +587,7 @@ type ActionRan struct {
 	// Action is the action's name, such as "publish".
 	Action string
 	Actor  string
+	Origin Origin
 }
 
 // BulkActionRan is a bulk action's run on one of the records that it ran on.
@@ -598,4 +599,5 @@ type BulkActionRan struct {
 	Key      any
 	Action   string
 	Actor    string
+	Origin   Origin
 }

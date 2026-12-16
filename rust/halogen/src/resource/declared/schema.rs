@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceParts, ResourceSchema};
@@ -65,6 +66,22 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             breadcrumbs: self.breadcrumbs(),
             ..self.parts.declared_schema()
         }
+    }
+
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        let mut columns = self.parts.table.iter_columns();
+        let entries = self.parts.infolist.iter().flat_map(InfolistSpec::all_entries);
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed())
+            || entries.into_iter().any(|shown| shown.entry.computes(name));
+        if is_computed {
+            return None;
+        }
+        self.parts.model.attribute_schema(name)
+    }
+
+    fn formats_state(&self, name: &str) -> bool {
+        let mut fields = self.parts.form.fields();
+        fields.any(|field| field.name() == name && field.formats_state())
     }
 
     fn revision(&self) -> laravel::Result<Arc<str>> {

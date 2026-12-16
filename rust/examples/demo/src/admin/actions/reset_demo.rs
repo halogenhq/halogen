@@ -1,4 +1,4 @@
-use halogen::action::UserMenuAction;
+use halogen::action::PanelAction;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::process::Process;
@@ -19,7 +19,7 @@ impl ResetDemo {
     }
 }
 
-impl UserMenuAction<User> for ResetDemo {
+impl PanelAction<User> for ResetDemo {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

@@ -372,6 +372,7 @@ impl HttpCase {
         let mut previous: BTreeMap<Option<&str>, Vec<TestResponse>> = BTreeMap::new();
         let mut last = LastPage::default();
         let mut renderer: Option<String> = None;
+        let mut captured = BTreeMap::new();
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
@@ -380,7 +381,7 @@ impl HttpCase {
                 .request
                 .path(renderer.as_deref())
                 .map_err(|problem| format!("{at} {problem}"))?;
-            let mut request = step.request.build(app, path, before, &last, &at);
+            let mut request = step.request.build(app, path, before, &last, &captured, &at);
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -388,7 +389,10 @@ impl HttpCase {
                 request = login(request, persona.to_owned()).await;
             }
             let response = request.await;
-            let (problems, page) = step.response.expected().check(app, &step.request, &response);
+            let (problems, page) = step
+                .response
+                .expected()
+                .check(app, &step.request, &response, &mut captured);
             if !problems.is_empty() {
                 let mut message = format!("{at} ({}):", self.case.description);
                 for problem in problems {
@@ -500,6 +504,7 @@ impl Request {
         mut path: String,
         previous: &[TestResponse],
         last: &LastPage,
+        captured: &BTreeMap<String, String>,
         at: &str,
     ) -> TestRequest {
         if !self.query.is_empty() {
@@ -580,6 +585,9 @@ impl Request {
             }
         }
         for (name, value) in &self.headers {
+            let value = captured.iter().fold(value.clone(), |value, (name, text)| {
+                value.replace(&format!("{{{name}}}"), text)
+            });
             request = request.header(name, value);
         }
         if self.follow_redirects {
@@ -643,7 +651,13 @@ impl Expected {
         serde_json::from_value(response).expect("an accepted difference keeps the response's shape")
     }
 
-    fn check(&self, app: &Application, request: &Request, response: &TestResponse) -> (Vec<String>, Option<LastPage>) {
+    fn check(
+        &self,
+        app: &Application,
+        request: &Request,
+        response: &TestResponse,
+        captured: &mut BTreeMap<String, String>,
+    ) -> (Vec<String>, Option<LastPage>) {
         let mut problems = Vec::new();
         let status = response.status().as_u16();
         if status != self.status {
@@ -673,7 +687,10 @@ impl Expected {
         }
         if let Some(json) = &self.json {
             match serde_json::from_str::<Value>(&response.text()) {
-                Ok(body) => matches(json, &body, "json", &mut problems),
+                Ok(body) => {
+                    matches(json, &body, "json", &mut problems);
+                    capture(json, &body, captured);
+                }
                 Err(_) => problems.push(format!("the body isn't JSON: {}", response.text())),
             }
         }
@@ -712,9 +729,32 @@ impl Expected {
     }
 }
 
+/// Keeps the texts that `want` names with `$capture`.
+fn capture(want: &Value, actual: &Value, captured: &mut BTreeMap<String, String>) {
+    match (want, actual) {
+        (Value::Object(want), Value::String(text)) => {
+            if let Some(Value::String(name)) = want.get("$capture") {
+                captured.insert(name.clone(), text.clone());
+            }
+        }
+        (Value::Object(want), Value::Object(actual)) => {
+            for (key, want) in want {
+                capture(want, actual.get(key).unwrap_or(&Value::Null), captured);
+            }
+        }
+        (Value::Array(want), Value::Array(actual)) => {
+            for (want, actual) in want.iter().zip(actual) {
+                capture(want, actual, captured);
+            }
+        }
+        _ => {}
+    }
+}
+
 pub(super) fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
     match (want, actual) {
         (Value::String(any), _) if any == "$any" => {}
+        (Value::Object(want), Value::String(_)) if want.contains_key("$capture") => {}
         (Value::Object(want), Value::Array(actual)) if want.contains_key("$contains") => {
             for item in want["$contains"].as_array().into_iter().flatten() {
                 let holds = actual.iter().any(|actual| {
@@ -785,6 +825,17 @@ mod tests {
             [r#"props holds no {"name":"b","$etc":true}"#]
         );
         assert_eq!(problems(want, json!({})).len(), 1);
+    }
+
+    #[test]
+    fn a_captured_text_goes_in_a_later_header() {
+        let want = json!({ "plainText": { "$capture": "token" }, "$etc": true });
+        let actual = json!({ "plainText": "halogen_1", "token": {} });
+        assert!(problems(want.clone(), actual.clone()).is_empty());
+        assert_eq!(problems(want.clone(), json!({ "plainText": 1 })).len(), 1);
+        let mut captured = BTreeMap::new();
+        capture(&want, &actual, &mut captured);
+        assert_eq!(captured, BTreeMap::from([("token".to_owned(), "halogen_1".to_owned())]));
     }
 
     #[test]

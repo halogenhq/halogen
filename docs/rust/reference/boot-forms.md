@@ -33,10 +33,10 @@ Give the field a column type that the unique rule supports, or check uniqueness 
 ### Live fields outside a form that sends its state
 
 ```text
-ShopDashboard's filters can't run the `after_state_updated` of `status`: only the forms of a resource, a schema page and a relation manager send their state
+ShopDashboard's filters can't run the `after_state_updated` of `status`: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
-Move the live field into a form that sends its state: a resource's create or edit form, a schema page's form that submits, or a relation manager's create or edit form, each with its repeaters' and builders' items. A dashboard's filters, a record page's form and a schema page without `submit` send none. The message names an item's field by its path, as `items.product_id`.
+A dashboard's filters, a record page's form and a schema page without `submit` send no state. Move the live field into a form that does, or give the schema page its `submit`: a resource's or a relation manager's create or edit form, a schema page's form that submits and an action's modal [run the hook](../forms/live-fields.md), for the items of their repeaters and builders too. The message names an item's field by its path, as `items.product_id`.
 
 ### The same form action appears twice
 

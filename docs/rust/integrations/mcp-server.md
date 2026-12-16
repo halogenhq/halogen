@@ -11,17 +11,17 @@ prerequisites:
   - integrations
 ---
 
-Let a warehouse client look up orders and run Shop's shipping actions. The client acts as one panel user, within what the resource opens, what its credential grants and what the user's policies allow. [APIs and AI](index.md) explains how the three meet.
+Shop's warehouse staff ask an AI client to look up orders and to mark them shipped. The client acts as one of the panel's users. It does what the resource opens, the credential grants and the user's policies allow, as [APIs and AI](index.md) explains.
 
-The panel's server runs on `rmcp`. The [local tools for coding agents](../getting-started/coding-agents.md) are a separate server, which works on the application's code. The 1.0 compatibility promise covers both.
+This server runs on `rmcp` and works on the panel's records. The [local tools for coding agents](../getting-started/coding-agents.md) are another server, for the application's code. The 1.0 compatibility promise covers both.
 
 ## Enable the server
 
-Set up [personal access tokens](access.md) first. In `panel`, register `AccessToken` with the resources for orders, customers, products and categories, and pass `Mcp::new()` to `Panel::mcp`.
+Clients need credentials, so set up [personal access tokens](access.md) first. This `panel` function registers `AccessToken` and the resources of the orders, the customers, the products and the categories, and passes `Mcp::new()` to `Panel::mcp`.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
-Clients send Streamable HTTP requests to `POST /admin/mcp`, each with a bearer credential. A browser's session alone authenticates no request. For [OAuth](oauth.md), register its store and use `Mcp::new().oauth()`. A server with no source of credentials fails its boot check:
+The server answers Streamable HTTP at `POST /admin/mcp`. Each request carries a bearer credential, and a browser's session authenticates none. [OAuth](oauth.md) takes a store of its own and `Mcp::new().oauth()`. Without any source of credentials, the panel fails its boot check:
 
 ```text
 its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or turn OAuth on with `Mcp::new().oauth()`
@@ -29,13 +29,13 @@ its MCP server accepts no credential: keep personal access tokens with `.access_
 
 ## Choose what each resource opens
 
-A resource opens its reads by default, so review all four before you give out a credential. `McpAccess::none()` leaves a resource out of discovery and refuses every tool on it.
+A resource opens its reads to MCP unless it says otherwise, so review all four before you hand out a credential. `McpAccess::none()` keeps a resource out of discovery and refuses every tool on it.
 
-`fn mcp() -> McpAccess<Self>` goes beside `form` and `table` in the `#[halogen::resource]` implementation, where the macro reads it. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks` the same way.
+Declare `fn mcp() -> McpAccess<Self>` beside `form` and `table` in the `#[halogen::resource]` implementation. A resource over a [record store](../resources/record-stores.md) declares it in its `StoreHooks`.
 
 ::include[../../../rust/examples/shop/src/admin/resources/orders.rs#integrations/mcp-server/3]{meta='title="src/admin/resources/orders.rs"'}
 
-`MarkAsShipped` and `MarkSelectedAsShipped` come from `crate::admin::actions`. The declaration opens reads, deletes and both shipping actions, and `without_fields` keeps the order's notes from every client, an admin's included.
+Clients read the orders, delete them and run both shipping actions of `crate::admin::actions`. `without_fields` keeps the order's notes from all of them, an admin's included.
 
 | Method | Effect |
 |---|---|
@@ -47,43 +47,52 @@ A resource opens its reads by default, so review all four before you give out a 
 | `description(..)` | Tells the client when to use the resource. |
 | `without_fields([..])` | Keeps columns from every client, an admin's included. |
 
-The boot check refuses an exposure that names an action, a bulk action or a delete that the resource doesn't run. `Mcp::action::<A>()` on the panel opens a page's header action, which exactly one page must run. A client calls it without `resource` and needs the unrestricted `actions` scope, and the page's and the action's authorization still run.
+The boot check refuses an access that opens an action, a bulk action or a delete that the resource doesn't run.
+
+`Mcp::action::<A>()` on the panel opens an action that belongs to no resource: one page's header action, or a [`PanelAction`](../actions/placing-actions.md) that `Panel::action::<A>()` adds. A client runs it without `resource`, under an `actions` scope over every resource. The action's own `authorize` decides, after the page's for a header action.
 
 ## Check what the client can read
 
-`describe-resources` lists each resource's operations and input schemas. `list-records` returns the table's values, and `get-record` the View page's projection. A kept-out column also leaves the search, the filters, the sorts, the groups and the summaries. A foreign key takes its relationship along: without `user_id`, no client reads the user's name, or searches, filters, sorts or groups by it.
+`describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `without_view_page` leaves the page out.
 
-A closure may read any column, and Halogen can't tell which, so a resource with `without_fields` gives its clients no value that its own code computes. Computed columns and entries leave its results. The `record_title_attribute`'s value takes the place of the title that `record_title` gives, or the route key does when that attribute is kept out too. The global search's titles follow the same rule without their details, and a run's outcomes, queued or not, carry no title. A record's values come as its model serializes them, beside the entries of the relationships that stay.
+`without_fields` takes a column out of the results, the search, the filters, the sorts, the groups and the summaries, and closes the ways around it:
 
-For a tenant's records, connect to `/admin/{tenant}/mcp` as a member. A nested resource takes its parent's key as `parent`, and Halogen checks access to the parent before it finds the child.
+- A foreign key takes its relationship along. Without `user_id`, no client reads that user's name, or searches, filters, sorts or groups by it.
+- A closure may read any column, so computed columns and entries leave the results. A record's values come as its model serializes them, beside the entries of the relationships that stay.
+- The value of `record_title_attribute` stands in for the title that `record_title` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
+- A run's outcomes carry no title, queued or not.
+
+In a panel with tenants, a member connects to `/admin/{tenant}/mcp`. A nested resource takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 
-Each write opens on its own, and runs the resource's validation, hooks, transaction and [write events](../concepts/writes.md). A relationship takes a key that the user could select. When a required upload rules out creation, the resource's description says so.
+A write that you open runs the resource's validation, hooks, transaction and [write events](../concepts/writes.md). A relationship takes the key of a record that the user could select. Where a required upload rules out creation, the resource's description says so.
 
-An update sends the `version` that `get-record` returned, with the fields that change. A stale version writes nothing and returns the current values, which the client compares before it tries again.
+`update-record` sends the fields that change, with the `version` from `get-record`. On a stale version it writes nothing and returns the current values, for the client to compare before it tries again.
 
-`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for a resource action. Halogen checks each record, and a versioned action takes each record's version. Downloads, navigation and password prompts stay in the panel.
+`run-action` takes one key for a record action, keys or a selection for a bulk action, and no key for an action on the resource as a whole. The policy decides on each record, and a versioned action takes each one's version. Downloads, navigation and password prompts stay in the panel.
 
 ## Confirm destructive runs
 
-A delete, and an action marked `destructive()` or [requiring confirmation](../actions/confirmation.md), answers its first call with `input_required`. The user reads what will change and ticks a box.
+A delete, an action marked `destructive()` and one that [requires confirmation](../actions/confirmation.md) answer their first call with `input_required`. The client shows its user what will change, with a box to tick.
 
-Within five minutes, the client repeats the arguments with the encrypted state and the user's answer. Halogen checks the panel, the tenant, the user, the credential, the tool and the arguments again, and one acceptance covers one run. Declining or cancelling changes nothing.
+It then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
-A client limited to URL elicitation opens the panel's confirmation modal where one exists, and the user finishes there. Without a prompt that the client supports, the server answers `confirmation_unavailable`.
+A client that supports URL elicitation alone opens the panel's confirmation modal where the action has one, and its user finishes there. A client that supports neither gets `confirmation_unavailable`.
 
 ## Follow queued actions
 
-A client that advertises `io.modelcontextprotocol/tasks` gets a task for a [queued action](../actions/queued-actions.md). `tasks/get` reports the share of the jobs that ran and, once the run ends, each record's outcome, to the user who started it. `tasks/cancel` stops the jobs that haven't run. Any other client receives the batch's handle, and the panel's notification gives the user each record's outcome.
+A [queued action](../actions/queued-actions.md) becomes a task for a client that advertises `io.modelcontextprotocol/tasks`. `tasks/get` gives the user who started it the share of the jobs that ran and, at the end, each record's outcome. `tasks/cancel` stops the jobs that haven't run. Another client gets the batch's handle, and the panel notifies the user of each record's outcome.
 
 ## Limit the rate
 
-A credential gets 120 tool calls a minute, 30 of them writes and actions. Halogen counts each credential, and each user across their credentials. This `mcp` function lowers the writes, and `Panel::mcp` takes its result.
+A credential makes 120 tool calls a minute, of which 30 may write or run an action. A user's credentials share the same limits. This `mcp` function lowers the second, and `Panel::mcp` takes what it returns.
 
 ::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
-`Mcp::write_rate_limit` allows 20 writes and actions a minute here, and `Mcp::rate_limit` sets the total. A refused call gives `retryAfter` in seconds. The `halogen.mcp` span names the tool and the resource, without the arguments or the rows, and the activity log names the user and the client.
+`Mcp::write_rate_limit` leaves 20 writes and actions a minute, and `Mcp::rate_limit` would change the total. A call over a limit gets `retryAfter` in seconds.
+
+The `halogen.mcp` span names each call's tool and resource, and neither its arguments nor its rows. The activity log names the user and the client.
 
 ## See also
 

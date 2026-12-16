@@ -1,10 +1,10 @@
 # Halogen’s wire contract
 
-Both Laravel editions use the [v1 definitions](v1) for the schemas, records and props they send to a renderer. The contract also covers requests outside page visits and events sent over broadcast channels. Derive the expected values in conformance cases from these definitions and the rules below.
+`v1` describes every value that a Halogen backend and its clients exchange: the props of a page, the requests beside page visits, the events on broadcast channels and the answers of the HTTP API. Both Laravel editions emit it and every renderer reads it. Expected values in the conformance cases come from these definitions and the rules below, never from one language’s output.
 
 ## Load the definitions
 
-Register each JSON Schema 2020-12 document offline under its filename. The documents have no `$id`. Resolve a `$ref` such as `./records.schema.json#/$defs/RecordKey` relative to the file that contains it. A description beside a `$ref` applies to that use of the definition.
+Each file is a JSON Schema 2020-12 document without an `$id`. Register it offline under its filename, and resolve a `$ref` such as `./records.schema.json#/$defs/RecordKey` relative to the file that holds it. A description beside a `$ref` belongs to that one use of the definition.
 
 | File | What it defines |
 |---|---|
@@ -15,6 +15,7 @@ Register each JSON Schema 2020-12 document offline under its filename. The docum
 | [paginator](v1/paginator.schema.json) | Length-aware, simple and cursor pagination for records and numbered pages for relationship options |
 | [flash](v1/flash.schema.json) | Data a request flashes to the next page |
 | [errors](v1/errors.schema.json) | Validation errors, Precognition headers and JSON errors |
+| [api](v1/api.schema.json) | The HTTP API’s pages of records, action results and queued runs |
 | [query](v1/query.schema.json) | Table state in URLs, page props and saved views |
 | [uploads](v1/uploads.schema.json) | Upload requests, tokens and file field values |
 | [broadcast](v1/broadcast.schema.json) | Channels, events and their payloads |
@@ -23,28 +24,33 @@ Register each JSON Schema 2020-12 document offline under its filename. The docum
 
 ## Describe a value
 
-Write schema keys and page props in camelCase. Records keep their model’s column names. Paginators keep Laravel’s snake_case keys. Integers range from `-9007199254740991` through `9007199254740991`. Send larger identifiers as strings where the definition permits them.
+Schema keys and page props are camelCase. A record’s attributes keep their columns’ names, and a paginator keeps Laravel’s snake_case keys. An integer lies between `-9007199254740991` and `9007199254740991`. A larger identifier travels as a string, where its definition takes one.
 
-Name a schema flag after its setter in camelCase (D70). Both `open_url_in_new_tab()` and `OpenURLInNewTab()` give `openUrlInNewTab`. Drop the predicate prefixes `is`, `has` and `should`. Page props that report state keep predicates such as `canCreate`.
+A flag carries its setter’s name in camelCase (D70), so `open_url_in_new_tab()` and `OpenURLInNewTab()` both write `openUrlInNewTab`. It drops the prefixes `is`, `has` and `should`. A page prop that reports a state keeps its predicate, as `canCreate` does.
 
-Omit a flag to keep the default. Use `withoutX` to turn off a default. For example, a repeater allows reordering unless it sends `"withoutReordering": true`. A table enables reordering with `"reorderable": true`.
+Leave a flag out where its default holds. A flag that turns a default off is named `withoutX`: a repeater reorders its items until it sends `"withoutReordering": true`, and a table reorders its rows once it sends `"reorderable": true`.
 
-For `firstDayOfWeek`, count from Sunday at 0 through Saturday at 6. Hour steps range from 1 to 23. Minute and second steps range from 1 to 59. Grid counts, numeric spans, `lineClamp` and one-time code lengths start at 1.
+| Number | Range |
+|---|---|
+| `firstDayOfWeek` | 0 for Sunday to 6 for Saturday |
+| Hour steps | 1 to 23 |
+| Minute and second steps | 1 to 59 |
+| Grid counts, numeric spans, `lineClamp` and the length of a one-time code | From 1 |
 
-Close objects with `additionalProperties: false`. Where several schemas contribute properties, leave the parts open and close the result with `unevaluatedProperties: false`. Shared parts include `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`.
+An object is closed with `additionalProperties: false`. Where several schemas share an object, such as `FieldBase`, `ColumnBase`, `FilterBase`, `TextFormat` and `SharedProps`, each part stays open and the whole closes with `unevaluatedProperties: false`.
 
-A built-in component, column or filter is one branch of its union, `BuiltinComponent`, `BuiltinColumn` or `BuiltinFilter`, told apart by its `component`. Each union closes its branches, so a built-in carries only the props its definition names.
+`BuiltinComponent`, `BuiltinColumn` and `BuiltinFilter` are unions of what Halogen ships, told apart by `component`. Each branch is closed, so a built-in carries only the props that its definition names.
 
-Allow extra data where the contract gives the host or Inertia control.
+Data stays open where the host or Inertia decides it:
 
-- `OpenComponent`, `OpenColumn` and `OpenFilter` accept registered plugin names and props. Built-in component and column names are reserved across custom fields, entries, layouts and columns, and built-in filter names across custom and plugin filters.
-- The host defines the props of each custom field, entry, layout, column or filter in `<name>.schema.json`. Custom pages supply their own props.
-- `ResourceRecord` carries model attributes. The host supplies stat values, option form records, block preview configuration and values in `renderHookProps`.
-- Inertia can add properties alongside `component`, `props` and `url` on the page object.
+- `OpenComponent`, `OpenColumn` and `OpenFilter` take the registered names of plugins with any props. A custom field, entry, layout or column can’t take the name of a built-in component or column, nor a custom or plugin filter that of a built-in filter.
+- The host’s `<name>.schema.json` defines the props of its custom field, entry, layout, column or filter. A custom page brings its own props.
+- `ResourceRecord` holds a model’s attributes. A stat’s value, an option form’s record, a block preview’s configuration, the values of `renderHookProps` and an action’s `data` are the host’s too.
+- Inertia may add properties beside `component`, `props` and `url` on the page object.
 
 ### Distinguish omission from null
 
-Use `required` to say whether a property must arrive. Its type says whether it can be `null`. For example, a guest’s `{"user":null}` satisfies the requirement to send `user`. Permit omission where a partial reload or a deferred prop can leave a value out. Allow `null` explicitly when the sender can clear it.
+`required` says whether a property must arrive, and its type whether it may be `null`. A guest’s `{"user":null}` has the required `user`. Make a property optional where a partial reload or a deferred prop can leave it out, and let it be `null` only where the sender clears it.
 
 | JSON | Rust `Option<Option<T>>` | Go `schema.Nullable[T]` |
 |---|---|---|
@@ -52,15 +58,15 @@ Use `required` to say whether a property must arrive. Its type says whether it c
 | Null | `Some(None)` | `schema.Null[T]()` |
 | Value | `Some(Some(value))` | `schema.NewNullable(value)` |
 
-In Rust, combine serde’s `default`, `skip_serializing_if = "Option::is_none"` and `with = "serde_with::rust::double_option"`.
+The Rust field combines serde’s `default`, `skip_serializing_if = "Option::is_none"` and `with = "serde_with::rust::double_option"`.
 
-Cover all three states of each such field in the [presence suite](../conformance/contract/v1). Start with a valid `document` and a `ref` to its definition. Each entry in `cases` sets one `field` to a `state` of `absent`, `null` or `value`. Include the `value` for that last state.
+The [presence suite](../conformance/contract/v1) holds a file for each definition with a property that may be absent or `null`. Its `document` is a valid value of the definition that `ref` names. Each of its `cases` puts one `field` in a `state`: `absent`, `null`, or `value` with the `value` itself. A field takes all three, so a property that is never `null` has no case here.
 
 ## Send an icon’s drawing
 
-A value names an icon, and the prop that carries the value carries the icon’s drawing beside it. The drawings sit in a map by name, `IconNodes`, so a prop that names an icon fifty times holds its drawing once. A renderer draws a name from the maps it has read and needs no request of its own.
+A value names its icon, and the prop that holds the value carries the drawing beside it. `IconNodes` maps names to drawings, so a prop that names one icon fifty times draws it once. A renderer reads the maps that it has received and asks for no drawing.
 
-Name a property that holds an icon `icon`, or end its name in `Icon`, as in `modalIcon`. A map whose values are icons is `icons`. Backends and tests find the icons of a value by these names.
+A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, and a map whose values are icons is `icons`. Backends and tests find the icons of a value by these names.
 
 | Drawings | The icons they cover |
 |---|---|
@@ -69,13 +75,13 @@ Name a property that holds an icon `icon`, or end its name in `Icon`, as in `mod
 | `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions |
 | `iconNodes` beside the flashed `toasts` | Those of the toasts |
 
-Each map belongs to the prop that loads with it. Inertia keeps a once prop across visits, loads a deferred prop after the page and merges a partial reload into it, so a map for the whole page could miss a drawing that one of these names later. Two props on a page may both carry the drawing of an icon that both name.
+A map loads with its own prop. Inertia keeps a once prop across visits, fetches a deferred one after the page and merges a partial reload, so one map for the whole page could lack a drawing that such a prop names later. An icon that two props name may therefore travel twice.
 
-Omit the map or send an empty one when nothing in its scope names an icon. Leave out a custom icon, whose drawing the host’s asset module registers. A renderer loads Lucide’s own module for a name that no map covers, such as one that a host’s component names in the browser.
+Where nothing in its scope names an icon, a map is empty or left out. It never holds a custom icon, which the host’s asset module draws. For a Lucide name that no map covers, such as one that a host’s component picks in the browser, the renderer loads Lucide’s own module.
 
 ## Serve a locale’s messages
 
-`panel.catalogUrl` names an ES module on the panel’s own path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. Its default export is the `Catalog` of `panel.locale`: the English messages with the host’s overrides and the locale’s own on top. Sort the keys, so that every instance of a deploy writes the same content and gives it the same hash.
+`panel.catalogUrl` names an ES module under the panel’s path, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`. It exports by default the `Catalog` of `panel.locale`: the English messages, then the host’s overrides, then the locale’s own. Its keys are sorted, so every instance of a deploy writes the same bytes and hashes them alike.
 
 | Request | Answer |
 |---|---|
@@ -83,11 +89,11 @@ Omit the map or send an empty one when nothing in its scope names an icon. Leave
 | Another `id`, or none | `200` with the current content and `no-cache` |
 | A locale without messages | `404` |
 
-Send a weak `ETag` and `Vary: Accept-Encoding` with both `200` answers, and a `304` to a matching `If-None-Match`. Answer without a session, since the login page needs the module too. Link it in the document as the first `modulepreload`, with the request’s nonce. A renderer waits for it before it draws the page.
+Both `200` answers carry a weak `ETag` and `Vary: Accept-Encoding`, and a matching `If-None-Match` gets a `304`. The route asks for no session, since the login page loads the module too. The document links it as its first `modulepreload`, with the request’s nonce, and a renderer waits for it before it draws the page.
 
 ## Encode a table query
 
-Write keys in snake_case and nest them with brackets. For a widget or relation manager, prefix the keys with the table name, as in `posts[search]` and `posts[filter][status]`. The examples show the keys before URL encoding.
+Query keys are snake_case and nest in brackets. The table of a widget or of a relation manager prefixes its keys with its name, as in `posts[search]` and `posts[filter][status]`. These examples show the keys before URL encoding.
 
 | Key | How the table reads it |
 |---|---|
@@ -103,11 +109,16 @@ Write keys in snake_case and nest them with brackets. For a widget or relation m
 
 ## Derive wire IDs
 
-Start with the declared name and leave out package and module paths. Go uses the name on the declaration. Rust uses the action or widget type, the resource model or the row type of a page table. For a page or cluster, strip the `Page` or `Cluster` suffix from the type name.
+A wire ID comes from the name that the code declares, without its package or module. In Go that is the name on the declaration. In Rust it is the type of the action or widget, the resource’s model, or the row type of a page’s table. A page’s or a cluster’s type loses its `Page` or `Cluster` suffix.
 
-Split the name at every character outside letters and digits. Within each run, start a word before a capital that follows a lowercase letter or a digit. When a run of capitals precedes a lowercase letter, split before the last capital. Lowercase each word.
+To find the words of a name:
 
-Both `HttpLog` and `HTTPLog` give `http log`. The words in `OAuthClient` give `o auth client`, and those in `Top10Post` give `top10 post`.
+1. Split it at every character that is neither a letter nor a digit.
+2. In each run, start a word before a capital that follows a lowercase letter or a digit.
+3. Where a run of capitals meets a lowercase letter, start a word before the last capital.
+4. Lowercase each word.
+
+`HttpLog` and `HTTPLog` both give `http log`, `OAuthClient` gives `o auth client`, and `Top10Post` gives `top10 post`.
 
 | Target | Rule | Result for `BlogPost` |
 |---|---|---|
@@ -118,23 +129,29 @@ Both `HttpLog` and `HTTPLog` give `http log`. The words in `OAuthClient` give `o
 | Plural model label | Pluralize the last word of the label | `blog posts` |
 | Navigation label | Capitalize the words of the plural label | `Blog Posts` |
 
-Follow the English rules of `pluralize` as ported by `pluralizer` 0.6. They give `people`, `categories` and `report2024s` and leave `sheep`, `media` and `staff` unchanged. In navigation labels, capitalize the first letter and each letter after a character other than a letter, digit or apostrophe.
+Plurals follow the English rules of `pluralize`, as `pluralizer` 0.6 ports them: `people`, `categories` and `report2024s`, while `sheep`, `media` and `staff` stay as they are. A navigation label capitalizes its first letter and each letter that follows anything but a letter, a digit or an apostrophe.
 
-Hosts can set IDs, slugs, widget names, titles and labels explicitly. For example, set the label to `HTTP log` to keep the capitals. An ID consists of words of lowercase ASCII letters and digits separated by single dashes. Supply an explicit ID if the derived one falls outside that grammar.
+A host can write an ID, slug, widget name, title or label itself, such as the label `HTTP log` to keep its capitals. An ID is words of lowercase ASCII letters and digits, joined by single dashes. A name whose derived ID breaks that grammar needs a written one.
 
-Reject invalid IDs and collisions in the same scope at boot. For duplicate panel slugs or resource action IDs, report both declarations.
+The boot rejects an invalid ID, and two equal ones in a scope. For a panel’s slugs and a resource’s action IDs it names both declarations.
 
-A tab, wizard step, lazy section or relation group can take its key from its label. The same rule applies to URL, client and notification actions declared by label. Join the label’s words with dashes and keep non-ASCII letters. Changing the label changes the key. In the [naming vectors](../conformance/vectors/names.json), `Editor's notes` gives `editor-s-notes` and `Bài viết` gives `bài-viết`.
+A tab, a wizard step, a lazy section and a relation group can take their key from their label, as can a URL, client or notification action that declares one. Such a key joins the label’s words with dashes and keeps letters outside ASCII, so a changed label changes the key. The [naming vectors](../conformance/vectors/names.json) give `editor-s-notes` for `Editor's notes` and `bài-viết` for `Bài viết`.
 
 ## Change a version
 
-Resources and pages carry `"v": 1`, which the schema enforces with `const`. Schema versions are independent of product releases. If a sender violates the intended wire format, correct the sender. If a definition describes that format incorrectly, correct the definition.
+A resource and a page carry `"v": 1`, which a `const` holds in the schema. A product release doesn’t move it. When a backend departs from the intended format, fix the backend. When a definition describes that format wrongly, fix the definition.
 
-Until P18 T18.6 freezes v1, apply a reviewed rename to the contract, both package copies, both backends, core, the renderer and the affected cases together. Freeze the [corpus](../conformance/corpus/v1) again in the same commit.
+Until P18 T18.6 freezes v1, a reviewed rename lands in one commit across the contract, both package copies, both backends, core, the renderer and the affected cases, with the [corpus](../conformance/corpus/v1) frozen again.
 
-After the freeze, v1 can add optional properties, definitions, built-ins and values in open sets. Add corpus files with their checksums and parity declarations. Preserve existing files and hashes. Removing or renaming a property, requiring an optional key, narrowing a type or changing its meaning requires a major version. Copy `v1/` to `v2/`, set `v` to 2 and keep the renderer able to read the preceding version.
+The freeze leaves v1 open to additions: optional properties, definitions, built-ins, and values of an open set, with their corpus files, checksums and parity declarations. Existing files keep their hashes. These changes take a major version:
 
-Each published package carries only its own directory. When you change `contract/v1`, refresh both embedded copies before generating the Go constants and TypeScript types. Run these commands from the repository root.
+- A property removed or renamed.
+- An optional key that becomes required.
+- A narrower type, or another meaning.
+
+For one, copy `v1/` to `v2/`, set `v` to 2 and keep the renderer able to read the version before.
+
+A published package carries only its own directory, so `rust/halogen-schema` and `go/schema` embed copies of `contract/v1`. After a change, refresh both, then generate the Go constants and the TypeScript types. Run this from the repository root.
 
 ```sh
 for copy in rust/halogen-schema/contract/v1 go/schema/contract/v1; do
@@ -144,15 +161,15 @@ done
 npm run contract:types --workspace @halogenhq/core
 ```
 
-The `//go:generate go run gen_icons.go` directive in [scalars.go](../go/schema/scalars.go) runs [gen_icons.go](../go/schema/gen_icons.go). It reads the Go copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go). For example, `schema.IconEye` has the value `"eye"`.
+`go generate` runs [gen_icons.go](../go/schema/gen_icons.go) through the directive in [scalars.go](../go/schema/scalars.go). It reads Go’s copy of `icons.schema.json` and writes one `schema.Icon` constant per Lucide name to [icons.go](../go/schema/icons.go), such as `schema.IconEye` for `"eye"`.
 
-Before the freeze, regenerate the checksums when you change the corpus.
+A change to the corpus before the freeze takes new checksums.
 
 ```sh
 (cd conformance/corpus/v1 && shasum -a 256 *.json > ../v1.sha256)
 ```
 
-Commit both contract copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts` with the source change. In CI, `npm run copies:check` compares both copies with `contract/v1`. Core regenerates the types and compares them with the index. The `go-lint` job runs `go generate ./schema` in `go/` and fails if anything under `go/` changes.
+One commit holds the source, both copies, `go/schema/icons.go` and `packages/core/src/contract.gen.ts`. CI checks each: `npm run copies:check` compares the copies with `contract/v1`, core generates its types again and compares them with the index, and `go-lint` fails when `go generate ./schema` changes a file under `go/`.
 
 ## Verify the contract
 
@@ -163,8 +180,14 @@ npm test --workspace @halogenhq/conformance
 (cd go && go test ./schema/... ./halogentest/parity)
 ```
 
-All three suites read the same corpus and presence cases offline. Ajv 2020 compiles the definitions in strict mode and checks that each built-in union reserves exactly its names. Rust validates with `jsonschema` and round-trips values through serde. Go validates with `santhosh-tekuri/jsonschema` and round-trips values through `encoding/json/v2`.
+Three suites read the same corpus and presence cases, offline:
 
-Parity tests compare each builder declaration with its corpus file. Every renderer draws those files. The shared [vectors](../conformance/vectors) also cover expressions, field state and the rounding of a decimal average.
+| Suite | Checks |
+|---|---|
+| Ajv 2020 | The definitions compile in strict mode, and each built-in union reserves exactly its names |
+| Rust’s `jsonschema` | Each value validates and survives a round trip through serde |
+| Go’s `santhosh-tekuri/jsonschema` | Each value validates and survives a round trip through `encoding/json/v2` |
 
-Run the [HTTP cases](../conformance/http) against each edition’s Forge. Rust’s `halogen::testing` with `contract-checks` and Go’s `halogentest` validate the full pages, partial reloads, flash data, errors and JSON responses they read.
+Parity tests compare what each builder declares with its corpus file, and every renderer draws those files. The [vectors](../conformance/vectors) hold the cases of expressions, field state and the rounding of a decimal average.
+
+The [HTTP cases](../conformance/http) run against each edition’s Forge. `halogen::testing` with `contract-checks`, and `halogentest` in Go, validate the full pages, partial reloads, flash data, errors and JSON answers that they read.

@@ -153,7 +153,7 @@ func TestTheAuthorsAreLinkedWithTheSameQueriesHoweverManyPostsThePageHolds(t *te
 
 	authors := func(page string) []string {
 		editor.Get("/admin/forge/posts?sort=id&per_page="+page).AssertOK().
-			AssertProp("records.data.0.$cells.user__name.url", "http://localhost/admin/forge/staff/3")
+			AssertProp("records.data.0.$cells.user__name.url", "http://example.com/admin/forge/staff/3")
 		return slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") })
 	}
 	if few, many := authors("10"), authors("50"); len(few) != len(many) {

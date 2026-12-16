@@ -20,7 +20,7 @@ Add **Storefront** and **Help center** together, then give **Cancel unpaid order
 
 ::include[../../../go/examples/shop/docs/panels/user-menu/admin/panel.go#panels/user-menu/1]{meta='title="admin/panel.go"'}
 
-Wrap the command with `action.NewUserMenuAction` and pass it to `navigation.NewActionMenuItem`. Its `Authorize` decides whether the item shows when the menu is built, and again when the user posts to `{panel}/user-menu/actions/cancel-unpaid-orders`. A denial returns `403` before `Handle` runs. A repeated action name stops the panel's registration.
+Wrap the command with `action.NewPanelAction` and pass it to `navigation.NewActionMenuItem`. Its `Authorize` decides whether the item shows when the menu is built, and again when the user posts to `{panel}/user-menu/actions/cancel-unpaid-orders`. A denial returns `403` before `Handle` runs. A repeated action name stops the panel's registration.
 
 A link of `navigation.NewMenuItem` needs a `URL` or a `URLFunc` at boot. Use `Icon`, `Color`, `OpenURLInNewTab` and `VisibleFor` to control presentation and visibility.
 

@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -83,6 +85,9 @@ func etagOf(t *testing.T, api *halogentest.API, post models.Post) string {
 func TestTheWeeklyDigestListsThePublishedPostsBySectionWithoutTheirFees(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
+	if dialect := db.From(ctx).Dialect(); dialect == db.MySQL || dialect == db.MariaDB {
+		t.Skip("InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits")
+	}
 	admin := tests.Staff(t, ctx, models.RoleAdmin)
 	news, reviews := filedUnder(t, ctx, "Zephyr news"), filedUnder(t, ctx, "Zephyr reviews")
 	digested(t, ctx, "Zephyr 1.92 lands", news, 2_000_000)
@@ -188,7 +193,8 @@ func TestTheSEOScriptRewritesATitleOnlyOverTheVersionItRead(t *testing.T) {
 	}
 	// The script's save is the edit page's: its hooks, its event and its log.
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
-		return e.Resource == "posts" && slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool { return change.Field == "seo_title" })
+		return e.Resource == "posts" && e.Origin.Kind == schema.ActivityOriginKindAPI && e.Origin.Client != "" && e.Origin.Token != "" &&
+			slices.ContainsFunc(e.Changes, func(change halogen.FieldChange) bool { return change.Field == "seo_title" })
 	})
 	current := saved.Header.Get("ETag")
 	if current == etag {

@@ -354,6 +354,9 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 			return compute(record), nil
 		}
 	}
+	if e.source != sourceComputed {
+		b.entry.Type = b.field
+	}
 	name := b.entry.Name
 	for _, operation := range operations {
 		if slices.Contains(e.hiddenOn, operation) || slices.Contains(place.HiddenOn, operation) ||

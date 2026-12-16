@@ -152,10 +152,10 @@ impl Mcp {
         self
     }
 
-    /// Opens the header action `A` of one of the panel's pages, such as a settings page's, to AI
-    /// clients through `run-action` with no resource, under the page's access check and the action's
-    /// own, for a credential with `actions` over every resource. The panel fails to boot when no page
-    /// of its runs `A`, or when several do.
+    /// Opens to AI clients, through `run-action` with no resource, the action `A` that the panel adds with
+    /// [`Panel::action`](crate::Panel::action), or the one of a page's header, such as a settings
+    /// page's, under the page's access check and the action's own, for a credential with `actions` over
+    /// every resource. The panel fails to boot when neither has `A`, or when several places do.
     pub fn action<A: ActionName>(mut self) -> Self {
         if !self.actions.contains(&A::NAME) {
             self.actions.push(A::NAME);

@@ -274,6 +274,148 @@ func typeSchema(t reflect.Type) map[string]any {
 	return described
 }
 
+// describedRecords are the JSON Schemas of a list's row and of the record alone, as a program reads them through
+// exposure where it sets no representation. What each user may see differs, so no attribute is required.
+func (r *resource) describedRecords(exposure bind.Exposure) (row, record map[string]any) {
+	describe := func(properties map[string]any, name string, described map[string]any) {
+		if exposure.KeptOut.Holds(name) {
+			return
+		}
+		if described == nil {
+			// A program kept from a field reads nothing that a function of the host's computes.
+			if exposure.KeptOut != nil {
+				return
+			}
+			described = map[string]any{}
+		}
+		properties[name] = described
+	}
+	row, record = map[string]any{}, map[string]any{}
+	for _, name := range indexColumns(r.routeKey, r.titleColumn, r.declared.Table) {
+		describe(row, name, r.columnSchema(name))
+	}
+	for _, name := range r.namingColumns() {
+		describe(record, name, r.columnSchema(name))
+	}
+	entries := r.entries.form
+	if r.entries.infolist != nil {
+		entries = r.entries.infolist.Entries
+	} else {
+		for _, input := range recordInputs(r.inputs) {
+			if input.Password || input.CurrentPassword {
+				continue
+			}
+			described := readSchema(input.WireType())
+			if input.Format != nil && input.Wire == nil {
+				described = map[string]any{}
+			}
+			describe(record, input.Field.Column, described)
+		}
+	}
+	for _, entry := range entries {
+		if entry.Lazy == "" && !entry.IsHiddenOn(schema.OperationView) {
+			describe(record, entry.Name, entrySchema(entry))
+		}
+	}
+	open := func(properties map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": properties}
+	}
+
+	return open(row), open(record)
+}
+
+// columnSchema is the JSON Schema of what a list's row holds under name, nil for a value that a function computes.
+func (r *resource) columnSchema(name string) map[string]any {
+	if slices.ContainsFunc(r.list.Computed, func(computed bind.Computed) bool { return computed.Name == name }) {
+		return nil
+	}
+	for _, aggregate := range r.list.Aggregates {
+		if aggregate.Field.Column == name {
+			return aggregateSchema(aggregate.Fn)
+		}
+	}
+	if related, ok := r.list.RelatedTypes[name]; ok {
+		return relatedSchema(related)
+	}
+	if field, ok := bind.ColumnField(r.model.Type(), name); ok {
+		return readSchema(field.Type)
+	}
+
+	return map[string]any{}
+}
+
+func entrySchema(entry bind.Entry) map[string]any {
+	switch {
+	case entry.Aggregate != nil:
+		return aggregateSchema(entry.Aggregate.Fn)
+	case entry.Type != nil && len(entry.Relations) > 0:
+		return relatedSchema(entry.Type)
+	case entry.Type != nil:
+		return readSchema(entry.Type)
+	case len(entry.Relations) > 0:
+		return map[string]any{}
+	}
+
+	return nil
+}
+
+func aggregateSchema(fn string) map[string]any {
+	switch fn {
+	case "count":
+		return map[string]any{"type": "integer", "minimum": 0}
+	case "exists":
+		return map[string]any{"type": "boolean"}
+	}
+
+	// A decimal's is text, and one of no records null.
+	return map[string]any{"type": []any{"number", "string", "null"}}
+}
+
+// A record may relate none, or one that the user may not see.
+func relatedSchema(t reflect.Type) map[string]any {
+	if t.Kind() != reflect.Slice && t.Kind() != reflect.Pointer {
+		t = reflect.PointerTo(t)
+	}
+
+	return readSchema(t)
+}
+
+// readSchema is the JSON Schema of a value of type t as a program reads it: an integer past what a JavaScript number
+// holds exactly is its text.
+func readSchema(t reflect.Type) map[string]any {
+	described := typeSchema(t)
+	orText(described)
+
+	return described
+}
+
+func orText(value any) {
+	switch value := value.(type) {
+	case map[string]any:
+		_, least := value["minimum"]
+		_, most := value["maximum"]
+		if !least || !most {
+			switch kinds := value["type"].(type) {
+			case string:
+				if kinds == "integer" {
+					value["type"] = []any{kinds, "string"}
+				}
+			case []any:
+				if slices.Contains(kinds, any("integer")) {
+					value["type"] = append(kinds, "string")
+				}
+			}
+		}
+		for _, member := range value {
+			orText(member)
+		}
+	case []any:
+		for _, item := range value {
+			orText(item)
+		}
+	}
+}
+
 var (
 	jsonMarshaler   = reflect.TypeFor[json.Marshaler]()
 	jsonMarshalerTo = reflect.TypeFor[json.MarshalerTo]()

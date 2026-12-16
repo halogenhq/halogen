@@ -1,0 +1,101 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The policy alone decides which records a script reads. The media library has no View page, so an image's page is missing for the editor, and their token reads the image all the same. A board member's token lists the images, and the policy, which has no view and so asks its update, keeps each one from it.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "editor",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "editor",
+                "json": { "name": "Layout script", "scopes": ["read"], "resources": ["media"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "editor" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg",
+                "headers": { "authorization": "Bearer {editor}" }
+            },
+            "response": { "status": 200, "json": { "name": "hanoi-meetup-room.jpg", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-stage.jpg",
+                "headers": { "authorization": "Bearer {editor}" }
+            },
+            "response": { "status": 404, "headers": { "content-type": "application/problem+json" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media/hanoi-meetup-room.jpg", "persona": "editor" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/media/hanoi-meetup-room.jpg/record-view",
+                "persona": "editor",
+                "headers": { "accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "viewer",
+                "json": { "password": "password" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "viewer",
+                "json": { "name": "Board report", "scopes": ["read"], "resources": ["media"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "viewer" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media",
+                "query": { "search": "hanoi-meetup", "sort": "name" },
+                "headers": { "authorization": "Bearer {viewer}" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "data": [
+                        { "name": "hanoi-meetup-crowd.jpg", "$etc": true },
+                        { "name": "hanoi-meetup-room.jpg", "$etc": true }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/media/hanoi-meetup-room.jpg",
+                "headers": { "authorization": "Bearer {viewer}" }
+            },
+            "response": {
+                "status": 403,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "title": "Forbidden", "status": 403, "detail": "The editors keep the articles' images." }
+            }
+        }
+    ]
+}

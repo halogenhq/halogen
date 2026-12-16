@@ -36,7 +36,7 @@ Each renderer has its own, named after its ID:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals and the trace included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. The Go Forge's legs report without failing the run until T70.44. A failed shard uploads its traces, and `playwright-report` merges every shard.
+In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals and the trace included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 

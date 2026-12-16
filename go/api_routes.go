@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/schema"
 )
 
 const (
@@ -106,8 +107,9 @@ func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	if caller == nil {
 		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired or revoked: send a personal access token that works.")
 	}
+	r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAPI, Client: caller.client, Token: caller.token}))
 	denied := func() {
-		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Method: r.Method, Path: r.URL.Path})
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Origin: OriginOf(r), Method: r.Method, Path: r.URL.Path})
 	}
 	refusal := p.admits(r, caller.user)
 	if allowed, err := isAllowed(refusal); err != nil {
@@ -184,11 +186,24 @@ func (p *panel) serveAPI(r *web.Request) *web.Response {
 	return web.Abort(http.StatusNotFound)
 }
 
-// The API serves a model's first resource alone, as the global search does, and a nested one under its parent's key.
-func (p *panel) apiServed(slug, parent string) (*resource, bool) {
+// The API serves a resource once, as the global search does: a clone beside it has the same records.
+func (p *panel) apiResources() []*resource {
+	var served []*resource
+	seen := make(map[*resource]bool)
 	for _, resource := range p.resources {
-		first, _ := p.resourceOf(resource.modelType())
-		if first != resource || resource.labels.Slug != slug || !resource.exposures[bind.InterfaceAPI].IsOpen() {
+		if resource.exposures[bind.InterfaceAPI].IsOpen() && !seen[resource.registered()] {
+			seen[resource.registered()] = true
+			served = append(served, resource)
+		}
+	}
+
+	return served
+}
+
+// A nested resource is served under its parent's key.
+func (p *panel) apiServed(slug, parent string) (*resource, bool) {
+	for _, resource := range p.apiResources() {
+		if resource.labels.Slug != slug {
 			continue
 		}
 		var parentSlug string

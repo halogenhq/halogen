@@ -16,13 +16,13 @@ use super::result::{ActionResult, is_downloading};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
-    validated, validated_with_files,
+    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, throttle, validated,
+    validated_with_files,
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer};
 use crate::auth::confirmation;
-use crate::form::{FileRules, FormSpec, StoredFiles};
+use crate::form::{FormSpec, StoredFiles};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
@@ -322,8 +322,8 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         }
     }
 
-    pub(super) async fn upload_rules(&self, user: &U, path: &str) -> laravel::Result<FileRules> {
-        modal_upload_rules(self.running()?.form.as_ref(), user, path).await
+    pub(super) fn form(&self) -> laravel::Result<&FormSpec> {
+        self.running()?.form.as_ref().ok_or_else(|| laravel::abort(404))
     }
 
     pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {

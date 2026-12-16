@@ -1,0 +1,218 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen contract v1, HTTP API",
+    "description": "The success bodies of the panel's HTTP API. Its errors are the `Problem` of the errors file, a record is the resource's own JSON, and a search answers a list of `GlobalSearchResultGroup`.",
+    "$defs": {
+        "AcceptedRun": {
+            "description": "The body of the `202` to an action that the queue runs, whose `Location` header holds the same URL.",
+            "type": "object",
+            "properties": {
+                "run": {
+                    "description": "The URL of the run, which answers its `RunStatus`.",
+                    "type": "string",
+                    "format": "uri"
+                }
+            },
+            "required": [
+                "run"
+            ],
+            "additionalProperties": false
+        },
+        "ActionRunResult": {
+            "description": "What an action of a resource did, or the detach of related records. `data` is the data that the action answers with, or `null` without any.",
+            "type": "object",
+            "properties": {
+                "data": true,
+                "records": {
+                    "description": "The outcome of each record that the request selected, or none for an action of the resource as a whole.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordOutcome"
+                    }
+                }
+            },
+            "required": [
+                "data",
+                "records"
+            ],
+            "additionalProperties": false
+        },
+        "PanelActionResult": {
+            "description": "What an action of the panel did, which runs on no resource: the data that it answers with, or `null` without any.",
+            "type": "object",
+            "properties": {
+                "data": true
+            },
+            "required": [
+                "data"
+            ],
+            "additionalProperties": false
+        },
+        "RecordPage": {
+            "description": "A page of a resource's records: Laravel's paginator, beside the page's groups and the summaries. The list's pagination decides the rest of its keys. Numbered pages carry `current_page`, `from` and `to`, with `total`, `last_page` and `links` when the list counts its records, and cursor pages `next_cursor` and `prev_cursor`.",
+            "type": "object",
+            "properties": {
+                "current_page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
+                "current_page_url": {
+                    "type": "string"
+                },
+                "data": {
+                    "description": "The page's records, each as the resource represents it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                    }
+                },
+                "first_page_url": {
+                    "type": "string"
+                },
+                "from": {
+                    "description": "The position of the page's first record, `null` on an empty page.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                },
+                "groups": {
+                    "description": "The groups of the page's records, on a page that the request groups.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordGroup"
+                    }
+                },
+                "last_page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
+                "last_page_url": {
+                    "type": "string"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "./paginator.schema.json#/$defs/PaginatorLink"
+                    }
+                },
+                "next_cursor": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "next_page_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "path": {
+                    "type": "string"
+                },
+                "per_page": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                },
+                "prev_cursor": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "prev_page_url": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "summaries": {
+                    "$ref": "./records.schema.json#/$defs/TableSummaries",
+                    "description": "The summaries of the columns, when the request asks for them and the list sums any up."
+                },
+                "to": {
+                    "description": "The position of the page's last record, `null` on an empty page.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                },
+                "total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                }
+            },
+            "required": [
+                "data",
+                "next_page_url",
+                "per_page",
+                "prev_page_url"
+            ],
+            "additionalProperties": false
+        },
+        "RunState": {
+            "description": "Where a queued run is.",
+            "oneOf": [
+                {
+                    "const": "queued",
+                    "description": "The queue hasn't finished the run."
+                },
+                {
+                    "const": "finished",
+                    "description": "The run ended."
+                },
+                {
+                    "const": "cancelled",
+                    "description": "The run was cancelled."
+                }
+            ]
+        },
+        "RunStatus": {
+            "description": "A queued run, which the URL of its `202` answers to the user who started it.",
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "The action's name.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "The run's ID.",
+                    "type": "string"
+                },
+                "progress": {
+                    "description": "How much of the run is done, in percent.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "records": {
+                    "description": "The outcome of each record, once the run ended.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordOutcome"
+                    }
+                },
+                "status": {
+                    "$ref": "#/$defs/RunState",
+                    "description": "Where the run is."
+                }
+            },
+            "required": [
+                "action",
+                "id",
+                "progress",
+                "status"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

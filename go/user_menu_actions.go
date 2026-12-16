@@ -25,7 +25,7 @@ func bindMenuItems(menu string, user reflect.Type, items []*bind.MenuItem) (map[
 		}
 		name := item.Label
 		if item.Action != nil {
-			action, err := item.Action.BindMenuAction(bind.ActionTarget{User: user})
+			action, err := item.Action.BindPanelAction(bind.ActionTarget{User: user})
 			if err != nil {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", menu, err))
 				continue
@@ -99,7 +99,7 @@ func (p *panel) runUserMenuAction(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 
-	return p.runMenuAction(r, action, "user-menu|"+action.Schema.Name)
+	return p.runMenuAction(r, action, "panel|"+action.Schema.Name)
 }
 
 func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{Call, Place, RouteParams, body};
 use crate::PanelUser;
@@ -13,6 +13,7 @@ use crate::api::etag::IfMatch;
 use crate::api::problem;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{ClientSelection, ExposedAction, Ran, RunOn};
+use crate::schema::{AcceptedRun, ActionRunResult};
 use crate::table::option_text;
 
 // With `If-Match`, the selection takes keys alone, and a record changed since is a `412` before any runs.
@@ -96,7 +97,7 @@ pub(crate) async fn store<U: PanelUser>(
                     (header::LOCATION, location.as_str()),
                     (header::CACHE_CONTROL, "no-store"),
                 ],
-                Json(json!({ "run": location })),
+                Json(AcceptedRun { run: location.clone() }),
             )
                 .into_response())
         }
@@ -275,16 +276,17 @@ fn in_selection(error: laravel::Error) -> laravel::Error {
 }
 
 fn answered(outcome: &BulkOutcome, data: Option<Value>) -> laravel::Result<Response> {
-    let records = outcome.to_schema();
-    Ok((
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(json!({ "records": records, "data": data })),
-    )
-        .into_response())
+    let body = ActionRunResult {
+        records: outcome.to_schema(),
+        data: data.unwrap_or_default(),
+    };
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]

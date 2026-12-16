@@ -23,6 +23,7 @@ func createActivityLogTable(ctx context.Context) error {
 		table.String("event")
 		table.String("batch").Nullable()
 		table.String("tenant").Nullable()
+		table.JSON("origin").Nullable()
 		table.JSON("changes")
 		table.Timestamp("created_at")
 

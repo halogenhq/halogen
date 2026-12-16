@@ -15,7 +15,7 @@ Halogen's events tell your listeners about the work done through a panel. A dire
 
 ## Write events
 
-These types live in `halogenhq.dev/halogen`. Each carries `Panel`, a path such as `/admin`, `Resource`, the slug, `Key`, the primary key as `any`, `Actor`, the user's string identifier, and `Changes`, a slice of `FieldChange`. A product's key is its ID even when its URL uses a slug.
+These types live in `halogenhq.dev/halogen`.
 
 | Event | When it fires |
 |---|---|
@@ -25,7 +25,20 @@ These types live in `halogenhq.dev/halogen`. Each carries `Panel`, a path such a
 | `ActionRan` | A record action runs. `Action` names it. |
 | `BulkActionRan` | A bulk action runs on one record. `Action` and `Batch` name the run. |
 
-Each change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create and update events, `Change("stock")` returns the change and whether the field is among them.
+Each carries the same fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Panel` | `string` | The panel's path, such as `/admin` |
+| `Resource` | `string` | The resource's slug, such as `products` |
+| `Key` | `any` | The primary key, even when the URL uses a slug |
+| `Actor` | `string` | The ID of the user who acted |
+| `Origin` | `Origin` | What the user acted through |
+| `Changes` | `[]FieldChange` | The fields that changed |
+
+A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create and update events, `Change("stock")` returns the change and whether the field is among them.
+
+The zero `Origin` is the panel's own pages. A call to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindAPI`, its `Client` to the access token's name and its `Token` to the token's ID, never its secret. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
 Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 
@@ -45,11 +58,11 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 | `LoggedOut` | A sign-out | `Actor` |
 | `PasswordResetRequested` | A reset link is asked for, an unknown address included | `Email`, `IP` |
 | `PasswordReset` | A reset link replaces the password | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation is refused, on a page or through the [HTTP API](../integrations/http-api.md#limits-and-origin) | `Actor`, `Method`, `Path` without the query string |
+| `AuthorizationDenied` | A member's operation is refused, on a page or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` without the query string |
 | `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File`, empty for a streamed export |
 | `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` as an integer |
 
-`Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
+The log line of a refusal names the origin's kind and client, and leaves out the token's ID. `Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
 
 Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 

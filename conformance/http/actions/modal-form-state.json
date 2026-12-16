@@ -16,11 +16,7 @@
             "response": {
                 "status": 200,
                 "headers": { "set-cookie": null },
-                "json": { "state": { "speakers.0.topic": "Reading query plans", "speakers.0.minutes": 90 } },
-                "rust": {
-                    "replace": { "/status": 422, "/json": "$any" },
-                    "note": "An action's modal has no live field in Rust until T7.6 builds its route: the boot refuses one, and the address reads as a nested resource's form state, whose request names an action."
-                }
+                "json": { "state": { "speakers.0.topic": "Reading query plans", "speakers.0.minutes": 90 } }
             }
         },
         {
@@ -32,11 +28,7 @@
             "response": {
                 "status": 200,
                 "headers": { "set-cookie": null },
-                "json": {},
-                "rust": {
-                    "replace": { "/status": 422, "/json": "$any" },
-                    "note": "T7.6, as above."
-                }
+                "json": {}
             }
         },
         {
@@ -45,10 +37,7 @@
                 "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected/form-state",
                 "json": { "field": "speakers.0.topic", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "Indexes that pay", "minutes": 60 }] } }
             },
-            "response": {
-                "status": 404,
-                "rust": { "replace": { "/status": 422 }, "note": "T7.6, as above." }
-            }
+            "response": { "status": 404 }
         },
         {
             "request": {
@@ -56,10 +45,7 @@
                 "path": "/admin/forge/meetups/bulk-actions/add-nobody/form-state",
                 "json": { "field": "speakers.0.name", "state": { "speakers": [{ "name": "Aisha Rahman", "topic": "", "minutes": null }] } }
             },
-            "response": {
-                "status": 404,
-                "rust": { "replace": { "/status": 422 }, "note": "T7.6, as above." }
-            }
+            "response": { "status": 404 }
         }
     ]
 }

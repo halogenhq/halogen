@@ -43,9 +43,17 @@ A store's methods are its capabilities. Each is an interface of package `halogen
 
 ::include[../../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 
-`StoreResource` takes the setters of a model's resource that a store serves: the form, the table, an infolist, the policy, rules, hooks, navigation, labels, `API`, which opens the records to [scripts](../integrations/http-api.md), and the action lists, `RecordActions`, `ToolbarActions` and the pages' header actions. The store filters, searches and sorts the records itself, so what reads a model's table, such as a query function, soft deletes, global search, relation managers, exports and imports, tenant ownership, reordering, a parent resource, resource widgets and a version column, has no setter and fails to compile.
+`StoreResource` takes the setters of a model's resource that a store serves:
 
-The policy needs `ViewAny`, and then only the abilities that its pages and actions call, here `Delete` for the default Delete action. `ViewAnyProducts` lets the team browse. `DeletePhoto` lets only admins delete, and only after the photo leaves every product. Users add and change images through the product's form.
+- the form, the table and an infolist
+- the policy, rules and hooks
+- navigation and labels
+- `RecordActions`, `ToolbarActions` and the pages' header actions
+- `API`, which opens the records to [scripts](../integrations/http-api.md), as far as the store's methods go
+
+The store filters, searches and sorts the records itself, so what reads a model's table has no setter and fails to compile. That covers a query function, soft deletes, global search, relation managers, exports and imports, tenant ownership, reordering, a parent resource, resource widgets and a version column.
+
+The policy needs `ViewAny`, and then only the abilities that its pages and actions call, here `Delete` for the default Delete action. `ViewAnyProducts` lets the team browse. `DeletePhoto` lets only admins delete a photo, once it has left every product. Users add and change images through the product's form.
 
 Without a slug and labels of its own, Halogen derives them from the record's type. A store that writes receives the validated data as a `*form.FormData`. Field errors go back to the form, and a stale version opens the merge dialog.
 

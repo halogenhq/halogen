@@ -244,7 +244,7 @@ func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, op
 			return bind.Item{}, nil, err
 		}
 		rules = append(rules, spec)
-		if _, sent := values[column]; sent {
+		if value, sent := values[column]; sent && field.Dehydrates(value) {
 			item.Written = append(item.Written, i)
 		}
 	}

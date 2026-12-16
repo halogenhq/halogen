@@ -83,11 +83,14 @@ Choose the helper of the action's placement and pass its declared input type. Wh
 | [`call_footer_action::<ProductResource, Restock, RestockAndActivate>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_footer_action) | `POST /admin/products/{key}/actions/restock.restock-and-activate`, an extra footer action of Restock's modal, with its own input, under its own authorization |
 | [`action_modal::<OrderResource, ChangeCustomer>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.action_modal) | `GET /admin/orders/{key}/action-modal?action=change-customer`, what the modal reads of its record as it opens |
 | [`footer_action_modal::<R, A, F>(key, parent)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.footer_action_modal) | The same for the footer action `F`'s modal, as `action={action}.{footer}` with the parent modal's input as JSON |
+| [`action_form_state::<OrderResource, ShipWithCarrier>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.action_form_state) | A [`TestFormState`](#input-builders) for `POST /admin/orders/{key}/actions/ship-with-carrier/form-state`, a live field of the action's modal, authorized as the run, which runs nothing |
 | [`call_resource_action::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_resource_action) | `POST /admin/{resource}/actions/{action}`, an action on no record |
+| [`resource_action_form_state::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.resource_action_form_state) | The same for an action on no record |
 | [`call_bulk_action::<OrderResource, MarkSelectedAsShipped>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action) | `POST /admin/orders/bulk-actions/mark-selected-as-shipped`, with `{ "keys": [...], "input": {...} }` |
 | [`call_bulk_action_on_matching::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action_on_matching) | The same, with `{ "all": true, "input": {...} }` over the query string's matches |
 | [`call_bulk_action_on_matching_except::<R, A>(except, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_action_on_matching_except) | The same, with `{ "all": true, "except": [...], "input": {...} }` |
 | [`call_bulk_collection_action::<R, A>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_bulk_collection_action) | A collection action's run, once on the whole selection |
+| [`bulk_action_form_state::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.bulk_action_form_state) | The same for a bulk action's modal, whose request names no record |
 | [`call_form_action::<R, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_form_action) | A [`TestFormAction`](#input-builders) for `POST /admin/{resource}/form-actions/{action}`, that answers a `FormStateResponse` |
 
 ## Requests to a page
@@ -104,6 +107,7 @@ The page helpers serve schema pages, custom pages, dashboards and record pages, 
 | [`page_upload::<ProfilePage>(field, file)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.page_upload) | `POST /admin/uploads?page=…&field=…`, the page's path and the file field, with a multipart form of the file |
 | [`dashboard_options::<ShopDashboard>(field)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.dashboard_options) | `GET /admin/fields/{field}/options`, the options of a dashboard's filter, by a key of its filters |
 | [`call_page_action::<P, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_page_action) | `POST {page}/actions/{action}`, an action of the page's header |
+| [`page_action_form_state::<P, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.page_action_form_state) | A `TestFormState` for a live field of that action's modal, `POST {page}/actions/{action}/form-state` |
 | [`call_page_form_action::<P, A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.call_page_form_action) | A `TestFormAction` for `POST {page}/form-actions/{action}` |
 | [`record_page::<P>(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.record_page) | `GET /admin/{resource}/{key}/{page}`, the record page `P` |
 | [`submit_record_page::<P>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestPanel.html#method.submit_record_page) | `PATCH /admin/{resource}/{key}/{page}`, with a `FormData` of the page's data |
@@ -126,6 +130,8 @@ Select `relation_manager::<R, M>(owner_key)` before these helpers. The owner and
 | [`view(key)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.view) | Loads the related record's View modal |
 | [`call_action::<A>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.call_action) | Runs a related record's action |
 | [`call_bulk_action::<A>(keys, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.call_bulk_action) | Runs a bulk action on related records |
+| [`action_form_state::<A>(key, input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.action_form_state) | A `TestFormState` for a live field of a related record's action's modal |
+| [`bulk_action_form_state::<A>(input)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.bulk_action_form_state) | The same for a bulk action on related records |
 | [`link::<A>(keys)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.link) | Attaches or associates the selected records with `AttachAction` or `AssociateAction` |
 | [`attach(keys, join_row)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.attach) | Attaches the selected records with a `FormData` of the manager's join row form, written to each join row |
 | [`linkable::<A>(search)`](https://docs.rs/halogen/latest/halogen/testing/struct.TestRelationManager.html#method.linkable) | Searches the records that may be attached or associated |
@@ -371,7 +377,7 @@ path = "tests/conformance.rs"
 harness = false
 ```
 
-The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, and `{ "$contains": [..] }` a list that holds an item for each of its own. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
+The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys. `$any` matches any value, and `{ "$contains": [..] }` a list that holds an item for each of its own. `{ "$capture": "token" }` in a JSON body keeps a text, which a later step sends as `{token}` in a header. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
 
 ## The development server
 
