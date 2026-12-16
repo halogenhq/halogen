@@ -95,11 +95,11 @@ jobs:
       - uses: ./.github/actions/setup-go
       - run: go build && cp .env.example .env && ./demo key:generate
         working-directory: go/examples/demo
-      - run: cp .github/port-check/import-task.spec.ts conformance/browser/
       - run: >-
-          npx playwright test import-task.spec.ts action-modals.spec.ts dashboard-moderation.spec.ts ai-access.spec.ts
-          session-lock.spec.ts shell-navigation.spec.ts shell-layers.spec.ts list-visits.spec.ts keyboard.spec.ts
-          csp.spec.ts --project=react-chromium
+          npx playwright test auth-pages.spec.ts column-details.spec.ts comments-trash.spec.ts contributor-portal.spec.ts
+          database-notifications.spec.ts extension-points.spec.ts global-search.spec.ts keyboard.spec.ts media-library.spec.ts
+          optimistic-approval.spec.ts password-confirmation.spec.ts posts-table.spec.ts shell-layers.spec.ts time-zones.spec.ts
+          --project=react-chromium
         id: scenarios
         continue-on-error: true
         working-directory: conformance/browser
