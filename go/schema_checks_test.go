@@ -5,9 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -113,5 +116,37 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	}
 	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques, shelves())); strings.Contains(message, "relates to") {
 		t.Errorf("a select of records that the panel has a resource of fails:\n%s", message)
+	}
+}
+
+func TestAPanelRefusesASelectNarrowedForAnotherUserType(t *testing.T) {
+	hung := func(p *plaque) *form.Form {
+		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").
+			QueryFunc(func(query *model.Builder[shelf], _ *staffer) *model.Builder[shelf] { return query }))
+	}
+	plaques := panels.NewResource[plaque]().
+		Policy(open[plaque]()).
+		Form(hung).
+		Table(func(p *plaque) *table.Table { return table.New(table.NewTextColumn(&p.Label)) })
+	page := halogen.NewPage[plaque]("Hang", everyone).Form(hung)
+	recordPage := panels.NewRecordPage[plaque, book]("Hang").Form(hung)
+	dashboard := panels.NewDashboard[plaque]("hung").Title("Hung").Filters(hung)
+	panel := func(resources ...halogen.PanelResource[user]) *halogen.Panel[user] {
+		return halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Resources(append(resources, shelves())...)
+	}
+
+	for _, tc := range []struct {
+		place string
+		panel *halogen.Panel[user]
+	}{
+		{"", panel(plaques)},
+		{"halogen: the hang page: ", panel().Pages(page)},
+		{"its hang record page: ", panel(books().RecordSubNavigation(panels.NewSubNavigation[book]().Page(recordPage)))},
+		{`halogen: the admin panel's dashboard at "/hung": `, panel().Dashboards(dashboard)},
+	} {
+		want := tc.place + "its shelf_id field's QueryFunc narrows the options for a *staffer, but the panel's users are user: write it over *user"
+		if message := boot(t, tc.panel); !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }
