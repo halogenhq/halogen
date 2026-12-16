@@ -19,6 +19,10 @@
 //! Halogen 1.0. Its corpus in `conformance/corpus/v1` pins the wire across both editions.
 //! After 1.0, optional additions keep the schema version. Breaking changes increment it,
 //! and renderers must still accept the preceding version.
+//!
+//! A patch release may add an optional field to a struct of this crate, as the contract gains it, so
+//! end a literal of one with `..Default::default()`. A struct without [`Default`], such as
+//! [`Notification`], gains no field in a patch.
 
 #![warn(missing_docs, missing_debug_implementations)]
 

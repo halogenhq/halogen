@@ -6,7 +6,7 @@ use crate::Component;
 /// Lays out components in as many columns as `columns` sets for the width of its container, and in
 /// one column below the first size that sets them. Each component spans one column unless it sets its
 /// `columnSpan`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Grid {
     /// The columns that the grid lays its children out in.

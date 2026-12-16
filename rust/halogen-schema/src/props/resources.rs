@@ -653,7 +653,7 @@ pub struct SavedViews {
 
 /// A list's state saved under a name, which its owner applies, renames, updates, shares or
 /// deletes, and others apply or copy once it is shared.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SavedView {
     /// The view's key, a ULID.

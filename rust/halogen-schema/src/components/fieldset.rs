@@ -4,7 +4,7 @@ use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Fieldset {
     /// The legend, on the border.

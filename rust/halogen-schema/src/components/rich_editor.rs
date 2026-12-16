@@ -88,7 +88,7 @@ builtin!(RichEditor);
 /// `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
 /// preview without the form's rules.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlock {
     /// What the content stores as the block's `data-id`.
@@ -100,7 +100,7 @@ pub struct RichEditorBlock {
 }
 
 /// The form of a custom block, which its modal shows.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlockForm {
     /// The modal's heading: the block's label.
@@ -114,7 +114,7 @@ pub struct RichEditorBlockForm {
 
 /// A custom block's config as the server validated it, and the HTML that the editor previews it
 /// with, which the block renders.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlockPreview {
     /// The config, which the content stores as the block's `data-config`.
@@ -167,7 +167,7 @@ pub struct CollaborationUpdated {
 }
 
 /// A merge tag, which the content stores by its name and the application replaces as it renders it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeTag {
     /// The name that the content stores.
@@ -201,7 +201,7 @@ impl From<ToolbarButtonGroup> for RichEditorToolbarItem {
 /// A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
 /// its active tool, or `icon`, and opens its tools.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolbarButtonGroup {
     /// What the trigger is named.
@@ -217,7 +217,7 @@ pub struct ToolbarButtonGroup {
 
 /// A color of the text color tool, stored as the text's `data-color`.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextColor {
     /// The key that the content stores.

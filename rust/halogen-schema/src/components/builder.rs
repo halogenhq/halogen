@@ -77,7 +77,7 @@ builtin!(Builder);
 /// A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
 /// that their `data` fills, laid out in its `columns`.
 #[serde_with::skip_serializing_none]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuilderBlock {
     /// The block's type, which each item stores beside its data.
