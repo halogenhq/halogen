@@ -8,7 +8,7 @@
 /rust/halogen/resources/icon-nodes.json linguist-generated
 /go/internal/icons/icon-nodes.json linguist-generated
 /rust/halogen/resources/dev-mcp/*.json linguist-generated
-/go/devmcp/resources/*.json linguist-generated
+/go/internal/devmcp/resources/*.json linguist-generated
 /rust/halogen-react/stubs/** linguist-generated
 /go/react/stubs/** linguist-generated
 /go/examples/demo/resources/lang/halogen/** linguist-generated

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -55,9 +54,7 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	unwritable := checkup(t, halogen.NewPanel("admin", everyone).FilesDisk("local"), func(disk *config.LocalDisk) { disk.Root = file })
-	if !slices.ContainsFunc(unwritable, func(finding string) bool {
-		return strings.HasPrefix(finding, "The panel's files disk `local` can't be written to: ")
-	}) {
+	if !slices.Contains(unwritable, "The panel's files disk `local` can't be written to: the application's log has the error.") {
 		t.Errorf("a files disk under a file is found with %q", unwritable)
 	}
 

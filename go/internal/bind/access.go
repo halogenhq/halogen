@@ -29,7 +29,7 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 	for _, input := range inputs {
 		column := input.Field.Column
 		if input.VisibleFor != nil {
-			visible, err := input.VisibleFor(ctx)
+			visible, err := input.VisibleFor.Allows(ctx)
 			if err != nil {
 				return Access{}, err
 			}
@@ -39,7 +39,7 @@ func ResolveAccess(ctx context.Context, inputs []Input) (Access, error) {
 			}
 		}
 		if input.EditableFor != nil {
-			editable, err := input.EditableFor(ctx)
+			editable, err := input.EditableFor.Allows(ctx)
 			if err != nil {
 				return Access{}, err
 			}

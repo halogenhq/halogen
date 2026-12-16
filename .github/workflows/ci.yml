@@ -302,6 +302,10 @@ jobs:
       - if: matrix.name == 'SQLite'
         run: go test ./...
         working-directory: go
+      # Only a build with the tag has the command.
+      - if: ${{ !cancelled() && matrix.name == 'SQLite' }}
+        run: go test -tags halogen_dev_mcp ./console
+        working-directory: go
       - if: ${{ !cancelled() }}
         run: go test ./...
         working-directory: go/examples/shop

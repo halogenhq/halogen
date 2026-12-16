@@ -13,7 +13,7 @@ import remarkDirective from 'remark-directive';
 const root = join(import.meta.dirname, '../docs');
 const copies = {
     rust: 'rust/halogen/resources/dev-mcp/docs.json',
-    go: 'go/devmcp/resources/docs.json',
+    go: 'go/internal/devmcp/resources/docs.json',
 };
 
 const parser = remark().use(remarkDirective);

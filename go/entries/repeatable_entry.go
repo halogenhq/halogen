@@ -287,7 +287,7 @@ func deniedEntries(ctx context.Context, entries []bind.Entry) (map[string]bool, 
 		if entry.VisibleFor == nil {
 			continue
 		}
-		visible, err := entry.VisibleFor(ctx)
+		visible, err := entry.VisibleFor.Allows(ctx)
 		if err != nil {
 			return nil, err
 		}

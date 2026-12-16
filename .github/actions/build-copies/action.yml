@@ -26,7 +26,7 @@ runs:
           go/react/stubs
           go/lang/en.json
           go/internal/icons/icon-nodes.json
-          go/devmcp/resources/docs.json
+          go/internal/devmcp/resources/docs.json
           go/examples/demo/resources/lang/halogen
         if-no-files-found: error
         retention-days: 7
