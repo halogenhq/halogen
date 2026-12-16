@@ -9,40 +9,31 @@ on:
 permissions: {}
 
 jobs:
-  # The Forges that the full matrix built on 789190944, whose source this branch changes in Go's Location alone.
-  browser:
-    name: browser (${{ matrix.backend }})
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+  # The posts' tests on the engine where the matrix on 789190944 (run 49730848267) failed, with its copies.
+  mariadb:
+    name: posts on MariaDB 12.3 (${{ matrix.backend }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
-      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - backend: rust
-            path: rust/target/debug
-            app: rust/examples/demo
-            console: ../../target/debug/halogen-demo
-          - backend: go
-            path: go/examples/demo
-            app: go/examples/demo
-            console: ./demo
+        backend: [go, rust]
     services:
-      postgres:
-        image: postgres:19
+      mysql:
+        image: mariadb:12.3
         env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen_demo
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen
+        ports:
+          - 3306:3306
         options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s
+          --health-retries 20
     env:
-      HALOGEN_BACKEND: ${{ matrix.backend }}
-      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
+      DATABASE_URL: mariadb://root:password@127.0.0.1:3306/halogen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,27 +44,22 @@ jobs:
           name: full-copies
           run-id: 49730848267
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: matrix.backend == 'go'
+        uses: ./.github/actions/setup-go
+      - if: matrix.backend == 'go'
+        run: go test -count=3 ./tests/posts
+        working-directory: go/examples/demo
+      - if: matrix.backend == 'rust'
+        uses: ./.github/actions/setup-rust
         with:
-          name: forge-${{ matrix.backend }}
-          path: ${{ matrix.path }}
-          run-id: 49730848267
-          github-token: ${{ github.token }}
-      - run: |
-          chmod +x ${{ matrix.console }}
-          cp .env.example .env
-          ${{ matrix.console }} key:generate
-        working-directory: ${{ matrix.app }}
-      - uses: ./.github/actions/setup-node
-      - run: npm ci
-      - run: npm run types:check && npm run check
-        working-directory: conformance/browser
-      - if: ${{ !cancelled() }}
-        run: npx playwright test custom-components.spec.ts --project=react-chromium --trace=on
-        working-directory: conformance/browser
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          cache: tests
+      - if: matrix.backend == 'rust'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          name: results-${{ matrix.backend }}
-          path: conformance/browser/test-results
-          if-no-files-found: ignore
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - if: matrix.backend == 'rust'
+        run: >-
+          cargo nextest run -p halogen-demo --test posts --no-default-features --features mysql --cargo-profile ci
+          --locked --no-fail-fast
+        working-directory: rust
