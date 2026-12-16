@@ -102,7 +102,7 @@ func (p *panel) routes(route *routing.Router) {
 			gated := route.Middleware(p.panelGate())
 			gated.Get("/", p.dashboard).Name("dashboard")
 			p.uploadRoute(reading(gated).Post("/uploads", p.upload).Name("uploads"))
-			p.tenantMenuRoute(route)
+			p.tenantMenuRoutes(route)
 			if p.tenantOptions.billing != nil {
 				route.Get("/"+p.billingSlug(), p.showBilling).Name("billing")
 			}
@@ -172,9 +172,11 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	// /{record}/actions/{action}, and a block's routes as specific as a
 	// relation manager's, so these name their fixed segments as parameters
 	// that In keeps to them. An option form's edit and a custom block's form
-	// take one shape, so they share a route.
+	// take one shape, so they share a route, as its post and the state of a
+	// modal that opens on no record do.
+	route.Where("fields", routing.In("fields", "actions", "bulk-actions")).Where("form", routing.In("option-form", formStateSegment)).
+		Post("/{fields}/{field}/{form}", handle((*resourcePages).optionFormOrModalState)).Name("fields.option-form.store")
 	optionForm := route.Where("fields", routing.In("fields")).Where("form", routing.In("option-form"))
-	optionForm.Post("/{fields}/{field}/{form}", handle((*resourcePages).optionFormStore)).Name("fields.option-form.store")
 	reading(optionForm).Get("/{fields}/{field}/{form}/{key}", handle((*resourcePages).fieldForm)).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
 	optionForm.Patch("/{fields}/{field}/{form}/{key}", handle((*resourcePages).optionFormUpdate)).Name("fields.option-form.update")
 	blocks := part.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
@@ -187,6 +189,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	route.Get("/{record}/edit", handle((*resourcePages).edit)).Name("edit")
 	live.Patch("/{record}", handle((*resourcePages).update)).Name("update")
 	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")
+	part.Post("/{record}/actions/{action}/form-state", modalState(handle((*resourcePages).action))).Name("actions.form-state")
 	if pages.resource.isNested() {
 		// A fixed segment would make the link's route as specific as
 		// /fields/{field}/options, so In keeps a parameter to it.
@@ -206,8 +209,13 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/{related}", handle((*resourcePages).relationEdit)).Name("edit")
 		part.Get("/{related}/action-modal", handle((*resourcePages).relationModal)).Name("action-modal")
 		live.Patch("/{related}", handle((*resourcePages).relationUpdate)).Name("update")
+		part.Post("/form-state", handle((*resourcePages).relationFormState)).Name("form-state").Middleware(precognitionThrottle)
 		live.Post("/{related}/actions/{action}", handle((*resourcePages).relationAction)).Name("actions")
+		part.Post("/{related}/actions/{action}/form-state", modalState(handle((*resourcePages).relationAction))).Name("actions.form-state")
 		live.Post("/bulk-actions/{action}", handle((*resourcePages).relationBulkAction)).Name("bulk-actions")
+		// As specific as a row's action otherwise.
+		part.Where("bulk", routing.In("bulk-actions")).Where("form", routing.In(formStateSegment)).
+			Post("/{bulk}/{action}/{form}", modalState(handle((*resourcePages).relationBulkAction))).Name("bulk-actions.form-state")
 		route.Post("/actions/{action}", handle((*resourcePages).relationLink)).Name("links")
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")

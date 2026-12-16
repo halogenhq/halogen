@@ -392,6 +392,70 @@ func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 	}
 }
 
+func TestARelationFollowsItsForeignKeyAndItsTitle(t *testing.T) {
+	for name, test := range map[string]struct {
+		column func(s *story) *table.TextColumn
+		// What the builder offers the user who sees no column of the relationship.
+		constraints []string
+	}{
+		"a withheld foreign key": {func(s *story) *table.TextColumn { return table.NewTextColumn(&s.WriterID) }, []string{"title"}},
+		"a withheld title":       {func(s *story) *table.TextColumn { return table.NewRelationshipTextColumn(&s.Writer, "name") }, []string{"title", "writer"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			build := func(column func(s *story) *table.TextColumn) bind.Table {
+				bound, err := bindTable(t, func(s *story) *table.Table {
+					return table.New(table.NewTextColumn(&s.Title), column(s)).Filters(
+						table.NewRelationshipSelectFilter(&s.Writer, "name"),
+						table.NewQueryBuilder().Constraints(table.NewTextConstraint(&s.Title), table.NewRelationshipConstraint(&s.Writer)),
+					)
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return bound
+			}
+			check := func(list bind.Table, declared schema.Table, filters, constraints []string) {
+				t.Helper()
+				var bound, shown, offered []string
+				for _, filter := range list.Filters {
+					bound = append(bound, filter.Name)
+				}
+				for _, filter := range declared.Filters {
+					shown = append(shown, filter.Name)
+				}
+				if !slices.Equal(bound, filters) || !slices.Equal(shown, filters) {
+					t.Errorf("the list filters by %v and shows %v, want %v", bound, shown, filters)
+				}
+				var rules []schema.QueryConstraint
+				if err := json.Unmarshal(declared.Filters[len(declared.Filters)-1].Props["constraints"], &rules); err != nil {
+					t.Fatal(err)
+				}
+				for _, rule := range rules {
+					offered = append(offered, rule.Name)
+				}
+				if !slices.Equal(offered, constraints) {
+					t.Errorf("the builder offers %v, want %v", offered, constraints)
+				}
+			}
+
+			hidden := build(func(s *story) *table.TextColumn { return test.column(s).Hidden() })
+			check(hidden, hidden.Schema, []string{"builder"}, test.constraints)
+			checked := build(func(s *story) *table.TextColumn { return test.column(s).VisibleFor(admins) })
+			for _, admin := range []bool{false, true} {
+				list, withheld, err := checked.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				filters, constraints := []string{"builder"}, test.constraints
+				if admin {
+					filters, constraints = []string{"writer", "builder"}, []string{"title", "writer"}
+				}
+				check(*list, list.Withheld(withheld).Table(checked.Schema), filters, constraints)
+			}
+		})
+	}
+}
+
 func admins() auth.Ability[member] {
 	return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
 }

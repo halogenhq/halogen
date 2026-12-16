@@ -251,10 +251,11 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
-/// Gives `table` what its indexes hold of the columns that a user who sees every column searches: the
-/// text columns of its full-text index, those of `model` that the search folds, and the fields of its
-/// search engine's.
-pub fn index_full_text(table: &mut TableSpec, model: &ModelFacts) {
+/// Gives `table` what it needs of `model`: the foreign keys of its relations, and what its indexes
+/// hold of the columns that a user who sees every column searches, the text columns of its full-text
+/// index, those of `model` that the search folds, and the fields of its search engine's.
+pub fn read_model(table: &mut TableSpec, model: &ModelFacts) {
+    table.foreign_keys = model.foreign_keys();
     table.index_full_text(|name| model.is_text_column(name));
 }
 

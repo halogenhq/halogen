@@ -276,15 +276,6 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "category",
-                                    "component": "SelectFilter",
-                                    "relationship": {
-                                        "name": "category",
-                                        "$etc": true
-                                    },
-                                    "$etc": true
-                                },
-                                {
                                     "name": "mine",
                                     "component": "QueryFilter",
                                     "$etc": true
@@ -388,10 +379,6 @@
                             "groups": [
                                 {
                                     "name": "stage",
-                                    "$etc": true
-                                },
-                                {
-                                    "name": "category__name",
                                     "$etc": true
                                 }
                             ],
@@ -538,17 +525,6 @@
                         "$etc": true
                     },
                     "$etc": true
-                },
-                "go": {
-                    "replace": {
-                        "/props/resource/table/groups": [
-                            {
-                                "name": "stage",
-                                "$etc": true
-                            }
-                        ]
-                    },
-                    "note": "Go's list leaves out the section group for a contributor, who may not list the sections; T70.42 groups their posts by section as Rust does."
                 }
             }
         }

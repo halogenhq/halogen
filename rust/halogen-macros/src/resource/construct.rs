@@ -172,7 +172,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 let mut table = ::halogen::macro_support::TableSpec::from(
                     <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])),
                 );
-                ::halogen::macro_support::index_full_text(&mut table, model_facts());
+                ::halogen::macro_support::read_model(&mut table, model_facts());
                 #tenancy_boot
                 problems.extend(table.callback_problems::<#user>(::core::stringify!(#resource)));
                 problems.extend(::halogen::macro_support::table_problems(

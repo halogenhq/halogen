@@ -35,7 +35,7 @@ func NewRegistration[D any, U auth.Authenticatable, F interface {
 	form.OneColumn()
 	create := func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error) {
 		var input D
-		fieldsErr := validate.Fill(r, "", form.Inputs, schema.OperationCreate, &input)
+		fieldsErr := validate.Fill(r, "", form.Inputs, schema.OperationCreate, &input, nil)
 		if fieldsErr != nil || passwordErr != nil {
 			var invalid web.InputError
 			for _, err := range []error{fieldsErr, passwordErr} {

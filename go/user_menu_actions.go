@@ -86,7 +86,10 @@ func (s *panelShell) menuAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-func (p *panel) userMenuRoute(route *routing.Router) *routing.Route {
+// It returns the route that runs an action.
+func (p *panel) userMenuRoutes(route *routing.Router) *routing.Route {
+	reading(route).Post("/user-menu/actions/{action}/form-state", modalState(p.runUserMenuAction))
+
 	return precognitive(route).Post("/user-menu/actions/{action}", p.runUserMenuAction)
 }
 
@@ -104,9 +107,8 @@ func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle stri
 	if err := pages.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
-	if _, ok := precognitionOf(r); ok {
-		_, err := action.Prepare(r)
-		return prepared(r, err)
+	if answer := pages.asked(r, action); answer != nil {
+		return answer
 	}
 	if err := pages.throttle(r, action.RateLimit, throttle); err != nil {
 		return web.Fail(err)

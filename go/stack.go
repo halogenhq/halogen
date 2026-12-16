@@ -55,7 +55,7 @@ const errorPage = "Halogen/Error"
 
 // The parts come from the application's final web stack, as it configured them.
 func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
-	writes := panelsession.Write{Reads: isDiscussion}
+	writes := panelsession.Write{Reads: func(r *web.Request) bool { return isDiscussion(r) || isModalState(r) }}
 	if !p.sessionLock.without {
 		writes.Lock = p.sessionLock.block
 	}

@@ -24,6 +24,13 @@ func hasChildren(inputs []bind.Input) bool {
 	return slices.ContainsFunc(inputs, func(input bind.Input) bool { return input.Children != nil })
 }
 
+func writesChildren[V any](inputs []bind.Input, values map[string]V) bool {
+	return slices.ContainsFunc(inputs, func(input bind.Input) bool {
+		_, writes := values[input.Field.Column]
+		return writes && input.Children != nil
+	})
+}
+
 func childResource(ctx context.Context, children *bind.Children) (*resource, error) {
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		if related, ok := panel.resourceOf(children.Relation.Related); ok {

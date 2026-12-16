@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,7 +34,7 @@ import (
 // errors under its name.
 func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error) {
 	var input I
-	err := Fill(r, member, inputs, schema.OperationCreate, &input)
+	err := Fill(r, member, inputs, schema.OperationCreate, &input, nil)
 
 	return input, err
 }
@@ -42,8 +43,8 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 // to it, as Input does, for operation's page. On a create, a field that the input
 // leaves out takes its default; on an edit, as a schema page's form with
 // the data that its mount gave, it keeps target's value, as does a field
-// that the user may not see or change.
-func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any) error {
+// that the user may not see or change. stored is that data, nil on a create.
+func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any, stored schema.ResourceRecord) error {
 	Clean(r, inputs, operation, member)
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
@@ -81,11 +82,13 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 	wire := Wire(inputs, operation)
 	var rules []validation.FieldRules
 	var written, defaulted, validated []int
+	var shown []bind.Input
 	for i, field := range inputs {
 		column := field.Field.Column
 		if states.IsExcluded(column) {
 			continue
 		}
+		shown = append(shown, field)
 		if _, ok := defaults[i]; ok {
 			defaulted = append(defaulted, i)
 			continue
@@ -100,7 +103,12 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 			written = append(written, i)
 		}
 	}
-	if err := Items(r, inputs, validated, wire, operation, check(r, member, wire, submitted, rules)); err != nil {
+	chosen, err := Submitted(r, inputs, values, states, operation)
+	if err != nil {
+		return err
+	}
+	failed := Items(r, inputs, validated, wire, operation, check(r, member, wire, submitted, rules))
+	if err := joined(failed, Choices(r, shown, chosen, stored)); err != nil {
 		return err
 	}
 	// Binding sets every field of the wire, so the defaults go in after.
@@ -125,6 +133,26 @@ func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.O
 	}
 
 	return nil
+}
+
+// A check of one select alone, as the user leaves it, needs its failure though another field fails a rule.
+func joined(rules, choices error) error {
+	failed, ok := errors.AsType[*web.InputError](rules)
+	if rules != nil && !ok || choices == nil {
+		return rules
+	}
+	chosen, ok := errors.AsType[*web.InputError](choices)
+	if !ok || rules == nil {
+		return choices
+	}
+	fields := slices.Clone(failed.Fields)
+	for _, field := range chosen.Fields {
+		if !slices.ContainsFunc(failed.Fields, func(rule validation.FieldError) bool { return rule.Field == field.Field }) {
+			fields = append(fields, field)
+		}
+	}
+
+	return &web.InputError{Fields: fields, Bag: failed.Bag}
 }
 
 func fieldRules(ctx context.Context, field bind.Input, value reflect.Value, operation schema.Operation, required bool) (Field, error) {

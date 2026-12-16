@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
@@ -143,12 +142,14 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 
 func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
-	precognitive(route).Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
+	run := func(r *web.Request) *web.Response {
 		if err := pg.allows(r); err != nil {
 			return web.Fail(err)
 		}
 		return runHeaderAction(p, r, pg.boundHeader, pg.path())
-	}).Name(name + ".actions")
+	}
+	precognitive(route).Post(path+"/actions/{action}", run).Name(name + ".actions")
+	reading(route).Post(path+"/actions/{action}/form-state", modalState(run)).Name(name + ".actions.form-state")
 	if pg.submit == nil {
 		return
 	}
@@ -225,20 +226,8 @@ func (pg *schemaPage) formState(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var update formStateUpdate
-	if err := r.ValidateInto(&update, rule.Field(&update.Field, rule.Required)); err != nil {
-		return web.Fail(err)
-	}
-	state, err := stateOf(update.State)
-	if err != nil {
-		return web.Fail(err)
-	}
-	patch, err := updateState(r, pg.inputs, operation, update.Field, state)
-	if err != nil {
-		return web.Fail(err)
-	}
 
-	return web.JSON(patch)
+	return answerState(r, pg.inputs, operation)
 }
 
 // A read-only select shows its choice from the page's option labels and never searches.

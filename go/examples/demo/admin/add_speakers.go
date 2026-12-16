@@ -28,7 +28,8 @@ type AddSpeakersInput struct {
 // AddSpeakersToSelected adds the same speakers to each selected meetup, such
 // as a touring speaker's dates. A tour is announced whole, so the speakers go
 // on every selected meetup or on none: a meetup whose lineup they would take
-// past eight speakers fails the run, and the others keep theirs.
+// past eight speakers fails the run, and the others keep theirs. A speaker
+// who is on tour already brings their talk.
 type AddSpeakersToSelected struct{}
 
 // Definition asks for up to eight speakers in a slide-over, and runs the
@@ -42,7 +43,7 @@ func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddS
 				form.NewRepeater(&in.Speakers).
 					Schema(func(s *models.Speaker) []form.Component {
 						return []form.Component{
-							form.NewTextInput(&s.Name).Required().MaxLength(100),
+							form.NewTextInput(&s.Name).Required().MaxLength(100).LiveOnBlur().AfterStateUpdated(fillTalk(s)),
 							form.NewTextInput(&s.Topic).Required(),
 							form.NewTextInput(&s.Minutes).Required().MinValue(5).MaxValue(120),
 						}
@@ -59,6 +60,32 @@ func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddS
 		}).
 		Atomic().
 		FailureNotificationTitle("Not every meetup got the speakers")
+}
+
+// fillTalk gives a speaker who is in a lineup already the talk of their last
+// meetup, unless the organiser wrote one.
+func fillTalk(s *models.Speaker) func(ctx context.Context, state *form.State) error {
+	return func(ctx context.Context, state *form.State) error {
+		name, _ := state.Get(&s.Name)
+		if topic, _ := state.Get(&s.Topic); name == "" || topic != "" {
+			return nil
+		}
+		meetups, err := model.Query[models.Meetup]().OrderByDesc("starts_at").Limit(50).Get(ctx)
+		if err != nil {
+			return err
+		}
+		for _, meetup := range meetups {
+			for _, speaker := range meetup.Speakers.V {
+				if speaker.Name == name {
+					state.Set(&s.Topic, speaker.Topic)
+					state.Set(&s.Minutes, speaker.Minutes)
+					return nil
+				}
+			}
+		}
+
+		return nil
+	}
 }
 
 // Authorize admits the staff who may edit the meetup.

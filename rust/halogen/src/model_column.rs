@@ -962,6 +962,7 @@ pub(crate) mod fixtures {
 
     impl Post {
         pub const ID: Column<i64> = Column("id", PhantomData);
+        pub const USER_ID: Column<i64> = Column("user_id", PhantomData);
         pub const TITLE: Column<String> = Column("title", PhantomData);
         pub const VIEWS: Column<i32> = Column("views", PhantomData);
         pub const RATING: Column<Option<f64>> = Column("rating", PhantomData);
