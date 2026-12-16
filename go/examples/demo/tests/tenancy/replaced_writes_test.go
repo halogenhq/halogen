@@ -70,18 +70,18 @@ func TestAReplacedSaveWritesInsideTheTitleAndAReplacedDeleteKeepsTheRow(t *testi
 		return found
 	}
 
-	admin.PatchJSON(at, map[string]any{"name": "Linkers"}).AssertFound()
+	admin.PatchJSON(at, map[string]any{"name": "Linkers", "handle": "compilers"}).AssertFound()
 	if got := stored(); got.Name != "Linkers" || got.Handle != "renamed" {
 		t.Errorf("the replaced save stored %q with the handle %q", got.Name, got.Handle)
 	}
 
-	admin.PatchJSON(at, map[string]any{"name": "hand over"}).AssertFound()
+	admin.PatchJSON(at, map[string]any{"name": "hand over", "handle": "compilers"}).AssertFound()
 	if got := stored(); got.Name != "Linkers" || got.PublicationID == anvil {
 		t.Errorf("a save that gave the tag to another title stored %q under the title %d", got.Name, got.PublicationID)
 	}
 
 	checks := admin.WithPrecognition()
-	checks.PatchJSON(at, map[string]any{"name": "Debuggers"}).AssertSuccessfulPrecognition()
+	checks.PatchJSON(at, map[string]any{"name": "Debuggers", "handle": "compilers"}).AssertSuccessfulPrecognition()
 	halogentest.CallAction(checks, at, "delete", nil).AssertSuccessfulPrecognition()
 	if got := stored(); got.Name != "Linkers" {
 		t.Errorf("a Precognition request left the tag named %q", got.Name)

@@ -177,7 +177,7 @@ The document gives a list's rows and a record the Rust types of the columns that
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/http-api.rs#integrations/http-api/9]{meta='title="tests/api.rs"'}
 
-With the test kit's `contract-checks` feature, each read also checks the body against the wire contract. [Test the HTTP API](../testing/http-api.md) covers refused input, stale tags and queued actions.
+With the test kit's `contract-checks` feature, it also checks each page of records, action result and run against the wire contract. [Test the HTTP API](../testing/http-api.md) covers refused input, stale tags and queued actions.
 
 ## See also
 

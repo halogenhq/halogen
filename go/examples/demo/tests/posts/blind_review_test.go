@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/admin"
 	"demo/models"
 	"demo/policies"
 	"demo/tests"
@@ -49,7 +50,7 @@ func blind() *halogen.Panel[models.User] {
 		}).
 		RecordTitleFunc(signed).
 		Form(func(p *models.Post) *form.Form {
-			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.UserID).Relationship(&p.User, "name"))
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.UserID).Relationship(&p.User, "name").Required())
 		}).
 		Infolist(func(p *models.Post) *infolist.Infolist {
 			return infolist.New(
@@ -74,12 +75,21 @@ func blind() *halogen.Panel[models.User] {
 			return api.NewReadAccess().BulkAction[stamp]().BulkAction[mailStamp]().WithoutFields(&p.UserID)
 		})
 
+	staff := panels.NewResource[models.User]().WithoutTenantScope().WithoutCreatePage().
+		Policy(Policy[models.User]{
+			ViewAny: policies.ViewAnyStaff, Create: policies.InviteStaff, View: policies.ViewStaffMember,
+			Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+		}).
+		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
+		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) })
+
 	return halogen.NewPanel("blind", policies.ViewPanel).
 		Renderer(react.New()).
+		DatabaseNotifications(admin.Notifications).
 		Tenant[models.Publication]().
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
 		API(api.New()).
-		Resources(posts)
+		Resources(posts, staff)
 }
 
 type stamp struct{}

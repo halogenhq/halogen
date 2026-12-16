@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes, view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
+    view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -23,7 +24,7 @@ use crate::form::input::save_alone;
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
-use crate::resource::pages::{self, Run};
+use crate::resource::pages::refuse_read_only;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::{FilterValue, PaginationMode};
@@ -849,7 +850,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
 
     // The locked record must still be at `version`, as the client read it.
     pub(crate) async fn delete(&self, key: &str, version: Option<&str>) -> laravel::Result<()> {
-        pages::refuse_read_only(self.resource, self.user, DeleteAction::NAME, Run::Record).await?;
+        refuse_read_only(self.resource, self.user, DeleteAction::NAME, RunsOn::Record(key)).await?;
         let related = self.panel.related_resources(self.resource);
         self.resource
             .actions()
@@ -944,7 +945,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         keys: &[String],
         input: Map<String, Value>,
     ) -> laravel::Result<()> {
-        self.refuse_read_only(action).await?;
+        self.refuse_run(action, run).await?;
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
         precognition::check(async {
@@ -976,7 +977,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         keys: Vec<String>,
         input: Map<String, Value>,
     ) -> laravel::Result<Ran> {
-        self.refuse_read_only(action).await?;
+        self.refuse_run(action, &run).await?;
         let slug = self.resource.identity().slug().to_owned();
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
@@ -1037,19 +1038,19 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     // A client can't give the password that the action asks for.
-    async fn refuse_read_only(&self, action: &ExposedAction) -> laravel::Result<()> {
+    async fn refuse_run(&self, action: &ExposedAction, run: &RunOn) -> laravel::Result<()> {
         if action.requires_password_confirmation {
             return Err(laravel::abort_with(
                 423,
                 "This action asks for the user's password, which only the panel's pages take: run it there.",
             ));
         }
-        let run = match action.target {
-            ActionTarget::Record => Run::Record,
-            ActionTarget::Resource => Run::NoRecord,
-            ActionTarget::Records => Run::Selection,
+        let on = match run {
+            RunOn::Record { key, .. } => RunsOn::Record(key),
+            RunOn::Resource => RunsOn::NoRecord,
+            RunOn::Records { .. } => RunsOn::Selection,
         };
-        pages::refuse_read_only(self.resource, self.user, &action.name, run).await
+        refuse_read_only(self.resource, self.user, &action.name, on).await
     }
 
     // A client's run of the selection checks every version before it runs, where the panel's skips each such record.

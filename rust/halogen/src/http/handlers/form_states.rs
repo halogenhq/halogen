@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::form::update_state;
+use crate::form::{FormSpec, update_state};
 use crate::resource::Resource;
 use crate::schema::{FormStatePatch, Operation};
 use crate::tenancy::Segments;
@@ -15,6 +15,27 @@ use crate::{Panel, PanelUser};
 pub(super) enum Save {
     Create,
     Update,
+}
+
+#[derive(Deserialize, Validate)]
+#[validate(anyone)]
+pub(crate) struct StateUpdate {
+    field: String,
+    #[serde(default)]
+    state: Map<String, Value>,
+}
+
+impl StateUpdate {
+    pub(super) async fn answer<U: PanelUser>(
+        self,
+        form: &FormSpec,
+        operation: Operation,
+        user: &U,
+    ) -> laravel::Result<Json<FormStatePatch>> {
+        Ok(Json(
+            form.updated_state(user, operation, &self.field, self.state).await?,
+        ))
+    }
 }
 
 #[derive(Deserialize, Validate)]
@@ -78,37 +99,24 @@ pub(super) async fn authorize_save<U: PanelUser>(
 
 pub(crate) mod pages {
     use laravel::prelude::*;
-    use laravel::validation::{ValidRequest, Validate};
-    use serde::Deserialize;
-    use serde_json::{Map, Value};
+    use laravel::validation::ValidRequest;
 
+    use super::StateUpdate;
     use crate::Panel;
     use crate::PanelId;
-    use crate::form::update_state;
     use crate::page::{Page, Registered};
     use crate::schema::FormStatePatch;
-
-    #[derive(Deserialize, Validate)]
-    #[validate(anyone)]
-    pub(crate) struct PageStateUpdate {
-        field: String,
-        #[serde(default)]
-        state: Map<String, Value>,
-    }
 
     pub(crate) async fn store<P: Page, I: PanelId>(
         panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
-        input: ValidRequest<PageStateUpdate>,
+        input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
         let page = panel.find_page::<P>()?;
         P::authorize(&user).await?.authorize()?;
         P::authorize_submit(&user).await?.authorize()?;
         let (update, _) = input.into_parts();
         let operation = Registered::<P>::operation(P::mount(&user).await?.is_some(), true);
-        let access = page.form().access(&user).await?;
-        let fields: Vec<_> = page.form().fields().collect();
-        let patch = update_state(&fields, &access, operation, &update.field, update.state, &user).await?;
-        Ok(Json(patch))
+        update.answer(page.form(), operation, &user).await
     }
 }

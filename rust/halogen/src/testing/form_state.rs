@@ -26,7 +26,8 @@ use crate::schema::FormStatePatch;
 /// ```
 ///
 /// It starts from the create page's state, which [`record`](Self::record) turns into the edit
-/// page's; a schema page's form has no record ([`TestPanel::page_form_state`](super::TestPanel::page_form_state)).
+/// page's. A schema page's form ([`TestPanel::page_form_state`](super::TestPanel::page_form_state)) and an action's
+/// modal ([`TestPanel::action_form_state`](super::TestPanel::action_form_state)) have no record to edit.
 /// A field in a list's items is changed by its path, with [`set_item`](Self::set_item) in a
 /// repeater's and [`set_block_item`](Self::set_block_item) in a builder's. Awaiting it sends the
 /// request, which an error answers as any other, such as `403`: [`FormStateResponse`] reaches the
@@ -43,7 +44,7 @@ pub struct TestFormState<M> {
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Target {
     Record,
-    Page,
+    NoRecord,
 }
 
 impl<M> std::fmt::Debug for TestFormState<M> {
@@ -74,12 +75,12 @@ impl<M> TestFormState<M> {
     ///
     /// # Panics
     ///
-    /// On a schema page's form, which has no record.
+    /// On a schema page's form or an action's modal, which edits no record.
     #[track_caller]
     pub fn record(mut self, key: impl std::fmt::Display) -> Self {
         assert!(
             matches!(self.target, Target::Record),
-            "a schema page's form has no record to edit"
+            "a schema page's form and an action's modal have no record to edit"
         );
         self.key = Some(key.to_string());
         self
@@ -198,7 +199,7 @@ impl<M: 'static> IntoFuture for TestFormState<M> {
             panic!("a form state request changes a live field: call `set` with its column");
         };
         let body = match self.target {
-            Target::Page => json!({ "field": field, "state": self.state }),
+            Target::NoRecord => json!({ "field": field, "state": self.state }),
             Target::Record => json!({
                 "action": if self.key.is_some() { "update" } else { "create" },
                 "key": self.key,

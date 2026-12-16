@@ -184,7 +184,7 @@ The document gives a list's rows and a record the Go types of the columns that t
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/tests/api_test.go#integrations/http-api/9]{meta='title="tests/api_test.go"'}
 
-It checks every answer against the wire contract. [Test the HTTP API](../testing/http-api.md) covers refused input, stale tags and queued actions.
+It checks each page of records, action result and run against the wire contract. [Test the HTTP API](../testing/http-api.md) covers refused input, stale tags and queued actions.
 
 ## See also
 

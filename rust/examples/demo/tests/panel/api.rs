@@ -37,7 +37,10 @@ async fn the_api_describes_what_the_newsroom_opens_to_its_scripts(app: Applicati
     // What the digest reads has the types of the posts' columns. The words are counted by a closure,
     // which may read the fee.
     let schemas = &document["components"]["schemas"];
-    let (row, record) = (&schemas["posts.row"]["properties"], &schemas["posts.record"]["properties"]);
+    let (row, record) = (
+        &schemas["posts.row"]["properties"],
+        &schemas["posts.record"]["properties"],
+    );
     assert_eq!(row["title"], json!({ "type": "string" }));
     assert_eq!(row["user__name"]["type"], json!(["string", "null"]));
     assert_eq!(record["slug"], json!({ "type": "string" }));

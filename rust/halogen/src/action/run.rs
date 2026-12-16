@@ -14,10 +14,7 @@ use super::result::ActionResult;
 use crate::PanelUser;
 use crate::entries::InfolistAccess;
 use crate::form::input::stop_precognition_after_step;
-use crate::form::state::live_fields_problem;
-use crate::form::{
-    FieldAccess, FileRules, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files, upload_rules,
-};
+use crate::form::{FieldAccess, FormSpec, ItemKeys, Operation, StoredFiles, has_uploads, store_files};
 use crate::http::precognition::Precognition;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource};
 use crate::schema;
@@ -79,10 +76,7 @@ pub(super) fn check_modal(name: &str, form: Option<&FormSpec>) {
     if let Err(error) = form.check(&[]) {
         panic!("the action `{name}`'s modal: {error}");
     }
-    let owner = format!("the action `{name}`'s modal");
-    if let Some(problem) =
-        live_fields_problem(form, &owner).or_else(|| super::form_action::form_actions_problem(form, &owner))
-    {
+    if let Some(problem) = super::form_action::form_actions_problem(form, &format!("the action `{name}`'s modal")) {
         panic!("{problem}");
     }
     if let Some(field) = form.fields().find(|field| field.is_unique() && !field.has_unique_in()) {
@@ -195,16 +189,6 @@ async fn store_modal_files<U: 'static>(
         laravel::Error::msg("this action's modal uploads files, which only a resource's or a page's actions take")
     })?;
     store_files(form, target, values, None, None, &ItemKeys::default()).await
-}
-
-pub(super) async fn modal_upload_rules<U: Send + Sync + 'static>(
-    form: Option<&FormSpec>,
-    user: &U,
-    path: &str,
-) -> laravel::Result<FileRules> {
-    let form = form.ok_or_else(|| laravel::abort(404))?;
-    let fields: Vec<_> = form.fields().collect();
-    upload_rules(&fields, &form.access(user).await?, path, Operation::Create)
 }
 
 pub(super) async fn validated_with_files<U: Send + Sync + 'static>(

@@ -14,11 +14,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments(action)): Params<Segments<String>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let menu_action = panel
-        .user_menu_action(&action)
+    run(&panel, find(&panel, &action)?, &user, input).await
+}
+
+pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> laravel::Result<&'a AnyPanelAction<U>> {
+    panel
+        .user_menu_action(action)
         .filter(|_| !panel.navigation.shell.without_user_menu)
-        .ok_or_else(|| laravel::abort(404))?;
-    run(&panel, menu_action, &user, input).await
+        .ok_or_else(|| laravel::abort(404))
 }
 
 pub(crate) async fn run<U: PanelUser>(

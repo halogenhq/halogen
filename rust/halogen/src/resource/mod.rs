@@ -35,7 +35,7 @@ pub(crate) use self::capabilities::Sealed;
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
-    ResourceTenancy, ResourceWrites,
+    ResourceTenancy, ResourceWrites, RunsOn,
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};

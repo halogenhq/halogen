@@ -158,7 +158,7 @@ func TestACategoryCopyKeepsTheWritersScopeAndRejectsAnOversizedSelection(t *test
 	run := func(posts []int64) *webtest.Response {
 		return halogentest.CallAction(writer.WithoutRedirects(), "/admin/forge/posts/1", "copy-category-to-selected", map[string]any{"posts": posts})
 	}
-	run(make([]int64, 1001)).AssertStatus(413)
+	run(make([]int64, 1001)).AssertUnprocessable()
 	run([]int64{target.ID, other.ID}).AssertFound()
 	got := client.Find[models.Post](target.ID)
 	if got.CategoryID == nil || *got.CategoryID != *client.Find[models.Post](1).CategoryID || client.Find[models.Post](other.ID).CategoryID != nil {

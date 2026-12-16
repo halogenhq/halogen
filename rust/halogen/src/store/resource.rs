@@ -22,7 +22,7 @@ use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
 use crate::entries::{InfolistAccess, InfolistSpec};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::form::{Field, FieldAccess, FileRules, FormData, FormSpec, ItemKeys, Operation, StoredFiles, json_schema};
+use crate::form::{Field, FieldAccess, FormData, FormSpec, ItemKeys, Operation, StoredFiles, json_schema};
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -40,7 +40,7 @@ use crate::resource::{
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites,
+    ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
 use crate::table::columns::image_column::resolve_image_urls;
@@ -1677,22 +1677,24 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         })
     }
 
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a R::User,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
+    fn action_form<'a>(&'a self, user: &'a R::User, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
         Box::pin(async move {
-            let Some(key) = key else {
-                return Err(laravel::abort(404));
-            };
-            let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
-            let store = laravel::resolve::<R::Store>().await?;
-            let record = find::<R>(&store, user, key).await?;
-            let record = ErasedRecord::new(self.slug(), &record);
-            actions.upload(user, &record, action, path).await
+            match on {
+                RunsOn::Record(key) => {
+                    let actions = self.parts().actions_of(action.split('.').next().unwrap_or_default())?;
+                    let store = laravel::resolve::<R::Store>().await?;
+                    let record = find::<R>(&store, user, key).await?;
+                    actions
+                        .form(user, &ErasedRecord::new(self.slug(), &record), action)
+                        .await
+                }
+                RunsOn::NoRecord => Err(laravel::abort(404)),
+                RunsOn::Selection => {
+                    let form = self.parts().toolbar_actions.find(action)?.form()?;
+                    R::check_view_any(user).await?.authorize()?;
+                    Ok(form)
+                }
+            }
         })
     }
 
