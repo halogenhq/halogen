@@ -23,6 +23,8 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | active icon | The icon shown while that navigation item is active | selected icon, current icon |
 | plugin | A package that adds resources, pages, assets or settings to the panels that install it | extension, add-on |
 | renderer | The frontend that draws a panel's schema | theme, UI |
+| theme | What a panel's renderer looks like: a package's stylesheet that `theme_preset` or `ThemePreset` layers over the renderer's, or the application's compiled stylesheet that `theme` or `Theme` loads in its place. It has no component, script or markup | skin, template, style, renderer |
+| theme contract | The design tokens that a packaged theme may set and the CSS hooks that its rules may select, under one version, which the theme declares | theme API, theme schema |
 | form defaults | Panel choices for trimming, picker seconds and live validation that fields can override | form config, field defaults |
 
 ### What the builders declare
@@ -100,6 +102,8 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | label | Words, or a catalog's key read in the request's locale, that name or explain something on a page | title, caption, name |
 | toast | A transient message flashed in the `toasts` array | notification, alert, flash |
 | notification | A message presented by a toast or the panel bell | toast, alert |
+| design token | A CSS custom property that the theme contract names, such as `--radius`, which every renderer reads | variable, theme setting |
+| CSS hook | A `data-halogen-*` attribute that names a part of the panel or its state for a stylesheet | render hook, selector, class |
 | custom element | A web component hosted through the shared property and event contract | widget, plugin |
 | control | What a renderer draws for a person to press, type into or navigate | field, widget, input |
 

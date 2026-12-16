@@ -19,10 +19,10 @@ import (
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
-// its plugins. With --advisories it fetches the plugin directory's
-// advisories, and warns about each plugin whose version one names. It
-// reports, and fails only with --strict, or when the advisories can't be
-// fetched.
+// its plugins and themes. With --advisories it fetches the plugin
+// directory's advisories, and warns about each plugin whose version one
+// names. It reports, and fails only with --strict, or when the advisories
+// can't be fetched.
 type Doctor struct {
 	advisories bool
 	strict     bool
@@ -111,6 +111,15 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 			}
 			c.Table([]string{"Plugin", "Version", "Schema", "Asset modules", "Settings"}, rows)
 			pluginAdvisories(c, report.Plugins)
+		}
+		if len(report.Themes) > 0 {
+			c.NewLine()
+			c.Info("Themes")
+			var rows [][]string
+			for _, theme := range report.Themes {
+				rows = append(rows, []string{theme.ID, strconv.Itoa(theme.Contract)})
+			}
+			c.Table([]string{"Theme", "Theme contract"}, rows)
 		}
 		for _, resource := range report.Resources {
 			c.NewLine()

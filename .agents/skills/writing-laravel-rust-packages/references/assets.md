@@ -32,10 +32,10 @@ All three answer through `respond` in `http/handlers/assets.rs`, and `conformanc
 The page links `fonts.css`, then the renderer's `app.css` or the host's theme in its place, then each theme preset, the asset modules' stylesheets and the `Panel::stylesheet`s. The branding's fonts and its nonced `<style>` follow. A later one wins at equal specificity.
 
 - **A host's theme.** `Panel::theme(url)` names a file of the public directory, the Tailwind build that `make:halogen-theme` sets up (`panel/branding/mod.rs`). The boot refuses a missing file. It is a `PublicFile`, linked at its content hash.
-- **A theme crate** implements `halogen::Theme` (`theme.rs`): an `ID`, `ASSETS` with a `theme.css`, an optional `DENSITY` and `colors()`.
+- **A theme crate** implements `halogen::Theme` (`theme.rs`): an `ID`, the `CONTRACT` version it targets, `ASSETS` with a `theme.css`, an optional `DENSITY` and `colors()`.
   - `Panel::theme_preset::<T>()` serves its files at `/vendor/{ID}/`. The panel's own `colors` and `density` win over the theme's.
-  - The boot refuses an ID under `halogen`, files without `theme.css`, and a stylesheet that loads a missing file or an origin which the panel's policy doesn't allow.
-  - A theme brings no component and no script. `halogen::testing::assert_theme_conforms::<T, R>()` checks it.
+  - The boot refuses another version of the theme contract than `theme.rs`'s own `CONTRACT`, an ID under `halogen`, files without `theme.css`, and a stylesheet that loads a missing file or an origin which the panel's policy doesn't allow.
+  - A theme brings no component and no script. `halogen::testing::assert_theme_conforms::<T, R>()` checks it against that version's tokens and hooks, which `resources/theme-contract.json` copies from core.
 - **Colours.** `panel/branding/palette.rs` derives a brand colour's shades. Its Go twin is `go/internal/palette/palette.go`.
 
 ## Asset modules

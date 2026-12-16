@@ -1,7 +1,10 @@
 package bundle
 
 import (
+	"encoding/json/v2"
 	"net/http"
+	"os"
+	"strconv"
 	"testing"
 	"testing/fstest"
 )
@@ -35,5 +38,19 @@ func TestTheCompressedCopyGoesToAClientThatAcceptsBrotli(t *testing.T) {
 	}
 	if _, ok := Brotli(files, "fonts.css", http.Header{"Accept-Encoding": {"br"}}); ok {
 		t.Error("a file with no copy has one")
+	}
+}
+
+func TestTheThemeContractIsCores(t *testing.T) {
+	data, err := os.ReadFile("../../../packages/core/css/theme-contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var versions map[string]any
+	if err := json.Unmarshal(data, &versions); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := versions[strconv.Itoa(ThemeContract)]; !ok || len(versions) != ThemeContract {
+		t.Errorf("core's theme-contract.json has %d versions, and version %d isn't its last", len(versions), ThemeContract)
 	}
 }

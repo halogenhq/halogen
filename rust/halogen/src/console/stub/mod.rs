@@ -105,6 +105,7 @@ const NAMES: [&str; 120] = [
     "plugin.crate.register-migrations.rs.stub",
     "plugin.crate.release.yml.stub",
     "plugin.crate.rs.stub",
+    "plugin.crate.stylelint.config.mjs.stub",
     "plugin.crate.test.rs.stub",
     "plugin.crate.toml.stub",
     "plugin.module.element.js.stub",

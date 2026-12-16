@@ -530,6 +530,18 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
 }
 
 #[laravel::test]
+async fn both_panels_layer_the_house_style_over_their_stylesheet(app: Application) {
+    for page in ["/admin/login", "/write/register"] {
+        let html = app.get(page).await.assert_ok().text();
+        let stylesheet = html.find("/build/halogen/theme.css?id=").expect("the stylesheet");
+        let house_style = html
+            .find("/vendor/forge-theme/theme.css?id=")
+            .expect("the house style at its content hash");
+        assert!(stylesheet < house_style, "{page}: {html}");
+    }
+}
+
+#[laravel::test]
 async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 

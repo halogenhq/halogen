@@ -32,8 +32,12 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	result := client.Command("halogen:doctor --json").AssertSuccessful()
 	var report struct {
 		Panels []struct {
-			ID        string   `json:"id"`
-			Findings  []string `json:"findings"`
+			ID       string   `json:"id"`
+			Findings []string `json:"findings"`
+			Themes   []struct {
+				ID       string `json:"id"`
+				Contract int    `json:"contract"`
+			} `json:"themes"`
 			Resources []struct {
 				Slug   string `json:"slug"`
 				Policy []struct {
@@ -51,6 +55,9 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 		report.Panels[0].ID != "admin" || len(report.Panels[0].Findings) != 0 ||
 		report.Panels[1].ID != "write" || len(report.Panels[1].Findings) != 0 {
 		t.Fatalf("the report is %+v", report)
+	}
+	if themes := report.Panels[0].Themes; len(themes) != 1 || themes[0].ID != "forge-theme" || themes[0].Contract != 1 {
+		t.Fatalf("the themes' report is %+v", themes)
 	}
 	posts := report.Panels[0].Resources[0]
 	if posts.Slug != "posts" || posts.Policy[0].Ability != "view_any" || posts.Policy[0].Method != "policies.ViewAnyPosts" {

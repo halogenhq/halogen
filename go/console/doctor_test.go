@@ -27,19 +27,24 @@ func (uptime) Register(panel *halogen.Panel[operator]) {
 	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "uptime", files, "uptime.js").Schema(schema.VersionNumber))
 }
 
-func TestTheDoctorPrintsThePanelsPlugins(t *testing.T) {
-	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
+func TestTheDoctorPrintsThePanelsPluginsAndThemes(t *testing.T) {
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{}).
+		ThemePreset(halogen.NewTheme("soft-theme", 1, fstest.MapFS{"theme.css": {}}))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
 
 	client.Command("halogen:doctor").AssertSuccessful().
 		AssertOutputContains("uptime (console.uptime)").
 		AssertOutputContains("uptime/uptime.js (custom elements)").
-		AssertOutputContains("none")
+		AssertOutputContains("none").
+		AssertOutputContains("Theme contract").
+		AssertOutputContains("soft-theme")
 	client.Command("halogen:doctor --json").AssertSuccessful().
 		AssertOutputContains(`"assetModules": [`).
 		AssertOutputContains(`"module": "uptime/uptime.js",`).
 		AssertOutputContains(`"renderer": null`).
-		AssertOutputContains(`"settings": "none"`)
+		AssertOutputContains(`"settings": "none"`).
+		AssertOutputContains(`"id": "soft-theme",`).
+		AssertOutputContains(`"contract": 1`)
 }
 
 func TestTheDoctorReadsTheDirectorysAdvisoriesOnlyWhenAsked(t *testing.T) {

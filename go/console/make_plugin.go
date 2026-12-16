@@ -229,6 +229,7 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
 		{at("LICENSE"), "plugin.module.license.stub"},
 		{at(".gitignore"), "plugin.module.gitignore.stub"},
+		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
 		{at(".github/dependabot.yml"), "plugin.module.dependabot.yml.stub"},
 		{at(".github/workflows/ci.yml"), "plugin.module.ci.yml.stub"},
 		{at(".github/workflows/compatibility.yml"), "plugin.module.compatibility.yml.stub"},

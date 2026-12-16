@@ -129,6 +129,7 @@ fn make_crate(
         (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
         (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
         (path(".gitignore"), "plugin.crate.gitignore.stub"),
+        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
         (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
         (path(".github/workflows/ci.yml"), "theme.crate.ci.yml.stub"),
         (path(".github/workflows/release.yml"), "theme.crate.release.yml.stub"),
@@ -145,10 +146,12 @@ fn make_crate(
         .repository
         .map(|url| format!("\n    \"repository\": \"{url}\","))
         .unwrap_or_default();
+    let contract = crate::theme::CONTRACT.to_string();
     let values = [
         ("theme", theme.as_str()),
         ("title", &title),
         ("id", id),
+        ("contract", &contract),
         ("crate_name", &crate_name),
         ("lib", &lib),
         ("halogen", env!("CARGO_PKG_VERSION")),
@@ -273,6 +276,7 @@ mod tests {
             "pub struct Soft;",
             "impl Theme for Soft {",
             r#"const ID: &'static str = "soft-theme";"#,
+            "const CONTRACT: u32 = 1;",
             r#"const ASSETS: Embedded = laravel::embed!("dist");"#,
         ] {
             assert!(lib.contains(line), "{line}\n{lib}");
@@ -315,6 +319,12 @@ mod tests {
         // Its CI and release, which publish the crate and the package at one version.
         let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
         assert!(ci.contains("npm pack --dry-run --json"), "{ci}");
+        assert!(ci.contains("run: npx --yes stylelint@18.2.0 'dist/**/*.css'\n"), "{ci}");
+        assert!(
+            project
+                .read(&format!("{root}/stylelint.config.mjs"))
+                .contains("ignoreProperties: ['/^--/']")
+        );
         assert!(ci.contains("${{ github.workflow }}"), "{ci}");
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         assert!(release.contains("cargo publish") && release.contains("npm publish --access public"));

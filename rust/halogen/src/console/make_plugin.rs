@@ -357,6 +357,7 @@ fn make_crate(
         (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
         (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
         (path(".gitignore"), "plugin.crate.gitignore.stub"),
+        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
         (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
         (path(".github/workflows/ci.yml"), "plugin.crate.ci.yml.stub"),
         (
@@ -814,6 +815,7 @@ mod tests {
             "run: git diff --exit-code -- dist",
             "for file in dist/link-checker.js; do",
             "run: cargo package --features laravel-rust/database-sqlite",
+            "run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'",
             "obi1kenobi/cargo-semver-checks-action@",
             "rustsec/audit-check@",
             "zizmorcore/zizmor-action@",

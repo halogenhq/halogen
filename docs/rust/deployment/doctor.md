@@ -1,6 +1,6 @@
 ---
 title: Check a release with halogen:doctor
-description: Inspect tables, indexes, storage, unsafe release settings and the plugins of each panel, with their security advisories, before a release takes traffic.
+description: Inspect tables, indexes, storage, unsafe release settings and each panel's plugins, with their advisories, and themes before a release takes traffic.
 type: how-to
 related:
   - deployment/index
@@ -21,9 +21,9 @@ Use the same configuration as the release. The doctor inspects each registered m
 laravel halogen:doctor
 ```
 
-Read the report by panel ID. Each panel has findings, plugin details and a section for each resource. Check the ability mappings even when the final count is zero. For example, a resource can use `update` to authorize viewing.
+Read the report by panel ID. Each panel has findings, its plugins and themes, and a section for each resource. Check the ability mappings even when the final count is zero. For example, a resource can use `update` to authorize viewing.
 
-## List the panel's plugins
+## List the panel's plugins and themes [#list-the-panels-plugins]
 
 The **Plugins** table follows registration order. Include the matching row when reporting a plugin issue.
 
@@ -36,6 +36,8 @@ The **Plugins** table follows registration order. Include the matching row when 
 | Config section | `set` for an application section, `none` for no settings and `default` when built without application configuration. |
 
 `make:halogen-plugin --crate` takes the version from the manifest. An application plugin can leave it unset. See [plugin versions](../plugins/reference.md#version) for `VERSION` and `SCHEMA`.
+
+A panel with theme crates has a **Themes** table too, in the order it layers them. **Theme** is the theme's ID, such as `soft-theme`, and **Theme contract** the version of the [theme contract](../../shared/themes.md#the-theme-contract) that it targets.
 
 ## Check the plugins for advisories
 
@@ -70,6 +72,7 @@ laravel halogen:doctor --json
 | `id` | Panel identifier. |
 | `findings` | Panel-level messages. |
 | `plugins` | Entries with `id`, `name`, `version`, `schema`, `assetModules` and `configSection`. An undeclared version is `null`. Each module has `module` and `renderer`, with `null` for custom elements. |
+| `themes` | Entries with `id` and `contract`, the version of the theme contract. |
 | `resources` | Entries with `slug`, `policy` and `findings`. Each policy entry pairs an `ability` with a `method`. |
 
 With `--advisories`, each plugin also has `advisories`, an array that is empty when none names its version. An entry has `id`, `severity` (`low`, `medium`, `high` or `critical`), `summary`, `url` and `fixed`, which is `null` while no version has the fix.
@@ -224,7 +227,7 @@ Each probe counts rows, inspects tables and writes and deletes a test file. The 
 
 ## What the doctor doesn't check
 
-Check column types, full-text or trigram indexes and unregistered models separately. Plugin schema or configuration errors can prevent boot before you see a plugin report.
+Check column types, full-text or trigram indexes and unregistered models separately. A plugin's schema or configuration error, or a theme for another version of the contract, prevents the boot before you see a report.
 
 Use the [production checklist](checklist.md) to verify proxy trust, HTTPS, debug settings and the worker and scheduler processes.
 

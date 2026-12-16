@@ -280,7 +280,7 @@ laravel halogen:stubs
 
 `halogen:doctor`
 
-The doctor inspects each listed panel's database, its runtime settings and the tables that its features need, and lists its plugins. The report has a heading for each panel. Under it come the panel's findings, its plugins with their versions, schema versions, asset modules and settings, and each resource's policy functions and findings.
+The doctor inspects each listed panel's database, its runtime settings and the tables that its features need, and lists its plugins and themes. The report has a heading for each panel. Under it come the panel's findings, its plugins with their versions, schema versions, asset modules and settings, its themes with the version of the theme contract they target, and each resource's policy functions and findings.
 
 Run it after the migrations. An error during the inspection fails either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
 
@@ -294,7 +294,7 @@ laravel halogen:doctor --strict
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it, the doctor only advises and exits with `0`. |
 | `--advisories` | Fetches the plugin directory's security advisories and counts each one that names an installed plugin's version as a problem. The command fails when it can't fetch them. |
-| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings and advisories |
+| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins`, `themes` and `resources`, and `problems`, the count of findings and advisories |
 
 ## Coding agents [#halogenmcp]
 

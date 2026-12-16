@@ -6,6 +6,8 @@
     --ring: #ddd6fe;
 }
 
-[data-halogen-density='compact'] {
-    --row-h: 2.25rem;
+@media (pointer: fine) {
+    [data-halogen-density='compact'] {
+        --row-h: 2.25rem;
+    }
 }

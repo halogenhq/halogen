@@ -132,6 +132,7 @@ npm run copies:restore
 | `src/http`, `resources/views` | The website's own pages, its login page, the preview of a post and the mails |
 | `src/jobs.rs`, `src/events.rs`, `src/console` | The reindex of a saved post, the event of a reader's comment, and the schedule |
 | `plugins/redirects` | The Redirects plugin, a crate of its own with its tests, its stylesheet and its custom elements |
+| `themes/forge` | The house style of both panels, a theme crate with its test |
 | `database` | The migrations, and a seeder for each desk |
 | `resources/lang` | Halogen's messages in Vietnamese, and the application's two catalogs |
 | `resources/js/halogen` | The components in TSX, beside the JSON Schema of each one's props |
@@ -153,7 +154,7 @@ DATABASE_URL='sqlite:///tmp/halogen_demo.sqlite?mode=rwc' cargo test -p halogen-
 
 - `--test posts` runs one area. The areas are the directories of `tests`.
 - `--test conformance` runs the shared cases of `conformance/http`, the walks over every resource and each role's view of the posts among them.
-- `-p halogen-redirects` runs the plugin's own tests.
+- `-p halogen-redirects` runs the plugin's own tests, and `-p halogen-forge-theme` the theme's.
 
 Every page, flash and JSON response that a test reads is validated against the contract.
 
@@ -232,6 +233,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | The React renderer, whose bundle the panel serves at `/vendor/halogen-react/` | The map picker, the next meetup and the Calendar are React components. | `renderer::<React>()`; `tests/panel/routes.rs` | `react.New()` among the packages of `bootstrap/app.go` and as each panel's `Renderer`; `tests/panel/theme_test.go` | [Declarations, the schema and the renderer](../../../docs/rust/concepts/schema-and-renderers.md) |
 | An asset module at its content hash, which lists the components and pages it registers | The Calendar and the newsroom's components, `/build/halogen-extensions/extensions.js`. A page whose component no module lists fails the boot. | `asset_module`, `resources/js/halogen-extensions.ts`; `tests/panel/boot_check.rs` | `AssetModules`, `halogen.NewAssetModule` with `Components` and `Pages`; `tests/panel/theme_test.go` | [Register and serve asset modules](../../../docs/rust/extending/asset-modules.md) |
 | A theme compiled from the renderer's stylesheet and loaded in its place | The month grid and the map need utilities that no Halogen component uses. `/build/halogen/theme.css`. | `theme`, `resources/css/halogen/theme.css`; `tests/panel/shell.rs` | `Theme`; `tests/panel/theme_test.go` | [Load a custom theme](../../../docs/rust/extending/themes.md) |
+| A theme crate, layered over that stylesheet | The publisher's two panels share one house style: corners close to the straight edges of the mark's anvil, and figures that line up in the desks' tables and stats. It sets the contract's tokens and hooks alone. `/vendor/forge-theme/theme.css`, `custom-components.spec.ts`. | `theme_preset::<Forge>()`, the crate `themes/forge`; `tests/panel/shell.rs`, `themes/forge/tests/theme.rs` | `ThemePreset(forge.Theme())`, the package `themes/forge`; `tests/panel/theme_test.go` | [Load a custom theme](../../../docs/rust/extending/themes.md#write-a-theme-crate) |
 | The brand: name, logo in both themes, its height, the collapsed sidebar's mark and the favicon | Staff know the magazine's panel at a glance. The name comes from `APP_NAME`, which titles every page. | `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon` | `BrandLogo`, `DarkModeBrandLogo`, `BrandLogoHeight`, `BrandLogoCollapsed`, `Favicon` | [Brand a panel](../../../docs/rust/panels/branding.md) |
 | The touch icon, web manifest and theme color | Staff pin the panel to their phones' home screens, where it opens like an app. | `touch_icon`, `manifest`, `theme_color`; `tests/panel/shell.rs` | `TouchIcon`, `Manifest`, `ThemeColor`; `tests/panel/theme_test.go` | [Brand a panel](../../../docs/rust/panels/branding.md) |
 | The accent from an opaque CSS color | The portal's blue, whose shades pass 4.5:1 in either theme, tells a staff writer which of the two panels they work in. The newsroom's panel keeps Halogen's own accent. | `colors`, `Colors::new().primary("#1447e6")` in `src/write/mod.rs`; `tests/panel/routes.rs` | `Colors` in `write/panel.go`; `tests/panel/theme_test.go` | [Colors](../../../docs/rust/panels/colors.md) |
@@ -935,7 +937,7 @@ The magazine has no use for these features, in either edition unless an entry na
 
 - **The shell's other knobs:** `Panel::home_url`, the sidebar's width and collapse, `navigation_with`, `without_navigation`, `without_topbar`, `without_breadcrumbs`, `max_content_width`, `Density::Compact`, the bell's and the toasts' place, and a navigation item's badge and active icon. [Organize the navigation](../../../docs/rust/panels/navigation.md), [Set content widths and navigation layout](../../../docs/rust/panels/layout.md).
 - **A cluster's dashboard, custom page and badges.** [Group resources in a cluster](../../../docs/rust/panels/clusters.md).
-- **The brand's other knobs:** `brand_name`, `default_theme_mode`, `without_dark_mode`, `force_dark_mode`, fonts, the monogram, registered colors and a theme package. The Forge's only token is its accent. [Brand a panel](../../../docs/rust/panels/branding.md), [Colors](../../../docs/rust/panels/colors.md), [Load a custom theme](../../../docs/rust/extending/themes.md).
+- **The brand's other knobs:** `brand_name`, `default_theme_mode`, `without_dark_mode`, `force_dark_mode`, fonts, the monogram and registered colors, and a theme's own colors and density. [Brand a panel](../../../docs/rust/panels/branding.md), [Colors](../../../docs/rust/panels/colors.md), [Load a custom theme](../../../docs/rust/extending/themes.md#write-a-theme-crate).
 - **The host's own stylesheet, routes and boot:** `Panel::stylesheet`, `Panel::routes` and `Panel::on_boot`. The theme carries the styles, and the public pages are the website's routes.
 - **The login's paths and pages:** its route slugs, `without_revealable_passwords` and password reset pages of the application's own. [Configure login](../../../docs/rust/users-and-access/login.md).
 - **Guest access:** both panels have tenants, which a guest belongs to none of. Its place is a public programme of meetups, on a panel without tenants. [Open pages to guests](../../../docs/rust/users-and-access/guest-access.md).

@@ -24,6 +24,7 @@ import (
 	"demo/models"
 	"demo/policies"
 	"demo/resources"
+	"demo/themes/forge"
 	"redirects"
 )
 
@@ -170,6 +171,7 @@ func Panel() *halogen.Panel[models.User] {
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
 			Pages("Calendar")).
 		Theme("/build/halogen/theme.css").
+		ThemePreset(forge.Theme()).
 		// The plugin keeps the old links of the posts, which it lists with
 		// its Check a link page in the Website cluster, beside the
 		// publication's settings, and its link to Search Console under the

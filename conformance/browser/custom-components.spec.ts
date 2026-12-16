@@ -44,7 +44,10 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
                     .getByRole('link', { name: 'Dashboard' })
                     .getByRole('img', { includeHidden: true })
                     .evaluate((icon) => [...icon.children].map((path) => path.getAttribute('d'))),
-            { message: "the dashboard's item draws lucide's anvil, which `Panel::icons` gives it in place of the panel's own" },
+            {
+                message:
+                    "the dashboard's item draws lucide's anvil, which `Panel::icons` gives it in place of the panel's own",
+            },
         )
         .toContain('M9 12v5');
     await expect(
@@ -98,14 +101,18 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     expect(today.offset, "and a day's number starts where its weekday's name does").toBeLessThan(1);
 
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
-    // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The Redirects plugin's
-    // stylesheet follows it.
+    // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The magazine's house
+    // style follows it, then the Redirects plugin's stylesheet.
     const stylesheets = await page.evaluate(() =>
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );
-    expect(stylesheets, "Halogen's fonts, the theme in place of Halogen's stylesheet, then the plugin's").toEqual([
+    expect(
+        stylesheets,
+        "Halogen's fonts, the theme in place of Halogen's stylesheet, the house style, then the plugin's",
+    ).toEqual([
         `/vendor/halogen-${renderer}/fonts.css`,
         '/build/halogen/theme.css',
+        '/vendor/forge-theme/theme.css',
         '/vendor/redirects/redirects.css',
     ]);
     await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');

@@ -22,10 +22,11 @@ import (
 const LargeTable = 100_000
 
 // Report is what halogen:doctor found of a panel: its own problems, its
-// plugins and each resource's problems.
+// plugins and themes, and each resource's problems.
 type Report struct {
 	Findings  []string   `json:"findings"`
 	Plugins   []Plugin   `json:"plugins"`
+	Themes    []Theme    `json:"themes"`
 	Resources []Resource `json:"resources"`
 }
 
@@ -96,6 +97,14 @@ type AssetModule struct {
 	// Renderer is the ID of the renderer that it is written for, or nil for
 	// custom elements, which every renderer hosts.
 	Renderer *string `json:"renderer"`
+}
+
+// Theme is one of the panel's theme presets.
+type Theme struct {
+	// ID is the theme's ID, such as soft-theme.
+	ID string `json:"id"`
+	// Contract is the version of the theme contract that it targets.
+	Contract int `json:"contract"`
 }
 
 // Count returns how many problems the report holds, the panel's, its

@@ -363,7 +363,8 @@ jobs:
             --remap 'https://halogenhq.dev/rust/docs/0.x/upgrade/([0-9-]+) file://${{ github.workspace }}/docs/rust/upgrade/$1.md'
             'docs/**/*.md' README.md CHANGELOG.md SECURITY.md .github/CONTRIBUTING.md
             contract/README.md 'packages/*/README.md' 'rust/halogen*/README.md' go/README.md
-            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md rust/examples/shop/README.md
+            rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
+            rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
 
   # The oldest toolchain that the published crates' `rust-version` promises.

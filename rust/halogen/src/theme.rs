@@ -25,6 +25,7 @@ use crate::{Colors, PanelUser};
 ///
 /// impl halogen::Theme for Soft {
 ///     const ID: &'static str = "soft-theme";
+///     const CONTRACT: u32 = 1;
 ///     const ASSETS: Embedded = laravel::embed!("dist");
 ///     const DENSITY: Option<Density> = Some(Density::Compact);
 ///
@@ -42,6 +43,11 @@ pub trait Theme: 'static {
     /// serves [`ASSETS`](Self::ASSETS) at `/vendor/{ID}/`.
     const ID: &'static str;
 
+    /// The version of the theme contract that the theme targets, as a literal, such as `1`: the design tokens that it
+    /// may set and the frozen `data-halogen-*` hooks that its rules may select. The panel fails to boot when this
+    /// Halogen draws another version.
+    const CONTRACT: u32;
+
     /// The theme's files, which `laravel::embed!` embeds: `theme.css`, its stylesheet, and the fonts, images and
     /// stylesheets that it loads by paths relative to it.
     const ASSETS: Embedded;
@@ -58,11 +64,14 @@ pub trait Theme: 'static {
 
 pub(crate) const STYLESHEET: &str = "theme.css";
 
+pub(crate) const CONTRACT: u32 = 1;
+
 #[derive(Debug, Clone)]
 pub(crate) struct Preset {
     type_id: TypeId,
     pub(crate) id: &'static str,
     pub(crate) name: &'static str,
+    pub(crate) contract: u32,
     pub(crate) assets: Embedded,
     pub(crate) density: Option<Density>,
     pub(crate) colors: Colors,
@@ -75,6 +84,7 @@ impl Preset {
             type_id: TypeId::of::<T>(),
             id: T::ID,
             name: crate::boot::short_name::<T>(),
+            contract: T::CONTRACT,
             assets: T::ASSETS,
             density: T::DENSITY,
             colors: T::colors(),
@@ -88,6 +98,23 @@ impl Preset {
 
     pub(crate) fn href(&self) -> String {
         laravel::url::vendor_asset(self.id, STYLESHEET)
+    }
+
+    pub(crate) fn contract_problem(&self) -> Option<String> {
+        let theirs = self.contract;
+        if theirs == CONTRACT {
+            return None;
+        }
+        let fix = if theirs > CONTRACT {
+            format!(
+                "update Halogen to a release that draws version {theirs}, or take the theme's release for version {CONTRACT}"
+            )
+        } else {
+            format!("update the theme to its release for version {CONTRACT}")
+        };
+        Some(format!(
+            "it targets version {theirs} of the theme contract, but this Halogen draws version {CONTRACT}: {fix}"
+        ))
     }
 
     pub(crate) fn version(&self) -> Option<String> {
@@ -183,7 +210,10 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     for (index, preset) in presets.iter().enumerate() {
         let (_, own) = preset.stylesheets(&panel.http.content_security_policy);
         problems.extend(
-            own.into_iter()
+            preset
+                .contract_problem()
+                .into_iter()
+                .chain(own)
                 .map(|problem| format!("the theme `{}`: {problem}", preset.name)),
         );
         if let Some(other) = presets[..index].iter().find(|other| other.id == preset.id) {
@@ -258,6 +288,16 @@ pub(crate) struct Sheet {
     pub(crate) rules: Vec<Rule>,
     pub(crate) properties: Vec<String>,
     pub(crate) urls: Vec<(Directive, String)>,
+    pub(crate) selected: Vec<Selected>,
+}
+
+/// What a rule's selector names of the page.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) enum Selected {
+    Attribute(String),
+    Class(String),
+    Id(String),
+    Element(String),
 }
 
 #[derive(Debug, Default)]
@@ -276,7 +316,7 @@ impl Sheet {
         let mut reader = Reader {
             sheet: &mut sheet,
             rule: None,
-            font_face: false,
+            block: Block::Style,
             nested: false,
         };
         // A rule that doesn't parse is skipped, as the browser skips it.
@@ -288,16 +328,23 @@ impl Sheet {
 struct Reader<'a> {
     sheet: &'a mut Sheet,
     rule: Option<usize>,
-    font_face: bool,
+    block: Block,
     nested: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Block {
+    Style,
+    FontFace,
+    Keyframes,
+}
+
 impl Reader<'_> {
-    fn body(&mut self, input: &mut Parser<'_>, rule: Option<usize>, font_face: bool) {
+    fn body(&mut self, input: &mut Parser<'_>, rule: Option<usize>, block: Block) {
         let mut reader = Reader {
             sheet: &mut *self.sheet,
             rule,
-            font_face,
+            block,
             nested: true,
         };
         let body: RuleBodyParser<'_, '_, Reader<'_>, (), ()> = RuleBodyParser::new(input, &mut reader);
@@ -307,8 +354,7 @@ impl Reader<'_> {
 
 enum AtRule {
     Import(Option<String>),
-    FontFace,
-    Other,
+    Block(Block),
 }
 
 impl<'i> QualifiedRuleParser<'i> for Reader<'_> {
@@ -318,7 +364,12 @@ impl<'i> QualifiedRuleParser<'i> for Reader<'_> {
 
     fn parse_prelude(&mut self, input: &mut Parser<'i>) -> Result<Vec<String>, ParseError<()>> {
         let start = input.position();
-        while input.next().is_ok() {}
+        // A keyframe's `from` names no element.
+        if self.block == Block::Keyframes {
+            while input.next().is_ok() {}
+        } else {
+            select(input, &mut self.sheet.selected);
+        }
         let selectors = input.slice_from(start).split(',').map(|selector| {
             selector
                 .chars()
@@ -341,7 +392,7 @@ impl<'i> QualifiedRuleParser<'i> for Reader<'_> {
             });
             self.sheet.rules.len() - 1
         });
-        self.body(input, rule, false);
+        self.body(input, rule, self.block);
         Ok(())
     }
 }
@@ -354,8 +405,9 @@ impl<'i> AtRuleParser<'i> for Reader<'_> {
     fn parse_prelude(&mut self, name: CowRcStr<'i>, input: &mut Parser<'i>) -> Result<AtRule, ParseError<()>> {
         let rule = match &*name {
             name if name.eq_ignore_ascii_case("import") => AtRule::Import(import_url(input)),
-            name if name.eq_ignore_ascii_case("font-face") => AtRule::FontFace,
-            _ => AtRule::Other,
+            name if name.eq_ignore_ascii_case("font-face") => AtRule::Block(Block::FontFace),
+            name if name.to_ascii_lowercase().ends_with("keyframes") => AtRule::Block(Block::Keyframes),
+            _ => AtRule::Block(Block::Style),
         };
         while input.next().is_ok() {}
         Ok(rule)
@@ -374,7 +426,14 @@ impl<'i> AtRuleParser<'i> for Reader<'_> {
         _start: &ParserState,
         input: &mut Parser<'i>,
     ) -> Result<(), ParseError<()>> {
-        self.body(input, None, matches!(rule, AtRule::FontFace));
+        self.body(
+            input,
+            None,
+            match rule {
+                AtRule::Block(block) => block,
+                AtRule::Import(_) => Block::Style,
+            },
+        );
         Ok(())
     }
 }
@@ -390,7 +449,7 @@ impl<'i> DeclarationParser<'i> for Reader<'_> {
         _start: &ParserState,
     ) -> Result<(), ParseError<()>> {
         let start = input.position();
-        let directive = if self.font_face && name.eq_ignore_ascii_case("src") {
+        let directive = if self.block == Block::FontFace && name.eq_ignore_ascii_case("src") {
             Directive::FontSrc
         } else {
             Directive::ImgSrc
@@ -424,6 +483,46 @@ impl<'i> RuleBodyItemParser<'i, (), ()> for Reader<'_> {
         true
     }
 }
+
+// The names that a selector reads of the page, with those inside `:is(..)`, `:not(..)` and the like.
+fn select(input: &mut Parser<'_>, selected: &mut Vec<Selected>) {
+    let (mut after_colon, mut after_dot) = (false, false);
+    while let Ok(token) = input.next() {
+        match token.clone() {
+            Token::Colon => {
+                after_colon = true;
+                continue;
+            }
+            Token::Delim('.') => {
+                after_dot = true;
+                continue;
+            }
+            Token::Ident(name) if after_dot => selected.push(Selected::Class(name.to_string())),
+            Token::Ident(name) if !after_colon => selected.push(Selected::Element(name.to_string())),
+            Token::IDHash(name) | Token::Hash(name) => selected.push(Selected::Id(name.to_string())),
+            Token::SquareBracketBlock => {
+                let _ = input.parse_nested_block(|input| -> Result<(), ParseError<()>> {
+                    selected.push(Selected::Attribute(input.expect_ident()?.to_string()));
+                    Ok(())
+                });
+            }
+            Token::Function(name)
+                if SELECTOR_FUNCTIONS
+                    .iter()
+                    .any(|function| name.eq_ignore_ascii_case(function)) =>
+            {
+                let _ = input.parse_nested_block(|input| -> Result<(), ParseError<()>> {
+                    select(input, selected);
+                    Ok(())
+                });
+            }
+            _ => {}
+        }
+        (after_colon, after_dot) = (false, false);
+    }
+}
+
+const SELECTOR_FUNCTIONS: [&str; 6] = ["is", "not", "where", "has", "host", "host-context"];
 
 fn import_url(input: &mut Parser<'_>) -> Option<String> {
     match input.next().ok()?.clone() {
@@ -471,6 +570,7 @@ mod tests {
             type_id: TypeId::of::<()>(),
             id,
             name: "Fixture",
+            contract: CONTRACT,
             assets,
             density: None,
             colors: Colors::new(),
@@ -541,6 +641,46 @@ mod tests {
                 (Directive::FontSrc, "fonts/soft.woff2".to_owned()),
                 (Directive::ImgSrc, "images/grain.svg".to_owned()),
             ]
+        );
+    }
+
+    #[test]
+    fn a_rule_names_the_attributes_classes_ids_and_elements_that_it_selects() {
+        let sheet = Sheet::read(
+            "theme.css",
+            r#"[data-halogen-card]:is(.dark, :not(#main)) > h2::before { color: inherit; }
+            [data-halogen-sidebar]:nth-child(2n + 1):hover { & .brand { margin: 0; } }
+            @media (width >= 40rem) { [data-slot='card'] * { margin: 0; } }
+            @keyframes pulse { from { opacity: 0; } to { opacity: 1; } }"#,
+        );
+        let attribute = |name: &str| Selected::Attribute(name.to_owned());
+        assert_eq!(
+            sheet.selected,
+            [
+                attribute("data-halogen-card"),
+                Selected::Class("dark".to_owned()),
+                Selected::Id("main".to_owned()),
+                Selected::Element("h2".to_owned()),
+                attribute("data-halogen-sidebar"),
+                Selected::Class("brand".to_owned()),
+                attribute("data-slot"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_theme_for_another_version_of_the_contract_says_how_to_match_it() {
+        let targeting = |contract| Preset {
+            contract,
+            ..preset("soft-theme", SOFT)
+        };
+        assert_eq!(targeting(CONTRACT).contract_problem(), None);
+        assert_eq!(
+            targeting(0).contract_problem().as_deref(),
+            Some(
+                "it targets version 0 of the theme contract, but this Halogen draws version 1: update the theme to its \
+                 release for version 1"
+            )
         );
     }
 

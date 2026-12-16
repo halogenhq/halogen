@@ -25,6 +25,7 @@ import (
 	"demo/models"
 	"demo/policies"
 	"demo/resources"
+	"demo/themes/forge"
 )
 
 // panels declares what this package's panel shows its users.
@@ -88,7 +89,8 @@ func Panel() *halogen.Panel[models.User] {
 			NavigationIcon(schema.IconCalendar).
 			NavigationBadgeFunc(admin.WeekBadge(Words.Label(PortalMeetupsThisWeek)))).
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions/extensions.js").Pages("Calendar")).
-		Theme("/build/halogen/theme.css")
+		Theme("/build/halogen/theme.css").
+		ThemePreset(forge.Theme())
 }
 
 // A writer's own choice, apart from the staff panel's language.

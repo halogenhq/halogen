@@ -12,6 +12,9 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/str"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/bundle"
 )
 
 const (
@@ -68,7 +71,7 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	}
 	base := config.From(ctx).App.BasePath
 	if m.module {
-		return m.makeModule(c, base, c.Args[0], renderer.Bundle().Stylesheet)
+		return m.makeModule(c, base, c.Args[0], renderer)
 	}
 	if err := missing(base, themeEntry); err != nil {
 		return err
@@ -89,7 +92,7 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string) error {
+func (m *MakeTheme) makeModule(c *console.Console, base, name string, renderer halogen.Renderer) error {
 	theme := strings.TrimSuffix(str.Studly(name), "Theme")
 	if !token.IsIdentifier(theme) {
 		return console.Usagef("%q isn't a theme's name, such as Soft", name)
@@ -122,6 +125,7 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string
 		{at("CHANGELOG.md"), "plugin.module.changelog.md.stub"},
 		{at("LICENSE"), "plugin.module.license.stub"},
 		{at(".gitignore"), "theme.module.gitignore.stub"},
+		{at("stylelint.config.mjs"), "plugin.module.stylelint.config.mjs.stub"},
 		{at(".github/dependabot.yml"), "theme.module.dependabot.yml.stub"},
 		{at(".github/workflows/ci.yml"), "theme.module.ci.yml.stub"},
 		{at(".github/workflows/release.yml"), "plugin.module.release.yml.stub"},
@@ -133,14 +137,22 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string
 	if err := missing(base, paths...); err != nil {
 		return err
 	}
-	data := map[string]any{"Package": pkg, "ModulePath": modulePath, "Title": str.Headline(theme), "ID": strings.TrimPrefix(module, "halogen-")}
+	data := map[string]any{
+		"Package":        pkg,
+		"ModulePath":     modulePath,
+		"Title":          str.Headline(theme),
+		"ID":             strings.TrimPrefix(module, "halogen-"),
+		"Contract":       bundle.ThemeContract,
+		"RendererImport": rendererImport(renderer),
+		"Renderer":       rendererExpression(renderer),
+	}
 	for _, file := range goFiles {
 		if err := write(base, file[0], file[1], data); err != nil {
 			return err
 		}
 		c.Successf("Created `%s`.", file[0])
 	}
-	_, minor := halogenVersion()
+	version, minor := halogenVersion()
 	values := map[string]string{
 		"name":          module,
 		"module":        modulePath,
@@ -148,9 +160,12 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string
 		"id":            strings.TrimPrefix(module, "halogen-"),
 		"title":         str.Headline(theme),
 		"repository":    m.repository,
-		"stylesheet":    stylesheet,
+		"stylesheet":    renderer.Bundle().Stylesheet,
 		"halogen_minor": minor,
 		"require":       "",
+	}
+	if version != "" {
+		values["require"] = "\nrequire " + halogenModule + " " + version + "\n"
 	}
 	for _, file := range files {
 		text, err := neutralStub(base, file[1], values)
@@ -162,6 +177,7 @@ func (m *MakeTheme) makeModule(c *console.Console, base, name, stylesheet string
 		}
 		c.Successf("Created `%s`.", file[0])
 	}
+	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)
 	c.Warnf("Publish %s from %s, where its CI and release workflows run, and release it with a tag go/vX.Y.Z, which the Go module proxy fetches, with the npm package at the same version.", root, m.repository)
 

@@ -49,6 +49,17 @@ func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {
 	}
 }
 
+func TestBothPanelsLayerTheHouseStyleOverTheirStylesheet(t *testing.T) {
+	client := tests.New(t)
+	for _, page := range []string{"/admin/login", "/write/register"} {
+		body := client.Get(page).AssertOK().Body
+		stylesheet, style := strings.Index(body, "/build/halogen/theme.css?id="), strings.Index(body, "/vendor/forge-theme/theme.css?id=")
+		if stylesheet < 0 || style < stylesheet {
+			t.Errorf("%s links the house style at %d and its stylesheet at %d", page, style, stylesheet)
+		}
+	}
+}
+
 func TestTheThemeAndTheAssetModuleArriveCompressedAndStayInTheBrowser(t *testing.T) {
 	client := tests.New(t)
 	login := client.Get("/admin/login").AssertOK()

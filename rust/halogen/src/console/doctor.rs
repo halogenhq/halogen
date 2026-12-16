@@ -1,6 +1,6 @@
 //! `halogen:doctor`, which checks each resource against its model's table and its policy, and the
 //! panel against the defaults that are unsafe outside local development, and lists each panel's
-//! plugins, as a plugin's issue template asks for them.
+//! plugins and themes, as a plugin's issue template asks for them.
 //!
 //! The inspection of a resource's table runs in the code that `#[halogen::resource]` generates into
 //! the host, through laravel-rust's
@@ -299,12 +299,23 @@ struct ModuleReport {
     renderer: Option<&'static str>,
 }
 
-/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins.
+/// One of the panel's theme presets.
+#[derive(Debug, Serialize)]
+struct ThemeReport {
+    /// The theme's ID, such as `soft-theme`.
+    id: &'static str,
+    /// The version of the theme contract that it targets.
+    contract: u32,
+}
+
+/// What `halogen:doctor` found: the panel's problems and each resource's, and the panel's plugins
+/// and themes.
 #[derive(Debug, Default, Serialize)]
 pub(crate) struct Report {
     #[serde(rename = "findings")]
     panel: Vec<String>,
     plugins: Vec<PluginReport>,
+    themes: Vec<ThemeReport>,
     resources: Vec<ResourceReport>,
 }
 
@@ -345,6 +356,7 @@ async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
     let mut report = Report {
         panel: panel_findings(panel).await,
         plugins: plugins(panel),
+        themes: themes(panel),
         resources: Vec::new(),
     };
     for resource in &panel.resources {
@@ -402,6 +414,19 @@ fn plugins<U>(panel: &AnyPanel<U>) -> Vec<PluginReport> {
                 PluginSection::Default => "default",
             },
             advisories: None,
+        })
+        .collect()
+}
+
+/// The panel's theme presets, in the order that it layers them.
+fn themes<U>(panel: &AnyPanel<U>) -> Vec<ThemeReport> {
+    panel
+        .branding
+        .presets
+        .iter()
+        .map(|preset| ThemeReport {
+            id: preset.id,
+            contract: preset.contract,
         })
         .collect()
 }
@@ -639,7 +664,7 @@ pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) 
 
 /// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development, and list its
-/// plugins. It reports and fails only with `--strict`.
+/// plugins and themes. It reports and fails only with `--strict`.
 #[command("halogen:doctor")]
 pub(crate) async fn doctor(
     panels: Inject<Panels>,
@@ -708,8 +733,8 @@ pub(crate) async fn checkups(panels: &Panels) -> laravel::Result<Checkups> {
     })
 }
 
-/// Prints each panel's report for a person: its problems, its plugins, and each resource's
-/// abilities and problems.
+/// Prints each panel's report for a person: its problems, its plugins and themes, and each
+/// resource's abilities and problems.
 fn print(console: &mut Console, reports: &[PanelReport]) {
     for PanelReport { id, report } in reports {
         match reports.len() {
@@ -736,6 +761,17 @@ fn print(console: &mut Console, reports: &[PanelReport]) {
             {
                 console.line("No advisories name the plugins' versions.");
             }
+        }
+        if !report.themes.is_empty() {
+            console.new_line();
+            console.info("Themes");
+            console.table(
+                ["Theme", "Theme contract"],
+                report
+                    .themes
+                    .iter()
+                    .map(|theme| [theme.id.to_owned(), theme.contract.to_string()]),
+            );
         }
         for resource in &report.resources {
             console.new_line();
@@ -1060,6 +1096,25 @@ mod tests {
         assert_eq!(
             plugin_row(&plugins[1])[1..4],
             ["-", &crate::schema::VERSION.to_string(), "-"]
+        );
+    }
+
+    struct Soft;
+
+    impl crate::Theme for Soft {
+        const ID: &'static str = "soft-theme";
+        const CONTRACT: u32 = 1;
+        const ASSETS: laravel::embed::Embedded = laravel::embed!("tests/support/themes/soft");
+    }
+
+    #[test]
+    fn the_report_lists_each_theme_with_the_contract_version_it_targets() {
+        let panel = Panel::new(crate::any_user::<FixtureUser>)
+            .renderer::<Fixture>()
+            .theme_preset::<Soft>();
+        assert_eq!(
+            serde_json::to_value(themes(&panel)).expect("the report is JSON"),
+            serde_json::json!([{ "id": "soft-theme", "contract": 1 }])
         );
     }
 }
