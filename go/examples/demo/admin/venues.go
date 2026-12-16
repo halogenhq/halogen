@@ -103,7 +103,9 @@ func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
 				ClientSide()
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()).
-		ViewHeaderActions(meetupsNearby(meetups), action.NewEditAction())
+		// An organiser reading about a venue plans the next night there, once
+		// nothing else is on around it.
+		ViewHeaderActions(action.NewRecordAction(ScheduleMeetup{meetups}), meetupsNearby(meetups), action.NewEditAction())
 }
 
 // The meetups within 50 km of the venue, other venues' among them, which an
@@ -185,6 +187,9 @@ func venueForm(v *models.Venue) *form.Form {
 				MaxLength(2).
 				OneOf("VN", "SG", "TH").
 				HelperText("VN, SG or TH."),
+			// Fills the map's pin below from the address, which organisers
+			// then adjust by hand.
+			form.NewActions(action.NewFormAction(LocateOnMap{})),
 		),
 		// Organisers paste the venue's number into their phones on the night.
 		form.NewTextInput(&v.Phone).Tel().MaxLength(30).Copyable(),
@@ -228,7 +233,9 @@ func venueForm(v *models.Venue) *form.Form {
 	).Columns(2)
 }
 
-// The View page shows them read-only.
+// The meetups held at a venue. Its View page shows them read-only, and its
+// edit page books another meetup there and calls one off when the venue falls
+// through.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
 	return panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Icon(schema.IconCalendarDays).
@@ -258,5 +265,5 @@ func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models
 				table.NewTextColumn(&m.ReservedSeats).Label("Reserved").Numeric(0),
 			).DefaultSort(&m.StartsAt, table.SortDirectionDesc)
 		}).
-		RecordActions(action.NewEditAction(), action.NewDeleteAction())
+		RecordActions(action.NewEditAction(), action.NewRecordAction(CancelMeetup{}), action.NewDeleteAction())
 }
