@@ -12,11 +12,11 @@ prerequisites:
 filament: KeyValueEntry
 ---
 
-`KeyValueEntry` presents a JSON map of text as a two-column read-only table.
+`KeyValueEntry` presents a JSON map of text as a read-only table of two columns.
 
 ## Usage
 
-Show a product's specifications with a heading that names what the keys hold:
+Show a product's specifications under a heading that names what the keys hold:
 
 ::include[../../../go/examples/shop/docs/infolists/key-value-entry/admin/products.go#infolists/key-value-entry/1]{meta='title="admin/products.go"'}
 
@@ -44,11 +44,11 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Key heading](#key_label) | `KeyLabel` | `string` or an `i18n.Label` | Labels the key column. |
 | [Value heading](#value_label) | `ValueLabel` | `string` or an `i18n.Label` | Labels the value column. |
 
-`Label`, `Placeholder`, `ColumnSpanFull` and the other setters that every entry shares are in the [entries package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/entries).
+[Entry basics](entry-basics.md) covers the table's label, span and empty state, which every entry shares.
 
 ## Headers
 
-An empty map shows its placeholder or a dash. Each pair of a map is one row. Name the headings for what the map holds, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Each pair of the map is one row, and an empty map shows its placeholder or a dash. Name the headings for what the map holds, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key heading [#key_label]
 
@@ -75,6 +75,6 @@ Compare the map with `AssertInfolistEntryState`, which reads the stored pairs be
 ## See also
 
 - How-to: [Add a View page](../resources/view-page.md)
+- Reference: [Entry basics](entry-basics.md)
 - Reference: [KeyValue](../forms/key-value.md)
-- Reference: [CodeEntry](code-entry.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)
