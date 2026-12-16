@@ -33,6 +33,8 @@ type caller struct {
 	grant ai.Grant
 	// The key of the credential's limits. A client keeps its own across the tokens that it refreshes.
 	credential string
+	// The name of the access token's client, and the token's ID.
+	client, token string
 }
 
 func (p *panel) rootURL(ctx context.Context) string {
@@ -164,6 +166,7 @@ func (p *panel) callerOf(ctx context.Context, bearer, audience string) (*caller,
 		}
 		if token != nil {
 			id, found.grant, found.credential = token.User, token.Grant, "token:"+token.ID
+			found.client, found.token = token.Name, token.ID
 		}
 	}
 	if id == "" && audience != "" && p.ai.oauth != nil {
