@@ -4,4 +4,4 @@ import type { LucideVersion, Version } from './contract.gen';
 export const VERSION: Version = 1;
 
 // The release whose icons the contract names, which every renderer draws from.
-export const LUCIDE_VERSION: LucideVersion = '1.85.0';
+export const LUCIDE_VERSION: LucideVersion = '1.89.0';

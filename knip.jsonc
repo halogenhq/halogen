@@ -22,12 +22,13 @@
         "packages/react": {
             // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
             // read, so the entries are listed here; `cn:tables` reads `cn.config.mjs`, `ssr.test.tsx` runs
-            // `server-render.mjs` by its path, and `pages.test-d.ts` is a file of types that `tsc` checks.
+            // `server-render.mjs` by its path, `vite.ssr.config.ts` aliases the modules that only a browser runs to
+            // `browser-only.ts`, and `pages.test-d.ts` is a file of types that `tsc` checks.
             "entry": [
                 "vite.config.ts",
                 "cn.config.mjs",
                 "src/app.tsx",
-                "src/ssr.ts",
+                "src/lib/browser-only.ts",
                 "src/test/server-render.mjs",
                 "src/**/*.test-d.ts"
             ],

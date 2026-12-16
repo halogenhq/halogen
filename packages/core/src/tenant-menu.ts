@@ -2,7 +2,7 @@ import type { TenantItem } from './contract.gen';
 import { foldSearch } from './search-fold';
 
 // Beyond it, the menu offers a search field.
-export const TENANT_SEARCH_THRESHOLD = 10;
+const TENANT_SEARCH_THRESHOLD = 10;
 
 export function isTenantSearchable(tenants: readonly TenantItem[]): boolean {
     return tenants.length >= TENANT_SEARCH_THRESHOLD;

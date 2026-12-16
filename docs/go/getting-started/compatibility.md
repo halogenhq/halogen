@@ -55,7 +55,7 @@ Development follows the framework's operating-system setup. See [Laravel for Go 
 
 ## Node and optional capabilities
 
-Serving the panel needs no Node process. The renderer's package embeds its bundle with `//go:embed`, and the panel serves it from the application binary. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 24 or later. Your starter application's own frontend has its separate build: `laravel dev` runs Vite beside the server, and `npm run build` builds the assets for production.
+Serving the panel needs no Node process. The renderer's package embeds its bundle with `//go:embed`, and the panel serves it from the application binary. A panel that [renders its pages on the server](../deployment/server-rendering.md) runs one on Node 26 or later. Your starter application's own frontend has its separate build: `laravel dev` runs Vite beside the server, and `npm run build` builds the assets for production.
 
 The Go module has no build tags or optional packages to switch on. Go links only the packages that your application imports, so a capability costs nothing in the binary until your code uses it.
 

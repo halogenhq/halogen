@@ -24,14 +24,14 @@ Icons inherit their control's size and text color. Give a control whose icon rep
 
 ## Built-in names
 
-Package `schema` has a constant for each icon of Lucide's catalog, named `Icon` and the icon's words: `shopping-cart` is `schema.IconShoppingCart`, so a misspelt icon fails to compile. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Each response carries the shapes of the icons that it names, the ones that your functions pick for a record included, so they show with the page. A name that only your browser component knows [loads its shape](../../shared/icons.md#icons-in-your-components) on first use.
+Package `schema` has a constant for each icon of Lucide's catalog, named `Icon` and the icon's words: `shopping-cart` is `schema.IconShoppingCart`, so a misspelt icon fails to compile. `schema.LucideVersion` is the catalog's release, `1.89.0`, and the renderer draws that same release. Each response carries the shapes of the icons that it names, the ones that your functions pick for a record included, so they show with the page. A name that only your browser component knows [loads its shape](../../shared/icons.md#icons-in-your-components) on first use.
 
 An `Icon` is a string, the icon's name in the schema, so a name that your application stores converts with `schema.Icon(name)`.
 
 **Checked at boot:** a name that isn't in the catalog fails the panel's boot check, for each icon that the panel, its navigation groups, resources, relation managers, pages and dashboards declare, and the application doesn't start:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel names the icon "dashboard", which isn't one of Lucide 1.85.0's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel names the icon "dashboard", which isn't one of Lucide 1.89.0's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon
 ```
 
 The boot check reads what the builders declare. An icon that a function returns for each record, such as a column's `IconFunc`, and one that a notification or a widget's `Content` picks as a request runs, isn't known until that request, so the boot check doesn't see it. [Icon API](https://pkg.go.dev/halogenhq.dev/halogen/schema#Icon).

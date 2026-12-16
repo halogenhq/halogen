@@ -364,10 +364,7 @@ impl<'ast> Visit<'ast> for Calls<'_> {
 pub(super) fn implementation<'a>(file: &'a File, name: &str, ty: Option<&str>) -> Option<&'a ItemImpl> {
     file.items.iter().find_map(|item| match item {
         Item::Impl(item)
-            if item
-                .trait_
-                .as_ref()
-                .is_some_and(|(_, path, _)| ends_with(path, &[name]))
+            if item.trait_.as_ref().is_some_and(|(path, _)| ends_with(path, &[name]))
                 && ty.is_none_or(|ty| matches!(&*item.self_ty, Type::Path(path) if ends_with(&path.path, &[ty]))) =>
         {
             Some(item)

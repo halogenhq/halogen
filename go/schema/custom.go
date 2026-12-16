@@ -4,7 +4,7 @@ import "encoding/json/jsontext"
 
 // LucideVersion is the Lucide release whose icons the contract's
 // LucideIcon lists, and that every renderer draws.
-const LucideVersion = "1.85.0"
+const LucideVersion = "1.89.0"
 
 // IconNodes is the drawings of Lucide icons, by name, which a response carries beside the names: each
 // icon's SVG elements, a tag and its attributes each, in a view box of 24 by 24, as lucide-static's

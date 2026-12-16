@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Check that the npm package carries the stylesheet
         run: |
           if ! npm pack --dry-run --json | jq -e '.[0].files[] | select(.path == "go/dist/theme.css")' >/dev/null; then

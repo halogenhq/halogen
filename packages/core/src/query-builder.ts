@@ -2,7 +2,7 @@ import { isBlankText } from './whitespace';
 import type { FilterValue, QueryBuilderProps, QueryConstraint, QueryOperator } from './contract.gen';
 
 // Marks an operator that keeps the records its operator doesn't, as `contains.inverse`.
-export const INVERSE = '.inverse';
+const INVERSE = '.inverse';
 
 export type Rule = { constraint: string; operator: string; value?: string | string[] };
 
