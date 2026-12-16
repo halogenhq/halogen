@@ -34,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
 - A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/{import}/actions/retry` takes the place of `workflow:retry` for them.
 - `QueuedRun` in the contract takes `retryUrl`, which resumes an import that failed.
+- A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
+- The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.
 - `halogen:mcp`, a local MCP server that lets a coding agent read the docs of the installed version, each resource's declaration, the schema that a page sends to a user and the doctor's findings. It answers where `APP_ENV` is `local` or `testing`, and changes nothing. Start it with `cargo run --features halogen/dev-mcp -- halogen:mcp` in Rust, and with `go run -tags halogen_dev_mcp . halogen:mcp` in Go. No other build holds it.
 - `halogen:install --agents` prints the command that starts that server, and Go's installer has the flag, which writes the agent skill.
 - `halogen::testing::DevMcp` and `halogentest.NewDevMCP` call the server's tools in a test.
@@ -122,6 +124,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `RecordsChanged` names its records in `keys`, where it named one in `key`. A bulk action, an import, a reorder and an undo send one event for up to 100 records, where each record sent its own.
 - A list that refreshes itself reloads at most once every two seconds while changes arrive.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
+- **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
+- **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
+- Go: starting or stopping an impersonation dispatches no `auth.LoggedIn`, since nobody logged in.
+- A request for a reset link that the panel refuses dispatches no `PasswordResetLinkSent`.
 - **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
 
 ### Fixed
@@ -147,6 +153,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 - A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
 - The toast of a bulk run ended a reason that is a sentence with two periods.
+- The limits of a login, a sign-up and a reset count the spellings of one login together. `ána@example.com` had a limit of its own, though a database can match it to `ana@example.com`.
+- A password confirmation counts against its limits before it's checked, where parallel requests got more tries than the limit allows.
+- Go: the panel's remember cookie lasts as long as `RememberFor` on the application's `auth.Session` says, where it always lasted 400 days.
+- A toast, a bulk or queued run's reason and a failed import row tell an error's public message, as Laravel words it: what the error's author wrote for the user, without the context that a developer added for the log. So do Rust's HTTP API and MCP server.
+- Rust: the HTTP API and the MCP server tell a server's failure as Laravel does, with its message under `APP_DEBUG` or when it was raised for the user. In production the API gives no `detail` and the MCP server `Server Error`, where it said `The tool failed.`
+- Go: a queued run keeps `Not Found` for a record that a query didn't find, also under `APP_DEBUG`, since others read the outcome later.
 - `halogen:doctor` writes an error of the database or a disk to the application's log, where its report printed the error's text.
 
 ## [0.4.0] - 2026-12-16

@@ -30,7 +30,7 @@ Keep credentials in the deployment environment. Review the [release checklist](.
 | `BROADCAST_CONNECTION` | [Broadcast delivery](../realtime/set-up.md). With `log`, live lists poll every 15 seconds. |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | The browser receives the key, host, port and scheme. Keep the secret on the server. Without a key, live lists poll. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Browser message limit in bytes. The default of 10,000 also bounds [collaborative updates](../realtime/collaborative-editing.md). |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each with its provider's `_CLIENT_SECRET` and `_REDIRECT_URI` for [social login](../users-and-access/social-login.md). Use `{panel}/auth/{provider}/callback`. |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` | Pair each with its provider's `_CLIENT_SECRET` for [social login](../users-and-access/social-login.md). The panel names its own callback, `{panel}/auth/{provider}/callback`. |
 | `TMPDIR` | Temporary workbook files before a queued export moves them to the files disk. |
 
 ## Laravel for Rust's config sections

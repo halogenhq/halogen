@@ -332,10 +332,13 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
                 .await;
             let (outcome, toast) = match ran {
                 Ok(result) => (RecordOutcome::Succeeded, result.toast(&*panel)),
-                Err(error) if error.status().is_client_error() => (
-                    RecordOutcome::Failed(Some(error.to_string())),
-                    Some(Notification::new(error.to_string()).status(Status::Danger)),
-                ),
+                Err(error) if error.status().is_client_error() => {
+                    let message = laravel::errors::public_message(&error);
+                    (
+                        RecordOutcome::Failed(Some(message.clone())),
+                        Some(Notification::new(message).status(Status::Danger)),
+                    )
+                }
                 Err(error) => return Err(error),
             };
             Outcomes {

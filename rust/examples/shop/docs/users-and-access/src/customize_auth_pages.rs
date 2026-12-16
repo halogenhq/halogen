@@ -185,12 +185,12 @@ pub mod replace_password_reset_pages {
 
         fn form(form: Form<()>, fields: ResetPasswordFields<()>) -> Form<()> {
             let ResetPasswordFields {
-                login,
+                email,
                 password,
                 password_confirmation,
             } = fields;
             form.components((
-                login,
+                email,
                 password.helper_text("Choose a strong password."),
                 password_confirmation,
             ))

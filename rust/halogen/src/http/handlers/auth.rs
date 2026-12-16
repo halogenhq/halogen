@@ -1,3 +1,6 @@
+use std::net::IpAddr;
+
+use laravel::auth::events as laravel_events;
 use laravel::auth::{Auth, Authenticatable};
 use laravel::cache;
 use laravel::hash::Password;
@@ -11,8 +14,8 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::auth::multi_factor_authentication;
 use crate::auth::timebox::Timebox;
-use crate::auth::{AuthSlugs, Login, LoginFields, validate};
-use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
+use crate::auth::{AuthSlugs, Login, LoginFields, login_key, validate};
+use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_reported, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::icon_nodes;
@@ -22,7 +25,7 @@ use crate::{Panel, PanelUser};
 
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 
-const LOGIN_TURN_SECONDS: i64 = 10;
+pub(crate) const TURN_SECONDS: i64 = 10;
 
 pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
     let path = format!("/{}", slugs.login);
@@ -64,6 +67,52 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
     .without_ssr()
 }
 
+// Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.
+pub(crate) struct Attempt<'a> {
+    pub(crate) panel: &'a str,
+    pub(crate) login: &'a str,
+    pub(crate) ip: IpAddr,
+}
+
+impl Attempt<'_> {
+    pub(crate) async fn begin(&self, remember: bool) {
+        dispatch_reported(laravel_events::AttemptingLogin {
+            login: self.login.to_owned(),
+            remember,
+        })
+        .await;
+    }
+
+    pub(crate) async fn lock_out(&self, too_many: &TooManyAttempts) {
+        dispatch_security(Lockout {
+            panel: self.panel.to_owned(),
+            login: self.login.to_owned(),
+            ip: self.ip.to_string(),
+        })
+        .await;
+        dispatch_reported(laravel_events::LoginThrottled {
+            login: self.login.to_owned(),
+            ip: self.ip,
+            retry_after: too_many.retry_after(),
+        })
+        .await;
+    }
+
+    pub(crate) async fn fail<U: PanelUser>(&self, user: Option<U>) {
+        dispatch_security(LoginFailed {
+            panel: self.panel.to_owned(),
+            login: self.login.to_owned(),
+            ip: self.ip.to_string(),
+        })
+        .await;
+        dispatch_reported(laravel_events::LoginFailed {
+            user,
+            login: self.login.to_owned(),
+        })
+        .await;
+    }
+}
+
 // Each failure counts against the login's and the address's limits.
 pub(crate) async fn login<P: Login, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
@@ -85,43 +134,39 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     // check before the first failure counts.
     let ip = request.ip().to_string();
     let buckets = [
-        (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
+        (format!("halogen.login:{}|{ip}", login_key(login)), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
     ];
-    let path = panel.path.to_string();
+    let attempt = Attempt {
+        panel: &panel.path,
+        login,
+        ip: request.ip(),
+    };
     let request = &request;
-    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), LOGIN_TURN_SECONDS.seconds())?
-        .block(LOGIN_TURN_SECONDS.seconds())
+    let checked = cache::lock(&format!("halogen.login.turn:{ip}"), TURN_SECONDS.seconds())?
+        .block(TURN_SECONDS.seconds())
         .get(async || {
             for (key, limit) in &buckets {
                 if let Err(too_many) = rate_limit::check(key, *limit).await? {
-                    dispatch_security(Lockout {
-                        panel: path.clone(),
-                        login: login.to_owned(),
-                        ip: ip.clone(),
-                    })
-                    .await;
+                    attempt.lock_out(&too_many).await;
                     return Err(throttled(&panel, login_field, &too_many));
                 }
             }
-            let refusal = match P::authenticate(data, request).await {
-                Err(refusal) => refusal,
+            attempt.begin(credentials.remember).await;
+            let (refusal, denied) = match P::authenticate(data, request).await {
+                Err(refusal) => (refusal, None),
                 Ok(()) => match auth.validate(login, &credentials.password).await? {
                     Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
-                    _ => InvalidInput::new()
-                        .with(login_field, panel.trans("auth.login.failed", &[]))
-                        .into(),
+                    denied => {
+                        let refusal = InvalidInput::new().with(login_field, panel.trans("auth.login.failed", &[]));
+                        (refusal.into(), denied)
+                    }
                 },
             };
             for (key, limit) in &buckets {
                 rate_limit::hit(key, *limit).await?;
             }
-            dispatch_security(LoginFailed {
-                panel: path.clone(),
-                login: login.to_owned(),
-                ip: ip.clone(),
-            })
-            .await;
+            attempt.fail(denied).await;
             Ok(Err(refusal))
         })
         .await?;
@@ -138,8 +183,13 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     }
 
     auth.login(&user).remember(credentials.remember).await?;
-    let actor = serde_json::to_value(user.auth_id())?;
-    dispatch_security(LoggedIn { panel: path, actor, ip }).await;
+    dispatch_security(LoggedIn {
+        panel: panel.path.to_string(),
+        actor: serde_json::to_value(user.auth_id())?,
+        ip,
+        remembered: false,
+    })
+    .await;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
 }
 

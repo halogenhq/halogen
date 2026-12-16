@@ -25,12 +25,12 @@ func TestAResetIsRequestedAndDoneWithItsSecurityEvents(t *testing.T) {
 	}))
 	mail := mailtest.New(client)
 	events := eventtest.New(client)
-	const login = "staff@example.com"
+	const email = "staff@example.com"
 	guest := client.Client.NewBrowser()
 	const request = "/admin/forgot-password"
-	guest.From(request).PostJSON(request, map[string]any{"email": login}).AssertOK()
+	guest.From(request).PostJSON(request, map[string]any{"email": email}).AssertOK()
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordResetRequested) bool {
-		return e.Panel == "/admin" && e.Login == login
+		return e.Panel == "/admin" && e.Email == email
 	})
 	queued := mail.Queued[auth.ResetPasswordEmail]()
 	if len(queued) != 1 {
@@ -44,7 +44,7 @@ func TestAResetIsRequestedAndDoneWithItsSecurityEvents(t *testing.T) {
 	page := guest.Get(link.RequestURI()).AssertOK()
 	const password = "replacement-password"
 	guest.WithoutRedirects().PostJSON("/admin/reset-password", map[string]any{
-		"email": login, "token": page.Prop[string]("token"),
+		"email": email, "token": page.Prop[string]("token"),
 		"password": password, "password_confirmation": password,
 	}).AssertRedirect("/admin/login")
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordReset) bool {

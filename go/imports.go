@@ -378,22 +378,25 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	if err != nil {
 		return false, "", err
 	}
+	method := http.MethodPost
+	if record != nil {
+		method = http.MethodPatch
+	}
+	request, err := http.NewRequestWithContext(ctx, method, "/", bytes.NewReader(body))
+	if err != nil {
+		return false, "", err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	posted := builtRequest(request)
 	write := func(ctx context.Context) error {
 		ctx = context.WithValue(ctx, importedKey{}, slices.Collect(maps.Keys(input)))
-		method := http.MethodPost
 		if record != nil {
-			method = http.MethodPatch
 			// The update writes the file's columns alone, and the record
 			// keeps the rest.
 			ctx = context.WithValue(ctx, sectionKey{}, true)
 		}
-		request, err := http.NewRequestWithContext(ctx, method, "/", bytes.NewReader(body))
-		if err != nil {
-			return err
-		}
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Accept", "application/json")
-		req := builtRequest(request)
+		req := posted.WithContext(ctx)
 		if record == nil {
 			if err := r.authorizeCreate(req); err != nil {
 				return err
@@ -422,7 +425,7 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	if err == nil {
 		return true, "", nil
 	}
-	if reason, ok := r.rowReason(ctx, p, err); ok {
+	if reason, ok := r.rowReason(posted, p, err); ok {
 		return false, reason, nil
 	}
 
@@ -521,7 +524,7 @@ func (r *Resource[M, U]) keysByTitle(ctx context.Context, title, key, value stri
 	return r.scoped(ctx).Where(title, "=", value).Limit(1).Pluck[any](ctx, key)
 }
 
-func (r *Resource[M, U]) rowReason(ctx context.Context, p *Panel[U], err error) (string, bool) {
+func (r *Resource[M, U]) rowReason(req *web.Request, p *Panel[U], err error) (string, bool) {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		var messages []string
 		for _, field := range invalid.Fields {
@@ -533,17 +536,17 @@ func (r *Resource[M, U]) rowReason(ctx context.Context, p *Panel[U], err error) 
 	denial, denied := errors.AsType[*auth.Denial](err)
 	switch {
 	case status == http.StatusNotFound:
-		return p.trans(ctx, "imports.row.not_found", nil), true
+		return p.trans(req, "imports.row.not_found", nil), true
 	case denied:
 		if message, ok := denialMessage(denial); ok {
 			return message, true
 		}
-		return p.trans(ctx, "imports.row.forbidden", nil), true
+		return p.trans(req, "imports.row.forbidden", nil), true
 	case status >= 400 && status < 500:
-		return err.Error(), true
+		return web.PublicMessage(req, err), true
 	}
 
-	return p.trans(ctx, "imports.row.failed", nil), false
+	return p.trans(req, "imports.row.failed", nil), false
 }
 
 // A retry after the notification does nothing.

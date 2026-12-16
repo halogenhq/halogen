@@ -41,9 +41,11 @@ The function receives the validated fields and the password, which it hashes wit
 
 `Registration` serves `{panel}/register` and adds **Sign up** to login. `EmailVerification` keeps the new account on the verification prompt until its owner opens the link. An admission rule must allow unverified accounts to reach the verification prompt.
 
-On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in and dispatches `accounts.Registered`. Verification sends the user to its prompt. Otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
+On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in. Verification sends the user to its prompt. Otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
 
-Registration permits two attempts a minute from one IP address and two for one login. Further attempts keep the form visible with a message that says how long to wait.
+Each sign-up dispatches Laravel for Go's `auth.Registered` with the user, and `accounts.Registered` with the panel and IP address. The panel dispatches both, so your function only creates the account.
+
+Registration permits two attempts a minute from one IP address and two for one login, whose capitals and accents don't count. Further attempts keep the form visible with a message that says how long to wait.
 
 ## Collect additional requirements
 

@@ -73,7 +73,7 @@ pub struct AuthRegisterProps {
     pub login_url: String,
 }
 
-/// The props of the page that asks for the login of the account whose password to reset,
+/// The props of the page that asks for the email address of the account whose password to reset,
 /// `Halogen/Auth/RequestPasswordReset`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -81,7 +81,7 @@ pub struct AuthRequestPasswordResetProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
-    /// The form, which asks for the login unless the page sets other fields.
+    /// The form, which asks for the email address unless the page sets other fields.
     #[serde(default)]
     pub form: Form,
     /// Where the form posts.
@@ -99,8 +99,8 @@ pub struct AuthResetPasswordProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
-    /// The form: the login, read-only, the new password and its confirmation, unless the page sets
-    /// other fields.
+    /// The form: the email address, read-only, the new password and its confirmation, unless the page
+    /// sets other fields.
     #[serde(default)]
     pub form: Form,
     /// Where the form posts, with the token.
@@ -109,9 +109,9 @@ pub struct AuthResetPasswordProps {
     /// The token of the link that opened the page.
     #[serde(default)]
     pub token: String,
-    /// The login of the account that the link resets, from the link.
+    /// The email address that the link was sent to, from the link.
     #[serde(default)]
-    pub login: String,
+    pub email: String,
     /// Whether the link no longer works: it was used, replaced or is over an hour old.
     #[serde(default)]
     pub is_expired: bool,

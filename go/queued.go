@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/cache"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/log"
 	"go.laravel.com/queue"
@@ -390,6 +391,10 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 		toast = pg.queuedToast(r, result)
 	case status >= 400 && status < 500, isDenial(err):
 		reason := web.PublicMessage(r, err)
+		// Stored and read later, so it holds what production shows, which APP_DEBUG doesn't change.
+		if db.IsNotFound(err) {
+			reason = http.StatusText(http.StatusNotFound)
+		}
 		if denial, _ := denialOf(err); denial != nil {
 			if message, ok := denialMessage(denial); ok {
 				reason = message

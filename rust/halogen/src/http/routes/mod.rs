@@ -27,7 +27,7 @@ use crate::http::handlers::{
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
-    RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
+    RecordRememberedLogin, RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
     RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
     SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
 };
@@ -202,6 +202,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SessionLoaded::<U>::new())
         .with(SessionEnded::<U>::new())
         .with(SetLocale(panel.clone()))
+        .with(RecordRememberedLogin(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests::new(panel.clone())))
         .with(ShareNavigation(panel.clone()))

@@ -143,7 +143,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ce31f33cf8bf250f8e1b7e804028aea527245ec1
+          ref: e1789c6db4ca2da480c26f6f566aac093977936c
       - uses: ./.github/actions/setup-rust
         with:
           cache: lint
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ce31f33cf8bf250f8e1b7e804028aea527245ec1
+          ref: e1789c6db4ca2da480c26f6f566aac093977936c
       - uses: ./.github/actions/setup-go
       - run: go tool -modfile=tools/go.mod golangci-lint run ./...
       - if: ${{ !cancelled() }}

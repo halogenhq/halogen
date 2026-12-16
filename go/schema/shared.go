@@ -392,9 +392,9 @@ const (
 	RenderHookLoginFormBefore RenderHook = "loginFormBefore"
 	// Below the login form, such as a link to single sign-on.
 	RenderHookLoginFormAfter RenderHook = "loginFormAfter"
-	// Above the form that asks for the login whose password to reset.
+	// Above the form that asks for the email address whose password to reset.
 	RenderHookRequestPasswordResetFormBefore RenderHook = "requestPasswordResetFormBefore"
-	// Below the form that asks for the login whose password to reset.
+	// Below the form that asks for the email address whose password to reset.
 	RenderHookRequestPasswordResetFormAfter RenderHook = "requestPasswordResetFormAfter"
 	// Above the form that sets a new password.
 	RenderHookResetPasswordFormBefore RenderHook = "resetPasswordFormBefore"
