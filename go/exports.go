@@ -160,6 +160,11 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 		}
 		return inertia.Location(location)
 	}
+	// An export that may queue whatever its size needs the notifications to boot, so only a list above the row cap gets
+	// here without them.
+	if p.notifications.store == nil {
+		return r.refuseLongExport(p, req, at, body, listQuery)
+	}
 	lock := cache.Lock(exportStartKey(at, body), exportStartLock)
 	first, err := lock.Acquire(req)
 	if err != nil {
@@ -176,11 +181,33 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 		Body(p.trans(req, "exports.queued.body", nil)).
 		Status(schema.StatusInfo).
 		send(req)
+
+	return r.backFromExport(req, at, listQuery)
+}
+
+func (r *resource) refuseLongExport(p *panel, req *web.Request, at origin, body exportRequest, listQuery string) *web.Response {
+	listing, err := r.exportListing(req, body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, err := listing.Matching().Count(req)
+	if err != nil {
+		return web.Fail(err)
+	}
+	NewNotification(p.trans(req, "exports.too_many_rows.title", nil)).
+		Body(p.trans(req, "exports.too_many_rows.body", map[string]string{"rows": strconv.Itoa(rows), "max": strconv.Itoa(r.export.MaxRows)})).
+		Status(schema.StatusDanger).
+		send(req)
+
+	return r.backFromExport(req, at, listQuery)
+}
+
+func (r *resource) backFromExport(ctx context.Context, at origin, listQuery string) *web.Response {
 	if at.Relation != "" {
 		return web.Back()
 	}
 
-	return r.backToList(req, listQuery)
+	return r.backToList(ctx, listQuery)
 }
 
 func (r *resource) backToList(ctx context.Context, query string) *web.Response {
