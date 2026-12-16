@@ -3,7 +3,7 @@
 //! import and gets the double opt-in. The organizers keep their sheets in Excel, and send a workbook
 //! or the CSV file that Excel saves, with semicolons and in Windows-1252 on a European machine. A
 //! sheet is imported on a durable workflow, which goes on where it was when a worker stops, and which
-//! the organizer follows and can cancel among their runs.
+//! the organizer follows and can cancel among their runs, and try again once it has stopped.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -25,6 +25,10 @@ use laravel::{broadcast, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 
 use crate::support::{forge, staff};
+
+/// The queue batch of a run's first chunks, whose dispatch the tests replace and which the queue
+/// doesn't keep.
+const BATCH: &str = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10";
 
 async fn by_email(email: &str) -> laravel::Result<Option<Subscriber>> {
     Subscriber::query().filter(Subscriber::email.eq(email)).first().await
@@ -374,7 +378,7 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
     let run = app
         .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
         .claim(&token)
-        .with_step("dispatch batch 0", ())
+        .with_step("dispatch batch 0", BATCH)
         .await;
     run.assert_waiting_for(&token);
     run.resume(&token, ())
@@ -402,12 +406,16 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
     Ok(())
 }
 
+/// The moderator moves to the newsroom while their sheet imports, so it stops, and their batch's
+/// callback comes after that. Back on the audience team, they try it again from the notification,
+/// twice, and it goes on from the rows that it wrote, once.
 #[laravel::test]
-async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_once_retried(
+async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_from_its_notification(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
     let mut moderator = staff(Role::Moderator).await?;
+    let colleague = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
     let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
@@ -435,19 +443,37 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
     moderator.update().role(Role::Author).await?;
     let token = import.batch_token(0);
 
+    // The run reads the batch itself once its callback is late, and the queue no longer keeps it.
     let run = app
         .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
         .claim(&token)
-        .with_step("dispatch batch 0", ())
+        .with_step("dispatch batch 0", BATCH)
         .await;
-    run.resume(&token, ()).await.assert_retrying("complete batch 0");
+    run.assert_waiting_for(&token);
+    app.travel(11.minutes());
+    run.advance().await.assert_retrying("complete batch 0");
     app.travel(10.seconds());
     run.advance().await.assert_retrying("complete batch 0");
     app.travel(60.seconds());
     run.advance().await.assert_failed();
+    // The batch's callback comes once the run has stopped, and leaves its files for the retry.
+    import.finish_batch(run.id(), 0).await?;
+    let retry = Mutex::new(String::new());
     notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.title == "Import stopped"
+        let Some(action) = notification.actions.first() else {
+            return false;
+        };
+        *retry.lock().unwrap() = action.run_url.clone().unwrap_or_default();
+        notification.title == "Import stopped" && action.label == "Try again" && action.close
     });
+    let retry = retry.into_inner().unwrap();
+    assert!(
+        retry.ends_with(&format!(
+            "/admin/forge/subscribers/imports/{}/actions/retry",
+            import.id()
+        )),
+        "{retry}"
+    );
     let recorded = async || {
         db::table(IMPORTED_ROWS_TABLE)
             .filter(db::col("import_id").eq(import.id()))
@@ -456,21 +482,52 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
     };
     assert_eq!(recorded().await?, 40, "the stopped import keeps the record of its rows");
 
-    // Back on the audience team, the moderator's import resumes from the step that failed.
-    moderator.update().role(Role::Moderator).await?;
-    app.command(&format!("workflow:retry {}", run.id()))
+    // An author imports no readers, and a colleague finds no import of theirs there.
+    app.post(retry.as_str())
+        .acting_as_past_challenge(&moderator)
         .await
-        .assert_successful();
+        .assert_forbidden();
+    app.post(retry.as_str())
+        .acting_as_past_challenge(&colleague)
+        .await
+        .assert_not_found();
+
+    // Back on the audience team, the moderator tries again, twice, and the run goes on once, on the
+    // queue.
+    moderator.update().role(Role::Moderator).await?;
+    let _queue = queue::fake();
+    for _ in 0..2 {
+        app.post(retry.as_str())
+            .acting_as_past_challenge(&moderator)
+            .from("/admin/forge/subscribers")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Info, "Import resumed");
+    }
     run.advance()
         .await
         .assert_step_ran("complete batch 0")
         .assert_step_ran("forget")
         .assert_completed();
     assert_eq!(Subscriber::query().count().await?, 150, "no reader is added twice");
-    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
-        notification.body.as_deref() == Some("150 rows imported.")
-    });
+    let done = notifications
+        .sent::<Notification>()
+        .iter()
+        .filter_map(|sent| sent.message::<halogen::Database>())
+        .filter(|notification| notification.body.as_deref() == Some("150 rows imported."))
+        .count();
+    assert_eq!(done, 1);
     assert_eq!(recorded().await?, 0, "the finished import forgets its rows");
+
+    // Once the import is done, its notification has nothing left to try.
+    app.post(retry.as_str())
+        .acting_as_past_challenge(&moderator)
+        .from("/admin/forge/subscribers")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Warning, "This import can't be resumed");
     Ok(())
 }
 

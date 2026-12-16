@@ -495,6 +495,9 @@ struct Followed {
     source: Source,
     label: String,
     records: u64,
+    // An import's "Try again", under the panel and the tenant it started in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retry: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -554,6 +557,7 @@ pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: Ba
         source: Source::Batch { batch },
         label: run.label.clone(),
         records: run.keys.len() as u64,
+        retry: None,
     };
     change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
 }
@@ -564,6 +568,7 @@ pub(crate) async fn follow_import<U: Authenticatable>(
     run: RunId,
     label: String,
     rows: u64,
+    retry: String,
 ) -> laravel::Result<()> {
     let followed = Followed {
         source: Source::Import {
@@ -572,6 +577,7 @@ pub(crate) async fn follow_import<U: Authenticatable>(
         },
         label,
         records: rows,
+        retry: Some(retry),
     };
     change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
 }
@@ -580,6 +586,7 @@ struct Progress {
     progress: u8,
     is_finished: bool,
     is_cancelled: bool,
+    is_failed: bool,
 }
 
 impl Followed {
@@ -589,6 +596,7 @@ impl Followed {
                 progress: batch.progress(),
                 is_finished: batch.is_finished(),
                 is_cancelled: batch.is_cancelled(),
+                is_failed: false,
             }),
             Source::Import { import, run } => {
                 crate::import::progress(import, *run, self.records)
@@ -601,6 +609,7 @@ impl Followed {
                             status,
                             laravel::workflow::Status::Cancelled | laravel::workflow::Status::Failed
                         ),
+                        is_failed: status == laravel::workflow::Status::Failed,
                     })
             }
         })
@@ -632,6 +641,7 @@ pub(crate) async fn runs<U: PanelUser>(
             progress: progress.progress,
             is_finished: progress.is_finished,
             is_cancelled: progress.is_cancelled,
+            retry_url: run.retry.clone().filter(|_| progress.is_failed),
         });
         if progress.is_finished || progress.is_cancelled {
             over.push(run.source);

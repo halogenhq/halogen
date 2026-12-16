@@ -2,12 +2,15 @@ use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
+use laravel::workflow::Status as RunStatus;
 use serde_json::{Map, Value};
 
+use crate::action::queued::follow_import;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
+use crate::http::handlers::exports::files::is_id;
 use crate::http::throttle;
-use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
+use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, is_kept, retry_path, work_of};
 use crate::panel::AnyPanel;
 use crate::relation_manager::Managed;
 use crate::relation_manager::bind;
@@ -122,7 +125,8 @@ async fn start<U: PanelUser>(
     let run = imports.queue_import(user, import).await?;
     let label = resource.schema().declared().navigation_label;
     let label = panel.trans("imports.progress", &[("label", &label)]);
-    crate::action::queued::follow_import(user, &id, run, label, count as u64).await?;
+    let retry = panel.url(&retry_path(&resource_place, &id));
+    follow_import(user, &id, run, label, count as u64, retry).await?;
     dispatch_security(ImportStarted {
         panel: panel.path.to_string(),
         resource: resource_place,
@@ -133,6 +137,85 @@ async fn start<U: PanelUser>(
     Notification::new(panel.trans("imports.queued.title", &[]))
         .body(panel.trans_choice("imports.queued.body", count))
         .status(Status::Info)
+        .send()?;
+    Ok(Redirect::back())
+}
+
+pub(crate) async fn retry<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, import))): Params<Segments<(String, String)>>,
+) -> laravel::Result<Redirect> {
+    let resource = &panel.resource_at(&user, &slug).await?;
+    let place = resource.identity().slug().to_owned();
+    resume(&panel, &user, &**resource, &place, &import).await
+}
+
+pub(crate) async fn retry_related<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key, relation, import))): Params<Segments<(String, String, String, String)>>,
+) -> laravel::Result<Redirect> {
+    let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+    let place = place(&slug, Some(&Managed::new(&key, &relation)));
+    resume(&panel, &user, &*manager, &place, &import).await
+}
+
+// A run of another user's, panel's, tenant's or resource's is a `404`. Of two clicks at once, the store retries the
+// run once.
+async fn resume<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    place: &str,
+    import: &str,
+) -> laravel::Result<Redirect> {
+    let importer = resource
+        .imports()
+        .and_then(|imports| imports.importer())
+        .ok_or_else(|| laravel::abort(404))?;
+    if !resource.authorization().can(user, ResourceAbility::Import).await? {
+        return Err(laravel::abort(403));
+    }
+    if !is_id(import) {
+        return Err(laravel::abort(404));
+    }
+    throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
+    let work = work_of(&owner(user), place, import);
+    let run = import_run(import)
+        .await?
+        .filter(|run| run.files == work)
+        .ok_or_else(|| laravel::abort(404))?;
+    if !is_kept(importer.file_disk().or(panel.files.disk.as_deref()), &work).await? {
+        return not_resumed(panel);
+    }
+    let is_resumed = match run.status {
+        // The `sync` queue runs the whole run inside the retry, so it gets a stack apart from the request.
+        RunStatus::Failed if laravel::task::spawn(laravel::workflow::retry(run.id)).await?? => {
+            let label = resource.schema().declared().navigation_label;
+            let label = panel.trans("imports.progress", &[("label", &label)]);
+            let retry = panel.url(&retry_path(place, import));
+            follow_import(user, import, run.id, label, run.rows, retry).await?;
+            true
+        }
+        // Another click retried it meanwhile, or the store purged it.
+        RunStatus::Failed => import_run(import).await?.is_some_and(|run| !run.status.has_ended()),
+        status => !status.has_ended(),
+    };
+    if !is_resumed {
+        return not_resumed(panel);
+    }
+    Notification::new(panel.trans("imports.retried.title", &[]))
+        .body(panel.trans("imports.retried.body", &[]))
+        .status(Status::Info)
+        .send()?;
+    Ok(Redirect::back())
+}
+
+fn not_resumed<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Redirect> {
+    Notification::new(panel.trans("imports.not_resumed.title", &[]))
+        .body(panel.trans("imports.not_resumed.body", &[]))
+        .status(Status::Warning)
         .send()?;
     Ok(Redirect::back())
 }

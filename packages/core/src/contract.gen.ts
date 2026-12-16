@@ -13469,6 +13469,10 @@ export interface QueuedRun {
      * How many records or rows it runs on.
      */
     records: number;
+    /**
+     * The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.
+     */
+    retryUrl?: string;
 }
 /**
  * The props that every page of the panel shares.

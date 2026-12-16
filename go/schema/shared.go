@@ -372,6 +372,9 @@ type QueuedRun struct {
 	Progress int `json:"progress"`
 	// Records is how many records or rows it runs on.
 	Records int64 `json:"records"`
+	// RetryURL is the URL that resumes an import whose run failed, with a `POST`, while its files are
+	// kept. Absent for any other run.
+	RetryURL *string `json:"retryUrl,omitzero"`
 }
 
 // RenderHook is a place in the panel's layout where a component of an asset module renders, as
