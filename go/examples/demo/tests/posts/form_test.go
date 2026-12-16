@@ -268,6 +268,26 @@ func TestAReadyPostNeedsItsTeaser(t *testing.T) {
 	}
 }
 
+func TestTheAuthorIsOneOfTheStaffTheUserMayList(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	author, post := writtenBy(t, ctx, models.RoleAuthor)
+	editor := tests.As(t, client, models.RoleEditor)
+	options := "/admin/forge/posts/fields/user_id/options"
+	option := map[string]any{"value": strconv.FormatInt(author.ID, 10), "label": author.Name}
+
+	editor.GetJSON(options + "?search=" + url.QueryEscape(author.Name)).AssertOK().AssertExactJSON([]any{option})
+	editor.GetJSON(options + "?search=nobody").AssertOK().AssertExactJSON([]any{})
+	// Writers reach only their own staff record, and moderators have no staff list.
+	tests.As(t, client, models.RoleAuthor).GetJSON(options).AssertOK().AssertExactJSON([]any{option})
+	tests.As(t, client, models.RoleModerator).GetJSON(options).AssertForbidden()
+
+	// The form declares the column twice: the create fills it, and the edit page shows whose post it is.
+	editor.Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)+"/edit").
+		AssertInertia("Halogen/Resources/Edit").
+		AssertProp("optionLabels.user_id", author.Name)
+}
+
 func TestTheTagsSelectSyncsTheChosenTagsThroughTheJoinTable(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
