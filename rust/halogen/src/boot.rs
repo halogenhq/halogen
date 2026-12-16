@@ -495,7 +495,10 @@ impl<U: PanelUser> panel::AnyPanel<U> {
 }
 
 pub(crate) fn short_name<T: ?Sized>() -> &'static str {
-    let name = std::any::type_name::<T>();
+    short(std::any::type_name::<T>())
+}
+
+pub(crate) fn short(name: &'static str) -> &'static str {
     let path = name.split('<').next().unwrap_or(name);
     path.rsplit("::").next().unwrap_or_default()
 }

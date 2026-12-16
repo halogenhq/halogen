@@ -113,6 +113,7 @@ pub mod installation {
     use halogen::{Panel, PanelId, PanelUser, Plugin};
     use laravel::config::{Config, Env, Section};
     use laravel::container::Registrar;
+    use laravel::foundation::{Providers, ServiceProvider};
 
     laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -123,6 +124,20 @@ pub mod installation {
         pub message: String,
     }
 
+    /// What the crate registers in the application beyond its panels.
+    pub struct MaintenanceBannerServiceProvider;
+
+    impl ServiceProvider for MaintenanceBannerServiceProvider {
+        fn config(&self, config: &mut Config, env: &Env) {
+            config.discover(env!("CARGO_CRATE_NAME"), env);
+        }
+
+        fn register(&self, app: &mut Registrar) {
+            app.migrations().add(migrations());
+            app.discover(env!("CARGO_CRATE_NAME"));
+        }
+    }
+
     #[derive(Default)]
     pub struct MaintenanceBanner;
 
@@ -131,13 +146,8 @@ pub mod installation {
         const SCHEMA: u32 = 1;
         type Config = MaintenanceBannerConfig;
 
-        fn config(&self, config: &mut Config, env: &Env) {
-            config.discover(env!("CARGO_CRATE_NAME"), env);
-        }
-
-        fn services(&self, app: &mut Registrar) {
-            app.migrations().add(migrations());
-            app.discover(env!("CARGO_CRATE_NAME"));
+        fn providers(&self, providers: &mut Providers) {
+            providers.add(MaintenanceBannerServiceProvider);
         }
 
         fn register(

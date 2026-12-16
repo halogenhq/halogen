@@ -1,46 +1,42 @@
+use std::collections::HashSet;
 use std::marker::PhantomData;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::Arc;
 
+use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
-use laravel::foundation::ServiceProvider;
+use laravel::foundation::{Providers, ServiceProvider};
 
 use super::Panel;
 use super::mounted::Panels;
 use crate::PanelUser;
 use crate::api::problem::{self, ApiPaths};
 use crate::auth::current_password::CurrentPasswordCheck;
+use crate::boot::BootError;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel_id::PanelId;
-use crate::plugin::{PluginInstalls, Source};
+use crate::plugin::{PluginProviders, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 
 impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
-    /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
-    /// environment, and the sections of the plugins that no panel before this one added
-    /// ([`Plugin::config`](crate::Plugin::config)).
-    fn config(&self, config: &mut laravel::config::Config, env: &laravel::config::Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
-        PluginInstalls::config(self, config, env);
+    /// Adds the provider that the application's panels share, and those of the panel's plugins
+    /// ([`Plugin::providers`](crate::Plugin::providers)).
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(SharedServiceProvider);
+        self.plugins_providers(providers);
     }
 
-    /// Registers the panel with its plugins, which the final configuration configures, and what the
-    /// plugins that this panel installs bring to the application
-    /// ([`Plugin::services`](crate::Plugin::services)).
+    /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
+        app.builder::<PluginProviders>().add(self);
         let mut panel = self.with_plugins(Some(app.config()));
-        PluginInstalls::services(&mut panel, app);
         panel
             .branding
             .name
             .get_or_insert_with(|| app.config().app.name.clone().into());
-        app.discover(env!("CARGO_CRATE_NAME"));
-        app.views().namespace("halogen", laravel::embed!("resources/views"));
         if let Some(renderer) = panel.renderer {
             app.instance(renderer);
         }
         app.instance(panel.clone());
-        app.instance(Panels::default());
-
         app.instance(CurrentPasswordCheck::<U>::new());
         if let Some(store) = &panel.notifications.database {
             store.register(app);
@@ -73,12 +69,12 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
             // The namespace that `vendor_asset` hashes the bundle's files under, which the renderer's
             // route serves before the framework's asset route.
             app.routing().assets(&renderer.namespace(), renderer.assets());
-            if routes_once(app, &renderer.namespace()) {
+            if app.builder::<RoutedFiles>().0.insert(renderer.namespace()) {
                 app.routing().routes(renderer.routes);
             }
         }
         for file in super::assets::public_files(&panel, &app.config().app) {
-            if routes_once(app, file.url()) {
+            if app.builder::<RoutedFiles>().0.insert(file.url().to_owned()) {
                 app.routing()
                     .routes(move |route| crate::http::routes::public_file(route, file));
             }
@@ -115,8 +111,9 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let panel = app.resolve::<Self>().await?;
         let mounted = app.resolve::<Panels>().await?.mount::<U>(Arc::clone(&panel.any));
+        let providers = app.resolve::<PluginProviders>().await?;
         panel
-            .check_with(Some(app.config()))
+            .check_with_plugins(app.config(), &providers)
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
         mounted.map_err(laravel::Error::msg)?;
         for plugin in &panel.registered_plugins {
@@ -128,6 +125,44 @@ impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
         Ok(())
     }
 }
+
+impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
+    pub(crate) fn plugins_providers(&self, providers: &mut Providers) {
+        for plugin in &self.with_plugins(None).registered_plugins {
+            plugin.providers(providers);
+        }
+    }
+}
+
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
+    // `providers` are those that the application registered for the plugins of its panels.
+    pub(crate) fn check_with_plugins(&self, config: &Config, providers: &PluginProviders) -> Result<(), BootError> {
+        let mut panel = self.clone();
+        for problem in providers.problems(self) {
+            panel.checks.problem(problem);
+        }
+        panel.check_with(Some(config))
+    }
+}
+
+// What the panels share registers once, whichever of them, or the commands' provider, brings it.
+struct SharedServiceProvider;
+
+impl ServiceProvider for SharedServiceProvider {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        app.discover(env!("CARGO_CRATE_NAME"));
+        app.views().namespace("halogen", laravel::embed!("resources/views"));
+        app.instance(Panels::default());
+    }
+}
+
+// The application refuses a route registered twice, and its panels may share a bundle, a theme and a module.
+#[derive(Default)]
+struct RoutedFiles(HashSet<String>);
 
 /// Registers Halogen's commands, `halogen:install` and the `make:halogen-*` generators, with the
 /// renderer `R`, without a panel. Add it to a new application's providers to run `halogen:install`,
@@ -156,33 +191,11 @@ impl<R: Renderer> Default for HalogenServiceProvider<R> {
 }
 
 impl<R: Renderer> ServiceProvider for HalogenServiceProvider<R> {
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(SharedServiceProvider);
+    }
+
     fn register(&self, app: &mut Registrar) {
-        app.discover(env!("CARGO_CRATE_NAME"));
         app.instance(PanelRenderer::of::<R>());
     }
-}
-
-// A configuration's address is the application's own only while its token lives, so its container keeps the token.
-static FILE_ROUTES: Mutex<Vec<Routed>> = Mutex::new(Vec::new());
-
-type Routed = (usize, Weak<FileRoutes>, Vec<String>);
-
-struct FileRoutes;
-
-// The application refuses a route registered twice, and its panels may share a bundle, a theme and a module.
-fn routes_once(app: &mut Registrar, files: &str) -> bool {
-    let address = std::ptr::from_ref(app.config()) as usize;
-    let mut applications = FILE_ROUTES.lock().unwrap_or_else(PoisonError::into_inner);
-    applications.retain(|(_, token, _)| token.strong_count() > 0);
-    if let Some((_, _, routed)) = applications.iter_mut().find(|(other, ..)| *other == address) {
-        if routed.iter().any(|routed| routed == files) {
-            return false;
-        }
-        routed.push(files.to_owned());
-        return true;
-    }
-    let token = Arc::new(FileRoutes);
-    applications.push((address, Arc::downgrade(&token), vec![files.to_owned()]));
-    app.instance_as(token);
-    true
 }
