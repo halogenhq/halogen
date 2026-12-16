@@ -26,7 +26,7 @@ func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
 		Resources(colored(schema.CustomColor("plum"), "not-a-lucide-icon")))
 	for _, want := range []string{
 		`the admin panel's books resource names the color plum, which the panel doesn't register: add it to the panel's colors, as NewColors().Register("plum", "#0d9488")`,
-		`the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide 1.85.0's`,
+		`the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide ` + schema.LucideVersion + `'s`,
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
@@ -53,7 +53,7 @@ func TestAPanelRefusesAnIconItCantDrawBesideAFieldsHint(t *testing.T) {
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(books))
-	if want := `the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide 1.85.0's`; !strings.Contains(message, want) {
+	if want := `the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide ` + schema.LucideVersion + `'s`; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
