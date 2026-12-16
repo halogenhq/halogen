@@ -21,6 +21,8 @@
     "replacing-writes",
     "stale-saves",
     "soft-deletes",
+    "exports",
+    "imports",
     "record-stores",
     "linking",
     "activity-log",

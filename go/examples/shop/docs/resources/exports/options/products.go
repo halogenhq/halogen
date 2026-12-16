@@ -1,0 +1,53 @@
+// Package admin holds the products whose export asks for a discount of the Go edition's page "Export records"
+// (docs/go/resources/exports.md).
+package admin
+
+//#region resources/exports/9
+import (
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+// PriceListOptions is what the team chooses as it exports the price list.
+type PriceListOptions struct {
+	// Discount is the percent that the list takes off each price, for a
+	// wholesale customer.
+	Discount int `json:"discount"`
+}
+
+// Products is the catalog, whose list downloads as a customer's price list.
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
+			ViewAny: policies.ViewAnyProducts,
+			Create:  policies.CreateProduct,
+			Update:  policies.UpdateProduct,
+			Delete:  policies.DeleteProduct,
+		}).
+		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
+		Export(func(p *models.Product) *export.Exporter {
+			return export.New(
+				export.NewColumn(&p.Price).StateOptionsFunc(func(p *models.Product, options PriceListOptions) any {
+					return p.Price.Mul(numeric.FromInt(int64(100-options.Discount))).Div(numeric.FromInt(100), 2)
+				}),
+			).Options(func(in *PriceListOptions) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&in.Discount).Suffix("%").Required().MinValue(0).MaxValue(50).Default(0),
+				}
+			})
+		}).
+		Form(func(p *models.Product) *form.Form {
+			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
+		}).
+		Table(func(p *models.Product) *table.Table {
+			return table.New(table.NewTextColumn(&p.Name).Searchable(), table.NewTextColumn(&p.Price).Money("USD"))
+		})
+}
+
+//#endregion resources/exports/9
