@@ -4,21 +4,12 @@
 // notifications that checks each reader's access again as the queue
 // delivers it.
 //
-// The application lists the value that New returns among its packages,
-// once, before the panels, and each panel that has discussions takes the
-// same value, beside its database notifications:
+// Each panel that has discussions takes the value that New returns, beside its
+// database notifications, and registers it once for the application:
 //
-//	discussions := discussions.New[models.User]("halogen_discussion_messages")
-//
-//	laravel.Options{
-//		Packages: []laravel.Package{
-//			notifications,
-//			discussions,
-//			halogen.NewPanel("admin", policies.ViewPanel).
-//				DatabaseNotifications(notifications).
-//				Discussions(discussions),
-//		},
-//	}
+//	halogen.NewPanel("admin", policies.ViewPanel).
+//		DatabaseNotifications(databasenotifications.New("notifications")).
+//		Discussions(discussions.New[models.User]("halogen_discussion_messages"))
 //
 // The table has the columns id, a ULID, panel, context_type, context_key,
 // parent_id, a ULID or null, user_id, the author's key, which a deleted
@@ -51,7 +42,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	laravel "go.laravel.com"
@@ -65,6 +55,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/discussion"
+	"halogenhq.dev/halogen/internal/registry"
 )
 
 // ContextRef is the context of a discussion as the table keys it: the
@@ -109,14 +100,13 @@ type StoredMessage[U any] struct {
 // Discussions keeps the discussions of the panels whose users are U in a
 // table of the application's database.
 type Discussions[U auth.Authenticatable] struct {
-	table      string
-	search     []string
-	registered atomic.Bool
+	table  string
+	search []string
 }
 
-// New returns the discussions kept in table, which the application lists
-// among its packages and each panel takes with Discussions. The mention
-// picker searches the users' name.
+// New returns the discussions kept in table, which each panel that has
+// discussions takes with Discussions. The mention picker searches the users'
+// name.
 func New[U auth.Authenticatable](table string) *Discussions[U] {
 	return &Discussions[U]{table: table, search: []string{"name"}}
 }
@@ -148,16 +138,12 @@ func (d *Discussions[U]) Register(app *laravel.Registrar) error {
 	if len(d.search) == 0 {
 		return errors.New("discussions: Search names at least one of the users' columns, such as \"name\"")
 	}
+	if err := registry.For(app).Keep("the application's Packages", d); err != nil {
+		return err
+	}
 	app.NotificationChannels(NewChannel())
-	d.registered.Store(true)
 
 	return nil
-}
-
-// IsRegistered reports whether an application lists d among its packages,
-// which a panel that takes d checks when it registers after it.
-func (d *Discussions[U]) IsRegistered() bool {
-	return d.registered.Load()
 }
 
 type row struct {

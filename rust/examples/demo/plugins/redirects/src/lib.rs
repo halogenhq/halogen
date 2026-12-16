@@ -17,8 +17,8 @@
 //!     .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
 //! ```
 //!
-//! The panel that adds it installs the rest: the plugin's migration, the listeners that keep a
-//! renamed post's old link, and its config section, read from the environment. A redirect keeps its
+//! The panel brings the plugin's [`RedirectsServiceProvider`], with its migration, the listeners that
+//! keep a renamed post's old link, and its settings from the environment. A redirect keeps its
 //! post's key in `post_id`, which the plugin's table can't constrain, since it knows no posts table:
 //! the application adds the foreign key in a migration of its own, which removes a deleted post's
 //! kept links with it.
@@ -45,6 +45,7 @@ use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::event::Event;
+use laravel::foundation::{Providers, ServiceProvider};
 use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
@@ -94,6 +95,28 @@ pub struct RedirectsConfig {
 const BUNDLE: Embedded = laravel::embed!("dist");
 
 laravel::db::migrations!(fn migrations = "database/migrations");
+
+/// The plugin's settings, its `redirects` table, and the listeners that keep a renamed post's old link
+/// in the save's transaction, for the posts of the application's resource `R`.
+pub struct RedirectsServiceProvider<R> {
+    // Read once: a write event can run deep in a request, as a sync queue's import chunk does.
+    posts: Arc<str>,
+    resource: PhantomData<fn() -> R>,
+}
+
+impl<R: PostLinks> ServiceProvider for RedirectsServiceProvider<R> {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        app.migrations().add(migrations());
+        let (renamed, created) = (self.posts.clone(), self.posts.clone());
+        app.events()
+            .listen_at_dispatch(move |event: Event<RecordUpdated>| keep_old_post_links::<R>(renamed.clone(), event))
+            .listen_at_dispatch(move |event: Event<RecordCreated>| reserve_old_links::<R>(created.clone(), event));
+    }
+}
 
 /// Keeps the old links of the posts of the application's resource `R`, with the `Redirect`
 /// resource, the Check a link page and a link to Search Console, where editors find the links that
@@ -146,20 +169,11 @@ where
     const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
     type Config = RedirectsConfig;
 
-    fn config(&self, config: &mut Config, env: &Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
-    }
-
-    /// The `redirects` table, and the listeners that keep a renamed post's old link in the save's
-    /// transaction.
-    fn services(&self, app: &mut Registrar) {
-        app.migrations().add(migrations());
-        // Read once: a write event can run deep in a request, as a sync queue's import chunk does.
-        let posts: Arc<str> = R::default().identity().slug().into();
-        let created = posts.clone();
-        app.events()
-            .listen_at_dispatch(move |event: Event<RecordUpdated>| keep_old_post_links::<R>(posts.clone(), event))
-            .listen_at_dispatch(move |event: Event<RecordCreated>| reserve_old_links::<R>(created.clone(), event));
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(RedirectsServiceProvider::<R> {
+            posts: R::default().identity().slug().into(),
+            resource: PhantomData,
+        });
     }
 
     fn register(&self, panel: Panel<U, P>, config: &RedirectsConfig) -> Panel<U, P> {

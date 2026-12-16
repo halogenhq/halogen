@@ -71,7 +71,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_authors_table", Run: migration}},
-		Commands:   console.Commands(panel),
+		Packages:   []laravel.Package{console.New[models.User](), panel},
 	}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
 
 	client.Command("make:halogen-resource Author --generate --simple --view").AssertSuccessful().

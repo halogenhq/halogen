@@ -20,8 +20,8 @@ The shell's and the pages' places:
 | `bodyEnd` | The end of the document's body, on every page, such as a support chat. |
 | `loginFormBefore` | Above the login form. |
 | `loginFormAfter` | Below the login form, such as a link to single sign-on. |
-| `requestPasswordResetFormBefore` | Above the form that asks for the login whose password to reset. |
-| `requestPasswordResetFormAfter` | Below the form that asks for the login whose password to reset. |
+| `requestPasswordResetFormBefore` | Above the form that asks for the email address whose password to reset. |
+| `requestPasswordResetFormAfter` | Below the form that asks for the email address whose password to reset. |
 | `resetPasswordFormBefore` | Above the form that sets a replacement password. |
 | `resetPasswordFormAfter` | Below the form that sets a replacement password. |
 | `sidebarNavStart` | The start of the sidebar's navigation. |

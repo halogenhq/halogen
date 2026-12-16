@@ -82,7 +82,7 @@ pub(crate) async fn store<U: PanelUser>(
         Err(error) if error.status() == StatusCode::CONFLICT => {
             return match stale_key {
                 Some(key) => call.stale(&key).await,
-                None => Err(laravel::abort_with(412, error.to_string())),
+                None => Err(laravel::abort_with(412, laravel::errors::public_message(&error))),
             };
         }
         Err(error) => return Err(problem::under("input", error)),

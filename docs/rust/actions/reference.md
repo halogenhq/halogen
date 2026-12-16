@@ -53,16 +53,16 @@ In `ActionDefinition<M, I>`, `M` is the model and `I` the input. Set `M` to `()`
 | `outlined` | No argument | Draw an outline. |
 | `size`, `icon_position` | `ActionSize`, `IconPosition` | Set dimensions and position the icon. |
 | `labeled_from` | `ContainerSize` | Show text at this container width. |
-| `count_badge` | `Badge` | Put a badge on the corner. |
+| `count_badge` | `Badge` | Show a badge after the label, or on the corner of an icon button. |
 | `badge_with` | `Fn(&M) -> Option<Badge>` | Read a badge from one row. |
-| `count_badge_with` | `async Fn(U) -> laravel::Result<Option<Badge>>` | Read a badge for the user. |
+| `count_badge_with` | `async Fn(U) -> laravel::Result<Option<Badge>>` | Read a badge for the user after the page loads. |
 | `tooltip` | Text | Explain the action on hover or focus. |
 | `visible_with`, `disabled_with` | `Fn(&M) -> bool` | Show when the first predicate succeeds or disable when the second succeeds. |
 | `key_bindings` | Typed bindings | Register keyboard shortcuts. |
 
-An icon-only control keeps its accessible label. Only record actions can read a label, icon, colour or badge from one record. For a resource or page action without a record, `count_badge_with` replaces the fixed badge on each request. Returning `None` removes it.
+An icon-only control keeps its accessible label. Only record actions can read a label, icon, colour or badge from one record. For a resource or page action without a record, `count_badge_with` reads a badge for the user. It loads after the page and replaces the fixed one. Returning `None` leaves the fixed badge, or none.
 
-Registration rejects a per-request badge on record actions and on actions added through `Panel::resources_with`.
+Registration rejects `count_badge_with` on record actions and on actions added through `Panel::resources_with`.
 
 ```text
 the action `mark-as-shipped` reads its badge per request with `count_badge_with`, which only a resource's or a page's action on no record does: a record action reads one per record with `badge_with`
@@ -160,7 +160,7 @@ Use `ActionStep::new(label).reason(text)` to explain why a step didn't finish. [
 
 Both [link types](url-actions.md) derive an ID from the label, take trigger options and support `open_url_in_new_tab`. Neither registers a run endpoint. The destination checks access. An unsafe URL or a denial from `visible_for` hides the link.
 
-Record links also disappear for `None` or a false `visible_with`. A resource link requires a URL builder at boot and can read a count per request.
+Record links also disappear for `None` or a false `visible_with`. A resource link requires a URL builder at boot and can show a count that loads after the page.
 
 ## Groups and lists
 

@@ -9,6 +9,7 @@ import (
 // ResourcesCreate is the props of a resource's create page,
 // Halogen/Resources/Create.
 type ResourcesCreate struct {
+	ActionBadges        *inertia.Prop                       `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates"`
 	FormActions         map[string]schema.RecordActionState `json:"formActions"`
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
@@ -27,6 +28,7 @@ func (ResourcesCreate) Component() string { return string(schema.PageComponentRe
 // Halogen/Resources/Edit, whose widgets' data and relation managers'
 // tables are keyed props.
 type ResourcesEdit struct {
+	ActionBadges             *inertia.Prop               `json:"actionBadges,omitzero"`
 	ActionStates             *inertia.Prop               `json:"actionStates,omitzero"`
 	CanView                  *inertia.Prop               `json:"canView,omitzero"`
 	Discussion               *inertia.Prop               `json:"discussion,omitzero"`
@@ -56,6 +58,7 @@ func (ResourcesEdit) Component() string { return string(schema.PageComponentReso
 // ResourcesIndex is the props of a resource's list,
 // Halogen/Resources/Index, whose widgets' data are keyed props.
 type ResourcesIndex struct {
+	ActionBadges        *inertia.Prop                       `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates"`
 	AllSummaries        *inertia.Prop                       `json:"allSummaries,omitzero"`
 	BulkActions         *inertia.Prop                       `json:"bulkActions,omitzero"`
@@ -112,6 +115,7 @@ func (ResourcesRelated) Component() string { return string(schema.PageComponentR
 // tables are keyed props. LazyEntries holds an optional prop per lazy
 // section of the infolist, by the section's key.
 type ResourcesView struct {
+	ActionBadges             *inertia.Prop                         `json:"actionBadges,omitzero"`
 	ActionStates             *inertia.Prop                         `json:"actionStates,omitzero"`
 	Activity                 *inertia.Prop                         `json:"activity,omitzero"`
 	ActivityURL              schema.Nullable[string]               `json:"activityUrl,omitzero"`

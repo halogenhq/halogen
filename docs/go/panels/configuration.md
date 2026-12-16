@@ -20,7 +20,7 @@ The minimum declaration chooses an admission rule and a renderer:
 
 ::include[../../../go/examples/shop/docs/panels/configuration/admin/panel.go#panels/configuration/1]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages` in `bootstrap/app.go`, after its renderer. The tables below give each setter's default before your application changes it. Setters add registrations unless their description says they replace a value, and a setter of a length of time takes a `time.Duration`. Full signatures are in [the Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel).
+List the panel in `laravel.Options.Packages` in `bootstrap/app.go`. The tables below give each setter's default before your application changes it. Setters add registrations unless their description says they replace a value, and a setter of a length of time takes a `time.Duration`. Full signatures are in [the Panel API](https://pkg.go.dev/halogenhq.dev/halogen#Panel).
 
 ## Identity and destinations
 

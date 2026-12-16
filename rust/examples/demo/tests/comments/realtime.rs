@@ -66,13 +66,15 @@ async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: App
 async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
 
-    // The queue scrolls infinitely, so its tabs' counts are live, and the event tells it to reload its rows.
+    // The queue scrolls infinitely, so its tabs' and Pending's counts are live, and the event tells it to
+    // reload its rows.
     let page = app
         .get("/admin/forge/comments")
         .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     assert_follows_comments(&page, "tabCounts");
+    assert_follows_comments(&page, "actionBadges");
     // A live list reloads on its channels rather than on a timer, as a live widget does.
     page.missing("resource.table.pollingInterval")
         .missing("resource.table.pollingToggle");

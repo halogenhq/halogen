@@ -1264,6 +1264,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 entry_urls,
                 header_actions: ::std::vec::Vec::new(),
                 action_states: ::std::collections::BTreeMap::new(),
+                action_badges: ::core::default::Default::default(),
                 can_view,
                 locked_form,
                 infolist,

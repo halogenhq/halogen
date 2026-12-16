@@ -1,5 +1,6 @@
 use std::any::{Any, TypeId, type_name};
 use std::future::Future;
+use std::sync::Arc;
 
 use laravel::auth::{Ability, Access};
 
@@ -212,7 +213,7 @@ pub struct ResourceUrlAction<R: ModelResource> {
     url: Option<Box<UserUrlFn<R::User>>>,
     open_url_in_new_tab: bool,
     ability: Option<BoxAbility<R::User>>,
-    count_badge: Option<Box<UserBadgeFn<R::User>>>,
+    count_badge: Option<Arc<UserBadgeFn<R::User>>>,
 }
 
 impl<R: ModelResource> std::fmt::Debug for ResourceUrlAction<R> {
@@ -230,7 +231,7 @@ pub(super) struct ResourceUrlParts<U> {
     pub(super) words: Words,
     pub(super) url: Option<Box<UserUrlFn<U>>>,
     pub(super) ability: Option<BoxAbility<U>>,
-    pub(super) count_badge: Option<Box<UserBadgeFn<U>>>,
+    pub(super) count_badge: Option<Arc<UserBadgeFn<U>>>,
 }
 
 impl<R: ModelResource> ResourceUrlAction<R> {
@@ -274,8 +275,8 @@ impl<R: ModelResource> ResourceUrlAction<R> {
         self
     }
 
-    /// The badge on the trigger's corner for the request's user, in place of
-    /// [`count_badge`](Self::count_badge), or none, read on each request, as
+    /// The badge on the trigger's corner for the page's user, in place of
+    /// [`count_badge`](Self::count_badge), or none, which the page reads after it shows, as
     /// [`ActionDefinition::count_badge_with`](super::ActionDefinition::count_badge_with) reads an
     /// action's.
     pub fn count_badge_with<F, Fut>(mut self, badge: F) -> Self
@@ -284,7 +285,7 @@ impl<R: ModelResource> ResourceUrlAction<R> {
         F: Fn(R::User) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = laravel::Result<Option<Badge>>> + Send + 'static,
     {
-        self.count_badge = Some(Box::new(move |user| Box::pin(badge(user.clone()))));
+        self.count_badge = Some(Arc::new(move |user| Box::pin(badge(user.clone()))));
         self
     }
 
@@ -295,6 +296,7 @@ impl<R: ModelResource> ResourceUrlAction<R> {
     pub(super) fn into_parts(self) -> ResourceUrlParts<R::User> {
         let mut schema = url_schema(&self.name, &self.trigger, self.open_url_in_new_tab);
         schema.resource_action = true;
+        schema.count_badge = self.count_badge.is_some();
         ResourceUrlParts {
             words: self.trigger.words(),
             schema,

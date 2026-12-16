@@ -66,9 +66,7 @@ type store struct {
 	// With no extension, and "" for the imports, which keep no store of the panel's.
 	file, name, doc, constructor string
 	// Whether the store's constructor takes the user type.
-	user bool
-	// Whether the application lists the store among its packages, before the panel.
-	listed                     bool
+	user                       bool
 	table, function, migration string
 	setter                     string
 }
@@ -76,8 +74,8 @@ type store struct {
 var stores = []store{
 	{
 		flag: "notifications", usage: "Keep the users' notifications in the database, where the panel's bell reads them",
-		file: "database_notifications", name: "Notifications", constructor: "databasenotifications.New", listed: true,
-		doc:   "keeps the users' notifications in the notifications table, which\n// the panel's bell shows. List it in Packages in bootstrap/app.go, before the\n// panel.",
+		file: "database_notifications", name: "Notifications", constructor: "databasenotifications.New",
+		doc:   "keeps the users' notifications in the notifications table, which\n// the panel's bell shows. Each panel of the application takes the same.",
 		table: "notifications", function: "createNotificationsTable", migration: "notifications_migration.go.stub",
 		setter: ".DatabaseNotifications(Notifications)",
 	},
@@ -97,8 +95,8 @@ var stores = []store{
 	},
 	{
 		flag: "discussions", usage: "Keep the discussions of records and pages in the database",
-		file: "discussions", name: "Discussions", constructor: "discussions.New[models.User]", user: true, listed: true,
-		doc:   "keeps the discussions of the panel's records and pages in the\n// halogen_discussion_messages table. List it in Packages in bootstrap/app.go,\n// before the panel.",
+		file: "discussions", name: "Discussions", constructor: "discussions.New[models.User]", user: true,
+		doc:   "keeps the discussions of the panel's records and pages in the\n// halogen_discussion_messages table. Each panel of the application takes the\n// same.",
 		table: "halogen_discussion_messages", function: "createDiscussionMessagesTable", migration: "discussions_migration.go.stub",
 		setter: ".Discussions(Discussions)",
 	},
@@ -128,20 +126,17 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	}
 	name := path.Base(i.renderer)
 	if i.renderer == "" || !token.IsIdentifier(name) || token.IsKeyword(name) {
-		return console.Usagef("--renderer names the import path of the renderer's package, which the application lists in its Packages")
+		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with")
 	}
 	base := config.From(ctx).App.BasePath
 	module, err := modulePath(base)
 	if err != nil {
 		return err
 	}
-	var setters, listed []string
+	var setters []string
 	for _, store := range stores {
 		if i.on(store) && store.setter != "" {
 			setters = append(setters, store.setter)
-		}
-		if i.on(store) && store.listed {
-			listed = append(listed, store.name)
 		}
 	}
 	data := map[string]any{
@@ -152,7 +147,6 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 		"Renderer":     i.renderer,
 		"RendererName": name,
 		"Setters":      setters,
-		"Listed":       strings.Join(listed, " and "),
 	}
 	source, err := render(base, "panel.go.stub", data)
 	if err != nil {
@@ -196,12 +190,7 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	if _, ok := c.Input.(*os.File); ok {
 		offerStar(ctx, c)
 	}
-	packages := []string{name + ".New()"}
-	for _, store := range listed {
-		packages = append(packages, i.dir+"."+store)
-	}
-	packages = append(packages, i.dir+".Panel()")
-	c.Infof("List it with `Packages: []laravel.Package{%s}` in `bootstrap/app.go` and run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", strings.Join(packages, ", "))
+	c.Infof("List it with `%s.Panel()` in Packages in `bootstrap/app.go` and run `go mod tidy`, which adds what the generated tests import. Then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", i.dir)
 
 	return nil
 }

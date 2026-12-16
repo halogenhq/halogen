@@ -86,16 +86,15 @@ func staffPanel(id string, renderer halogen.Renderer) *halogen.Panel[member] {
 	return halogen.NewPanel(id, func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer)
 }
 
-func ssrClient(t *testing.T, base, url string, enabled bool, renderer laravel.Package, panels ...*halogen.Panel[member]) *laraveltest.Client {
+func ssrClient(t *testing.T, base, url string, enabled bool, panels ...*halogen.Panel[member]) *laraveltest.Client {
 	t.Helper()
-	packages := []laravel.Package{renderer}
+	packages := []laravel.Package{console.New[member]()}
 	for _, panel := range panels {
 		packages = append(packages, panel)
 	}
 
 	return laraveltest.New(t, laravel.Options{
 		Packages: packages,
-		Commands: console.Commands(panels...),
 		Configure: func(cfg *config.Config, _ *config.Env) {
 			cfg.App.BasePath, cfg.Inertia.SSR, cfg.Inertia.SSRURL = base, enabled, url
 		},
@@ -115,7 +114,7 @@ func TestAPanelAsksTheSSRServerForItsPagesOnlyWithSSR(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := answering(t, http.StatusOK, drawn)
-			client := ssrClient(t, t.TempDir(), server.url, test.enabled, renderer, test.panel)
+			client := ssrClient(t, t.TempDir(), server.url, test.enabled, test.panel)
 			body := client.ActingAs(&member{ID: 1}).Get("/admin").AssertOK().Body
 			if asked := server.components(); !reflect.DeepEqual(asked, test.asked) {
 				t.Errorf("the server was asked for %v, not %v", asked, test.asked)
@@ -136,7 +135,7 @@ func TestAPanelAsksTheSSRServerForItsPagesOnlyWithSSR(t *testing.T) {
 func TestAGuestsPageStaysInTheBrowser(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	server := answering(t, http.StatusOK, drawn)
-	client := ssrClient(t, t.TempDir(), server.url, true, renderer, staffPanel("admin", renderer).SSR())
+	client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR())
 	body := client.Get("/admin/login").AssertOK().Body
 	if !strings.Contains(body, "data-halogen-login") || len(server.components()) != 0 {
 		t.Errorf("the login page is the server's, which was asked for %v:\n%s", server.components(), body)
@@ -154,7 +153,7 @@ func TestAFailedRenderAnswersWithThePaintedShell(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := answering(t, answer.status, answer.body)
-			client := ssrClient(t, t.TempDir(), server.url, true, renderer, staffPanel("admin", renderer).SSR())
+			client := ssrClient(t, t.TempDir(), server.url, true, staffPanel("admin", renderer).SSR())
 			body := client.ActingAs(&member{ID: 1}).Get("/admin").AssertOK().Body
 			if !strings.Contains(body, appShell) || len(server.components()) != 1 {
 				t.Errorf("the page isn't the painted shell, after the server was asked for %v:\n%s", server.components(), body)
@@ -168,7 +167,7 @@ func TestTheCommandWritesTheServerOfEveryPanelWithSSR(t *testing.T) {
 	server := answering(t, http.StatusOK, drawn)
 	base := t.TempDir()
 	write := staffPanel("write", renderer).Path("/write").Translations("vi", []byte(vietnamese)).SSR()
-	client := ssrClient(t, base, server.url, true, renderer, staffPanel("admin", renderer).SSR(), write, staffPanel("desk", renderer).Path("/desk"))
+	client := ssrClient(t, base, server.url, true, staffPanel("admin", renderer).SSR(), write, staffPanel("desk", renderer).Path("/desk"))
 	client.Command("halogen:doctor").AssertErrorOutputContains(staleFiles)
 
 	client.Command("halogen:ssr").AssertSuccessful()
@@ -222,7 +221,7 @@ func TestTheCommandKeepsTheApplicationsOwnServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ssrClient(t, base, unasked, true, renderer, staffPanel("admin", renderer).SSR()).Command("halogen:ssr").AssertSuccessful().
+	ssrClient(t, base, unasked, true, staffPanel("admin", renderer).SSR()).Command("halogen:ssr").AssertSuccessful().
 		AssertErrorOutputContains("`bootstrap/ssr/app.js` is the application's own")
 
 	if content, err := os.ReadFile(file); err != nil || string(content) != own {
@@ -232,7 +231,7 @@ func TestTheCommandKeepsTheApplicationsOwnServer(t *testing.T) {
 
 func TestTheCommandFailsWhenNoPanelRendersOnTheServer(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
-	ssrClient(t, t.TempDir(), unasked, true, renderer, staffPanel("admin", renderer)).Command("halogen:ssr").AssertFailed().
+	ssrClient(t, t.TempDir(), unasked, true, staffPanel("admin", renderer)).Command("halogen:ssr").AssertFailed().
 		AssertErrorOutputContains("no panel renders on the server: add SSR() to one")
 }
 

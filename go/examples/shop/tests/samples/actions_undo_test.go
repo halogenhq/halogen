@@ -29,7 +29,7 @@ func orderShop(t *testing.T) *laraveltest.Client {
 		DatabaseTransactions().DatabaseNotifications(admin.Notifications).
 		Resources(orders, admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 }
 

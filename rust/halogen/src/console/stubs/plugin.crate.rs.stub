@@ -11,6 +11,16 @@ pub struct {{ plugin }}Config {}
 /// application needs no copy of them in `public`. The panel serves them at `/vendor/{{ id }}/`.
 const BUNDLE: Embedded = laravel::embed!("{{ dist }}");{{ migrations }}
 
+/// What the {{ title }} plugin registers in the application beyond its panels, as any package's
+/// service provider does. The panel that adds the plugin brings it.
+pub struct {{ plugin }}ServiceProvider;
+
+impl ServiceProvider for {{ plugin }}ServiceProvider {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }{{ register_migrations }}
+}
+
 /// What the {{ title }} plugin adds to any panel `P` whose users are `U`: resources, pages, navigation
 /// items, render hooks and asset modules, with the panel's own builder methods. Its fields hold what
 /// the application sets in code for each panel, through setters of the plugin's own.
@@ -26,10 +36,9 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for {{ plugin }} {
     const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
     type Config = {{ plugin }}Config;
 
-    /// Discovers the plugin's config section, once for the application.
-    fn config(&self, config: &mut Config, env: &Env) {
-        config.discover(env!("CARGO_CRATE_NAME"), env);
-    }{{ services }}
+    fn providers(&self, providers: &mut Providers) {
+        providers.add({{ plugin }}ServiceProvider);
+    }
 
     fn register(&self, panel: Panel<U, P>, _config: &{{ plugin }}Config) -> Panel<U, P> {
         panel{{ register }}

@@ -2,7 +2,10 @@ package halogen
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -135,6 +138,27 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 		}
 		if got := readers.imports.Columns[1].Label.Message(ctx); got != "Email" {
 			t.Errorf("the email's column in %s is %q", locale, got)
+		}
+	}
+}
+
+// A failed row is read later, so what it tells doesn't change with APP_DEBUG.
+func TestAFailedRowTellsTheUserWhatItsErrorsAuthorWroteForThem(t *testing.T) {
+	soldOut := fmt.Errorf("reserving stock for order 42: %w", web.Errorf(http.StatusConflict, "Sold out"))
+	locked := errors.New("the stock_levels table is locked")
+	for _, debug := range []string{"false", "true"} {
+		client := laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"APP_DEBUG": debug}))
+		panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
+		if problems := panel.languages.boot(); len(problems) > 0 {
+			t.Fatal(problems)
+		}
+		req := submit(http.MethodPost, "{}").WithContext(client.Context())
+		resource := NewResource[story, storyUser]()
+		if reason, ok := resource.rowReason(req, panel, soldOut); !ok || reason != "Sold out" {
+			t.Errorf("with APP_DEBUG=%s, a conflict's row tells %q", debug, reason)
+		}
+		if reason, ok := resource.rowReason(req, panel, locked); ok || strings.Contains(reason, "stock_levels") {
+			t.Errorf("with APP_DEBUG=%s, a server error's row tells %q", debug, reason)
 		}
 	}
 }

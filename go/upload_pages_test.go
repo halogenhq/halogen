@@ -61,7 +61,7 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 		Pages(halogen.NewPage[preferences, staffer]("Bulletin", allStaff).HeaderActions(action.NewPageAction(pinPoster{&bulletin}))).
 		Dashboards(halogen.NewDashboard[staffer, struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home}))).
 		AssetModules(testModule(renderer).Pages("NoticeBoard"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local", "public"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local", "public"))
 	as := func(who staffer) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) }).
 			WithHeader("Accept", "application/json")

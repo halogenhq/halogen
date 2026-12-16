@@ -37,8 +37,6 @@ type memoryMessage struct {
 	discussions.StoredMessage[staffer]
 }
 
-func (m *memoryDiscussions) IsRegistered() bool { return true }
-
 func (m *memoryDiscussions) Post(_ context.Context, message discussions.NewMessage) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -189,7 +187,7 @@ func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *
 		return halogen.NewPanel(id, below(10)).Renderer(renderer).DatabaseNotifications(notifications).Discussions(store).Pages(page())
 	}
 	client := laraveltest.New(t, laravel.Options{
-		Packages:             []laravel.Package{notifications, panel("admin"), panel("write"), renderer},
+		Packages:             []laravel.Package{panel("admin"), panel("write")},
 		NotificationChannels: []notification.Channel{discussions.NewChannel()},
 	})
 	fake := notificationtest.New(client)

@@ -325,6 +325,10 @@ type ConsentScope struct {
 type DashboardProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
 	// action without a state, and shows a disabled one with its tooltip.
 	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
@@ -464,6 +468,10 @@ type HostPageProps struct {
 	Props jsontext.Value `json:"props"`
 	// HeaderActions is the actions in the page's header that the user may see.
 	HeaderActions []ActionItem `json:"headerActions"`
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
 	// action without a state, and shows a disabled one with its tooltip.
 	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
@@ -603,6 +611,10 @@ type PageError struct {
 type PagesShowProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each action in the page's header is for the user, by name: the header hides an
 	// action without a state, and shows a disabled one with its tooltip.
 	ActionStates map[string]RecordActionState `json:"actionStates,omitzero"`
@@ -738,6 +750,10 @@ type RecordView struct {
 type ResourcesCreateProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each of the header's actions is for the user, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// FormActions is what each of the form's actions that run on the server is for the user, by name.
@@ -764,6 +780,10 @@ type ResourcesCreateProps struct {
 type ResourcesEditProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each of the header's actions is on the record, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// CanView is whether the user may open the record's View page, which its breadcrumb then links to.
@@ -821,6 +841,10 @@ type ResourcesEditProps struct {
 type ResourcesIndexProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's and the toolbar's actions whose `countBadge` is set,
+	// by name, which the page loads after it shows: an action with nothing to show has none. Absent
+	// when no action that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each action of the header and the table's toolbar that runs on no record is
 	// for the user, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
@@ -936,6 +960,10 @@ type ResourcesRelatedProps struct {
 type ResourcesViewProps struct {
 	SharedProps
 
+	// ActionBadges is the badges of the header's actions whose `countBadge` is set, by name, which
+	// the page loads after it shows: an action with nothing to show has none. Absent when no action
+	// that the user sees has such a badge.
+	ActionBadges map[string]NavigationBadge `json:"actionBadges,omitzero"`
 	// ActionStates is what each of the header's actions is on the record, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// Activity is the record's timeline, newest first, a page at a time, which the page asks for as

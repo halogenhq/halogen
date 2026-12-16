@@ -22,7 +22,7 @@ func TestUnshippedOrdersComeFirstInBothDirections(t *testing.T) {
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Table(databases.OrderTable), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)

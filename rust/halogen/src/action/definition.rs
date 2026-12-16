@@ -46,7 +46,7 @@ pub(super) struct CountBadge {
 }
 
 impl CountBadge {
-    pub(super) fn erase<U: 'static>(self, name: &str) -> Box<UserBadgeFn<U>> {
+    pub(super) fn erase<U: 'static>(self, name: &str) -> Arc<UserBadgeFn<U>> {
         assert!(
             self.user == TypeId::of::<U>(),
             "the action `{name}`'s `count_badge_with` takes a `{}`, but its user is a `{}`",
@@ -55,7 +55,7 @@ impl CountBadge {
         );
         let (user_type, badge) = (self.user_type, self.badge);
         let name = name.to_owned();
-        Box::new(move |user| {
+        Arc::new(move |user| {
             badge(user).unwrap_or_else(|| {
                 let error = laravel::Error::msg(format!(
                     "the action `{name}`'s `count_badge_with` takes a `{user_type}`, not the panel's user"
@@ -332,9 +332,9 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The badge on the trigger's corner for the request's user, in place of
-    /// [`count_badge`](Self::count_badge), or none, read on each request, such as the count of the
-    /// records that wait for them:
+    /// The badge on the trigger's corner for the page's user, in place of
+    /// [`count_badge`](Self::count_badge), or none, such as the count of the records that wait for
+    /// them. The page reads it after it shows, so a slow count doesn't hold it up:
     ///
     /// ```ignore
     /// definition.count_badge_with(|user: User| async move {

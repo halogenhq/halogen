@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/notificationtest"
 
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 
 	shop "shop/admin"
 	"shop/database/factories"
@@ -26,7 +25,7 @@ import (
 func start(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Migrations = append(o.Migrations, migrations.All...)
-		o.Packages = []laravel.Package{react.New(), admin.Notifications, admin.Discussions, admin.Panel().
+		o.Packages = []laravel.Package{admin.Panel().
 			Resources(admin.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()).
 			Pages(admin.ShippingDeskPage())}
 	}))

@@ -19,11 +19,15 @@ Return staff to the page they asked for after they sign in. Configure the sessio
 
 A guest visiting a protected page goes to `/admin/login` by default. After login, the panel redirects to the intended page. A signed-in user visiting the login page goes home.
 
-The form asks for the model's login field, a password and **Remember me**. Shop uses email. The form trims the login and supplies `username` and `current-password` autocomplete hints. **Remember me** keeps the user signed in after the browser closes.
+The form asks for the model's login field, a password and **Remember me**. Shop uses email. The form trims the login and supplies `username` and `current-password` autocomplete hints.
 
 The server includes the form and CSRF token in the initial HTML. Users can submit before JavaScript loads or with scripts disabled. A failed post returns the login and error to the form and discards the password. When the renderer takes over, it preserves typed input and focus.
 
-Unknown accounts, incorrect passwords and denied admission all produce **These credentials do not match our records.** Users with an active second factor must pass its challenge before login completes. **Log out** posts to `{panel}/logout`, ends the session and returns to login.
+Unknown accounts, incorrect passwords and denied admission all produce **These credentials do not match our records.** Users with an active second factor must pass its challenge before login completes.
+
+**Remember me** keeps the user signed in after the browser closes, with a cookie that lasts 400 days. To shorten that for the application's own login and the panel's alike, call `remember_for` where the application registers its [session guard](https://laravel.com/rust/docs/0.x/authentication#remembering-users). The cookie skips the password and leaves a second factor's challenge in place.
+
+**Log out** posts to `{panel}/logout`, ends the session and returns to login. It also ends the user's remembered logins on every device.
 
 ## Limit failed logins
 
@@ -31,7 +35,7 @@ The default allows five failures per minute per IP address. To allow ten, import
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
 
-A separate limit allows five failures per minute for each login and IP pair. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the address count intact.
+A separate limit allows five failures per minute for each login and IP pair. It counts `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database can match all three to one account. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the address count intact.
 
 Over either limit, the panel skips the password check and shows the wait under the login field. The form keeps its input. Configure trusted proxies so `request.ip()` identifies the client. Otherwise everyone behind a proxy can share one limit.
 
@@ -65,7 +69,11 @@ To keep panel authentication and change the fields, [customize the account forms
 
 ## Observe failures and success
 
-Listen for `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut`. These events omit passwords. In [account tests](../testing/accounts.md), check both events and session state for a wrong password and for a user denied admission.
+Listen for `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` of `halogen::events`, which name the panel and the IP address and omit passwords. `LoggedIn::remembered` is true when a remember cookie brought the user back, before any second factor's challenge. A user who first returns to one of the application's own pages is logged in there, and the panel records no login.
+
+Laravel's own events of `laravel::auth::events` fire once beside them, so one listener hears the application's login and the panel's. An attempt dispatches `AttemptingLogin`, then `LoggedIn` or `LoginFailed`. One over a limit dispatches `LoginThrottled` alone. `LoginFailed::user` holds a user whom the panel denied, and is `None` after a wrong password.
+
+In [account tests](../testing/accounts.md), check both events and session state for a wrong password and for a user denied admission.
 
 ## See also
 

@@ -146,7 +146,7 @@ func (figures) Content(context.Context, *widgets.Context[staffer, struct{}]) (*w
 
 func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogentest.FixtureRenderer) (*laraveltest.Client, *webtest.Client) {
 	t.Helper()
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer), renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}})
 
 	return client, client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 }
@@ -163,6 +163,35 @@ func TestAPanelWhoseHomeIsAnotherPageLeadsThereAndItsLogoToo(t *testing.T) {
 		AssertProp("dashboard.url", "/admin/reports").
 		AssertProp("dashboard.widgets.0.name", "figures")
 	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.homeUrl", "/admin/reports")
+}
+
+// It counts the files that it would remove.
+type clean struct{}
+
+func (clean) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.CountBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+		return &schema.NavigationBadge{Label: "7"}, nil
+	})
+}
+
+func (clean) Authorize(context.Context, *staffer) error { return nil }
+
+func (clean) Handle(context.Context, *staffer, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func TestAHeadersBadgeLoadsAfterItsDashboard(t *testing.T) {
+	reports := halogen.NewDashboard[staffer, struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{})).HeaderActions(action.NewPageAction(clean{}))
+	plain := halogen.NewDashboard[staffer, struct{}]("plain").Title("Plain").Widgets(widgets.New(figures{}))
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Dashboards(reports, plain).HomeURL("/admin/reports")
+	_, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
+
+	member.Get("/admin/reports").AssertOK().
+		AssertProp("actionStates", map[string]any{"clean": map[string]any{}}).
+		AssertPropMissing("actionBadges").
+		AssertDeferredIn("default", "actionBadges").
+		ReloadOnly("actionBadges").AssertProp("actionBadges", map[string]any{"clean": map[string]any{"label": "7"}})
+	member.Get("/admin/plain").AssertOK().ReloadOnly("actionBadges").AssertPropMissing("actionBadges")
 }
 
 func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {

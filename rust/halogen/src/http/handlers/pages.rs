@@ -115,6 +115,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if let Some(labels) = option_labels {
         props.insert("optionLabels", labels);
     }
+    props.extend(page_header.badges.prop());
     props.extend(cluster.into_iter().flatten());
     let cluster_nodes = crate::cluster::icon_nodes(&panel, &user, page.cluster(), page.slug());
     props.insert("iconNodes", icon_nodes::prop(nodes, cluster_nodes));

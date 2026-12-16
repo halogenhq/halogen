@@ -44,7 +44,7 @@ func menuClient(t *testing.T, count *int) func(who staffer) *webtest.Client {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).
 		UserMenuItems(navigation.NewMenuItem[staffer]("Help").URL("https://help.example.com")).
 		UserMenuItems(navigation.NewActionMenuItem[staffer](action.NewUserMenuAction(resetMyTally{count})).Icon("eraser"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return func(who staffer) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) })

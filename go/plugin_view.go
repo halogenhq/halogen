@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"runtime"
 	"slices"
-	"sync"
-	"weak"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/config"
+
+	"halogenhq.dev/halogen/internal/registry"
 )
 
 // PanelInfo is what a plugin's Boot and the panel's OnBoot read of the
@@ -111,9 +109,11 @@ func PluginOf[P any](ctx context.Context) (P, error) {
 
 		return none, fmt.Errorf("halogen: the %s panel has no plugin of type %s", panel.panelID(), reflect.TypeFor[P]())
 	}
-	for _, panel := range registeredPanels(ctx) {
-		if plugin, ok := pluginIn[P](panel.pluginValues()); ok {
-			return plugin, nil
+	for _, panel := range registry.From(ctx).All() {
+		if holder, ok := panel.(pluginHolder); ok {
+			if plugin, ok := pluginIn[P](holder.pluginValues()); ok {
+				return plugin, nil
+			}
 		}
 	}
 	var none P
@@ -122,64 +122,15 @@ func PluginOf[P any](ctx context.Context) (P, error) {
 }
 
 type pluginHolder interface {
-	panelID() string
 	pluginValues() []any
-}
-
-// PluginOf reads it outside a request.
-var panelOrder sync.Map
-
-type orderedPanels struct {
-	mu     sync.Mutex
-	panels []pluginHolder
-}
-
-// An application leaves the map once it is gone, and registering a panel again keeps its place.
-func (p *Panel[U]) rememberOrder(app *config.Config) {
-	key := weak.Make(app)
-	stored, loaded := panelOrder.LoadOrStore(key, &orderedPanels{})
-	if !loaded {
-		runtime.AddCleanup(app, func(key weak.Pointer[config.Config]) { panelOrder.Delete(key) }, key)
-	}
-	order := stored.(*orderedPanels)
-	order.mu.Lock()
-	defer order.mu.Unlock()
-	if !slices.ContainsFunc(order.panels, func(panel pluginHolder) bool { return panel == pluginHolder(p) }) {
-		order.panels = append(order.panels, p)
-	}
-}
-
-func registeredPanels(ctx context.Context) []pluginHolder {
-	stored, ok := panelOrder.Load(weak.Make(config.From(ctx)))
-	if !ok {
-		return nil
-	}
-	order := stored.(*orderedPanels)
-	order.mu.Lock()
-	defer order.mu.Unlock()
-
-	return slices.Clone(order.panels)
-}
-
-// Keyed by Registrar, since laravel.Migrations registers the packages again with a fresh one that needs its installs.
-var installedPlugins sync.Map
-
-type pluginInstall struct {
-	app weak.Pointer[laravel.Registrar]
-	id  string
 }
 
 func (p *Panel[U]) installPlugins(app *laravel.Registrar) error {
 	for _, plugin := range p.checks.plugins {
 		installer, ok := plugin.value.(PluginInstaller)
-		if !ok {
+		if !ok || !registry.For(app).Install(plugin.id) {
 			continue
 		}
-		key := pluginInstall{app: weak.Make(app), id: plugin.id}
-		if _, taken := installedPlugins.LoadOrStore(key, p.id); taken {
-			continue
-		}
-		runtime.AddCleanup(app, func(key pluginInstall) { installedPlugins.Delete(key) }, key)
 		if err := installer.Install(app); err != nil {
 			return fmt.Errorf("halogen: the %s panel's %s plugin: %w", p.id, plugin.id, err)
 		}

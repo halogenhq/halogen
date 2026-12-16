@@ -55,7 +55,7 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 			return table.New(table.NewTextColumn(&c.Name)).Filters(selectfilter.ParentFilter(c))
 		})
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, categories, shop.Tags())
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	// Audio, the first category, is at the catalog's top: the shelves under
@@ -71,7 +71,7 @@ func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {
 		return table.New(table.NewTextColumn(&p.Name)).Filters(table.NewRelationshipSelectFilter(&p.Category, "email"))
 	})
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Categories(), shop.Tags())
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by"
 	if err == nil || !strings.Contains(err.Error(), want) {

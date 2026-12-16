@@ -53,13 +53,13 @@ Replace the users migration function. Keep its `context` and `go.laravel.com/sch
 
 ## The installer registers a team panel
 
-In `bootstrap/app.go`, import `halogenhq.dev/halogen/console`. In `Options`, assign the existing options literal to `options` and finish with `return options`. Before that return, append `console.Commands[models.User]()...` to `options.Commands` with Go's `append`. Keep the starter's commands.
+In `bootstrap/app.go`, import `halogenhq.dev/halogen/console`. In `Options`, assign the existing options literal to `options` and finish with `return options`. Before that return, append `console.New[models.User]()` to `options.Packages` with Go's `append`.
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
 ```
 
-The [installer](../getting-started/installation.md) writes `admin/panel.go` and `admin/panel_test.go`. Import your application's `admin` package and `halogenhq.dev/halogen/react`. Replace the temporary command registration with these lines so the doctor checks the same panel that serves requests.
+The [installer](../getting-started/installation.md) writes `admin/panel.go` and `admin/panel_test.go`. Import your application's `admin` package, and append the panel beside the commands.
 
 ::include[../../../go/examples/shop/docs/tutorial/set-up/bootstrap/app.go#tutorial/set-up/6]{meta='title="bootstrap/app.go"'}
 

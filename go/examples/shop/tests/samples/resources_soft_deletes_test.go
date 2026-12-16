@@ -21,7 +21,7 @@ import (
 func TestOnlyAnAdminRecoversOrErasesACustomer(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(admin.Customers())
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	olivia := client.Create(factories.User)
 	sam := client.Create(factories.User.State(factories.Staff))

@@ -221,11 +221,25 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                             states.remove(name.as_str());
                         }
                     }
+                    let mut badges = actions.badges(user, &states);
+                    if page == ::halogen::macro_support::RecordLessPage::Index {
+                        badges.extend(self.toolbar_actions.badges(user, &states));
+                    }
                     ::core::result::Result::Ok(::halogen::macro_support::PageHeader {
                         actions: actions.schema_for(user).await?,
                         states,
+                        badges,
                     })
                 })
+            }
+
+            fn has_count_badges(&self, page: ::halogen::macro_support::RecordLessPage) -> bool {
+                match page {
+                    ::halogen::macro_support::RecordLessPage::Index => {
+                        self.index_actions.has_count_badges() || self.toolbar_actions.has_count_badges()
+                    }
+                    ::halogen::macro_support::RecordLessPage::Create => self.create_actions.has_count_badges(),
+                }
             }
 
             fn page_headers(&self) -> ::halogen::macro_support::PageHeaders {

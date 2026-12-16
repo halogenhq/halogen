@@ -44,7 +44,7 @@ Add that command to the agent's own configuration under the name `halogen`. An a
 }
 ```
 
-The `halogen_dev_mcp` build tag compiles the server and the documentation it searches. Only this command sets it, so the binary that you build and deploy has neither. The server shows the panels that you pass to [`console.Commands`](installation.md#add-the-dependencies-and-command-provider) in `bootstrap/app.go`.
+The `halogen_dev_mcp` build tag compiles the server and the documentation it searches. Only this command sets it, so the binary that you build and deploy has neither. `console.New`, which [the installation](installation.md#add-the-dependencies-and-command-provider) lists in `Packages`, registers the command, and the server shows every panel listed beside it.
 
 The first start compiles the application with the tag, which can take longer than an agent waits. Run the command once yourself, and stop it with Ctrl+C when it stays silent.
 
@@ -97,7 +97,7 @@ Ask it to find the method with `search-docs`, then compare with `go doc halogenh
 
 ### The agent sees no tools
 
-Run the server's command yourself from the application's root. A compile error, a panel that doesn't boot and a missing configuration value show there. An unknown command means that the build lacks the tag or that `bootstrap/app.go` doesn't list `console.Commands`. When it starts and stays silent, check `APP_ENV`: the agent shows why a closed server has no tools as the server's instructions.
+Run the server's command yourself from the application's root. A compile error, a panel that doesn't boot and a missing configuration value show there. An unknown command means that the build lacks the tag or that `Packages` in `bootstrap/app.go` doesn't list `console.New`. When it starts and stays silent, check `APP_ENV`: the agent shows why a closed server has no tools as the server's instructions.
 
 ### The server refuses to start
 

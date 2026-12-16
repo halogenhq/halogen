@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the panel's commands through the application's console: `laravel <command>`, `go run . <command>` or the built binary, `./shop <command>`. `console.Commands[models.User](panel)` in `laravel.Options.Commands` registers them, with the panels that the doctor and the prune read. `--help` lists the arguments of the release you run.
+Run the panel's commands through the application's console: `laravel <command>`, `go run . <command>` or the built binary, `./shop <command>`. `console.New[models.User]()` in `laravel.Options.Packages` registers them, and they read the panels that the application lists beside it. `--help` lists the arguments of the release you run.
 
 | Task | Command |
 |---|---|

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::badges::ActionBadges;
 use super::group::ActionGroup;
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
@@ -361,6 +362,34 @@ impl<R: ModelResource> Actions<R> {
         Ok(states)
     }
 
+    // The action named `name` as the place shows it to `user`, with its state on `record`: the policy answers for no
+    // other action of the place.
+    pub(crate) async fn entry_action(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+        name: &str,
+        version: Option<&Value>,
+    ) -> laravel::Result<Option<schema::EntryAction>> {
+        if let Some(action) = self.record_less().find(|action| action.name() == name) {
+            return Ok(Some(schema::EntryAction {
+                action: action.schema_with(&action.access(user).await?),
+                state: action.page_state(user).await?,
+            }));
+        }
+        let Some(action) = self.actions().find(|action| action.name() == name) else {
+            return Ok(None);
+        };
+        let mut state = action.record_state(user, record).await?;
+        if let Some(state) = state.as_mut().filter(|_| action.requires_version) {
+            state.version = version.cloned();
+        }
+        Ok(Some(schema::EntryAction {
+            action: action.schema_with(&action.access(user).await?),
+            state,
+        }))
+    }
+
     /// Whether an action of the place runs on the record as the user saw it (see
     /// [`ActionDefinition::requires_version`]), so that its state carries the record's version.
     ///
@@ -386,6 +415,21 @@ impl<R: ModelResource> Actions<R> {
         user: &R::User,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
+    }
+
+    /// The badges that the actions that run on no record read for `user`, of those that the page
+    /// shows, which `states` holds, as [`states`](Self::states) or
+    /// [`record_less_states`](Self::record_less_states) gave them.
+    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    where
+        R::User: Clone,
+    {
+        ActionBadges::of(self.record_less(), user, states)
+    }
+
+    /// Whether one of the actions that run on no record reads a badge for the user.
+    pub fn has_count_badges(&self) -> bool {
+        self.record_less().any(RecordLessAction::has_count_badge)
     }
 
     /// The action named `name` that runs on no record and on the server. Any other name, such as a

@@ -57,7 +57,7 @@ func TestAHostsLoginPageShowsItsFormAboveThePanelsAndChecksTheLoginFirst(t *test
 	renderer := halogentest.NewFixtureRenderer()
 	checks := 0
 	panel := halogen.NewPanel("admin", readers).Renderer(renderer).Login(guarded("For the staff", &checks))
-	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 
 	if names := formNames(guest.Get("/admin/login").AssertOK()); names != "For the staff,captcha,email,password,remember" {
 		t.Errorf("the login's form is %s", names)
@@ -83,7 +83,7 @@ func TestAHostsResetPagesShowTheirFormsAndCheckTheRequestFirst(t *testing.T) {
 	requests, resets := 0, 0
 	panel := halogen.NewPanel("admin", readers).Renderer(renderer).
 		PasswordResetPages(guarded("Lost your password?", &requests), guarded("Choose a new password", &resets))
-	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 
 	if names := formNames(guest.Get("/admin/forgot-password").AssertOK()); names != "Lost your password?,captcha,email" {
 		t.Errorf("the reset request's form is %s", names)
@@ -121,7 +121,7 @@ func TestAnAccountPageThatTakesAFieldOfThePanelsStopsTheBoot(t *testing.T) {
 func TestTheAccountPagesPasswordsAreRevealable(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", readers).Renderer(renderer).PasswordReset()
-	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 
 	for path, passwords := range map[string]int{"/admin/login": 1, "/admin/reset-password/token?email=ann@example.com": 2} {
 		form := guest.Get(path).AssertOK().Prop[struct {

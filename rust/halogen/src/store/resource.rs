@@ -457,6 +457,7 @@ impl<R: StoreResource> StoreParts<R> {
             record: shown,
             entry_urls: entries.urls,
             header_actions: actions.schema_for(user).await?,
+            action_badges: actions.badges(user, &action_states),
             action_states,
             can_view,
             locked_form,

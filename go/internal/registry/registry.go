@@ -1,0 +1,117 @@
+// Package registry holds what the panels of one application share: the
+// panels, in the order they register, where each is mounted, the plugins that
+// they install and the stores that they register.
+package registry
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+
+	laravel "go.laravel.com"
+)
+
+// Panel is a panel, whatever its users.
+type Panel interface {
+	// ID returns the panel's ID, such as admin.
+	ID() string
+}
+
+// Panels are the panels of one application.
+type Panels struct {
+	panels  []Panel
+	mounts  map[mount]string
+	plugins []string
+	stores  map[reflect.Type]store
+}
+
+type mount struct{ domain, path string }
+
+type store struct {
+	owner string
+	value laravel.Package
+}
+
+// For returns the panels of the application that app registers.
+func For(app *laravel.Registrar) *Panels {
+	return laravel.Builder[Panels](app)
+}
+
+// From returns the panels of ctx's application.
+func From(ctx context.Context) *Panels {
+	return laravel.ServicesOf[*Panels](ctx)
+}
+
+// Add adds panel, which is at path on domain, or on every host when domain is
+// empty. It fails when another panel has its ID or its place.
+func (p *Panels) Add(panel Panel, domain, path string) error {
+	if _, taken := p.Find(panel.ID()); taken {
+		return fmt.Errorf("halogen: two panels have the ID %s: give each its own", panel.ID())
+	}
+	at := mount{domain: strings.ToLower(domain), path: strings.TrimSuffix(path, "/")}
+	if other, taken := p.mounts[at]; taken {
+		host := ""
+		if at.domain != "" {
+			host = " on " + at.domain
+		}
+
+		return fmt.Errorf("halogen: the panels %s and %s are both at %s%s: give each its own path or domain", other, panel.ID(), path, host)
+	}
+	if p.mounts == nil {
+		p.mounts = map[mount]string{}
+	}
+	p.mounts[at] = panel.ID()
+	p.panels = append(p.panels, panel)
+
+	return nil
+}
+
+// All returns the panels in the order they registered.
+func (p *Panels) All() []Panel {
+	return p.panels
+}
+
+// Find returns the panel whose ID is id.
+func (p *Panels) Find(id string) (Panel, bool) {
+	index := slices.IndexFunc(p.panels, func(panel Panel) bool { return panel.ID() == id })
+	if index < 0 {
+		return nil, false
+	}
+
+	return p.panels[index], true
+}
+
+// Install reports whether the plugin whose ID is id is still to install, which
+// the first panel that asks does.
+func (p *Panels) Install(id string) bool {
+	if slices.Contains(p.plugins, id) {
+		return false
+	}
+	p.plugins = append(p.plugins, id)
+
+	return true
+}
+
+// Keep records that owner, such as the admin panel, registers value. Laravel
+// registers one package of each type, so it fails when another owner registers
+// a different value of the type.
+func (p *Panels) Keep(owner string, value laravel.Package) error {
+	kind := reflect.TypeOf(value)
+	if other, ok := p.stores[kind]; ok {
+		if reflect.DeepEqual(other.value, value) {
+			return nil
+		}
+
+		name, _, _ := strings.Cut(strings.TrimPrefix(kind.String(), "*"), "[")
+
+		return fmt.Errorf("halogen: %s and %s have different %s stores, and an application has one: give both the same", other.owner, owner, name)
+	}
+	if p.stores == nil {
+		p.stores = map[reflect.Type]store{}
+	}
+	p.stores[kind] = store{owner: owner, value: value}
+
+	return nil
+}

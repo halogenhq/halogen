@@ -95,10 +95,10 @@ func (AuthRequestPasswordReset) Component() string {
 // AuthResetPassword is the props of the page that sets a new password,
 // Halogen/Auth/ResetPassword.
 type AuthResetPassword struct {
+	Email                   string        `json:"email"`
 	Form                    schema.Form   `json:"form"`
 	IconNodes               *inertia.Prop `json:"iconNodes,omitzero"`
 	IsExpired               bool          `json:"isExpired"`
-	Login                   string        `json:"login"`
 	RequestPasswordResetURL string        `json:"requestPasswordResetUrl"`
 	Token                   string        `json:"token"`
 	URL                     string        `json:"url"`

@@ -33,7 +33,7 @@ The frontend's build and its page handling are Shared's. The package binds those
 
 ## Declare the renderer
 
-Implement the `halogen.Renderer` interface, whose one method, `Bundle`, returns a `halogen.RendererBundle`, and `laravel.Package`, which serves the bundle:
+Implement the `halogen.Renderer` interface. `Bundle` returns a `halogen.RendererBundle`, and `Register`, the method of every `laravel.Package`, serves it:
 
 ::include[../../../go/examples/shop/docs/extending/renderer-integration/svelte/svelte.go#extending/renderer-integration/1]{meta='title="svelte/svelte.go"'}
 
@@ -76,10 +76,10 @@ The templates target the renderer's public package entries and build options. Ke
 
 ## Register the renderer on a panel
 
-The application requires the renderer's module, lists its value among `laravel.Options.Packages` before its panels, once however many panels use it, and chooses it on each panel with `Panel.Renderer`. Its asset modules for that renderer name the same value, or its `halogen.RendererID`, as their target. Each panel has one renderer, and custom elements work under any of them. A panel without one fails its start:
+The application requires the renderer's module and chooses its value on each panel with `Panel.Renderer`. The panel registers the renderer, once however many panels use it. The application's asset modules for that renderer name the same value, or its `halogen.RendererID`, as their target. Each panel has one renderer, and custom elements work under any of them. A panel without one fails its start:
 
 ```text
-halogen: the admin panel has no renderer: set one with Renderer, and list the same renderer in the application's packages
+halogen: the admin panel has no renderer: set one with Renderer
 ```
 
 ## Check both packages

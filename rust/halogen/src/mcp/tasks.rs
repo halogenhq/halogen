@@ -135,6 +135,7 @@ fn not_found() -> ErrorData {
 }
 
 fn internal(error: laravel::Error) -> ErrorData {
+    let message = laravel::errors::public_message(&error);
     laravel::report(error);
-    ErrorData::internal_error("The task failed.", None)
+    ErrorData::internal_error(message, None)
 }

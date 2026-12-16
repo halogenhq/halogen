@@ -55,11 +55,11 @@ the URL action `add-product`'s `visible_for` checks a `app::models::customer::Cu
 
 ## Open a list from its header
 
-For a header without a target record, use `ResourceUrlAction<ProductResource>`. Its URL callback receives the user. `ListUrl` sets the draft filter and `count_badge_with` counts drafts in the user's scoped query.
+For a header without a target record, use `ResourceUrlAction<ProductResource>`. Its URL callback receives the user. `ListUrl` sets the draft filter and `count_badge_with` counts the drafts in the user's scoped query.
 
 ::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/5]{meta='title="src/admin/resources/products.rs"'}
 
-`index_header_actions` adds **Drafts** with `add_resource_url`. The link stays visible to admins when the count reaches zero. Returning `None` removes the badge. A per-request badge replaces a fixed `count_badge`.
+`index_header_actions` adds **Drafts** with `add_resource_url`. The count loads after the page, so a slow one doesn't hold up the list. **Drafts** keeps room for it and can be followed at once. It loads again with the tabs' counts as a product is saved from the list, and as the list polls or updates live. Admins see the link at zero drafts too, without a badge, since the callback returns `None`. With a fixed `count_badge`, that one shows instead.
 
 A resource link also works on record page headers. It has no run endpoint, so a run request returns `404`. Omitting the URL fails boot.
 
@@ -67,7 +67,7 @@ A resource link also works on record page headers. It has no run endpoint, so a 
 the URL action `drafts` has no URL: give it one with `.url_with(|user| ..)`
 ```
 
-Resource and page actions can read [badges per request](reference.md#triggers) too.
+Resource and page actions can [count for the user](reference.md#triggers) too.
 
 ## See also
 

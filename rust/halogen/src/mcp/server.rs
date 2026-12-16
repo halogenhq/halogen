@@ -157,8 +157,9 @@ impl<U: PanelUser> McpServer<U> {
 }
 
 fn internal(error: laravel::Error) -> ErrorData {
+    let message = laravel::errors::public_message(&error);
     laravel::report(error);
-    ErrorData::internal_error("The tool failed.", None)
+    ErrorData::internal_error(message, None)
 }
 
 impl<U: PanelUser> ServerHandler for McpServer<U> {
@@ -230,5 +231,23 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
     ) -> Result<(), ErrorData> {
         self.scoped(tasks::cancel(&self.panel, &self.caller, &request.task_id))
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn in_production() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = in_production)]
+    async fn a_servers_error_tells_the_client_nothing_of_itself(_app: laravel::Application) {
+        let failed = internal(laravel::Error::msg("the stock_levels table is locked"));
+        assert_eq!(failed.message, "Server Error");
     }
 }

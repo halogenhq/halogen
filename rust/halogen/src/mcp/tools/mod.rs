@@ -473,19 +473,23 @@ impl From<laravel::Error> for Failure {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::Tool(ToolError::invalid(invalid));
         }
-        let status = error.status().as_u16();
-        let tool = match status {
-            404 => ToolError::new("not_found", "No such record, or none that you may read."),
-            403 => ToolError::new("forbidden", error.to_string()),
-            406 => ToolError::new("unsupported", error.to_string()),
-            409 => ToolError::new("stale", error.to_string()),
-            410 => ToolError::new("expired_cursor", error.to_string()),
-            423 => ToolError::new("password_confirmation_required", error.to_string()),
-            422 => ToolError::new("invalid", error.to_string()),
-            429 => ToolError::new("rate_limited", error.to_string()),
+        let code = match error.status().as_u16() {
+            404 => {
+                return Self::Tool(ToolError::new(
+                    "not_found",
+                    "No such record, or none that you may read.",
+                ));
+            }
+            403 => "forbidden",
+            406 => "unsupported",
+            409 => "stale",
+            410 => "expired_cursor",
+            423 => "password_confirmation_required",
+            422 => "invalid",
+            429 => "rate_limited",
             _ => return Self::Internal(error),
         };
-        Self::Tool(tool)
+        Self::Tool(ToolError::new(code, laravel::errors::public_message(&error)))
     }
 }
 
@@ -713,8 +717,8 @@ mod tests {
         assert_eq!(cut["body"]["text"].as_str().unwrap().chars().count(), MAX_TEXT_LENGTH);
     }
 
-    #[test]
-    fn a_failure_of_the_panel_s_paths_is_the_tool_error_it_answers() {
+    #[laravel::test(app = in_production)]
+    async fn a_failure_of_the_panel_s_paths_is_the_tool_error_it_answers(_app: laravel::Application) {
         let invalid: laravel::Error = InvalidInput::new().with("title", "The title is required.").into();
         let Failure::Tool(error) = Failure::from(invalid) else {
             panic!("invalid input is a tool error");
@@ -730,5 +734,23 @@ mod tests {
         };
         assert_eq!(error.code, "password_confirmation_required");
         assert!(matches!(Failure::from(laravel::abort(500)), Failure::Internal(_)));
+    }
+
+    fn in_production() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = in_production)]
+    async fn a_tool_error_tells_what_the_errors_author_wrote_for_the_client(_app: laravel::Application) {
+        for status in [403, 406, 409, 410, 422, 423, 429] {
+            let error = laravel::abort_with(status, "Sold out").context("reserving stock for order 42");
+            let Failure::Tool(error) = Failure::from(error) else {
+                panic!("a {status} is a tool error");
+            };
+            assert_eq!(error.message, "Sold out", "a {status}");
+        }
     }
 }

@@ -36,7 +36,7 @@ func TestTiedRatesKeepTheirOrderAcrossPages(t *testing.T) {
 	})
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Pages(page)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)

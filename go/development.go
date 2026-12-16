@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/development"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -21,7 +22,7 @@ func init() {
 	development.Version = ownVersion
 	development.Panels = func(ctx context.Context) []development.Panel {
 		var found []development.Panel
-		for _, panel := range registeredPanels(ctx) {
+		for _, panel := range registry.From(ctx).All() {
 			if panel, ok := panel.(developedPanel); ok {
 				found = append(found, panel.development())
 			}

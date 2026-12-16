@@ -20,6 +20,10 @@ pub struct DashboardProps {
     /// What each action in the page's header is for the user, by name: the header hides an action
     /// without a state, and shows a disabled one with its tooltip.
     pub action_states: Option<BTreeMap<String, RecordActionState>>,
+    /// The badges of the header's actions whose `countBadge` is set, by name, which the page loads
+    /// after it shows: an action with nothing to show has none. Absent when no action that the user
+    /// sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(
         default,
@@ -100,6 +104,10 @@ pub struct PagesShowProps {
     /// What each action in the page's header is for the user, by name: the header hides an action
     /// without a state, and shows a disabled one with its tooltip.
     pub action_states: Option<BTreeMap<String, RecordActionState>>,
+    /// The badges of the header's actions whose `countBadge` is set, by name, which the page loads
+    /// after it shows: an action with nothing to show has none. Absent when no action that the user
+    /// sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The data that the page's `mount` gives its form, with only the form's fields and its entries'
     /// states, or none when it mounts nothing.
     #[serde(

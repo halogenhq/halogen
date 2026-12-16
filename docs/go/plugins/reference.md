@@ -82,7 +82,7 @@ A plugin installs what it brings to the application through the panel that lists
 
 ::include[../../../go/examples/shop/docs/plugins/reference/banner/plugin.go#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/go/plugin.go"'}
 
-The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`, and the application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents what the `Registrar` offers.
+The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`, and its `Packages` adds another package that the plugin builds on, once for the application. The application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents what the `Registrar` offers.
 
 A plugin may list another in its `Register`, as a suite adds its parts. The panel installs each plugin that any plugin lists, so the parts' `Install` runs like the suite's.
 

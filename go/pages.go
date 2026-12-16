@@ -77,6 +77,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	}
 	page := pages.ResourcesIndex{
 		Resource:      pg.schemaProp(r),
+		ActionBadges:  actionBadges(slices.Concat(pg.placed(placeIndexHeader), pg.placed(placeToolbar)), headerStates),
 		ActionStates:  headerStates,
 		HeaderActions: headerActions,
 		HeaderWidgets: headerWidgets,
@@ -460,6 +461,7 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 			changes.Fill, err = pg.resource.filledWith(r, fillOf(r.URL.Query()))
 			return changes, err
 		}),
+		ActionBadges:  actionBadges(pg.placed(placeCreateHeader), actionStates),
 		ActionStates:  actionStates,
 		FormActions:   formActions,
 		HeaderActions: headerActions,
@@ -582,6 +584,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
 		}),
 	}
+	if page.ActionBadges, err = recordPageBadges(pg.placed(placeViewHeader), actionStates); err != nil {
+		return web.Fail(err)
+	}
 	if page.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
 		return web.Fail(err)
 	}
@@ -680,6 +685,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 			}
 			return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, viewer)
 		}),
+	}
+	if page.ActionBadges, err = recordPageBadges(pg.placed(placeEditHeader), actionStates); err != nil {
+		return web.Fail(err)
 	}
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "edit"); err != nil {
 		return web.Fail(err)

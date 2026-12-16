@@ -196,13 +196,48 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 		style := action.Style(r, record)
 		state.Label, state.Icon, state.Color, state.Badge = style.Label, style.Icon, style.Color, style.Badge
 	}
-	if action.CountBadge != nil {
-		if state.Badge, err = action.CountBadge(r); err != nil {
-			return nil, err
-		}
-	}
 
 	return state, nil
+}
+
+// The badges that the page's actions read for its user, which load after it shows: none without an action that reads one
+// and has a state.
+func actionBadges(items []bind.ActionItem, states map[string]schema.RecordActionState) *inertia.Prop {
+	actions := slices.DeleteFunc(bind.Actions(items), func(action *bind.Action) bool {
+		_, shown := states[action.Schema.Name]
+		return !shown || action.CountBadge == nil
+	})
+	if len(actions) == 0 {
+		return nil
+	}
+
+	return inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		badges := map[string]schema.NavigationBadge{}
+		for _, action := range actions {
+			badge, err := action.CountBadge(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if badge != nil {
+				badges[action.Schema.Name] = *badge
+			}
+		}
+
+		return badges, nil
+	})
+}
+
+// A record page's states are lazy, so they are read here only for a header that has an action with a badge to load.
+func recordPageBadges(items []bind.ActionItem, states func() (map[string]schema.RecordActionState, error)) (*inertia.Prop, error) {
+	if !slices.ContainsFunc(bind.Actions(items), func(action *bind.Action) bool { return action.CountBadge != nil }) {
+		return nil, nil
+	}
+	shown, err := states()
+	if err != nil {
+		return nil, err
+	}
+
+	return actionBadges(items, shown), nil
 }
 
 // An action that the policy denies is hidden, unless it shows the denial's message as a tooltip or a toast.

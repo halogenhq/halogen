@@ -10,6 +10,9 @@ type Action struct {
 	Badge *NavigationBadge `json:"badge,omitzero"`
 	// Color is the trigger's color.
 	Color Color `json:"color,omitzero"`
+	// CountBadge is whether the trigger shows a badge that the server reads for each user, which the
+	// page's `actionBadges` holds.
+	CountBadge *bool `json:"countBadge,omitzero"`
 	// DeselectRecordsAfterCompletion is whether a bulk action clears the selection once it has run.
 	DeselectRecordsAfterCompletion *bool `json:"deselectRecordsAfterCompletion,omitzero"`
 	// ExtraFooterActions is the actions beside the modal's submit button, each of which opens its own
@@ -1198,7 +1201,7 @@ type PageComponent string
 const (
 	// The login form.
 	PageComponentAuthLogin PageComponent = "Halogen/Auth/Login"
-	// The form that asks for the login of the account whose password to reset.
+	// The form that asks for the email address of the account whose password to reset.
 	PageComponentAuthRequestPasswordReset PageComponent = "Halogen/Auth/RequestPasswordReset"
 	// The form that sets a new password, which the reset link opens.
 	PageComponentAuthResetPassword PageComponent = "Halogen/Auth/ResetPassword"

@@ -27,7 +27,7 @@ The generated `DatabaseNotification` keeps the serialized message, its recipient
 
 ::include[../../../rust/examples/shop/src/models/database_notification.rs#notifications/database/2]{meta='title="src/models/database_notification.rs"'}
 
-`user_id` holds the user's key type, and its foreign key deletes a user's messages with the user. Register the model with the panel.
+`user_id` holds the user's key type, and its foreign key deletes a user's messages with the user. Register the model with each panel that shows the bell. A notification is stored in one model, so the application refuses to boot when two panels name different ones.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/3]{meta='title="src/admin/mod.rs"'}
 

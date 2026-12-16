@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A cell's write on a list that scrolls infinitely goes back with the record's route key as `row`, and the partial reload that follows reads that record's row alone, with its new value and version, though the list's tab no longer lists it.",
+    "description": "A cell's write on a list that scrolls infinitely goes back with the record's route key as `row`, and the partial reload that follows reads that record's row alone, with its new value and version, though the list's tab no longer lists it. The counts of the tabs and of the header's Pending link come with it, one fewer than the seed's 40 that wait.",
     "persona": "moderator",
     "steps": [
         {
@@ -24,7 +24,16 @@
                 "query": { "row": "1" },
                 "partial": {
                     "component": "Halogen/Resources/Index",
-                    "only": ["records", "can", "recordUrls", "recordActions", "bulkActions", "recordVersions", "tabCounts"]
+                    "only": [
+                        "records",
+                        "can",
+                        "recordUrls",
+                        "recordActions",
+                        "bulkActions",
+                        "recordVersions",
+                        "tabCounts",
+                        "actionBadges"
+                    ]
                 }
             },
             "response": {
@@ -36,6 +45,8 @@
                         "$etc": true
                     },
                     "recordVersions": { "1": "$any" },
+                    "tabCounts": { "pending": 39, "spam": 10 },
+                    "actionBadges": { "pending": { "label": "39", "color": "warning" } },
                     "$etc": true
                 }
             }

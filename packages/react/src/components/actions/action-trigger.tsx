@@ -18,6 +18,7 @@ import { ActionIcon, actionLabel, builtinName } from '@/components/actions/built
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { Reason, Tip } from '@/components/patterns/tip';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useActionBadge } from '@/hooks/use-action-badge';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
@@ -95,12 +96,15 @@ export function TriggerContent({
     label,
     icon,
     running,
+    badge,
 }: {
     view: ActionView;
     style: TriggerStyle;
     label: string;
     icon: ReactNode;
     running?: boolean;
+    // In place of the style's.
+    badge?: ReactNode;
 }) {
     const shownIcon = running ? <LoaderCircleIcon className="animate-spin" /> : icon;
     const text =
@@ -120,20 +124,21 @@ export function TriggerContent({
                     {text}
                 </>
             )}
-            {style.badge && <CountBadge badge={style.badge} inline={view !== 'iconButton'} />}
+            {badge ?? (style.badge && <CountBadge badge={style.badge} inline={view !== 'iconButton'} />)}
         </>
     );
 }
 
 // A labelled trigger's count follows its label inside it, as a navigation item's does. An icon button has no room for
 // it, so its count sits on the corner, ringed by the card to hold over the button.
-function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean }) {
+function CountBadge({ badge, inline, className }: { badge: NavigationBadge; inline: boolean; className?: string }) {
     return (
         <span
             className={cn(
                 'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums',
                 !inline && 'absolute -end-1.5 -top-1.5 ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),
+                className,
             )}
             title={badge.tooltip ?? undefined}
         >
@@ -141,6 +146,13 @@ function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
         </span>
     );
+}
+
+// A badge that loads after the page has the room of two digits from the start, so the trigger keeps its width as it comes.
+function LoadedBadge({ action, inline }: { action: Action; inline: boolean }) {
+    const badge = useActionBadge(action);
+    if (badge) return <CountBadge badge={badge} inline={inline} className={inline ? 'min-w-6' : undefined} />;
+    return badge === undefined && inline ? <span aria-hidden="true" className="h-4 w-6" /> : null;
 }
 
 export function ActionTrigger({
@@ -186,7 +198,16 @@ export function ActionTrigger({
         // The selection bar draws the trigger under a coarse pointer's target.
         className: bulk ? 'relative hit-area' : undefined,
     };
-    const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
+    const content = (
+        <TriggerContent
+            view={view}
+            style={action}
+            label={label}
+            icon={icon}
+            running={running}
+            badge={action.countBadge ? <LoadedBadge action={action} inline={view !== 'iconButton'} /> : undefined}
+        />
+    );
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;
     const trigger =
@@ -238,6 +259,19 @@ export function DisabledTrigger({
     );
 }
 
+function MenuBadge({ badge }: { badge: NavigationBadge }) {
+    return (
+        <span className={cn('status-badge ms-auto', colorClass(badge.color ?? 'primary', 'subtle'))}>
+            {badge.label}
+        </span>
+    );
+}
+
+function LoadedMenuBadge({ action }: { action: Action }) {
+    const badge = useActionBadge(action);
+    return badge ? <MenuBadge badge={badge} /> : null;
+}
+
 type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
     // The menu closes on run, so the focus returns to its trigger.
     onRun: () => void;
@@ -256,10 +290,10 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
                     <span className="text-xs text-muted-foreground">{state.tooltip}</span>
                 )}
             </span>
-            {action.badge && (
-                <span className={cn('status-badge ms-auto', colorClass(action.badge.color ?? 'primary', 'subtle'))}>
-                    {action.badge.label}
-                </span>
+            {action.countBadge ? (
+                <LoadedMenuBadge action={action} />
+            ) : (
+                action.badge && <MenuBadge badge={action.badge} />
             )}
         </>
     );

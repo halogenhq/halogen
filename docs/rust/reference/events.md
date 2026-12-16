@@ -44,21 +44,35 @@ This listener takes an `Event<RecordUpdated>`. It checks for a stock change to z
 
 ## Security events
 
-Halogen logs each security event through `tracing` before calling listeners. It reports listener errors without failing the request. All events below carry `panel`. Restrict access to logs containing account identifiers and IP addresses.
+Halogen logs each security event through `tracing` before calling listeners. It reports listener errors without failing the request. All events below carry `panel`. Restrict access to logs containing logins, email addresses and IP addresses.
 
 | Event | Trigger | Other fields | Level |
 |---|---|---|---|
 | `LoginFailed` | Unknown login, wrong password, refused admission or custom authentication refusal | `login`, `ip` | `warn` |
 | `Lockout` | Login or address limit reached | `login`, `ip` | `warn` |
-| `LoggedIn` | Successful login | `actor`, `ip` | `info` |
+| `LoggedIn` | Successful login, or a return with a remember cookie | `actor`, `ip`, `remembered` | `info` |
 | `LoggedOut` | Logout | `actor` | `info` |
-| `PasswordResetRequested` | Reset link requested, including for an unknown account | `login`, `ip` | `info` |
+| `PasswordResetRequested` | Reset link requested, including for an unknown address | `email`, `ip` | `info` |
 | `PasswordReset` | Password replaced through a reset link and other sessions signed out | `actor`, `ip` | `info` |
 | `AuthorizationDenied` | Signed-in user receives a `403` or a policy refuses a save with a toast | `actor`, `origin`, `method`, `path` | `warn` |
 | `ExportDownloaded` | Stream or queued file downloaded | `resource`, `actor`, `file` | `info` |
 | `ImportStarted` | Import queued | `resource`, `actor`, `rows` | `info` |
 
-The denial path omits the query string. The log includes the origin kind and client name and omits the token ID. A stream has no filename. The import row count is a `u64`.
+The denial path omits the query string. The log includes the origin kind and client name and omits the token ID. A stream has no filename. The import row count is a `u64`. `remembered` is false for the login that asked for the cookie.
+
+Laravel's own events of `laravel::auth::events` fire beside these, each once. They name the user and the login, and no panel.
+
+| In the panel | Laravel's events |
+|---|---|
+| A login attempt | `AttemptingLogin`, then `LoggedIn<U>` or `LoginFailed<U>` |
+| A login over a limit | `LoginThrottled` alone |
+| A login through a provider | The same, whose `login` is the provider and account ID, such as `github:1234` |
+| A return with a remember cookie | `LoggedIn<U>`, whose `remember` is true |
+| A sign-up | `Registered<U>`, then `LoggedIn<U>` |
+| A reset | `PasswordResetLinkSent<U>` once a link goes out, and `PasswordReset<U>` |
+| A start and a stop of impersonation | `LoggedIn<U>`, which a listener [tells from a login](../users-and-access/impersonation.md#keep-the-acting-session-visible) |
+
+`LoginFailed::user` holds a user whom the panel denied, and is `None` after a wrong password.
 
 ## Account events
 

@@ -29,7 +29,7 @@ func TestTheLinksLeadToTheirPanelsPages(t *testing.T) {
 		Resources(orders, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	admin := shop.Panel()
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, admin, warehouse}
+		options.Packages = []laravel.Package{admin, warehouse}
 	}))
 	user := client.Create(factories.User)
 	order := client.Create(factories.Order)

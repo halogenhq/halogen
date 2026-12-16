@@ -18,8 +18,7 @@ import (
 // stubs/halogen, where the generators read them from instead of their own,
 // so that the application changes what they write.
 type Stubs struct {
-	panels panels
-	force  bool
+	force bool
 }
 
 // Name returns the command's name.
@@ -53,14 +52,10 @@ func (s *Stubs) Run(ctx context.Context, c *console.Console) error {
 		}
 		files[filepath.Base(name)] = data
 	}
-	if s.panels != nil {
-		for _, info := range s.panels() {
-			if info.Renderer == nil {
-				continue
-			}
-			for name, stub := range info.Renderer.Bundle().Stubs {
-				files[rendererStubFile(info.Renderer, name)] = []byte(stub)
-			}
+	for _, panel := range panelsOf(ctx) {
+		renderer := panel.Info().Renderer
+		for name, stub := range renderer.Bundle().Stubs {
+			files[rendererStubFile(renderer, name)] = []byte(stub)
 		}
 	}
 	written := 0

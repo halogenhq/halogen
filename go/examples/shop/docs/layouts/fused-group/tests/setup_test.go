@@ -19,5 +19,5 @@ import (
 // postal code and city, in Shop's panel.
 var withAddresses = laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(admin.Customers())
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 })

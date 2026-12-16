@@ -6,6 +6,7 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
+use super::badges::ActionBadges;
 use super::record_less::{RecordLessAction, Runner};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
@@ -173,7 +174,12 @@ impl<P: PanelPage> PageActions<P> {
     pub(crate) async fn header_for(&self, user: &P::User) -> laravel::Result<PageHeader> {
         let mut states = BTreeMap::new();
         let actions = items_for(self.shown(), user, &mut states).await?;
-        Ok(PageHeader { actions, states })
+        let badges = ActionBadges::of(self.shown().into_iter().flat_map(Entry::actions), user, &states);
+        Ok(PageHeader {
+            actions,
+            states,
+            badges,
+        })
     }
 
     pub(crate) async fn run(

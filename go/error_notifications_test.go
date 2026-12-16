@@ -32,7 +32,7 @@ func preferencesFailing(t *testing.T, failure error, debug bool, configure func(
 	if debug {
 		env["APP_DEBUG"] = "true"
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.Env(env))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(env))
 
 	return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 }

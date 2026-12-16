@@ -316,6 +316,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             );
             props.insert("dashboard", schema);
             props.insert("actionStates", header.states);
+            props.extend(header.badges.prop());
             props.insert("filters", filters.values);
             props.insert("filterErrors", filters.errors);
             Ok(props)
