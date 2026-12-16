@@ -82,8 +82,13 @@ func (c countUp) Handle(_ context.Context, _ *staffer, input countInput) (counte
 
 type resetTally struct{ count *int }
 
-func (resetTally) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Reset")
+func (r resetTally) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label("Reset").CountBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+		if *r.count == 0 {
+			return nil, nil
+		}
+		return &schema.NavigationBadge{Label: strconv.Itoa(*r.count)}, nil
+	})
 }
 
 func (resetTally) Authorize(context.Context, *staffer) error { return nil }
@@ -130,6 +135,19 @@ func TestACustomPageRendersItsPropsForTheQueryString(t *testing.T) {
 	as(staffer{ID: 1}).Get("/admin/tally?step=many").AssertOK().AssertProp("props.step", 1)
 
 	as(staffer{ID: 1, Email: "guest@example.com"}).Get("/admin/tally").AssertStatus(http.StatusForbidden)
+}
+
+func TestAHeadersBadgeLoadsAfterItsCustomPage(t *testing.T) {
+	count := 4
+	_, as := tallyClient(t, &count)
+
+	page := as(staffer{ID: 1}).Get("/admin/tally").AssertOK().
+		AssertProp("headerActions.0.countBadge", true).
+		AssertPropMissing("actionBadges").
+		AssertDeferredIn("default", "actionBadges")
+	page.ReloadOnly("actionBadges").AssertProp("actionBadges", map[string]any{"reset-tally": map[string]any{"label": "4"}})
+	count = 0
+	page.ReloadOnly("actionBadges").AssertProp("actionBadges", map[string]any{})
 }
 
 func TestACustomPagesHandlerAnswersItsOutputUnderBothAuthorizations(t *testing.T) {

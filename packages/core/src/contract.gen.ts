@@ -2886,6 +2886,14 @@ export type AuthSetUpRequiredMultiFactorAuthenticationProps = SharedProps & {
  */
 export type DashboardProps = SharedProps & {
     /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * What each action in the page's header is for the user, by name: the header hides an action
      * without a state, and shows a disabled one with its tooltip.
      */
@@ -2969,6 +2977,14 @@ export type HostPageProps = SharedProps & {
      * The actions in the page's header that the user may see.
      */
     headerActions: ActionItem[];
+    /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * What each action in the page's header is for the user, by name: the header hides an action
      * without a state, and shows a disabled one with its tooltip.
@@ -3084,6 +3100,14 @@ export type InertiaPage =
  */
 export type PagesShowProps = SharedProps & {
     /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * What each action in the page's header is for the user, by name: the header hides an action
      * without a state, and shows a disabled one with its tooltip.
      */
@@ -3180,6 +3204,14 @@ export type PagesShowProps = SharedProps & {
  * via the `definition` "ResourcesIndexProps".
  */
 export type ResourcesIndexProps = SharedProps & {
+    /**
+     * The badges of the header's and the toolbar's actions whose `countBadge` is set, by name, which the page
+     * loads after it shows: an action with nothing to show has none. Absent when no action that the user
+     * sees has such a badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * What each action of the header and the table's toolbar that runs on no record is for the
      * user, by name.
@@ -3338,6 +3370,14 @@ export type ResourcesIndexProps = SharedProps & {
  */
 export type ResourcesCreateProps = SharedProps & {
     /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
+    /**
      * What each of the header's actions is for the user, by name.
      */
     actionStates: {
@@ -3385,6 +3425,14 @@ export type ResourcesCreateProps = SharedProps & {
  * via the `definition` "ResourcesEditProps".
  */
 export type ResourcesEditProps = SharedProps & {
+    /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * What each of the header's actions is on the record, by name.
      */
@@ -3487,6 +3535,14 @@ export type ResourcesEditProps = SharedProps & {
  * via the `definition` "ResourcesViewProps".
  */
 export type ResourcesViewProps = SharedProps & {
+    /**
+     * The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it
+     * shows: an action with nothing to show has none. Absent when no action that the user sees has such a
+     * badge.
+     */
+    actionBadges?: {
+        [k: string]: NavigationBadge;
+    };
     /**
      * What each of the header's actions is on the record, by name.
      */
@@ -9432,6 +9488,11 @@ export interface Action {
      * The trigger's color.
      */
     color?: Color;
+    /**
+     * Whether the trigger shows a badge that the server reads for each user, which the page's
+     * `actionBadges` holds.
+     */
+    countBadge?: boolean;
     /**
      * Whether a bulk action clears the selection once it has run.
      */

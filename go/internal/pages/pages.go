@@ -81,6 +81,7 @@ func (ActivityIndex) Component() string { return string(schema.PageComponentActi
 // widgets' data are keyed props: the panel's home without a dashboard
 // sends none.
 type Dashboard struct {
+	ActionBadges        *inertia.Prop                              `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState        `json:"actionStates,omitzero"`
 	Breadcrumbs         []schema.Breadcrumb                        `json:"breadcrumbs,omitzero"`
 	Dashboard           schema.Nullable[schema.Dashboard]          `json:"dashboard,omitzero"`
@@ -108,6 +109,7 @@ func (Error) Component() string { return string(schema.PageComponentError) }
 type HostPage struct {
 	component string
 
+	ActionBadges        *inertia.Prop                       `json:"actionBadges,omitzero"`
 	ActionStates        map[string]schema.RecordActionState `json:"actionStates,omitzero"`
 	Breadcrumbs         []schema.Breadcrumb                 `json:"breadcrumbs,omitzero"`
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
@@ -131,6 +133,7 @@ func (p HostPage) Component() string { return p.component }
 // PagesShow is the props of a schema page, Halogen/Pages/Show, whose
 // widgets' data are keyed props.
 type PagesShow struct {
+	ActionBadges              *inertia.Prop                                          `json:"actionBadges,omitzero"`
 	ActionStates              map[string]schema.RecordActionState                    `json:"actionStates,omitzero"`
 	AIAccess                  schema.Nullable[schema.AIAccessState]                  `json:"aiAccess,omitzero"`
 	Breadcrumbs               []schema.Breadcrumb                                    `json:"breadcrumbs,omitzero"`

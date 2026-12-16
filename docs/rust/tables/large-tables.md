@@ -17,7 +17,7 @@ A long order history can spend more time counting matches than fetching a page. 
 
 ## Know where the time goes
 
-Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
+Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
 
 Check the search plan too. A leading wildcard in a substring search prevents a B-tree prefix lookup. [Where a panel spends its time](../concepts/performance.md) covers measurement.
 

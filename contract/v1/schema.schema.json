@@ -18,6 +18,10 @@
                     "$ref": "#/$defs/Color",
                     "description": "The trigger's color."
                 },
+                "countBadge": {
+                    "description": "Whether the trigger shows a badge that the server reads for each user, which the page's\n`actionBadges` holds.",
+                    "type": "boolean"
+                },
                 "deselectRecordsAfterCompletion": {
                     "description": "Whether a bulk action clears the selection once it has run.",
                     "type": "boolean"

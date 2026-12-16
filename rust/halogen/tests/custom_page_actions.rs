@@ -280,7 +280,9 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
             .assert_ok()
             .assert_halogen();
         page.assert_page_action_enabled::<Share>()
-            .equals("actionStates.share.badge.label", "10")
+            .equals("headerActions.0.countBadge", true)
+            .missing("actionStates.share.badge")
+            .missing("actionBadges")
             .assert_page_action_enabled::<Archive>()
             .assert_action_has_label::<Archive>("Archive")
             .assert_page_action_hidden::<Retired>()
@@ -288,9 +290,14 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
             .equals("headerActions.1.schema.0.name", "reason")
             .equals("headerActions.2.name", "locked")
             .assert_page_action_disabled::<Locked>(None);
+        page.deferred("default", &["actionBadges"])
+            .load_deferred_props()
+            .await
+            .equals("actionBadges", json!({ "share": { "label": "10" } }));
     }
 
-    app.halogen()
+    let page = app
+        .halogen()
         .page::<BoardPage>()
         .acting_as(&VIEWER)
         .await
@@ -299,8 +306,11 @@ async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Applicatio
         .component("Board")
         .equals("title", "Board")
         .equals("props", json!(null))
-        .equals("actionStates.share.badge.label", "20")
-        .assert_page_action_disabled::<Archive>(Some("Only editors archive."));
+        .assert_page_action_disabled::<Archive>(Some("Only editors archive."))
+        .clone();
+    page.load_deferred_props()
+        .await
+        .equals("actionBadges.share.label", "20");
 }
 
 #[laravel::test(app = create)]

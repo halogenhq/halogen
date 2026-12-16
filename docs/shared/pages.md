@@ -58,7 +58,11 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 
 ## Loading modes
 
-A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
+A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Widget data can arrive after the page. A lazy section loads its entries on demand.
+
+Counts load after the page. The badges of the navigation, the sub-navigation, the relation managers' tabs, the list's tabs and the actions without a record are each a deferred prop of the `default` group.
+
+An action whose `countBadge` is `true` has its badge in `actionBadges`, by its name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A partial reload that asks for `actionStates` asks for `actionBadges` too.
 
 A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column the user sees sums its values.
 
@@ -164,10 +168,15 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
+| `actionStates` | Optional | What each action in the page's header is for the user, by name: the header hides an action without a state, and shows a disabled one with its tooltip. |
+| `breadcrumbs` | Optional | A dashboard's breadcrumbs in a cluster: the cluster and the dashboard. |
 | `dashboard` | Optional, nullable | The dashboard, with the widgets and header actions that the user may see. |
 | `filterErrors` | Optional, nullable | The errors of the filters' values that their rules refuse, by field. |
 | `filters` | Optional, nullable | The values of the dashboard's filters that the query string sets, by field. |
 | `optionLabels` | Optional, nullable | The labels of the records that the filters' relationship selects hold, by field. |
+| `subNavigation` | Optional | The sub-navigation of the cluster that the dashboard joins: the cluster's members that the user may open. |
+| `subNavigationBadges` | Optional | The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows: none when no member of the cluster has a badge. |
 
 ### Error
 
@@ -179,6 +188,8 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
+| `actionStates` | Optional | What each action in the page's header is for the user, by name: the header hides an action without a state, and shows a disabled one with its tooltip. |
 | `aiAccess` | Optional, nullable | The user's AI access, which the form's `AiAccess` component shows, when it places one. |
 | `breadcrumbs` | Optional | A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's page's, the cluster and the page. |
 | `discussion` | Optional, nullable | The page's discussion, when it has one. |
@@ -193,12 +204,14 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `page` | Required | The page, with its form as the user may see it and the header actions they may run. |
 | `record` | Optional, nullable | The data that the page's `mount` gives its form, with only the form's fields and its entries' states, or none when it mounts nothing. |
 | `subNavigation` | Optional | A record page's sub-navigation, the pages of its record that the user may open, or a cluster's page's, the cluster's members that the user may open. |
+| `subNavigationBadges` | Optional | The badges of the sub-navigation, by item URL, which the page loads after it shows: a record page's are those of the resources nested under its record, and a cluster's page's those of the cluster's members. None when no item has a badge. |
 | `table` | Optional, nullable | The page's table, under its form, whose state lives under `table` in the query string: none when the page has no table. |
 
 ### Resources Index
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's and the toolbar's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
 | `actionStates` | Required | What each action of the header and the table's toolbar that runs on no record is for the user, by name. |
 | `allSummaries` | Optional, nullable | The summaries of all the records that the list's search, filters and tab match, which load after the page: none for a table without any. |
 | `bulkActions` | Optional, nullable | The bulk actions that each record of the page allows. |
@@ -217,20 +230,22 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `recordActions` | Optional, nullable | What each record action is on each record of the page. |
 | `recordIconNodes` | Optional | The [drawings](icons.md#drawings) of the icons that the records' cells and record actions name. |
 | `recordModal` | Optional, nullable | What the modal that creates a record of a simple resource, or edits the record that the query string's `edit` names, starts from, which the page asks for as the modal opens. |
+| `records` | Optional | The page of records that the query asks for, absent from the first response of a list whose table is lazily loaded, which asks for it right after it paints. On a list that scrolls infinitely, a partial reload whose query string's `row` names a record's route key holds that record's row alone. |
 | `recordUrls` | Optional, nullable | Where the rows that the table's `record_url` gives a URL lead. |
 | `recordVersions` | Optional, nullable | The version of each record that a bulk action requiring versions may select. |
-| `records` | Optional | The page of records that the query asks for, absent from the first response of a list whose table is lazily loaded, which asks for it right after it paints. On a list that scrolls infinitely, a partial reload whose query string's `row` names a record's route key holds that record's row alone. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `savedViews` | Optional, nullable | The views of the list that the user may apply, which the panel's `saved_views` keeps: none for a panel without them and for a table `without_saved_views`. |
 | `searchCapped` | Optional | Whether the search engine found more records than the list reads of it, so that the search should be refined. |
 | `simple` | Optional | Whether the resource is simple: the list creates and edits its records in modals, as it has no create or edit pages. |
 | `subNavigation` | Optional | The sub-navigation of the page: a nested resource's parent record's, whose page the list is, or the cluster's that the resource joins. |
+| `subNavigationBadges` | Optional | The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested resource's parent record's are those of the resources nested under that record, and the cluster's those of its members. None when no item has a badge. |
 | `tabCounts` | Optional, nullable | How many records each tab with a badge keeps, by name, which load after the page: none when no tab counts. |
 
 ### Resources Create
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
 | `actionStates` | Required | What each of the header's actions is for the user, by name. |
 | `formActions` | Required | What each of the form's actions that run on the server is for the user, by name. |
 | `headerActions` | Required | The header's actions, which run on no record. |
@@ -238,11 +253,13 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `optionLabels` | Required | The labels of the records that the form's relationship selects start with for the user. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `subNavigation` | Optional | The sub-navigation of the cluster that the resource joins. |
+| `subNavigationBadges` | Optional | The badges of the cluster's sub-navigation, by item URL, which the page loads after it shows: none when no member of the cluster has a badge. |
 
 ### Resources Edit
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
 | `canView` | Required | Whether the user may open the record's View page, which its breadcrumb then links to. |
 | `discussion` | Optional, nullable | The record's discussion, for a user who may read it, when the resource has one. |
@@ -261,11 +278,13 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `relationManagersCombined` | Optional | Whether the managers' tabs follow a first tab of the record's own, in one row. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `subNavigation` | Optional | The record's sub-navigation, the pages of the record that the user may open, or else the sub-navigation of the cluster that the resource joins. |
+| `subNavigationBadges` | Optional | The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's are those of the resources nested under it, and the cluster's those of its members. None when no item has a badge. |
 
 ### Resources View
 
 | Prop | Presence | Meaning |
 |---|---|---|
+| `actionBadges` | Optional | The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it shows: an action with nothing to show has none. Absent when no action that the user sees has such a badge. |
 | `actionStates` | Required | What each of the header's actions is on the record, by name. |
 | `activity` | Optional, nullable | The record's timeline, most recent first, a page at a time, which the page asks for as its Activity section scrolls into view. |
 | `activityUrl` | Optional, nullable | The panel's Activity page filtered by the record, when the user may open it. |
@@ -287,6 +306,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `relationManagersCombined` | Optional | Whether the managers' tabs follow a first tab of the record's own, in one row. |
 | `resource` | Optional | The resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `subNavigation` | Optional | The record's sub-navigation, the pages of the record that the user may open, or else the sub-navigation of the cluster that the resource joins. |
+| `subNavigationBadges` | Optional | The badges of the sub-navigation, by item URL, which the page loads after it shows: the record's are those of the resources nested under it, and the cluster's those of its members. None when no item has a badge. |
 
 ### Resources Related
 
@@ -297,6 +317,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `relation` | Required | The manager, whose table the prop `relationManager:{name}` holds. |
 | `resource` | Optional | The owner record's resource, as the user may see it. A once prop: a visit from a page that has the same schema leaves it out. |
 | `subNavigation` | Optional | The owner record's sub-navigation: the pages of the record that the user may open. |
+| `subNavigationBadges` | Optional | The badges of the owner record's sub-navigation, by item URL, which the page loads after it shows: those of the resources nested under the record. None when none of them has a badge. |
 | `title` | Required | The page's title, the manager's label. |
 
 ### Activity Index
@@ -305,8 +326,8 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 |---|---|---|
 | `can` | Required | What the user may do to each entry, which is nothing. |
 | `query` | Required | The table's search, sort, filters and page. |
-| `recordUrls` | Required | Where each entry's row leads: its record's View page, or nowhere. |
 | `records` | Required | The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the columns' values. |
+| `recordUrls` | Required | Where each entry's row leads: its record's View page, or nowhere. |
 | `resource` | Required | The log's table, as a resource whose slug is the page's path segment, `activity`. |
 
 ### OAuth Authorize
@@ -339,7 +360,7 @@ Draw the resource's infolist when it has one, or else its form read-only.
 
 ## Custom pages
 
-A custom page receives shared props, required `title`, `props` and `headerActions`, and optional nullable `maxContentWidth`. Only the nested `props` value is application-defined; surrounding props remain closed.
+A custom page receives shared props, required `title`, `props` and `headerActions`, and optional nullable `maxContentWidth`. The optional `actionStates` and `actionBadges` say what each header action is for the user, as on every page with a header. A page in a cluster adds `breadcrumbs`, `subNavigation` and `subNavigationBadges`. Only the nested `props` value is application-defined; surrounding props remain closed.
 
 ```json
 {

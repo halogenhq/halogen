@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -399,13 +400,27 @@ impl ResourceAction<Notes> for Recount {
 }
 
 #[test]
-fn a_resource_actions_badge_is_read_for_the_user_in_place_of_its_own() {
+fn a_resource_actions_badge_is_read_for_the_user_apart_from_its_state() {
     let actions = Actions::<Notes>::new().add_resource_action::<Recount>();
+    let schema = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(schema[0]["badge"], json!({ "label": "?" }));
+    assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
+    assert_eq!(states["recount"].badge, None);
+    let badges = ready(actions.badges(&(), &states).read()).unwrap();
     assert_eq!(
-        serde_json::to_value(&states["recount"].badge).unwrap(),
-        json!({ "label": "3", "color": "warning" })
+        serde_json::to_value(&badges).unwrap(),
+        json!({ "recount": { "label": "3", "color": "warning" } })
     );
+}
+
+#[test]
+fn a_page_without_an_action_that_reads_a_badge_has_no_prop_for_them() {
+    let actions = Actions::<Notes>::new().add_resource_action::<Recount>();
+    let hidden = BTreeMap::new();
+    assert!(actions.badges(&(), &hidden).prop().is_none());
+    let states = ready(actions.record_less_states(&())).unwrap();
+    assert!(actions.badges(&(), &states).prop().is_some());
 }
 
 fn waiting() -> ResourceUrlAction<Notes> {
@@ -423,10 +438,12 @@ fn a_resource_url_action_opens_its_url_with_the_users_count_and_has_no_endpoint(
     assert_eq!(schema[0]["name"], json!("waiting"));
     assert_eq!(schema[0]["view"], json!("badge"));
     assert_eq!(schema[0]["resourceAction"], json!(true));
+    assert_eq!(schema[0]["countBadge"], json!(true));
     let states = ready(actions.record_less_states(&())).unwrap();
     assert_eq!(states["waiting"].url.as_deref(), Some("/notes?tab=waiting"));
+    let badges = ready(actions.badges(&(), &states).read()).unwrap();
     assert_eq!(
-        serde_json::to_value(&states["waiting"].badge).unwrap(),
+        serde_json::to_value(&badges["waiting"]).unwrap(),
         json!({ "label": "2" })
     );
     assert_eq!(

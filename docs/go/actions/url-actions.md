@@ -55,11 +55,11 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Open a list from its header
 
-An `action.NewResourceURLAction[U]` is a link on no record, for a list's or a create page's header, over the panel's user type. Its `URLFunc` receives the context and the user, and `widgets.NewListURL` builds a link to a list with its tab or filters set. `CountBadgeFunc` reads the trigger's badge for each request:
+An `action.NewResourceURLAction[U]` is a link on no record, for a list's or a create page's header, over the panel's user type. Its `URLFunc` receives the context and the user, and `widgets.NewListURL` builds a link to a list with its tab or filters set. `CountBadgeFunc` reads the trigger's badge for the user:
 
 ::include[../../../go/examples/shop/docs/actions/url-actions/admin/products.go#actions/url-actions/5]{meta='title="admin/products.go"'}
 
-An admin sees **Drafts** with the number of products still being written up, and opens the list filtered to them. The count runs on the resource's `ScopedQuery`, so it holds only the records the user reaches. A `nil` badge drops it, and the trigger's `CountBadge` gives a fixed one that the read replaces.
+An admin sees **Drafts** with the number of products still being written up, and opens the list filtered to them. The count runs on the resource's `ScopedQuery`, so it holds only the records the user reaches. It loads after the page, so a slow count doesn't hold up the list, and **Drafts** keeps room for it meanwhile. A `nil` badge shows none, or the fixed one that the trigger's `CountBadge` sets.
 
 `IndexHeaderActions` and `CreateHeaderActions` take the link beside the resource's own actions. It has no endpoint, so a request to run it answers `404`. A link without a URL stops the boot:
 
@@ -67,7 +67,7 @@ An admin sees **Drafts** with the number of products still being written up, and
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its list's header action 1: the drafts action has no URL: set it with URLFunc
 ```
 
-A resource action and a page action read their badges per request the same way, with `CountBadgeFunc` on their definitions.
+A resource action and a page action count for the user the same way, with `CountBadgeFunc` on their definitions.
 
 ## See also
 

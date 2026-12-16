@@ -54,7 +54,7 @@ Record and page groups share these controls.
 | `button`, `link`, `icon_button`, `badge` | Nothing | Choose how the user opens the menu. |
 | `outlined`, `size`, `icon_position` | Nothing, `ActionSize`, `IconPosition` | Control the outline, dimensions and icon position. |
 | `labeled_from` | `ContainerSize` | Hide the label below this width. |
-| `count_badge` | `Badge` | Place a badge on the corner. |
+| `count_badge` | `Badge` | Show a badge after the label, or on the corner of an icon button. |
 | `dropdown_placement` | `DropdownPlacement` | Set the opening direction and alignment. |
 | `dropdown_width` | `Width` | Override sizing to the longest label. |
 
@@ -78,7 +78,7 @@ Implement `PageAction<ShopDashboard>` for `ArchiveSoldOut`. The handler finds ac
 
 ::include[../../../rust/examples/shop/docs/actions/src/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
 
-Use `header_actions` on a dashboard, schema page or [custom page](../../shared/custom-pages.md). The endpoint checks both page admission and action authorization. `count_badge_with` supplies a badge for the current user. Denied actions disappear unless you choose a tooltip or notification.
+Use `header_actions` on a dashboard, schema page or [custom page](../../shared/custom-pages.md). The endpoint checks both page admission and action authorization. `count_badge_with` reads a badge for the current user, which loads after the page. Denied actions disappear unless you choose a tooltip or notification.
 
 To collect maintenance tasks, define `ReorderLowStock` as another action on `ShopDashboard` and bring both types into scope. This alternative header opens an outlined **Catalog** menu with a **Stock** section.
 

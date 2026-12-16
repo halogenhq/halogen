@@ -8,6 +8,7 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
+use super::badges::ActionBadges;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, RecordFn, Words};
 use super::queued::{QueuedRun, assert_queueable};
@@ -739,6 +740,15 @@ impl<R: ModelResource> BulkActions<R> {
         user: &R::User,
     ) -> laravel::Result<std::collections::BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
+    }
+
+    /// The badges that the toolbar's actions that run on no record read for `user`, of those that
+    /// `states` holds, as [`Actions::badges`](super::Actions::badges) gives a header's.
+    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    where
+        R::User: Clone,
+    {
+        ActionBadges::of(self.record_less(), user, states)
     }
 
     /// The action of the toolbar named `name` that runs on no record and on the server. Any other
