@@ -318,6 +318,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					table.NewSort(&p.Stage, table.SortDirectionAsc),
 					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
 				).
+				SearchPlaceholder("Search text, author, slug or ID").
 				Searchable(&p.ID, &p.Slug, &p.Excerpt, &p.Content).
 				SearchMode(schema.SearchModeFullText).
 				SearchLanguage("english_unaccent").
