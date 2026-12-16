@@ -111,6 +111,9 @@ jobs:
         run: npm test
       - if: ${{ !cancelled() }}
         run: npm run size --workspace @halogenhq/react
+      # The library that npm publishes, which no other job reads.
+      - if: ${{ !cancelled() }}
+        run: npm run build:lib --workspace @halogenhq/react
 
   rust-lint:
     needs: changes
