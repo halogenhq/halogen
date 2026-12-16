@@ -25,14 +25,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let Some(client_id) = params.get("client_id") else {
         return Ok(OauthError::invalid_client("the request has no `client_id`").into_response());
     };
-    if let Err(too_many) = rate_limit::attempt(&format!("halogen.oauth-token.client:{client_id}"), CLIENT_LIMIT).await?
-    {
-        let mut response = (StatusCode::TOO_MANY_REQUESTS, [(header::CACHE_CONTROL, "no-store")]).into_response();
-        response
-            .headers_mut()
-            .insert(header::RETRY_AFTER, HeaderValue::from(too_many.retry_after().as_secs()));
-        return Ok(response);
-    }
     // An identity provider's grant needs no browser, so a client known by its metadata document may
     // come to the token endpoint first, which then fetches the document as the authorization
     // endpoint does.
@@ -44,6 +36,15 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Ok(client) => client,
         Err(error) => return Ok(error.into_response()),
     };
+    // Counted once the client is known, so that made-up IDs neither spend a client's budget nor fill the cache.
+    let key = format!("halogen.oauth-token.client:{}", client.client_id);
+    if let Err(too_many) = rate_limit::attempt(&key, CLIENT_LIMIT).await? {
+        let mut response = (StatusCode::TOO_MANY_REQUESTS, [(header::CACHE_CONTROL, "no-store")]).into_response();
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(too_many.retry_after().as_secs()));
+        return Ok(response);
+    }
     let resource = mcp_url(&panel);
     let asked_resource = params.get("resource").map(|asked| asked.trim_end_matches('/'));
     let answer = match params.get("grant_type") {

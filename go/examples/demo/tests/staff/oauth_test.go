@@ -433,20 +433,25 @@ func TestARefreshTokenReplayedWhileItRotatesLeavesNoTokenActive(t *testing.T) {
 
 func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *testing.T) {
 	app := tests.New(t).Freeze()
+	claude := connects(t, app, models.RoleAdmin)
 	ask := func(address, client string) *webtest.Response {
 		return app.NewBrowser().WithIP(address).Post(tokenURL, url.Values{"client_id": {client}, "grant_type": {"refresh_token"}, "refresh_token": {"guess"}})
 	}
 	for i := range 60 {
-		ask(fmt.Sprintf("10.0.1.%d", i), "one-client").AssertUnauthorized()
+		ask(fmt.Sprintf("10.0.1.%d", i), claude.id).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
 		ask("10.0.2.1", fmt.Sprintf("client-%d", i)).AssertUnauthorized()
 	}
-	for _, refused := range []*webtest.Response{ask("10.0.3.1", "one-client"), ask("10.0.2.1", "another-client")} {
+	for _, refused := range []*webtest.Response{ask("10.0.3.1", claude.id), ask("10.0.2.1", "another-client")} {
 		refused.AssertStatus(http.StatusTooManyRequests)
 		if refused.Header.Get("Retry-After") == "" {
 			t.Error("the refusal doesn't say when to try again")
 		}
 	}
 	ask("10.0.3.1", "another-client").AssertUnauthorized()
+	// A made-up client spends no budget and keeps no count, however often it is named.
+	for i := range 61 {
+		ask(fmt.Sprintf("10.0.5.%d", i), "made-up").AssertUnauthorized()
+	}
 
 	register := func() *webtest.Response {
 		return app.NewBrowser().WithIP("10.0.4.1").PostJSON("/admin/oauth/register", map[string]any{"redirect_uris": []string{callback}})
@@ -455,7 +460,7 @@ func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *
 		register().AssertStatus(http.StatusCreated)
 	}
 	register().AssertStatus(http.StatusTooManyRequests)
-	app.AssertDatabaseCount("halogen_oauth_clients", 10)
+	app.AssertDatabaseCount("halogen_oauth_clients", 11)
 }
 
 func TestTheServerAndItsMetadataHoldAnAddressToTheirLimits(t *testing.T) {

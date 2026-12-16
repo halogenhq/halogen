@@ -388,6 +388,29 @@ async fn a_metadata_document_sends_users_back_only_over_https_or_the_loopback_ad
 }
 
 #[laravel::test]
+async fn the_token_endpoint_counts_a_client_s_budget_once_it_knows_the_client(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let client_id = register(&app).await;
+    let ask = |ip: [u8; 4], client_id: &str| {
+        app.post("/admin/oauth/token")
+            .form(json!({ "client_id": client_id, "grant_type": "refresh_token", "refresh_token": "guess" }))
+            .with_ip(ip)
+    };
+    for i in 0..60 {
+        ask([10, 0, 1, i], &client_id)
+            .await
+            .assert_status(400)
+            .assert_json_path("error", "invalid_grant");
+    }
+    ask([10, 0, 3, 1], &client_id).await.assert_status(429);
+    // A made-up client spends no budget and keeps no count, however often it is named.
+    for i in 0..61 {
+        ask([10, 0, 5, i], "made-up").await.assert_status(401);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Application) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;

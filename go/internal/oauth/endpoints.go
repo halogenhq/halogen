@@ -59,22 +59,6 @@ func (e *Endpoints) Token(r *web.Request) *web.Response {
 	if id == "" {
 		return InvalidClient("the request has no `client_id`").Response()
 	}
-	_, err = rate.Attempt(r, "halogen.oauth-token.client:"+id, clientLimit)
-	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(tooMany).WithHeader("Cache-Control", "no-store")
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	tokens, err := e.tokens(r, id, parameters)
-	if err != nil {
-		return failure(r, err)
-	}
-
-	return tokens.Response()
-}
-
-func (e *Endpoints) tokens(r *web.Request, id string, parameters Parameters) (*Tokens, error) {
 	// An identity provider's grant needs no browser, so its client may come here before its document was ever read.
 	known := e.Server.KnownClient
 	if parameters["grant_type"] == JWTBearer {
@@ -82,8 +66,25 @@ func (e *Endpoints) tokens(r *web.Request, id string, parameters Parameters) (*T
 	}
 	client, err := known(r, id)
 	if err != nil {
-		return nil, err
+		return failure(r, err)
 	}
+	// Counted once the client is known, so that made-up IDs neither spend a client's budget nor fill the cache.
+	_, err = rate.Attempt(r, "halogen.oauth-token.client:"+client.ClientID, clientLimit)
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		return web.Fail(tooMany).WithHeader("Cache-Control", "no-store")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	tokens, err := e.tokens(r, client, parameters)
+	if err != nil {
+		return failure(r, err)
+	}
+
+	return tokens.Response()
+}
+
+func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters) (*Tokens, error) {
 	resource, asked := e.Resource(r), parameters["resource"]
 	if asked != "" && !IsResource(asked, resource) {
 		return nil, InvalidTarget("the `resource` isn't this panel's MCP server")
