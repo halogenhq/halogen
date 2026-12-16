@@ -140,3 +140,22 @@ func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing
 		AssertProp("query.perPage", float64(1000))
 	halogentest.ReadList(t, list).AssertCountTableRecords(sections)
 }
+
+func TestTheSectionsAccentIsASwatchThatADesignerCopies(t *testing.T) {
+	client := tests.New(t)
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
+
+	accent := page.Prop[map[string]any]("resource.table.columns.2")
+	if accent["component"] != "ColorColumn" || accent["name"] != "color" || accent["label"] != "Accent" || accent["copyable"] != true {
+		t.Errorf("the accent's column is %v", accent)
+	}
+}
+
+func TestARenamedSectionTakesASlugOfItsNewNameInTheBrowser(t *testing.T) {
+	client := tests.New(t)
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK()
+
+	page.AssertProp("resource.form.components.1.hint", "Follows the name until you edit it").
+		AssertProp("resource.form.components.1.hintActions.0.label", "Generate from name").
+		AssertProp("resource.form.components.1.hintActions.0.transform", map[string]any{"type": "set", "field": "slug", "from": "name", "using": "slug"})
+}
