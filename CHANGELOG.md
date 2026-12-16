@@ -53,6 +53,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
+- Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
+- Go: an OAuth 2.1 authorization server for AI clients, which `OAuth(ai.NewOAuthServer("halogen_oauth"))` turns on: PKCE, Client ID Metadata Documents, dynamic registration, a consent page, rotating refresh tokens and an identity provider's grants from `HALOGEN_MCP_IDP_ISSUER`.
+- Go: `form.NewAIAccess` places a user's tokens and AI clients on a page, and a policy's `RevokeAIAccess` lets an admin revoke a colleague's.
+- Go: `halogen:install --ai` writes the stores and migrations of the tokens and the OAuth server, `halogen:prune` deletes what ended more than a day ago, and `halogen:doctor` reports a missing table.
+- Go: `halogentest.CreateAccessToken` and `halogentest.ReadAIAccess`, and `AssertSecurityEvent` takes the events of package `ai`.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
 
 ### Changed
