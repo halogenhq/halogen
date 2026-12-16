@@ -73,7 +73,7 @@ async fn a_save_tells_the_other_browsers_by_the_ids_of_the_post_and_its_editor(
             "panel": "/admin",
             "tenant": "forge",
             "resource": "posts",
-            "key": post.id,
+            "keys": [post.id],
             "actor": editor.id,
             "deleted": false,
         }),

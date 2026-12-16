@@ -697,6 +697,10 @@
                     "minimum": 0,
                     "type": "integer",
                     "maximum": 9007199254740991
+                },
+                "retryUrl": {
+                    "description": "The URL that resumes an import whose run failed, with a `POST`, while its files are kept. Absent for any other run.",
+                    "type": "string"
                 }
             },
             "required": [

@@ -8,7 +8,7 @@ use laravel::context::{self, Context};
 use serde::{Deserialize, Serialize};
 
 use crate::PanelUser;
-use crate::events::{ORIGIN, Origin};
+use crate::events::{ORIGIN, Origin, PANEL};
 use crate::panel::{AnyPanel, CURRENT, CURRENT_URL};
 use crate::tenancy::{Identified, Routing};
 
@@ -99,6 +99,8 @@ impl Workplace {
                 return Err(laravel::abort(403));
             }
         }
+        // As the panel's middleware does, which a job's own writes are told by.
+        context::add_hidden(PANEL, panel.path.clone());
         Ok(panel)
     }
 

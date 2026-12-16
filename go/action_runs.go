@@ -868,7 +868,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if isQueued(action) {
 		return pg.queue(r, action, queuedBulk, keys, run.Versions)
 	}
-	r = pg.collectUndo(r, action)
+	ctx, tell := gather(pg.collectUndo(r, action))
+	defer tell()
+	r = r.WithContext(ctx)
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.HandleCollection != nil {
 		return pg.runCollection(r, trace, action, keys, run.Versions, input)

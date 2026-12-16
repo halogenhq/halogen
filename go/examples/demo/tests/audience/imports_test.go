@@ -1,13 +1,16 @@
 package audience
 
 import (
+	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/xuri/excelize/v2"
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
@@ -15,6 +18,7 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -208,6 +212,28 @@ func TestARowOfASheetAddsAReaderOrComesBackWithWhy(t *testing.T) {
 	}
 }
 
+func TestEachChunkOfASheetTellsTheOpenListsOfItsReadersInOneEvent(t *testing.T) {
+	client := tests.New(t)
+	queue, workflows, broadcasts := queuetest.New(client), workflowtest.New(client), broadcasttest.New(client)
+	linh := tests.As(t, client, models.RoleAdmin)
+
+	sheet := strings.Builder{}
+	sheet.WriteString("Email,First name\r\n")
+	for i := range 250 {
+		fmt.Fprintf(&sheet, "reader%d@sign-ups.example,Reader\r\n", i)
+	}
+	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet.String()), nil).
+		AssertRedirect("/admin/forge/subscribers")
+	halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	for _, job := range halogentest.AssertImportQueued(t, queue, "subscribers", 3).Jobs {
+		client.Attempt(job).AssertSucceeded()
+	}
+
+	if told := recordsTold(t, broadcasts); !slices.Equal(told, []int{100, 100, 50}) {
+		t.Errorf("the chunks' events name %v readers, not 100, 100 and 50", told)
+	}
+}
+
 // A worker that stops before it writes a chunk of a meetup's sheet leaves
 // its batch to finish without it: the import's run writes the chunk itself
 // once the batch is done, and tells the admin how it went.
@@ -271,6 +297,93 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, &admin, func(n schema.Notification) bool {
 		return n.Title == "Import finished" && n.Body != nil && *n.Body == "1 row imported."
 	})
+}
+
+// A moderator moves to the newsroom while their sheet imports, so the run
+// stops, and the batch's callback comes after that. Back on the audience
+// team, they try it again from the notification, twice, and their runs show
+// it once. It stops again when they move again, which their runs offer to try
+// again too, and then goes on from the files that it kept, once.
+func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
+	member := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
+	moderator := tests.AsUser(client.NewBrowser(), member)
+	list := "/admin/forge/subscribers"
+	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
+	halogentest.Import(moderator.From(list), list, "meetup.csv", []byte(sheet), nil).AssertRedirect(list)
+	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
+	batch := halogentest.AssertImportQueued(t, queue, "subscribers", 1)
+
+	moveTo := func(role models.Role) {
+		member.Role = role
+		if err := model.Save(ctx, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moveTo(models.RoleAuthor)
+	client.Attempt(batch.Jobs[0]).AssertFailed()
+	client.Travel(11 * time.Minute)
+	run.Advance().AssertStepRan("check batch 0 #1").AssertFailed()
+	halogentest.RunBatchFinally(t, ctx, batch, false)
+	var retry string
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
+		if n.Title != "Import stopped" || len(n.Actions) != 1 || n.Actions[0].RunURL == nil {
+			return false
+		}
+		retry = *n.Actions[0].RunURL
+		return n.Actions[0].Label == "Try again" && n.Actions[0].Close != nil && *n.Actions[0].Close
+	})
+	at := strings.Index(retry, list+"/imports/retry/")
+	if at < 0 {
+		t.Fatalf("the notification tries again at %q", retry)
+	}
+	retry = retry[at:]
+
+	// An author imports no readers, and a colleague finds no import of
+	// theirs there.
+	moderator.PostJSON(retry, map[string]any{}).AssertForbidden()
+	tests.As(t, client, models.RoleModerator).PostJSON(retry, map[string]any{}).AssertNotFound()
+
+	// Back on the audience team, the moderator tries again, twice, and their
+	// runs show the import once.
+	tryAgain := func() {
+		moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "Import resumed")
+	}
+	moveTo(models.RoleModerator)
+	tryAgain()
+	tryAgain()
+	runs := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", false).Prop[[]map[string]any]("queuedRuns")
+	if len(runs) != 1 || runs[0]["retryUrl"] != nil {
+		t.Errorf("the moderator follows %v, not the one import that goes on", runs)
+	}
+
+	// It stops once more, and their runs try it again as the notification does.
+	moveTo(models.RoleAuthor)
+	run.Advance().AssertFailed()
+	moveTo(models.RoleModerator)
+	stopped := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
+	if again := stopped.Prop[string]("queuedRuns.0.retryUrl"); !strings.HasSuffix(again, retry) {
+		t.Errorf("the moderator's runs try the import again at %q, not %q", again, retry)
+	}
+	tryAgain()
+	run.Advance().AssertStepRan("complete batch 0").AssertCompleted()
+	if count, err := model.Query[models.Subscriber]().WhereEq("email", "mai.tran@example.com").Count(ctx); err != nil || count != 1 {
+		t.Errorf("the import added %d of its 1 reader, %v", count, err)
+	}
+	finished := 0
+	for _, sent := range notifications.Sent[*halogen.Notification]() {
+		if message, ok := sent.Message[databasenotifications.Message](); ok && schema.Notification(message).Title == "Import finished" {
+			finished++
+		}
+	}
+	if finished != 1 {
+		t.Errorf("the import told its end %d times", finished)
+	}
+
+	// Once the import is done, its notification has nothing left to try.
+	moderator.From(list).PostJSON(retry, map[string]any{}).AssertRedirect(list).AssertFlash("toasts.0.title", "This import can't be resumed")
 }
 
 // An admin who imports a sheet into the list while their last import there

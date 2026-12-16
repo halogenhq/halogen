@@ -2,6 +2,7 @@ use laravel::prelude::*;
 
 use crate::PanelId;
 use crate::action::undo::{self, Undone};
+use crate::broadcast::gathered;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelUser};
 
@@ -15,16 +16,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let pending = undo::take(&user, resource.identity().slug(), &id).await?;
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
-    resource
-        .identity()
-        .transaction(Box::pin(undo::restore(
-            &**resource,
-            &user,
-            pending,
-            &related,
-            &mut undone,
-        )))
-        .await?;
+    let restored = Box::pin(undo::restore(&**resource, &user, pending, &related, &mut undone));
+    gathered(resource.identity().transaction(restored)).await?;
     undone.toast(&panel, &resource.schema().declared()).send()?;
     Ok(Redirect::back().into_response())
 }

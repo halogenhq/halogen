@@ -3,6 +3,7 @@ package comments
 import (
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 
@@ -43,6 +44,23 @@ func TestAnEditorMovesASectionUpTheMenu(t *testing.T) {
 		if update.Resource != "categories" || len(update.Changes) != 1 || update.Changes[0].Field != "position" {
 			t.Errorf("the reorder dispatched %+v", update)
 		}
+	}
+}
+
+func TestANewOrderTellsTheOpenListsOfEverySectionThatMovedInOneEvent(t *testing.T) {
+	client := tests.New(t)
+	broadcasts := broadcasttest.New(client)
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	halogentest.Reorder(editor, "/admin/forge/categories", "releases", "news", "industry", "tutorials", "databases", "web", "opinion").
+		AssertFound()
+
+	told := broadcasts.Named("RecordsChanged")
+	if len(told) != 1 {
+		t.Fatalf("the reorder sent %d events, not one", len(told))
+	}
+	if keys, _ := told[0].Payload()["keys"].([]any); len(keys) != 2 {
+		t.Errorf("the event names %v, not the two sections that moved", keys)
 	}
 }
 

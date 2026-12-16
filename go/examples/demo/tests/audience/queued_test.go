@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
@@ -66,10 +68,27 @@ func unsubscribed(t *testing.T, ctx context.Context) int {
 	return count
 }
 
+// How many records each RecordsChanged names, each on its resource's channel
+// and on a channel of each record.
+func recordsTold(t *testing.T, broadcasts *broadcasttest.Fake) []int {
+	t.Helper()
+	var told []int
+	for _, sent := range broadcasts.Named("RecordsChanged") {
+		keys, _ := sent.Payload()["keys"].([]any)
+		if len(sent.Channels) != 1+len(keys) {
+			t.Errorf("the event of %d records goes out on %d channels", len(keys), len(sent.Channels))
+		}
+		told = append(told, len(keys))
+	}
+
+	return told
+}
+
 // Unsubscribing a partner's closed list selects more readers than a request
 // writes in time, so it runs on the queue: a job for each chunk of 100
-// readers, each of which checks the policy and the action again, and a
-// notification that tells the admin what it did.
+// readers, each of which checks the policy and the action again and tells
+// the open lists of its readers in one event, and a notification that tells
+// the admin what it did.
 func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -98,6 +117,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	if err := model.Update(ctx, &gone, db.Values{"status": models.SubscriberStatusUnsubscribed}); err != nil {
 		t.Fatal(err)
 	}
+	broadcasts := broadcasttest.New(client)
 	batch := halogentest.QueuedRun(t, queue, "subscribers")
 	for _, job := range batch.Jobs {
 		client.Attempt(job).AssertSucceeded()
@@ -107,6 +127,9 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 
 	if count := unsubscribed(t, ctx); count != 250 {
 		t.Errorf("the run left %d of 250 readers unsubscribed", count)
+	}
+	if told := recordsTold(t, broadcasts); !slices.Equal(told, []int{100, 99, 50}) {
+		t.Errorf("the run's events name %v readers, not 100, 99 and 50", told)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == "Unsubscribe: done for 249, skipped 1." && n.Status == schema.StatusWarning

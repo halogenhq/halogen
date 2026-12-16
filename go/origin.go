@@ -106,15 +106,19 @@ func (o origin) fileName(slug string) string {
 	return slug
 }
 
-func (o origin) routeParams(ctx context.Context, params ...any) []any {
+// The tenant is the origin's, since a user whom it no longer admits is still told how their import went.
+func (o origin) routeParams(params ...any) []any {
 	if o.Relation != "" {
 		params = append([]any{"record", o.Record, "relation", o.Relation}, params...)
 	}
 	if o.Parent != "" {
 		params = append([]any{"parent", o.Parent}, params...)
 	}
+	if o.Tenant != "" {
+		params = append([]any{"tenant", o.Tenant}, params...)
+	}
 
-	return routeParams(ctx, params...)
+	return params
 }
 
 func (o origin) enter(ctx context.Context) context.Context {
