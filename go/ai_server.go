@@ -68,8 +68,8 @@ func (p *panel) resourceMetadataURL(ctx context.Context) string {
 	return origin + "/.well-known/oauth-protected-resource" + strings.TrimPrefix(resource, origin)
 }
 
-// The routes of a program run outside the panel's session. A panel with tenants has a page at /{tenant}, which would
-// take a GET of the server's own path.
+// The routes of a program run outside the panel's session. A page at /{tenant}, or the impersonation link's
+// /{impersonation}/{user}, would take a GET of a path that only a POST has.
 func (p *panel) aiRoutes(route *routing.Router) {
 	if p.ai.mcp == nil {
 		return
@@ -78,10 +78,13 @@ func (p *panel) aiRoutes(route *routing.Router) {
 	limited := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
 		return route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
 	}
+	postOnly := func(path string) {
+		route.Match([]string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}, path, refuseMethod)
+	}
 	limited(route.Get("/.well-known/oauth-protected-resource"+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
 	limited(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
 	if p.tenancy != nil {
-		route.Match([]string{http.MethodGet, http.MethodPut, http.MethodPatch, http.MethodDelete}, base+mcpPath, postOnly)
+		postOnly(base + mcpPath)
 		tenants, path := route, base+p.tenantRoutePath()+mcpPath
 		if p.tenantOptions.domain != "" {
 			tenants, path = route.Domain(p.tenantOptions.domain), base+mcpPath
@@ -94,12 +97,15 @@ func (p *panel) aiRoutes(route *routing.Router) {
 	limited(route.Get("/.well-known/oauth-authorization-server"+base, p.ai.endpoints.Metadata).Name(name+"oauth.metadata"), "halogen.oauth-metadata", 60, oauthBody)
 	limited(route.Post(base+"/oauth/token", p.ai.endpoints.Token).Name(name+"oauth.token"), "halogen.oauth-token", 60, oauthBody).Middleware(oauth.ReadForm)
 	limited(route.Post(base+"/oauth/revoke", p.ai.endpoints.Revoke).Name(name+"oauth.revoke"), "halogen.oauth-revoke", 60, oauthBody).Middleware(oauth.ReadForm)
+	postOnly(base + "/oauth/token")
+	postOnly(base + "/oauth/revoke")
 	if p.ai.oauth.Registration {
 		limited(route.Post(base+"/oauth/register", p.ai.endpoints.Register).Name(name+"oauth.register"), "halogen.oauth-register", 10, oauthBody).Middleware(oauth.ReadMetadata)
+		postOnly(base + "/oauth/register")
 	}
 }
 
-func postOnly(*web.Request) *web.Response {
+func refuseMethod(*web.Request) *web.Response {
 	return web.Fail(&web.Error{Status: http.StatusMethodNotAllowed, Header: http.Header{"Allow": {http.MethodPost}}})
 }
 
