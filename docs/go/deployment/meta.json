@@ -8,6 +8,7 @@
     "workers",
     "files",
     "realtime",
+    "performance",
     "server-rendering",
     "observability",
     "csp",
