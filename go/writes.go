@@ -589,10 +589,14 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			return written{}, err
 		}
 	}
-	if err := precognition.failuresOf(r.checkDependentOptions(req, choicesToCheck(req, fields, validated), input, stored)); err != nil {
+	submitted, err := submittedItems(req, fields, input, operation)
+	if err != nil {
 		return written{}, err
 	}
-	if err := precognition.failuresOf(r.checkSearchResults(req, choicesToCheck(req, fields, validated), input, stored)); err != nil {
+	if err := precognition.failuresOf(r.checkDependentOptions(req, choicesToCheck(req, fields, validated), submitted, stored)); err != nil {
+		return written{}, err
+	}
+	if err := precognition.failuresOf(r.checkSearchResults(req, choicesToCheck(req, fields, validated), submitted, stored)); err != nil {
 		return written{}, err
 	}
 	if precognitive {
@@ -696,9 +700,29 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 		start, ok := stored[column]
 		return ok && json.Unmarshal(start, &was) == nil && slices.Equal(optionValues(was), optionValues(value))
 	}
+	dependent := func(field bind.Input) bool {
+		return field.Options != nil && field.Related == nil && len(field.Parents) > 0
+	}
 	var invalid validation.Errors
+	check := func(field bind.Input, key string, chosen, parents []string) error {
+		options, err := field.Options(ctx, bind.OptionsQuery{Parents: parents})
+		if err != nil {
+			return err
+		}
+		offered := func(value string) bool {
+			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
+		}
+		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
+			message := "The selected :attribute is invalid."
+			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
+				message = custom
+			}
+			invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+		}
+		return nil
+	}
 	for _, field := range inputs {
-		if field.Options == nil || field.Related != nil || len(field.Parents) == 0 {
+		if !dependent(field) {
 			continue
 		}
 		value, _ := current(field.Field.Column)
@@ -717,19 +741,23 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 		if keeps {
 			continue
 		}
-		options, err := field.Options(ctx, bind.OptionsQuery{Parents: parents})
-		if err != nil {
+		if err := check(field, field.Field.Column, chosen, parents); err != nil {
 			return err
 		}
-		offered := func(value string) bool {
-			return slices.ContainsFunc(options, func(option schema.SelectOption) bool { return option.Value == value })
+	}
+	was := decoded(stored)
+	held := itemFields(inputs, was, nil, "", "")
+	for _, item := range itemFields(inputs, input, was, "", "") {
+		chosen := optionValues(item.values[item.field.Field.Column])
+		if !dependent(item.field) || len(chosen) == 0 || slices.ContainsFunc(held, item.isKeptFrom) {
+			continue
 		}
-		if slices.ContainsFunc(chosen, func(value string) bool { return !offered(value) }) {
-			message := "The selected :attribute is invalid."
-			if custom, ok := field.MessagesIn(ctx)["in"]; ok {
-				message = custom
-			}
-			invalid.Add(field.Field.Column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+		parents := make([]string, len(item.field.Parents))
+		for i, parent := range item.field.Parents {
+			parents[i] = optionText(item.value(parent))
+		}
+		if err := check(item.field, item.key, chosen, parents); err != nil {
+			return err
 		}
 	}
 	if len(invalid) > 0 {
@@ -737,6 +765,129 @@ func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Inpu
 	}
 
 	return nil
+}
+
+// submittedItems returns values without what an item of their lists doesn't submit, as its validation leaves it out: a
+// field that an expression hides, or one of a related record that the user may not write.
+func submittedItems(ctx context.Context, inputs []bind.Input, values map[string]any, operation schema.Operation) (map[string]any, error) {
+	submitted := maps.Clone(values)
+	for _, list := range inputs {
+		items, _ := values[list.Field.Column].([]any)
+		if list.Items == nil || len(items) == 0 {
+			continue
+		}
+		var access bind.Access
+		if list.Children != nil {
+			var err error
+			if access, err = bind.ResolveAccess(ctx, list.Children.Inputs); err != nil {
+				return nil, err
+			}
+		}
+		kept := slices.Clone(items)
+		for i, item := range items {
+			own, block, data := itemValues(list.Items, item)
+			kind, ok := list.Items.Kind(block)
+			if !ok {
+				continue
+			}
+			own, err := submittedItems(ctx, kind.Inputs, own, operation)
+			if err != nil {
+				return nil, err
+			}
+			states, _, _ := bind.ResolveStates(kind.Inputs, own, operation, access)
+			maps.DeleteFunc(own, func(column string, _ any) bool { return states.IsExcluded(column) })
+			kept[i] = own
+			if data {
+				kept[i] = map[string]any{"type": block, "data": own}
+			}
+		}
+		submitted[list.Field.Column] = kept
+	}
+
+	return submitted, nil
+}
+
+// An itemField is a field of an item of a repeater or a builder. Its path leaves out the positions of the items that
+// hold it, which its key has, as an error's does. An item that is a related record keeps the values that it leaves out.
+type itemField struct {
+	field          bind.Input
+	path, key      string
+	values, record map[string]any
+}
+
+func (f itemField) value(column string) any {
+	if value, ok := f.values[column]; ok {
+		return value
+	}
+
+	return f.record[column]
+}
+
+// A reorder moves an item, so an item keeps its choice from any of the record's.
+func (f itemField) isKeptFrom(stored itemField) bool {
+	if stored.path != f.path {
+		return false
+	}
+
+	return !slices.ContainsFunc(append([]string{f.field.Field.Column}, f.field.Parents...), func(name string) bool {
+		return !slices.Equal(optionValues(stored.value(name)), optionValues(f.value(name)))
+	})
+}
+
+func itemFields(inputs []bind.Input, values, stored map[string]any, path, key string) []itemField {
+	var found []itemField
+	for _, list := range inputs {
+		if list.Items == nil {
+			continue
+		}
+		name := list.Field.Column
+		items, _ := values[name].([]any)
+		for i, item := range items {
+			own, block, data := itemValues(list.Items, item)
+			kind, ok := list.Items.Kind(block)
+			if !ok {
+				continue
+			}
+			kindPath, itemKey := path+name+"."+block+".", key+name+"."+strconv.Itoa(i)+"."
+			if data {
+				itemKey += "data."
+			}
+			record := relatedRecord(list, own, stored)
+			for _, field := range kind.Inputs {
+				found = append(found, itemField{field: field, path: kindPath + field.Field.Column, key: itemKey + field.Field.Column, values: own, record: record})
+			}
+			found = append(found, itemFields(kind.Inputs, own, record, kindPath, itemKey)...)
+		}
+	}
+
+	return found
+}
+
+func relatedRecord(list bind.Input, item, stored map[string]any) map[string]any {
+	if list.Children == nil {
+		return nil
+	}
+	records, _ := stored[list.Field.Column].([]any)
+	for _, each := range records {
+		record, _ := each.(map[string]any)
+		if key := list.Children.KeyOf(record); key != "" && key == list.Children.KeyOf(item) {
+			return record
+		}
+	}
+
+	return nil
+}
+
+func decoded(stored schema.ResourceRecord) map[string]any {
+	values := map[string]any{}
+	for column, raw := range stored {
+		var value any
+		if json.Unmarshal(raw, &value) == nil {
+			values[column] = value
+		}
+	}
+
+	return values
 }
 
 func optionValues(value any) []string {

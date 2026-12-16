@@ -607,6 +607,35 @@ func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t 
 	}
 }
 
+// The user may move a night to another city, and not to another country, so the item leaves its country out.
+func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *testing.T) {
+	cities := func(_ context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+		return map[string][]schema.SelectOption{"vn": {{Value: "han"}, {Value: "hue"}}, "jp": {{Value: "kyo"}}}[query.Parents[0]], nil
+	}
+	night := []bind.Input{
+		{Field: bind.Field{Column: "country"}, EditableFor: deny},
+		{Field: bind.Field{Column: "city"}, Attribute: "city", Options: cities, Parents: []string{"country"}},
+	}
+	inputs := []bind.Input{{
+		Field:    bind.Field{Column: "nights"},
+		Items:    &bind.Items{Kinds: []bind.ItemKind{{Inputs: night}}},
+		Children: &bind.Children{Key: bind.Field{Column: "id"}, Inputs: night},
+	}}
+	stored := schema.ResourceRecord{"nights": jsontext.Value(`[{"id":1,"country":"jp","city":"kyo"},{"id":2,"country":"vn","city":"han"}]`)}
+
+	for city, valid := range map[string]bool{"han": true, "hue": true, "kyo": false} {
+		input := map[string]any{"nights": []any{map[string]any{"id": 2.0, "country": "jp", "city": city}}}
+		submitted, err := submittedItems(t.Context(), inputs, input, schema.OperationEdit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = new(resource).checkDependentOptions(t.Context(), inputs, submitted, stored)
+		if invalid, ok := errors.AsType[*web.InputError](err); valid && err != nil || !valid && (!ok || invalid.Fields[0].Field != "nights.0.city") {
+			t.Errorf("%s answered %v", city, err)
+		}
+	}
+}
+
 func nameOf(component schema.Component) string {
 	var name string
 	_ = json.Unmarshal(component.Props["name"], &name)

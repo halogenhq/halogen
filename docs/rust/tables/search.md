@@ -117,7 +117,13 @@ halogen = { version = "0.4", features = ["search"] }
 laravel-rust = { version = "0.4", features = ["database-postgres"] }
 ```
 
+Keep a searchable column on the table, which shows the box.
+
 The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the user may search each text field of its index.
+
+The engine matches a word in each field that the model marks for its text, as `#[search]` does, whether or not it's a searchable column, so what it finds could tell the value of a column that the user doesn't see. When `visible_for` withholds such a column from a user, the schema reports `Contains` and their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record. So does everyone's when the column is `hidden`. A column that only a withheld computed column searches counts as withheld too.
+
+A marked field that the table never declares stays with the engine: mark only text that every searcher of the list may learn, or declare the field as a column with its policy.
 
 A table that sets `search_mode(SearchMode::Engine)` without `search_engine` names no engine, which the boot refuses.
 
@@ -156,6 +162,10 @@ Check when the test commits: InnoDB's full-text indexes read committed rows, so 
 ### A full-text search lists some users' results in the default sort
 
 Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order.
+
+### An engine search misses a typo for some users
+
+Check who sees the column of each marked field. Those from whom the table withholds one search substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's `#[search]` and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
 
 ## See also
 

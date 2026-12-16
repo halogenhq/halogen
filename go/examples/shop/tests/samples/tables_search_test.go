@@ -1,12 +1,22 @@
 package samples
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/admin"
@@ -14,6 +24,7 @@ import (
 	search "shop/docs/tables/search/admin"
 	"shop/models"
 	"shop/policies"
+	"shop/tests"
 )
 
 func TestTheSearchesBoot(t *testing.T) {
@@ -67,15 +78,92 @@ func TestTheOrdersSearchLooksWhereItsTableSays(t *testing.T) {
 	}
 }
 
+// A listing is a product whose search engine reads its SKU, which the list shows to an admin alone.
+type listing struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name" search:"text"`
+	SKU  string `json:"sku" db:"sku" search:"text"`
+}
+
+func (listing) TableName() string { return "products" }
+
+func listings(t *testing.T, searchable ...any) *laraveltest.Client {
+	t.Helper()
+	each := func(*listing) auth.Ability[models.User] { return policies.ViewAnyProducts() }
+	resource := panels.NewResource[listing]().
+		Policy(halogen.Policy[listing, models.User]{
+			ViewAny: policies.ViewAnyProducts,
+			Export:  policies.ViewAnyProducts,
+			Create:  policies.CreateProduct,
+			Update:  each,
+			Delete:  each,
+		}).
+		WithoutCreatePage().
+		Form(func(l *listing) *form.Form { return form.New(form.NewTextInput(&l.Name).Required()) }).
+		Table(func(l *listing) *table.Table {
+			return table.New(
+				table.NewTextColumn(&l.Name).Searchable(),
+				table.NewTextColumn(&l.SKU).Searchable().VisibleFor(policies.ViewProductCost),
+			).SearchMode(schema.SearchModeEngine)
+		}).
+		Export(func(*listing) *export.Exporter { return export.New() }).
+		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
+
+	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = []laravel.Package{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(resource)}
+		options.Searchable = searchable
+	}))
+}
+
+func TestAnEngineSearchTellsNothingOfAColumnThatTheUserMayNotSee(t *testing.T) {
+	client := listings(t, listing{})
+	product := client.Create(factories.Product, func(p *models.Product) { p.Name, p.SKU = "Walnut desk", "ZQ-7781" })
+	admin, staff := client.Create(factories.User), client.Create(factories.User.State(factories.Staff))
+	key := strconv.FormatInt(product.ID, 10)
+
+	for name, c := range map[string]struct {
+		user   *models.User
+		search string
+		finds  bool
+	}{
+		"an admin by the SKU":    {&admin, "ZQ-7781", true},
+		"the staff by the SKU":   {&staff, "ZQ-7781", false},
+		"the staff by the name":  {&staff, "walnut", true},
+		"the staff by both":      {&staff, "walnut+ZQ-7781", false},
+		"the staff by a part":    {&staff, "7781", false},
+		"an admin by its prefix": {&admin, "ZQ-77", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			browser := client.ActingAs(c.user)
+			list := halogentest.ReadList(t, browser.Get("/admin/listings?search="+c.search).AssertOK())
+			rows := halogentest.ExportRows(t, browser.Client, "/admin/listings", halogentest.ExportChoice{Query: "search=" + c.search})
+			if c.finds {
+				list.AssertCanSeeTableRecords(key)
+			} else {
+				list.AssertCanNotSeeTableRecords(key)
+			}
+			if found := len(rows) == 2; found != c.finds {
+				t.Errorf("the export holds %q", rows)
+			}
+		})
+	}
+
+	// A run on every record that the search matches reaches none of what the list hides.
+	all := map[string]any{"all": true, "input": map[string]any{}}
+	run := "/admin/listings/bulk-actions/delete?search=ZQ-7781"
+	client.ActingAs(&staff).From("/admin/listings").PostJSON(run, all)
+	client.AssertDatabaseHas("products", db.Values{"id": product.ID})
+	client.ActingAs(&admin).From("/admin/listings").PostJSON(run, all)
+	client.AssertDatabaseMissing("products", db.Values{"id": product.ID})
+}
+
 func TestAnEngineSearchNeedsAListedModel(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
-		DatabaseNotifications(admin.Notifications).
-		Resources(admin.Products().Table(search.EngineTable), admin.Orders(), admin.Customers(), admin.OrderItems(), admin.Categories(), admin.Tags()))
+	client := listings(t)
 	user := client.Create(factories.User)
 	browser := client.ActingAs(&user)
-	browser.Get("/admin/products").AssertOK()
+	browser.Get("/admin/listings").AssertOK()
 
-	const want = "search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable"
-	browser.Get("/admin/products?search=aria").AssertInternalServerError().
+	const want = "search: samples.listing isn't searchable: list samples.listing{} in laravel.Options.Searchable"
+	browser.Get("/admin/listings?search=aria").AssertInternalServerError().
 		AssertReportedWhere(func(err error) bool { return strings.Contains(err.Error(), want) })
 }

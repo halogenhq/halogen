@@ -20,6 +20,8 @@ pub const MAX_ENGINE_RESULTS: u64 = 1000;
 pub(crate) struct SearchEngine {
     keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<Expr>> + Send + Sync>,
     text_fields: Vec<&'static str>,
+    // Those of `text_fields` that the table's search looks in, as a user who sees every column searches them.
+    searched: Vec<&'static str>,
 }
 
 impl SearchEngine {
@@ -159,6 +161,9 @@ impl<M: 'static> Table<M> {
     /// - `Engine` searches the model's search engine, which `search_engine`, behind Halogen's
     ///   `search` feature, sets along with the mode.
     ///
+    /// A user from whom the table withholds a column that `FullText` or `Engine` would match searches
+    /// the columns that they see, as `Contains` does.
+    ///
     /// In each mode, a relationship's column matches the related records whose column contains a
     /// word, and any other column a word that decodes as its type and equals its value, as the key
     /// does.
@@ -189,6 +194,25 @@ impl<M: 'static> Table<M> {
                 Box::pin(async move { Ok(keys.await?.into_iter().map(laravel::db::expr).collect()) })
             }),
             text_fields,
+            searched: Vec::new(),
+        });
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fake_search_engine(
+        mut self,
+        text_fields: Vec<&'static str>,
+        keys: impl Fn() -> Vec<Expr> + Send + Sync + 'static,
+    ) -> Self {
+        self.spec.search_mode = SearchMode::Engine;
+        self.spec.search_engine = Some(SearchEngine {
+            keys: Arc::new(move |_, _| {
+                let keys = keys();
+                Box::pin(async move { Ok(keys) })
+            }),
+            text_fields,
+            searched: Vec::new(),
         });
         self
     }
@@ -250,8 +274,20 @@ impl TableSpec {
     pub(crate) fn matching_search_mode(&self) -> SearchMode {
         match self.search_mode {
             SearchMode::FullText if self.full_text_columns().is_none() => SearchMode::Contains,
+            SearchMode::Engine if self.withholds_engine_field() => SearchMode::Contains,
             mode => mode,
         }
+    }
+
+    // An engine matches a word in every text field of its index, so what it finds would tell the value of a withheld
+    // column, or of one that only a withheld computed column searches.
+    fn withholds_engine_field(&self) -> bool {
+        let Some(engine) = &self.search_engine else {
+            return false;
+        };
+        let searched = self.searchable_columns();
+        engine.text_fields.iter().any(|name| self.is_withheld(name))
+            || engine.searched.iter().any(|name| !searched.contains(name))
     }
 
     pub(crate) fn index_full_text(&mut self, is_text: impl Fn(&str) -> bool) {
@@ -259,8 +295,16 @@ impl TableSpec {
             visibility_checked: true,
             ..self.clone()
         };
-        self.full_text_index = everyone
-            .searchable_columns()
+        let searched = everyone.searchable_columns();
+        if let Some(engine) = &mut self.search_engine {
+            engine.searched = engine
+                .text_fields
+                .iter()
+                .copied()
+                .filter(|name| searched.contains(name))
+                .collect();
+        }
+        self.full_text_index = searched
             .into_iter()
             .filter(|name| is_text(name) && everyone.is_search_folded(name))
             .collect();
