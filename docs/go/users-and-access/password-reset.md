@@ -12,11 +12,11 @@ prerequisites:
 filament: passwordReset
 ---
 
-A team member who forgets their password can choose **Forgot password?** on the login page and receive a link by email. Configure the mailer and a queue worker first. Laravel for Go keeps the reset tokens in the default cache, which several servers must share.
+A team member who forgets their password chooses **Forgot password?** on the login page and receives a link by email. Configure the mailer and a [queue worker](../deployment/workers.md) first. Laravel for Go keeps the reset tokens in the default cache, which several servers must share.
 
 ## Enable the recovery pages
 
-Call `PasswordReset` on the panel that handles the recovery. Laravel for Go builds the emailed link from the route named `password.reset`, so one panel of an application offers it.
+Call `PasswordReset` on the panel that handles the recovery. Laravel for Go builds the emailed link from the route named `password.reset`, so one panel of an application offers it:
 
 ::include[../../../go/examples/shop/docs/users-and-access/password-reset/admin/panel.go#users-and-access/password-reset/1]{meta='title="admin/panel.go"'}
 
@@ -38,7 +38,7 @@ halogen: the admin panel resets passwords by email, but its user type isn't a ma
 
 A link lasts 60 minutes, and a later one replaces it. A second request within 60 seconds sends nothing. A link that is spent, replaced, expired or made up opens **This link has expired**.
 
-The request form has one answer for a link that was sent, an unknown address, a refused user, an early repeat and a failure to queue the mail:
+The request form gives one answer for a link that went out, an unknown address, a refused user, an early repeat and a mail that failed to queue:
 
 > If an account matches, we've emailed it a link to reset its password.
 
@@ -58,11 +58,11 @@ Look in the application's error reports first: a mail that can't be queued is re
 
 `halogen.PasswordResetRequested` carries the address of every request, and `halogen.PasswordReset` the member whose password changed. Laravel for Go's `auth.PasswordResetLinkSent` fires only when a link goes out.
 
-In a test, `mailtest.New(client)` holds the queued `auth.ResetPasswordEmail`. Open its URL with the query, submit the token, then open the link again and check that `isExpired` is true. `halogentest.AssertSecurityEvent` reads the panel's events from `eventtest.New(client)`. Laravel for Go's [password guide](https://laravel.com/go/docs/0.x/passwords) covers the tokens and the mail.
+In a test, `mailtest.New(client)` holds the queued `auth.ResetPasswordEmail`. Open its URL with the query, submit the token, then open the link again and check that `isExpired` is true. `halogentest.AssertSecurityEvent` reads the panel's events from `eventtest.New(client)`. [Test account flows](../testing/accounts.md) covers the other flows, and Laravel for Go's [password guide](https://laravel.com/go/docs/0.x/passwords) the tokens and the mail.
 
 ## See also
 
 - How-to: [Customize account forms](customize-auth-pages.md)
 - How-to: [Require verified email addresses](email-verification.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
-- How-to: [Run and develop a panel](../getting-started/development.md)
+- Testing: [Test account flows](../testing/accounts.md)

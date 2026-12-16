@@ -16,15 +16,15 @@ Let staff sign in to Shop with a work account. The provider identifies the perso
 
 ## Offer providers
 
-Pass the providers to `Panel.SocialLogin`, from Halogen's `accounts` package, in the order their buttons should appear. Shop offers GitHub first.
+Pass the providers to `Panel.SocialLogin` in the order that their buttons show. `accounts.NewProvider` takes the name of one of Laravel for Go's `social` providers. Shop offers GitHub first:
 
 ::include[../../../go/examples/shop/docs/users-and-access/social-login/admin/panel.go#users-and-access/social-login/1]{meta='title="admin/panel.go"'}
 
-Halogen supplies translated labels for `social.GitHub`, `social.Google` and `social.Microsoft`. Configure the client ID and secret for each provider you offer. The panel omits unconfigured built-in clients from the login page and returns `404` on their routes.
+Halogen comes with translated labels for `social.GitHub`, `social.Google` and `social.Microsoft`. Configure the client ID and secret for each provider you offer. The panel leaves a built-in provider without a client off the login page, and answers `404` on its routes.
 
 ## Configure the callback
 
-For the admin panel, register `https://shop.example.com/admin/auth/github/callback` with GitHub, using your own application's origin. Then set the client ID and secret in the application's environment.
+For the admin panel, register `https://shop.example.com/admin/auth/github/callback` with GitHub, with your own application's origin. Then set the client ID and secret in the application's environment:
 
 ```ini {title=".env"}
 GITHUB_CLIENT_ID=
@@ -39,13 +39,13 @@ Laravel for Go checks the OAuth state against the session before the panel looks
 
 ## Match the returned profile
 
-The user model finds the account of a profile: the panel's user type implements `accounts.HasSocialLogin` with `FindForSocialLogin`. Shop accepts a verified address that belongs to an existing team member. Looking up `models.User` keeps storefront customers separate, even if they use the same provider.
+The user model finds the account of a profile: the panel's user type implements `accounts.HasSocialLogin` with `FindForSocialLogin`. Shop accepts a verified address that belongs to an existing team member. Looking up `models.User` keeps storefront customers apart, even when they use the same provider:
 
 ::include[../../../go/examples/shop/models/user.go#users-and-access/social-login/3]{meta='title="models/user.go"'}
 
 The panel calls the method on a new `User`, so it reads nothing of its receiver. A call of `SocialLogin` on a panel whose user type has no `FindForSocialLogin` doesn't compile, and the compiler's error names the missing method.
 
-`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindByEmail` does when no user matches. Return an error if the lookup itself fails.
+`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindByEmail` does when no user matches, and an error when the lookup itself fails.
 
 For a link that survives email changes, store `profile.Provider` and `profile.ID` together as a unique pair. If the lookup can create accounts, check your invitation or sign-up requirements before creating one.
 
@@ -53,30 +53,30 @@ Leave the password of such an account empty, so that `AuthPassword` returns an e
 
 ## Apply admission and challenges
 
-Halogen checks panel access for the matched account. A user with an enabled second factor must complete [its challenge](mfa.md#complete-challenges-and-enrollment). Successful login dispatches `halogen.LoggedIn` and takes the user to the intended destination.
+The panel checks [panel access](panel-access.md) for the matched account. A user with an enabled second factor must pass [its challenge](mfa.md#complete-challenges-and-enrollment). A completed login dispatches `halogen.LoggedIn` and goes to the intended page.
 
-Cancellation returns to login without counting a failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against both the provider account and IP pair and the shared IP limit. Five failures in a minute exhaust the pair's allowance. While either limit applies, Halogen dispatches `halogen.Lockout` and returns to login.
+A cancellation returns to the login page with a message, and counts no failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against the provider account and IP pair, five a minute, and against the address's login limit. While either limit holds, the panel dispatches `halogen.Lockout` and returns to the login page.
 
-Laravel for Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
+Laravel for Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`. [Security events](../reference/events.md) lists the panel's.
 
 ## Customize the offered button
 
-Use `Label` and `Icon` to identify a work account. `Scopes` adds to the provider's defaults. This variant assumes you've [registered GitLab](https://laravel.com/go/docs/0.x/social-login#adding-providers) under `gitlab` with the `openid` and `profile` scopes. The lookup also needs the email address.
+`Label` and `Icon` present Microsoft as **Shop account**. `Scopes` adds to the provider's defaults. This variant offers GitLab, which the application [registers](https://laravel.com/go/docs/0.x/social-login#adding-providers) under `gitlab` with the `openid` and `profile` scopes, and asks for the email address that the lookup needs:
 
 ::include[../../../go/examples/shop/docs/users-and-access/social-login/admin/panel.go#users-and-access/social-login/4]{meta='title="admin/panel.go"'}
 
-Use a unique kebab-case name for each provider. The panel reports configuration problems at boot.
+Give each provider a unique kebab-case name. The boot refuses a social login without providers, a provider with another name or listed twice, and a social login on a panel without its own login page:
 
 ```text
 halogen: SocialLogin needs at least one provider
 halogen: give each social login provider a kebab-case name
 halogen: social login provider "github" is listed twice: offer it once
+halogen: the admin panel has a social login and no login page, where its buttons show: drop WithoutLogin
 ```
 
 ## See also
 
 - Explanation: [Users and access](index.md)
-- How-to: [Verify email changes](email-change.md)
 - How-to: [Configure multi-factor authentication](mfa.md)
+- Reference: [Security events](../reference/events.md)
 - Testing: [Test account flows](../testing/accounts.md)
-- How-to: [Trace requests and audit security](../deployment/observability.md)

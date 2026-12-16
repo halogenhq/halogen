@@ -64,7 +64,7 @@ The user must still pass the panel's access rule. A user whom the application sh
 | `resource` | The URL of the panel's MCP server, if supplied |
 | `email`, `email_verified` | An address and `true`, for an identity that no user is linked to yet |
 
-Time checks allow 60 seconds of skew. The panel remembers an assertion's `jti` until it expires, in the application's cache, so instances share a store such as `database` or `redis`. It caches the issuer's keys as well, and fetches them again for an unknown key at most once a minute.
+Time checks allow 60 seconds of skew. The panel remembers an assertion's `jti` until it expires, in the application's cache, so instances share a store such as `database` or `redis`. It caches the issuer's keys as well, and fetches them again for an unknown key at most once a minute. A signature that doesn't verify never falls back to the address.
 
 ## Restrict the granted scopes
 
