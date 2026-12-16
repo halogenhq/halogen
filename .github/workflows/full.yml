@@ -437,7 +437,7 @@ jobs:
       - uses: ./.github/actions/setup-node
       # The workspace resolves the packages to their sources, so only the tarballs show what an author installs.
       - name: Run the element cases on the packages that npm gets
-        run: |
+        run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what an author resolves
           npm ci
           npm run build --workspace @halogenhq/core
           npm run build --workspace @halogenhq/conformance

@@ -873,6 +873,7 @@ mod tests {
             "run: cargo package --features laravel-rust/database-sqlite",
             "obi1kenobi/cargo-semver-checks-action@",
             "manifest-path: rust/Cargo.toml",
+            "fetch-depth: 0",
             "rustsec/audit-check@",
             "${{ github.event.pull_request.base.sha }}",
         ] {
