@@ -73,8 +73,8 @@ func (p *panel) aiRoutes(route *routing.Router) {
 		return
 	}
 	name, base := "halogen."+p.id+".", p.basePath()
-	limited := func(route *routing.Route, bucket string, perMinute int, body int64) {
-		route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
+	limited := func(route *routing.Route, bucket string, perMinute int, body int64) *routing.Route {
+		return route.Middleware(middleware.ThrottlePerMinute(perMinute).WithBucket(bucket)).Limits(web.Limits{Body: body})
 	}
 	limited(route.Get("/.well-known/oauth-protected-resource"+base+mcpPath, p.showProtectedResource).Name(name+"mcp.metadata"), "halogen.mcp-metadata", 60, oauthBody)
 	limited(route.Post(base+mcpPath, p.callMCP).Name(name+"mcp"), "halogen.mcp", 600, programBody)
@@ -90,10 +90,10 @@ func (p *panel) aiRoutes(route *routing.Router) {
 		return
 	}
 	limited(route.Get("/.well-known/oauth-authorization-server"+base, p.ai.endpoints.Metadata).Name(name+"oauth.metadata"), "halogen.oauth-metadata", 60, oauthBody)
-	limited(route.Post(base+"/oauth/token", p.ai.endpoints.Token).Name(name+"oauth.token"), "halogen.oauth-token", 60, oauthBody)
-	limited(route.Post(base+"/oauth/revoke", p.ai.endpoints.Revoke).Name(name+"oauth.revoke"), "halogen.oauth-revoke", 60, oauthBody)
+	limited(route.Post(base+"/oauth/token", p.ai.endpoints.Token).Name(name+"oauth.token"), "halogen.oauth-token", 60, oauthBody).Middleware(oauth.ReadForm)
+	limited(route.Post(base+"/oauth/revoke", p.ai.endpoints.Revoke).Name(name+"oauth.revoke"), "halogen.oauth-revoke", 60, oauthBody).Middleware(oauth.ReadForm)
 	if p.ai.oauth.Registration {
-		limited(route.Post(base+"/oauth/register", p.ai.endpoints.Register).Name(name+"oauth.register"), "halogen.oauth-register", 10, oauthBody)
+		limited(route.Post(base+"/oauth/register", p.ai.endpoints.Register).Name(name+"oauth.register"), "halogen.oauth-register", 10, oauthBody).Middleware(oauth.ReadMetadata)
 	}
 }
 
