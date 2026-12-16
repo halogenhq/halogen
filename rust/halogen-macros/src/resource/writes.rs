@@ -17,8 +17,6 @@ pub(super) fn write(kind: TokenStream, builder: TokenStream, columns: &[syn::Ide
 
 pub(super) fn write_helpers(columns: &[impl ToTokens]) -> TokenStream {
     quote! {
-        /// Decodes a field's input into the column's type, which the column tells, so that the
-        /// macro never writes a type.
         /// The JSON of `value`, as the create page's URL sends it for the form's field `name`, when
         /// it is a value of the field's column.
         fn fill_value(name: &str, value: Value) -> ::core::option::Option<Value> {
@@ -31,6 +29,8 @@ pub(super) fn write_helpers(columns: &[impl ToTokens]) -> TokenStream {
             ::core::option::Option::None
         }
 
+        /// Decodes a field's input into the column's type, which the column tells, so that the
+        /// macro never writes a type.
         fn take<T: ::halogen::form::FormValue>(
             form: &mut ::halogen::macro_support::FormInput,
             column: ::laravel::model::Column<ResourceModel, T>,

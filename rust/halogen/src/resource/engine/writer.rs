@@ -1,0 +1,162 @@
+use std::fmt;
+
+use laravel::validation::{Rule, Rules};
+use serde_json::{Map, Value};
+
+use super::viewer::ErasedUser;
+use crate::events::Origin;
+use crate::form::{ChildPolicy, FormSpec, Operation};
+use crate::macro_support::{FormInput, written_by};
+use crate::resource::writes::database_transactions;
+use crate::resource::{BoxFuture, ErasedRecord, Resource};
+use crate::{PanelUser, RecordAbility};
+
+/// The panel's user who writes a resource's records, with the resources of the relationships' related
+/// models, which check the records that a save chooses and authorize those that it writes beside its
+/// own.
+pub trait Writer: Send + Sync {
+    /// The user.
+    fn user(&self) -> ErasedUser<'_>;
+
+    /// Validates `input` for `operation` through `form`, as [`FormInput::validate`] does.
+    #[expect(clippy::too_many_arguments, reason = "each is one of the validation's")]
+    fn validate<'a>(
+        &'a self,
+        form: &'a FormSpec,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&'a Map<String, Value>>,
+        rules: Rules,
+        required: &'a [&'a str],
+        imported: &'a [&'a str],
+        unique: &'a mut (dyn FnMut(&'static str) -> Rule + Send),
+    ) -> BoxFuture<'a, FormInput>;
+
+    /// Checks the records that the relationships of `input` choose, as [`FormInput::check_relationships`]
+    /// does.
+    fn check_relationships<'a>(
+        &'a self,
+        input: &'a FormInput,
+        form: &'a FormSpec,
+        record: Option<&'a Map<String, Value>>,
+        except: Option<&'a str>,
+    ) -> BoxFuture<'a, ()>;
+
+    /// Stops a Precognition request once `input` is valid, as [`FormInput::stop_precognition`] does.
+    fn stop_precognition<'a>(
+        &'a self,
+        input: &'a FormInput,
+        form: &'a FormSpec,
+        operation: Operation,
+        decode: &'a mut (dyn FnMut(&mut FormInput) + Send),
+    ) -> BoxFuture<'a, ()>;
+
+    /// Whether the field `field` has the resource of its related model.
+    fn has_related(&self, field: &str) -> bool;
+
+    /// The panel, the actor and the origin of the write, which its events carry.
+    fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+
+    /// Whether the panel wraps the write in a database transaction, unless `declared`, the resource's
+    /// own setting, decides.
+    fn database_transactions(&self, declared: Option<bool>) -> BoxFuture<'_, bool>;
+
+    /// The policy of the related records of the has-many repeater at `path`.
+    fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>>;
+}
+
+/// What the user may do to the related records of a has-many repeater.
+pub trait ChildAccess: Send + Sync {
+    /// Fails with a `403` unless the policy lets the user create a related record.
+    fn authorize_create(&mut self) -> BoxFuture<'_, ()>;
+
+    /// Fails with the policy's denial unless it lets the user `ability` `record`.
+    fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, ()>;
+}
+
+/// The writer of `user`, with `related`, the resources of the relationships' related models by field.
+pub struct Writing<'a, U> {
+    user: &'a U,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
+}
+
+impl<'a, U: PanelUser> Writing<'a, U> {
+    /// The writer of `user`.
+    pub fn new(user: &'a U, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Self {
+        Self { user, related }
+    }
+}
+
+impl<U> fmt::Debug for Writing<'_, U> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("Writing").finish_non_exhaustive()
+    }
+}
+
+impl<U: PanelUser> Writer for Writing<'_, U> {
+    fn user(&self) -> ErasedUser<'_> {
+        ErasedUser::new(self.user)
+    }
+
+    fn validate<'a>(
+        &'a self,
+        form: &'a FormSpec,
+        operation: Operation,
+        input: Map<String, Value>,
+        record: Option<&'a Map<String, Value>>,
+        rules: Rules,
+        required: &'a [&'a str],
+        imported: &'a [&'a str],
+        unique: &'a mut (dyn FnMut(&'static str) -> Rule + Send),
+    ) -> BoxFuture<'a, FormInput> {
+        Box::pin(FormInput::validate(
+            form, operation, self.user, input, record, rules, required, imported, unique,
+        ))
+    }
+
+    fn check_relationships<'a>(
+        &'a self,
+        input: &'a FormInput,
+        form: &'a FormSpec,
+        record: Option<&'a Map<String, Value>>,
+        except: Option<&'a str>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(input.check_relationships(form, self.user, self.related, record, except))
+    }
+
+    fn stop_precognition<'a>(
+        &'a self,
+        input: &'a FormInput,
+        form: &'a FormSpec,
+        operation: Operation,
+        decode: &'a mut (dyn FnMut(&mut FormInput) + Send),
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(input.stop_precognition(form, operation, self.user, decode))
+    }
+
+    fn has_related(&self, field: &str) -> bool {
+        self.related.iter().any(|(name, _)| *name == field)
+    }
+
+    fn written_by(&self) -> laravel::Result<(String, Value, Origin)> {
+        written_by(self.user)
+    }
+
+    fn database_transactions(&self, declared: Option<bool>) -> BoxFuture<'_, bool> {
+        Box::pin(async move { Ok(database_transactions::<U>(declared).await) })
+    }
+
+    fn child_policy(&self, path: &str) -> laravel::Result<Box<dyn ChildAccess + '_>> {
+        Ok(Box::new(ChildPolicy::new(self.related, path, self.user)?))
+    }
+}
+
+impl<U: PanelUser> ChildAccess for ChildPolicy<'_, U> {
+    fn authorize_create(&mut self) -> BoxFuture<'_, ()> {
+        Box::pin(ChildPolicy::authorize_create(self))
+    }
+
+    fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, ()> {
+        Box::pin(ChildPolicy::authorize(self, record, ability))
+    }
+}

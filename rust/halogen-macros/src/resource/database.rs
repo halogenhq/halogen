@@ -5,10 +5,6 @@ pub(super) fn database() -> TokenStream {
     quote! {
         use ::halogen::macro_support::is_null;
 
-        fn connection() -> ::laravel::Result<::laravel::db::Connection> {
-            ::halogen::macro_support::connection::<ResourceModel>()
-        }
-
         async fn transaction<T>(
             enabled: bool,
             write: impl AsyncFnOnce() -> ::laravel::Result<T>,

@@ -21,28 +21,28 @@ pub async fn database_transactions<U: Send + Sync + 'static>(declared: Option<bo
 /// whatever the panel's setting: a sync or a related record that fails rolls the whole save back,
 /// and the locks of a check last only until the transaction ends.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct SaveTransactions {
+pub(crate) struct SaveTransactions {
     /// The form has a tree, whose check that the record doesn't nest under itself locks rows.
-    pub has_tree: bool,
+    pub(crate) has_tree: bool,
     /// The form links records through a `#[belongs_to_many]` field.
-    pub has_links: bool,
+    pub(crate) has_links: bool,
     /// The form has a has-many repeater, whose related records a save writes.
-    pub has_children: bool,
+    pub(crate) has_children: bool,
     /// The resource has `form_locked`, which an update checks again on the locked row.
-    pub has_form_locked: bool,
-    /// The save may store or replace files (see [`takes_files`]), whose copies end as its transaction does.
-    pub has_files: bool,
+    pub(crate) has_form_locked: bool,
+    /// The save may store or replace files (see `takes_files`), whose copies end as its transaction does.
+    pub(crate) has_files: bool,
 }
 
 /// Whether a save through `form` may store or replace files. The file of an import, which names the columns it
 /// writes in `imported`, holds no uploads.
-pub fn takes_files(form: &FormSpec, imported: &[&str]) -> bool {
+pub(crate) fn takes_files(form: &FormSpec, imported: &[&str]) -> bool {
     imported.is_empty() && has_uploads(form)
 }
 
 /// The change of the `#[belongs_to_many]` field `field`, whose relation linked the keys `before`, or
 /// none on a create, until the save `synced` it.
-pub fn linked_change<K: ToString>(
+pub(crate) fn linked_change<K: ToString>(
     field: &str,
     before: Option<Vec<String>>,
     synced: &SyncChanges<K>,
@@ -72,14 +72,14 @@ fn sorted_keys(mut keys: Vec<String>) -> Value {
 
 impl SaveTransactions {
     /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
-    pub const fn create(self, enabled: bool) -> bool {
+    pub(crate) const fn create(self, enabled: bool) -> bool {
         enabled || self.has_links || self.has_children || self.has_files
     }
 
     /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
     /// and `sends_version` whether it carries the version that the edit page read, whose check locks
     /// the row: without a transaction, two saves from the same version could both pass it.
-    pub const fn update(self, enabled: bool, sends_version: bool) -> bool {
+    pub(crate) const fn update(self, enabled: bool, sends_version: bool) -> bool {
         self.create(enabled) || sends_version || self.has_tree || self.has_form_locked
     }
 }

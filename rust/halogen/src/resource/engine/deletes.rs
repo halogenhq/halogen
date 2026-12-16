@@ -1,0 +1,219 @@
+use serde_json::Value;
+
+use super::ResourceEngine;
+use super::finders::find_locked;
+use super::model::ModelFacts;
+use super::writes::{WriteFacts, changes};
+use crate::RecordAbility;
+use crate::events::{Origin, RecordDeleted, RecordUpdated};
+use crate::macro_support::dispatch_write;
+use crate::resource::{BoxFuture, ErasedRecord};
+use crate::trace::Trace;
+
+/// What a resource runs around the delete of one of its records, which it holds until the delete
+/// takes it: its hooks, and the delete itself, through the model, the resource's `delete_record` or
+/// an action's `delete_with`.
+pub trait RecordDelete: Send + Sync {
+    /// The record, until the delete takes it.
+    fn record(&self) -> Option<ErasedRecord<'_>>;
+
+    /// The resource's `before_delete`.
+    fn before_delete(&self) -> Option<BoxFuture<'_, ()>>;
+
+    /// Deletes the record, or puts it in the trash.
+    fn delete(&mut self) -> BoxFuture<'_, ()>;
+
+    /// The resource's `after_delete`, over a copy of the record as it was.
+    fn after_delete(&self) -> Option<BoxFuture<'_, ()>>;
+}
+
+/// The error of a delete of a record that a delete already took.
+pub fn deleted_twice<'a>(slug: &str) -> BoxFuture<'a, ()> {
+    let error = laravel::Error::msg(format!("a record of the resource `{slug}` was deleted twice"));
+    Box::pin(async move { Err(error) })
+}
+
+type Write<T> = Box<dyn Fn(ErasedRecord<'static>) -> BoxFuture<'static, T> + Send + Sync>;
+
+/// The writes of a resource whose records go to the trash: taking one out, and deleting it for
+/// good.
+pub struct Trash {
+    restore: Write<ErasedRecord<'static>>,
+    force_delete: Write<()>,
+}
+
+impl Trash {
+    /// The writes of a model whose `restore` clears its deletion time through its setter, and whose
+    /// `force_delete` deletes the row.
+    pub fn new<M: Send + Sync + 'static>(
+        restore: fn(M) -> BoxFuture<'static, M>,
+        force_delete: fn(M) -> BoxFuture<'static, ()>,
+    ) -> Self {
+        Self {
+            force_delete: Box::new(move |record| match record.downcast::<M>() {
+                Ok(record) => force_delete(record),
+                Err(error) => Box::pin(async move { Err(error) }),
+            }),
+            restore: Box::new(move |record| {
+                let resource = record.resource().to_owned();
+                match record.downcast::<M>() {
+                    Ok(record) => {
+                        let restored = restore(record);
+                        Box::pin(async move { Ok(ErasedRecord::owned(resource, restored.await?)) })
+                    }
+                    Err(error) => Box::pin(async move { Err(error) }),
+                }
+            }),
+        }
+    }
+}
+
+impl std::fmt::Debug for Trash {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Trash").finish_non_exhaustive()
+    }
+}
+
+/// The resource at `slug`, whose records are `model`'s, as its deletes and restores write them.
+#[derive(Debug, Clone, Copy)]
+pub struct Deleting<'a> {
+    /// The path of the resource's pages, which a nested resource's names under its parent record.
+    pub slug: &'a str,
+    /// The resource's model.
+    pub model: &'a ModelFacts,
+    /// The resource's writes.
+    pub writes: &'a WriteFacts,
+}
+
+/// Deletes the record that `hooks` holds between the `before_delete` and `after_delete` hooks, and
+/// dispatches [`RecordDeleted`] as `written_by` says.
+pub async fn delete(
+    deleting: Deleting<'_>,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    hooks: &mut dyn RecordDelete,
+) -> laravel::Result<()> {
+    let Deleting { slug, model, writes } = deleting;
+    if let Some(hook) = hooks.before_delete() {
+        hook.await?;
+    }
+    let (changes, key) = {
+        let record = hooks
+            .record()
+            .ok_or_else(|| laravel::Error::msg(format!("no record of `{slug}` to delete")))?;
+        (changes(model, writes, Some(&record), None)?, model.key_of(&record)?)
+    };
+    Trace::new(slug, "delete").write(hooks.delete()).await?;
+    let (panel, actor, origin) = written_by?;
+    dispatch_write(RecordDeleted {
+        panel,
+        resource: slug.into(),
+        key,
+        actor,
+        origin,
+        changes,
+    })
+    .await?;
+    if let Some(hook) = hooks.after_delete() {
+        hook.await?;
+    }
+    Ok(())
+}
+
+/// Takes `record` out of the trash, and dispatches [`RecordUpdated`].
+pub async fn restore(
+    deleting: Deleting<'_>,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    record: ErasedRecord<'static>,
+) -> laravel::Result<()> {
+    let Deleting { slug, model, writes } = deleting;
+    let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
+    let before = model.copy(&record)?;
+    let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
+    let (panel, actor, origin) = written_by?;
+    dispatch_write(RecordUpdated {
+        panel,
+        resource: slug.into(),
+        key: model.key_of(&restored)?,
+        actor,
+        origin,
+        changes: changes(model, writes, Some(&before), Some(&restored))?,
+    })
+    .await
+}
+
+/// Deletes `record` from the database through the model, and dispatches [`RecordDeleted`].
+pub async fn force_delete(
+    deleting: Deleting<'_>,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    record: ErasedRecord<'static>,
+) -> laravel::Result<()> {
+    let Deleting { slug, model, writes } = deleting;
+    let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
+    let changes = changes(model, writes, Some(&record), None)?;
+    let key = model.key_of(&record)?;
+    Trace::new(slug, "force-delete")
+        .write((trash.force_delete)(record))
+        .await?;
+    let (panel, actor, origin) = written_by?;
+    dispatch_write(RecordDeleted {
+        panel,
+        resource: slug.into(),
+        key,
+        actor,
+        origin,
+        changes,
+    })
+    .await
+}
+
+fn no_trash(slug: &str) -> laravel::Error {
+    laravel::Error::msg(format!("the resource `{slug}` keeps no trash"))
+}
+
+/// The route keys of those of `keys` whose records of the viewer's scope are in the trash, and
+/// which the policy lets the viewer restore.
+pub fn restorable<'a>(engine: Box<dyn ResourceEngine + 'a>, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(async move {
+        let model = engine.model();
+        let Some(deleted_at) = model.deletion_time() else {
+            return Ok(Vec::new());
+        };
+        let records = engine
+            .scoped()
+            .filter(model.route_key_column().is_in(model.parse_route_keys(keys)))
+            .filter(deleted_at.is_not_null())
+            .get()
+            .await?;
+        let mut restorable = Vec::new();
+        for record in records.iter(engine.slug()) {
+            if engine.allows(&record, RecordAbility::Restore).await?.allowed() {
+                restorable.push(model.route_key_of(&record)?);
+            }
+        }
+        Ok(restorable)
+    })
+}
+
+/// Takes the record of the viewer's scope whose route key is `key` out of the trash, once the
+/// policy lets the viewer restore it.
+pub fn restore_key<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    written_by: laravel::Result<(String, Value, Origin)>,
+    key: &'a str,
+) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        let engine = &*engine;
+        let record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+        if !engine.model().is_trashed(&record)? {
+            return Err(laravel::abort(404));
+        }
+        engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
+        let edit = engine.edit_form();
+        let deleting = Deleting {
+            slug: engine.slug(),
+            model: edit.model,
+            writes: edit.writes,
+        };
+        restore(deleting, written_by, record).await
+    })
+}

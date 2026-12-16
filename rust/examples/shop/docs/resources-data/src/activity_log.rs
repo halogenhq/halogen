@@ -8,13 +8,10 @@ pub mod define_log_storage {
     use laravel::str::Ulid;
     use laravel::time::Timestamp;
 
-    use crate::models::User;
-
     /// An entry of the shop's activity log: who did what to which record, and what
     /// changed.
     #[model(table = "activity_log")]
     #[derive(halogen::ActivityLogStore)]
-    #[activity_log(user = User)]
     pub struct ActivityEntry {
         pub id: Ulid,
         pub user_id: Option<i64>,
