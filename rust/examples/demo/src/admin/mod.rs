@@ -233,7 +233,7 @@ pub fn panel() -> Panel<User> {
         // the repository keeps both built. The module lists what `resources/js/halogen-extensions.ts` registers, and the
         // boot fails on a component that it leaves out.
         .asset_module(
-            AssetModule::new::<React>("/build/halogen-extensions/extensions.js")
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js")
                 .components([
                     MapPicker::COMPONENT,
                     LocationColumn::COMPONENT,

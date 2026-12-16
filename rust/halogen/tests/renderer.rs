@@ -22,7 +22,8 @@ use support::{User, boot_report};
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
-        .asset_module(AssetModule::embedded::<Fixture>(
+        .asset_module(AssetModule::embedded(
+            Fixture,
             "extensions",
             laravel::embed!("tests/support/renderer/extensions"),
             "extensions.js",

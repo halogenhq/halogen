@@ -261,15 +261,28 @@ pub(crate) struct Versioned {
 }
 
 /// What an asset module's components are written for, which [`AssetModule::new`] and
-/// [`AssetModule::embedded`] take as their type parameter: a [`Renderer`](crate::Renderer), whose
-/// modules the panel loads when that renderer draws it, or [`CustomElements`](crate::CustomElements),
-/// whose modules it loads on every renderer, but a plugin's on a renderer that the plugin has a
-/// module of.
+/// [`AssetModule::embedded`] take first: a renderer, whose modules the panel loads when that renderer
+/// draws it, by its value or by its ID as a [`RendererId`], or
+/// [`CustomElements`](crate::CustomElements), whose modules it loads on every renderer, but a
+/// plugin's on a renderer that the plugin has a module of.
 pub trait ModuleTarget: sealed::Sealed {}
 
 impl<R: crate::Renderer> ModuleTarget for R {}
 
+impl ModuleTarget for RendererId {}
+
 impl ModuleTarget for crate::CustomElements {}
+
+/// A renderer by its [`ID`](crate::Renderer::ID), as the target of a plugin's asset module, so that a
+/// plugin with a module for a renderer doesn't depend on the renderer's crate, and an application on
+/// another renderer never compiles it:
+///
+/// ```ignore
+/// AssetModule::embedded(RendererId("fixture"), "redirects", laravel::embed!("dist"), "redirects.js")
+///     .components(["RedirectsNotice"])
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RendererId(pub &'static str);
 
 pub(crate) use sealed::Target;
 
@@ -279,20 +292,26 @@ mod sealed {
     /// Seals [`ModuleTarget`](super::ModuleTarget), so that a target is a renderer or the custom
     /// elements, and gives its target erased of its type.
     pub trait Sealed {
-        fn target() -> Target;
+        fn target(&self) -> Target;
     }
 
     impl<R: crate::Renderer> Sealed for R {
-        fn target() -> Target {
+        fn target(&self) -> Target {
             Target::Renderer {
                 id: R::ID,
-                name: short_name::<R>(),
+                name: Some(short_name::<R>()),
             }
         }
     }
 
+    impl Sealed for super::RendererId {
+        fn target(&self) -> Target {
+            Target::Renderer { id: self.0, name: None }
+        }
+    }
+
     impl Sealed for crate::CustomElements {
-        fn target() -> Target {
+        fn target(&self) -> Target {
             Target::CustomElements
         }
     }
@@ -300,10 +319,10 @@ mod sealed {
     /// An asset module's target, erased of its type.
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub enum Target {
-        /// The renderer whose ID is `id`, and whose type is `name`.
+        /// The renderer whose ID is `id`, and whose type is `name` when the module named it by its type.
         Renderer {
             id: &'static str,
-            name: &'static str,
+            name: Option<&'static str>,
         },
         CustomElements,
     }
@@ -335,7 +354,7 @@ pub(crate) enum Source {
 }
 
 impl AssetModule {
-    /// The module at `url` whose components are written for `T`, a renderer or
+    /// The module at `url` whose components are written for `target`, the panel's renderer or
     /// [`CustomElements`](crate::CustomElements), with an empty manifest: a file of the application's
     /// `public` directory, such as `/build/halogen-extensions/extensions.js`. The panel reads the file
     /// and the Vite manifest beside it, once, or with `APP_DEBUG` on each request, and fails to boot
@@ -343,28 +362,29 @@ impl AssetModule {
     /// there.
     ///
     /// ```ignore
-    /// AssetModule::new::<MyRenderer>("/build/halogen-extensions/extensions.js")
+    /// AssetModule::new(MyRenderer, "/build/halogen-extensions/extensions.js")
     /// ```
-    pub fn new<T: ModuleTarget>(url: impl Into<Cow<'static, str>>) -> Self {
-        Self::of(T::target(), Source::Public(PublicFile::new(url)))
+    pub fn new(target: impl ModuleTarget, url: impl Into<Cow<'static, str>>) -> Self {
+        Self::of(target.target(), Source::Public(PublicFile::new(url)))
     }
 
-    /// The module at `path` of `files` whose components are written for `T`, a renderer or
-    /// [`CustomElements`](crate::CustomElements), with an empty manifest: the bundle that a plugin
+    /// The module at `path` of `files` whose components are written for `target`, a renderer by its
+    /// [`RendererId`] or [`CustomElements`](crate::CustomElements), with an empty manifest: the bundle that a plugin
     /// embeds with `laravel::embed!`, with the Vite manifest of its build beside the module when Vite
     /// builds it. The panel serves the bundle's files at `/vendor/{namespace}/{path}`, as a package's
     /// assets, so the module imports its chunks by relative paths:
     ///
     /// ```ignore
-    /// AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
+    /// AssetModule::embedded(CustomElements, "redirects", laravel::embed!("dist"), "redirects.js")
     ///     .components(["RedirectsNotice"])
     /// ```
     ///
-    /// The panel fails to boot when `namespace` isn't a plain name, such as `redirects`, or is
-    /// Halogen's own, `halogen` or a renderer's `halogen-{id}`, when `files` has no `path`, and when
-    /// the manifest beside it has no entry of it or names a chunk that `files` lacks.
-    pub fn embedded<T: ModuleTarget>(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
-        Self::of(T::target(), Source::Embedded { namespace, files, path })
+    /// The panel fails to boot when `namespace` or the renderer's ID isn't a plain name, such as
+    /// `redirects`, when `namespace` is Halogen's own, `halogen` or a renderer's `halogen-{id}`, when
+    /// `files` has no `path`, and when the manifest beside it has no entry of it or names a chunk that
+    /// `files` lacks.
+    pub fn embedded(target: impl ModuleTarget, namespace: &'static str, files: Embedded, path: &'static str) -> Self {
+        Self::of(target.target(), Source::Embedded { namespace, files, path })
     }
 
     fn of(target: Target, source: Source) -> Self {
@@ -439,6 +459,15 @@ impl AssetModule {
     }
 
     pub(crate) fn problems(&self) -> Vec<String> {
+        if let Target::Renderer { id, name: None } = self.target
+            && !is_plain_name(id)
+        {
+            return vec![format!(
+                "the asset module `{}` is written for the renderer `{id}`, whose ID isn't a plain name, such as \
+                 `fixture`: name the renderer by its `Renderer::ID`",
+                self.name(),
+            )];
+        }
         match &self.source {
             Source::Public(module) if !module.is_public_path() => vec![format!(
                 "the asset module `{}` isn't a path of the public directory, such as `/build/extensions.js`, whose \
@@ -887,6 +916,7 @@ mod tests {
 
     trait Manifest: Default + Send + Sync + 'static {
         type Target: ModuleTarget;
+        const TARGET: Self::Target;
         const COMPONENTS: &'static [&'static str];
         const PAGES: &'static [&'static str];
     }
@@ -896,6 +926,7 @@ mod tests {
 
     impl Manifest for Full {
         type Target = Fixture;
+        const TARGET: Fixture = Fixture;
         const COMPONENTS: &'static [&'static str] = &["Notice"];
         const PAGES: &'static [&'static str] = &["Reports"];
     }
@@ -905,6 +936,7 @@ mod tests {
 
     impl Manifest for WithoutNotice {
         type Target = Fixture;
+        const TARGET: Fixture = Fixture;
         const COMPONENTS: &'static [&'static str] = &[];
         const PAGES: &'static [&'static str] = &["Reports"];
     }
@@ -914,6 +946,7 @@ mod tests {
 
     impl Manifest for WithoutPage {
         type Target = Fixture;
+        const TARGET: Fixture = Fixture;
         const COMPONENTS: &'static [&'static str] = &["Notice"];
         const PAGES: &'static [&'static str] = &[];
     }
@@ -923,6 +956,7 @@ mod tests {
 
     impl Manifest for ForOther {
         type Target = Other;
+        const TARGET: Other = Other;
         const COMPONENTS: &'static [&'static str] = Full::COMPONENTS;
         const PAGES: &'static [&'static str] = Full::PAGES;
     }
@@ -932,6 +966,7 @@ mod tests {
 
     impl Manifest for Elements {
         type Target = CustomElements;
+        const TARGET: CustomElements = CustomElements;
         const COMPONENTS: &'static [&'static str] = Full::COMPONENTS;
         const PAGES: &'static [&'static str] = Full::PAGES;
     }
@@ -946,7 +981,7 @@ mod tests {
                 .custom_page::<ReportsPage>()
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
                 .asset_module(
-                    AssetModule::new::<M::Target>("/build/reports.js")
+                    AssetModule::new(M::TARGET, "/build/reports.js")
                         .components(M::COMPONENTS.iter().copied())
                         .pages(M::PAGES.iter().copied())
                         .schema(schema::VERSION),
@@ -966,12 +1001,12 @@ mod tests {
             panel
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
                 .asset_module(
-                    AssetModule::new::<Other>("/build/other.js")
+                    AssetModule::new(RendererId("other"), "/build/other.js")
                         .components(["Notice"])
                         .schema(schema::VERSION),
                 )
                 .asset_module(
-                    AssetModule::new::<Fixture>("/build/fixture.js")
+                    AssetModule::new(RendererId("fixture"), "/build/fixture.js")
                         .components(["Notice"])
                         .schema(schema::VERSION),
                 )
@@ -990,12 +1025,12 @@ mod tests {
             panel
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
                 .asset_module(
-                    AssetModule::new::<M::Target>("/build/fallback.js")
+                    AssetModule::new(M::TARGET, "/build/fallback.js")
                         .components(M::COMPONENTS.iter().copied())
                         .schema(schema::VERSION),
                 )
                 .asset_module(
-                    AssetModule::new::<CustomElements>("/build/fallback-elements.js")
+                    AssetModule::new(CustomElements, "/build/fallback-elements.js")
                         .components(["Notice"])
                         .schema(schema::VERSION),
                 )
@@ -1088,7 +1123,7 @@ mod tests {
             type Config = ();
 
             fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
-                let module = AssetModule::new::<Fixture>("/build/rebuilt.js").components(["Notice"]);
+                let module = AssetModule::new(Fixture, "/build/rebuilt.js").components(["Notice"]);
                 let module = match BUILT {
                     0 => module,
                     built => module.schema(built),
@@ -1130,11 +1165,11 @@ mod tests {
                 .custom_page::<ReportsPage>()
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
         };
-        let report = boot_report(host().asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"])));
+        let report = boot_report(host().asset_module(AssetModule::new(Fixture, "/build/app.js").pages(["Reports"])));
         assert!(
             report.contains(
                 "renders the component `Notice`, which none of the panel's asset modules lists: register it in one, \
-                 and list it, as in `AssetModule::new::<R>(url).components([\"Notice\"])`"
+                 and list it, as in `AssetModule::new(R, url).components([\"Notice\"])`"
             ),
             "{report}"
         );
@@ -1142,18 +1177,18 @@ mod tests {
         // A module of another renderer doesn't count, and one of custom elements does.
         let report = boot_report(
             host()
-                .asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"]))
-                .asset_module(AssetModule::new::<Other>("/build/other.js").components(["Notice"])),
+                .asset_module(AssetModule::new(Fixture, "/build/app.js").pages(["Reports"]))
+                .asset_module(AssetModule::new(Other, "/build/other.js").components(["Notice"])),
         );
         assert!(report.contains("renders the component `Notice`"), "{report}");
         let panel = host()
-            .asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"]))
-            .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").components(["Notice"]));
+            .asset_module(AssetModule::new(Fixture, "/build/app.js").pages(["Reports"]))
+            .asset_module(AssetModule::new(CustomElements, "/build/elements.js").components(["Notice"]));
         assert_eq!(boot_report(panel), "");
         // A host's module that says its schema version must say this Halogen's.
         let report = boot_report(
             host().asset_module(
-                AssetModule::new::<Fixture>("/build/app.js")
+                AssetModule::new(Fixture, "/build/app.js")
                     .components(["Notice"])
                     .pages(["Reports"])
                     .schema(schema::VERSION + 1),
@@ -1217,7 +1252,7 @@ mod tests {
             "{report}"
         );
         assert!(
-            report.contains("AssetModule::new::<Fixture>(url).pages([\"Reports\"])"),
+            report.contains("AssetModule::new(Fixture, url).pages([\"Reports\"])"),
             "{report}"
         );
     }
@@ -1281,7 +1316,7 @@ mod tests {
             report.contains(
                 "the `fallback` plugin's render hook `sidebarNavEnd` renders the component `Notice`, which its asset \
                  modules for the renderer `fixture` don't list: list it there, as in \
-                 `AssetModule::new::<Fixture>(url).components([\"Notice\"])`"
+                 `AssetModule::new(Fixture, url).components([\"Notice\"])`"
             ),
             "{report}"
         );
@@ -1291,8 +1326,8 @@ mod tests {
     fn two_loaded_modules_that_list_one_name_fail_the_boot() {
         let report = boot_report(
             Panel::new(any_user::<User>)
-                .asset_module(AssetModule::new::<Fixture>("/build/fixture.js").components(["Rating"]))
-                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").components(["Rating"])),
+                .asset_module(AssetModule::new(Fixture, "/build/fixture.js").components(["Rating"]))
+                .asset_module(AssetModule::new(CustomElements, "/build/elements.js").components(["Rating"])),
         );
         assert!(
             report.contains(
@@ -1303,7 +1338,7 @@ mod tests {
 
         let report = boot_report(
             Panel::new(any_user::<User>)
-                .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").pages(["Reports"]))
+                .asset_module(AssetModule::new(CustomElements, "/build/elements.js").pages(["Reports"]))
                 .plugin::<Reports>(),
         );
         assert!(
@@ -1317,8 +1352,7 @@ mod tests {
 
     #[test]
     fn a_hosts_module_of_another_renderer_fails_the_boot() {
-        let report =
-            boot_report(Panel::new(any_user::<User>).asset_module(AssetModule::new::<Other>("/build/other.js")));
+        let report = boot_report(Panel::new(any_user::<User>).asset_module(AssetModule::new(Other, "/build/other.js")));
         assert!(
             report.contains(
                 "- the asset module `/build/other.js` is written for the renderer `other` (Other), but the panel's \
@@ -1327,7 +1361,7 @@ mod tests {
             "{report}"
         );
         let elements =
-            Panel::new(any_user::<User>).asset_module(AssetModule::new::<CustomElements>("/build/elements.js"));
+            Panel::new(any_user::<User>).asset_module(AssetModule::new(CustomElements, "/build/elements.js"));
         assert_eq!(boot_report(elements), "");
     }
 
@@ -1362,9 +1396,7 @@ mod tests {
         let panel = Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .stylesheet("https://fonts.example.com/map.css")
-            .asset_module(
-                AssetModule::new::<CustomElements>("/build/elements.js").stylesheets(["/build/elements.css"]),
-            );
+            .asset_module(AssetModule::new(CustomElements, "/build/elements.js").stylesheets(["/build/elements.css"]));
         let urls: Vec<String> = panel
             .stylesheets()
             .into_iter()
@@ -1527,33 +1559,43 @@ mod tests {
     fn a_module_that_the_panel_cannot_serve_or_hash_fails_the_boot() {
         const BUNDLE: Embedded = laravel::embed!("resources/views");
         let problems = |module: AssetModule| module.problems();
-        assert!(problems(AssetModule::new::<Fixture>("/build/reports.js")).is_empty());
-        assert!(problems(AssetModule::embedded::<Fixture>("reports", BUNDLE, "app.html")).is_empty());
+        assert!(problems(AssetModule::new(Fixture, "/build/reports.js")).is_empty());
+        assert!(problems(AssetModule::embedded(Fixture, "reports", BUNDLE, "app.html")).is_empty());
         for url in [
             "https://cdn.example.com/reports.js",
             "//cdn.example.com/reports.js",
             "/build/reports.js?v=2",
         ] {
             assert!(
-                problems(AssetModule::new::<Fixture>(url))[0].contains("isn't a path of the public directory"),
+                problems(AssetModule::new(Fixture, url))[0].contains("isn't a path of the public directory"),
                 "{url}"
             );
         }
         for namespace in ["halogen", "halogen-fixture", "halogen-other", "vendor/reports", ""] {
-            let problem = &problems(AssetModule::embedded::<CustomElements>(namespace, BUNDLE, "app.html"))[0];
+            let problem = &problems(AssetModule::embedded(CustomElements, namespace, BUNDLE, "app.html"))[0];
             assert!(problem.contains("isn't a plain name of its own"), "{problem}");
         }
-        let problem = &problems(AssetModule::embedded::<Fixture>("reports", BUNDLE, "reports.js"))[0];
+        let problem = &problems(AssetModule::embedded(
+            RendererId("My Renderer"),
+            "reports",
+            BUNDLE,
+            "app.html",
+        ))[0];
+        assert!(
+            problem.contains("is written for the renderer `My Renderer`, whose ID isn't a plain name"),
+            "{problem}"
+        );
+        let problem = &problems(AssetModule::embedded(Fixture, "reports", BUNDLE, "reports.js"))[0];
         assert!(
             problem.contains("`reports/reports.js` isn't in its bundle"),
             "{problem}"
         );
 
         let app = App::default();
-        let problem = AssetModule::new::<Fixture>("/build/missing-module.js").file_problem(&app);
+        let problem = AssetModule::new(Fixture, "/build/missing-module.js").file_problem(&app);
         assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
         assert_eq!(
-            AssetModule::embedded::<Fixture>("reports", BUNDLE, "app.html").file_problem(&app),
+            AssetModule::embedded(Fixture, "reports", BUNDLE, "app.html").file_problem(&app),
             None
         );
     }
@@ -1652,7 +1694,7 @@ mod tests {
 
         // An embedded module that its bundle's manifest doesn't build, such as one of its chunks.
         const EXTENSIONS: Embedded = laravel::embed!("tests/support/renderer/extensions");
-        let problems = AssetModule::embedded::<Fixture>("extensions", EXTENSIONS, "shared-B1x2.js").problems();
+        let problems = AssetModule::embedded(Fixture, "extensions", EXTENSIONS, "shared-B1x2.js").problems();
         assert_eq!(
             problems,
             [
@@ -1662,7 +1704,7 @@ mod tests {
             ]
         );
         assert!(
-            AssetModule::embedded::<Fixture>("extensions", EXTENSIONS, "extensions.js")
+            AssetModule::embedded(Fixture, "extensions", EXTENSIONS, "extensions.js")
                 .problems()
                 .is_empty()
         );

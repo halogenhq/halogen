@@ -951,8 +951,8 @@ mod tests {
 
         fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
             panel
-                .asset_module(AssetModule::new::<Fixture>("/build/notes.js"))
-                .asset_module(AssetModule::new::<crate::CustomElements>("/build/notes-elements.js"))
+                .asset_module(AssetModule::new(Fixture, "/build/notes.js"))
+                .asset_module(AssetModule::new(crate::CustomElements, "/build/notes-elements.js"))
         }
     }
 
@@ -974,7 +974,7 @@ mod tests {
     fn the_report_lists_each_plugin_with_its_version_modules_and_section() {
         let panel = Panel::new(crate::any_user::<FixtureUser>)
             .renderer::<Fixture>()
-            .asset_module(AssetModule::new::<Fixture>("/build/host.js"))
+            .asset_module(AssetModule::new(Fixture, "/build/host.js"))
             .plugin::<Notes>()
             .plugin::<Pins>()
             .with_plugins(None);

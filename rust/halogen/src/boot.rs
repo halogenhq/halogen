@@ -335,7 +335,7 @@ impl BootChecks {
             self.problems.push(match renderer {
                 Some(renderer) if has_renderer_module => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which its asset modules for the \
-                     renderer `{}` don't list: list it there, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])`, \
+                     renderer `{}` don't list: list it there, as in `AssetModule::new({}, url).{method}([\"{component}\"])`, \
                      since a panel loads a plugin's custom-element modules only on a renderer that the plugin has no \
                      module of",
                     renderer.id(),
@@ -344,15 +344,15 @@ impl BootChecks {
                 Some(renderer) => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules for the renderer `{}` or for custom elements lists: register it in one, and list \
-                     it, as in `AssetModule::new::<{}>(url).{method}([\"{component}\"])` or \
-                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`",
+                     it, as in `AssetModule::new({}, url).{method}([\"{component}\"])` or \
+                     `AssetModule::new(CustomElements, url).{method}([\"{component}\"])`",
                     renderer.id(),
                     renderer.name(),
                 ),
                 None => format!(
                     "the `{id}` plugin's {owner} renders the component `{component}`, which none of the plugin's \
                      asset modules lists: register it in one, and list it, as in \
-                     `AssetModule::new::<CustomElements>(url).{method}([\"{component}\"])`"
+                     `AssetModule::new(CustomElements, url).{method}([\"{component}\"])`"
                 ),
             });
         }

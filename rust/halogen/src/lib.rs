@@ -107,7 +107,7 @@ pub use panel::{
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;
-pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};
+pub use plugin::{AssetModule, ModuleTarget, Plugin, RendererId, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;

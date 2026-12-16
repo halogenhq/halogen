@@ -65,7 +65,8 @@ pub mod make_plugin_any_panel {
             panel: Panel<U, P>,
             config: &MaintenanceBannerConfig,
         ) -> Panel<U, P> {
-            let module = AssetModule::embedded::<CustomElements>(
+            let module = AssetModule::embedded(
+                CustomElements,
                 "maintenance-banner",
                 BUNDLE,
                 MODULE,

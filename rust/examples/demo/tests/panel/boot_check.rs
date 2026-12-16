@@ -419,12 +419,12 @@ fn a_component_that_no_asset_module_lists_fails_the_boot() {
         .renderer::<React>()
         .custom_page::<CalendarPage>()
         .asset_module(
-            AssetModule::new::<React>("/build/halogen-extensions/extensions.js").components([MapPicker::COMPONENT]),
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js").components([MapPicker::COMPONENT]),
         );
     assert_eq!(
         boot_report(&panel),
         "the panel at `/admin` can't boot:
 - CalendarPage renders the component `Calendar`, which none of the panel's asset modules lists: register it in one, \
-         and list it, as in `AssetModule::new::<R>(url).pages([\"Calendar\"])`"
+         and list it, as in `AssetModule::new(R, url).pages([\"Calendar\"])`"
     );
 }

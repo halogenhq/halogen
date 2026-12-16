@@ -38,7 +38,7 @@ impl<U> Clone for Assets<U> {
 }
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Loads the host's ES module, such as `AssetModule::new::<R>("/build/halogen-extensions/extensions.js")` for the
+    /// Loads the host's ES module, such as `AssetModule::new(R, "/build/halogen-extensions/extensions.js")` for the
     /// renderer `R`, before the first page of the panel's layout. The module registers the components of the
     /// host's [`custom`](crate::custom) fields, columns, entries and pages:
     ///
@@ -59,7 +59,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// its chunks compressed, for the browser to keep for good. A deploy that changes it or a chunk
     /// reloads the open pages. A [`Plugin`] embeds its bundle with [`AssetModule::embedded`] instead,
     /// and lists what its module registers, which its boot checks:
-    /// `AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
+    /// `AssetModule::embedded(CustomElements, "redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
     ///
     /// The panel fails to boot when the module's file isn't in the public directory or the bundle, or
     /// the manifest beside it has no entry of it, when the host's module is written for another
@@ -205,7 +205,7 @@ fn manifest_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         let method = if *is_page { "pages" } else { "components" };
         problems.push(format!(
             "{owner} renders the component `{component}`, which none of the panel's asset modules lists: \
-             register it in one, and list it, as in `AssetModule::new::<R>(url).{method}([\"{component}\"])`"
+             register it in one, and list it, as in `AssetModule::new(R, url).{method}([\"{component}\"])`"
         ));
     }
     problems

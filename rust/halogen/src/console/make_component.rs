@@ -225,7 +225,7 @@ impl Module<'_> {
             (
                 format!("Loaded the module in the panel in {panel}, with {name} in its manifest."),
                 format!("Load the module in the panel in {panel}"),
-                format!(r#".asset_module(halogen::AssetModule::new::<{target}>("{url}"){listing})"#),
+                format!(r#".asset_module(halogen::AssetModule::new({target}, "{url}"){listing})"#),
             )
         };
         let edited = project.edit(panel, |source| {
@@ -659,7 +659,7 @@ mod tests {
         // With no panel to add the call to, a note gives it, with the component in the module's manifest.
         assert!(notes.contains(&Note::Snippet(
             format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
-            ".asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\")\
+            ".asset_module(halogen::AssetModule::new(support::renderer::Fixture, \"/build/halogen-extensions/extensions.js\")\
              .components([components::MapPicker::COMPONENT]))"
                 .into()
         )));
@@ -724,8 +724,8 @@ mod tests {
         let panel = project.read(PANEL);
         assert!(
             without_layout(&panel).contains(
-                ".resource::<resources::PostResource>().asset_module(halogen::AssetModule::new::<support::renderer::\
-                 Fixture>(\"/build/halogen-extensions/extensions.js\").components([components::MapPicker::COMPONENT]))}"
+                ".resource::<resources::PostResource>().asset_module(halogen::AssetModule::new(support::renderer::\
+                 Fixture, \"/build/halogen-extensions/extensions.js\").components([components::MapPicker::COMPONENT]))}"
             ),
             "{panel}"
         );
@@ -774,7 +774,7 @@ mod tests {
             "pub mod components;\n\nuse halogen::custom::{CustomField, CustomPage};\nuse halogen::{AssetModule, Panel};\n\n\
              use self::components::MapPicker;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
              .custom_page::<pages::CalendarPage>()\n        .asset_module(\n            \
-             AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\")\n                \
+             AssetModule::new(support::renderer::Fixture, \"/build/halogen-extensions/extensions.js\")\n                \
              .components([\n                    MapPicker::COMPONENT,\n                    \"LocationColumn\",\n                \
              ])\n                .pages([CalendarPage::COMPONENT]),\n        )\n}\n",
         );
@@ -811,7 +811,7 @@ mod tests {
     fn a_manifest_that_isnt_spelt_out_gets_a_note() {
         let project = empty();
         let source = "pub mod components;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
-             .asset_module(AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").components(ELEMENTS))\n}\n";
+             .asset_module(AssetModule::new(halogen::CustomElements, \"/halogen/elements.js\").components(ELEMENTS))\n}\n";
         project.write(PANEL, source);
 
         let notes = make(&project.0, &Module::Elements, "Banner", Kind::Hook, false).unwrap();
@@ -928,7 +928,7 @@ mod tests {
         assert!(!project.exists(EXTENSIONS));
         assert!(notes.contains(&Note::Snippet(
             format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
-            r#".asset_module(halogen::AssetModule::new::<halogen::CustomElements>("/halogen/elements.js").components([components::MapPicker::COMPONENT]))"#.into()
+            r#".asset_module(halogen::AssetModule::new(halogen::CustomElements, "/halogen/elements.js").components([components::MapPicker::COMPONENT]))"#.into()
         )));
 
         // Each kind has its element; a one-word name takes the application's prefix for its tag's hyphen.

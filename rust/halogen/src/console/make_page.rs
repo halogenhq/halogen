@@ -353,7 +353,7 @@ mod tests {
         assert!(
             without_layout(&admin).contains(
                 ".resource::<resources::UserResource>().custom_page::<pages::SalesReportsPage>().asset_module(\
-                 halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\").pages([\
+                 halogen::AssetModule::new(support::renderer::Fixture, \"/build/halogen-extensions/extensions.js\").pages([\
                  pages::SalesReportsPage::COMPONENT]))}"
             ),
             "{admin}"
@@ -400,7 +400,7 @@ mod tests {
             "src/admin/mod.rs",
             "pub mod components;\npub mod pages;\n\nuse halogen::custom::CustomField;\nuse halogen::{AssetModule, Panel};\n\n\
              pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
-             .asset_module(AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").components([\
+             .asset_module(AssetModule::new(halogen::CustomElements, \"/halogen/elements.js\").components([\
              components::Rating::COMPONENT]))\n}\n",
         );
         project.write(
@@ -489,8 +489,8 @@ mod tests {
         let admin = project.read("src/admin/mod.rs");
         assert!(
             without_layout(&admin).contains(
-                ".custom_page::<pages::SalesReportsPage>().asset_module(halogen::AssetModule::new::<\
-                 halogen::CustomElements>(\"/halogen/elements.js\").pages([pages::SalesReportsPage::COMPONENT]))"
+                ".custom_page::<pages::SalesReportsPage>().asset_module(halogen::AssetModule::new(\
+                 halogen::CustomElements, \"/halogen/elements.js\").pages([pages::SalesReportsPage::COMPONENT]))"
             ),
             "{admin}"
         );
@@ -610,7 +610,7 @@ mod tests {
         )
         .unwrap();
         assert!(without_layout(&project.read("src/write/mod.rs")).contains(
-            ".asset_module(halogen::AssetModule::new::<halogen::CustomElements>(\"/halogen/elements.js\").pages([\
+            ".asset_module(halogen::AssetModule::new(halogen::CustomElements, \"/halogen/elements.js\").pages([\
                  pages::SchedulePage::COMPONENT]))"
         ));
         assert!(!project.read("src/admin/mod.rs").contains("asset_module"));

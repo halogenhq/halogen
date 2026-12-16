@@ -130,7 +130,7 @@ impl<'a> Plugin<'a> {
     }
 
     /// What each template of the plugin may name.
-    fn values(&self) -> [(&str, &str); 10] {
+    fn values(&self) -> [(&str, &str); 11] {
         [
             ("plugin", &self.name),
             ("title", &self.title),
@@ -142,6 +142,7 @@ impl<'a> Plugin<'a> {
             ("schema", &self.schema),
             ("renderer", self.renderer.path),
             ("renderer_name", last_segment(self.renderer.path)),
+            ("renderer_id", self.renderer.id()),
         ]
     }
 
@@ -158,6 +159,8 @@ impl<'a> Plugin<'a> {
                 uses.add("halogen", item);
             }
             uses.add("serde", "Serialize");
+        } else {
+            uses.add("halogen", "RendererId");
         }
         uses
     }
@@ -437,11 +440,11 @@ fn make_crate(
     let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
     let renderer_name = last_segment(renderer.path);
     let manifest = path("Cargo.toml");
+    notes.push(Note::Snippet(
+        "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
+        format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
+    ));
     if element {
-        notes.push(Note::Snippet(
-            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
-        ));
         notes.push(Note::Snippet(
             "Install the packages of the element cases, then run them".into(),
             format!("cd {root}\nnpm install --save-dev {ELEMENT_CASES_PACKAGES}\nnpm test"),
@@ -465,10 +468,6 @@ fn make_crate(
             &project.render("plugin.crate.entry.ts.stub", &plugin.values()),
         )?;
         notes.push(Note::Done(format!("Created {entry_file}.")));
-        notes.push(Note::Snippet(
-            "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
-            format!("cargo add --manifest-path {manifest} {renderer_crate}"),
-        ));
         let packages = std::iter::once(renderer.package)
             .chain(imported_packages(&config))
             .collect::<Vec<_>>()
@@ -646,8 +645,8 @@ mod tests {
         );
         assert!(
             plugin.contains(
-                "        panel.asset_module(\n            AssetModule::embedded::<support::renderer::Fixture>(\"redirects\", BUNDLE, \
-                 \"redirects.js\").schema(1),\n        )\n"
+                "        panel.asset_module(AssetModule::embedded(RendererId(\"fixture\"), \"redirects\", BUNDLE, \
+                 \"redirects.js\").schema(1))\n"
             ),
             "{plugin}"
         );
@@ -747,7 +746,7 @@ mod tests {
         assert!(lib.contains(r#"const ID: &'static str = "link-checker";"#), "{lib}");
         assert!(
             lib.contains(
-                r#"AssetModule::embedded::<support::renderer::Fixture>("link-checker", BUNDLE, "link-checker.js")"#
+                r#"AssetModule::embedded(RendererId("fixture"), "link-checker", BUNDLE, "link-checker.js").schema(1),"#
             ),
             "{lib}"
         );
@@ -839,8 +838,8 @@ mod tests {
         assert!(!project.exists("src/admin/plugins"));
         assert!(!project.read("src/admin/mod.rs").contains("plugin"));
         assert!(notes.contains(&Note::Snippet(
-            "Add the panel's renderer, which the plugin's asset module is built for, to the crate".into(),
-            format!("cargo add --manifest-path {root}/Cargo.toml support")
+            "Add the panel's renderer, which the plugin's tests check it on, to the crate".into(),
+            format!("cargo add --dev --manifest-path {root}/Cargo.toml support")
         )));
         assert!(notes.contains(&Note::Snippet(
             "Add the crate to the application".into(),
@@ -1030,7 +1029,7 @@ mod tests {
             "{lib}"
         );
         assert!(
-            lib.contains(r#"AssetModule::embedded::<CustomElements>("acme-halogen-rating", BUNDLE, "rating.js")"#),
+            lib.contains(r#"AssetModule::embedded(CustomElements, "acme-halogen-rating", BUNDLE, "rating.js")"#),
             "{lib}"
         );
         assert!(
@@ -1083,7 +1082,7 @@ mod tests {
             "{plugin}"
         );
         assert!(
-            plugin.contains(r#"AssetModule::embedded::<CustomElements>("link-checker", BUNDLE, "link-checker.js")"#),
+            plugin.contains(r#"AssetModule::embedded(CustomElements, "link-checker", BUNDLE, "link-checker.js")"#),
             "{plugin}"
         );
         assert!(

@@ -130,7 +130,7 @@ impl Plugin<User> for Meetups {
         panel
             .dashboard::<AdminDashboard>()
             .resource::<MeetupCategoryResource>()
-            .asset_module(AssetModule::new::<React>("/build/meetups.js").schema(halogen::schema::VERSION))
+            .asset_module(AssetModule::new(React, "/build/meetups.js").schema(halogen::schema::VERSION))
     }
 }
 

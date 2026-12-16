@@ -83,7 +83,7 @@ pub fn panel() -> Panel<User, Write> {
                 .navigation_badge_with(|_| Box::pin(CalendarPage::week_badge(Portal::MeetupsThisWeek)))
         })
         .asset_module(
-            AssetModule::new::<React>("/build/halogen-extensions/extensions.js").pages([CalendarPage::COMPONENT]),
+            AssetModule::new(React, "/build/halogen-extensions/extensions.js").pages([CalendarPage::COMPONENT]),
         )
         .theme("/build/halogen/theme.css")
         .middleware(CacheHeaders::new().private().no_cache())

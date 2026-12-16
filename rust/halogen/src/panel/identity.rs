@@ -155,10 +155,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 if let Target::Renderer { id, name } = module.target
                     && id != renderer.id()
                 {
+                    let written_for = name.map_or_else(|| format!("`{id}`"), |name| format!("`{id}` ({name})"));
                     problems.push(format!(
-                        "the asset module `{}` is written for the renderer `{id}` ({name}), but the panel's \
+                        "the asset module `{}` is written for the renderer {written_for}, but the panel's \
                          renderer is `{}` ({}): build it for the panel's renderer, as \
-                         `AssetModule::new::<{}>(url)`, or as custom elements",
+                         `AssetModule::new({}, url)`, or as custom elements",
                         module.name(),
                         renderer.id(),
                         renderer.name(),
