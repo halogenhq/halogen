@@ -173,6 +173,7 @@ pub mod tabbadge_count {
 pub mod visibility {
     //#region layouts/tabs/9
     use halogen::form::*;
+    use laravel::numeric::Decimal;
 
     use crate::models::{Order, User};
 
@@ -182,7 +183,10 @@ pub mod visibility {
             .tab(
                 Tab::new("Totals")
                     .visible_for(|user: &User| user.is_admin())
-                    .schema((TextInput::new(Order::total).prefix("$").required(),)),
+                    .schema((TextInput::new(Order::total)
+                        .prefix("$")
+                        .required()
+                        .default(Decimal::from(0)),)),
             ),))
     }
     //#endregion layouts/tabs/9
