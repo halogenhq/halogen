@@ -637,13 +637,13 @@ The migrations of both editions write the same indexes, in `database/migrations`
 
 | Index | What reads it |
 |---|---|
-| `posts`: `publication_id, stage, published_at, id` and `publication_id, published, stage, published_at, id` | The order that the posts list opens in, of every post and of the published ones, with no sort |
-| `posts`: `publication_id` followed by `created_at`, `id`, `title`, `published_at` and `updated_at` | A title's posts in each order that the list sorts them |
-| `posts`: `user_id, published`, `reviewer_id`, `category_id`, `subcategory_id`, `cover`, `published_at`, `published, published_at`, `slug` | A writer's drafts, a reviewer's queue, the list's filters, the Calendar, the weekly chart, the fees and the slug's check |
+| `posts`: `publication_id, published, stage, published_at, id` and `publication_id, stage, published_at, id, published` | The order that the posts list opens in, of the published posts and of every post, with no sort |
+| `posts`: `publication_id` followed by `id`, `created_at`, `title`, `published_at` and `updated_at` | A title's posts in each order that the list sorts them, and those that came out in the Calendar's month, the chart's weeks and the fees' month |
+| `posts`: `user_id, published`, `reviewer_id`, `category_id`, `subcategory_id`, `cover`, `slug` | A writer's drafts, a reviewer's queue, the list's filters and the slug's check |
 | `categories`: `publication_id, position`, `publication_id, name`, `parent_id`, and the unique `publication_id, slug` | The website's menu, the sort by name, a section's subsections and a section's address |
 | `tags`: the unique `publication_id, name` and `publication_id, handle`; `post_tag`: `tag_id`; `category_user`: `user_id` | A title's own tags, a tag's posts and a colleague's beats |
 | `issues`: `publication_id` followed by `send_at` and `sent_at`, and the unique `publication_id, number` | The newsletter's calendar and its numbers |
-| `subscribers`: `publication_id` followed by `status, created_at`, `created_at`, `last_name`, `confirmed_at` and the name's order (`first_name, email, id`, or `first_name, id` in Go), and the unique `publication_id, email` | The audience desk's filters and sorts, and one subscription for each reader of a title |
+| `subscribers`: `publication_id` followed by `status, id`, `status, created_at`, `created_at`, `last_name`, `confirmed_at` and the name's order (`first_name, email, id`, or `first_name, id` in Go), and the unique `publication_id, email` | The order that the audience desk's list opens in, its filters and sorts, the readers who joined each day, and one subscription for each reader of a title |
 | `comments`: `post_id`, `created_at`, `deleted_at`, and `status, created_at, id` with each comment's post | A post's count, the trash, and the queue's tabs and their counts, which read no comment itself |
 | `meetups`: `venue_id`, `title`, `starts_at`; `agenda_items`: `meetup_id, position`; `venues`: `name`, `city`, `capacity` | The events desk's lists, and a programme in its order |
 | `users`: `name`, `email_verified_at`; `notifications`: `user_id, created_at, id` and `user_id, read_at` | The staff list, and the bell's pages and count |
