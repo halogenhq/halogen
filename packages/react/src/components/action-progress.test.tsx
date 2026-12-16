@@ -4,6 +4,7 @@ import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionProgress } from '@/components/action-progress';
+import { toast } from '@/lib/toast';
 import { english } from '@/test/catalog';
 
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
@@ -19,6 +20,11 @@ vi.mock('@inertiajs/react', async (original) => ({
 vi.mock('@ui-sdk/core', async (original) => ({
     ...(await original<typeof import('@ui-sdk/core')>()),
     announce,
+}));
+
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(() => Promise.resolve()),
 }));
 
 function show(runs: QueuedRun[], broadcasting: unknown = null) {
@@ -74,10 +80,15 @@ describe('ActionProgress', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const retryUrl = '/admin/subscribers/imports/retry/01JQ0000000000000000000000';
         show([run({ label: 'Import Subscribers', isCancelled: true, retryUrl })]);
-        expect(screen.getByText('Cancelled')).toBeTruthy();
+        expect(screen.getByText('Stopped')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'Try Import Subscribers again' }));
         expect(post).toHaveBeenCalledWith(retryUrl, {}, expect.objectContaining({ preserveScroll: true }));
+
+        // No form shows why the server refuses it.
+        const title = 'Your last import here is still running. Import this file once it has finished.';
+        post.mock.calls[0]?.[2]?.onError?.({ file: title });
+        expect(toast).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title });
     });
 
     it('says that a run ended once, as it ends, and nothing of one that had ended', () => {

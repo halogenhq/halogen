@@ -4,6 +4,12 @@ import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotificationActions } from '@/components/notification-actions';
+import { toast } from '@/lib/toast';
+
+vi.mock('@/lib/toast', async (original) => ({
+    ...(await original<typeof import('@/lib/toast')>()),
+    toast: vi.fn(() => Promise.resolve()),
+}));
 
 afterEach(cleanup);
 
@@ -72,11 +78,16 @@ describe('NotificationActions', () => {
             render(<NotificationActions actions={[approve, spam]} onClose={onClose} />);
 
             fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-            expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/approve', {}, { preserveScroll: true });
+            const options = expect.objectContaining({ preserveScroll: true });
+            expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/approve', {}, options);
             expect(onClose).not.toHaveBeenCalled();
             fireEvent.click(screen.getByRole('button', { name: 'Spam' }));
-            expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/spam', {}, { preserveScroll: true });
+            expect(post).toHaveBeenLastCalledWith('/admin/comments/7/actions/spam', {}, options);
             expect(onClose).toHaveBeenCalledOnce();
+
+            // No form shows why the server refuses it.
+            post.mock.lastCall?.[2]?.onError?.({ note: 'The note is required.' });
+            expect(toast).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'The note is required.' });
         } finally {
             post.mockRestore();
         }
@@ -106,7 +117,11 @@ describe('NotificationActions', () => {
             expect(post).not.toHaveBeenCalled();
             expect(onClose).not.toHaveBeenCalled();
             marked?.();
-            expect(post).toHaveBeenCalledWith('/admin/comments/7/actions/approve', {}, { preserveScroll: true });
+            expect(post).toHaveBeenCalledWith(
+                '/admin/comments/7/actions/approve',
+                {},
+                expect.objectContaining({ preserveScroll: true }),
+            );
         } finally {
             post.mockRestore();
         }
