@@ -11044,6 +11044,17 @@ export interface EntryStates {
     };
 }
 /**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
+}
+/**
  * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -12125,17 +12136,6 @@ export interface OptionForm {
      * The related resource's URL, under which the form's own relationship selects search.
      */
     resourceUrl: string;
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and
