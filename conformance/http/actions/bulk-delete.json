@@ -5,6 +5,10 @@
     "env": { "SESSION_DRIVER": "cookie" },
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/posts/bulk-actions/delete",
