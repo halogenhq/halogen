@@ -53,7 +53,9 @@ func NewTextEntry[V any](field *V) *TextEntry {
 // relation, a pointer to a relationship's field of the probe, relates to the
 // record, or of each record it relates, as a list. Its name is the
 // relationship's and the column's, joined by two underscores, and the View
-// page loads the relationship with the record:
+// page loads the relationship with the record. Its setters are checked
+// against the column's type, or a list of it for a relationship to several
+// records, so Bulleted needs one of those:
 //
 //	entries.NewRelationshipTextEntry(&p.Author, "name")
 func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
@@ -117,10 +119,12 @@ func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
 
 // NewComputedTextEntry returns an entry named name, which also gives its
 // default label, of what state computes from a record of M. Name it apart
-// from the form's fields:
+// from the form's fields. Its setters are checked against V, as another
+// entry's against its column, so a date's format needs a time.Time or a
+// date.Date, and Markdown a string:
 //
-//	entries.NewComputedTextEntry("words", func(p *models.Post) any { return wordCount(p.Content) })
-func NewComputedTextEntry[M any](name string, state func(record *M) any) *TextEntry {
+//	entries.NewComputedTextEntry("words", func(p *models.Post) int { return wordCount(p.Content) })
+func NewComputedTextEntry[M, V any](name string, state func(record *M) V) *TextEntry {
 	e := newTextEntry()
 	ofComputed(&e.entry, e, e, name, state)
 
