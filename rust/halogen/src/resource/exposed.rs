@@ -21,8 +21,8 @@ use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
-use crate::schema::RECORD_TITLE;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
+use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::{FilterValue, PaginationMode};
 use crate::{PanelUser, Resource, ResourcePage};
 
@@ -67,6 +67,8 @@ pub struct ExposedSchema {
     pub filters: Value,
     /// What the list may be sorted by.
     pub sorts: Vec<&'static str>,
+    /// What the list may be grouped by.
+    pub groups: Vec<TableGroup>,
     /// Whether the list searches its records.
     pub is_searchable: bool,
     /// The columns that the list's search looks in.
@@ -241,6 +243,7 @@ pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
         fields,
         filters: table.filters_json_schema().to_value(),
         sorts: table.sort_names(),
+        groups: table.groups_schema(),
         is_searchable: table.has_search_callback() || !search_columns.is_empty(),
         search_columns,
         create,
@@ -478,8 +481,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             None => client_query(&schema, &self.resource.schema().declared().table, request)?,
         };
-        let excluded = self.exposure().excluded_fields();
-        let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
+        let kept_out = self.kept_out();
+        let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource
@@ -505,15 +508,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     .get(&declared.record_route_key_name)
                     .and_then(text)
                     .unwrap_or_default();
-                let computed = row.remove(RECORD_TITLE).filter(|_| excluded.is_empty());
+                let computed = row.remove(RECORD_TITLE).filter(|_| kept_out.is_empty());
                 let title = computed.or_else(|| {
                     let attribute = declared.record_title_attribute.as_deref()?;
-                    row.get(attribute)
-                        .filter(|_| !is_excluded(attribute, excluded))
-                        .cloned()
+                    row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
                 });
                 let title = title.as_ref().and_then(text);
-                let attributes = shaped(row, excluded, &labels);
+                let attributes = shaped(row, &kept_out, &labels);
                 serde_json::json!({ "key": key, "title": title, "attributes": attributes })
             })
             .collect();
@@ -545,8 +546,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let declared = self.resource.schema().declared();
         let mut query = client_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
-        let excluded = self.exposure().excluded_fields();
-        let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
+        let kept_out = self.kept_out();
+        let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
         let index = self
             .resource
@@ -578,12 +579,12 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     // A record that the user may list but not view is left out of the page.
                     keys.iter()
                         .filter_map(|key| represented.remove(key))
-                        .map(|value| Value::Object(shaped(without(value, &withheld), excluded, &Map::new())))
+                        .map(|value| Value::Object(shaped(without(value, &withheld), &kept_out, &Map::new())))
                         .collect()
                 }
                 None => listed
                     .into_iter()
-                    .map(|row| Value::Object(shaped(row, excluded, &Map::new())))
+                    .map(|row| Value::Object(shaped(row, &kept_out, &Map::new())))
                     .collect(),
             };
         }
@@ -723,7 +724,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .get(&declared.record_route_key_name)
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
-        let attributes = shaped(attributes, self.exposure().excluded_fields(), &labels);
+        let attributes = shaped(attributes, &self.kept_out(), &labels);
         let related = self.related(owner).await?;
         Ok(ExposedRecord {
             key,
@@ -736,7 +737,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
 
     // A closure or a hook may read a field that the exposure keeps out, which Halogen can't see, so a
     // client kept from some fields reads the record's own attributes, as the model serializes them,
-    // and its relationships' entries.
+    // and what the infolist shows of its relations.
     fn uncomputed(
         &self,
         record: &crate::ErasedRecord<'_>,
@@ -749,12 +750,15 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let mut own = self.resource.reads().record_attributes(record, &names)?;
         let relations = self.resource.identity().entry_relations();
         for (name, value) in values {
-            let relation = name.split_once('.').map_or(name.as_str(), |(relation, _)| relation);
-            if relations.iter().any(|&(entry, _)| entry == relation) {
+            if relations.iter().any(|(relation, _)| shows_relation(&name, relation)) {
                 own.insert(name, value);
             }
         }
         Ok(own)
+    }
+
+    fn kept_out(&self) -> KeptOut<'_> {
+        KeptOut::of(self.resource, self.exposure().excluded_fields())
     }
 
     fn title_of(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<String> {
@@ -765,7 +769,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
-        let excluded = self.exposure().excluded_fields();
+        let kept_out = self.kept_out();
         let resources = self.panel.related_resources(self.resource);
         let columns: Vec<&str> = resources.iter().map(|(column, _)| *column).collect();
         let values = self.resource.reads().record_attributes(record, &columns)?;
@@ -774,7 +778,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             let Some(value) = values.get(column).and_then(text) else {
                 continue;
             };
-            let reachable = !excluded.contains(&column)
+            let reachable = !kept_out.holds(column)
                 && resource.identity().parent_model().is_none()
                 && self.interface.exposure(resource).reads
                 && resource.authorization().can_view_any(Some(self.user)).await?;
@@ -830,8 +834,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             Update::Conflict(mut conflict) => {
                 let access = self.resource.schema().form_access(self.user).await?;
                 access.hide_in(&mut conflict.theirs);
-                let excluded = self.exposure().excluded_fields();
-                conflict.theirs.retain(|name, _| !is_excluded(name, excluded));
+                let kept_out = self.kept_out();
+                conflict.theirs.retain(|name, _| !kept_out.holds(name));
                 Ok(Updated::Stale {
                     values: conflict.theirs,
                     version: conflict.version,
@@ -1100,13 +1104,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
 pub fn withheld_title<U>(
     resource: &dyn Resource<U>,
     record: &crate::ErasedRecord<'_>,
-    withheld: &[&str],
+    withheld: &[&'static str],
 ) -> laravel::Result<String> {
     let declared = resource.schema().declared();
     let column = declared
         .record_title_attribute
         .as_deref()
-        .filter(|attribute| !is_excluded(attribute, withheld))
+        .filter(|attribute| !KeptOut::of(resource, withheld).holds(attribute))
         .unwrap_or(declared.record_route_key_name.as_str());
     let values = resource.reads().record_attributes(record, &[column])?;
     Ok(values.get(column).and_then(text).unwrap_or_default())
@@ -1173,7 +1177,7 @@ fn client_query(
     }
     if let Some(group) = request.group {
         let level = crate::table::sort::parse_levels(&group).into_iter().next();
-        match level.filter(|level| table.groups.iter().any(|offered| offered.name == level.name)) {
+        match level.filter(|level| schema.groups.iter().any(|offered| offered.name == level.name)) {
             Some(level) => query.group = Some(level),
             None => {
                 invalid.add("group", format!("These records can't be grouped by `{group}`."));
@@ -1281,10 +1285,10 @@ fn value_labels(entries: &[Value]) -> Map<String, Value> {
         .collect()
 }
 
-fn shaped(attributes: Map<String, Value>, excluded: &[&str], labels: &Map<String, Value>) -> Map<String, Value> {
+fn shaped(attributes: Map<String, Value>, kept_out: &KeptOut<'_>, labels: &Map<String, Value>) -> Map<String, Value> {
     attributes
         .into_iter()
-        .filter(|(name, _)| !name.starts_with('$') && !is_excluded(name, excluded))
+        .filter(|(name, _)| !name.starts_with('$') && !kept_out.holds(name))
         .map(|(name, value)| {
             let label = labels
                 .get(&name)
@@ -1327,9 +1331,48 @@ fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value
     }
 }
 
-fn is_excluded(name: &str, excluded: &[&str]) -> bool {
-    let column = name.split_once('.').map_or(name, |(column, _)| column);
-    excluded.contains(&name) || excluded.contains(&column)
+// What an interface keeps from its clients: the fields that its resource names, and the relations whose foreign key is
+// one of them, since the related record tells whom the key names.
+struct KeptOut<'a> {
+    fields: &'a [&'static str],
+    relations: Vec<&'static str>,
+}
+
+impl<'a> KeptOut<'a> {
+    fn of<U>(resource: &dyn Resource<U>, fields: &'a [&'static str]) -> Self {
+        let relations = if fields.is_empty() {
+            Vec::new()
+        } else {
+            let keys = resource.identity().foreign_keys().into_iter();
+            keys.filter(|(_, foreign_key)| fields.contains(foreign_key))
+                .map(|(relation, _)| relation)
+                .collect()
+        };
+        Self { fields, relations }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.fields.is_empty()
+    }
+
+    fn holds(&self, name: &str) -> bool {
+        let column = name.split_once('.').map_or(name, |(column, _)| column);
+        self.fields.contains(&name)
+            || self.fields.contains(&column)
+            || self.relations.iter().any(|relation| shows_relation(name, relation))
+    }
+}
+
+// Whether `name` is `relation`'s, under which a model serializes its loaded records, or what a table, an infolist or
+// the model names after it: `user__name`, `comments_count` or `comments_sum_votes`.
+fn shows_relation(name: &str, relation: &str) -> bool {
+    let aggregates = ["_sum_", "_avg_", "_min_", "_max_"];
+    name.strip_prefix(relation).is_some_and(|value| {
+        matches!(value, "" | "_count" | "_exists")
+            || value.starts_with('.')
+            || value.starts_with("__")
+            || aggregates.iter().any(|aggregate| value.starts_with(aggregate))
+    })
 }
 
 // Only a page's link takes a download's file.
@@ -1367,6 +1410,7 @@ mod tests {
             fields: Vec::new(),
             filters: json!({ "type": "object", "properties": { "stage": { "type": "string" } } }),
             sorts: vec!["title", "published_at"],
+            groups: Vec::new(),
             is_searchable: true,
             search_columns: vec!["title"],
             create: json!({}),
@@ -1377,6 +1421,13 @@ mod tests {
             default_page_size: 10,
             pagination: PaginationMode::Default,
             count_limit: None,
+        }
+    }
+
+    fn without_fee() -> KeptOut<'static> {
+        KeptOut {
+            fields: &["fee"],
+            relations: Vec::new(),
         }
     }
 
@@ -1428,8 +1479,31 @@ mod tests {
             ("$title".to_owned(), json!("Rust")),
         ]);
         assert_eq!(
-            Value::Object(shaped(row, &["fee"], &labels)),
+            Value::Object(shaped(row, &without_fee(), &labels)),
             json!({ "title": "Rust", "stage": { "value": "in_review", "label": "In review" } })
+        );
+    }
+
+    #[test]
+    fn what_shows_a_relation_leaves_with_its_foreign_key() {
+        let names = [
+            "title",
+            "user_id",
+            "user",
+            "user__name",
+            "user_exists",
+            "user_agent",
+            "comments_count",
+        ];
+        let row = Map::from_iter(names.map(|name| (name.to_owned(), json!(1))));
+        let kept_out = KeptOut {
+            fields: &["user_id"],
+            relations: vec!["user"],
+        };
+        let read = shaped(row, &kept_out, &Map::new());
+        assert_eq!(
+            Value::Object(read),
+            json!({ "title": 1, "user_agent": 1, "comments_count": 1 })
         );
     }
 
@@ -1493,7 +1567,7 @@ mod tests {
         withheld.retain(|name| !visible.contains(name));
         let represented = json!({ "title": "Rust", "fee": 300, "reviewer_notes": "Too long", "bio": "Kept" });
         assert_eq!(
-            Value::Object(shaped(without(represented, &withheld), &["fee"], &Map::new())),
+            Value::Object(shaped(without(represented, &withheld), &without_fee(), &Map::new())),
             json!({ "title": "Rust", "bio": "Kept" })
         );
         assert!(without(json!("a title"), &withheld).is_empty());

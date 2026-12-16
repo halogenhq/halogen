@@ -16,6 +16,10 @@ impl TableSpec {
         self.to_titled_schema(None)
     }
 
+    pub(crate) fn groups_schema(&self) -> Vec<schema::TableGroup> {
+        self.shown_groups().map(GroupSpec::to_schema).collect()
+    }
+
     pub(crate) fn to_titled_schema(&self, title: Option<&str>) -> schema::Table {
         let layout = self.filters_layout.unwrap_or_default();
         let mut table =
@@ -33,7 +37,7 @@ impl TableSpec {
                     .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
                 search_on_blur: self.search_on_blur,
                 search_mode: self.matching_search_mode(),
-                groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
+                groups: self.groups_schema(),
                 default_group: self
                     .default_group
                     .and_then(|name| self.shown_groups().find(|group| group.name() == name))

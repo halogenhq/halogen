@@ -699,19 +699,35 @@ impl TableSpec {
     /// reads it when [`McpAccess::without_fields`](crate::mcp::McpAccess::without_fields) keeps them
     /// out: their columns, and any column that describes its records with one of them, leave the
     /// rows, the search, the sorts, the filters, the groups and the summaries, even where another
-    /// column shows them, since a match or an aggregate would tell their values. A computed column
-    /// leaves them too, since its closure may read one of them.
+    /// column shows them, since a match or an aggregate would tell their values. So does what the
+    /// table shows of a relation whose foreign key is one of them, such as the author's name beside
+    /// `user_id`, which tells whom the key names. A computed column leaves too, since its closure may
+    /// read one of them.
     pub fn withholding(mut self, columns: &[&'static str]) -> Self {
         if columns.is_empty() {
             return self;
         }
+        self.withheld_relations = self
+            .foreign_keys
+            .iter()
+            .filter(|(_, foreign_key)| columns.contains(foreign_key))
+            .map(|&(relation, _)| relation)
+            .collect();
         self.columns.retain(|column| {
             let column = column.column();
             !column.is_computed()
                 && !columns.contains(&column.name())
                 && column.description().is_none_or(|name| !columns.contains(&name))
+                && column
+                    .relation_name()
+                    .is_none_or(|relation| !self.withheld_relations.contains(&relation))
         });
-        for &name in columns {
+        let of_relations = self
+            .relation_keys
+            .iter()
+            .filter(|key| self.withheld_relations.contains(&key.relation()))
+            .map(RelationKey::key);
+        for name in columns.iter().copied().chain(of_relations) {
             if !self.withheld.contains(&name) {
                 self.withheld.push(name);
             }

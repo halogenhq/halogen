@@ -174,6 +174,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The model's `#[belongs_to]` relations, by name, each with its foreign key's column, which says
+    /// whom the relation relates.
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
     /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
     /// text, as a relationship select holds it. None when no record of the scope has it, or the key
     /// isn't one of the model's.
