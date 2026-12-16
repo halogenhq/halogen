@@ -34,9 +34,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - module: go
-            engine: none
-            packages: ./internal/upload
           - module: go/examples/demo
             engine: SQLite
             url: 'sqlite::memory:'
@@ -67,7 +64,7 @@ jobs:
       matrix:
         include:
           - name: The Forge on PostgreSQL
-            args: -p halogen-demo --test events --test audience --test tenancy
+            args: -p halogen-demo -p halogen --test events --test audience --test tenancy --test store_resources
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:

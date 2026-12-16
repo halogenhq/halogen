@@ -194,7 +194,7 @@ async fn a_venue_whose_listener_fails_is_saved_with_its_photos(app: Application)
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await;
-    let first = assert_saved(&created, "Created.", &public, &local).await?;
+    let first = assert_saved(&created, "Venue created", &public, &local).await?;
 
     let uploaded = panel()
         .upload::<VenueResource>(Venue::photos, photo())
@@ -209,7 +209,7 @@ async fn a_venue_whose_listener_fails_is_saved_with_its_photos(app: Application)
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await;
-    assert_ne!(assert_saved(&updated, "Saved.", &public, &local).await?, first);
+    assert_ne!(assert_saved(&updated, "Venue saved", &public, &local).await?, first);
     public.assert_missing(&first).await;
     Ok(())
 }
@@ -230,7 +230,7 @@ async fn a_venue_of_a_panel_without_transactions_is_saved_the_same(app: Applicat
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await;
-    let first = assert_saved(&created, "Created.", &public, &local).await?;
+    let first = assert_saved(&created, "Venue created", &public, &local).await?;
 
     let uploaded = panel()
         .upload::<HallResource>(Venue::photos, photo())
@@ -245,7 +245,7 @@ async fn a_venue_of_a_panel_without_transactions_is_saved_the_same(app: Applicat
         .with_cookies_from(&uploaded)
         .follow_redirects()
         .await;
-    assert_ne!(assert_saved(&updated, "Saved.", &public, &local).await?, first);
+    assert_ne!(assert_saved(&updated, "Venue saved", &public, &local).await?, first);
     public.assert_missing(&first).await;
     Ok(())
 }
@@ -291,7 +291,7 @@ async fn a_venues_photos_end_as_the_transaction_around_its_save_does(app: Applic
 async fn assert_refused_whole(app: &Application) -> laravel::Result<()> {
     let (public, local) = (storage::fake("public")?, storage::fake("local")?);
     let admin = staff(Role::Admin).await?;
-    let venue = create!(Venue::factory()).await?;
+    let venue = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     let panel = || app.halogen().panel::<Gallery>();
     let uploaded = panel()
         .edit_upload::<HallResource>(venue.id, Venue::photos, photo())
@@ -302,9 +302,11 @@ async fn assert_refused_whole(app: &Application) -> laravel::Result<()> {
         .update_raw::<HallResource>(venue.id, hall("Refused", &uploaded.assert_upload_token()))
         .acting_as(&admin)
         .with_cookies_from(&uploaded)
-        .header("accept", "application/json")
+        .from(&format!("/gallery/halls/{}/edit", venue.id))
+        .follow_redirects()
         .await
-        .assert_status(409);
+        .assert_halogen()
+        .assert_notified(Status::Danger, "Refused.");
 
     let kept = Venue::find_or_fail(venue.id).await?;
     assert_eq!((kept.name, kept.photos.0), (venue.name, venue.photos.0));

@@ -119,7 +119,7 @@ async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -
         .await
         .assert_reported::<io::Error>()
         .assert_halogen()
-        .assert_notified(Status::Success, "Saved.");
+        .assert_notified(Status::Success, "Subscriber saved");
     assert_eq!(Subscriber::find_or_fail(mai.id).await?.first_name, "Mai Anh");
 
     panel()

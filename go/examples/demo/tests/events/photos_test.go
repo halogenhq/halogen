@@ -143,10 +143,10 @@ func TestAVenueWhoseListenerFailsIsSavedWithItsPhotos(t *testing.T) {
 			venues := in.panel + "/" + in.resource
 
 			first := uploadPhoto(admin, in.panel, in.resource)
-			created := saved(admin.PostJSON(venues, venue("Hue Hall", "Huế", map[string]any{"photos": []string{first}})), "Created.")
+			created := saved(admin.PostJSON(venues, venue("Hue Hall", "Huế", map[string]any{"photos": []string{first}})), "Venue created")
 
 			second := uploadPhoto(admin, in.panel, in.resource)
-			updated := saved(admin.PatchJSON(venues+"/"+itoa(created.ID), venue("Hue Hall", "Huế", map[string]any{"photos": []string{second}})), "Saved.")
+			updated := saved(admin.PatchJSON(venues+"/"+itoa(created.ID), venue("Hue Hall", "Huế", map[string]any{"photos": []string{second}})), "Venue saved")
 			if updated.Photos.V[0] == created.Photos.V[0] {
 				t.Errorf("the venue kept the photo %v", created.Photos.V)
 			}
@@ -196,9 +196,11 @@ func TestASaveWithPhotosThatAHookRefusesKeepsTheRecordAndItsPhotos(t *testing.T)
 			before := filesOf(t, ctx, "public", "venues")
 			photo := uploadPhoto(admin, "/gallery", "halls")
 
-			admin.WithHeader("Accept", "application/json").
-				PatchJSON("/gallery/halls/"+itoa(loft.ID), venue("Refused", "Hanoi", map[string]any{"photos": []string{photo}})).
-				AssertStatus(http.StatusConflict)
+			hall := "/gallery/halls/" + itoa(loft.ID)
+			refused := admin.From(hall+"/edit").
+				PatchJSON(hall, venue("Refused", "Hanoi", map[string]any{"photos": []string{photo}})).
+				AssertOK()
+			halogentest.AssertNotified(t, refused, schema.StatusDanger, "Refused.")
 
 			if saved := client.Find[models.Venue](loft.ID); saved.Name != loft.Name || !slices.Equal(saved.Photos.V, loft.Photos.V) {
 				t.Errorf("the refused save left %s with %v", saved.Name, saved.Photos.V)

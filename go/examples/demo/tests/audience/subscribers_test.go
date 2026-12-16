@@ -81,7 +81,7 @@ func TestAReaderWhoseListenersFailIsSavedAllTheSame(t *testing.T) {
 	}
 	reader := "/admin/forge/subscribers/" + strconv.FormatInt(mai.ID, 10)
 
-	saved(admin.PatchJSON(reader, map[string]any{"email": "mai.pham@example.com", "first_name": "Mai Anh"}), "Saved.")
+	saved(admin.PatchJSON(reader, map[string]any{"email": "mai.pham@example.com", "first_name": "Mai Anh"}), "Subscriber saved")
 	if name := client.Find[models.Subscriber](mai.ID).FirstName; name != "Mai Anh" {
 		t.Errorf("the reader is %s", name)
 	}
