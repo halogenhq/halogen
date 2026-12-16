@@ -83,12 +83,15 @@ func TestARedirectURIIsHTTPSOrLoopback(t *testing.T) {
 	for _, accepted := range []string{
 		"https://claude.ai/api/mcp/auth_callback", "http://127.0.0.1/callback", "http://[::1]:8080/callback", "http://localhost:3000/cb?x=1",
 	} {
-		if isNotRedirectURI(accepted) {
+		if !IsRedirectURI(accepted) {
 			t.Errorf("%s is refused", accepted)
 		}
 	}
-	for _, refused := range []string{"", "/callback", "https:///callback", "http://localhost.example.com/cb", "https://example.com/a b", "data:text/html,x"} {
-		if !isNotRedirectURI(refused) {
+	for _, refused := range []string{
+		"", "/callback", "https:///callback", "http://localhost.example.com/cb", "https://example.com/a b", "data:text/html,x",
+		"javascript:alert(1)", "javascript://claude.ai/%0Aalert(1)", "https://claude.ai/cb#x",
+	} {
+		if IsRedirectURI(refused) {
 			t.Errorf("%s registers", refused)
 		}
 	}

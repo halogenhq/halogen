@@ -7,7 +7,9 @@ use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, redirect_with};
+use crate::ai::oauth::{
+    AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, is_redirect_uri, redirect_with,
+};
 use crate::ai::resource_server::mcp_url;
 use crate::ai::{Grant, Mcp, Oauth, Scope};
 use crate::hash::sha256_hex;
@@ -176,8 +178,15 @@ fn answer_url(pending: &PendingAuthorization, issuer: &str, answer: Result<&str,
     redirect_with(&pending.redirect_uri, &params)
 }
 
-// An Inertia visit can't follow a redirect to another site, so it gets a full page load.
+// An Inertia visit can't follow a redirect to another site, so it gets a full page load. The client's registration or
+// its metadata document checked the redirect URI, and nothing else leaves the panel here, whatever a store holds.
 fn send_back(request: &Request, url: String) -> laravel::Result<Response> {
+    if !is_redirect_uri(&url) {
+        return Err(laravel::abort_with(
+            400,
+            "the client's redirect URI is neither HTTPS nor on the loopback address",
+        ));
+    }
     match request.header("x-inertia") {
         Some(_) => Ok(inertia::location(url)?.into_response()),
         None => Ok(Redirect::to(url).status(StatusCode::SEE_OTHER).into_response()),

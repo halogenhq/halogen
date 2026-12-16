@@ -180,8 +180,12 @@ func (p *panel) takePending(r *web.Request, id string) (*oauth.Authorization, er
 	return &pending, cache.Forget(r, key)
 }
 
-// An Inertia visit can't follow a redirect to another site, so it gets a full page load.
+// An Inertia visit can't follow a redirect to another site, so it gets a full page load. The client's registration or
+// its metadata document checked the redirect URI, and nothing else leaves the panel here, whatever a store holds.
 func sendBack(r *web.Request, location string) *web.Response {
+	if !oauth.IsRedirectURI(location) {
+		return web.Fail(web.Errorf(http.StatusBadRequest, "the client's redirect URI is neither HTTPS nor on the loopback address"))
+	}
 	if r.Header.Get("X-Inertia") != "" {
 		return inertia.Location(location)
 	}

@@ -212,8 +212,15 @@ func (s *Server) Client(ctx context.Context, clientID string) (*Client, error) {
 		}
 		return nil, err
 	}
+	shown := func(uri *string) *string {
+		if uri == nil {
+			return nil
+		}
+
+		return httpsOnly(*uri)
+	}
 	client := Client{
-		ClientID: clientID, Name: hostOf(clientID), ClientURI: document.ClientURI, LogoURI: document.LogoURI,
+		ClientID: clientID, Name: hostOf(clientID), ClientURI: shown(document.ClientURI), LogoURI: shown(document.LogoURI),
 		RedirectURIs: document.RedirectURIs,
 	}
 	if document.ClientName != nil {

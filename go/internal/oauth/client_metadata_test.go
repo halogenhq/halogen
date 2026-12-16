@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,6 +100,10 @@ func TestAnInvalidDocumentIsRefusedAndNeverCached(t *testing.T) {
 		{"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post"}},
 		{"jwks": map[string]any{"keys": []any{}}, "jwks_uri": "https://claude.ai/jwks.json"},
 		{"redirect_uris": "https://claude.ai/callback"},
+		{"redirect_uris": []string{}},
+		{"redirect_uris": []string{"javascript:alert(document.cookie)"}},
+		{"redirect_uris": []string{"https://claude.ai/callback", "http://evil.example/callback"}},
+		{"redirect_uris": slices.Repeat([]string{"https://claude.ai/callback"}, 11)},
 	} {
 		client := laraveltest.New(t, laravel.Options{})
 		httpclienttest.New(client).Respond(claudeURL, httpclienttest.NewSequence(

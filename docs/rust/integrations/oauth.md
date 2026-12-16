@@ -42,9 +42,9 @@ A client starts from the resource metadata's URL in the MCP server's authenticat
 
 ## Identify the client
 
-A client may give an HTTPS Client ID Metadata Document. Halogen refuses a private address, a redirect and a response past the fetch's limits, and the redirect URI must match the declared one exactly.
+A client may give an HTTPS Client ID Metadata Document. Halogen refuses a private address, a redirect and a response past the fetch's limits. The document lists one to ten redirect URIs, each HTTPS or HTTP on the loopback address, and the request's redirect URI must match one of them exactly. The consent page shows only the document's HTTPS links.
 
-A client without a metadata document needs `Mcp::dynamic_client_registration`, which is off by default. `Mcp::allowed_origins` admits browser origins beside the panel's own, and any other origin gets a `403`.
+A client without a metadata document needs `Mcp::dynamic_client_registration`, which is off by default, and registers its redirect URIs under the same rule. `Mcp::allowed_origins` admits browser origins beside the panel's own, and any other origin gets a `403`.
 
 ## Approve the requested access
 

@@ -275,7 +275,7 @@ func (e *Endpoints) Register(r *web.Request) *web.Response {
 	}
 	other := func(kind string) bool { return kind != "authorization_code" && kind != "refresh_token" }
 	switch {
-	case len(asked.RedirectURIs) == 0 || len(asked.RedirectURIs) > maxRedirectURIs || slices.ContainsFunc(asked.RedirectURIs, isNotRedirectURI):
+	case !hasRedirectURIs(asked.RedirectURIs):
 		return (&Error{"invalid_redirect_uri", "a client registers one to ten redirect URIs, each HTTPS or HTTP on the loopback address, without a fragment"}).Response()
 	case asked.TokenEndpointAuthMethod != nil && *asked.TokenEndpointAuthMethod != "none":
 		return invalidMetadata("every client is public: its `token_endpoint_auth_method` is `none`")
@@ -314,17 +314,23 @@ func httpsOnly(uri string) *string {
 	return &uri
 }
 
-func isNotRedirectURI(uri string) bool {
+// IsRedirectURI reports whether uri may take a user back to a client: HTTPS,
+// or HTTP on the loopback address, with a host and without a fragment.
+func IsRedirectURI(uri string) bool {
 	parsed, err := url.Parse(uri)
 	if err != nil || parsed.Hostname() == "" || strings.ContainsAny(uri, "# \t\r\n") {
-		return true
+		return false
 	}
 	switch parsed.Scheme {
 	case "https":
-		return false
+		return true
 	case "http":
-		return !slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, parsed.Hostname())
+		return slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, parsed.Hostname())
 	}
 
-	return true
+	return false
+}
+
+func hasRedirectURIs(uris []string) bool {
+	return len(uris) > 0 && len(uris) <= maxRedirectURIs && !slices.ContainsFunc(uris, func(uri string) bool { return !IsRedirectURI(uri) })
 }

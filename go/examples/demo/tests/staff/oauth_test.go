@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -217,6 +218,42 @@ func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
 		return e.Client == claude.id && e.Added.String() == "actions:posts"
 	})
 	claude.exchange(code).AssertOK().AssertJSONPath("scope", "read:posts write:posts actions:posts")
+}
+
+func TestAMetadataDocumentSendsUsersBackOnlyOverHTTPSOrTheLoopbackAddress(t *testing.T) {
+	client := tests.New(t)
+	const (
+		forged  = "https://claude.example/oauth/forged.json"
+		listed  = "https://claude.example/oauth/client.json"
+		script  = "javascript:alert(document.cookie)"
+		website = "https://claude.example/api/mcp/auth_callback"
+	)
+	httpclienttest.New(client).
+		Respond(forged, httpclienttest.JSON(map[string]any{
+			"client_id": forged, "client_name": "Claude", "redirect_uris": []string{script}, "token_endpoint_auth_method": "none",
+		})).
+		Respond(listed, httpclienttest.JSON(map[string]any{
+			"client_id": listed, "client_name": "Claude", "redirect_uris": []string{website}, "token_endpoint_auth_method": "none",
+			"client_uri": "http://claude.example", "logo_uri": "javascript:alert(1)",
+		})).
+		PreventStrayRequests()
+	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	ask := func(id, redirectURI string) *webtest.Response {
+		return admin.Get(authorize + "?" + url.Values{
+			"response_type": {"code"}, "client_id": {id}, "redirect_uri": {redirectURI}, "state": {"xyz"}, "scope": {"read"},
+			"code_challenge": {codeChallenge}, "code_challenge_method": {"S256"}, "resource": {mcpURL},
+		}.Encode())
+	}
+
+	// A document that would send the admin to a script in the panel's origin names no client.
+	ask(forged, script).AssertStatus(http.StatusBadRequest).AssertHeaderMissing("Location")
+	client.AssertDatabaseMissing("halogen_oauth_clients", map[string]any{"client_id": forged})
+
+	// A link that isn't HTTPS stays off the consent page.
+	ask(listed, website).AssertOK().
+		AssertProp("redirectUri", website).
+		AssertPropMissing("client.clientUri").
+		AssertPropMissing("client.logoUri")
 }
 
 func TestADeniedOrUntrustedRequestIssuesNoCode(t *testing.T) {

@@ -16,6 +16,7 @@ use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;
+use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -330,6 +331,59 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
         param(offline.header("location").unwrap(), "error").as_deref(),
         Some("invalid_scope")
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_metadata_document_sends_users_back_only_over_https_or_the_loopback_address(
+    app: Application,
+) -> laravel::Result<()> {
+    const FORGED: &str = "https://claude.example/oauth/forged.json";
+    const LISTED: &str = "https://claude.example/oauth/client.json";
+    const SCRIPT: &str = "javascript:alert(document.cookie)";
+    const WEBSITE: &str = "https://claude.example/api/mcp/auth_callback";
+    let _http = client::fake()
+        .with(
+            FORGED,
+            json!({
+                "client_id": FORGED, "client_name": "Claude", "redirect_uris": [SCRIPT],
+                "token_endpoint_auth_method": "none",
+            }),
+        )
+        .with(
+            LISTED,
+            json!({
+                "client_id": LISTED, "client_name": "Claude", "redirect_uris": [WEBSITE],
+                "token_endpoint_auth_method": "none",
+                "client_uri": "http://claude.example", "logo_uri": "javascript:alert(1)",
+            }),
+        )
+        .prevent_stray_requests();
+    let linh = staff(Role::Admin).await?;
+    let ask = |client_id: &str, redirect_uri: &str| {
+        let url = authorize_url(&encoded(client_id), "read").replace(&encoded(CALLBACK), &encoded(redirect_uri));
+        app.get(url).acting_as_past_challenge(&linh)
+    };
+
+    // A document that would send the admin to a script in the panel's origin names no client.
+    let refused = ask(FORGED, SCRIPT).await;
+    refused.assert_status(400);
+    refused.assert_header_missing("location");
+    assert!(
+        OauthClient::query()
+            .filter(OauthClient::client_id.eq(FORGED))
+            .first()
+            .await?
+            .is_none()
+    );
+
+    // A link that isn't HTTPS stays off the consent page.
+    ask(LISTED, WEBSITE)
+        .await
+        .assert_halogen()
+        .equals("redirectUri", WEBSITE)
+        .missing("client.clientUri")
+        .missing("client.logoUri");
     Ok(())
 }
 

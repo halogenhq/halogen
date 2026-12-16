@@ -104,6 +104,8 @@ func parseClientMetadata(clientID string, body []byte) (metadata clientMetadata,
 		return clientMetadata{}, "the document names a client authentication method that rests on a shared secret"
 	case has("jwks") && has("jwks_uri"):
 		return clientMetadata{}, "the document holds both jwks and jwks_uri"
+	case !hasRedirectURIs(metadata.RedirectURIs):
+		return clientMetadata{}, "the document's redirect_uris aren't one to ten URIs, each HTTPS or HTTP on the loopback address, without a fragment"
 	}
 
 	return metadata, ""
