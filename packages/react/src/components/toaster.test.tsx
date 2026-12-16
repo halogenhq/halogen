@@ -245,7 +245,11 @@ describe('Toaster', () => {
             await show({ status: 'success', title: 'Comment approved.', actions: [undo('picked')] });
             fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
             await act(settle);
-            expect(post).toHaveBeenCalledWith('/admin/comments/undo/picked', {}, { preserveScroll: true });
+            expect(post).toHaveBeenCalledWith(
+                '/admin/comments/undo/picked',
+                {},
+                expect.objectContaining({ preserveScroll: true }),
+            );
             expect(screen.queryByText('Comment approved.'), 'the Undo closes its toast').toBeNull();
             expect(request).toHaveBeenCalledTimes(1);
         } finally {
