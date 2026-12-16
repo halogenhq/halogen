@@ -194,7 +194,7 @@ async fn an_admin_s_agent_reads_the_desk_by_stage_and_sums_no_fee(app: Applicati
 
     let described = mcp.tool(Tool::DescribeResources, json!({ "resource": "posts" })).await;
     assert_eq!(
-        described.structured()["groups"],
+        described.structured()["resources"][0]["groups"],
         json!([
             { "name": "stage", "label": "Stage" },
             { "name": "category__name", "label": "Section" },
