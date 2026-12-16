@@ -24,13 +24,14 @@ use crate::collaboration::sync::Attachment;
 use crate::form::{Field, FieldAccess, Form, FormValue, List, Operation, RuleKind, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
+use crate::schema::props::FileUrls;
 use crate::schema::{self, AspectRatio, ImageDimensions, PanelLayout};
 
 pub(crate) const TEMPORARY_DIRECTORY: &str = "halogen-tmp";
 
 pub(crate) const UPLOAD_LIFETIME_HOURS: i64 = 24;
 
-const PREVIEW_LIFETIME_MINUTES: i64 = 30;
+const LINK_LIFETIME_MINUTES: i64 = 30;
 
 const AVATAR_SIZE: u32 = 500;
 
@@ -79,8 +80,16 @@ impl FileStorage {
         if self.is_public() {
             disk.url(path).await
         } else {
-            disk.temporary_url(path, PREVIEW_LIFETIME_MINUTES.minutes()).await
+            disk.temporary_url(path, LINK_LIFETIME_MINUTES.minutes()).await
         }
+    }
+
+    async fn download_url(&self, path: &str, name: Option<&str>) -> laravel::Result<String> {
+        let mut download = self.disk()?.download(path)?;
+        if let Some(name) = name {
+            download = download.name(name);
+        }
+        download.temporary_url(LINK_LIFETIME_MINUTES.minutes()).await
     }
 }
 
@@ -124,6 +133,7 @@ pub(crate) struct Upload {
     pub(super) rules: FileRules,
     pub(super) content: Option<Content>,
     pub(super) names: Option<&'static str>,
+    pub(super) downloadable: bool,
     pub(super) file_name: Option<FileNameFn>,
 }
 
@@ -396,7 +406,6 @@ struct Display {
     automatically_resize_to_width: Option<u32>,
     min_files: Option<u32>,
     max_files: Option<u32>,
-    downloadable: bool,
     openable: bool,
     without_previews: bool,
     without_deleting: bool,
@@ -645,14 +654,15 @@ impl<M, V> FileUpload<M, V> {
     }
 
     /// Offers a link that downloads each stored file, under the name it had on the user's computer
-    /// with [`store_file_names_in`](Self::store_file_names_in). A private file's link is signed, and
-    /// shows only to a user that the policy lets `view` the record.
+    /// with [`store_file_names_in`](Self::store_file_names_in). The link is signed, and a private
+    /// file's shows only to a user that the policy lets `view` the record.
     pub fn downloadable(mut self) -> Self {
-        self.display.downloadable = true;
+        self.upload_mut().downloadable = true;
         self
     }
 
-    /// Offers a link that opens each stored file in a new tab, signed as a download's is.
+    /// Offers a link that opens each stored file in a new tab. A private file's link is signed, and
+    /// shows as its download does.
     pub fn openable(mut self) -> Self {
         self.display.openable = true;
         self
@@ -746,7 +756,7 @@ impl<M, V> FileUpload<M, V> {
             circle_cropper: display.circle_cropper,
             automatically_crop_to: display.automatically_crop_to,
             automatically_resize_to_width: display.automatically_resize_to_width,
-            downloadable: display.downloadable,
+            downloadable: upload.is_some_and(|upload| upload.downloadable),
             openable: display.openable,
             without_previews: display.without_previews,
             without_deleting: display.without_deleting,
@@ -1212,6 +1222,30 @@ struct HeldFiles<'a> {
     names: Map<String, Value>,
 }
 
+impl<'a> HeldFiles<'a> {
+    fn new(upload: &'a Upload) -> Self {
+        Self {
+            upload,
+            paths: BTreeSet::new(),
+            names: Map::new(),
+        }
+    }
+
+    // The files of `value`, with their names from `values`, which hold the names column beside it.
+    async fn add(&mut self, value: &Value, values: &Map<String, Value>) -> laravel::Result<()> {
+        let base = self.upload.base().await?;
+        let paths = self.upload.paths(value, base.as_deref());
+        if let Some(column) = self.upload.names {
+            let retained: Vec<String> = paths.iter().cloned().collect();
+            for (path, name) in stored_names(values.get(column).unwrap_or(&Value::Null), &retained) {
+                self.names.insert(path, Value::String(name));
+            }
+        }
+        self.paths.extend(paths);
+        Ok(())
+    }
+}
+
 async fn held_item_files<'a>(
     lists: impl IntoIterator<Item = &'a Field>,
     record: &'a Map<String, Value>,
@@ -1222,20 +1256,8 @@ async fn held_item_files<'a>(
         let (Some(upload), Some(value)) = (item.field.upload(), item.values.get(item.field.name())) else {
             continue;
         };
-        let base = upload.base().await?;
-        let paths = upload.paths(value, base.as_deref());
-        let entry = held.entry(item.path).or_insert_with(|| HeldFiles {
-            upload,
-            paths: BTreeSet::new(),
-            names: Map::new(),
-        });
-        if let Some(column) = upload.names {
-            let retained: Vec<String> = paths.iter().cloned().collect();
-            for (path, name) in stored_names(item.values.get(column).unwrap_or(&Value::Null), &retained) {
-                entry.names.insert(path, Value::String(name));
-            }
-        }
-        entry.paths.extend(paths);
+        let files = held.entry(item.path).or_insert_with(|| HeldFiles::new(upload));
+        files.add(value, item.values).await?;
     }
     Ok(held)
 }
@@ -1395,39 +1417,62 @@ fn paths(value: &Value) -> BTreeSet<&str> {
     }
 }
 
+async fn held_files<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    record: &'a Value,
+    can_view: bool,
+) -> laravel::Result<BTreeMap<String, HeldFiles<'a>>> {
+    let Some(record) = record.as_object() else {
+        return Ok(BTreeMap::new());
+    };
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    let mut held = held_item_files(fields.iter().copied(), record).await?;
+    for field in fields {
+        if let (Some(upload), Some(value)) = (field.upload(), record.get(field.name())) {
+            let mut files = HeldFiles::new(upload);
+            files.add(value, record).await?;
+            held.insert(field.name().to_owned(), files);
+        }
+    }
+    held.retain(|_, files| !files.paths.is_empty() && (can_view || files.upload.storage.is_public()));
+    Ok(held)
+}
+
+/// The URLs that show the files that `record` holds, by field and path. A private file has one only when the user
+/// `can_view` the record.
 pub(crate) async fn file_urls<'a>(
     fields: impl IntoIterator<Item = &'a Field>,
-    record: &Value,
+    record: &'a Value,
     can_view: bool,
-) -> laravel::Result<Map<String, Value>> {
-    let fields: Vec<&Field> = fields.into_iter().collect();
-    let mut found: Vec<(String, &Upload, BTreeSet<String>)> = Vec::new();
-    for field in &fields {
-        if let Some(upload) = field.upload() {
-            let base = upload.base().await?;
-            found.push((
-                field.name().to_owned(),
-                upload,
-                upload.paths(&record[field.name()], base.as_deref()),
-            ));
+) -> laravel::Result<FileUrls> {
+    let mut urls = FileUrls::default();
+    for (field, files) in held_files(fields, record, can_view).await? {
+        let by_path = urls.0.entry(field).or_default();
+        for path in files.paths {
+            let url = files.upload.storage.url(&path).await?;
+            by_path.insert(path, url);
         }
     }
-    if let Some(record) = record.as_object() {
-        let held = held_item_files(fields.iter().copied(), record).await?;
-        found.extend(held.into_iter().map(|(path, held)| (path, held.upload, held.paths)));
-    }
-    let mut urls = Map::new();
-    for (path, upload, paths) in found {
-        if !(can_view || upload.storage.is_public()) {
+    Ok(urls)
+}
+
+/// The signed URLs that download the files that the `downloadable` fields of `record` hold, as [`file_urls`] gives
+/// the others.
+pub(crate) async fn download_urls<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    record: &'a Value,
+    can_view: bool,
+) -> laravel::Result<FileUrls> {
+    let mut urls = FileUrls::default();
+    for (field, files) in held_files(fields, record, can_view).await? {
+        if !files.upload.downloadable {
             continue;
         }
-        let mut by_path = Map::new();
-        for stored in paths {
-            let url = upload.storage.url(&stored).await?;
-            by_path.insert(stored, Value::String(url));
-        }
-        if !by_path.is_empty() {
-            urls.insert(path, Value::Object(by_path));
+        let by_path = urls.0.entry(field).or_default();
+        for path in files.paths {
+            let name = files.names.get(&path).and_then(Value::as_str);
+            let url = files.upload.storage.download_url(&path, name).await?;
+            by_path.insert(path, url);
         }
     }
     Ok(urls)

@@ -11,7 +11,7 @@ use super::{form_action_runs, saved_views};
 use crate::cluster::{self, ClusterInfo, member_props};
 use crate::errors::debug_detail;
 use crate::form::{
-    FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
+    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
     search_result_labels,
 };
 use crate::hash::content_hash;
@@ -564,11 +564,12 @@ fn record_modal_prop<U: PanelUser>(
         let (schema, access) = visible_schema(&*resource, &user).await?;
         hide_fields(&access, &mut record);
         let labels = option_labels(&panel, &user, &*resource, &schema, &record, Operation::Edit).await?;
-        let urls = file_urls(resource.schema().form_fields(), &record, can_view).await?;
+        let fields = resource.schema().form_fields();
         Ok(schema::props::RecordModal {
+            file_urls: file_urls(fields.iter().copied(), &record, can_view).await?,
+            download_urls: download_urls(fields, &record, can_view).await?,
             record: Some(serde_json::from_value(record)?),
             option_labels: serde_json::from_value(Value::Object(labels))?,
-            file_urls: serde_json::from_value(Value::Object(urls))?,
             locked_form: locked_form.map(|(form, _)| form),
         })
     };
@@ -811,9 +812,10 @@ async fn member_record_view<U: PanelUser>(
         None => {
             hide_fields(&access, &mut record);
             let labels = option_labels(panel, user, &**resource, &shown, &record, Operation::View).await?;
-            let files = file_urls(resource.schema().form_fields(), &record, can_view).await?;
+            let fields = resource.schema().form_fields();
             view.option_labels = Some(serde_json::from_value(Value::Object(labels))?);
-            view.file_urls = Some(serde_json::from_value(Value::Object(files))?);
+            view.file_urls = Some(file_urls(fields.iter().copied(), &record, can_view).await?);
+            view.download_urls = Some(download_urls(fields, &record, can_view).await?);
         }
     }
     view.record = serde_json::from_value(record)?;
@@ -925,10 +927,15 @@ async fn record_page<U: PanelUser>(
             let (panel, user, labelled, shown) = (panel.clone(), user.clone(), Arc::clone(resource), record.clone());
             let labels =
                 inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &schema, &shown, operation).await);
-            let (resource, shown) = (Arc::clone(resource), record.clone());
-            let file_urls =
-                inertia::lazy(async move || file_urls(resource.schema().form_fields(), &shown, can_view).await);
-            props = props.with("optionLabels", labels).with("fileUrls", file_urls);
+            let (shown_by, shown) = (Arc::clone(resource), record.clone());
+            let files = inertia::lazy(async move || file_urls(shown_by.schema().form_fields(), &shown, can_view).await);
+            let (shown_by, shown) = (Arc::clone(resource), record.clone());
+            let downloads =
+                inertia::lazy(async move || download_urls(shown_by.schema().form_fields(), &shown, can_view).await);
+            props = props
+                .with("optionLabels", labels)
+                .with("fileUrls", files)
+                .with("downloadUrls", downloads);
         }
     }
     let (component, page) = match operation {

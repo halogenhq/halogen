@@ -434,10 +434,11 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page.MaxContentWidth = pg.maxContentWidth
 	props := pages.PagesShow{
-		Page:      page,
-		EntryURLs: map[string]string{},
-		FileURLs:  schema.FileURLs{},
-		IsProfile: p.profile == PanelPage[U](pg),
+		Page:         page,
+		EntryURLs:    map[string]string{},
+		FileURLs:     schema.FileURLs{},
+		DownloadURLs: schema.FileURLs{},
+		IsProfile:    p.profile == PanelPage[U](pg),
 	}
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
@@ -451,6 +452,9 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
+			return web.Fail(err)
+		}
+		if props.DownloadURLs, err = upload.DownloadURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
 		if pg.versions != nil && page.Submit != nil {

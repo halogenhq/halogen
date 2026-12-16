@@ -121,6 +121,49 @@ func TakesUploads(input bind.Input) bool {
 // says that the user may view the record: the edit page requires only that
 // they may update it.
 func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, canView)
+	if err != nil {
+		return nil, err
+	}
+	urls := schema.FileURLs{}
+	for path, files := range held {
+		urls[path] = map[string]string{}
+		for _, stored := range files.paths {
+			if urls[path][stored], err = files.upload.Storage.URL(ctx, stored); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return urls, nil
+}
+
+// DownloadURLs returns the signed URLs that download the files that
+// attributes holds in the file fields of inputs that are Downloadable, by the
+// field's path and the file's, under the names that StoreFileNamesIn keeps.
+// A private file has one only when canView, as in [FileURLs].
+func DownloadURLs(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	held, err := recordFiles(ctx, inputs, attributes, canView)
+	if err != nil {
+		return nil, err
+	}
+	urls := schema.FileURLs{}
+	for path, files := range held {
+		if !files.upload.Downloadable {
+			continue
+		}
+		urls[path] = map[string]string{}
+		for _, stored := range files.paths {
+			if urls[path][stored], err = files.upload.Storage.DownloadURL(ctx, stored, files.names[stored]); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return urls, nil
+}
+
+func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (map[string]*heldFiles, error) {
 	values := map[string]any{}
 	var lists []bind.Input
 	held := map[string]*heldFiles{}
@@ -135,31 +178,18 @@ func FileURLs(ctx context.Context, inputs []bind.Input, attributes schema.Resour
 			lists = append(lists, input)
 			continue
 		}
-		if err := hold(ctx, held, input, input.Field.Column, value, nil); err != nil {
+		if err := hold(ctx, held, input, input.Field.Column, value, decoded(attributes[input.Upload.Names])); err != nil {
 			return nil, err
 		}
 	}
 	if err := holdItems(ctx, held, lists, values, ""); err != nil {
 		return nil, err
 	}
-	urls := schema.FileURLs{}
-	for path, files := range held {
-		if !canView && !files.upload.Storage.IsPublic() {
-			continue
-		}
-		for _, stored := range files.paths {
-			url, err := files.upload.Storage.URL(ctx, stored)
-			if err != nil {
-				return nil, err
-			}
-			if urls[path] == nil {
-				urls[path] = map[string]string{}
-			}
-			urls[path][stored] = url
-		}
-	}
+	maps.DeleteFunc(held, func(_ string, files *heldFiles) bool {
+		return len(files.paths) == 0 || !canView && !files.upload.Storage.IsPublic()
+	})
 
-	return urls, nil
+	return held, nil
 }
 
 func decoded(value jsontext.Value) any {

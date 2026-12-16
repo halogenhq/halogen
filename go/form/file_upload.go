@@ -59,7 +59,6 @@ type FileUpload struct {
 	reorderableWithButtons  bool
 	appendFiles             bool
 	maxParallelUploads      int64
-	downloadable            bool
 	openable                bool
 	withoutPreviews         bool
 	withoutDeleting         bool
@@ -265,11 +264,12 @@ func (f *FileUpload) MaxParallelUploads(count int64) *FileUpload {
 	return f
 }
 
-// Downloadable offers a link that downloads each stored file. A private
-// file's link is signed, and shows only to a user whom the policy lets view
-// the record.
+// Downloadable offers a link that downloads each stored file, under the name
+// it had on the user's computer with [FileUpload.StoreFileNamesIn]. The link
+// is signed, and a private file's shows only to a user whom the policy lets
+// view the record.
 func (f *FileUpload) Downloadable() *FileUpload {
-	f.downloadable = true
+	f.upload.Downloadable = true
 
 	return f
 }
@@ -404,7 +404,7 @@ func (f *FileUpload) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		&field.AppendFiles:            f.appendFiles,
 		&field.Avatar:                 f.avatar,
 		&field.CircleCropper:          f.circleCropper,
-		&field.Downloadable:           f.downloadable,
+		&field.Downloadable:           upload.Downloadable,
 		&field.Image:                  rules.Image,
 		&field.ImageEditor:            f.imageEditor,
 		&field.Multiple:               multiple,

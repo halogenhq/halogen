@@ -1128,6 +1128,9 @@ const (
 // creates a record to choose, or edits the chosen one, as the user may see it, which the field's
 // option-form endpoint serves.
 type OptionForm struct {
+	// DownloadURLs is the signed URLs that download the files of the edited record's `downloadable` fields,
+	// under their original names where the field keeps them.
+	DownloadURLs FileURLs `json:"downloadUrls"`
 	// FileURLs is the URLs of the files that the edited record's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// Form is the form.
@@ -1314,6 +1317,9 @@ const (
 // without the fields that the user may not see, with the labels and the files that its fields hold,
 // and the form of a locked record, which the modal shows read-only.
 type RecordModal struct {
+	// DownloadURLs is the signed URLs that download the files of the record's `downloadable` fields,
+	// under their original names where the field keeps them.
+	DownloadURLs FileURLs `json:"downloadUrls"`
 	// FileURLs is the URLs of the files that the record's file fields hold.
 	FileURLs FileURLs `json:"fileUrls"`
 	// LockedForm is the form of a record that the resource's `form_locked` locks, every field

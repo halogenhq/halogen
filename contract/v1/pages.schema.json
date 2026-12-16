@@ -2011,6 +2011,10 @@
                             ],
                             "description": "The page's discussion, when it has one."
                         },
+                        "downloadUrls": {
+                            "$ref": "./records.schema.json#/$defs/FileUrls",
+                            "description": "The signed URLs that download the files of the mounted data's `downloadable` fields, under their original names where the field keeps them."
+                        },
                         "entryUrls": {
                             "additionalProperties": {
                                 "type": "string"
@@ -2116,6 +2120,7 @@
                     "required": [
                         "page",
                         "fileUrls",
+                        "downloadUrls",
                         "entryUrls",
                         "formActions",
                         "isProfile",
@@ -2130,6 +2135,10 @@
             "additionalProperties": false,
             "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
             "properties": {
+                "downloadUrls": {
+                    "$ref": "./records.schema.json#/$defs/FileUrls",
+                    "description": "The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs."
+                },
                 "entryUrls": {
                     "additionalProperties": {
                         "type": "string"
@@ -2405,6 +2414,10 @@
                             ],
                             "description": "The record's discussion, for a user who may read it, when the resource has one."
                         },
+                        "downloadUrls": {
+                            "$ref": "./records.schema.json#/$defs/FileUrls",
+                            "description": "The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them."
+                        },
                         "entryUrls": {
                             "additionalProperties": {
                                 "type": "string"
@@ -2513,6 +2526,7 @@
                         "record",
                         "optionLabels",
                         "fileUrls",
+                        "downloadUrls",
                         "entryUrls",
                         "headerActions",
                         "actionStates",
@@ -2893,6 +2907,17 @@
                                 }
                             ],
                             "description": "The record's discussion, for a user who may read it, when the resource has one."
+                        },
+                        "downloadUrls": {
+                            "anyOf": [
+                                {
+                                    "$ref": "./records.schema.json#/$defs/FileUrls"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "description": "The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs."
                         },
                         "entryUrls": {
                             "additionalProperties": {

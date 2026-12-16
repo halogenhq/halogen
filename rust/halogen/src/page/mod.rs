@@ -12,7 +12,7 @@ use laravel::auth::Access;
 use laravel::routing::Router;
 
 pub(crate) use self::breadcrumbs::record_breadcrumbs;
-pub(crate) use self::form::{denial, mounted_record, object, unique_in};
+pub(crate) use self::form::{MountedRecord, denial, mounted_record, object, unique_in};
 pub use self::options::PageOptions;
 pub use self::record::RecordPage;
 pub(crate) use self::record::{AnyRecordPage, RecordFrame, Submitted};

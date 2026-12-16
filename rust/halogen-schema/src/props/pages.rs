@@ -111,6 +111,10 @@ pub struct PagesShowProps {
     /// The URLs of the files that the mounted data's file fields hold.
     #[serde(default)]
     pub file_urls: FileUrls,
+    /// The signed URLs that download the files of the mounted data's `downloadable` fields, under their
+    /// original names where the field keeps them.
+    #[serde(default)]
+    pub download_urls: FileUrls,
     /// The URLs that the entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,

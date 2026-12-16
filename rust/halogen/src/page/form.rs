@@ -5,7 +5,8 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::form::{FieldAccess, Form, Operation, file_urls, item_form_fields};
+use crate::form::{FieldAccess, Form, Operation, download_urls, file_urls, item_form_fields};
+use crate::schema::props::FileUrls;
 
 // A page's data has no table, and only a resource's form serves option forms.
 pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
@@ -44,12 +45,20 @@ pub(crate) fn unique_in<'a, M: 'static>(
     }
 }
 
+#[derive(Default)]
+pub(crate) struct MountedRecord {
+    pub(crate) record: Map<String, Value>,
+    pub(crate) file_urls: FileUrls,
+    pub(crate) download_urls: FileUrls,
+    pub(crate) entry_urls: BTreeMap<String, String>,
+}
+
 pub(crate) async fn mounted_record<D: Input>(
     form: &Form<D>,
     operation: Operation,
     data: D,
     access: &FieldAccess,
-) -> laravel::Result<(Map<String, Value>, Map<String, Value>, BTreeMap<String, String>)> {
+) -> laravel::Result<MountedRecord> {
     let attributes = object(serde_json::to_value(&data)?)?;
     let entries = form.entry_states(operation, &data, &attributes)?;
     let fields: Vec<&str> = form
@@ -64,8 +73,13 @@ pub(crate) async fn mounted_record<D: Input>(
     let mut record = object(form.format_states(Value::Object(shown))?)?;
     record.extend(entries.values);
     access.hide_in(&mut record);
-    let urls = file_urls(form.fields(), &Value::Object(record.clone()), true).await?;
-    Ok((record, urls, entries.urls))
+    let shown = Value::Object(record.clone());
+    Ok(MountedRecord {
+        file_urls: file_urls(form.fields(), &shown, true).await?,
+        download_urls: download_urls(form.fields(), &shown, true).await?,
+        record,
+        entry_urls: entries.urls,
+    })
 }
 
 pub(crate) fn denial(access: Access) -> Option<String> {

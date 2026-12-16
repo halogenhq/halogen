@@ -14,7 +14,7 @@ use crate::form::StoredFiles;
 use crate::form::options::{form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
-use crate::page::{AnyPage, Page, Registered, TABLE, denial, mounted_record, object, transaction};
+use crate::page::{AnyPage, MountedRecord, Page, Registered, TABLE, denial, mounted_record, object, transaction};
 use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, SelectOption, Status};
 use crate::tenancy::Segments;
@@ -56,12 +56,12 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         ..page.schema()
     };
     let mut nodes = icon_nodes::of(&(&schema, &page_header.states, &form_actions));
-    let (record, file_urls, entry_urls) = match mounted {
+    let (record, urls) = match mounted {
         Some(data) => {
-            let (record, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
-            (Some(record), file_urls, entry_urls)
+            let mut mounted = mounted_record(page.form(), operation, data, &access).await?;
+            (Some(std::mem::take(&mut mounted.record)), mounted)
         }
-        None => (None, Map::new(), Default::default()),
+        None => (None, MountedRecord::default()),
     };
     let option_labels = match &record {
         Some(record) if !related_models(page.form()).is_empty() => {
@@ -95,8 +95,9 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         .with("page", schema)
         .with("actionStates", page_header.states)
         .with("record", record)
-        .with("fileUrls", file_urls)
-        .with("entryUrls", entry_urls)
+        .with("fileUrls", urls.file_urls)
+        .with("downloadUrls", urls.download_urls)
+        .with("entryUrls", urls.entry_urls)
         .with("formActions", form_actions)
         .with("isProfile", panel.is_profile(TypeId::of::<P>()))
         .with("headerWidgets", header)

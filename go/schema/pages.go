@@ -614,6 +614,9 @@ type PagesShowProps struct {
 	Breadcrumbs []Breadcrumb `json:"breadcrumbs,omitzero"`
 	// Discussion is the page's discussion, when it has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// DownloadURLs is the signed URLs that download the files of the mounted data's `downloadable` fields,
+	// under their original names where the field keeps them.
+	DownloadURLs FileURLs `json:"downloadUrls"`
 	// EntryURLs is the URLs that the entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
 	// FileURLs is the URLs of the files that the mounted data's file fields hold.
@@ -712,6 +715,9 @@ type RelationManagerTable struct {
 // {resource}/{key}/record-view`, under the policy's `view`: the record's infolist with every
 // lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
 type RecordView struct {
+	// DownloadURLs is the signed URLs that download the files of the form's `downloadable` fields,
+	// under their original names where the field keeps them, which only the form needs.
+	DownloadURLs FileURLs `json:"downloadUrls,omitzero"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
 	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.
@@ -764,6 +770,9 @@ type ResourcesEditProps struct {
 	CanView bool `json:"canView"`
 	// Discussion is the record's discussion, for a user who may read it, when the resource has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// DownloadURLs is the signed URLs that download the files of the record's `downloadable` fields,
+	// under their original names where the field keeps them.
+	DownloadURLs FileURLs `json:"downloadUrls"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
 	// FileURLs is the URLs of the files that the record's file fields hold.
@@ -942,6 +951,9 @@ type ResourcesViewProps struct {
 	CanView bool `json:"canView"`
 	// Discussion is the record's discussion, for a user who may read it, when the resource has one.
 	Discussion Nullable[Discussion] `json:"discussion,omitzero"`
+	// DownloadURLs is the signed URLs that download the files of the form's `downloadable` fields,
+	// under their original names where the field keeps them, which only the form needs.
+	DownloadURLs Nullable[FileURLs] `json:"downloadUrls,omitzero"`
 	// EntryURLs is the URLs that the record's entries link to, by name.
 	EntryURLs map[string]string `json:"entryUrls"`
 	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.

@@ -6,7 +6,7 @@ use laravel::inertia::Props;
 use serde_json::{Map, Value};
 
 use super::form::field_problems;
-use super::{denial, mounted_record, object, record_page_path, transaction, unique_in};
+use super::{MountedRecord, denial, mounted_record, object, record_page_path, transaction, unique_in};
 use crate::action::{ActionResult, Input, form_action};
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
@@ -252,7 +252,12 @@ where
             header_actions: Vec::new(),
             max_content_width: P::MAX_CONTENT_WIDTH,
         };
-        let (mut shown, file_urls, entry_urls) = mounted_record(&self.form, operation, data, &access).await?;
+        let MountedRecord {
+            record: mut shown,
+            file_urls,
+            download_urls,
+            entry_urls,
+        } = mounted_record(&self.form, operation, data, &access).await?;
         let option_labels = if related_models(&self.form).is_empty() {
             None
         } else {
@@ -266,6 +271,7 @@ where
             .with("page", schema)
             .with("record", shown)
             .with("fileUrls", file_urls)
+            .with("downloadUrls", download_urls)
             .with("entryUrls", entry_urls)
             .with("formActions", Map::new())
             .with("isProfile", false)
@@ -317,9 +323,9 @@ where
             ) && sent != current
             {
                 let access = self.form.schema_for(user).await?.1;
-                let (theirs, _, _) = mounted_record(&self.form, Operation::Edit, data, &access).await?;
+                let theirs = mounted_record(&self.form, Operation::Edit, data, &access).await?;
                 return Ok(Submitted::Conflict(schema::Conflict {
-                    theirs,
+                    theirs: theirs.record,
                     version: current,
                 }));
             }

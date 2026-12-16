@@ -136,8 +136,6 @@ type uploadRequest struct {
 
 type resourceUploads interface {
 	uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error)
-	// A private file has a URL only when canView.
-	fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error)
 }
 
 // A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
@@ -366,19 +364,6 @@ func (p *Panel[U]) resourceBySlug(slug string) resourceFor[U] {
 
 func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error) {
 	return upload.FieldAt(ctx, r.inputs, path, operation)
-}
-
-func (r *Resource[M, U]) fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
-	return upload.FileURLs(ctx, r.inputs, attributes, canView)
-}
-
-func (pg *resourcePages[U]) fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
-	uploads, ok := pg.resource.(resourceUploads)
-	if !ok {
-		return schema.FileURLs{}, nil
-	}
-
-	return uploads.fileURLs(ctx, attributes, canView)
 }
 
 func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *M) (*upload.Stored, error) {

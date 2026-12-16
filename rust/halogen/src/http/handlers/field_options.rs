@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::form::{Field, OptionFormGrant, file_urls, located, search_results};
+use crate::form::{Field, OptionFormGrant, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
@@ -213,7 +213,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         ..related.schema().declared()
     };
     let labels = option_labels(&panel, &user, related, &schema, &record, Operation::Edit).await?;
-    let urls = file_urls(related.schema().form_fields(), &record, can_view).await?;
+    let fields = related.schema().form_fields();
+    let file_urls = file_urls(fields.iter().copied(), &record, can_view).await?;
+    let download_urls = download_urls(fields, &record, can_view).await?;
     Ok(Json(OptionForm {
         heading: panel
             .trans("resources.pages.edit.title", &[("title", &schema.model_label)])
@@ -225,7 +227,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         record: Some(Some(record)),
         record_key: Some(key),
         option_labels: serde_json::from_value(Value::Object(labels))?,
-        file_urls: serde_json::from_value(Value::Object(urls))?,
+        file_urls,
+        download_urls,
     }))
 }
 
