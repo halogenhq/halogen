@@ -36,13 +36,13 @@
 | T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | done |
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
-| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
-| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | in progress |
-| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | in progress |
-| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | in progress |
-| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | in progress |
-| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | todo |
-| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | todo |
+| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | in progress |
+| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | done |
+| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
+| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | done |
+| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | done |
+| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | in progress |
+| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | in progress |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
 | T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
 
@@ -115,3 +115,25 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - **T74.10:** the once keys are a hash of the contents, so no process has to agree with another.
 - **T74.11:** the form is one stable store, and a list draws again when its items come, go or move.
 - **T74.12:** one tooltip, one popover of reasons and one menu per group for a table, and each shortcut once.
+
+**T74.14 to T74.17** (#280). The bench at a million rows reads their numbers.
+
+- **T74.14:** the branches of a search are a union of keys, and the index's score joins only the records that it finds. The stored vector is an opt-in, `search_vector`, whose column the application's migration adds.
+- **T74.15:** Rust has no name for a place of the nulls (U22), so an order that an engine's index can't give sorts by whether the value is missing first. `halogen:doctor` reads the default order of a list of 100,000 rows or more against its table's indexes, and names the one it lacks.
+- **T74.16:** the badges are a `union all` of one count each rather than one conditional aggregate (R3), which would read every row that any tab holds. A count of pending comments still grows with them.
+- **T74.17:** a page's groups join the value that one sampled record of each holds rather than a `where in` of their values (R7), so the engine compares them as it groups them. The sums of every match are a deferred prop in a group of their own.
+
+**T74.2, MySQL 8.4 at a million rows, before T74.14 to T74.17** (run 49661892540, InnoDB's default buffer pool of 128 MB):
+
+| Case | Median | What its plan reads |
+|---|--:|---|
+| subscribers: list | 21.7 s | 309,756 rows by key for a count that stops at 10,001 |
+| subscribers: sort by name | 62.2 s | a million rows by key |
+| subscribers: deep page | 44.4 s | a million rows by key, then a sort of half of them |
+| posts: list | 2.6 s | a scan of the table |
+| posts: search | 8.2 s | the full-text matches, then each row |
+| posts: filter | 88.3 s | 499,542 rows by key, for the page and again for the count and the fees' sum |
+| comments: list | 58.3 s | 299,951 pending comments and the post of each |
+| dashboard | 61.3 s | the same pending comments |
+
+The time is one thing in each: an index finds the rows, and InnoDB then reads each one by its key, 0.07 to 0.1 ms a row once the table is larger than the buffer pool. An order, a count or a sum that its index covers doesn't.
