@@ -392,6 +392,28 @@ func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 	}
 }
 
+func admins() auth.Ability[member] {
+	return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+}
+
+func TestAUserWhoMayNotSeeTheSearchedColumnsHasNoSearch(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title), table.NewTextColumn(&s.Status).Searchable().VisibleFor(admins))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{false, true} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if declared := list.Withheld(hidden).Table(bound.Schema); (declared.Searchable != nil) != admin || declared.SearchLabels != nil {
+			t.Errorf("admin=%v searches %v, labelled %v", admin, declared.Searchable, declared.SearchLabels)
+		}
+	}
+}
+
 func TestACellLinksOnlyToASafeURL(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(

@@ -479,14 +479,16 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 // Withheld is what a table's schema leaves out for a user whom its
 // VisibleFor withholds columns from, as data: the columns, and of what the
 // user keeps, the filters and the groups by name, the constraints of the
-// query builders by their filter's name and the default group. It is empty
-// for a user who sees every column.
+// query builders by their filter's name and the default group, and whether
+// the search looks in nothing the user may see. It is empty for a user who
+// sees every column.
 type Withheld struct {
 	Columns      []string                  `json:"columns,omitempty"`
 	Filters      []string                  `json:"filters,omitempty"`
 	Constraints  map[string]jsontext.Value `json:"constraints,omitempty"`
 	Groups       []string                  `json:"groups,omitempty"`
 	DefaultGroup *schema.DefaultSort       `json:"defaultGroup,omitzero"`
+	Unsearchable bool                      `json:"unsearchable,omitzero"`
 }
 
 // Withheld returns what t's schema leaves out with columns, the columns that
@@ -496,6 +498,7 @@ func (t *Table) Withheld(columns []string) Withheld {
 		return Withheld{}
 	}
 	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
+	withheld.Unsearchable = len(t.Searchable)+len(t.SearchRelated) == 0 && t.SearchQuery == nil
 	for _, filter := range t.Filters {
 		withheld.Filters = append(withheld.Filters, filter.Name)
 		if filter.Constraints != nil {
@@ -536,6 +539,9 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		return !slices.Contains(w.Groups, group.Name)
 	})
 	declared.DefaultGroup = w.DefaultGroup
+	if w.Unsearchable {
+		declared.Searchable, declared.SearchLabels = nil, nil
+	}
 
 	return declared
 }
