@@ -81,7 +81,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: a model that `CreateAction::create_with`, `EditAction::save_with` or `DeleteAction::delete_with` writes is `Sync`, as every `#[model]` without a `Cell` is.
 - **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
-- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions and imports is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
+- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions, imports, a resource's capabilities and its relation managers is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
+- **Breaking:** Rust: a resource that `#[halogen::resource]` declares implements `Resource` alone, whose accessors reach what it can do: `PostResource::new().identity().slug()` in place of `ResourceIdentity::slug(&PostResource::new())`. `writes()`, `exports()`, `imports()`, `global_search()`, `tenancy()`, `activity_log()` and `discussions()` give an `Option`.
 - **Breaking:** Rust: `ChildWrites`, `ChildWrite`, `ChildPolicy`, `Children` and `kept_children_error` of `halogen::form`, which the resource macro's has-many writes used, aren't public.
 - The models that `halogen:install` writes for the feature stores leave out `user = User`, which the derives take by default.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
