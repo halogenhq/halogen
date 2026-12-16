@@ -1,15 +1,22 @@
 package audience
 
 import (
+	"context"
+	"errors"
 	"net/url"
 	"strconv"
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -48,6 +55,39 @@ func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testin
 
 	// Readers' addresses are private to the community team.
 	tests.As(t, client, models.RoleAuthor).Get("/admin/forge/subscribers").AssertForbidden()
+}
+
+// The readers' writes run in no transaction, so each is saved by the time its listeners run.
+func TestAReaderWhoseListenersFailIsSavedAllTheSame(t *testing.T) {
+	errListDown := errors.New("the mailing service is down")
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = append(options.Listeners,
+			laravel.Listen(func(context.Context, halogen.RecordCreated) error { return errListDown }),
+			laravel.Listen(func(context.Context, halogen.RecordUpdated) error { return errListDown }),
+			laravel.Listen(func(context.Context, halogen.RecordDeleted) error { return errListDown }),
+			laravel.Listen(func(context.Context, halogen.ActionRan) error { return errListDown }),
+		)
+	}))
+	admin := tests.As(t, client, models.RoleAdmin)
+	saved := func(page *webtest.Response, toast string) {
+		t.Helper()
+		halogentest.AssertNotified(t, page.AssertOK().AssertReported(errListDown), schema.StatusSuccess, toast)
+	}
+
+	saved(admin.PostJSON("/admin/forge/subscribers", map[string]any{"email": "mai.pham@example.com", "first_name": "Mai"}), "Subscriber created")
+	mai, err := model.Query[models.Subscriber]().WhereEq("email", "mai.pham@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := "/admin/forge/subscribers/" + strconv.FormatInt(mai.ID, 10)
+
+	saved(admin.PatchJSON(reader, map[string]any{"email": "mai.pham@example.com", "first_name": "Mai Anh"}), "Saved.")
+	if name := client.Find[models.Subscriber](mai.ID).FirstName; name != "Mai Anh" {
+		t.Errorf("the reader is %s", name)
+	}
+
+	saved(halogentest.CallAction(admin, reader, "delete", nil), "Deleted.")
+	client.AssertDatabaseMissing("subscribers", db.Values{"id": mai.ID})
 }
 
 func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {

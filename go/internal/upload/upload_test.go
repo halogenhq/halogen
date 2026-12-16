@@ -1,7 +1,6 @@
 package upload
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -11,7 +10,8 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 )
 
-func TestAWriteThatFailsAfterTheDatabaseTookItsFilesKeepsThem(t *testing.T) {
+// The Forge's tests hold the files of a write in a transaction, which takes a database.
+func TestAWriteOutsideATransactionSettlesItsFilesByItsOutcome(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{}, laraveltest.FakeDisk("local"))
 	ctx := client.Context()
 	disk := files.Storage{Disk: "local"}
@@ -23,28 +23,36 @@ func TestAWriteThatFailsAfterTheDatabaseTookItsFilesKeepsThem(t *testing.T) {
 	}
 	failed := errors.New("a listener failed")
 	for name, test := range map[string]struct {
-		ctx       context.Context
-		wrote     bool
-		keepsCopy bool
+		wrote                     bool
+		err                       error
+		copied, waiting, replaced bool
 	}{
-		"before-the-write":        {ctx: ctx},
-		"after-a-durable-write":   {ctx: ctx, wrote: true, keepsCopy: true},
-		"after-a-rolled-back-one": {ctx: context.WithValue(ctx, writeTransaction{}, true), wrote: true},
+		"failed-before-the-write": {err: failed, waiting: true, replaced: true},
+		// The write may have named the copy before it failed.
+		"failed-after-the-write": {wrote: true, err: failed, copied: true, waiting: true, replaced: true},
+		"saved":                  {wrote: true, copied: true},
 	} {
-		stored := &Stored{stored: []File{put("covers/" + name + ".png")}, uploads: []File{put("halogen-tmp/" + name)}}
+		stored := &Stored{
+			stored:   []File{put("covers/" + name + ".png")},
+			uploads:  []File{put("halogen-tmp/" + name)},
+			replaced: []File{put("covers/old-" + name + ".png")},
+		}
 		if test.wrote {
-			stored.Hold(test.ctx)
+			stored.Hold(ctx)
 		}
 
-		if err := stored.Settle(test.ctx, failed); !errors.Is(err, failed) {
-			t.Fatalf("%s: the write's failure is %v", name, err)
+		if err := stored.Settle(ctx, test.err); !errors.Is(err, test.err) {
+			t.Fatalf("%s: the write's outcome is %v", name, err)
 		}
 
-		if copied, _ := disk.Use(ctx).Exists(ctx, "covers/"+name+".png"); copied != test.keepsCopy {
-			t.Errorf("%s: the stored copy exists %v", name, copied)
-		}
-		if waiting, _ := disk.Use(ctx).Exists(ctx, "halogen-tmp/"+name); waiting == test.keepsCopy {
-			t.Errorf("%s: the upload waits %v", name, waiting)
+		for path, want := range map[string]bool{
+			"covers/" + name + ".png":     test.copied,
+			"halogen-tmp/" + name:         test.waiting,
+			"covers/old-" + name + ".png": test.replaced,
+		} {
+			if exists, _ := disk.Use(ctx).Exists(ctx, path); exists != want {
+				t.Errorf("%s: %s exists: %v", name, path, exists)
+			}
 		}
 	}
 }

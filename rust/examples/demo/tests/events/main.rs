@@ -11,6 +11,7 @@ mod description;
 mod form;
 mod list;
 mod mcp;
+mod photos;
 mod reactivity;
 mod selects;
 mod slides;
