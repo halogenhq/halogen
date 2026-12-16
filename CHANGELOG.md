@@ -101,6 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
 - The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
 - A record of a Rust store that isn't a JSON object fails the list, where its row was empty.
+- **Breaking:** Go's `halogentest.ResourceSchema` takes the application's context, such as `client.Context()`, where the test's own was enough.
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
