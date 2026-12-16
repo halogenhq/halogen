@@ -14,7 +14,7 @@ Use Laravel for Go's fakes to inspect the side effects of the panel's requests. 
 
 ## Assert a write event
 
-Install `eventtest.New(client)` before the request, then `halogentest.AssertWriteEvent(t, events, match)` finds a `RecordCreated`, `RecordUpdated` or `RecordDeleted` that `match` accepts, and lists the events it recorded when none does. Each carries the panel's path, the resource's slug, the record's key, the actor's ID and its `Changes`, whose `Change(field)` gives a field's value before and after as JSON. A secret's values are redacted. An event inside a transaction is recorded when the transaction commits, and a save that changes no field dispatches no `RecordUpdated`. `AssertActionEvent` does the same for an action's `ActionRan` and a bulk action's `BulkActionRan`.
+Install `eventtest.New(client)` before the request, then `halogentest.AssertWriteEvent(t, events, match)` finds a `RecordCreated`, `RecordUpdated` or `RecordDeleted` that `match` accepts, and lists the events it recorded when none does. Match its panel's path, resource's slug, record's key, actor's ID, `Origin` and `Changes`. `Change(field)` gives a field's value before and after as JSON, with a secret's redacted. The zero `Origin` is the panel's own pages, and a write through [`halogentest.NewAPI`](http-api.md) carries the API's. An event inside a transaction is recorded when the transaction commits, and a save that changes no field dispatches no `RecordUpdated`. `AssertActionEvent` does the same for an action's `ActionRan` and a bulk action's `BulkActionRan`.
 
 The event fake records the events instead of running their listeners, the undo's and the activity log's included. Run the write without the fake when its listeners are what you test, or install the fake after it.
 
@@ -38,7 +38,7 @@ Install `broadcasttest.New(client)`, then call `halogentest.AssertRecordBroadcas
 
 ## Assert the activity log
 
-`halogentest.AssertActivityLogged(t, ctx, log, panel, slug, key, match)` finds the entry of a record's timeline that `match` accepts and returns it, and `AssertActivityNotLogged` checks that the timeline is empty. `log` is the panel's activity store. Match the entry's actor, batch, tenant, event and changes. The entry is written in the write's transaction, so a write that rolls back leaves none. `AssertActivityQueued` returns the job of an entry that the queue writes, for `client.Attempt` under the queue fake.
+`halogentest.AssertActivityLogged(t, ctx, log, panel, slug, key, match)` finds the entry of a record's timeline that `match` accepts and returns it, and `AssertActivityNotLogged` checks that the timeline is empty. `log` is the panel's activity store. Match the entry's actor, origin, batch, tenant, event and changes. The entry is written in the write's transaction, so a write that rolls back leaves none. `AssertActivityQueued` returns the job of an entry that the queue writes, for `client.Attempt` under the queue fake.
 
 ## Test a discussion
 

@@ -218,6 +218,7 @@ func (p *panel) apiActions(r *web.Request, place apiPlace, name string) *web.Res
 }
 
 func (c *apiCall) runAction(r *web.Request, name string, bulk bool) (*web.Response, error) {
+	r = c.within(r)
 	body, err := requestObject(r)
 	if err != nil {
 		return nil, err
@@ -452,8 +453,19 @@ func (c *apiCall) runOnRecords(r *web.Request, pg *resourcePages, action *bind.A
 	default:
 		outcomes = pg.runEach(run, trace, action, keys, versions, prepared)
 	}
+	if c.exposure().KeptOut != nil {
+		untitle(outcomes)
+	}
 
 	return ranAnswer(outcomes, result)
+}
+
+// untitle takes the records' titles out of outcomes, which a title's function may compute from a field that the program
+// doesn't read.
+func untitle(outcomes []schema.RecordOutcome) {
+	for i := range outcomes {
+		outcomes[i].Title = nil
+	}
 }
 
 // selectedKeys resolves a selection to its records' keys, up to the most that a run takes.
@@ -492,8 +504,7 @@ func (c *apiCall) selectedKeys(r *web.Request, action *bind.Action, selected api
 	for name, value := range selected.filters {
 		filterParams(asked, "filter["+name+"]", value)
 	}
-	within := c.within(r)
-	seen, err := c.resource.tableFor(within)
+	seen, err := c.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -501,7 +512,7 @@ func (c *apiCall) selectedKeys(r *web.Request, action *bind.Action, selected api
 	if err != nil {
 		return nil, under("selection", err)
 	}
-	keys, fits, err := c.resource.matchingKeys(within, query, selected.except, most)
+	keys, fits, err := c.resource.matchingKeys(r, query, selected.except, most)
 	if err != nil {
 		return nil, err
 	}
@@ -764,7 +775,7 @@ func (p *panel) apiSearch(r *web.Request) *web.Response {
 	}
 	var searched []*resource
 	for _, resource := range p.searched() {
-		if len(resource.exposures[bind.InterfaceAPI].ExcludedFields) > 0 {
+		if resource.exposures[bind.InterfaceAPI].KeptOut != nil {
 			continue
 		}
 		decided, err := can(r, caller, resource, through(bind.InterfaceAPI, bind.OperationSearch, ""), nil)
@@ -931,6 +942,8 @@ func (mp *managed) unlinkAll(r *web.Request, keys []string) (*web.Response, erro
 	ctx, tell := gather(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	defer tell()
 	outcomes := mp.runEach(r.WithContext(ctx), newTrace(mp.resource, action.Schema.Name), action, keys, nil, nil)
+	// The related records' titles are their own resource's, which may keep them from the API.
+	untitle(outcomes)
 
 	return ranAnswer(outcomes, nil)
 }

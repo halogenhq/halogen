@@ -251,7 +251,7 @@ The button starts at `schema.AlignmentStart`. Pass `schema.AlignmentCenter` or `
 
 `MaxItemsForProcessing` defaults to 500 blocks. A save of a longer list returns `413` before any block is read, and so does the edit page of a record that holds more.
 
-Laravel for Go has a [request limit](https://laravel.com/go/docs/0.x/routing#request-limits) of its own, which counts each member of each block. Raise `SERVER_MAX_INPUT_VARS` above its default of 1,000 when a page holds many blocks.
+Laravel for Go's [limit on a request's fields](https://laravel.com/go/docs/0.x/routing#request-limits), `SERVER_MAX_INPUT_VARS`, doesn't count a panel's forms. Its 2 MiB limit on the body does apply.
 
 [`Builder.MaxItemsForProcessing` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Builder.MaxItemsForProcessing)
 

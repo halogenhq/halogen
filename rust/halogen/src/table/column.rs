@@ -281,6 +281,13 @@ impl Column {
             .unwrap_or_else(|error| panic!("a value of the `{}` column must serialize to JSON: {error}", self.name))
     }
 
+    pub(crate) fn relation_name(&self) -> Option<&'static str> {
+        match self.source {
+            Source::Relation(source) => Some(source.name()),
+            _ => None,
+        }
+    }
+
     #[track_caller]
     pub(crate) fn name_relation(&mut self, keys: &[RelationKey]) {
         let Source::Relation(source) = self.source else {

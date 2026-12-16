@@ -94,7 +94,9 @@ func (a *Access) RelationManager(relation any) *Access {
 
 // WithoutFields keeps the columns that fields point to in the probe out of
 // every answer, whoever asks, and so out of every search, filter and sort
-// too, though the user sees them in the panel.
+// too, though the user sees them in the panel. What shows a relationship
+// leaves with its foreign key, as the customer's name does with
+// &p.CustomerID.
 func (a *Access) WithoutFields(fields ...any) *Access {
 	a.excluded = append(a.excluded, fields...)
 
@@ -156,7 +158,7 @@ func (a *Access) BindAPIAccess(probe *bind.Probe) (bind.Exposure, error) {
 	if a == nil {
 		return bind.Exposure{}, errors.New("its function returns no access: return api.NewAccess() to open nothing")
 	}
-	columns, err := probe.Columns(a.excluded)
+	kept, err := probe.KeptOut(a.excluded)
 	if err != nil {
 		return bind.Exposure{}, fmt.Errorf("its WithoutFields: %w", err)
 	}
@@ -164,7 +166,7 @@ func (a *Access) BindAPIAccess(probe *bind.Probe) (bind.Exposure, error) {
 		return bind.Exposure{}, fmt.Errorf("its Representation or Input is over %s, but the resource's model is %s: write it over *%s", a.model, probe.Type(), probe.Type().Name())
 	}
 	exposure := a.exposure
-	exposure.ExcludedFields = columns
+	exposure.KeptOut = kept
 	for _, manager := range a.managers {
 		relation, err := probe.Relation(manager)
 		if err != nil {

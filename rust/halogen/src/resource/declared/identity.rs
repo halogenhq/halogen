@@ -55,6 +55,10 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
         self.parts.facts.entry_relations.clone()
     }
 
+    fn foreign_keys(&self) -> Vec<(&'static str, &'static str)> {
+        self.parts.model.foreign_keys()
+    }
+
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
         crate::resource::engine::relations::related_links(&self.parts.table, self.parts.model)
     }

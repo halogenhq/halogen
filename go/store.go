@@ -430,5 +430,11 @@ func (r *resource) storedVersion(record any) (schema.RecordVersion, bool) {
 }
 
 func (r *resource) storedListing(req *web.Request, query schema.TableQuery) (recordList, error) {
-	return r.records.table.read(req, query, "page")
+	table := r.records.table
+	seen, err := userTables(req, tableView{viewerOf(req, table.users), &table.list, r.keptOut(req)})
+	if err != nil {
+		return recordList{}, err
+	}
+
+	return table.read(req, seen, query, "page")
 }

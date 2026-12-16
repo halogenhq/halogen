@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::form::relation_name;
 use crate::resource::BoxFuture;
 use crate::tenancy::ownership::owner_of;
 
@@ -307,6 +308,14 @@ pub struct RelationKey {
 }
 
 impl RelationKey {
+    pub(crate) fn relation(&self) -> &'static str {
+        self.source.name()
+    }
+
+    pub(crate) fn key(&self) -> &'static str {
+        self.key
+    }
+
     /// Names `key` the column that shows `value` of `relation`, a relation method such as
     /// `Post::user`.
     pub fn new<R: 'static>(_relation: R, value: RelationValue, key: &'static str) -> Self {
@@ -320,6 +329,7 @@ impl RelationKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RelationSource {
     relation: TypeId,
+    name: &'static str,
     value: RelationValue,
 }
 
@@ -327,8 +337,13 @@ impl RelationSource {
     pub(crate) fn of<R: 'static>(value: RelationValue) -> Self {
         Self {
             relation: TypeId::of::<R>(),
+            name: relation_name::<R>(),
             value,
         }
+    }
+
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
     }
 
     pub(crate) fn value(&self) -> RelationValue {

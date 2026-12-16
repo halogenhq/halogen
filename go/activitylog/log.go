@@ -34,16 +34,23 @@ type Entry struct {
 	Event     string
 	Batch     *string
 	Tenant    *string
+	// Origin is where the event comes from, and nil for the panel's own pages.
+	Origin    *db.JSON[halogen.Origin]
 	Changes   db.JSON[[]halogen.FieldChange]
 	CreatedAt time.Time
 }
 
 // Record writes an entry in the current transaction, including an entry
-// from a job that has no resource write event of its own.
+// from a job that has no resource write event of its own. An entry without an
+// Origin takes that of ctx's request, or of the request that dispatched the
+// job.
 func (l *Log[U]) Record(ctx context.Context, e Entry) error {
+	if origin := halogen.OriginOf(ctx); e.Origin == nil && origin != (halogen.Origin{}) {
+		e.Origin = new(db.NewJSON(origin))
+	}
 	return db.Table(l.table).Insert(ctx, db.Values{
 		"id": str.ULID(), "user_id": e.UserID, "panel": e.Panel, "resource": e.Resource, "record_key": e.RecordKey,
-		"event": e.Event, "tenant": e.Tenant, "batch": e.Batch, "changes": e.Changes,
+		"event": e.Event, "tenant": e.Tenant, "origin": e.Origin, "batch": e.Batch, "changes": e.Changes,
 		"created_at": date.Now(ctx).UTC().Truncate(db.From(ctx).TimePrecision()),
 	})
 }

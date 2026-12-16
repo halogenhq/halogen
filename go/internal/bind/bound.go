@@ -188,6 +188,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// IgnoresRecord is whether a select of the form's own model leaves the
+	// record being edited out, so that a save refuses it.
+	IgnoresRecord bool
 	// Password is whether the field masks a password, which a schema page
 	// never shows from the data that its mount gives.
 	Password bool
@@ -375,6 +378,9 @@ type Table struct {
 	RecordColor func(record any) schema.Color
 	// RecordColorModel is the model whose records RecordColor reads.
 	RecordColorModel reflect.Type
+	// RecordURL, when set, gives each record the URL that its row links to
+	// in place of the record's page, or "" for a row that isn't a link.
+	RecordURL func(record any) string
 	// ReadOnlyFor, when set, reports whether the table is read-only for the
 	// user on ctx: it offers them no action and no selection, and the panel
 	// refuses their runs of its actions.
@@ -475,13 +481,20 @@ func Columns(t reflect.Type) (nullable, text, enums []string) {
 }
 
 // For returns the table as the user on ctx sees it, with the names of the
-// columns that their VisibleFor withholds from the user and of those in
-// without, which it leaves out of its search, sorts, filters and rows. A
-// table that searches its model's engine matches as Contains does for a user
-// from whom it withholds a column of the engine's index. It is t when it
-// withholds none.
-func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, error) {
-	withheld := slices.Clone(without)
+// columns that their VisibleFor withholds from the user, which it leaves out
+// of its search, sorts, filters and rows. A table that searches its model's
+// engine matches as Contains does for a user from whom it withholds a column
+// of the engine's index. It is t when it withholds none.
+func (t *Table) For(ctx context.Context) (*Table, []string, error) {
+	return t.ForClient(ctx, nil)
+}
+
+// ForClient returns the table as For does, for a client that acts as the
+// user on ctx, also without what without keeps out: its columns, what the
+// table shows of its relationships, and every computed column, whose function
+// may read one of them.
+func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []string, error) {
+	withheld := t.keptOut(without)
 	for name, visible := range t.VisibleFor {
 		shown, err := visible.Allows(ctx)
 		if err != nil {
@@ -496,7 +509,8 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 	}
 	slices.Sort(withheld)
 	withheld = slices.Compact(withheld)
-	out := func(name string) bool { return slices.Contains(withheld, name) }
+	// A filter, a group or a sort may name a relationship's column that no column of the table shows.
+	out := func(name string) bool { return slices.Contains(withheld, name) || without.Holds(name) }
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
 	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), func(name string) bool {
@@ -514,6 +528,9 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 		delete(narrowed.Individual, name)
 	}
 	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
+		if without.Holds(column.Name()) {
+			return true
+		}
 		for _, name := range withheld {
 			if related, ok := t.Related[name]; ok && related == column {
 				return true
@@ -567,6 +584,24 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 	}
 
 	return &narrowed, withheld, nil
+}
+
+// The names of t's columns that without keeps out, and those that it names itself.
+func (t *Table) keptOut(without *KeptOut) []string {
+	if without == nil {
+		return nil
+	}
+	names := slices.Clone(without.Fields)
+	for _, column := range t.Schema.Columns {
+		if name := nameOf(schema.Component{Props: column.Props}); without.Holds(name) {
+			names = append(names, name)
+		}
+	}
+	for _, computed := range t.Computed {
+		names = append(names, computed.Name)
+	}
+
+	return names
 }
 
 // Withheld is what a table's schema leaves out for a user whom its

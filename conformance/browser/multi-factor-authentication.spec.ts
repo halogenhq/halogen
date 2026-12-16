@@ -139,8 +139,14 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await expect(page.getByText('This recovery code is invalid or has been used.')).toBeVisible({ timeout: 20_000 });
 });
 
-test('the admin adds a passkey on their profile, logs in with it, and removes it', async ({ page, browserName }) => {
+test('the admin adds a passkey on their profile, logs in with it, and removes it', async ({
+    page,
+    browserName,
+    errors,
+}) => {
     test.skip(browserName !== 'chromium', "the virtual authenticator is Chromium's");
+    // Adding a passkey asks the admin to confirm it's them first.
+    errors.allow(/status of 423/);
     await logInThroughForm(page, 'admin');
 
     // The laptop's fingerprint reader, as the browser's virtual authenticator.

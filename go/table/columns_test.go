@@ -46,6 +46,56 @@ func bindTable(t *testing.T, build func(s *story) *table.Table) (bind.Table, err
 	return build(s).BindTable(probe, "title")
 }
 
+func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewCustomColumn(&s.Title, "Headline").
+				SearchableIndividually().
+				WithoutSearchFolding().
+				Tooltip("The front page's headline").
+				Description(&s.Status).
+				DescriptionFunc(func(s *story) string { return strings.ToUpper(s.Status) }),
+			table.NewCustomColumn(&s.Status, "Stage").SearchableIndividually().WithoutGlobalSearch(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headline := bound.Schema.Columns[0].Props
+	for prop, want := range map[string]string{
+		"searchable": "true", "searchableIndividually": "true", "tooltip": `"The front page's headline"`, "description": `"status"`,
+	} {
+		if string(headline[prop]) != want {
+			t.Errorf("the headline's %s is %s, not %s", prop, headline[prop], want)
+		}
+	}
+	if got := bound.Searchable; !slices.Equal(got, []string{"title"}) {
+		t.Errorf("the table's search looks in %v", got)
+	}
+	if !slices.Equal(bound.Exact, []string{"title"}) || len(bound.Individual) != 2 {
+		t.Errorf("the exact columns are %v, and those with a search of their own %v", bound.Exact, bound.Individual)
+	}
+	if len(bound.Cells) != 1 {
+		t.Fatalf("%d columns give their cells a state", len(bound.Cells))
+	}
+	state := bound.Cells[0].State(&story{Status: "draft"})
+	if state == nil || state.Description == nil || *state.Description != "DRAFT" || state.Tooltip != nil {
+		t.Errorf("a draft's cell is %+v", state)
+	}
+
+	_, err = bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewCustomColumn(&s.Words, "Length").WithoutSearchFolding(),
+			table.NewCustomColumn(&s.Status, "Stage").TooltipFunc(func(*writer) string { return "" }),
+		)
+	})
+	for _, want := range []string{"the words column holds int, but WithoutSearchFolding matches text alone", "the status column's functions take a *writer, but the table lists "} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table binds without %q: %v", want, err)
+		}
+	}
+}
+
 func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	tests := map[string]struct {
 		build func(s *story) *table.Table
@@ -505,6 +555,70 @@ func TestARelationFollowsItsForeignKeyAndItsTitle(t *testing.T) {
 	}
 }
 
+func TestWhatShowsARelationshipLeavesAClientsTableWithItsKeptOutForeignKey(t *testing.T) {
+	probe, s := bind.NewProbe[story]()
+	bound, err := table.New(
+		table.NewTextColumn(&s.Title).Sortable().Searchable(),
+		table.NewRelationshipTextColumn(&s.Writer, "name").Sortable().Searchable(),
+		table.NewComputedTextColumn("byline", func(s *story) string { return fmt.Sprint(s.WriterID) }).SortableBy(&s.Title),
+	).
+		Searchable(table.NewRelatedSearch(&s.Writer, "name")).
+		Filters(
+			table.NewRelationshipSelectFilter(&s.Writer, "name"),
+			table.NewQueryBuilder().Constraints(table.NewTextConstraint(&s.Title), table.NewRelationshipConstraint(&s.Writer)),
+		).
+		DefaultGroup(table.NewRelationshipGroup(&s.Writer, "name")).
+		BindTable(probe, "title")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		keptOut []any
+		want    []string
+	}{
+		"its foreign key": {[]any{&s.WriterID}, []string{"title"}},
+		"itself":          {[]any{&s.Writer}, []string{"title"}},
+		// A function may read the kept-out column, so what it computes leaves with any.
+		"another column": {[]any{&s.Fee}, []string{"title", "writer__name"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept, err := probe.KeptOut(test.keptOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			list, withheld, err := bound.ForClient(t.Context(), kept)
+			if err != nil {
+				t.Fatal(err)
+			}
+			declared := list.Withheld(withheld).Table(bound.Schema)
+			var columns []string
+			for _, column := range declared.Columns {
+				var name string
+				if err := json.Unmarshal(column.Props["name"], &name); err != nil {
+					t.Fatal(err)
+				}
+				columns = append(columns, name)
+			}
+			if !slices.Equal(columns, test.want) || !slices.Equal(list.Sortable, test.want) || len(list.Computed) != 0 {
+				t.Errorf("a client reads %v, sorts by %v and reads %d computed columns, want %v", columns, list.Sortable, len(list.Computed), test.want)
+			}
+			shows := slices.Contains(test.want, "writer__name")
+			if (len(list.SearchRelated) > 0) != shows || (len(list.Related) > 0) != shows {
+				t.Errorf("a client searches %v and reads %v", list.SearchRelated, list.Related)
+			}
+			if (len(list.Groups) > 0) != shows || (declared.DefaultGroup != nil) != shows {
+				t.Errorf("a client groups by %v, at first by %v", list.Groups, declared.DefaultGroup)
+			}
+			if filters := len(list.Filters); (filters == 2) != shows {
+				t.Errorf("a client filters by %d filters", filters)
+			}
+			if constraints := string(declared.Filters[len(declared.Filters)-1].Props["constraints"]); strings.Contains(constraints, `"writer"`) != shows {
+				t.Errorf("a client's query builder offers %s", constraints)
+			}
+		})
+	}
+}
+
 func admins() auth.Ability[member] {
 	return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
 }
@@ -573,6 +687,27 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 	}
 }
 
+func TestARowLinksWhereItsTableSays(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).RecordURLFunc(func(s *story) string { return "/blog/" + s.Title })
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.RecordURL(&story{Title: "hello"}); got != "/blog/hello" {
+		t.Errorf("the row links to %q", got)
+	}
+	bound, err = bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).WithoutRecordURL()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := bound.RecordURL(&story{Title: "hello"}); got != "" {
+		t.Errorf("an unlinked row links to %q", got)
+	}
+}
+
 type featureStory struct{}
 
 func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
@@ -637,6 +772,9 @@ func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.
 		},
 		"the table's RecordColorFunc reads a *writer": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).RecordColorFunc(func(*writer) schema.Color { return "" })
+		},
+		"the table's RecordURLFunc reads a *writer": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).RecordURLFunc(func(*writer) string { return "" })
 		},
 		"the props of the table's empty state, forge-empty-desk, don't encode as JSON": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).EmptyState("forge-empty-desk", func() {})

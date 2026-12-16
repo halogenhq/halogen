@@ -626,10 +626,11 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
         .spec
         .withholding(&["body"]);
     assert!(table.is_withheld("body"));
-    assert_eq!(names(&table.to_schema().columns), [json!("rating")]);
+    // The title stays without the body under it, which no row carries.
+    assert_eq!(names(&table.to_schema().columns), [json!("title"), json!("rating")]);
     assert_eq!(names(&table.to_schema().filters), [json!("rating")]);
-    assert_eq!(table.sort_names(), ["rating"]);
-    assert!(table.searchable_columns().is_empty());
+    assert_eq!(table.sort_names(), ["title", "rating"]);
+    assert_eq!(table.searchable_columns(), ["title"]);
     assert_eq!(table.constraints(None, on([("body", "1")])), []);
 }
 
@@ -691,6 +692,42 @@ fn a_relation_whose_foreign_key_is_withheld_neither_groups_nor_filters() {
     // The boot checks read every group, and the options' endpoint a filter that it found in the user's table.
     assert_eq!(table.group_columns(), [("user__name", false), ("title", false)]);
     assert!(table.relationship_options("user", 1).is_some());
+}
+
+#[test]
+fn what_shows_a_relation_leaves_with_its_kept_out_foreign_key() {
+    let keys = [
+        RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),
+        RelationKey::new(Post::user, RelationValue::Column("email"), "user__email"),
+        RelationKey::new(Post::comments, RelationValue::Count, "comments_count"),
+    ];
+    let mut table = Table::with_relation_keys(keys)
+        .columns((
+            TextColumn::new(Post::TITLE).searchable(),
+            TextColumn::relationship(Post::user, User::NAME)
+                .sortable()
+                .searchable()
+                .searchable_individually(),
+            TextColumn::count(Post::comments).sortable(),
+        ))
+        .searchable([(Post::user, User::EMAIL)])
+        .spec;
+    table.foreign_keys = vec![("user", "user_id")];
+    let query = TableQuery::parse("search_columns%5Buser__name%5D=ann&sort=user__name");
+
+    assert_eq!(table.searchable_columns(), ["title", "user__name", "user__email"]);
+    assert_eq!(table.individual_searches(&query).len(), 1);
+
+    let table = table.withholding(&["user_id"]);
+    assert_eq!(
+        names(&table.to_schema().columns),
+        [json!("title"), json!("comments_count")]
+    );
+    assert_eq!(table.searchable_columns(), ["title"]);
+    assert_eq!(table.search_labels(), None);
+    assert!(table.individual_searches(&query).is_empty());
+    assert_eq!(table.sort_names(), ["comments_count"]);
+    assert_eq!(table.sort_columns("user__name"), None);
 }
 
 #[test]

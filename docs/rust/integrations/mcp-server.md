@@ -51,9 +51,9 @@ The boot check refuses an exposure that names an action, a bulk action or a dele
 
 ## Check what the client can read
 
-`describe-resources` lists each resource's operations and input schemas. `list-records` returns the table's values, and `get-record` the View page's projection. A kept-out column also leaves the search, the filters, the sorts, the groups and the summaries.
+`describe-resources` lists each resource's operations and input schemas. `list-records` returns the table's values, and `get-record` the View page's projection. A kept-out column also leaves the search, the filters, the sorts, the groups and the summaries. A foreign key takes its relationship along: without `user_id`, no client reads the user's name, or searches, filters, sorts or groups by it.
 
-A closure may read any column, and Halogen can't tell which, so a resource with `without_fields` gives its clients no value that its own code computes. Computed columns and entries leave its results. The `record_title_attribute`'s value takes the place of the title that `record_title` gives, or the route key does when that attribute is kept out too. The global search's titles follow the same rule without their details, and a run's outcomes, queued or not, carry no title. A record's values come as its model serializes them, and its relationships' entries stay.
+A closure may read any column, and Halogen can't tell which, so a resource with `without_fields` gives its clients no value that its own code computes. Computed columns and entries leave its results. The `record_title_attribute`'s value takes the place of the title that `record_title` gives, or the route key does when that attribute is kept out too. The global search's titles follow the same rule without their details, and a run's outcomes, queued or not, carry no title. A record's values come as its model serializes them, beside the entries of the relationships that stay.
 
 For a tenant's records, connect to `/admin/{tenant}/mcp` as a member. A nested resource takes its parent's key as `parent`, and Halogen checks access to the parent before it finds the child.
 

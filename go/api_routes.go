@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/schema"
 )
 
 const (
@@ -31,6 +32,10 @@ var apiSegments = []string{"actions", "runs", "search"}
 // A pattern that ends in {path...} under the API would be as specific as a page's {exports}/{file} under a tenant, which
 // the router refuses, so the API takes each depth that its paths reach, a nested resource's relation being the deepest.
 var apiDepths = []string{"", "/{s1}", "/{s1}/{s2}", "/{s1}/{s2}/{s3}", "/{s1}/{s2}/{s3}/{s4}", "/{s1}/{s2}/{s3}/{s4}/{s5}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}/{rest...}"}
+
+// Every method that a client sends, by name: the router refuses a pattern of all methods beside an impersonation link's
+// GET /{impersonation}/{user}, whose path is the more general. GET stands for HEAD too.
+var apiMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
 
 type apiCallerKey struct{}
 
@@ -55,9 +60,9 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		web.MiddlewareFunc(httpapi.Problems),
 		middleware.ThrottlePerMinute(apiPerAddress).WithBucket("halogen.api"),
 		web.MiddlewareFunc(p.authenticateAPI),
-	).Limits(web.Limits{Body: programBody})
+	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
 	for _, depth := range apiDepths {
-		api.Any(path+depth, p.serveAPI)
+		api.Match(apiMethods, path+depth, p.serveAPI)
 	}
 }
 
@@ -102,8 +107,9 @@ func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	if caller == nil {
 		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired or revoked: send a personal access token that works.")
 	}
+	r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAPI, Client: caller.client, Token: caller.token}))
 	denied := func() {
-		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Method: r.Method, Path: r.URL.Path})
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Origin: OriginOf(r), Method: r.Method, Path: r.URL.Path})
 	}
 	refusal := p.admits(r, caller.user)
 	if allowed, err := isAllowed(refusal); err != nil {

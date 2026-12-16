@@ -65,7 +65,7 @@ An OAuth token of the panel's MCP server is bound to that server (RFC 8707) and 
 | `read` | One of the list's tabs, by name |
 | `summaries` | `true` for the summaries of the columns that the list sums up |
 
-[Query strings](query.md) defines the brackets and their limits. Each parameter must name what the list offers the user, so a filter, a sort, a group or a tab that it doesn't offer is a `422` whose errors name the parameter in their `detail`, with no `pointer`, since a JSON Pointer locates the body. A field that the resource keeps out of the API is never searched, filtered, sorted, grouped or summed.
+[Query strings](query.md) defines the brackets and their limits. Each parameter must name what the list offers the user, so a filter, a sort, a group or a tab that it doesn't offer is a `422` whose errors name the parameter in their `detail`, with no `pointer`, since a JSON Pointer locates the body. A field that the resource keeps out of the API is never searched, filtered, sorted, grouped or summed, nor is a column of the relationship whose foreign key it is, as `customer__name` is of `customer_id`.
 
 The answer is the framework's paginator as it serializes, its records in `data`, each as the list's table projects it or as the resource's representation for the API answers:
 
@@ -85,7 +85,7 @@ A representation answers for a record that the user may view, so a list leaves o
 
 ## Records
 
-`GET /{resource}/{key}` answers the record as its View page projects it, or as the resource's representation answers, with no field that the resource keeps out or that the user's policies hide. `Cache-Control: private, no-cache` tells a client to ask again each time.
+`GET /{resource}/{key}` answers the record as its View page projects it, or as the resource's representation answers, with no field that the resource keeps out or that the user's policies hide, and nothing of a relationship whose foreign key is kept out. `Cache-Control: private, no-cache` tells a client to ask again each time.
 
 The record's version is its `ETag`, a strong entity tag that names the record and its version. Keep it whole, quotes included, and never read anything into it. A read with `If-None-Match` that names the current tag is a `304` with no body. A resource that checks no version sends no `ETag`.
 

@@ -19,7 +19,7 @@ import (
 // ReindexPost records the website's indexing of a saved post under the
 // staff member of the original save. It carries the post alone: the title
 // comes with the context of the request that queued it, which the job reads
-// with tenancy.Key.
+// with tenancy.Key, and so does the client that saved, which the log keeps.
 type ReindexPost struct {
 	PostID int64
 	Actor  string

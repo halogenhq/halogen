@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"net/netip"
 	"reflect"
 	"slices"
+	"uuid"
 
 	"go.laravel.com/numeric"
 
@@ -321,8 +323,9 @@ type TextInputColumn struct {
 	prefixColor, suffixColor    schema.Color
 }
 
-// NewTextInputColumn returns an input that writes field's column, text or a
-// number. A pointer column takes null for an empty input.
+// NewTextInputColumn returns an input that writes field's column: text, a
+// number, a UUID or a netip.Addr. A pointer column takes null for an empty
+// input.
 func NewTextInputColumn[V any](field *V) *TextInputColumn {
 	c := &TextInputColumn{}
 	c.column = newColumn(c, field)
@@ -425,17 +428,24 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	}
 	decimal := value == reflect.TypeFor[numeric.Decimal]()
 	number := decimal || isScalarKind(value.Kind()) && value.Kind() != reflect.String && value.Kind() != reflect.Bool
-	if !number && value.Kind() != reflect.String {
-		problems = append(problems, fmt.Errorf("the %s input column writes text or a number, which its column, whose type is %s, doesn't hold", name, shown.field.Type))
+	address := value == reflect.TypeFor[netip.Addr]() || value == reflect.TypeFor[uuid.UUID]()
+	if !number && !address && value.Kind() != reflect.String {
+		problems = append(problems, fmt.Errorf("the %s input column writes text, a number, a UUID or an IP address, which its column, whose type is %s, doesn't hold", name, shown.field.Type))
 	}
 	if c.email && number {
 		problems = append(problems, fmt.Errorf("the %s input column holds a number, which Email doesn't apply to", name))
+	}
+	if c.email && address {
+		problems = append(problems, fmt.Errorf("the %s input column holds a %s, which Email doesn't apply to", name, value))
 	}
 	if c.step != 0 && !number {
 		problems = append(problems, fmt.Errorf("the %s input column holds text, which Step doesn't apply to", name))
 	}
 	if c.searchable && number {
 		problems = append(problems, fmt.Errorf("the %s input column holds a number, which the search, matching text with LIKE, can't look in: leave Searchable off", name))
+	}
+	if c.searchable && address {
+		problems = append(problems, fmt.Errorf("the %s input column holds a %s, which the search, matching text with LIKE, can't look in: leave Searchable off", name, value))
 	}
 	input := &schema.TextInputColumn{
 		ColumnBase: base, InputMode: c.inputMode,

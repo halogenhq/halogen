@@ -64,6 +64,7 @@
                     "description": "A form body, multipart when the request uploads files.",
                     "additionalProperties": { "type": ["string", "number", "boolean"] }
                 },
+                "body": { "type": "string", "description": "A body sent as it is, such as one that doesn't parse, of the Content-Type that the headers name." },
                 "files": {
                     "type": "object",
                     "description": "The files that the request uploads, by field.",
@@ -91,7 +92,7 @@
                 },
                 "followRedirects": { "type": "boolean", "description": "Whether the request follows redirects, as a browser does." }
             },
-            "not": { "required": ["json", "form"] }
+            "not": { "anyOf": [{ "required": ["json", "form"] }, { "required": ["body", "json"] }, { "required": ["body", "form"] }] }
         },
         "file": {
             "type": "object",

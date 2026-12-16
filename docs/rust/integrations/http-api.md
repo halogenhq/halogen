@@ -46,7 +46,7 @@ The warehouse reads orders, updates them and runs the shipping actions, and `Ord
 | `create()`, `update()`, `delete()` | Opens `POST`, `PATCH` and `DELETE`, each on its own. |
 | `action::<A>()`, `bulk_action::<A>()` | Opens the action under `/actions/{action}`. |
 | `relation_manager::<M>()` | Opens the manager's link and unlink operations. |
-| `without_fields([..])` | Keeps columns from the results, the search, the filters, the sorts and the summaries, for every user. |
+| `without_fields([..])` | Keeps columns from the results, the search, the filters, the sorts, the groups and the summaries, for every user. |
 | `description(..)` | Describes the resource in the OpenAPI document. |
 
 The API's exposure is apart from `McpAccess`. The boot check refuses an action, a delete or a relation manager that the exposure opens and the resource doesn't have. The API keeps the slugs `actions`, `runs` and `search` for its own paths.
@@ -59,9 +59,9 @@ A closed operation gets a 404, and a method that the path doesn't take a 405 wit
 
 The paginator's `data` holds the table's projection, `groups` the groups of a grouped list and `summaries` the summaries that the request asked for.
 
-`GET /admin/api/orders/10263` returns the View page's projection without the kept-out fields. Keep the strong `ETag` as it comes, quotes included: a matching `If-None-Match` gets a 304 with no body. A key outside the user's scope gets a 404, and a refused `view` a 403.
+`GET /admin/api/orders/10263` returns the View page's projection without the kept-out fields. A foreign key takes its relationship along: without `user_id`, no script reads the user's name, or searches, filters, sorts or groups by it. Keep the strong `ETag` as it comes, quotes included: a matching `If-None-Match` gets a 304 with no body. A key outside the user's scope gets a 404, and a refused `view` a 403.
 
-A closure may read any column, and Halogen can't tell which, so a resource with `without_fields` gives its scripts no value that its own code computes. Computed columns and entries leave its results, a record's values come as its model serializes them, and its relationships' entries stay. The titles of the global search take the `record_title_attribute`'s value, or the route key when that attribute is kept out too, without their details, and a run's outcomes, queued or not, carry no title.
+A closure may read any column, and Halogen can't tell which, so a resource with `without_fields` gives its scripts no value that its own code computes. Computed columns and entries leave its results, and a record's values come as its model serializes them, beside the entries of the relationships that stay. A run's outcomes, queued or not, carry no title, and the API's search leaves the resource out, since a match would tell a hidden value.
 
 ## Write with the record's version
 

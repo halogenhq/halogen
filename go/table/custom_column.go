@@ -2,9 +2,13 @@ package table
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -16,8 +20,11 @@ import (
 type CustomColumn struct {
 	column[*CustomColumn]
 
-	component string
-	hostProps any
+	component   string
+	hostProps   any
+	tooltip     string
+	description any
+	cells       cells
 }
 
 // NewCustomColumn returns a column of field's column, a pointer to a field
@@ -39,6 +46,70 @@ func (c *CustomColumn) Props(props any) *CustomColumn {
 	return c
 }
 
+// Tooltip shows tooltip on hover or focus of each cell, around the
+// component: words, or a catalog's label.
+func (c *CustomColumn) Tooltip[T i18n.Words](tooltip T) *CustomColumn {
+	var key *i18n.Label
+	c.tooltip, key = i18n.WordsOf(tooltip)
+	c.texts.set("tooltip", key)
+
+	return c
+}
+
+// TooltipFunc sets each record's tooltip to what tooltip returns for it, or
+// none for "", in place of Tooltip's. The list runs it on the server, for
+// each row.
+func (c *CustomColumn) TooltipFunc[M any](tooltip func(record *M) string) *CustomColumn {
+	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
+	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
+
+	return c
+}
+
+// Description shows the value of the column of field, a pointer to another
+// field of the probe, below the component, smaller and muted.
+func (c *CustomColumn) Description[V any](field *V) *CustomColumn {
+	c.description = field
+
+	return c
+}
+
+// DescriptionFunc shows the text that description returns for each record
+// below the component, or none for "", in place of Description's column.
+// The list runs it on the server, for each row.
+func (c *CustomColumn) DescriptionFunc[M any](description func(record *M) string) *CustomColumn {
+	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
+	c.cells.description = func(record any) string { return description(rows.As[M](record)) }
+
+	return c
+}
+
+// SearchableIndividually gives the column a search of its own under its
+// header, ?search_columns[name]=, beside the table's search. It makes the
+// column searchable.
+func (c *CustomColumn) SearchableIndividually() *CustomColumn {
+	c.searchable, c.individually = true, true
+
+	return c
+}
+
+// WithoutGlobalSearch leaves the column out of the table's search, which a
+// column searched on its own may not need.
+func (c *CustomColumn) WithoutGlobalSearch() *CustomColumn {
+	c.withoutGlobalSearch = true
+
+	return c
+}
+
+// WithoutSearchFolding searches the column for its exact text, telling case
+// and accents apart, as for paths and codes. A column that isn't text keeps
+// the panel from booting.
+func (c *CustomColumn) WithoutSearchFolding() *CustomColumn {
+	c.exact = true
+
+	return c
+}
+
 func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	shown, base, err := c.resolve(probe)
 	if err != nil {
@@ -53,8 +124,22 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 		return bound{}, fmt.Errorf("the %s column's props: %w", shown.field.Column, err)
 	}
 	custom := &schema.CustomColumn{ColumnBase: base, Component: c.component, Custom: "column", Props: encoded}
+	if c.tooltip != "" {
+		custom.Tooltip = new(c.tooltip)
+	}
+	var problems []error
+	if c.description != nil {
+		description, err := probe.Resolve(c.description)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s column's description: %w", shown.field.Column, err))
+		} else {
+			custom.Description = new(description.Column)
+		}
+	}
+	cell, err := c.cells.state(probe, shown.field.Column)
+	problems = append(problems, err)
 
-	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom}, nil
+	return bound{base: &custom.ColumnBase, label: c.labelKey, source: shown, custom: custom, cell: cell}, errors.Join(problems...)
 }
 
 func (b bound) schema() (schema.Column, error) {
