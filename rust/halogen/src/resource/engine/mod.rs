@@ -1,16 +1,21 @@
-//! What a resource does with its records, whatever its model and its user: it lists, finds, offers and
-//! exports them. `#[halogen::resource]` implements [`ResourceEngine`] over each resource, and the
-//! functions here are compiled once for all of them.
+//! What a resource does with its records, whatever its model and its user: it lists, finds, offers,
+//! writes and exports them. `#[halogen::resource]` implements [`ResourceEngine`] over each resource,
+//! and the functions here are compiled once for all of them.
 
+pub(crate) mod actions;
 pub(crate) mod boot;
+pub(crate) mod children;
 pub(crate) mod columns;
 pub(crate) mod conditions;
+pub(crate) mod deletes;
 pub(crate) mod export;
 pub(crate) mod finders;
 #[cfg(test)]
 mod fixtures;
 mod full_text;
 pub(crate) mod global_search;
+pub(crate) mod imports;
+pub(crate) mod links;
 pub(crate) mod list;
 pub(crate) mod model;
 pub(crate) mod options;
@@ -21,19 +26,25 @@ pub(crate) mod records;
 pub(crate) mod relations;
 mod search;
 pub(crate) mod viewer;
+pub(crate) mod writer;
+pub(crate) mod writes;
 
 use std::collections::BTreeMap;
 
+use laravel::auth::Access;
+use laravel::validation::{Rules, Unique};
 use serde_json::Value;
 
 use self::model::ModelFacts;
 use self::query::ModelQuery;
 use self::records::Records;
 use self::viewer::Viewer;
+use self::writes::{EditForm, RecordSave, SavedPage};
 use super::{Abilities, BoxFuture, ErasedRecord};
-use crate::schema;
+use crate::form::input::FormInput;
 use crate::table::TableSpec;
 use crate::trace::Trace;
+use crate::{RecordAbility, schema};
 
 /// A resource as one request reads it: for its viewer, within its query scope, which a nested
 /// resource's parent record or a relation manager's owner narrows.
@@ -71,6 +82,39 @@ pub trait ResourceEngine: Send + Sync {
     /// What the viewer may do with each of `records`, in their order, with its version where
     /// `shows_versions`.
     fn answers<'a>(&'a self, records: &'a Records, shows_versions: bool) -> BoxFuture<'a, Vec<RowAnswers>>;
+
+    /// The resource's form, as its pages show a record and its saves write one.
+    fn edit_form(&self) -> EditForm<'_>;
+
+    /// What the policy says of `ability` on `record` for the viewer.
+    fn allows<'a>(&'a self, record: &'a ErasedRecord<'a>, ability: RecordAbility) -> BoxFuture<'a, Access>;
+
+    /// What the viewer may do to `record`: `view`, `update` and `delete`, as the policy allows.
+    fn abilities<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Abilities>;
+
+    /// Fails unless the viewer may create a record, as the policy says in a span of `trace`.
+    fn authorize_create<'a>(&'a self, trace: Trace<'a>) -> BoxFuture<'a, ()>;
+
+    /// Why the resource's `form_locked` locks the form of `record` for the viewer, if it does.
+    fn form_locked<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
+
+    /// The rules of a save of `record`, or of a create: the resource's `rules` for the viewer, with
+    /// an `exists` rule for the key of each relationship.
+    fn rules(&self, record: Option<&ErasedRecord<'_>>) -> laravel::Result<Rules>;
+
+    /// The `unique` rule of the form's column `column`, within the request's tenant.
+    fn unique_rule(&self, column: &str) -> Option<Unique>;
+
+    /// Takes the values of the form's columns from `form`, decoded as a save takes them.
+    fn decode(&self, form: &mut FormInput);
+
+    /// The viewer's save of a record, with the extra input that it takes from `form`, where an
+    /// action's replaced write writes in place of the model when `replaceable`.
+    fn save(&self, form: &mut FormInput, replaceable: bool) -> laravel::Result<Box<dyn RecordSave + '_>>;
+
+    /// The page and the toast that the resource's hooks choose for `record`, which a save `created`
+    /// or updated.
+    fn saved_page(&self, record: &ErasedRecord<'_>, created: bool) -> laravel::Result<SavedPage>;
 }
 
 /// The places of a table's actions that take the version of the record that they run on.

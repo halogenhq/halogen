@@ -90,7 +90,7 @@ fn written_cell() -> Option<String> {
 
 /// Refuses with a `403` the write of a cell that `table` shows read-only for `record`, when the
 /// current request writes one.
-pub fn check_written_cell(table: &super::TableSpec, record: &ErasedRecord<'_>) -> laravel::Result<()> {
+pub(crate) fn check_written_cell(table: &super::TableSpec, record: &ErasedRecord<'_>) -> laravel::Result<()> {
     match written_cell() {
         Some(name) if table.is_cell_disabled(&name, record) => Err(laravel::abort(403)),
         _ => Ok(()),

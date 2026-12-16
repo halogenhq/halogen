@@ -26,19 +26,15 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         #[::laravel::workflow::workflow]
         impl #workflow {
             async fn handle(self, run: &::laravel::workflow::Run) -> ::laravel::Result<()> {
-                let import = &self.import;
-                import.set_run_attributes(run);
-                let batches = run
-                    .step("plan", async { ::core::result::Result::Ok(import.batches()) })
-                    .await?;
-                for (batch, chunks) in batches.into_iter().enumerate() {
-                    let queued = run.step(::std::format!("dispatch batch {batch}"), async {
+                let run_id = run.id();
+                let dispatch = |chunks: ::core::ops::Range<u64>, batch: usize| -> ::halogen::macro_support::BoxFuture<'static, ::laravel::queue::BatchId> {
+                    let (user, import) = (::core::clone::Clone::clone(&self.user), ::core::clone::Clone::clone(&self.import));
+                    ::std::boxed::Box::pin(async move {
                         let jobs: ::std::vec::Vec<#chunk> = chunks
-                            .clone()
                             .map(|chunk| #chunk {
-                                run: run.id(),
-                                user: ::core::clone::Clone::clone(&self.user),
-                                import: ::core::clone::Clone::clone(import),
+                                run: run_id,
+                                user: ::core::clone::Clone::clone(&user),
+                                import: ::core::clone::Clone::clone(&import),
                                 chunk,
                             })
                             .collect();
@@ -46,28 +42,17 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                             .name(import.batch_name())
                             .allow_failures()
                             .finally(#batch_finished {
-                                import: ::core::clone::Clone::clone(import),
-                                run: run.id(),
+                                import: ::core::clone::Clone::clone(&import),
+                                run: run_id,
                                 batch,
                             });
                         ::halogen::macro_support::enqueue(pending).await
                     })
-                    .await?;
-                    import.wait_for_batch(run, batch, queued).await?;
-                    run.step(
-                        ::std::format!("complete batch {batch}"),
-                        import.complete(run.id(), &self.user, chunks),
-                    )
-                    .await?;
+                };
+                fn notify(user: &#user, notification: ::halogen::Notification) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+                    ::std::boxed::Box::pin(async move { (&Notifies(user)).send(notification).await })
                 }
-                // The files stay until the user is told, so that a notification that fails sends
-                // again from them.
-                run.step("finish", async {
-                    let notification = import.finish(&self.user).await?;
-                    (&Notifies(&self.user)).send(notification).await
-                })
-                .await?;
-                run.step("forget", import.discard()).await
+                self.import.run(run, &self.user, &dispatch, &notify).await
             }
 
             // A failed run keeps its files and the record of its rows, which "Try again" in the
@@ -130,96 +115,21 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         fn import_row<'a>(
             &'a self,
             user: &'a #user,
-            mut input: Map<String, Value>,
+            input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
             imported: ::core::option::Option<::halogen::import::ImportedRow<'a>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-            ::std::boxed::Box::pin(async move {
-                let ::core::option::Option::Some(import) = &self.import else {
-                    return ::core::result::Result::Err(::laravel::abort(404));
-                };
-                let importer = import.importer();
-                // The value of the column that resolves the row's record, as the form's field writes it,
-                // such as an address lowercased.
-                let resolve = match importer.resolve_column() {
-                    ::core::option::Option::Some(name) => {
-                        let value = input.get(name).cloned().unwrap_or(Value::Null);
-                        let value = match self.form.fields().find(|field| field.name() == name) {
-                            ::core::option::Option::Some(field) => field.dehydrate_state(value),
-                            ::core::option::Option::None => value,
-                        };
-                        model_facts().literal(name, ::core::clone::Clone::clone(&value)).map(|literal| (name, value, literal))
-                    }
-                    ::core::option::Option::None => ::core::option::Option::None,
-                };
-                // Rows of chunks that run at once, and of imports that overlap, find and write their
-                // record one at a time, so that two rows of one record create it once. The lock is taken
-                // before the row's transaction and outlives its commit.
-                let lock = match &resolve {
-                    ::core::option::Option::Some((name, value, _)) => ::core::option::Option::Some(
-                        ::halogen::import::record_lock(::halogen::ResourceIdentity::slug(::halogen::Resource::<#user>::identity(self)), name, value)?,
-                    ),
-                    ::core::option::Option::None => ::core::option::Option::None,
-                };
-                // Boxed, as the transaction's closure holds it: on the `sync` queue the whole run
-                // nests inside the request that starts it, and the stack holds every level of it.
-                let write = ::std::boxed::Box::pin(async move {
-                    let scope = self.current_scope();
-                    let resolved = match resolve {
-                        ::core::option::Option::Some((name, _, literal)) => {
-                            first(scoped(user, scope).filter(model_facts().column(name).eq(literal))).await?
-                        }
-                        ::core::option::Option::None => ::core::option::Option::None,
-                    };
-                    match resolved {
-                        ::core::option::Option::Some(record) => {
-                            // The update writes the file's columns alone, and the record keeps the rest.
-                            let key = route_key_of(&record)?;
-                            let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
-                            let imported: ::std::vec::Vec<&str> =
-                                names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, ::core::option::Option::Some(&imported))
-                                .await?;
-                        }
-                        ::core::option::Option::None if import.is_update_only() => {
-                            return ::core::result::Result::Ok(false);
-                        }
-                        ::core::option::Option::None => {
-                            importer.fill(&mut input);
-                            self.store_input(&self.form, user, input, related, ::core::option::Option::Some(&importer.names()), ::core::option::Option::None)
-                                .await?;
-                        }
-                    }
-                    ::core::result::Result::Ok(true)
-                });
-                // The row is recorded with its write, so that a chunk that runs again skips it.
-                let recorded = async move || match imported {
-                    ::core::option::Option::None => write.await,
-                    ::core::option::Option::Some(imported) => {
-                        transaction(true, async move || {
-                            let written = write.await?;
-                            if written {
-                                connection()?
-                                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                                    .insert(::laravel::db::values! {
-                                        import_id: imported.import,
-                                        line: i64::try_from(imported.line).unwrap_or(i64::MAX),
-                                    })
-                                    .await?;
-                            }
-                            ::core::result::Result::Ok(written)
-                        })
-                        .await
-                    }
-                };
-                match &lock {
-                    ::core::option::Option::Some(lock) => {
-                        let wait = ::laravel::time::ToSpan::seconds(::halogen::import::RECORD_LOCK_SECONDS);
-                        lock.block(wait).get(recorded).await
-                    }
-                    ::core::option::Option::None => recorded().await,
-                }
-            })
+            let ::core::option::Option::Some(import) = &self.import else {
+                return ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) });
+            };
+            ::halogen::macro_support::import_row(
+                self.engine(::core::option::Option::Some(user)),
+                ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related)),
+                import.importer(),
+                import.is_update_only(),
+                input,
+                imported,
+            )
         }
 
         fn imported_lines<'a>(
@@ -227,28 +137,11 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             import: &'a str,
             lines: ::core::ops::Range<u64>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<u64>> {
-            ::std::boxed::Box::pin(async move {
-                let line = |line: u64| i64::try_from(line).unwrap_or(i64::MAX);
-                let written: ::std::vec::Vec<i64> = connection()?
-                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                    .filter(::laravel::db::col("import_id").eq(import))
-                    .filter(::laravel::db::col("line").ge(line(lines.start)))
-                    .filter(::laravel::db::col("line").lt(line(lines.end)))
-                    .pluck("line")
-                    .await?;
-                ::core::result::Result::Ok(written.into_iter().filter_map(|line| u64::try_from(line).ok()).collect())
-            })
+            ::halogen::macro_support::imported_lines(model_facts(), import, lines)
         }
 
         fn prune_imported_rows<'a>(&'a self, imports: &'a [::std::string::String]) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-            ::std::boxed::Box::pin(async move {
-                connection()?
-                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                    .filter(::laravel::db::col("import_id").is_in(imports.iter().map(::std::string::String::as_str)))
-                    .delete()
-                    .await?;
-                ::core::result::Result::Ok(())
-            })
+            ::halogen::macro_support::prune_imported_rows(model_facts(), imports)
         }
 
         fn queue_import<'a>(
@@ -277,9 +170,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         }
 
         fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
-            ::std::boxed::Box::pin(async move {
-                connection()?.schema().has_table(::halogen::import::IMPORTED_ROWS_TABLE).await
-            })
+            ::halogen::macro_support::has_imported_rows_table(model_facts())
         }
 
         fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {

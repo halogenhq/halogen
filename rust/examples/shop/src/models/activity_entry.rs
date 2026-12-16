@@ -4,13 +4,10 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-use crate::models::User;
-
 /// An entry of the shop's activity log: who did what to which record, and which fields
 /// changed, as the panel records each of its writes, actions and security events.
 #[model(table = "activity_log")]
 #[derive(halogen::ActivityLogStore)]
-#[activity_log(user = User)]
 pub struct ActivityEntry {
     pub id: Ulid,
     pub user_id: Option<i64>,

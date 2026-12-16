@@ -6,7 +6,6 @@ use super::Declaration;
 use super::has_many::HasManyCode;
 use super::lifecycle::Lifecycle;
 use super::links::Links;
-use super::transactions::Transactions;
 use super::version::Version;
 use super::writes::write;
 use crate::relation_manager::Manager;
@@ -16,8 +15,9 @@ pub(super) struct Saving {
     pub(super) model_update: TokenStream,
     pub(super) relate_data: TokenStream,
     pub(super) relate_created: TokenStream,
-    pub(super) create_action_write: TokenStream,
-    pub(super) edit_action_write: TokenStream,
+    // The action's replaced write that a replaceable save writes through, if any.
+    pub(super) create_using: TokenStream,
+    pub(super) edit_using: TokenStream,
     pub(super) write_checks: TokenStream,
     pub(super) creates_itself: bool,
 }
@@ -116,24 +116,40 @@ impl Saving {
         // `CreateAction`, and the `EditAction` of a manager's rows or a simple resource's list, which edit
         // in a modal. A resource's `EditAction` opens its edit page, whose save is the resource's own.
         let edits_in_modal = manager.is_some() || args.simple;
-        let create_action_write = match &manager {
+        let create_using = match &manager {
             Some(_) => quote! {
-                self.header_actions
-                    .iter()
-                    .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
-                    .and_then(|entry| entry.replaced_create::<ResourceModel, #user>())
+                if self.replaceable {
+                    resource
+                        .header_actions
+                        .iter()
+                        .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
+                        .and_then(|entry| entry.replaced_create::<ResourceModel, #user>())
+                } else {
+                    ::core::option::Option::None
+                }
             },
-            None => quote!(::core::option::Option::None),
+            None => quote!({
+                let _ = self.replaceable;
+                ::core::option::Option::None
+            }),
         };
-        let edit_action_write = if edits_in_modal {
+        let edit_using = if edits_in_modal {
             quote! {
-                self.record_actions
-                    .find(::halogen::schema::BuiltinActionName::Edit.as_str())
-                    .ok()
-                    .and_then(|action| action.replaced_save())
+                if self.replaceable {
+                    resource
+                        .record_actions
+                        .find(::halogen::schema::BuiltinActionName::Edit.as_str())
+                        .ok()
+                        .and_then(|action| action.replaced_save())
+                } else {
+                    ::core::option::Option::None
+                }
             }
         } else {
-            quote!(::core::option::Option::None)
+            quote!({
+                let _ = self.replaceable;
+                ::core::option::Option::None
+            })
         };
         let edit_write_check = (!edits_in_modal).then(|| {
             quote! {
@@ -212,42 +228,72 @@ impl Saving {
             model_update,
             relate_data,
             relate_created,
-            create_action_write,
-            edit_action_write,
+            create_using,
+            edit_using,
             write_checks,
             creates_itself,
         })
     }
 }
 
-pub(super) struct Writes<'a> {
-    pub(super) user: &'a syn::Path,
-    pub(super) authorize_create: &'a TokenStream,
+pub(super) struct Facts<'a> {
+    pub(super) declared_transactions: &'a TokenStream,
+    pub(super) has_tree: bool,
     pub(super) lifecycle: &'a Lifecycle,
+    pub(super) saving: &'a Saving,
+    pub(super) version: &'a Version,
+    pub(super) columns: &'a [Ident],
     pub(super) links: &'a Links,
     pub(super) children: &'a HasManyCode,
-    pub(super) transactions: &'a Transactions,
-    pub(super) version: &'a Version,
-    pub(super) saving: &'a Saving,
-    pub(super) extended_mut: &'a Option<TokenStream>,
-    pub(super) check_version: &'a Option<TokenStream>,
+    pub(super) trash: &'a TokenStream,
 }
 
-pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenStream {
-    let Writes {
-        user,
-        authorize_create,
+// What the engine knows of the resource's writes.
+pub(super) fn write_facts(facts: Facts) -> TokenStream {
+    let Facts {
+        declared_transactions,
+        has_tree,
         lifecycle,
+        saving,
+        version,
+        columns,
         links,
         children,
-        transactions,
-        version,
-        saving,
-        extended_mut,
-        check_version,
-    } = writes;
+        trash,
+    } = facts;
+    let (has_form_locked, creates_itself) = (lifecycle.has_form_locked, saving.creates_itself);
+    let (version_check, version_column) = (version.is_checked, &version.column);
+    let (links, children) = (&links.facts, &children.facts);
+    quote! {
+        fn write_facts() -> &'static ::halogen::macro_support::WriteFacts {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::{Mask, PlainColumn as _, SecretColumn as _};
+            static FACTS: ::std::sync::LazyLock<::halogen::macro_support::WriteFacts> =
+                ::std::sync::LazyLock::new(|| ::halogen::macro_support::WriteFacts {
+                    database_transactions: #declared_transactions,
+                    has_tree: #has_tree,
+                    has_form_locked: #has_form_locked,
+                    creates_itself: #creates_itself,
+                    version_check: #version_check,
+                    version_column: #version_column,
+                    // D25: a write event masks the values of the columns whose type keeps them secret.
+                    changed: ::std::vec![#(
+                        (::laravel::model::Column::name(&ResourceModel::#columns), (&Mask(ResourceModel::#columns)).is_masked())
+                    ),*],
+                    links: ::std::vec![#(#links),*],
+                    children: ::std::vec![#(#children),*],
+                    trash: #trash,
+                });
+            &FACTS
+        }
+    }
+}
+
+// A save of one record, with the resource's hooks and the extra input that it took from the form.
+pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, saving: &Saving) -> TokenStream {
+    let Declaration { resource, user, .. } = *declaration;
     let Lifecycle {
-        take_extra_input,
+        input,
         before_create,
         after_create,
         before_save,
@@ -256,198 +302,129 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
         mutate_before_save,
         ..
     } = lifecycle;
-    let Links {
-        take: take_links,
-        sync_create,
-        sync_update,
-        add_changes,
+    let Saving {
+        create_using,
+        edit_using,
+        creates_itself,
         ..
-    } = links;
-    let HasManyCode {
-        keys: child_keys,
-        keys_ref: child_keys_ref,
-        stored: stored_children,
-        take: take_children,
-        write_create: write_create_children,
-        write_update: write_update_children,
-        add_changes: add_child_changes,
-        ..
-    } = children;
-    let Transactions {
-        store: store_transactions,
-        update: update_transactions,
-        check_form_locked,
-        declare_checked,
-        ..
-    } = transactions;
-    let take_version = &version.take;
-    let edit_action_write = &saving.edit_action_write;
-    let creates_itself = saving.creates_itself;
+    } = saving;
+    let hook = |call: &Option<TokenStream>, arguments: TokenStream| match call {
+        Some(call) => quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move {
+            #call(#arguments).await
+        }))),
+        None => quote!(::core::option::Option::None),
+    };
+    // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid and before the
+    // model's setters take them.
+    let mutate = |call: &Option<TokenStream>, arguments: TokenStream| match call {
+        Some(call) => quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move {
+            let mut data = form.take_data::<ResourceModel>();
+            #call(&mut data, #arguments).await?;
+            form.put_data(data);
+            ::core::result::Result::Ok(())
+        }))),
+        None => quote!({
+            let _ = form;
+            ::core::option::Option::None
+        }),
+    };
+    let typed = quote!(record.downcast_ref::<ResourceModel>()?);
+    let before_create = hook(before_create, quote!(&self.input, self.user));
+    let after_create = hook(after_create, quote!(#typed, &self.input, self.user));
+    let before_save = hook(before_save, quote!(#typed, &self.input, self.user));
+    let after_save = hook(after_save, quote!(#typed, &self.input, self.user));
+    let mutate_before_create = mutate(mutate_before_create, quote!(&self.input, self.user));
+    let mutate_before_save = mutate(mutate_before_save, quote!(#typed, &self.input, self.user));
+    let unused_record = |hook: &Option<TokenStream>| hook.is_none().then(|| quote!(let _ = record;));
+    let (after_create_record, before_save_record, after_save_record, mutate_save_record) = (
+        unused_record(&lifecycle.after_create),
+        unused_record(&lifecycle.before_save),
+        unused_record(&lifecycle.after_save),
+        unused_record(&lifecycle.mutate_before_save),
+    );
     quote! {
-        impl #write_target {
-            /// Creates a record from `input`, as the create page writes it, or an import's row with
-            /// its columns, `imported`, through `declared`, the resource's form or a create option
-            /// form's. The form writes an import's columns even when it shows them disabled or
-            /// read-only.
-            ///
-            /// Boxed, as is `update_input`: on the `sync` queue an import's whole run nests inside the
-            /// request that starts it, and each caller's stack would otherwise hold the write's future.
-            fn store_input<'a>(
+        /// The save of one record by `user`, within `scope`.
+        struct Save<'a> {
+            resource: &'a #resource,
+            slug: &'a str,
+            user: &'a #user,
+            scope: Scope<'a>,
+            replaceable: bool,
+            input: #input,
+        }
+
+        impl ::halogen::macro_support::RecordSave for Save<'_> {
+            fn mutate_before_create<'a>(
                 &'a self,
-                declared: &'a ::halogen::macro_support::FormSpec,
-                user: &'a #user,
-                input: Map<String, Value>,
-                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                imported: ::core::option::Option<&'a [&'a str]>,
-                using: ::core::option::Option<&'a ::halogen::ReplacedCreate<ResourceModel, #user>>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+                form: &'a mut ::halogen::macro_support::FormInput,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                #mutate_before_create
+            }
+
+            fn before_create(&self) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'_, ()>> {
+                #before_create
+            }
+
+            fn insert(
+                &self,
+                form: ::halogen::macro_support::FormInput,
+            ) -> ::halogen::macro_support::BoxFuture<'_, ::halogen::ErasedRecord<'static>> {
                 ::std::boxed::Box::pin(async move {
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "store" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    #authorize_create
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let saved = transaction(#store_transactions, async || {
-                        let mut form = ::halogen::macro_support::boxed(|| {
-                            trace.validate(validate(
-                                declared,
-                                ::halogen::form::Operation::Create,
-                                user,
-                                ::core::option::Option::None,
-                                input,
-                                related,
-                                imported,
-                            ))
-                        })
-                        .await?;
-                        #take_extra_input
-                        let child_keys = #child_keys_ref;
-                        files = ::halogen::macro_support::boxed(|| {
-                            form.store_files(declared, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None, child_keys)
-                        })
-                        .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_create
-                        #before_create
-                        let record = ::halogen::macro_support::boxed(|| trace.write(create_record(form, scope, user, using))).await?;
-                        tenant_created(&record, #creates_itself || using.is_some()).await?;
-                        #sync_create
-                        #write_create_children
-                        let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                        let key = key_value(&record)?;
-                        ::halogen::macro_support::dispatch_write(::halogen::events::RecordCreated {
-                            panel,
-                            resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                            key,
-                            actor,
-                            origin,
-                            changes,
-                        })
-                        .await?;
-                        #after_create
-                        ::halogen::macro_support::boxed(|| saved(user, &record, scope, true)).await
-                    })
-                    .await;
-                    files.settle(&saved).await;
-                    saved
+                    let (resource, scope, user) = (self.resource, self.scope, self.user);
+                    let _ = resource;
+                    let using = #create_using;
+                    let record = create_record(form, scope, user, using).await?;
+                    tenant_created(&record, #creates_itself || using.is_some()).await?;
+                    ::core::result::Result::Ok(::halogen::ErasedRecord::owned(self.slug, record))
                 })
             }
 
-            /// Updates the record whose route key is `key` from `input`, as `store_input` creates one.
-            fn update_input<'a>(
+            fn after_create<'a>(
                 &'a self,
-                user: &'a #user,
-                key: &'a str,
-                input: Map<String, Value>,
-                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                imported: ::core::option::Option<&'a [&'a str]>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                #after_create_record
+                #after_create
+            }
+
+            fn mutate_before_save<'a>(
+                &'a self,
+                form: &'a mut ::halogen::macro_support::FormInput,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                #mutate_save_record
+                #mutate_before_save
+            }
+
+            fn before_save<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                #before_save_record
+                #before_save
+            }
+
+            fn update<'a>(
+                &'a self,
+                record: &'a mut ::halogen::ErasedRecord<'static>,
+                form: ::halogen::macro_support::FormInput,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    // An import writes through the model, whatever the Edit action replaces.
-                    let using = match imported {
-                        ::core::option::Option::Some(_) => ::core::option::Option::None,
-                        ::core::option::Option::None => #edit_action_write,
-                    };
-                    #take_version
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "update" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    let mut record = trace.query(find(user, key, scope)).await?;
-                    trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                    if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
-                        return ::core::result::Result::Err(::laravel::abort_with(409, reason));
-                    }
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let updated = transaction(#update_transactions, async || {
-                        #check_form_locked
-                        #declare_checked
-                        #check_version
-                        ::halogen::macro_support::check_written_cell(
-                            &self.table,
-                            &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &record),
-                        )?;
-                        let mut form = ::halogen::macro_support::boxed(|| {
-                            trace.validate(validate(
-                                &self.form,
-                                ::halogen::form::Operation::Edit,
-                                user,
-                                ::core::option::Option::Some(&record),
-                                input,
-                                related,
-                                imported,
-                            ))
-                        })
-                        .await?;
-                        #take_extra_input
-                        let stored = to_json(&record)?;
-                        #stored_children
-                        let key = key_value(&record)?;
-                        let child_keys = #child_keys_ref;
-                        files = ::halogen::macro_support::boxed(|| {
-                            form.store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key), child_keys)
-                        })
-                        .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_save
-                        #before_save
-                        // Called as a function, so that a struct that isn't a model stays one error.
-                        let before = ::core::clone::Clone::clone(&record);
-                        ::halogen::macro_support::boxed(|| trace.write(update_record(&mut record, form, user, using))).await?;
-                        tenant_saved(&record).await?;
-                        #sync_update
-                        #write_update_children
-                        let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        if !changes.is_empty() {
-                            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                            let key = key_value(&record)?;
-                            ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
-                                panel,
-                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                                key,
-                                actor,
-                                origin,
-                                changes,
-                            })
-                            .await?;
-                        }
-                        #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(::halogen::macro_support::boxed(|| saved(user, &record, scope, false)).await?))
-                    })
-                    .await;
-                    files.settle(&updated).await;
-                    updated
+                    let (resource, user) = (self.resource, self.user);
+                    let _ = resource;
+                    let using = #edit_using;
+                    let record = record.downcast_mut::<ResourceModel>()?;
+                    update_record(record, form, user, using).await?;
+                    tenant_saved(record).await
                 })
+            }
+
+            fn after_save<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ()>> {
+                #after_save_record
+                #after_save
             }
         }
     }

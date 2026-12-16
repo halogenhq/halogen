@@ -605,6 +605,10 @@ impl TableSpec {
         }
     }
 
+    pub(crate) fn is_expandable(&self) -> bool {
+        self.expansion.is_some()
+    }
+
     /// The host's events that refresh the list beside the panel's own writes, which
     /// `live_on_channel` adds.
     pub fn live_events(&self) -> &[LiveEvent] {

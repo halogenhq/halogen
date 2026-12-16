@@ -2,18 +2,12 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
 
-use super::has_many::HasManyCode;
 use super::lifecycle::Lifecycle;
-use super::links::Links;
-use super::version::Version;
 
 pub(super) struct FormRecords<'a> {
     pub(super) resource: &'a Ident,
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
-    pub(super) version: &'a Version,
-    pub(super) links: &'a Links,
-    pub(super) children: &'a HasManyCode,
     pub(super) form_record_actions: &'a TokenStream,
     pub(super) record_title_attribute: &'a TokenStream,
 }
@@ -23,9 +17,6 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         resource,
         user,
         lifecycle,
-        version,
-        links,
-        children,
         form_record_actions,
         record_title_attribute,
     } = parts;
@@ -34,9 +25,6 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         mutate_before_fill,
         ..
     } = lifecycle;
-    let add_version = &version.add;
-    let link_record = &links.link_record;
-    let child_record = &children.record;
     quote! {
         /// The record of the edit or View page, and the page's header actions with what each
         /// is on the record for `user`. The record is projected, with its version and the
@@ -72,10 +60,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 }
                 _ => {
                     let entries = resource.form.entry_states(operation, read.record(), &attributes)?;
-                    let mut record = edit_record(resource, model)?;
-                    #child_record
-                    #add_version
-                    #link_record
+                    let mut record = edit_form(resource).page_record(read.record()).await?;
                     #mutate_before_fill
                     (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }
@@ -154,11 +139,29 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     }
 }
 
-pub(super) fn edit_record(resource: &Ident, edit_record_of: &TokenStream) -> TokenStream {
+pub(super) fn edit_form(resource: &Ident, edit_attributes: &TokenStream) -> TokenStream {
     quote! {
+        /// The resource's form, as its pages show a record and its saves write one.
+        fn edit_form(resource: &#resource) -> ::halogen::macro_support::EditForm<'_> {
+            ::halogen::macro_support::EditForm {
+                form: &resource.form,
+                attributes: #edit_attributes,
+                model: model_facts(),
+                writes: write_facts(),
+            }
+        }
+
         /// The record, projected to the attributes that the edit and View pages show.
         fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
-            resource.form.format_states(#edit_record_of)
+            edit_form(resource).edit_record(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
+        }
+
+        /// The record's version token (D24), which an action that requires one compares.
+        fn current_version(
+            resource: &#resource,
+            model: &ResourceModel,
+        ) -> ::laravel::Result<::core::option::Option<Value>> {
+            edit_form(resource).current_version(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
         }
     }
 }

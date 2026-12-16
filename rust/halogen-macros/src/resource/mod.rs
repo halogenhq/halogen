@@ -45,7 +45,6 @@ mod saving;
 mod schema;
 mod soft_deleting;
 mod tenancy;
-mod transactions;
 mod validation;
 mod version;
 pub(crate) mod view_policy;
@@ -57,10 +56,10 @@ use self::column_types::column_types;
 use self::columns::{record_title_attribute, search_columns, sort_columns, title_name, with_columns};
 use self::construct::{Constructor, constructor};
 use self::database::database;
-use self::engine::{engine, engine_of, model_facts, named_relations};
+use self::engine::{EngineParts, engine, engine_of, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
-use self::form_records::{FormRecords, edit_record, form_records};
+use self::form_records::{FormRecords, edit_form, form_records};
 use self::generics::{UserParameter, declared_user};
 use self::has_many::{has_many_code, has_many_repeaters};
 use self::infolist::Infolist;
@@ -75,11 +74,10 @@ use self::records::{RecordWrites, delete_record_write, record_writes};
 use self::relation_filters::relation_filters;
 use self::relations::relations;
 use self::resource_impl::{ResourceImpl, resource_impl};
-use self::saving::{Saving, Writes, write_impl};
+use self::saving::{Facts, Saving, save_items, write_facts};
 use self::schema::resource_schema;
 use self::soft_deleting::{SoftDeleting, soft_deleting};
 use self::tenancy::tenancy;
-use self::transactions::Transactions;
 use self::version::Version;
 use self::writes::write_helpers;
 
@@ -245,7 +243,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let action_lists = actions::action_lists(declaration, &exchange)?;
     let lifecycle = Lifecycle::of(declaration);
     let has_many = has_many_repeaters(model, form);
-    let version = Version::of(declaration, !has_many.is_empty());
+    let version = Version::of(declaration);
 
     let BoundColumns {
         columns,
@@ -267,7 +265,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let relations = relations(&relation_columns, &exchange.export_relations);
     let saving = Saving::of(declaration, &columns, &lifecycle, &version)?;
     let filters = relation_filters(declaration, table, &table_filters, &relationships);
-    let links = links(resource, &many);
+    let links = links(&many);
     if let (Some(_), Some(repeater)) = (&manager, has_many.first()) {
         return Err(syn::Error::new_spanned(
             &repeater.relation,
@@ -276,8 +274,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         ));
     }
     let children = has_many_code(resource, user, &has_many);
-    // A save's changes and a conflict's record take those of the related records too.
-    let extended_mut = (!many.is_empty() || !has_many.is_empty()).then(|| quote!(mut));
 
     let built_labels = resource_labels(declaration)?;
     // Where no registration is at hand, as in the typed URLs, a configurable resource's labels are
@@ -312,24 +308,19 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let after_save = AfterSave::of(declaration, &saved_labels)?;
     let navigation = Navigation::of(declaration)?;
     let record_title_attribute = record_title_attribute(args.record_title_attribute.as_ref());
-    let transactions = Transactions::of(
-        &args,
-        user,
-        transactions::Writes {
-            version_check: version.is_checked,
-            has_tree,
-            has_links: !many.is_empty(),
-            has_children: !has_many.is_empty(),
-            has_form_locked: lifecycle.has_form_locked,
-        },
-    );
+    let declared_transactions = match args.database_transactions {
+        Some(enabled) => quote!(::core::option::Option::Some(#enabled)),
+        None => quote!(::core::option::Option::None),
+    };
+    let database_transactions =
+        quote!(::halogen::macro_support::database_transactions::<#user>(#declared_transactions).await);
 
     let context = Context {
         resource,
         model,
         user,
         labels: &labels,
-        database_transactions: &transactions.database,
+        database_transactions: &database_transactions,
         navigation_icon: &navigation.icon,
         replaced_delete: lifecycle.replaced_delete.as_ref(),
     };
@@ -342,6 +333,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let SoftDeleting {
         items: trash_items,
         delete: model_delete,
+        trash,
         ..
     } = soft_deleting(&args, &context, |_| TokenStream::new());
     let delete_record_write = delete_record_write(declaration, &lifecycle, model_delete);
@@ -387,33 +379,10 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         relation_filters: &filters.names,
         offer_related: &filters.offer_related,
         capabilities: &capabilities.methods,
-        create_action_write: &saving.create_action_write,
         page_methods: &page_methods(declaration, &title_column)?,
     };
-    let check_version = version.check(
-        &transactions.lock_versioned,
-        &extended_mut,
-        &children.theirs,
-        &links.link_theirs,
-    );
-    let writes = Writes {
-        user,
-        authorize_create: &mode.authorize_create,
-        lifecycle: &lifecycle,
-        links: &links,
-        children: &children,
-        transactions: &transactions,
-        version: &version,
-        saving: &saving,
-        extended_mut: &extended_mut,
-        check_version: &check_version,
-    };
-    // The `Resource` impl and the writes, which a nested resource emits again for the resource bound
-    // to a parent record, whose type is `Bound` for a relation manager's owner record.
-    let write_target = match &manager {
-        None => quote!(#resource),
-        Some(_) => quote!(Bound<'_>),
-    };
+    // The `Resource` impl and the engine, which a nested resource emits again for the resource bound to a parent
+    // record, whose type is `Bound` for a relation manager's owner record.
     let mut resource_impls = resource_impl(
         &parts,
         &mode.target,
@@ -422,7 +391,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         &mode.resource_methods,
     );
     resource_impls.extend(engine_of(&mode.target, user));
-    let mut write_impls = write_impl(&write_target, &writes);
     if let Some(nested) = &mode.nested {
         resource_impls.extend(resource_impl(
             &parts,
@@ -432,7 +400,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
             &nested.methods,
         ));
         resource_impls.extend(engine_of(&nested.target, user));
-        write_impls.extend(write_impl(&nested.write_target, &writes));
     }
 
     let Projection {
@@ -440,7 +407,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         attributes_fields,
         construct,
         index_attributes,
-        edit_record_of,
+        edit_attributes,
     } = projection;
     let constructor = constructor(Constructor {
         declaration,
@@ -464,20 +431,15 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let record_writes = record_writes(RecordWrites {
         user,
         lifecycle: &lifecycle,
-        after_save: &after_save,
         saving: &saving,
         version: &version,
         can_view: &mode.can_view,
         delete_record_write: &delete_record_write,
-        record_title_attribute: &record_title_attribute,
     });
     let form_records = form_records(FormRecords {
         resource,
         user,
         lifecycle: &lifecycle,
-        version: &version,
-        links: &links,
-        children: &children,
         form_record_actions: &mode.form_record_actions,
         record_title_attribute: &record_title_attribute,
     });
@@ -485,8 +447,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         user,
         columns: &columns,
         relationships: &relationships,
-        links: &links,
-        has_links: !many.is_empty(),
         rules: &rules,
     });
     // What the list reads, with what an import or a relationship column looks a record up by: the form's columns.
@@ -499,13 +459,32 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         &table_filters,
         &filters.constrained,
     );
-    let engine = engine(declaration, &mode, &title_column, &index_attributes);
+    let engine = engine(
+        declaration,
+        EngineParts {
+            mode: &mode,
+            after_save: &after_save,
+            title_column: &title_column,
+            index_attributes: &index_attributes,
+        },
+    );
+    let write_facts = write_facts(Facts {
+        declared_transactions: &declared_transactions,
+        has_tree,
+        lifecycle: &lifecycle,
+        saving: &saving,
+        version: &version,
+        columns: &columns,
+        links: &links,
+        children: &children,
+        trash: &trash,
+    });
     let items = [
         tenancy.items,
         labels_of,
         record_titles(declaration)?,
         constructor,
-        write_impls,
+        save_items(declaration, &lifecycle, &saving),
         mode.items,
         projected_keys,
         capabilities.items,
@@ -513,17 +492,15 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         write_helpers(&columns),
         model_facts(&args, &read_columns, &named, &relations.columns),
         engine,
+        write_facts,
         record_writes,
-        change_items(&columns),
+        change_items(resource),
         database(),
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),
-        edit_record(resource, &edit_record_of),
-        version.fns.unwrap_or_default(),
-        version.current,
+        edit_form(resource, &edit_attributes),
         trash_items,
-        links.fns,
-        children.fns,
+        children.items,
         finders(&saving.creates_itself, user),
         column_types(),
         infolist.load_relations,

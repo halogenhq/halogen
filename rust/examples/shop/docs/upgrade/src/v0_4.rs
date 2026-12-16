@@ -305,11 +305,8 @@ pub mod stores_are_derives {
     use laravel::str::Ulid;
     use laravel::time::Timestamp;
 
-    use crate::models::User;
-
     #[model(table = "activity_log")]
     #[derive(halogen::ActivityLogStore)]
-    #[activity_log(user = User)]
     pub struct ActivityEntry {
         pub id: Ulid,
         pub user_id: Option<i64>,
