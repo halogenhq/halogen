@@ -106,8 +106,8 @@ pub(super) struct ModalAccess {
 }
 
 /// What one user may do in the modals of the actions that a place shows, in their order, as
-/// [`Actions::access`](super::Actions::access) and [`BulkActions::access`](super::BulkActions::access)
-/// find it: everything that the actions' schema depends on beside what they declare.
+/// `ActionsSpec::access` and `BulkActionsSpec::access` find it: everything that the actions' schema
+/// depends on beside what they declare.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ActionsAccess(pub(super) Vec<ModalAccess>);
 
