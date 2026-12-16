@@ -95,40 +95,76 @@ jobs:
           fallback: none
       - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
 
-  go:
-    needs: frontend
-    if: ${{ !cancelled() }}
+  go-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     env:
       MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
-      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - run: test -z "$(gofmt -l go)"
+      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
+      - run: |
+          status=0
+          for module in $MODULES; do
+            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
+          done
+          exit "$status"
+      - if: ${{ !cancelled() }}
+        run: go build -tags halogen_dev_mcp -o /dev/null .
+        working-directory: go/examples/demo
+
+  go-test:
+    needs: frontend
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l go)"
-      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
-      - if: ${{ !cancelled() }}
-        run: env -u DATABASE_URL go test ./...
+      - run: go test ./...
         working-directory: go
       - if: ${{ !cancelled() }}
-        run: env -u DATABASE_URL go test -tags halogen_dev_mcp ./console
+        run: go test -tags halogen_dev_mcp ./console
         working-directory: go
       - if: ${{ !cancelled() }}
         run: go test ./...
         working-directory: go/examples/demo
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --config lychee.toml --offline
+            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
+            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
+            'docs/**/*.md' CHANGELOG.md go/README.md rust/examples/demo/README.md
       - if: ${{ !cancelled() }}
-        run: go build -tags halogen_dev_mcp -o /dev/null .
-        working-directory: go/examples/demo
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
       - if: ${{ !cancelled() }}
-        run: |
-          status=0
-          for module in $MODULES; do
-            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
-          done
-          exit "$status"
+        run: cargo test -p halogen-shop --test docs_pages --locked
+        working-directory: rust
