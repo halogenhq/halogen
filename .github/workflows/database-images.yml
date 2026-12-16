@@ -1,0 +1,40 @@
+name: database-images
+
+# Copies the database images of CI's services from Docker Hub to ghcr.io/halogenhq each week, since the full matrix
+# starts some fifty services at once, which Amazon's public registry refuses without a login. A failed copy leaves the
+# last one in place.
+
+on:
+  schedule:
+    - cron: '0 1 * * 1'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/database-images.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  copy:
+    name: ${{ matrix.image }}
+    if: github.repository == 'halogenhq/halogen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      # One at a time, since the first copy of an engine creates its package.
+      max-parallel: 1
+      matrix:
+        image: ['postgres:15', 'postgres:19', 'mysql:8.4', 'mysql:9.7', 'mariadb:10.11', 'mariadb:12.3']
+    steps:
+      - run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Every platform, since the browser suite runs on arm64.
+      - run: >-
+          skopeo copy --all --retry-times 3
+          "docker://docker.io/library/$IMAGE" "docker://ghcr.io/$GITHUB_REPOSITORY_OWNER/$IMAGE"
+        env:
+          IMAGE: ${{ matrix.image }}
