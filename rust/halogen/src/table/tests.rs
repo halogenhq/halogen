@@ -7,7 +7,7 @@ use super::*;
 use crate::action::ActionName;
 use crate::entries::tests::record;
 use crate::form::OPTIONS_LIMIT;
-use crate::model_column::fixtures::{Comment, Post, User};
+use crate::model_column::fixtures::{Post, User};
 use crate::resource::{PageHeaders, TableQuery};
 use crate::schema::{Color, ColumnLayout, Icon};
 
@@ -699,7 +699,7 @@ fn what_shows_a_relation_leaves_with_its_kept_out_foreign_key() {
     let keys = [
         RelationKey::new(Post::user, RelationValue::Column("name"), "user__name"),
         RelationKey::new(Post::user, RelationValue::Column("email"), "user__email"),
-        RelationKey::new(Post::comments, RelationValue::Sum("votes"), "comments_sum_votes"),
+        RelationKey::new(Post::comments, RelationValue::Count, "comments_count"),
     ];
     let mut table = Table::with_relation_keys(keys)
         .columns((
@@ -708,7 +708,7 @@ fn what_shows_a_relation_leaves_with_its_kept_out_foreign_key() {
                 .sortable()
                 .searchable()
                 .searchable_individually(),
-            TextColumn::sum(Post::comments, Comment::VOTES).sortable(),
+            TextColumn::count(Post::comments).sortable(),
         ))
         .searchable([(Post::user, User::EMAIL)])
         .spec;
@@ -721,12 +721,12 @@ fn what_shows_a_relation_leaves_with_its_kept_out_foreign_key() {
     let table = table.withholding(&["user_id"]);
     assert_eq!(
         names(&table.to_schema().columns),
-        [json!("title"), json!("comments_sum_votes")]
+        [json!("title"), json!("comments_count")]
     );
     assert_eq!(table.searchable_columns(), ["title"]);
     assert_eq!(table.search_labels(), None);
     assert!(table.individual_searches(&query).is_empty());
-    assert_eq!(table.sort_names(), ["comments_sum_votes"]);
+    assert_eq!(table.sort_names(), ["comments_count"]);
     assert_eq!(table.sort_columns("user__name"), None);
 }
 
