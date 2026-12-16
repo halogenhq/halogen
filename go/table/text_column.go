@@ -66,11 +66,15 @@ func NewTextColumn[V any](field *V) *TextColumn {
 //
 //	table.NewRelationshipTextColumn(&p.Author, "name")
 //
+// A relationship to many records, such as &p.Tags, shows the list of their
+// values, which List, Bulleted and LimitList format. Its setters are checked
+// against the column's type, or a list of it for a relationship to many.
+//
 // The column is named after the relationship and the column, author__name.
 // The list sorts and searches it through a belongs_to relationship, with
 // the records that relate none last in both directions, unless it pages by
 // cursor.
-func NewRelationshipTextColumn[R any](relation **R, column string) *TextColumn {
+func NewRelationshipTextColumn[R any](relation *R, column string) *TextColumn {
 	c := newTextColumn(relation)
 	c.kind, c.relatedColumn = kindRelated, column
 
@@ -146,12 +150,14 @@ func NewAvgTextColumn[R any](relation *R, column string) *TextColumn {
 // computes from each record, which the list sorts by the columns that
 // SortableBy names and searches through those that SearchableBy names:
 //
-//	table.NewComputedTextColumn("words", func(p *models.Post) any { return wordCount(p.Content) })
+//	table.NewComputedTextColumn("words", func(p *models.Post) int { return wordCount(p.Content) })
 //
-// A value that doesn't encode as JSON shows nothing.
-func NewComputedTextColumn[M any](name string, state func(record *M) any) *TextColumn {
+// Its setters are checked against V, as a column's are against its field's
+// type, so a V of any takes no date, list or text format. A value that
+// doesn't encode as JSON shows nothing.
+func NewComputedTextColumn[M, V any](name string, state func(record *M) V) *TextColumn {
 	c := newTextColumn(nil)
-	c.kind, c.name, c.model = kindComputed, name, reflect.TypeFor[M]()
+	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
 	c.state = func(record any) any { return state(rows.As[M](record)) }
 
 	return c
@@ -325,7 +331,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		return bound{}, err
 	}
 	field := shown.field
-	format, render, formatErr := textformat.Bind(&c.formatter, field.Type, c.kind == kindComputed, "the "+field.Column+" column")
+	format, render, formatErr := textformat.Bind(&c.formatter, field.Type, false, "the "+field.Column+" column")
 	problems := []error{formatErr}
 	// A clamped column's text wraps up to its lines.
 	if c.wrap || format.LineClamp != nil {
