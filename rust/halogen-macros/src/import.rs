@@ -267,9 +267,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 };
                 let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
-                // The sync queue runs the entire workflow inline, so give it a stack apart from the HTTP request.
-                let started = ::laravel::task::spawn(async move { start.await }).await??;
-                match started {
+                match ::halogen::macro_support::on_own_task(start).await? {
                     ::laravel::workflow::Started::Existing(_) => {
                         import.discard().await?;
                         ::core::result::Result::Err(::halogen::import::QueuedImport::already_running::<#user>().await?)

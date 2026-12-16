@@ -76,6 +76,16 @@ pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))
 }
 
+/// Runs `dispatch` on a task of its own, since the `sync` queue runs a dispatched job's whole work inside
+/// the dispatch, whose stack would otherwise add to the request's.
+pub async fn on_own_task<T, D>(dispatch: D) -> laravel::Result<T>
+where
+    T: Send + 'static,
+    D: IntoFuture<Output = laravel::Result<T>, IntoFuture: Send> + Send + 'static,
+{
+    laravel::task::spawn(async move { dispatch.await }).await?
+}
+
 // `boxed` for a future that can't be named as `Send`, such as an async closure's.
 #[inline(never)]
 pub(crate) fn pinned<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>> {
