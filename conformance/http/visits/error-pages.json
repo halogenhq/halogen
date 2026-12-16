@@ -40,7 +40,7 @@
                 "path": "/admin/nope",
                 "partial": { "component": "Halogen/Error", "only": ["navigationBadges"] }
             },
-            "response": { "status": 404, "component": "Halogen/Error", "props": { "$etc": true } }
+            "response": { "status": 404, "component": "Halogen/Error", "props": { "navigationBadges": {}, "$etc": true } }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/nope" },
