@@ -57,8 +57,9 @@ type panelBroadcasting struct {
 // and one for each hundred records of a run on many, to every browser but
 // the tab that wrote them, through the application's default broadcast
 // connection, Reverb's in production. Each page reloads what it shows under
-// its user's own query scope and policy, so the broadcast carries IDs alone. The panel authorizes its private and presence
-// channels at POST {path}/broadcasting/auth, and under a tenant at
+// its user's own query scope and policy, so the broadcast carries IDs alone.
+// The panel authorizes its private and presence channels at
+// POST {path}/broadcasting/auth, and under a tenant at
 // POST {path}/{tenant}/broadcasting/auth, behind its own middleware, and
 // adds the Reverb server's origin to its Content Security Policy's
 // connect-src. Without a Reverb connection, as with BROADCAST_CONNECTION=log,
