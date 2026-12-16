@@ -13,7 +13,7 @@ prerequisites:
 filament: Validation
 ---
 
-Choose a rule by the value you need to check. The panel runs each rule that applies on the server, including the constraints that the browser also enforces.
+Choose a rule by the value you need to check. The panel runs each rule that applies on the server, the constraints that the browser also enforces included.
 
 ## Reading the rule tables
 
@@ -25,7 +25,7 @@ Most rules skip a blank or absent value. Add a requirement to refuse one. Rules 
 
 ## Requirements
 
-A single matching condition makes the field required. Conditional requirements are [expressions](expressions.md), which the browser and the server evaluate. Each fails with the rule name `required` and the same message.
+One matching condition makes the field required. Conditional requirements are [expressions](expressions.md), which the browser and the server evaluate. Each fails with the rule name `required` and the same message.
 
 | Method | Arguments | Requires a value when | Message |
 |---|---|---|---|
@@ -38,11 +38,11 @@ A single matching condition makes the field required. Conditional requirements a
 | `RequiredIfAccepted` | `*bool` field | The other field is true | The :attribute field is required. |
 | `RequiredWhen` | `*form.Expression` | The expression holds | The :attribute field is required. |
 
-Blank includes `nil`, whitespace-only text and empty slices and maps. The values `0` and `false` count as filled. `RequiredWhen` replaces the conditions that `RequiredIf` and the others gave the field before it, so call it first.
+Blank includes `nil`, text of whitespace alone, and empty slices and maps. The values `0` and `false` count as filled. `RequiredWhen` replaces the conditions that `RequiredIf` and the others gave the field before it, so call it first.
 
 ## Text rules
 
-`TextInput`, `Textarea` and `MarkdownEditor` take these rules. Text lengths count characters. `Length(int)` sets equal minimum and maximum lengths, so either message can apply. The alpha rules recognize letters and digits of every script.
+`TextInput`, `Textarea` and `MarkdownEditor` take these rules. Text lengths count characters. `Length(int)` sets equal minimum and maximum lengths, so either message can apply. The alpha rules recognize the letters and digits of every script.
 
 | Method | Arguments | Rule name | Default message |
 |---|---|---|---|
@@ -71,9 +71,9 @@ Blank includes `nil`, whitespace-only text and empty slices and maps. The values
 | `Email` | None, `TextInput` alone | `email` | The :attribute field must be a valid email address. |
 | `URL` | None, `TextInput` alone | `url` | The :attribute field must be a valid URL. |
 
-`TextInput.Tel` adds a `regex` check. A pattern that doesn't compile stops boot. The browser checks the whole value against `Regex`, so anchor the pattern for both to agree, and keep to syntax that JavaScript's `v` flag accepts.
+`TextInput.Tel` adds a `regex` check. A pattern that doesn't compile stops the boot. The browser checks the whole value against `Regex`, so anchor the pattern for both to agree, and keep to syntax that JavaScript's `v` flag accepts.
 
-`OneTimeCodeInput.Length` takes a `uint8` and requires that many ASCII digits, six unless set. Zero stops boot. The rule name is `digits`, and the default message for six reads "The :attribute field must be 6 digits."
+`OneTimeCodeInput.Length` takes a `uint8` and requires that many ASCII digits, six unless set. Zero stops the boot. The rule name is `digits`, and the default message for six reads "The :attribute field must be 6 digits."
 
 ## Numbers
 
@@ -91,9 +91,9 @@ These rules belong to `TextInput`. A number column makes the input numeric, and 
 | `LT` | Pointer to a number field | `lt` | The :attribute field must be less than :value. |
 | `LTE` | Pointer to a number field | `lte` | The :attribute field must be less than or equal to :value. |
 
-`GT` and the other comparisons stop boot when the other field's column isn't a number.
+`GT` and the other comparisons stop the boot when the other field's column isn't a number.
 
-A `Slider` checks its bounds on save with three failures:
+A `Slider` checks its bounds on save, with three failures:
 
 - A single value outside the bounds gives "The :attribute field must be between :min and :max." under the rule name `between`.
 - A range outside them gives "The :attribute field must be a range within :min and :max." under `between`.
@@ -101,7 +101,7 @@ A `Slider` checks its bounds on save with three failures:
 
 ## Other fields and prohibited values
 
-`Confirmed` compares the field with the field whose column is its own with `_confirmation` appended, such as `password_confirmation`. A prohibited field must be empty. A `Checkbox` or `Toggle` with both `Accepted` and `Declined` stops boot.
+`Confirmed` compares the field with the field named after its column with `_confirmation` appended, such as `password_confirmation`, which an [extra input](extra-inputs.md) can hold. A prohibited field must be empty. A `Checkbox` or `Toggle` with both `Accepted` and `Declined` stops the boot.
 
 | Method | Arguments | Rule name | Default message |
 |---|---|---|---|
@@ -130,11 +130,11 @@ A `Slider` checks its bounds on save with three failures:
 | `ExistsIn` | `func(*R) *V`, a column of any model | `exists` | The selected :attribute is invalid. |
 | `ExistsInWhere` | A column and `func(*model.Builder[R]) *model.Builder[R]` | `exists` | The selected :attribute is invalid. |
 
-`UniqueIn(func(p *models.Product) *string { return &p.SKU })` checks the named model's connection and table, and leaves out the record that a record page edits. In a panel with tenants, it checks the tenant's records alone when a resource that tenants own keeps the model, as that resource's `Unique` does. A `UniqueWhere` over another model than the resource's stops boot.
+`UniqueIn(func(p *models.Product) *string { return &p.SKU })` checks the named model's connection and table, and leaves out the record that a record page edits. In a panel with tenants, it checks the tenant's records alone when a resource that tenants own keeps the model, as that resource's `Unique` does. A `UniqueWhere` over another model than the resource's stops the boot.
 
-A resource whose tenant owns its records through a relationship can't check `Unique` across every tenant: boot stops until `UniqueWhere` narrows the check. Dashboard filters, repeater items, action modals and the forms of schema pages and record pages refuse `Unique` at boot; a modal and a page's form take `UniqueIn`.
+A resource whose tenant owns its records through a relationship can't check `Unique` across every tenant: the boot stops until `UniqueWhere` narrows the check. Dashboard filters, repeater items, action modals and the forms of [schema pages](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [record pages](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) refuse `Unique` at boot, since none of them has a model of its own. A modal and a page's form take `UniqueIn`, which names its column.
 
-Use `Relationship` on a `Select` when a record must also pass the related resource's policy and query scope.
+Use `Relationship` on a [Select](select.md) when a record must also pass the related resource's policy and query scope.
 
 ## Lists and choices
 
@@ -147,13 +147,13 @@ A disabled or unknown fixed option of a `Select`, `Radio` or `CheckboxList` give
 
 `MinItems` and `MaxItems` belong to a multiple `Select`, `CheckboxList`, `TagsInput`, `Repeater` and `Builder`.
 
-`Distinct` takes no argument and requires a value that no other item of the repeater or builder holding the field has. It marks the later of two items alike with "The :attribute field has a duplicate value." and skips blanks. It also catches the same option chosen in two items. `TagsInput.TagRules` takes Laravel for Go's rules and reports an error under the tag's position, such as `tags.2`. Repeater and builder errors name the item's position and field, such as `addresses.0.city`.
+`Distinct` takes no argument and requires a value that no other item of the repeater or builder holding the field has. It marks the later of two equal items with "The :attribute field has a duplicate value." and skips blanks. It also catches the same option chosen in two items. `TagsInput.TagRules` takes Laravel for Go's rules and reports an error under the tag's position, such as `tags.2`. Repeater and builder errors name the item's position and field, such as `addresses.0.city`.
 
 Processing limits apply before the rules of each item. A multiple choice or a tag list over its limit fails with `422` and "The :attribute field has more than :max items." A repeater or builder list over its limit fails with `413`.
 
 ## Date comparisons
 
-`DateTimePicker` compares its value with another date field of the form. [Date pickers](date-time-picker.md) also check the format for the stored instant, wall time or calendar date. Each takes a pointer to a field of type `time.Time`, `date.Date` or a pointer to either.
+`DateTimePicker` compares its value with another date field of the form. [Date pickers](date-time-picker.md) also check the format of the stored instant, wall time or calendar date. Each takes a pointer to a field of type `time.Time`, `date.Date` or a pointer to either.
 
 | Method | Arguments | Rule name | Default message |
 |---|---|---|---|
@@ -162,7 +162,7 @@ Processing limits apply before the rules of each item. A multiple choice or a ta
 | `Before` | Pointer to a date field | `before` | The :attribute field must be a date before :date. |
 | `BeforeOrEqual` | Pointer to a date field | `before_or_equal` | The :attribute field must be a date before or equal to :date. |
 
-For fixed bounds and clock comparisons, use the picker's setters below. Instant bounds follow the picker's time zone. A calendar date compares as its own day. Relative rules read the server's clock when they validate.
+For fixed bounds and comparisons with the clock, use the picker's setters below. Instant bounds follow the picker's time zone. A calendar date compares as its own day. Relative rules read the server's clock when they validate.
 
 | Method | Arguments | Rule name | Failure message |
 |---|---|---|---|
@@ -175,7 +175,7 @@ For fixed bounds and clock comparisons, use the picker's setters below. Instant 
 | `TimePicker.MinTime` | `string`, such as `"07:00"` | `min_time` | The :attribute field must be a time after or equal to :time. |
 | `TimePicker.MaxTime` | `string`, such as `"18:00"` | `max_time` | The :attribute field must be a time before or equal to :time. |
 
-`AfterDate` and `BeforeDate` fill `:date` with `today` or `now`. Hour steps accept 1 to 23. Minute and second steps accept 1 to 59. Other values stop boot. With an hour or minute step and no second step, a time with seconds gives "The :attribute field must be a time in whole minutes."
+`AfterDate` and `BeforeDate` fill `:date` with `today` or `now`. Hour steps take 1 to 23, and minute and second steps 1 to 59. Other values stop the boot. With an hour or minute step and no second step, a time with seconds gives "The :attribute field must be a time in whole minutes."
 
 ## Files and specialized fields
 

@@ -32,7 +32,7 @@ The customers' form lists the addresses that an order can ship to. The team adds
 <details>
 <summary>Boot error</summary>
 
-`laravel.New` returns, for a repeater of `models.Address` over a customer's tags, a `*db.JSON[[]string]`:
+For a repeater of `models.Address` over a customer's tags, a `*db.JSON[[]string]`, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 4: the tags repeater's items are string, but its Schema's function takes items of type models.Address
@@ -40,52 +40,52 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 </details>
 
-A save writes a JSON list whole. A field of the item that the form leaves out takes its zero value, so give each member that must survive a save a field of its own.
+A save writes a JSON list whole. A member of the item that the form leaves out takes its zero value, so give each member that must survive a save a field of its own.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Item fields](#schema) | `Schema`, `Columns` | `func(item *T) []form.Component`, `int` | Defines one item form, and how many columns it lays out in. |
-| [Table rows](#table) | `Table` | `...*form.TableColumn` | Presents items as rows. |
-| [Item columns](#grid) | `Grid` | `int` | Lays cards out in columns. |
+| [Table rows](#table) | `Table` | `...*form.TableColumn` | Shows the items as rows. |
+| [Item columns](#grid) | `Grid` | `int` | Lays the cards out in columns. |
 | [Single-field items](#simple) | `Simple` | `func(item *T) form.Component` | Shows one field per item. |
-| [Reduced spacing](#compact) | `Compact` | None | Reduces spacing. |
-| [Item heading value](#item_label) | `ItemLabel` | `func(item *T) *V` | Uses a field's value as the heading. |
+| [Reduced spacing](#compact) | `Compact` | None | Reduces the spacing. |
+| [Item heading value](#item_label) | `ItemLabel` | `func(item *T) *V` | Heads each item with a field's value. |
 | [Item positions](#item_numbers) | `ItemNumbers` | None | Numbers the headings. |
 | [Wrapped item headings](#without_item_label_truncation) | `WithoutItemLabelTruncation` | None | Wraps long headings. |
 | [Add-button label](#add_action_label) | `AddActionLabel` | `string` or an `i18n.Label` | Names the add button. |
 | [Add-button position](#add_action_alignment) | `AddActionAlignment` | `schema.Alignment` | Aligns the add button. |
-| [Insertion between items](#add_between) | `AddBetween` | None | Inserts between cards. |
+| [Insertion between items](#add_between) | `AddBetween` | None | Offers a button between cards. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Sets the minimum count. |
 | [Maximum count](#max_items) | `MaxItems` | `int` | Sets the maximum count. |
 | [Initial item count](#default_items) | `DefaultItems` | `int` | Chooses the starting count. |
 | [Copying items](#cloneable) | `Cloneable` | None | Duplicates an item. |
-| [Folding items](#collapsible) | `Collapsible` | None | Allows folding. |
-| [Initially folded items](#collapsed) | `Collapsed` | None | Starts folded. |
-| [Insertion controls](#without_adding) | `WithoutAdding` | None | Hides insertion controls. |
-| [Removal controls](#without_deleting) | `WithoutDeleting` | None | Prevents removal through the control. |
-| [Confirmation before removal](#requires_delete_confirmation) | `RequiresDeleteConfirmation` | None | Confirms removal. |
+| [Folding items](#collapsible) | `Collapsible` | None | Lets the user fold items. |
+| [Initially folded items](#collapsed) | `Collapsed` | None | Starts with the items folded. |
+| [Insertion controls](#without_adding) | `WithoutAdding` | None | Hides the controls that add items. |
+| [Removal controls](#without_deleting) | `WithoutDeleting` | None | Hides the controls that remove items. |
+| [Confirmation before removal](#requires_delete_confirmation) | `RequiresDeleteConfirmation` | None | Confirms a removal. |
 | [Actions on item values](#extra_item_actions) | `ExtraItemActions` | `func(item *T) []form.Action` | Runs a browser action on an item. |
-| [Fixed insertion order](#without_reordering) | `WithoutReordering` | None | Hides movement controls. |
+| [Fixed insertion order](#without_reordering) | `WithoutReordering` | None | Hides the movement controls. |
 | [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | None | Offers up and down buttons. |
-| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Bounds processing work. |
+| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Bounds the work of a request. |
 | [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | None | Lifts the processing cap. |
-| [Persistent item positions](#order_column) | `OrderColumn` | `func(record *R) *V` over an integer column | Stores related positions. |
+| [Persistent item positions](#order_column) | `OrderColumn` | `func(record *R) *V` over an integer column | Stores the related records' positions. |
 | [Hooks on related records](#hooks-on-related-records) | `AfterCreate` | `func(ctx context.Context, record *R) error` | Runs after an insert. |
 | [Hooks on related records](#hooks-on-related-records) | `AfterSave` | `func(ctx context.Context, record *R) error` | Runs after a change. |
-| [Hooks on related records](#hooks-on-related-records) | `BeforeDelete` | `func(ctx context.Context, record *R) error` | Runs before removal. |
-| [Hooks on related records](#hooks-on-related-records) | `AfterDelete` | `func(ctx context.Context, record *R) error` | Runs after removal. |
+| [Hooks on related records](#hooks-on-related-records) | `BeforeDelete` | `func(ctx context.Context, record *R) error` | Runs before a removal. |
+| [Hooks on related records](#hooks-on-related-records) | `AfterDelete` | `func(ctx context.Context, record *R) error` | Runs after a removal. |
 
 See [Field basics](field-basics.md) for the settings that every field shares and [Validation rules](validation-rules.md) for list and field errors.
 
 ## Items
 
-An item submits an object. The second address's city has the path `addresses.1.city`, and an error on it shows under that input. Expressions and dependent choices read the values of their own item.
+An item submits an object. The second address's city has the path `addresses.1.city`, and an error on it shows under that input. Expressions, dependent choices and [live fields](live-fields.md#fill-an-items-fields) read the values of their own item.
 
-An upload in an item takes a token for that item's field, or a file that the field already holds in one of the record's items. Because a save replaces the entire JSON list, denying a user one of the item's fields makes the list read-only for them. A repeater of related records writes each field that the user may change.
+An upload in an item takes a token for that item's field, or a file that the field already holds in one of the record's items. Because a save replaces the whole JSON list, denying a user one of the item's fields makes the list read-only for them. A repeater of related records writes each field that the user may change.
 
-`Distinct` marks the later of two items that hold the same value. It skips `false` and blank text, which is why several addresses can have the primary switch off.
+`Distinct` marks the later of two items that hold the same value. It skips `false` and blank text, so several addresses can have the primary switch off.
 
 ### Item fields [#schema]
 
@@ -105,7 +105,7 @@ The forms below share `addressFields`, the address's label, street, city and cou
 
 ### Table rows [#table]
 
-Give `Table` one `form.NewTableColumn` for each component of the item, in the same order. The headers replace the visible labels, which screen readers still read. A count that doesn't match stops boot:
+Give `Table` one `form.NewTableColumn` for each component of the item, in the same order. The headers replace the visible labels, which screen readers still read. A count that doesn't match stops the boot:
 
 ```text
 the addresses repeater's table has 3 columns for the 4 components of its items
@@ -195,13 +195,13 @@ Adding, copying and removing items changes the unsaved list. The server checks t
 
 ### Minimum count [#min_items]
 
-`MinItems` refuses a shorter list on the server, and a form without a value starts with that many items. A minimum above the maximum stops boot.
+`MinItems` refuses a shorter list on the server, and a form without a value starts with that many items. A minimum above the maximum stops the boot.
 
 [`Repeater.MinItems` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Repeater.MinItems)
 
 ### Maximum count [#max_items]
 
-This form holds two addresses. At two, the control stops offering additions, and the server rejects a longer list.
+This form holds two addresses. At two, the control stops offering additions, and the server refuses a longer list.
 
 ::include[../../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/17]{meta='title="admin/customers.go"'}
 
@@ -209,7 +209,7 @@ This form holds two addresses. At two, the control stops offering additions, and
 
 ### Initial item count [#default_items]
 
-`DefaultItems` starts a form without a value with that many items of the item form's defaults, or with `MinItems` when that is more. The edit page shows the stored items. A starting count above `MaxItems` stops boot:
+`DefaultItems` starts a form without a value with that many items of the item form's defaults, or with `MinItems` when that's more. The edit page shows the stored items. A starting count above `MaxItems` stops the boot:
 
 ```text
 the addresses repeater starts with 6 items, but holds at most 5
@@ -235,7 +235,7 @@ the addresses repeater starts with 6 items, but holds at most 5
 
 ### Initially folded items [#collapsed]
 
-`Collapsed` starts with the headings. An error opens the address that holds the invalid field.
+`Collapsed` starts with the headings alone. An error opens the address that holds the invalid field.
 
 ::include[../../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/21]{meta='title="admin/customers.go"'}
 
@@ -267,7 +267,7 @@ the addresses repeater starts with 6 items, but holds at most 5
 
 ### Actions on item values [#extra_item_actions]
 
-`ExtraItemActions` adds browser actions to each item. **Copy street** copies the street of its own address. An action that runs on the server stops boot.
+`ExtraItemActions` adds browser actions to each item. **Copy street** copies the street of its own address. An action that runs on the server stops the boot.
 
 ::include[../../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/25]{meta='title="admin/customers.go"'}
 
@@ -295,7 +295,7 @@ Drag a handle, or press `Space` or `Enter` on it to pick up an item. Move the it
 
 ## Limits
 
-Each list has its own processing cap, including a list inside another item. The cap covers stored and submitted lists, whatever `MaxItems` says.
+Each list has its own processing cap, a list inside another item included. The cap covers stored and submitted lists, whatever `MaxItems` says.
 
 ### Processing limit [#max_items_for_processing]
 
@@ -317,7 +317,7 @@ Laravel for Go has a [request limit](https://laravel.com/go/docs/0.x/routing#req
 
 ::include[../../../go/examples/shop/docs/forms/repeater/admin/orders.go#forms/repeater/28]{meta='title="admin/orders.go"'}
 
-The panel needs a resource of the related model, whose policy decides the writes. Without it, boot stops:
+The panel needs a resource of the related model, whose policy decides the writes. Without it, the boot stops:
 
 ```text
 its items repeater writes the records of models.OrderItem, which the panel has no resource of: add that model's resource, whose policy decides who writes them
@@ -335,7 +335,7 @@ Each submitted item carries the key of its record:
 
 A relationship select in an item takes a record that it offers the user. A line also keeps the product that it has, even one that the user can't see.
 
-The related policy decides `Create` once per save, and `Update` or `Delete` for each record. A denial or a hook's error rolls back the entire save. The related model's own hooks and events run on each write, and the order's `RecordUpdated` event has one change for the whole list.
+The related policy decides `Create` once per save, and `Update` or `Delete` for each record. A denial or a hook's error rolls back the whole save. The related model's own hooks and events run on each write, and the order's `RecordUpdated` event has one change for the whole list.
 
 Edit a large collection, or records that need separate saves, filters or actions, through a [nested resource](../resources/nested-resources.md).
 
@@ -375,7 +375,7 @@ A hook takes the request's context and the related record. Here `AfterCreate` ta
 
 `AfterCreate` runs before the record's own nested lists are written, and `AfterSave` only after an update that changed something. `BeforeDelete` runs once the policy allows the delete, and `AfterDelete` receives the record as it was. An error rolls back the transaction and answers with its own status.
 
-A hook over another model stops boot:
+A hook over another model stops the boot:
 
 ```text
 the items repeater: its AfterCreate takes a *models.Order, but its records are models.OrderItem
@@ -396,6 +396,7 @@ This [test](../testing/forms.md) submits **Home** and **Office** as primary addr
 ## See also
 
 - How-to: [Validate input](validation.md)
+- How-to: [React to input on the server](live-fields.md)
 - How-to: [Nest a resource under its parent](../resources/nested-resources.md)
 - Reference: [RepeatableEntry](../infolists/repeatable-entry.md)
 - Explanation: [The life of a write](../concepts/writes.md)

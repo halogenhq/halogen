@@ -21,7 +21,7 @@ prerequisites:
 
 **Binds to:** two fields that hold the same kind of moment: a `time.Time` or a `date.Date` of `go.laravel.com/date`, or a pointer to either for a nullable column.
 
-**Compiles only on:** two `form.Moment` fields. Two kinds of moment fail the boot. The first pick sets the start and the second sets the end. The server accepts both ends or neither and requires the end at or after the start. Clearing one end clears both; a start that isn't nullable requires the range. The range is labelled from the start's column unless `Label` says otherwise.
+**Compiles only on:** two `form.Moment` fields. Two kinds of moment fail the boot. The first pick sets the start and the second sets the end. The server accepts both ends or neither and requires the end at or after the start. Clearing one end clears both, and a start that isn't nullable requires the range. The range takes its label from the start's column unless `Label` says otherwise.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -38,39 +38,39 @@ string does not satisfy form.Moment (string missing in time.Time | go.laravel.co
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Field label](#label) | `Label` | words or an `i18n.Label` | Replace the start's label with text or a catalog's label. |
-| [Supporting text](#helper_text) | `HelperText` | words or an `i18n.Label` | Associate a description below the field with its control. |
-| [Required value](#required) | `Required` | — | Require both ends on Create and Edit. |
-| [Calendar days](#without_time) | `WithoutTime` | — | Remove time entry. |
-| [Hours and minutes](#without_seconds) | `WithoutSeconds` | — | Omit seconds from entry and write whole minutes. |
-| [Visible seconds](#seconds) | `Seconds` | — | Show seconds, overriding a panel default that omits them. |
-| [Display time zone](#timezone) | `Timezone` | `string` | Interpret and display instants in an IANA zone while submitting UTC. |
+| [Field label](#label) | `Label` | Words or an `i18n.Label` | Name both ends together. |
+| [Supporting text](#helper_text) | `HelperText` | Words or an `i18n.Label` | Explain the interval. |
+| [Required value](#required) | `Required` | None | Require both ends on Create and Edit. |
+| [Calendar days](#without_time) | `WithoutTime` | None | Pick dates alone. |
+| [Hours and minutes](#without_seconds) | `WithoutSeconds` | None | Omit seconds and write whole minutes. |
+| [Visible seconds](#seconds) | `Seconds` | None | Show seconds, over a panel default that omits them. |
+| [Display time zone](#timezone) | `Timezone` | `string` | Show instants in an IANA zone while submitting UTC. |
 | [Earliest day](#min_date) | `MinDate` | `date.Date` | Reject dates before the day at either end. |
 | [Latest day](#max_date) | `MaxDate` | `date.Date` | Reject dates after the day at either end. |
-| [After the server clock](#after_date) | `AfterDate` | `form.RelativeDate` | Require a start later than `form.RelativeDateNow`, or on a later day than `form.RelativeDateToday`, read when the form validates. |
-| [Unavailable days](#disabled_dates) | `DisabledDates` | `...date.Date` | Strike the days from the calendar and reject them on save. |
+| [After the server clock](#after_date) | `AfterDate` | `form.RelativeDate` | Require a start after now or after today. |
+| [Unavailable days](#disabled_dates) | `DisabledDates` | `...date.Date` | Exclude days at either end. |
 | [Hour increments](#hours_step) | `HoursStep` | `int` | Require an hour divisible by a step from 1 to 23. |
 | [Minute increments](#minutes_step) | `MinutesStep` | `int` | Require a minute divisible by a step from 1 to 59. |
-| [Second increments](#seconds_step) | `SecondsStep` | `int` | Show seconds and require them to be divisible by a step from 1 to 59. |
-| [Starting weekday](#first_day_of_week) | `FirstDayOfWeek` | `time.Weekday` | Start the calendar's weeks on a day other than the request locale's. |
-| [Empty calendar position](#default_focused_date) | `DefaultFocusedDate` | `date.Date` | Open an empty calendar on the day instead of today. |
-| [Grid span](#column_span) | `ColumnSpan`, `ResponsiveColumnSpan` | `int`, or a `schema.Responsive` span | Choose a fixed or responsive number of parent-grid columns for the range. |
-| [Full grid row](#column_span_full) | `ColumnSpanFull` | — | Span every column of the parent grid at every container size. |
-| [Starting grid column](#column_start) | `ColumnStart` | `schema.Responsive[int]` | Choose a one-based starting column, with responsive values. |
-| [Visual grid order](#column_order) | `ColumnOrder` | `schema.Responsive[int]` | Place negative orders before unordered components and positive orders after them. |
-| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omit the range on the Create, Edit or View operation. |
-| [Visible while an expression holds](#visible_when) | `VisibleWhen` | `*form.Expression` | Evaluate the expression over live values and show the range only while it holds. |
-| [Hidden while an expression holds](#hidden_when) | `HiddenWhen` | `*form.Expression` | Hide the range while the expression holds. |
+| [Second increments](#seconds_step) | `SecondsStep` | `int` | Show seconds and require a step from 1 to 59. |
+| [Starting weekday](#first_day_of_week) | `FirstDayOfWeek` | `time.Weekday` | Choose the calendar's first weekday. |
+| [Empty calendar position](#default_focused_date) | `DefaultFocusedDate` | `date.Date` | Open an empty calendar on the day. |
+| [Grid span](#column_span) | `ColumnSpan`, `ResponsiveColumnSpan` | `int`, or a `schema.Responsive` span | Set the range's width in the parent grid. |
+| [Full grid row](#column_span_full) | `ColumnSpanFull` | None | Use the entire row. |
+| [Starting grid column](#column_start) | `ColumnStart` | `schema.Responsive[int]` | Choose the first column. |
+| [Visual grid order](#column_order) | `ColumnOrder` | `schema.Responsive[int]` | Adjust the visual order. |
+| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omit both ends on an operation. |
+| [Visible while an expression holds](#visible_when) | `VisibleWhen` | `*form.Expression` | Show both ends while the expression holds. |
+| [Hidden while an expression holds](#hidden_when) | `HiddenWhen` | `*form.Expression` | Hide both ends while the expression holds. |
 
-The [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form) lists the setters of every field, and Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation) the rules that a form's fields add.
+[Field basics](field-basics.md) covers the setters that every field shares, and [Validation rules](validation-rules.md#date-comparisons) the date comparison rules. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Labels
 
-Labels name the control, and helper text explains the expected value.
+The range has one label, and its two inputs take their names from their columns. The label and the supporting text take words or a [catalog's label](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale.
 
 ### Field label [#label]
 
-`Label` replaces the start's label with text, or with a catalog's label, which reads in the request's locale.
+`Label` replaces the start's label with text, or with a catalog's label.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/3]{meta='title="admin/products.go"'}
 
@@ -86,7 +86,7 @@ Labels name the control, and helper text explains the expected value.
 
 ## Values
 
-The create page starts empty, and the edit page loads the stored ends.
+The Create page starts empty, and the Edit page loads the stored ends.
 
 ### Required value [#required]
 
@@ -114,7 +114,7 @@ The create page starts empty, and the edit page loads the stored ends.
 
 ### Visible seconds [#seconds]
 
-`Seconds` shows seconds at both ends, even when the panel's `FormDefaults` say `WithoutSeconds`. Seconds appear by default unless the panel leaves them out.
+Seconds show by default unless the panel's `FormDefaults` leave them out. `Seconds` shows them at both ends even then.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/8]{meta='title="admin/products.go"'}
 
@@ -122,7 +122,7 @@ The create page starts empty, and the edit page loads the stored ends.
 
 ### Display time zone [#timezone]
 
-`Timezone` shows both ends in an IANA zone, and reads `MinDate` and `MaxDate` there, while the browser submits UTC. A name that isn't in the IANA database, and a zone on a column of dates alone, stop the boot.
+`Timezone` shows both ends in an IANA zone, and reads `MinDate` and `MaxDate` there, while the browser submits UTC. A name that isn't in the IANA database, and a zone on columns of dates alone, stop the boot.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/9]{meta='title="admin/products.go"'}
 
@@ -146,7 +146,7 @@ The server checks these limits when it saves. The calendar guides the choice wit
 
 ### After the server clock [#after_date]
 
-`AfterDate` constrains the start against `form.RelativeDateNow` or `form.RelativeDateToday`, read when the form validates. The end keeps its comparison with the start.
+`AfterDate` requires a start later than `form.RelativeDateNow`, or on a later day than `form.RelativeDateToday`, read when the form validates. The end keeps its comparison with the start.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/admin/fields.go#forms/date-range-picker/10]{meta='title="admin/products.go"'}
 
@@ -196,7 +196,7 @@ Set the permitted time increments and the calendar's starting position.
 
 ## Place and visibility
 
-Place the pair together, and apply visibility to both ends.
+The range is one component in the form's [grid](../layouts/compose.md), and its visibility applies to both ends.
 
 ### Grid span [#column_span]
 
@@ -212,7 +212,7 @@ Place the pair together, and apply visibility to both ends.
 
 ### Starting grid column [#column_start]
 
-`ColumnStart` sets a one-based starting column, for each container size. Set a span that leaves room for other fields.
+`ColumnStart` sets a one-based starting column for each container size. Set a span that leaves room for other fields.
 
 [`DateRangePicker.ColumnStart` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#DateRangePicker.ColumnStart)
 
@@ -224,7 +224,7 @@ Place the pair together, and apply visibility to both ends.
 
 ### Excluded operation [#hidden_on]
 
-`HiddenOn` omits the range on the operations it takes, `schema.OperationCreate`, `schema.OperationEdit` or `schema.OperationView`. The server leaves both ends out of that operation's validation and writes.
+`HiddenOn` omits the range on the operations it takes: `schema.OperationCreate`, `schema.OperationEdit` or `schema.OperationView`. The server leaves both ends out of that operation's validation and writes.
 
 [`DateRangePicker.HiddenOn` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#DateRangePicker.HiddenOn)
 
@@ -244,13 +244,14 @@ Place the pair together, and apply visibility to both ends.
 
 ## Testing
 
-Submit a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the edit page sends. A form post from the edit page goes back to it with the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`:
+Submit a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A form post from the Edit page goes back to it with the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `From` and `AssertRedirectBackWithErrors`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/date-range-picker/tests/products_test.go#forms/date-range-picker/13]{meta='title="tests/products_test.go"'}
 
 ## See also
 
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
 - How-to: [Configure time zones and formatting](../panels/time-zones.md)
-- Reference: [Slider](slider.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Expressions and field-state evaluation](../../shared/expressions.md)
+- Testing: [Test forms](../testing/forms.md)
