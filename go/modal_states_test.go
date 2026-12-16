@@ -125,6 +125,8 @@ func TestALiveFieldOfEveryActionsModalAnswersAsItsRunIsAuthorized(t *testing.T) 
 		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(stampAll{&ran})))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
+	// The page that opens a modal starts the session, whose cookies a first request gets.
+	member.Get("/admin/greetings").AssertOK()
 
 	for _, url := range []string{
 		"/admin/clippings/hanoi.png/actions/stamp",
