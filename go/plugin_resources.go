@@ -183,6 +183,9 @@ func (p *panel) bindAdditions(booted map[*resource]bool) []error {
 			continue
 		}
 		p.additions[resource] = bound
+		for _, list := range resource.lensLists {
+			p.additions[list] = bound
+		}
 	}
 
 	return problems
@@ -233,7 +236,12 @@ func ownNames(resource *resource) (actions, columns []string) {
 		}
 	}
 
-	return actions, resource.columnNames()
+	columns = resource.columnNames()
+	for _, list := range resource.lensLists {
+		columns = append(columns, list.columnNames()...)
+	}
+
+	return actions, columns
 }
 
 func (r *resource) columnNames() []string {

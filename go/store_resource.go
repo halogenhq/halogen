@@ -18,10 +18,11 @@ import (
 // StoreResource is a resource over the records that a store keeps, which
 // NewStoreResource returns. Its setters are a model's resource's that a
 // store serves: its pages, form, table, infolist, policy, actions, what it
-// opens to the HTTP API and the MCP server, hooks, navigation and labels. What reads a model's table, such as a query scope,
-// soft deletes, global search, relation managers, exports and imports,
-// tenant ownership, reordering, a parent resource, resource widgets and a
-// version column, is no setter of it.
+// opens to the HTTP API and the MCP server, hooks, navigation and labels.
+// What reads a model's table, such as a query scope, lenses, soft deletes,
+// global search, relation managers, exports and imports, tenant ownership,
+// reordering, a parent resource, resource widgets and a version column, is
+// no setter of it.
 type StoreResource[R any, U auth.Authenticatable] struct {
 	resource *Resource[R, U]
 }

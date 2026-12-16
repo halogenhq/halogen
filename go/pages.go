@@ -855,17 +855,23 @@ func (pg *resourcePages) transaction(r *web.Request, write func(r *web.Request) 
 
 func (pg *resourcePages) schemaProp(r *web.Request) *inertia.Prop {
 	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
-		return schemaChanges{Crumb: pg.clusterCrumb(r)}, nil
+		return schemaChanges{Crumbs: pg.crumbs(r)}, nil
 	})
 }
 
-func (pg *resourcePages) clusterCrumb(r *web.Request) *schema.Breadcrumb {
-	c := clusterOf(pg.resource)
-	if c == nil {
-		return nil
+// The pages above the resource's own: its cluster's, and for a lens the list.
+func (pg *resourcePages) crumbs(r *web.Request) []schema.Breadcrumb {
+	var crumbs []schema.Breadcrumb
+	base := pg.panel.base(r)
+	if c := clusterOf(pg.resource); c != nil {
+		crumbs = append(crumbs, c.crumb(r, base))
+	}
+	if pg.resource.lens != nil {
+		list := pg.resource.navigationItem(r, base)
+		crumbs = append(crumbs, schema.Breadcrumb{Title: list.Label, URL: &list.URL})
 	}
 
-	return new(c.crumb(r, pg.panel.base(r)))
+	return crumbs
 }
 
 func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigationItem, *inertia.Prop, error) {
@@ -875,10 +881,10 @@ func (pg *resourcePages) listSubNavigation(r *web.Request) ([]schema.SubNavigati
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
-		return nil, nil, nil
+		return pg.resource.listItems(r, pg.panel.base(r)), nil, nil
 	}
 
-	return pg.panel.clusterProps(r, c, pg.resource.Labels().Slug)
+	return pg.panel.clusterProps(r, c, pg.resource.listPath())
 }
 
 func (pg *resourcePages) pageSubNavigation(r *web.Request, record any, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
@@ -900,7 +906,7 @@ func (pg *resourcePages) pageSubNavigation(r *web.Request, record any, active st
 func (pg *resourcePages) recordSchemaProp(r *web.Request, record any) *inertia.Prop {
 	return schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		lock, err := pg.resource.formLock(r, record)
-		return schemaChanges{Crumb: pg.clusterCrumb(r), Lock: lock}, err
+		return schemaChanges{Crumbs: pg.crumbs(r), Lock: lock}, err
 	})
 }
 

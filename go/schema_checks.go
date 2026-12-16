@@ -33,6 +33,10 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		declared = append(declared, declaredSchema{owner, resource.declaredSchema()}, navigationIcons(owner, resource.navigation.icon, resource.navigation.active))
+		for _, list := range resource.lensLists {
+			owner := list.lensOwner(owner)
+			declared = append(declared, declaredSchema{owner, list.declared.Table}, navigationIcons(owner, list.lens.icon, ""))
+		}
 		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
 			if !ok || !booted[related] {
@@ -286,6 +290,10 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		add(owner, resource)
+		// Its actions and its form are the resource's, which are checked there.
+		for _, list := range resource.lensLists {
+			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.list.RelatedLinks})
+		}
 		for _, entry := range resource.relationManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
 				add(owner+"'s "+entry.manager.name()+" relation manager", entry.manager.unbound(related))

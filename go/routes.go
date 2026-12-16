@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/csp"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/schema"
@@ -131,45 +132,59 @@ func (p *panel) resourceRoutes(route *routing.Router) {
 		p.accounts.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
 		route.Prefix("/" + slug).Name(dotted(slug) + ".").Middleware(p.resourceGate(resource)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
+			p.lensRoutes(route, resource)
 			p.nestedRoutes(route, resource)
 		})
 	}
 }
 
-// A nested resource shares store and show with its parent's routes.
-func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
-	handle := func(handler func(*resourcePages, *web.Request) *web.Response) web.Handler {
-		return func(r *web.Request) *web.Response {
-			pages, err := pages.resolve(r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			return handler(pages, r)
+func (pg *resourcePages) resolving(handler func(*resourcePages, *web.Request) *web.Response) web.Handler {
+	return func(r *web.Request) *web.Response {
+		pages, err := pg.resolve(r)
+		if err != nil {
+			return web.Fail(err)
 		}
+		return handler(pages, r)
 	}
-	live := precognitive(route)
-	// What the page's parts ask for, and what they write beside the session.
-	part := reading(route)
+}
+
+// What a list asks for at its own path, which a lens has too.
+func (p *panel) listRoutes(route *routing.Router, pages *resourcePages) {
+	handle, part := pages.resolving, reading(route)
 	route.Get("/", handle((*resourcePages).index)).Name("index")
-	route.Get("/create", handle((*resourcePages).create)).Name("create")
-	// A record's reads are under its key: beside /{record}, each would take
-	// the place of the record whose key is its name.
-	part.Get("/{record}/action-modal", handle((*resourcePages).modal)).Name("action-modal")
 	part.Get("/{record}/expansion", handle((*resourcePages).expansion)).Name("expansion")
-	part.Get("/{record}/record-view", handle((*resourcePages).recordView)).Name("record-view")
-	part.Post("/form-state", handle((*resourcePages).formState)).Name("form-state").Middleware(precognitionThrottle)
-	route.Post("/form-actions/{action}", handle((*resourcePages).formAction)).Name("form-actions")
-	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")
-	part.Delete("/undo/{token}", handle((*resourcePages).undo)).Name("undo.destroy")
-	live.Post("/bulk-actions/{action}", handle((*resourcePages).bulkAction)).Name("bulk-actions")
-	live.Post("/actions/{action}", handle((*resourcePages).resourceAction)).Name("resource-actions")
+	precognitive(route).Post("/bulk-actions/{action}", handle((*resourcePages).bulkAction)).Name("bulk-actions")
 	if p.savedViews != nil {
 		route.Post("/saved-views", handle((*resourcePages).storeView)).Name("saved-views.store")
 		route.Patch("/saved-views/{view}", handle((*resourcePages).updateView)).Name("saved-views.update")
 		route.Delete("/saved-views/{view}", handle((*resourcePages).destroyView)).Name("saved-views.destroy")
 	}
-	route.Post("/reorderings", handle((*resourcePages).reorderings)).Name("reorderings")
 	route.Patch("/{record}/columns/{column}", handle((*resourcePages).updateColumn)).Name("columns.update")
+	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
+	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
+	exports := pages.transferHandler(false)
+	route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), exports((*resource).storeExport))).Name(exportsRoute + ".store")
+	route.Get("/exports/streams/{token}", exports((*resource).streamExport)).Name(exportsRoute + ".stream")
+}
+
+// A nested resource shares store and show with its parent's routes.
+func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
+	handle := pages.resolving
+	live := precognitive(route)
+	// What the page's parts ask for, and what they write beside the session.
+	part := reading(route)
+	p.listRoutes(route, pages)
+	route.Get("/create", handle((*resourcePages).create)).Name("create")
+	// A record's reads are under its key: beside /{record}, each would take
+	// the place of the record whose key is its name.
+	part.Get("/{record}/action-modal", handle((*resourcePages).modal)).Name("action-modal")
+	part.Get("/{record}/record-view", handle((*resourcePages).recordView)).Name("record-view")
+	part.Post("/form-state", handle((*resourcePages).formState)).Name("form-state").Middleware(precognitionThrottle)
+	route.Post("/form-actions/{action}", handle((*resourcePages).formAction)).Name("form-actions")
+	route.Post("/undo/{token}", handle((*resourcePages).undo)).Name("undo")
+	part.Delete("/undo/{token}", handle((*resourcePages).undo)).Name("undo.destroy")
+	live.Post("/actions/{action}", handle((*resourcePages).resourceAction)).Name("resource-actions")
+	route.Post("/reorderings", handle((*resourcePages).reorderings)).Name("reorderings")
 	part.Get("/fields/{field}/options", handle((*resourcePages).fieldOptions)).Name("fields.options")
 	part.Get("/fields/{field}/option-form", handle((*resourcePages).optionFormCreate)).Name("fields.option-form.create")
 	// The router finds /fields/{field}/option-form as specific as
@@ -188,8 +203,6 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	blocks.Where("preview", routing.In("preview")).
 		Post("/{fields}/{field}/{blocks}/{block}/{preview}", handle((*resourcePages).storedBlockPreview)).Name("fields.blocks.stored-preview")
 	part.Get("/fields/{field}/mentions", handle((*resourcePages).editorMentions)).Name("fields.mentions")
-	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
-	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
 	route.Get("/{record}/edit", handle((*resourcePages).edit)).Name("edit")
 	live.Patch("/{record}", handle((*resourcePages).update)).Name("update")
 	live.Post("/{record}/actions/{action}", handle((*resourcePages).action)).Name("actions")

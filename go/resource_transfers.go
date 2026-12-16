@@ -17,7 +17,7 @@ func resourceOrigin(r *web.Request, p *panel, res *resource) origin {
 
 func (p *panel) transferResource(at origin) *resource {
 	if at.Parent == "" {
-		return p.resourceBySlug(at.Resource)
+		return p.listAt(at.Resource)
 	}
 	i := strings.LastIndexByte(at.Resource, '/')
 	if i < 0 {

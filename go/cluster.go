@@ -217,6 +217,11 @@ func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active stri
 			item.IsActive = new(true)
 		}
 		items = append(items, subNavigationItem{item: item, sort: entry.item.Sort, badge: entry.badge, resource: badged})
+		if resource, ok := member.(*resource); ok {
+			for _, lens := range resource.lensItems(ctx, base, active) {
+				items = append(items, subNavigationItem{item: lens, sort: entry.item.Sort})
+			}
+		}
 	}
 	slices.SortStableFunc(items, func(a, b subNavigationItem) int {
 		switch {

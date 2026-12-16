@@ -88,7 +88,7 @@ func (r *resource) importExample(p *panel, req *web.Request) *web.Response {
 	}
 	file := "\ufeff" + r.imports.Line(labels, protected) + r.imports.Line(examples, protected)
 
-	return web.Attachment(r.originAt(req, p).fileName(r.labels.Slug)+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
+	return web.Attachment(r.originAt(req, p).fileName()+"-example.csv", strings.NewReader(file)).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
 func (r *resource) storeImport(p *panel, req *web.Request) *web.Response {
@@ -712,6 +712,6 @@ func (r *resource) importFailures(p *panel, req *web.Request) *web.Response {
 	}
 	at := r.originAt(req, p)
 
-	return web.DiskDownload(r.importFiles(p).Use(req), importFailuresFile(at, id), at.fileName(r.labels.Slug)+"-failures.csv").
+	return web.DiskDownload(r.importFiles(p).Use(req), importFailuresFile(at, id), at.fileName()+"-failures.csv").
 		WithHeader("Content-Type", "text/csv; charset=utf-8")
 }

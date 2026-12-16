@@ -335,10 +335,7 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 	base := pg.panel.base(r)
 	labels := pg.resource.Labels().In(r)
 	path := labels.Slug + "/" + url.PathEscape(key)
-	crumbs := slices.Clone(pg.resource.declaration().schema.Breadcrumbs)
-	if crumb := pg.clusterCrumb(r); crumb != nil {
-		crumbs = append([]schema.Breadcrumb{*crumb}, crumbs...)
-	}
+	crumbs := slices.Concat(pg.crumbs(r), pg.resource.declaration().schema.Breadcrumbs)
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
 	recordTitle, err := pg.resource.recordTitle(record)
 	if err != nil {

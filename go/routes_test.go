@@ -60,7 +60,8 @@ func TestThePanelsRoutesAreToldApartWhereverItsTenantsAre(t *testing.T) {
 			articles := syndicated[article]().
 				Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Title)) }).
 				Form(func(a *article) *form.Form { return form.New(form.NewTextInput(&a.Title)) }).
-				RelationManagers(halogen.For[editor]().NewRelationManager(func(a *article) *[]remark { return &a.Remarks }).Table(columns))
+				RelationManagers(halogen.For[editor]().NewRelationManager(func(a *article) *[]remark { return &a.Remarks }).Table(columns)).
+				Lenses(halogen.For[editor]().NewLens[article]("long-reads").Table(func(a *article) *table.Table { return table.New(table.NewTextColumn(&a.Words)) }))
 			remarks := syndicated[remark]().
 				Table(columns).
 				Form(func(r *remark) *form.Form { return form.New(form.NewTextInput(&r.Body)) }).

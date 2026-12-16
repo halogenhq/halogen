@@ -416,8 +416,8 @@ func (l formLock) form(declared schema.Form) (schema.Form, error) {
 
 // What a page changes of the resource's schema, each part under the key with the answer.
 type schemaChanges struct {
-	// The cluster's, before the resource's own.
-	Crumb *schema.Breadcrumb `json:"crumb,omitzero"`
+	// The pages above the resource's own.
+	Crumbs []schema.Breadcrumb `json:"crumbs,omitempty"`
 	// What the create page's URL fills its fields with.
 	Fill map[string]jsontext.Value `json:"fill,omitempty"`
 	Lock *formLock                 `json:"lock,omitzero"`
@@ -431,9 +431,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	if changes.Crumb != nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{*changes.Crumb}, declared.Breadcrumbs...)
-	}
+	declared.Breadcrumbs = slices.Concat(changes.Crumbs, declared.Breadcrumbs)
 	declared.Form = bind.Fill(declared.Form, changes.Fill)
 	if changes.Infolist != nil {
 		declared.Infolist = changes.Infolist
