@@ -370,8 +370,12 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := hiddenEntryNames(r, accessView{viewerOf(r, e.resource.users), e.resource})
+	if err != nil {
+		return nil, err
+	}
 	maps.DeleteFunc(represented, func(name string, _ jsontext.Value) bool {
-		return access.IsHidden(name) || slices.Contains(seen.hidden, name)
+		return access.IsHidden(name) || slices.Contains(seen.hidden, name) || hidden[name]
 	})
 
 	return represented, nil

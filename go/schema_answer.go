@@ -218,6 +218,20 @@ var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (b
 	return bind.ResolveAccess(ctx, view.resource.formInputs())
 })
 
+// What the VisibleFor of the entries in the form, on the View page and in a row's expansion hides from the viewer, asked
+// once per request.
+var hiddenEntryNames = laravel.OnceFor(func(ctx context.Context, view accessView) (map[string]bool, error) {
+	all := slices.Clone(view.resource.entries.form)
+	for _, infolist := range []*bind.Infolist{view.resource.entries.infolist, view.resource.list.Expansion} {
+		if infolist != nil {
+			all = append(all, infolist.Entries...)
+		}
+	}
+	access, err := bind.ResolveInfolistAccess(ctx, &bind.Infolist{Entries: all})
+
+	return access.Hidden, err
+})
+
 type schemaView struct {
 	viewer
 	resource *resource

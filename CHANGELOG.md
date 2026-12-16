@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Security:** in Go, a resource's `Representation` for the HTTP API leaves out a field that only an entry's `VisibleFor` hides from the user, in the form, on the View page or in a row's expansion. It answered the field, where a field or a column's `VisibleFor` took it out.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
