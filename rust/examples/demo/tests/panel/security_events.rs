@@ -1,9 +1,10 @@
-//! The panel's security trail: the events of logins, logouts, password resets and denials, which the
-//! activity log records (P53), each with what it names and never a password.
+//! The panel's security trail: the events of logins, logouts, password resets and denials, each with what it names
+//! and never a password, and the warning that follows a password guessed at the panel's login or the website's.
 
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
+use halogen::Notification;
 use halogen::events::{
     AuthorizationDenied, Lockout, LoggedIn, LoggedOut, LoginFailed, PasswordReset, PasswordResetRequested,
 };
@@ -12,7 +13,7 @@ use halogen::testing::{app_authentication_code, assert_security_event};
 use laravel::auth::ResetPasswordEmail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::{event, mail};
+use laravel::{event, mail, notification};
 
 use crate::support::{draft, forge, new_post, staff};
 
@@ -151,5 +152,44 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
         denied("POST", format!("/admin/forge/posts/{}/actions/publish", post.id)),
     );
     events.assert_dispatched_times::<AuthorizationDenied>(4);
+    Ok(())
+}
+
+#[laravel::test]
+async fn staff_hear_once_of_a_password_guessed_at_either_login(app: Application) -> laravel::Result<()> {
+    let notifications = notification::fake();
+    let author = staff(Role::Author).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let guess = |path: &str, email: &str, password: &str, ip: u8| {
+        app.post(path)
+            .json(json!({ "email": email, "password": password }))
+            .with_ip([203, 0, 113, ip])
+    };
+
+    for (path, email, ip) in [
+        ("/login", author.email.as_str(), 7),
+        ("/admin/login", moderator.email.as_str(), 8),
+        ("/login", "nobody@example.com", 9),
+    ] {
+        for _ in 0..5 {
+            guess(path, email, "guess", ip)
+                .await
+                .assert_invalid_messages(&[("email", "credentials")]);
+        }
+        // The right password waits too, and a second attempt sends no second warning.
+        for _ in 0..2 {
+            guess(path, &email.to_uppercase(), "password", ip)
+                .await
+                .assert_invalid_messages(&[("email", "again in")]);
+        }
+    }
+
+    for (member, ip) in [(&author, "203.0.113.7"), (&moderator, "203.0.113.8")] {
+        notifications.assert_database_notification_sent::<Notification>(member, |notification| {
+            notification.title == "Your login was held off"
+                && notification.body.as_deref().is_some_and(|body| body.contains(ip))
+        });
+    }
+    notifications.assert_sent_times::<Notification>(2);
     Ok(())
 }
