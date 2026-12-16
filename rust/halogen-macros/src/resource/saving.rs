@@ -340,7 +340,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_child_changes
                         let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = key_value(&record)?;
-                        ::halogen::macro_support::dispatch(::halogen::events::RecordCreated {
+                        ::halogen::macro_support::dispatch_write(::halogen::events::RecordCreated {
                             panel,
                             resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                             key,
@@ -353,7 +353,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         ::halogen::macro_support::boxed(|| saved(user, &record, scope, true)).await
                     })
                     .await;
-                    settle(files, saved.is_ok()).await?;
+                    files.settle(&saved).await;
                     saved
                 })
             }
@@ -427,7 +427,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         if !changes.is_empty() {
                             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                             let key = key_value(&record)?;
-                            ::halogen::macro_support::dispatch(::halogen::events::RecordUpdated {
+                            ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key,
@@ -441,7 +441,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(::halogen::macro_support::boxed(|| saved(user, &record, scope, false)).await?))
                     })
                     .await;
-                    settle(files, updated.is_ok()).await?;
+                    files.settle(&updated).await;
                     updated
                 })
             }

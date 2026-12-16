@@ -435,8 +435,8 @@ impl<R: ModelResource> RecordAction<R> {
     /// the job runs with.
     ///
     /// The run stores the uploads that the modal's file fields submit, and returns them with the
-    /// result: the caller commits them once its write transaction commits, as a save does, or
-    /// discards them when the write fails. A run that fails discards them itself.
+    /// result, for the caller to [`settle`](StoredFiles::settle) as a save does. A run that fails
+    /// settles them itself.
     pub async fn run(
         &self,
         user: &R::User,

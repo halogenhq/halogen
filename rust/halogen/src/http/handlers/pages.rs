@@ -14,9 +14,7 @@ use crate::form::StoredFiles;
 use crate::form::options::{form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
-use crate::page::{
-    AnyPage, Page, Registered, TABLE, denial, has_committed, mounted_record, object, settle, transaction,
-};
+use crate::page::{AnyPage, Page, Registered, TABLE, denial, mounted_record, object, transaction};
 use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, SelectOption, Status};
 use crate::tenancy::Segments;
@@ -149,13 +147,13 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
-    let mut stored = None;
+    let mut stored = StoredFiles::default();
     let submitted = transaction(
         panel.writes.database_transactions,
         Box::pin(submit(&panel, page, &user, input, &mut stored)),
     )
     .await;
-    settle(stored, has_committed(&submitted)).await?;
+    stored.settle(&submitted).await;
     if Precognition::current().is_some() {
         return precognition::respond(submitted);
     }
@@ -182,14 +180,14 @@ async fn submit<P: Page>(
     page: &Registered<P>,
     user: &P::User,
     input: Map<String, Value>,
-    stored: &mut Option<StoredFiles>,
+    stored: &mut StoredFiles,
 ) -> laravel::Result<ActionResult> {
     let mounted = match P::mount(user).await? {
         Some(data) => Some(object(serde_json::to_value(&data)?)?),
         None => None,
     };
     let (data, files) = page.validate(panel, user, input, mounted).await?;
-    *stored = Some(files);
+    *stored = files;
     P::submit(user, data).await
 }
 

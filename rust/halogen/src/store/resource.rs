@@ -21,7 +21,7 @@ use crate::entries::Infolist;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
-use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, dispatch, form_for, to_wire, written_by};
+use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, dispatch_write, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::finders::record_object;
@@ -1148,10 +1148,17 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 trace.write(store.create(data, user)).await
             }
             .await;
-            // Once the store holds the record, it holds its files too, whatever fails after.
-            let record = files.settle(created).await?;
+            let record = match created {
+                Ok(record) => record,
+                Err(error) => {
+                    files.discard().await;
+                    return Err(error);
+                }
+            };
+            // The store holds the record and its files, whatever fails after.
+            files.settle(&Ok(())).await;
             let (panel, actor, origin) = written_by(user)?;
-            dispatch(RecordCreated {
+            dispatch_write(RecordCreated {
                 panel,
                 resource: self.slug().to_owned(),
                 key: key_value(&record)?,
@@ -1215,9 +1222,9 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
                 .filter(|_| store.version(&record).is_some())
                 .map(crate::action::version_text);
             let saved = match trace.write(store.update(key, version.as_deref(), data, user)).await {
-                // Once the store holds the record, it holds its files too, whatever fails after.
+                // The store holds the record and its files, whatever fails after.
                 Ok(Stored::Saved(saved)) => {
-                    files.commit().await?;
+                    files.settle(&Ok(())).await;
                     saved
                 }
                 // A conflict wrote nothing, so the files it stored go with it.
@@ -1234,7 +1241,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             let changes = changes(Some(&record), Some(&saved))?;
             if !changes.is_empty() {
                 let (panel, actor, origin) = written_by(user)?;
-                dispatch(RecordUpdated {
+                dispatch_write(RecordUpdated {
                     panel,
                     resource: self.slug().to_owned(),
                     key: key_value(&saved)?,
@@ -1386,25 +1393,24 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let (result, files) = trace
                 .write(action.run(user, &mut record, input, &relationships))
                 .await?;
+            // The action ran, whatever fails after.
+            files.settle(&Ok(())).await;
             // A download action's first request checked the run, which its link makes.
             if result.is_pending_download() {
                 return Ok(result);
             }
-            let ran = async {
-                let (panel, actor, origin) = written_by(user)?;
-                dispatch(ActionRan {
-                    panel,
-                    resource: self.slug().to_owned(),
-                    key: key_value(&record)?,
-                    actor,
-                    origin,
-                    action: action.name().into(),
-                    changes: changes(Some(&before), Some(&record))?,
-                })
-                .await
-            }
-            .await;
-            files.settle(ran).await.map(|()| result)
+            let (panel, actor, origin) = written_by(user)?;
+            dispatch_write(ActionRan {
+                panel,
+                resource: self.slug().to_owned(),
+                key: key_value(&record)?,
+                actor,
+                origin,
+                action: action.name().into(),
+                changes: changes(Some(&before), Some(&record))?,
+            })
+            .await?;
+            Ok(result)
         })
     }
 
@@ -1642,7 +1648,7 @@ async fn bulk_action_ran<R: StoreResource>(
     record: &R::Model,
 ) -> laravel::Result<()> {
     let (panel, actor, origin) = written_by(user)?;
-    dispatch(BulkActionRan {
+    dispatch_write(BulkActionRan {
         panel,
         resource: slug.to_owned(),
         key: key_value(record)?,
@@ -1674,7 +1680,7 @@ pub async fn delete_record<R: StoreResource>(
         }
     }
     let (panel, actor, origin) = written_by(user)?;
-    dispatch(RecordDeleted {
+    dispatch_write(RecordDeleted {
         panel,
         resource: labels.slug.clone(),
         key,

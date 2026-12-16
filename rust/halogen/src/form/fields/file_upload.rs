@@ -3,8 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::sync::Arc;
 
+use laravel::context;
+use laravel::db::{self, AfterCommitError, TransactionObserver, TransactionOutcome};
 use laravel::http::UploadedFile;
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
@@ -834,15 +837,17 @@ fn now() -> i64 {
     laravel::now().timestamp().as_second()
 }
 
-/// The files a save stored, which [`commit`](Self::commit) settles once it is written, and
-/// [`discard`](Self::discard) deletes when it fails.
+/// The files that a save or an action's run stored, which [`settle`](Self::settle) ends as the write that names them
+/// ended.
 #[derive(Debug, Default)]
-#[must_use = "a save commits or discards the files it stored"]
+#[must_use = "a write settles the files it stored"]
 pub struct StoredFiles {
     uploads: Vec<(Option<String>, String)>,
     stored: Vec<(FileStorage, String)>,
     replaced: Vec<(FileStorage, String)>,
     attached: Vec<Attached>,
+    // The write's, which tells what became of the copies whatever the write answered.
+    transaction: Option<TransactionObserver>,
 }
 
 #[derive(Debug)]
@@ -853,53 +858,90 @@ struct Attached {
 }
 
 impl StoredFiles {
-    /// Deletes the uploads that the save stored and the files that the record no longer holds, and
-    /// hands the attachments of the collaborative editors, with the URLs that show them, to the
-    /// update that settles them in their drafts. A file that can't be deleted is reported, as the
-    /// record is already saved.
-    pub async fn commit(self) -> laravel::Result<()> {
-        for (files, path) in &self.uploads {
-            let deleted = match disk(files.as_deref()) {
-                Ok(disk) => disk.delete(path).await,
-                Err(error) => Err(error),
-            };
-            if let Err(error) = deleted {
-                laravel::report(error);
-            }
+    /// Ends the files as the write that `written` is the outcome of. Once its transaction commits, the uploads that it
+    /// took and the files that the record no longer holds go; once it rolls back, the copies go, and the uploads stay
+    /// for the user to save again. A transaction around the write may still roll it back, so the files then wait for
+    /// the request or the job to finish.
+    ///
+    /// They all stay where nothing tells whether the record names them: after a commit whose reply was lost, or after
+    /// a write that failed outside a transaction.
+    ///
+    /// A write that succeeded hands the attachments of the collaborative editors, with the URLs that show them, to the
+    /// update that settles them in their drafts.
+    pub fn settle<T>(self, written: &laravel::Result<T>) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        // The host's own transaction may have committed while the work that waited for the commit failed.
+        let saved = written
+            .as_ref()
+            .err()
+            .is_none_or(|error| error.is::<AfterCommitError>());
+        Box::pin(self.settle_as(saved))
+    }
+
+    async fn settle_as(mut self, saved: bool) {
+        if saved {
+            attach(std::mem::take(&mut self.attached)).await;
         }
-        delete_all(self.replaced).await;
-        let mut documents = BTreeMap::new();
-        for Attached { field, storage, paths } in self.attached {
-            let mut attachments = BTreeMap::new();
-            for (token, path) in paths {
-                // Without its URL, the image shows from the one that the edit page gives its path.
-                let url = storage.url(&path).await.map_err(laravel::report).ok();
-                attachments.insert(token, Attachment { path, url });
+        let Some(transaction) = self.transaction.take() else {
+            if saved {
+                self.end(TransactionOutcome::Committed).await;
             }
-            documents.insert(field.to_owned(), attachments);
+            return;
+        };
+        if let Some(outcome) = transaction.outcome() {
+            self.end(outcome).await;
+        } else if !self.is_empty() {
+            context::on_finish(async move || {
+                if let Some(outcome) = transaction.outcome() {
+                    self.end(outcome).await;
+                }
+                Ok(())
+            });
         }
-        crate::collaboration::sync::attached(documents);
-        Ok(())
     }
 
     /// Deletes the files that the save stored, as it wrote nothing. The uploads stay, so that the user
     /// can save again.
-    pub async fn discard(self) {
-        delete_all(self.stored).await;
+    pub(crate) async fn discard(self) {
+        self.end(TransactionOutcome::RolledBack).await;
     }
 
-    pub(crate) async fn settle<T>(self, result: laravel::Result<T>) -> laravel::Result<T> {
-        match result {
-            Ok(value) => {
-                self.commit().await?;
-                Ok(value)
+    fn is_empty(&self) -> bool {
+        self.uploads.is_empty() && self.stored.is_empty() && self.replaced.is_empty()
+    }
+
+    // A file that can't be deleted is reported, as the write has ended already.
+    async fn end(self, outcome: TransactionOutcome) {
+        match outcome {
+            TransactionOutcome::Committed => {
+                for (files, path) in &self.uploads {
+                    let deleted = match disk(files.as_deref()) {
+                        Ok(disk) => disk.delete(path).await,
+                        Err(error) => Err(error),
+                    };
+                    if let Err(error) = deleted {
+                        laravel::report(error);
+                    }
+                }
+                delete_all(self.replaced).await;
             }
-            Err(error) => {
-                self.discard().await;
-                Err(error)
-            }
+            TransactionOutcome::RolledBack => delete_all(self.stored).await,
+            TransactionOutcome::Unknown => {}
         }
     }
+}
+
+async fn attach(attached: Vec<Attached>) {
+    let mut documents = BTreeMap::new();
+    for Attached { field, storage, paths } in attached {
+        let mut attachments = BTreeMap::new();
+        for (token, path) in paths {
+            // Without its URL, the image shows from the one that the edit page gives its path.
+            let url = storage.url(&path).await.map_err(laravel::report).ok();
+            attachments.insert(token, Attachment { path, url });
+        }
+        documents.insert(field.to_owned(), attachments);
+    }
+    crate::collaboration::sync::attached(documents);
 }
 
 async fn delete_all(files: Vec<(FileStorage, String)>) {
@@ -1132,6 +1174,7 @@ pub(crate) async fn store_files<M: 'static>(
     let mut files = StoredFiles {
         replaced: settling.replaced,
         attached: settling.attached,
+        transaction: db::observe_transaction(),
         ..StoredFiles::default()
     };
     for Pending {

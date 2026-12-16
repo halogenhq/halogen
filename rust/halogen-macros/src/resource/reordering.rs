@@ -159,7 +159,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                             trace.write(write).await?;
                             let old = ::halogen::json::to_value(record.#column)?;
                             record.#column = position;
-                            ::halogen::macro_support::dispatch(::halogen::events::RecordUpdated {
+                            ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
                                 panel: ::core::clone::Clone::clone(&panel),
                                 resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key: key_value(record)?,

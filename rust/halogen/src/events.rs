@@ -4,7 +4,8 @@
 //! of a record, [`ActionRan`] after each run of an action on one, and [`BulkActionRan`] after each
 //! record that a bulk action ran on, inside the write's database transaction when the panel has one. A listener marked
 //! `#[listener(at_dispatch)]` then runs inside it too, so that its own writes, such as an audit row,
-//! commit or roll back with the record. Other listeners run once the transaction commits.
+//! commit or roll back with the record. Other listeners run once the transaction commits. One that fails after the
+//! record is saved, which without a transaction is any listener, is reported, and the write still answers as saved.
 //!
 //! ```ignore
 //! use halogen::events::RecordUpdated;

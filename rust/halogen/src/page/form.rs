@@ -5,7 +5,7 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use crate::action::Input;
-use crate::form::{FieldAccess, Form, Operation, StoredFiles, file_urls, item_form_fields};
+use crate::form::{FieldAccess, Form, Operation, file_urls, item_form_fields};
 
 // A page's data has no table, and only a resource's form serves option forms.
 pub(super) fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
@@ -68,25 +68,6 @@ pub(crate) async fn mounted_record<D: Input>(
     Ok((record, urls, entries.urls))
 }
 
-pub(crate) async fn settle(stored: Option<StoredFiles>, committed: bool) -> laravel::Result<()> {
-    let Some(files) = stored else {
-        return Ok(());
-    };
-    if committed {
-        return files.commit().await;
-    }
-    files.discard().await;
-    Ok(())
-}
-
-// It may have committed while the work that waited for the commit failed.
-pub(crate) fn has_committed<T>(outcome: &laravel::Result<T>) -> bool {
-    match outcome {
-        Ok(_) => true,
-        Err(error) => error.is::<laravel::db::AfterCommitError>(),
-    }
-}
-
 pub(crate) fn denial(access: Access) -> Option<String> {
     access.authorize().err().map(|error| error.to_string())
 }
@@ -122,16 +103,6 @@ mod tests {
             ]
         );
         assert!(form.fields().nth(1).unwrap().unique_in_rule(None).is_some());
-    }
-
-    #[test]
-    fn a_save_settles_its_files_as_its_transaction_ended() {
-        assert!(has_committed(&Ok(())));
-        // A save that failed, or whose `COMMIT` failed, rolled back: its copies go, and its uploads stay.
-        assert!(!has_committed::<()>(&Err(laravel::abort(422))));
-        assert!(!has_committed::<()>(&Err(laravel::Error::msg(
-            "could not serialize access"
-        ))));
     }
 
     #[test]

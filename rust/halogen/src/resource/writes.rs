@@ -1,3 +1,5 @@
+use crate::form::{Form, has_uploads};
+
 /// Whether the panel of the request or the job wraps its resources' writes in a database
 /// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
 /// unless `declared`, the resource's `database_transactions = ..`, overrides it. False where the
@@ -24,12 +26,20 @@ pub struct SaveTransactions {
     pub has_children: bool,
     /// The resource has `form_locked`, which an update checks again on the locked row.
     pub has_form_locked: bool,
+    /// The save may store or replace files (see [`takes_files`]), whose copies end as its transaction does.
+    pub has_files: bool,
+}
+
+/// Whether a save through `form` may store or replace files. The file of an import, which names the columns it
+/// writes in `imported`, holds no uploads.
+pub fn takes_files<M: 'static>(form: &Form<M>, imported: &[&str]) -> bool {
+    imported.is_empty() && has_uploads(form)
 }
 
 impl SaveTransactions {
     /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
     pub const fn create(self, enabled: bool) -> bool {
-        enabled || self.has_links || self.has_children
+        enabled || self.has_links || self.has_children || self.has_files
     }
 
     /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
@@ -75,7 +85,11 @@ mod tests {
             has_children: true,
             ..plain
         };
-        for related in [links, children] {
+        let files = SaveTransactions {
+            has_files: true,
+            ..plain
+        };
+        for related in [links, children, files] {
             assert!(related.create(false));
             assert!(related.update(false, false));
         }

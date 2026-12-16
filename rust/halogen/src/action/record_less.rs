@@ -403,7 +403,9 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
             let (input, files) = validate_with_files(self.form.as_ref(), user, input, relationships).await?;
-            files.settle(A::handle(user, input).await).await
+            let ran = A::handle(user, input).await;
+            files.settle(&ran).await;
+            ran
         })
     }
 

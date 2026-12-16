@@ -1114,7 +1114,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ::halogen::macro_support::keep_undo_version(slug, &key, || {
                 scope.related.reads().record_version(&::halogen::ErasedRecord::new(slug, record))
             })?;
-            ::halogen::macro_support::dispatch(::halogen::events::ActionRan {
+            ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
                 key,

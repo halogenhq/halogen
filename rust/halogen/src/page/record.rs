@@ -6,7 +6,7 @@ use laravel::inertia::Props;
 use serde_json::{Map, Value};
 
 use super::form::field_problems;
-use super::{denial, has_committed, mounted_record, object, record_page_path, settle, transaction, unique_in};
+use super::{denial, mounted_record, object, record_page_path, transaction, unique_in};
 use crate::action::{ActionResult, Input, form_action};
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
@@ -301,7 +301,7 @@ where
         let path = record_page_path(resource.identity().slug(), key, P::SLUG);
         // The row stays locked from the check to the write, as an edit page's does.
         let locks = panel.writes.database_transactions || sent.is_some();
-        let mut stored = None;
+        let mut stored = StoredFiles::default();
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
             let record: Model<P> = resource.authorization().locked_owner(user, key).await?.downcast()?;
@@ -325,13 +325,13 @@ where
             }
             let mounted = object(serde_json::to_value(data)?)?;
             let (data, files) = self.validate(panel, user, &record, &path, input, mounted).await?;
-            stored = Some(files);
+            stored = files;
             P::submit(user, &record, data)
                 .await
                 .map(|result| Submitted::Saved(Box::new(result)))
         };
         let submitted = transaction(locks, Box::pin(submit)).await;
-        settle(stored, has_committed(&submitted)).await?;
+        stored.settle(&submitted).await;
         Ok(submitted)
     }
 
