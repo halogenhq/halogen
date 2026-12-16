@@ -72,7 +72,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 		return err
 	}
 	if run.resource.checksVersion() {
-		v, err := run.resource.formVersion(ctx, record)
+		v, err := run.resource.undoVersion(ctx, record, previous)
 		if err != nil {
 			return err
 		}
@@ -82,6 +82,15 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	}
 	run.changes[key] = previous
 	return nil
+}
+
+// An undo of the record's own columns holds though a related record changed since.
+func (r *resource) undoVersion(ctx context.Context, record any, previous schema.ResourceRecord) (schema.RecordVersion, error) {
+	if writesChildren(r.inputs, previous) {
+		return r.formVersion(ctx, record)
+	}
+
+	return r.recordVersion(ctx, record)
 }
 
 func (r *resource) checksVersion() bool { return !r.withoutVersionCheck }

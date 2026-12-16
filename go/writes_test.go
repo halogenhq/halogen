@@ -636,6 +636,33 @@ func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *tes
 	}
 }
 
+func TestAnUndoHoldsThoughARelatedRecordChangedSinceTheRun(t *testing.T) {
+	// The note stands for a has-many repeater's items, which change without the record.
+	resource := stories(t, func(inputs map[string]*bind.Input) { inputs["note"].Children = &bind.Children{} })
+	for _, undo := range []struct {
+		previous string
+		holds    bool
+	}{{`{"title":"Rust"}`, true}, {`{"title":"Rust","note":"one slot"}`, false}} {
+		var previous schema.ResourceRecord
+		if err := json.Unmarshal([]byte(undo.previous), &previous); err != nil {
+			t.Fatal(err)
+		}
+		record := &story{ID: 5, Title: "Go", Note: "two slots"}
+		version, err := resource.undoVersion(t.Context(), record, previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record.Note = "three slots"
+		if _, same, err := resource.sameVersion(submit(http.MethodPatch, undo.previous), record, version.String()); err != nil || same != undo.holds {
+			t.Errorf("an undo of %s holds: %v (%v)", undo.previous, same, err)
+		}
+		record.Title = "Zig"
+		if _, same, err := resource.sameVersion(submit(http.MethodPatch, undo.previous), record, version.String()); err != nil || same {
+			t.Errorf("an undo of %s overwrites a later change (%v)", undo.previous, err)
+		}
+	}
+}
+
 func nameOf(component schema.Component) string {
 	var name string
 	_ = json.Unmarshal(component.Props["name"], &name)

@@ -1087,10 +1087,8 @@ func (r *resource) sameVersion(req *web.Request, record any, sent string) (schem
 	if err != nil {
 		return version, false, err
 	}
-	for _, field := range r.inputs {
-		if _, writes := input[field.Field.Column]; writes && field.Children != nil {
-			return version, false, nil
-		}
+	if writesChildren(r.inputs, input) {
+		return version, false, nil
 	}
 	own, err := r.recordVersion(req, record)
 
