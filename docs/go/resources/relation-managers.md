@@ -125,7 +125,7 @@ The badge reads outside the related resource's scope, so apply any further scope
 
 `ModelLabel` and `PluralModelLabel` on the manager's table change the words for one record and several, such as the Create action's **New order**. Words give the plural too; a catalog's label needs both.
 
-The manager holds its own form, rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. The related resource's hooks don't run on its writes.
+The manager holds its own form, rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. The related resource's hooks don't run on its writes. A relationship select in its form searches its options and opens the table of `TableSelect`. The boot refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 

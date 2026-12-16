@@ -237,7 +237,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: the activity log's table needs a nullable JSON `origin` column, which `halogen:install --activity-log` writes. Add it to an existing table with `table.JSON("origin").Nullable()`.
 - **Breaking:** an action that runs for the user on no record is a `PanelAction` in both editions. Rust's `UserMenuAction` takes that name, and Go's `action.UserMenu`, `NewUserMenuAction` and `UserMenuAction` are `action.Panel`, `NewPanelAction` and `PanelAction`.
 - Rust: an action of the user menu, the tenant menu or a second factor runs in the panel's transaction where `database_transactions` is on, as Go's does.
-- **Breaking:** a select's option form outside a resource's form stops the boot, where its button never showed: in an action's modal and among a dashboard's filters in both editions, and in Go in a page's form and in an item of a repeater or a builder too. Drop `create_option_form`, `create_option_form_with` and `edit_option_form`, or Go's `CreateOptionForm`, `CreateOptionFormWith` and `EditOptionForm`, from those selects.
+- **Breaking:** a select's option form outside a resource's form, which never worked, stops the boot: in an action's modal, in a relation manager's form and among a dashboard's filters in both editions, and in Go in a page's form and in an item of a repeater or a builder too. Drop `create_option_form`, `create_option_form_with` and `edit_option_form`, or Go's `CreateOptionForm`, `CreateOptionFormWith` and `EditOptionForm`, from those selects.
 
 ### Fixed
 

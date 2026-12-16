@@ -352,8 +352,12 @@ impl RecordOptions {
         self.table_select = true;
     }
 
+    pub(crate) fn opens_option_form(&self) -> bool {
+        self.create_option_form || self.edit_option_form
+    }
+
     pub(crate) fn opens_modals(&self) -> bool {
-        self.create_option_form || self.edit_option_form || self.table_select
+        self.opens_option_form() || self.table_select
     }
 
     pub(crate) fn set_limit(&mut self, limit: u64) {

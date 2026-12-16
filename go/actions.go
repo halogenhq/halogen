@@ -271,7 +271,8 @@ func uploadProblem(action *bind.Action) string {
 	return ""
 }
 
-// The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions.
+// The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions and
+// serve option forms.
 func (r *resource) managedProblems() error {
 	var problems []error
 	for place := range places {
@@ -286,6 +287,11 @@ func (r *resource) managedProblems() error {
 	}
 	if problem := bind.FormActionsProblem(r.actions.form, "its form"); problem != nil {
 		problems = append(problems, problem)
+	}
+	for _, input := range r.inputs {
+		if input.Modals.CreateOptionForm || input.Modals.EditOptionForm {
+			problems = append(problems, fmt.Errorf("its form can't open an option form from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm", input.Field.Column))
+		}
 	}
 	if r.list.Reorder != nil {
 		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))

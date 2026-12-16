@@ -122,7 +122,7 @@ Apply any further scope to the count yourself. `is_visible`, which isn't `async`
 
 `Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.
 
-The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's.
+The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's. A relationship select in its form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 

@@ -1332,6 +1332,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     &form,
                     &::std::format!("{}'s form", ::core::stringify!(#resource)),
                 ));
+                problems.extend(::halogen::relation_manager::option_form_problems(
+                    ::core::stringify!(#resource),
+                    &form,
+                ));
             },
         },
         typed: TypedCode {
