@@ -104,6 +104,20 @@ describe('AiAccess', () => {
         expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
     });
 
+    it('shows the token of a panel that serves its HTTP API alone without an MCP server URL', async () => {
+        const apiOnly = { plainText: created.plainText, token: created.token };
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(apiOnly) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(<AiAccess state={state()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nightly import' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Token created' })).toBeTruthy());
+        expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe(created.plainText);
+        expect(screen.queryByLabelText('MCP server URL')).toBeNull();
+    });
+
     it("marks New token's Name required and closes it from Cancel", async () => {
         render(<AiAccess state={state()} />);
         fireEvent.click(screen.getByRole('button', { name: 'New token' }));

@@ -236,7 +236,8 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let has_database_notifications = panel.notifications.database.is_some();
     let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.ai.oauth.is_some();
     let ai = AiRoutes {
-        has_account: panel.ai.mcp.is_some() && (panel.ai.access_tokens.is_some() || has_oauth),
+        has_account: (panel.ai.mcp.is_some() || panel.ai.api.is_some())
+            && (panel.ai.access_tokens.is_some() || has_oauth),
         has_oauth,
         has_registration: panel
             .ai

@@ -219,8 +219,8 @@ fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     panel.ai.oauth.as_ref().filter(|_| has_oauth)
 }
 
-pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.root_url(MCP)
+pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
+    panel.ai.mcp.is_some().then(|| panel.root_url(MCP))
 }
 
 pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToken, now: Timestamp) -> AccessTokenItem {

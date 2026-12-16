@@ -30,6 +30,16 @@ const (
 	newTokenQuery = "new_token=1"
 )
 
+// The MCP server that a token connects to: none in a panel that serves its HTTP API alone.
+func (p *panel) tokenMCPURL(ctx context.Context) *string {
+	if p.ai.mcp == nil {
+		return nil
+	}
+	url := p.mcpURL(ctx)
+
+	return &url
+}
+
 func (p *panel) keepsAIAccess() bool {
 	return p.ai.tokens != nil || p.ai.oauth != nil
 }
@@ -217,7 +227,7 @@ func scopeNames(scopes []ai.Scope) []string {
 // user's own page.
 func (p *panel) aiAccess(ctx context.Context, user, record string) (*schema.AIAccessState, error) {
 	state := &schema.AIAccessState{
-		IsOwn: record == "", MCPURL: p.mcpURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
+		IsOwn: record == "", MCPURL: p.tokenMCPURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
 	}
 	if p.ai.tokens != nil {
 		tokens, err := p.ai.tokens.List(ctx, user)
@@ -407,7 +417,7 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	p.dispatchAI(r, ai.AccessTokenCreated{Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt})
 
 	return web.JSON(schema.CreatedAccessToken{
-		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken), MCPURL: p.mcpURL(r),
+		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken), MCPURL: p.tokenMCPURL(r),
 	}).WithHeader("Cache-Control", "no-store")
 }
 
