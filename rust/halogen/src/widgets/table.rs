@@ -10,6 +10,7 @@ use crate::icon_nodes;
 use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
 use crate::relation_manager::ModelQuery;
+use crate::resource::pages::offer_related;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
@@ -234,13 +235,14 @@ pub(crate) async fn page<U: PanelUser>(
     if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    let mut related = Vec::new();
-    for (column, _) in resource.identity().relationships() {
-        if let Some(related_resource) = panel.related(user, &**resource, column).await? {
-            related.push((column, related_resource));
-        }
-    }
-    let mut schema = resource.schema().index_schema(Some(user), &related).await?;
+    let answer = resource.schema().schema_answer(Some(user)).await?;
+    let mut schema = schema::Resource {
+        form: resource
+            .schema()
+            .form_schema_for(&resource.schema().form_access(user).await?),
+        ..resource.schema().schema_for(&answer)
+    };
+    offer_related(panel, user, &**resource, &mut schema.table).await?;
     if !defaults.with_actions {
         schema.table.record_actions.clear();
     }

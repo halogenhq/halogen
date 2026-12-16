@@ -6,8 +6,9 @@ use serde_json::{Map, Value};
 
 use super::field_options::{FieldOptions, parent, search};
 use super::relation_managers::manager_page;
-use super::resources::{self, page_schema};
+use super::resources::{self, list_answer, schema_prop};
 use crate::form::Operation;
+use crate::http::partial;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::page::{
@@ -151,14 +152,17 @@ async fn relation_page<U: PanelUser>(
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
     let slug = relation_slug(name);
     let items = sub_navigation(panel, user, &**resource, &owner, key, ActivePage::Slug(&slug)).await?;
-    let (schema, _, schema_prop) = page_schema(panel, user, resource).await?;
+    let component = PageComponent::ResourcesRelated;
+    let schema_prop = if partial::takes(request, component, "resource") {
+        schema_prop(resource, list_answer(panel, user, &**resource).await?)?
+    } else {
+        inertia::null()
+    };
+    let identity = resource.identity();
     let mut record = Map::new();
-    record.insert(schema.record_route_key_name.clone(), Value::String(key.to_owned()));
-    if let Some(attribute) = &schema.record_title_attribute {
-        record.insert(
-            attribute.clone(),
-            Value::String(resource.identity().record_title(&owner)?),
-        );
+    record.insert(identity.record_route_key_name().into(), Value::String(key.to_owned()));
+    if let Some(attribute) = identity.record_title_attribute() {
+        record.insert(attribute.into(), Value::String(identity.record_title(&owner)?));
     }
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (table_panel, table_user, table_resource, registered_manager) =
@@ -199,9 +203,7 @@ async fn relation_page<U: PanelUser>(
     if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
         props = props.with("subNavigationBadges", badges);
     }
-    Ok(inertia::render(PageComponent::ResourcesRelated, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(component, props).without_ssr().into_response())
 }
 
 fn enter_record_page<U>(resource: &dyn Resource<U>, record: &crate::ErasedRecord<'_>) {

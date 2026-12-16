@@ -343,7 +343,8 @@ pub(super) fn global_search(
             if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
-            let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?);
+            let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+            let table = global.table(&table);
             let columns = global.columns_for(&table);
             if columns.is_empty() || table.search_terms(search).is_empty() {
                 return ::core::result::Result::Ok(::core::option::Option::None);
@@ -425,7 +426,8 @@ pub(super) fn global_search(
                     if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
                     }
-                    let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?.withholding(withheld));
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                    let table = global.table(&table.without(withheld));
                     let columns = global.columns_for(&table);
                     if columns.is_empty() || table.search_terms(search).is_empty() {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());

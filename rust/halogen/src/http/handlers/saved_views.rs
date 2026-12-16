@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
-use crate::resource::pages::applied;
+use crate::resource::pages::{applied, table_schema};
 use crate::saved_views::store::UserSavedViews;
 use crate::saved_views::{NewSavedView, SavedViewChanges};
 use crate::schema::props::{SavedView, SavedViews, TableLayout, TableState};
@@ -199,7 +199,7 @@ async fn list<'a, U: PanelUser>(
     if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    let table = resource.schema().index_schema(Some(user), &[]).await?.table;
+    let table = table_schema(&*resource, Some(user)).await?;
     if table.without_saved_views {
         return Err(laravel::abort(404));
     }

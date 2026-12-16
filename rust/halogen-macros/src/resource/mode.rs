@@ -15,14 +15,11 @@ pub(crate) struct Mode {
     pub resource_items: TokenStream,
     pub action_fields: TokenStream,
     pub construct_fields: TokenStream,
-    pub table_actions_schema: TokenStream,
     pub row_states: TokenStream,
     pub form_record_actions: TokenStream,
     pub can_view: TokenStream,
     pub target: TokenStream,
     pub slug: TokenStream,
-    pub schema: TokenStream,
-    pub table_actions_for: TokenStream,
     pub can_view_any: TokenStream,
     pub can_create: TokenStream,
     pub authorize_view_any: TokenStream,
@@ -540,10 +537,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             mcp,
             api,
         ),
-        table_actions_schema: quote! {
-            record_actions: resource.record_actions.to_schema(),
-            toolbar_actions: resource.toolbar_actions.to_schema(),
-        },
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, model).await?;
             if resource.record_actions.requires_version() {
@@ -572,25 +565,17 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 key,
                 record,
                 entry_urls,
-                header_actions: actions.to_schema_for(user).await?,
+                header_actions: actions.schema_for(user).await?,
                 action_states,
                 can_view,
                 locked_form,
                 infolist,
+                lazy_sections,
             })
         },
         can_view,
         target: quote!(#resource),
         slug: quote!(&self.labels.slug),
-        schema: quote!(resource_schema(self)),
-        table_actions_for: quote! {
-            ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
-                    record_actions: self.record_actions.to_schema_for(user).await?,
-                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
-                })
-            })
-        },
         can_view_any: quote!({
             let _ = scope;
             ::core::result::Result::Ok(#view_any.await?.allowed())

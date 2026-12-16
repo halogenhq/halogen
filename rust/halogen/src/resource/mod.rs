@@ -1,4 +1,5 @@
 mod additions;
+mod answer;
 mod capabilities;
 pub(crate) mod conditions;
 mod configuration;
@@ -28,6 +29,8 @@ use serde_json::{Map, Value};
 
 pub(crate) use self::additions::{BoxResourcesWith, add as add_to_resources};
 pub use self::additions::{ColumnValues, PanelColumn, ResourceAdditions};
+pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
+pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
@@ -44,6 +47,7 @@ pub use self::finders::reaches_nothing;
 pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;
+use crate::entries::InfolistAccess;
 use crate::form::{FieldAccess, FormData};
 use crate::hash::content_hash;
 use crate::i18n::Label;
@@ -374,7 +378,7 @@ impl fmt::Debug for RecordOptions {
 }
 
 /// The table's actions as one user sees them, which [`ResourceSchema::table_actions_for`] returns.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct TableActions {
     /// The actions of each row.
     pub record_actions: Vec<schema::ActionItem>,
@@ -742,9 +746,11 @@ pub struct FormRecord {
     /// The edit page's form with every field read-only, and what the user may do with its fields,
     /// when the resource's `form_locked` or the form's `disabled_when` locks the record's form.
     pub locked_form: Option<(schema::Form, FieldAccess)>,
-    /// The View page's infolist as the user may see it on the record, without the entries that their
-    /// `visible_for` or `visible` hide, and with the states of the entries' suffix actions.
-    pub infolist: Option<schema::Infolist>,
+    /// What the user may see of the View page's infolist on the record: the entries that their
+    /// `visible_for` or `visible_with` hide, and the states of the entries' suffix actions.
+    pub infolist: Option<InfolistAccess>,
+    /// The keys of the infolist's lazy sections, which the View page loads as they show.
+    pub lazy_sections: Vec<String>,
 }
 
 /// The record that [`ResourceWrites::store`] or [`ResourceWrites::update`] saved, which the pages redirect to.

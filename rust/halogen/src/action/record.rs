@@ -12,7 +12,7 @@ use super::modal::RecordModal;
 use super::queued::assert_queueable;
 use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
-use super::run::{Runner, Typed, check_modal, erase_fill, throttle};
+use super::run::{ModalAccess, Runner, Typed, check_modal, erase_fill, throttle};
 use super::url::{UrlAbility, UrlAction, UrlFn, safe_url};
 use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
@@ -242,17 +242,32 @@ impl<R: ModelResource> RecordAction<R> {
             .map_or_else(|| self.schema.label.clone(), Label::text)
     }
 
-    pub(super) fn schema_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, schema::Action> {
+    pub(super) fn access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, ModalAccess> {
         Box::pin(async move {
-            let mut schema = self.localized_schema();
-            if let Kind::Run(runner, _) = &self.kind {
-                schema.schema = runner.modal_for(user).await?;
-                for (footer, action) in schema.extra_footer_actions.iter_mut().zip(runner.footers()) {
-                    *footer = action.schema_for(user).await?;
-                }
+            let Kind::Run(runner, _) = &self.kind else {
+                return Ok(ModalAccess::default());
+            };
+            let mut access = ModalAccess {
+                form: runner.modal_access(user).await?,
+                footers: Vec::new(),
+            };
+            for footer in runner.footers() {
+                access.footers.push(footer.access(user).await?);
             }
-            Ok(schema)
+            Ok(access)
         })
+    }
+
+    pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
+        let mut schema = self.localized_schema();
+        if let Kind::Run(runner, _) = &self.kind {
+            schema.schema = runner.modal_with(&access.form);
+            let footers = runner.footers().into_iter().zip(&access.footers);
+            for (footer, (action, access)) in schema.extra_footer_actions.iter_mut().zip(footers) {
+                *footer = action.schema_with(access);
+            }
+        }
+        schema
     }
 
     pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {

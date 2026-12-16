@@ -68,6 +68,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - One query sums every group of a page, in place of one for each.
 - The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
+- A request asks the policies once what its user sees of a resource, and the list, its counts, its exports, its actions, the HTTP API and MCP read that answer. The browser keeps a resource's schema under a hash of the answer and of what the resource declares, and the panel builds the schema only for a browser that lacks it.
+- A reload of the bell, or of other props that every page shares, resolves none of the list.
+- The View page shares the list's schema when its record hides no entry of the infolist.
+- **Breaking:** `ResourceSchema` in Rust answers before it builds: `table_answer` and `schema_answer` ask the policies, `table_schema_for` and `schema_for` build from the answer, `revision` hashes what the resource declares, and `offer_related` fills the relationship filters. They take the place of `index_schema`. `form_access`, `create_form_access` and `form_schema_for` take the place of `form_for` and `create_form_for`.
+- **Breaking:** `ResourceIdentity` in Rust has `record_route_key_name` and `record_title_attribute`.
+- **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
+- **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
+- A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
 
 ### Fixed
 

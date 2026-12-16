@@ -264,8 +264,8 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
 
     /// The table that the search matches its terms as, from `table`, the table that the user sees:
     /// its term splitting, unless the search sets its own, and its search mode.
-    pub fn table(&self, table: Table<M>) -> Table<M> {
-        let mut table = table;
+    pub fn table(&self, table: &Table<M>) -> Table<M> {
+        let mut table = table.clone();
         if let Some(split) = self.split_terms {
             table.split_search_terms = split;
         }
@@ -594,8 +594,8 @@ mod tests {
     #[test]
     fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
         let table = || Table::<Post>::new().without_split_search_terms();
-        assert_eq!(search().table(table()).search_terms("rust release"), ["rust release"]);
-        let split = search().split_search_terms().table(table());
+        assert_eq!(search().table(&table()).search_terms("rust release"), ["rust release"]);
+        let split = search().split_search_terms().table(&table());
         assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
         assert_eq!(search().limit(), RESULTS_LIMIT);
         assert_eq!(search().results_limit(3).sort(2).sort_order(), Some(2));

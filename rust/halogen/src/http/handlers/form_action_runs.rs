@@ -32,7 +32,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let resource = &panel.resource_at(&user, &slug).await?;
     let (run, _) = input.into_parts();
     let (operation, owner) = authorize_save(&**resource, &user, run.action, run.key.as_deref()).await?;
-    let (_, access) = resource.schema().form_for(&user).await?;
+    let access = resource.schema().form_access(&user).await?;
     let fields = resource.schema().form_fields();
     let scope = match &run.key {
         Some(key) => format!("{slug}|{key}"),
@@ -63,7 +63,7 @@ pub(super) async fn states<U: PanelUser>(
         ),
         None => None,
     };
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     let fields = resource.schema().form_fields();
     FormActionRunner::new(actions, &fields, &access, operation)
         .states(user, owner.as_ref())

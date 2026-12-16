@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use super::{
     BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
-    SavedRecord, TableActions, TableQuery, Update,
+    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -138,6 +138,12 @@ pub trait ResourceIdentity<U>: Send + Sync {
 
     /// The model's `TypeId`, by which the panel finds the resource of a relationship's related model.
     fn model(&self) -> TypeId;
+
+    /// The attribute that holds a record's route key, which the URLs of its pages carry.
+    fn record_route_key_name(&self) -> &'static str;
+
+    /// The attribute that titles a record, the resource's `record_title_attribute`, if it has one.
+    fn record_title_attribute(&self) -> Option<&'static str>;
 
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
@@ -281,37 +287,68 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
-    /// The schema of the list page, for `user` or a guest. A relationship filter whose relation is in
-    /// `related`, with the related model's resource, offers the records of that resource that the user
-    /// may see; any other offers none. A guest's schema offers no action.
-    fn index_schema<'a>(
+    /// The revision of what the resource declares, in the request's panel and locale: a hash of its
+    /// schema with every field, column and action.
+    ///
+    /// # Errors
+    ///
+    /// When the schema can't be written as JSON.
+    fn revision(&self) -> laravel::Result<Arc<str>>;
+
+    /// What the request shows `user`, or a guest, of the resource's table: the policies' answers that
+    /// the table's schema depends on.
+    fn table_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, TableAnswer>;
+
+    /// What the request shows `user`, or a guest, of the resource's schema: the policies' answers that
+    /// it depends on, and what depends on the request, as the schema shows it.
+    fn schema_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, SchemaAnswer>;
+
+    /// The table's schema as `answer` says, without its actions. A relationship filter offers no
+    /// record yet (see [`offer_related`](Self::offer_related)).
+    fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table;
+
+    /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
+    /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see
+    /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
+    fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource;
+
+    /// Offers the records that `user` may see in the relationship filters of `table`, the schema of
+    /// the resource's table: for a filter whose relation is in `related`, those of the related
+    /// model's resource. A guest is offered none. Does nothing by default, as for a table without
+    /// such a filter.
+    fn offer_related<'a>(
         &'a self,
         user: Option<&'a U>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, schema::Resource>;
-
-    /// The form of the pages as `user` may see it, and what they may do with its fields: without
-    /// the fields that `visible_for` hides from them, and with those that `editable_for` keeps them
-    /// from changing read-only (see [`Form::access`](crate::form::Form::access)).
-    fn form_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, (schema::Form, FieldAccess)>;
-
-    /// The create page's form as [`form_for`](Self::form_for) gives it, starting with the values of
-    /// `fill`, by field, which the page's URL sets as `?fill[post_id]=12`. A value is kept when it is
-    /// one of its column's, for a field that a create writes and that `user` may see and change, and
-    /// the create validates it as any other input.
-    fn create_form_for<'a>(
-        &'a self,
-        user: &'a U,
-        fill: Map<String, Value>,
-    ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        let _ = fill;
-        self.form_for(user)
+        table: &'a mut schema::Table,
+    ) -> BoxFuture<'a, ()> {
+        let _ = (user, related, table);
+        Box::pin(async { Ok(()) })
     }
+
+    /// What `user` may do with the fields of the form: without those that `visible_for` hides from
+    /// them, and with those that `editable_for` keeps them from changing read-only (see
+    /// [`Form::access`](crate::form::Form::access)). A request asks the policies once.
+    fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>>;
+
+    /// What `user` may do with the fields of the create page's form, as
+    /// [`form_access`](Self::form_access) gives it, starting with the values of `fill`, by field, which
+    /// the page's URL sets as `?fill[post_id]=12`. A value is kept when it is one of its column's, for
+    /// a field that a create writes and that `user` may see and change, and the create validates it as
+    /// any other input.
+    fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
+        let _ = fill;
+        let access = self.form_access(user);
+        Box::pin(async move { Ok(FieldAccess::clone(&*access.await?)) })
+    }
+
+    /// The form of the pages as one user may see it, by their `access`.
+    fn form_schema_for(&self, access: &FieldAccess) -> schema::Form;
 
     /// The create option form's `form`, a `Form` of the resource's model that a relationship select
     /// shows in place of the resource's own (see
-    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as
-    /// [`form_for`](Self::form_for) gives the resource's own to `user`.
+    /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as `user`
+    /// may see it, and what they may do with its fields.
     fn create_option_form_for<'a>(
         &'a self,
         user: &'a U,
@@ -340,7 +377,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// The table's record and bulk actions as `user` sees them, which the schema of every page
     /// carries: their modals without the fields that `visible_for` hides from the user, and with
     /// those that `editable_for` keeps them from changing read-only (see
-    /// [`Actions::to_schema_for`](crate::action::Actions::to_schema_for)).
+    /// [`Actions::schema_for`](crate::action::Actions::schema_for)).
     fn table_actions_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, TableActions>;
 
     /// Whether the table is read-only for `user` (see

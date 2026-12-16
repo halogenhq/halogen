@@ -13,7 +13,7 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
-use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
+use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
@@ -22,7 +22,7 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
     scoped_query,
 };
-use crate::resource::pages::summarizes;
+use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
@@ -174,22 +174,18 @@ pub(super) async fn manager_page<U: PanelUser>(
     query_string: &str,
     page: Operation,
 ) -> laravel::Result<ManagerPage> {
-    let mut related = Vec::new();
-    for (column, _) in manager.identity().relationships() {
-        if let Some(resource) = panel.related(user, manager, column).await? {
-            related.push((column, resource));
-        }
-    }
-    let (form, access) = manager.schema().form_for(user).await?;
+    let access = manager.schema().form_access(user).await?;
+    let answer = manager.schema().schema_answer(Some(user)).await?;
     let mut schema = schema::Resource {
-        form,
-        ..manager.schema().index_schema(Some(user), &related).await?
+        form: manager.schema().form_schema_for(&access),
+        ..manager.schema().schema_for(&answer)
     };
+    offer_related(panel, user, manager, &mut schema.table).await?;
     let read_only = page == Operation::View;
     let option_labels = if read_only {
         Map::new()
     } else {
-        default_labels(panel, user, manager, &schema, &access).await?
+        default_labels(panel, user, manager, &access).await?
     };
     schema.table.header_actions = if read_only {
         Vec::new()
@@ -333,9 +329,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         } = manager.reads().edit_record(&user, &related_key).await?;
         (record, Operation::Edit, locked_form)
     };
-    let (schema, access) = form_schema(&*manager, &user).await?;
-    hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, &user, &*manager, &schema, &record, operation).await?;
+    hide_fields(&manager.schema().form_access(&user).await?, &mut record);
+    let option_labels = option_labels(&panel, &user, &*manager, &record, operation).await?;
     let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
     if let Some((form, _)) = locked {
         modal["lockedForm"] = serde_json::to_value(form)?;
@@ -375,7 +370,8 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
-            manager.schema().form_for(&user).await?.1.hide_in(&mut conflict.theirs);
+            let access = manager.schema().form_access(&user).await?;
+            access.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
@@ -638,7 +634,7 @@ pub(crate) mod form_states {
             }
             (Save::Update, None) => return Err(laravel::abort(404)),
         };
-        let (_, access) = manager.schema().form_for(&user).await?;
+        let access = manager.schema().form_access(&user).await?;
         let patch = update_state(
             &manager.schema().form_fields(),
             &access,
@@ -669,7 +665,7 @@ pub(crate) mod field_options {
         request: Request,
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let (_, access) = manager.schema().form_for(&user).await?;
+        let access = manager.schema().form_access(&user).await?;
         if access.is_hidden(&field) {
             return Err(laravel::abort(403));
         }

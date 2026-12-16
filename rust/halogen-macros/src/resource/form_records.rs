@@ -56,7 +56,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
-            let (mut record, entries, infolist) = match (operation, &resource.infolist) {
+            let (mut record, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
                 (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
                     let access = infolist_access(resource, user, model, infolist).await?;
                     let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
@@ -66,7 +66,8 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                         .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                         .collect();
                     let entries = infolist.entry_states(model, &attributes, &access).await?;
-                    (Value::Object(record), entries, ::core::option::Option::Some(infolist.to_schema_for(&access)))
+                    let lazy_sections = infolist.lazy_sections(&access);
+                    (Value::Object(record), entries, ::core::option::Option::Some(access), lazy_sections)
                 }
                 _ => {
                     let entries = resource.form.entry_states(operation, model, &attributes)?;
@@ -75,7 +76,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                     #add_version
                     #link_record
                     #mutate_before_fill
-                    (record, entries, ::core::option::Option::None)
+                    (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }
             };
             if let Value::Object(record) = &mut record {
@@ -134,7 +135,8 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 action_states: ::std::collections::BTreeMap::new(),
                 can_view: true,
                 locked_form: ::core::option::Option::None,
-                infolist: ::core::option::Option::Some(infolist.to_schema_for(&access)),
+                lazy_sections: infolist.lazy_sections(&access),
+                infolist: ::core::option::Option::Some(access),
             })
         }
 

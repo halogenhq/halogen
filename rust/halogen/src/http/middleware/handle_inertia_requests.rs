@@ -26,6 +26,18 @@ const SHELL_MESSAGES: [(&str, &str); 7] = [
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
+// What `share` gives every page.
+pub(crate) const SHARED_PROPS: [&str; 8] = [
+    "auth",
+    "databaseNotifications",
+    "navigationBadges",
+    "panel",
+    "queuedRuns",
+    "renderHookProps",
+    "tenants",
+    "unreadDatabaseNotificationsCount",
+];
+
 impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         // A panel without a renderer fails its boot and registers no routes.
@@ -65,7 +77,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         self.0.asset_version()
     }
 
-    /// The props of every page. Each prop that reads more than the panel and the user is a closure,
+    /// The props of every page, [`SHARED_PROPS`]. Each prop that reads more than the panel and the user is a closure,
     /// which runs only when the visit asks for its prop: a partial reload, such as the bell's, computes
     /// none of the others.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {

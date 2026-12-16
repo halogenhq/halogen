@@ -105,7 +105,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "reorder");
                     trace.authorize(reorder_access(user)).await?.authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     if table.is_read_only() {
                         return ::core::result::Result::Err(::laravel::abort(403));
                     }

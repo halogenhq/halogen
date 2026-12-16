@@ -9,10 +9,13 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn, Words};
-use super::run::{check_modal, input_json_schema, modal_for, modal_upload_rules, throttle, validate_with_files};
+use super::run::{
+    ModalAccess, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
+    validate_with_files,
+};
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
-use crate::form::{FileRules, Form};
+use crate::form::{FieldAccess, FileRules, Form};
 use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
@@ -231,12 +234,22 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         definition::localized(self.schema.clone(), &self.words)
     }
 
-    pub(super) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
+    pub(super) async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
+        Ok(ModalAccess {
+            form: match &self.runner {
+                Some(runner) => runner.modal_access(user).await?,
+                None => FieldAccess::default(),
+            },
+            footers: Vec::new(),
+        })
+    }
+
+    pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
         if let Some(runner) = &self.runner {
-            schema.schema = runner.modal_for(user).await?;
+            schema.schema = runner.modal_with(&access.form);
         }
-        Ok(schema)
+        schema
     }
 
     pub(super) async fn state(&self, user: &U) -> laravel::Result<ActionState> {
@@ -363,7 +376,9 @@ impl<U: PanelUser> RecordLessAction<U> {
 pub(super) trait Runner<U>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
-    fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+    fn modal_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, FieldAccess>;
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
 
     fn input_json_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Schema>;
 
@@ -387,8 +402,12 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
         Box::pin(A::authorize(user))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(modal_access(self.form.as_ref(), user))
+    }
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        modal_with(self.form.as_ref(), access)
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {

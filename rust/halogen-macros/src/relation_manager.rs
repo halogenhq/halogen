@@ -593,7 +593,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     let check_foreign_key = foreign_key.as_ref().map(|column| {
         quote! {
-            let (_, access) = scope.related.schema().form_for(user).await?;
+            let access = scope.related.schema().form_access(user).await?;
             if access.is_locked(::laravel::model::Column::name(&ResourceModel::#column)) {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
@@ -1213,7 +1213,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     // The table as the user sees it, which a join-row column's `visible_for` decides.
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     if !table.iter_columns().any(|column| column.join_row_type().is_some()) {
                         return ::core::result::Result::Ok(());
                     }
@@ -1240,10 +1240,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             #join_row_field
         },
         construct_fields: quote!(record_actions, toolbar_actions, header_actions, #join_row_construct),
-        table_actions_schema: quote! {
-            record_actions: resource.record_actions.to_schema(),
-            toolbar_actions: resource.toolbar_actions.to_schema(),
-        },
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, model).await?;
             let mut allowed = resource.toolbar_actions.allowed(user, model).await?;
@@ -1272,6 +1268,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 can_view,
                 locked_form,
                 infolist,
+                lazy_sections,
             })
         },
         can_view: quote!(
@@ -1281,19 +1278,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         ),
         target: quote!(Bound<'_>),
         slug: quote!(self.related.identity().slug()),
-        schema: quote!({
-            let mut schema = resource_schema(self);
-            schema.slug = ::std::string::String::from(self.related.identity().slug());
-            schema
-        }),
-        table_actions_for: quote! {
-            ::std::boxed::Box::pin(async move {
-                ::core::result::Result::Ok(::halogen::macro_support::TableActions {
-                    record_actions: self.record_actions.to_schema_for(user).await?,
-                    toolbar_actions: self.toolbar_actions.to_schema_for(user).await?,
-                })
-            })
-        },
         can_view_any: quote!(
             scope
                 .related

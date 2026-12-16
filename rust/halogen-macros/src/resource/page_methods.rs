@@ -222,7 +222,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         }
                     }
                     ::core::result::Result::Ok(::halogen::macro_support::PageHeader {
-                        actions: actions.to_schema_for(user).await?,
+                        actions: actions.schema_for(user).await?,
                         states,
                     })
                 })

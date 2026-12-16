@@ -12,13 +12,16 @@ use super::builtin::assert_not_builtin;
 use super::definition::{self, RecordFn, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
-use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, throttle, validate};
+use super::run::{
+    ActionsAccess, ModalAccess, assert_no_uploads, check_modal, input_json_schema, modal_access, modal_with, throttle,
+    validate,
+};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
     version_text,
 };
-use crate::form::Form;
+use crate::form::{FieldAccess, Form};
 use crate::i18n::Label;
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ModelResource, TableQuery};
@@ -663,24 +666,42 @@ impl<R: ModelResource> BulkActions<R> {
             .collect()
     }
 
-    /// The actions as `user` sees them, as [`Actions::to_schema_for`](super::Actions::to_schema_for)
+    /// The actions as `user` sees them, as [`Actions::schema_for`](super::Actions::schema_for) tells.
+    pub async fn schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+        Ok(self.to_schema_for(&self.access(user).await?))
+    }
+
+    /// What `user` may do in the modals of the actions, as [`Actions::access`](super::Actions::access)
     /// tells.
-    pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        let mut items = Vec::with_capacity(self.entries.len());
+    pub async fn access(&self, user: &R::User) -> laravel::Result<ActionsAccess> {
+        let mut modals = Vec::with_capacity(self.entries.len());
         for entry in self.shown() {
-            items.push(match entry {
-                BulkEntry::Action(action) => action.schema_for(user).await?.into(),
+            if let BulkEntry::RecordLess(action) = entry {
+                modals.push(action.access(user).await?);
+            }
+            for action in entry.actions() {
+                modals.push(action.access(user).await?);
+            }
+        }
+        Ok(ActionsAccess(modals))
+    }
+
+    /// The actions as one user sees them, by their `access`.
+    pub fn to_schema_for(&self, access: &ActionsAccess) -> Vec<schema::ActionItem> {
+        let mut modal = access.modals();
+        self.shown()
+            .map(|entry| match entry {
+                BulkEntry::Action(action) => action.schema_with(modal()).into(),
                 BulkEntry::Group(group) => {
                     let mut item = schema::ActionItem::Group(group.to_schema());
                     for (action, schema) in group.actions.iter().zip(item.actions_mut()) {
-                        *schema = action.schema_for(user).await?;
+                        *schema = action.schema_with(modal());
                     }
                     item
                 }
-                BulkEntry::RecordLess(action) => action.schema_for(user).await?.into(),
-            });
-        }
-        Ok(items)
+                BulkEntry::RecordLess(action) => action.schema_with(modal()).into(),
+            })
+            .collect()
     }
 
     /// The bulk action named `name`, in a group or not. An unknown name is a `404`.
@@ -927,10 +948,17 @@ impl<R: ModelResource> BulkRecordAction<R> {
         definition::localized(self.schema.clone(), &self.words)
     }
 
-    async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
+    async fn access(&self, user: &R::User) -> laravel::Result<ModalAccess> {
+        Ok(ModalAccess {
+            form: self.runner.modal_access(user).await?,
+            footers: Vec::new(),
+        })
+    }
+
+    fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        schema.schema = self.runner.modal_for(user).await?;
-        Ok(schema)
+        schema.schema = self.runner.modal_with(&access.form);
+        schema
     }
 
     /// Whether a run carries each selected row's version (see
@@ -1136,7 +1164,9 @@ impl<R: ModelResource> BulkRun<'_, R> {
 trait BulkRunner<R: ModelResource>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess>;
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
 
@@ -1198,8 +1228,12 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         Box::pin(A::authorize(user, record))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(modal_access(self.form.as_ref(), user))
+    }
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        modal_with(self.form.as_ref(), access)
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
@@ -1248,8 +1282,12 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
         Box::pin(A::authorize(user, record))
     }
 
-    fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
-        Box::pin(modal_for(self.form.as_ref(), user))
+    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(modal_access(self.form.as_ref(), user))
+    }
+
+    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
+        modal_with(self.form.as_ref(), access)
     }
 
     fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {

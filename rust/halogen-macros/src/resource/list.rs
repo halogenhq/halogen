@@ -108,7 +108,9 @@ pub(super) fn sorting(
             scope: Scope<'_>,
         ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
             let user = user.into();
-            let table = &resource.table.for_user(user).await?.withholding(narrowing.withheld());
+            let table = ::halogen::macro_support::table_for(&resource.table, user).await?;
+            let table = table.without(narrowing.withheld());
+            let table = &*table;
             let query = client_query(table, query);
             let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
             #index_names

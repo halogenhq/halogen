@@ -114,7 +114,7 @@ pub(crate) async fn record_props<U: PanelUser>(
 pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
-    access: FieldAccess,
+    access: Arc<FieldAccess>,
     actions: BTreeMap<String, String>,
 }
 
@@ -126,7 +126,8 @@ struct Shown {
 
 impl Narrowing {
     pub(crate) async fn of<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<Self> {
-        let (form, access) = resource.schema().form_for(user).await?;
+        let access = resource.schema().form_access(user).await?;
+        let form = resource.schema().form_schema_for(&access);
         let mut fields = Vec::new();
         for component in &form.components {
             shown_fields(component, &mut fields);
@@ -315,7 +316,7 @@ mod tests {
         Narrowing {
             model_label: "post".into(),
             fields,
-            access: FieldAccess::default(),
+            access: Arc::default(),
             actions: BTreeMap::new(),
         }
     }
@@ -365,7 +366,10 @@ mod tests {
         let narrowing = Narrowing {
             model_label: "post".into(),
             fields,
-            access: FieldAccess::hiding_item_fields(&["members", "sections.sponsor"], &["email", "fee"]),
+            access: Arc::new(FieldAccess::hiding_item_fields(
+                &["members", "sections.sponsor"],
+                &["email", "fee"],
+            )),
             actions: BTreeMap::new(),
         };
         let changes = narrowing.changes(&[

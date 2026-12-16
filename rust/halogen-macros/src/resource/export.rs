@@ -196,7 +196,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     export: ::halogen::export::QueuedExport,
                     scope: Scope<'_>,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let sort = Sort::of(&table, &request.query, related_trash(::core::option::Option::Some(user)).await?)?;
@@ -247,7 +247,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
                     let mut request = request;
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
@@ -324,7 +324,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.for_user(::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown: ::std::vec::Vec<::std::string::String> =
                         sheet.names().into_iter().map(::std::string::String::from).collect();
