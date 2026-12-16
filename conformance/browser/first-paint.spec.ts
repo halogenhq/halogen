@@ -32,7 +32,10 @@ test('a cold load of the posts list paints the shell before the bundle runs', as
         shell.getByText('Posts', { exact: true }),
         "the shell's sidebar names the panel's pages",
     ).toBeVisible();
-    await expect(shell.getByText('Posts', { exact: true }).locator('svg'), 'and draws their icons').toBeVisible();
+    await expect(
+        shell.getByText('Posts', { exact: true }).getByRole('img', { includeHidden: true }),
+        'and draws their icons',
+    ).toBeVisible();
     await expect(page.getByRole('main'), 'the renderer has rendered nothing yet').toHaveCount(0);
 
     release();

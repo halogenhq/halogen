@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { keepIconNodes } from '@halogenhq/core';
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,8 +30,8 @@ describe('Icon', () => {
     });
 
     it('loads a name that no response carried the drawing of', async () => {
-        const { container } = render(<Icon name="accessibility" />);
-        await vi.waitFor(() => expect(container.querySelector('[data-dynamic="accessibility"]')).not.toBeNull());
+        const { container } = render(<Icon name="anchor" />);
+        await vi.waitFor(() => expect(container.querySelector('[data-dynamic="anchor"]')).not.toBeNull());
         expect(loaded).toHaveBeenCalledOnce();
     });
 });
