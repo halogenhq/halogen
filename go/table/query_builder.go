@@ -154,9 +154,14 @@ func (rules tree) filter(name string, constraints []schema.QueryConstraint) bind
 		Name:      name,
 		Constrain: rules.constrain,
 		WithoutColumns: func(filter *bind.Filter, withheld []string) error {
-			kept := rules
-			kept.constraints = slices.DeleteFunc(slices.Clone(rules.constraints), func(c boundConstraint) bool { return slices.Contains(withheld, c.name) })
-			shown := slices.DeleteFunc(slices.Clone(constraints), func(c schema.QueryConstraint) bool { return slices.Contains(withheld, c.Name) })
+			kept := tree{maxRules: rules.maxRules, maxDepth: rules.maxDepth}
+			shown := []schema.QueryConstraint{}
+			for i, constraint := range rules.constraints {
+				if !slices.Contains(withheld, constraint.name) && !slices.Contains(withheld, constraint.foreignKey) {
+					kept.constraints = append(kept.constraints, constraint)
+					shown = append(shown, constraints[i])
+				}
+			}
 			encoded, err := json.Marshal(shown)
 			*filter = kept.filter(filter.Name, shown)
 			filter.Constraints = encoded
@@ -295,9 +300,11 @@ type Constraint interface {
 }
 
 type boundConstraint struct {
-	name      string
-	operators []schema.QueryOperator
-	apply     func(ctx context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool)
+	name string
+	// Of a belongs_to relationship, "" for any other constraint.
+	foreignKey string
+	operators  []schema.QueryOperator
+	apply      func(ctx context.Context, operator schema.QueryOperator, value schema.FilterValue) (bind.Constraint, bool)
 }
 
 type constraintBase struct {
@@ -662,8 +669,12 @@ func (c *RelationshipConstraint) bindConstraint(probe *bind.Probe) (schema.Query
 		Name: relation.Name, Label: cmp.Or(c.label, bind.Field{Column: relation.Name}.Label()),
 		Kind: schema.QueryConstraintKindRelationship, Operators: operators,
 	}
+	var foreignKey string
+	if relation.Kind == "belongs_to" {
+		foreignKey = relation.ForeignKey
+	}
 
-	return shown, boundConstraint{name: relation.Name, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, _ schema.FilterValue) (bind.Constraint, bool) {
+	return shown, boundConstraint{name: relation.Name, foreignKey: foreignKey, operators: operators, apply: func(_ context.Context, operator schema.QueryOperator, _ schema.FilterValue) (bind.Constraint, bool) {
 		return bind.Constraint{Column: relation.Name, Op: bind.ConstraintHas}, operator == schema.QueryOperatorIsFilled
 	}}, nil
 }
