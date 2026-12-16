@@ -195,10 +195,7 @@ func TestAnInviteeVerifiesTheirAddressAndGoesBackToThePageTheyAskedFor(t *testin
 	}
 	browser.Get(link.Path + "?" + link.RawQuery).AssertRedirect("/admin/verify-email")
 	browser.Get("/admin/verify-email").AssertRedirectContains("/admin/forge/posts?page=2")
-	verified, err := model.Find[models.User](client.Context(), uma.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	verified := client.Find[models.User](uma.ID)
 	if verified.EmailVerifiedAt == nil {
 		t.Error("the link left the address unverified")
 	}

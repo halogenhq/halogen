@@ -23,7 +23,6 @@ const queue = "/admin/forge/comments"
 
 func TestAnApprovalIsUndoneOnceByItsModerator(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	admin := tests.As(t, client, models.RoleAdmin)
 	events := eventtest.New(client)
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "approve", nil).AssertFound()
@@ -38,16 +37,15 @@ func TestAnApprovalIsUndoneOnceByItsModerator(t *testing.T) {
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
 		return e.Resource == "comments" && len(e.Changes) == 1 && e.Changes[0].Field == "status"
 	})
-	comment, err := model.Find[models.Comment](ctx, 1)
-	if err != nil || comment.Status != models.CommentStatusPending {
-		t.Fatalf("undo left %s, %v", comment.Status, err)
+	comment := client.Find[models.Comment](1)
+	if comment.Status != models.CommentStatusPending {
+		t.Fatalf("undo left %s", comment.Status)
 	}
 	admin.PostJSON(undo, map[string]any{}).AssertNotFound()
 }
 
 func TestABulkUndoKeepsALaterDecisionAndClosingForgetsIt(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.CallBulkAction(admin.From(queue).WithoutRedirects(), queue, "approve-selected", []any{"1", "2"}, nil).AssertFound()
 	undo := halogentest.UndoURL(t, admin.Get(queue).AssertOK())
@@ -55,9 +53,9 @@ func TestABulkUndoKeepsALaterDecisionAndClosingForgetsIt(t *testing.T) {
 	admin.From(queue).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
 	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusWarning, "Undone.")
 	for id, want := range map[int]models.CommentStatus{1: models.CommentStatusPending, 2: models.CommentStatusSpam} {
-		c, err := model.Find[models.Comment](ctx, id)
-		if err != nil || c.Status != want {
-			t.Errorf("comment %d = %s, want %s, %v", id, c.Status, want, err)
+		c := client.Find[models.Comment](id)
+		if c.Status != want {
+			t.Errorf("comment %d = %s, want %s", id, c.Status, want)
 		}
 	}
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "approve", nil).AssertFound()
@@ -68,7 +66,6 @@ func TestABulkUndoKeepsALaterDecisionAndClosingForgetsIt(t *testing.T) {
 
 func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	admin := tests.As(t, client, models.RoleAdmin)
 	events := eventtest.New(client)
 	keys := []any{"1", "2"}
@@ -84,9 +81,9 @@ func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 	run("delete")
 	run("restore")
 	for _, key := range keys {
-		c, err := model.Find[models.Comment](ctx, key)
-		if err != nil || c.DeletedAt != nil {
-			t.Fatalf("comment %s still in trash, %v", key, err)
+		c := client.Find[models.Comment](key)
+		if c.DeletedAt != nil {
+			t.Fatalf("comment %s still in trash", key)
 		}
 	}
 	run("delete")
@@ -97,12 +94,8 @@ func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 
 func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	moderator := tests.As(t, client, models.RoleModerator)
-	comment, err := model.Find[models.Comment](ctx, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	comment := client.Find[models.Comment](1)
 	post := fmt.Sprintf("/admin/forge/posts/%d", comment.PostID)
 	page := post + "/comments"
 	manager := post + "/relations/comments/1/actions/"
@@ -111,9 +104,9 @@ func TestTheModeratorWorksUnderThePostsViewPolicy(t *testing.T) {
 	moderator.From(page).WithoutRedirects().PostJSON(manager+"approve", map[string]any{}).AssertFound()
 	undo := halogentest.UndoURL(t, moderator.Get(page).AssertOK())
 	moderator.From(page).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
-	c, err := model.Find[models.Comment](ctx, 1)
-	if err != nil || c.Status != models.CommentStatusPending {
-		t.Fatalf("undo left %s, %v", c.Status, err)
+	c := client.Find[models.Comment](1)
+	if c.Status != models.CommentStatusPending {
+		t.Fatalf("undo left %s", c.Status)
 	}
 	editor := tests.As(t, client, models.RoleEditor)
 	editor.From(page).WithoutRedirects().PostJSON(manager+"delete", map[string]any{}).AssertFound()
@@ -131,10 +124,7 @@ func TestThePostsThreadLeavesOutDeletedComments(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	admin := tests.As(t, client, models.RoleAdmin)
-	c, err := model.Find[models.Comment](ctx, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := client.Find[models.Comment](1)
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/1", "delete", nil).AssertFound()
 	want, err := model.Query[models.Comment]().WhereEq("post_id", c.PostID).WhereNull("deleted_at").Count(ctx)
 	if err != nil {
@@ -157,8 +147,8 @@ func TestDeleteOnlyOffersRestoreToAnEditor(t *testing.T) {
 	restore := halogentest.ToastActionURL(t, editor.Get(queue).AssertOK(), "restore")
 	moderator.PostJSON(restore, map[string]any{}).AssertForbidden()
 	editor.From(queue).WithoutRedirects().PostJSON(restore, map[string]any{}).AssertFound()
-	c, err := model.Find[models.Comment](client.Context(), 2)
-	if err != nil || c.DeletedAt != nil {
-		t.Fatalf("restore left %v, %v", c.DeletedAt, err)
+	c := client.Find[models.Comment](2)
+	if c.DeletedAt != nil {
+		t.Fatalf("restore left %v", c.DeletedAt)
 	}
 }

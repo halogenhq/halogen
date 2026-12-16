@@ -163,7 +163,7 @@ func TestTheWriterAndTheEditorMeetInADraftThatChangesNoPost(t *testing.T) {
 	if text := loaded(t, bao, post).GetText("default").ToString(); text != "Begin small. Measure first." {
 		t.Errorf("the draft reads %q", text)
 	}
-	stored := postWithID(t, ctx, post.ID)
+	stored := client.Find[models.Post](post.ID)
 	if stored.Content == nil || *stored.Content != "<p>Begin small.</p>" || stored.LockVersion != post.LockVersion {
 		t.Errorf("syncing saved the post: %+v", stored)
 	}
@@ -324,7 +324,7 @@ func TestAnImageThatTheWriterAttachesIsTheEditorsToSaveAndSettlesInTheDraft(t *t
 		}).AssertRedirectContains(pageOf(post))
 	}
 	save(minh, token)
-	content := postWithID(t, ctx, post.ID).Content
+	content := client.Find[models.Post](post.ID).Content
 	ids := attached(*content)
 	if len(ids) != 1 || !strings.HasPrefix(ids[0], "posts/") || !strings.HasSuffix(ids[0], ".png") {
 		t.Fatalf("the article holds the images %v: %s", ids, *content)

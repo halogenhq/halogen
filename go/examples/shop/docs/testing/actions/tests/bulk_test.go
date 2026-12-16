@@ -4,8 +4,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -26,10 +24,7 @@ func TestASelectionShipsItsOpenOrders(t *testing.T) {
 	halogentest.AssertNotified(t, list, schema.StatusWarning, "Mark as shipped: done for 1, skipped 1.")
 	halogentest.AssertOutcome(t, list, pending.Number, schema.OutcomeSucceeded)
 	halogentest.AssertOutcome(t, list, delivered.Number, schema.OutcomeRejected)
-	stored, err := model.Find[models.Order](client.Context(), pending.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Order](pending.ID)
 	if stored.Status != models.OrderStatusShipped {
 		t.Errorf("the pending order is %s", stored.Status)
 	}

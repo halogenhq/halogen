@@ -36,10 +36,7 @@ func TestDiscountsStopAtThirtyPercent(t *testing.T) {
 		From(record+"/edit").
 		Patch(record, halfOff).
 		AssertRedirectBackWithErrors("discount")
-	saved, err := model.Find[models.Customer](client.Context(), customer.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Customer](customer.ID)
 	if saved.Discount != 0 {
 		t.Errorf("the customer's discount is %d", saved.Discount)
 	}

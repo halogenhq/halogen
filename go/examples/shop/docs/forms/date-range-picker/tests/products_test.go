@@ -43,10 +43,7 @@ func TestASaleEndsAfterItStarts(t *testing.T) {
 		From(record+"/edit").
 		Patch(record, backwards).
 		AssertRedirectBackWithErrors("sale_ends_at")
-	saved, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Product](product.ID)
 	if saved.SaleStartsAt != nil || saved.SaleEndsAt != nil {
 		t.Errorf("the product's sale runs from %v to %v", saved.SaleStartsAt, saved.SaleEndsAt)
 	}

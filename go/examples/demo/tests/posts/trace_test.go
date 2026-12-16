@@ -19,14 +19,13 @@ func TestASavesStagesEachTakeASpanThatNamesTheResourceAndTheSave(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.TracerProvider = sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	}))
-	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	recorder.Reset()
 
 	editor.WithoutRedirects().From("/admin/forge/posts/5/edit").
 		PatchJSON("/admin/forge/posts/5", map[string]any{"title": "Tracing the save"}).
 		AssertFound()
-	if post := postWithID(t, ctx, 5); post.Title != "Tracing the save" {
+	if post := client.Find[models.Post](5); post.Title != "Tracing the save" {
 		t.Fatalf("the save left the title %q", post.Title)
 	}
 

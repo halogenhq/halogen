@@ -6,7 +6,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -55,10 +54,7 @@ func TestReopeningReservesTheStockAgain(t *testing.T) {
 	client := orderShop(t)
 	user := client.Create(factories.User)
 	item := client.Create(factories.OrderItem)
-	order, err := model.Find[models.Order](client.Context(), item.OrderID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	order := client.Find[models.Order](item.OrderID)
 	browser := client.ActingAs(&user).Client.From("/admin/orders")
 	cancelled := halogentest.CallAction(browser, "/admin/orders/"+order.Number, "cancel-order", nil)
 	client.AssertDatabaseHas("products", db.Values{"id": item.ProductID, "stock": item.Quantity})

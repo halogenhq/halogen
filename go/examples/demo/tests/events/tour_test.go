@@ -44,10 +44,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 		t.Errorf("the full meetup failed for %v", failed.Reason)
 	}
 	halogentest.AssertOutcome(t, page, keys[0], schema.OutcomeNotAttempted)
-	reread, err := model.Find[models.Meetup](ctx, open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reread := client.Find[models.Meetup](open.ID)
 	if len(reread.Speakers.V) != before {
 		t.Errorf("the open meetup has %d speakers after a run that rolled back, not %d", len(reread.Speakers.V), before)
 	}
@@ -57,7 +54,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	page = organiser.Get("/admin/forge/meetups").AssertOK()
 	halogentest.AssertOutcome(t, page, keys[0], schema.OutcomeSucceeded)
 	halogentest.AssertOutcome(t, page, keys[1], schema.OutcomeSucceeded)
-	if reread, _ = model.Find[models.Meetup](ctx, full.ID); len(reread.Speakers.V) != 8 {
+	if reread = client.Find[models.Meetup](full.ID); len(reread.Speakers.V) != 8 {
 		t.Errorf("the meetup that had room holds %d speakers", len(reread.Speakers.V))
 	}
 }

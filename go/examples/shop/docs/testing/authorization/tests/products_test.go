@@ -5,8 +5,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -29,10 +27,7 @@ func TestStaffReadTheCatalogWithoutChangingIt(t *testing.T) {
 	browser.Get(record + "/edit").AssertForbidden()
 	response := browser.From(list).PatchJSON(record, map[string]any{"name": "Renamed"})
 	halogentest.AssertNotified(t, response, schema.StatusDanger, "Only an admin changes the catalog.")
-	stored, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Product](product.ID)
 	if stored.Name != product.Name {
 		t.Fatalf("name changed to %q", stored.Name)
 	}

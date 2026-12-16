@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"demo/models"
@@ -35,9 +34,9 @@ func TestAnAdminGivesTheTitleItsLogo(t *testing.T) {
 	admin.From("/admin/forge/publication").WithoutRedirects().
 		PatchJSON("/admin/forge/publication", map[string]any{"name": forge.Name, "logo": token}).
 		AssertRedirect("/admin/forge/publication")
-	saved, err := model.Find[models.Publication](ctx, forge.ID)
-	if err != nil || saved.Logo == nil || !strings.HasPrefix(*saved.Logo, "publications/") {
-		t.Fatalf("the title's logo is %v, %v", saved.Logo, err)
+	saved := client.Find[models.Publication](forge.ID)
+	if saved.Logo == nil || !strings.HasPrefix(*saved.Logo, "publications/") {
+		t.Fatalf("the title's logo is %v", saved.Logo)
 	}
 
 	// The tenant menu shows the new logo.

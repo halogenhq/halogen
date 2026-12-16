@@ -11,16 +11,12 @@ import (
 
 func TestASaveKeepsTheContentsBlocksMentionsAndTablesAndDropsScript(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	card := `<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:1}"></div>`
 	mention := `<p><span data-type="mention" data-id="1" data-label="Ann" data-mention-suggestion-char="@">@Ann</span>, check this.</p>`
 	table := `<table><tbody><tr><th colspan="2"><p>Crate</p></th></tr></tbody></table>`
 
-	draft, err := model.Find[models.Post](ctx, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	draft := client.Find[models.Post](2)
 
 	editor.From("/admin/forge/posts/2/edit").
 		PatchJSON("/admin/forge/posts/2", map[string]any{
@@ -29,10 +25,7 @@ func TestASaveKeepsTheContentsBlocksMentionsAndTablesAndDropsScript(t *testing.T
 		}).
 		AssertSessionMissing("errors")
 
-	post, err := model.Find[models.Post](ctx, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	post := client.Find[models.Post](2)
 	want := `<p style="color:red">Hi</p>` + card + mention + table + `<img src="x">`
 	if post.Content == nil || *post.Content != want {
 		t.Errorf("the saved content is %s, not %s", *post.Content, want)

@@ -48,7 +48,7 @@ func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
 
 	page := halogentest.CallAction(editor.From("/admin/forge/posts"), record, "change-author", map[string]any{"user_id": author.ID})
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Author changed.")
-	if changed := postWithID(t, ctx, post.ID); changed.UserID != author.ID {
+	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
 		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
 	}
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool {
@@ -79,7 +79,7 @@ func TestTheSelectSendsTheUsersKeyAsText(t *testing.T) {
 
 	halogentest.CallAction(editor.WithoutRedirects(), "/admin/forge/posts/"+strconv.FormatInt(post.ID, 10), "change-author", map[string]any{"user_id": strconv.FormatInt(author.ID, 10)}).
 		AssertFound()
-	if changed := postWithID(t, ctx, post.ID); changed.UserID != author.ID {
+	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
 		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
 	}
 }
@@ -99,7 +99,7 @@ func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 	halogentest.CallAction(editor.WithoutRedirects(), record, "change-author", map[string]any{}).
 		AssertUnprocessable().
 		AssertInvalid("user_id")
-	if changed := postWithID(t, ctx, post.ID); changed.UserID != writer.ID {
+	if changed := client.Find[models.Post](post.ID); changed.UserID != writer.ID {
 		t.Fatalf("an invalid run handed the post to %d", changed.UserID)
 	}
 	events.AssertNotDispatched[halogen.ActionRan]()
@@ -114,7 +114,7 @@ func TestOnlyAnEditorHandsAPostOver(t *testing.T) {
 
 	halogentest.CallAction(browser.WithoutRedirects(), "/admin/forge/posts/"+strconv.FormatInt(mine.ID, 10), "change-author", map[string]any{"user_id": staffNamed(t, ctx, "Bao Le").ID}).
 		AssertForbidden()
-	if changed := postWithID(t, ctx, mine.ID); changed.UserID != author.ID {
+	if changed := client.Find[models.Post](mine.ID); changed.UserID != author.ID {
 		t.Fatalf("an author handed their post to %d", changed.UserID)
 	}
 }

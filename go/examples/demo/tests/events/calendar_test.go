@@ -271,10 +271,7 @@ func TestAnOrganiserDropsAMeetupOnAnotherDay(t *testing.T) {
 	organiser.PostJSON(moveURL, map[string]any{"meetup": meetup.ID, "day": "2030-03-12"}).
 		AssertOK().
 		AssertJSONPath("message", "Rust Hanoi moves to Tuesday 12 March.")
-	moved, err := model.Find[models.Meetup](client.Context(), meetup.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	moved := client.Find[models.Meetup](meetup.ID)
 	week := 8 * 24 * time.Hour
 	if !moved.StartsAt.Equal(startsAt.Add(week)) || !moved.EndsAt.Equal(endsAt.Add(week)) || !moved.RegistrationClosesAt.Equal(closesAt.Add(week)) {
 		t.Errorf("the meetup runs from %s to %s, closing at %s", moved.StartsAt, moved.EndsAt, moved.RegistrationClosesAt)
@@ -298,10 +295,7 @@ func TestOnlyTheCommunityTeamMovesMeetups(t *testing.T) {
 	author.PostJSON("/admin/forge/calendar/move-meetup", map[string]any{"meetup": meetup.ID, "day": "2030-03-12"}).
 		AssertForbidden().
 		AssertJSONPath("message", "The community team organises meetups.")
-	kept, err := model.Find[models.Meetup](client.Context(), meetup.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	kept := client.Find[models.Meetup](meetup.ID)
 	if !kept.StartsAt.Equal(now) {
 		t.Errorf("the meetup moved to %s", kept.StartsAt)
 	}

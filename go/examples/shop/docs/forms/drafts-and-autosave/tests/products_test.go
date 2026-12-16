@@ -6,8 +6,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -31,9 +29,9 @@ func TestAnAutosaveKeepsTheDescription(t *testing.T) {
 			"description": description,
 		}).
 		AssertRedirect("/admin/products/" + product.Slug + "/edit")
-	stored, err := model.Query[models.Product]().WhereEq("id", product.ID).First(client.Context())
-	if err != nil || stored.Description == nil || *stored.Description != description {
-		t.Errorf("the product's description is %v: %v", stored.Description, err)
+	stored := client.Find[models.Product](product.ID)
+	if stored.Description == nil || *stored.Description != description {
+		t.Errorf("the product's description is %v", stored.Description)
 	}
 }
 

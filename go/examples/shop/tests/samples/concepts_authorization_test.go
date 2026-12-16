@@ -6,7 +6,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -46,8 +45,8 @@ func TestStaffCanEditAnOrderButCannotDeleteItOrChangeAPhoneNumber(t *testing.T) 
 	input["phone"] = "555-0102"
 	input["name"] = "Mai Pham"
 	halogentest.ResourceAt("/admin/customers").Update(t, reader, customer.ID, input).AssertRedirect(edit)
-	saved, err := model.Find[models.Customer](client.Context(), customer.ID)
-	if err != nil || saved.Name != "Mai Pham" || saved.Phone == nil || *saved.Phone != "555-0101" {
-		t.Fatalf("unexpected customer after staff edit: %+v, %v", saved, err)
+	saved := client.Find[models.Customer](customer.ID)
+	if saved.Name != "Mai Pham" || saved.Phone == nil || *saved.Phone != "555-0101" {
+		t.Fatalf("unexpected customer after staff edit: %+v", saved)
 	}
 }

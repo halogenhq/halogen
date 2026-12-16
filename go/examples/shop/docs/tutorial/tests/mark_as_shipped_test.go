@@ -4,8 +4,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -22,10 +20,7 @@ func TestShipPending(t *testing.T) {
 	response := halogentest.CallAction(browser, "/admin/orders/"+order.Number, "mark-as-shipped", nil)
 	halogentest.AssertNotified(t, response, schema.StatusSuccess, "Order #"+order.Number+" shipped.")
 
-	stored, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Order](order.ID)
 	if stored.Status != models.OrderStatusShipped || stored.ShippedAt == nil {
 		t.Fatalf("expected a shipment, got %s at %v", stored.Status, stored.ShippedAt)
 	}
@@ -53,10 +48,7 @@ func TestShipSelection(t *testing.T) {
 		pending.ID:   models.OrderStatusShipped,
 		delivered.ID: models.OrderStatusDelivered,
 	} {
-		order, err := model.Find[models.Order](client.Context(), id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		order := client.Find[models.Order](id)
 		if order.Status != want {
 			t.Errorf("order %s is %s, want %s", order.Number, order.Status, want)
 		}
