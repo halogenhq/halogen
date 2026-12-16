@@ -8,7 +8,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: port-check-apps-${{ github.ref }}
+  group: port-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,26 @@ jobs:
       - if: ${{ !cancelled() }}
         run: npm test
 
-  rust-forge:
+  rust-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: lint
+          save: 'false'
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p halogen-schema -p halogen -p halogen-demo --all-targets --locked --jobs 2 --keep-going -- -D warnings
+
+  rust-test:
     needs: frontend
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -63,11 +82,32 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - run: cargo nextest run -p halogen-demo --cargo-profile ci --locked --no-fail-fast
+      - run: cargo nextest run -p halogen-schema -p halogen --cargo-profile ci --locked --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo nextest run -p halogen-demo --cargo-profile ci --locked --no-fail-fast
 
-  go-forge:
+  go-module:
     needs: frontend
     if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-go
+      - run: go tool -modfile=tools/go.mod golangci-lint run ./...
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+
+  go-forge:
+    needs: go-module
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -81,6 +121,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
-      - run: go test ./tests/posts ./tests/audience ./tests/comments
+      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
+      - if: ${{ !cancelled() }}
+        run: go test ./...
         env:
           DATABASE_URL: 'sqlite::memory:'
