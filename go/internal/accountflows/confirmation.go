@@ -9,8 +9,10 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
@@ -168,6 +170,9 @@ func (a *Accounts[U]) resend(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+// The next answer from the address waits as long for its turn.
+const confirmationTurn = 10 * time.Second
+
 func (a *Accounts[U]) confirm(r *web.Request) *web.Response {
 	var answer struct {
 		Password string `json:"password"`
@@ -184,37 +189,43 @@ func (a *Accounts[U]) confirm(r *web.Request) *web.Response {
 	if len(enabled) > 0 {
 		field, key = "code", "auth.multi_factor.challenge.invalid"
 	}
-	limits := []bucket{{"halogen.password_confirmation:" + panel + "|" + auth.ID(r) + "|" + r.IP(), rate.PerMinute(5)}, {"halogen.password_confirmation.ip:" + r.IP(), a.services.LoginLimit}}
-	for _, b := range limits {
-		if _, err := rate.Check(r, b.key, b.limit); err != nil {
-			return a.rateError(r, field, err)
-		}
+	// An answer counts against the user's limit before it's verified, and an address's answers take turns, since only
+	// a wrong one counts against its limit, so that answers sent at once outrun neither.
+	own := "halogen.password_confirmation:" + panel + "|" + auth.ID(r) + "|" + r.IP()
+	if _, err := rate.Attempt(r, own, rate.PerMinute(5)); err != nil {
+		return a.rateError(r, field, err)
 	}
+	address := "halogen.password_confirmation.ip:" + r.IP()
 	var valid bool
-	var err error
-	if len(enabled) == 0 {
-		valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-	} else if id := cmp.Or(answer.Provider, enabled[0]); answer.Code != "" && slices.Contains(enabled, id) {
-		switch id {
-		case "app":
-			valid, err = a.services.Factors.VerifyApp(r, user, answer.Code, "")
-		case "email":
-			valid, err = a.services.Factors.VerifyEmailCode(r, panel, user, answer.Code)
+	err := cache.Lock("halogen.password_confirmation.turn:"+r.IP(), confirmationTurn).BlockRun(r, confirmationTurn, func(context.Context) error {
+		if _, err := rate.Check(r, address, a.services.LoginLimit); err != nil {
+			return err
 		}
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !valid {
-		for _, b := range limits {
-			if err := rate.Hit(r, b.key, b.limit); err != nil {
-				return web.Fail(err)
+		var err error
+		if len(enabled) == 0 {
+			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
+		} else if id := cmp.Or(answer.Provider, enabled[0]); answer.Code != "" && slices.Contains(enabled, id) {
+			switch id {
+			case "app":
+				valid, err = a.services.Factors.VerifyApp(r, user, answer.Code, "")
+			case "email":
+				valid, err = a.services.Factors.VerifyEmailCode(r, panel, user, answer.Code)
 			}
 		}
+		if err != nil || valid {
+			return err
+		}
+
+		return rate.Hit(r, address, a.services.LoginLimit)
+	})
+	if err != nil {
+		return a.rateError(r, field, err)
+	}
+	if !valid {
 		dispatch(r, accounts.PasswordConfirmationFailed{Panel: panel, Actor: auth.ID(r), IP: r.IP()})
 		return web.Invalid(field, a.services.Trans(r, key, nil))
 	}
-	if err := rate.Clear(r, limits[0].key); err != nil {
+	if err := rate.Clear(r, own); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirmed{User: auth.ID(r), At: date.Now(r)})

@@ -78,6 +78,20 @@ func (p *Panel[U]) sessionStack() (session web.Stack, csrf web.Middleware) {
 	return session, csrf
 }
 
+// The application says how long a remember cookie lasts, for its own login and the panel's alike.
+func (p *Panel[U]) rememberFor() time.Duration {
+	for _, part := range p.web.Web {
+		switch part := part.(type) {
+		case auth.Session[U]:
+			return part.RememberFor
+		case *auth.Session[U]:
+			return part.RememberFor
+		}
+	}
+
+	return 0
+}
+
 type panelKey struct{}
 
 type requestPanel interface {
@@ -117,10 +131,11 @@ func (p *Panel[U]) stack() web.Stack {
 	session, csrf := p.sessionStack()
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
-		auth.Session[U]{Username: p.loginField},
+		auth.Session[U]{Username: p.loginField, RememberFor: p.rememberFor()},
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
+		web.MiddlewareFunc(p.recordRememberedLogin),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
@@ -137,6 +152,19 @@ func (p *Panel[U]) stack() web.Stack {
 	}
 
 	return append(stack, p.serving.middleware...)
+}
+
+// Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,
+// both further in, may answer.
+func (p *Panel[U]) recordRememberedLogin(r *web.Request, next web.Next) *web.Response {
+	if auth.ViaRemember(r) {
+		in := r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p)))
+		if p.authorizeAccess(in) == nil {
+			dispatch(in, LoggedIn{Panel: p.path, Actor: auth.ID(r), IP: r.IP(), Remembered: true})
+		}
+	}
+
+	return next(r)
 }
 
 // tenancy.URL reads how the panel routes its tenants outside a tenant too, as on the page that registers one.

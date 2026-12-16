@@ -80,7 +80,7 @@ func (a *Accounts[U]) register(r *web.Request) *web.Response {
 	}
 	path, field := a.services.Path, a.services.LoginField
 	login, _ := body[field].(string)
-	for _, key := range []string{"halogen.registration.ip:" + path + "|" + r.IP(), "halogen.registration:" + path + "|" + strings.ToLower(strings.TrimSpace(login))} {
+	for _, key := range []string{"halogen.registration.ip:" + path + "|" + r.IP(), "halogen.registration:" + path + "|" + LoginKey(login)} {
 		if _, err := rate.Attempt(r, key, rate.PerMinute(2)); err != nil {
 			return a.rateError(r, field, err)
 		}
@@ -96,6 +96,7 @@ func (a *Accounts[U]) register(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Fail(errors.New("halogen: registration returned no user"))
 	}
+	dispatchUnlogged(r, auth.Registered[U]{User: *user})
 	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}

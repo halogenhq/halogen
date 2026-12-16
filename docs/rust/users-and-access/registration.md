@@ -37,9 +37,11 @@ The helper `with_registration<P>()` accepts a registration page for `User`. Call
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/registration.rs#users-and-access/registration/3]{meta='title="src/admin/mod.rs"'}
 
-The panel serves `{panel}/register` and adds **Sign up** to login. On **Create account**, it signs in the returned user and dispatches `Registered`. With verification enabled, the user goes to the prompt. Otherwise they go home. The protected destination still checks admission.
+The panel serves `{panel}/register` and adds **Sign up** to login. On **Create account**, it signs in the returned user. With verification enabled, the user goes to the prompt. Otherwise they go home. The protected destination still checks admission.
 
-Registration allows two attempts per minute per IP address and two per login. Further attempts leave the form open and show the wait.
+Each sign-up dispatches Laravel's `laravel::auth::events::Registered` with the user, and then `halogen::events::Registered` with the panel and IP address. The panel dispatches both, so `register` only creates the account.
+
+Registration allows two attempts per minute per IP address and two per login, whose capitals and accents don't count. Further attempts leave the form open and show the wait.
 
 ## Collect additional requirements
 

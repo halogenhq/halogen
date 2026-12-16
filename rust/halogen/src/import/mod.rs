@@ -896,7 +896,7 @@ pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) 
     }
     // A policy's denial says why, and a bare `abort(403)` only its status's reason.
     let status = error.status();
-    let message = error.to_string();
+    let message = laravel::errors::public_message(error);
     match status.as_u16() {
         404 => panel.trans("imports.row.not_found", &[]),
         403 if status.canonical_reason() == Some(message.as_str()) => panel.trans("imports.row.forbidden", &[]),
@@ -912,6 +912,7 @@ mod tests {
     use super::*;
     use crate::form::TextInput;
     use crate::model_column::fixtures::Post;
+    use crate::testing::FixtureUser;
 
     fn action() -> ImportAction<Post> {
         ImportAction::new().columns([
@@ -1018,5 +1019,23 @@ mod tests {
         action.importer().fill(&mut input);
         assert_eq!(Value::Object(input), json!({ "published": true }));
         assert_eq!(action.importer().names(), ["title", "views", "published"]);
+    }
+
+    fn in_production() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = in_production)]
+    async fn a_failed_row_tells_what_the_errors_author_wrote_for_the_user(_app: laravel::Application) {
+        let panel = crate::Panel::new(crate::any_user::<FixtureUser>);
+        let sold_out = laravel::abort_with(409, "Sold out").context("reserving stock for order 42");
+        assert_eq!(reason(&panel, &sold_out), "Sold out");
+        let denied = laravel::abort(403).context("reserving stock for order 42");
+        assert_eq!(reason(&panel, &denied), panel.trans("imports.row.forbidden", &[]));
+        let failed = laravel::Error::msg("the stock_levels table is locked");
+        assert_eq!(reason(&panel, &failed), panel.trans("imports.row.failed", &[]));
     }
 }

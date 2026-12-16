@@ -72,7 +72,7 @@ The panel registers with `app.Bare` and composes its own stack, never the host's
 1. Compression (`internal/compression`), outermost, so that it takes what every other layer wrote: gzip for documents and JSON, and nothing for an image, a font, a CSV download or an event stream. A streamed response writes straight to the connection, past it.
 2. The `Content-Security-Policy` header.
 3. The application's own `EncryptCookies` and `StartSession`, with `panelsession.Write` between them, which runs one write of a session at a time under the session's lock (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
-4. `auth.Session`, and `panelsession.Ended`, which answers a write or a request that only reads the session with a `401` when nobody is logged in, so that the renderer can keep an unsaved form. It stands outside Inertia, whose error page would replace the form, and before the CSRF check, which an ended session fails. Then the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
+4. `auth.Session`, with the `RememberFor` of the application's own in `app.Web`, and `panelsession.Ended`, which answers a write or a request that only reads the session with a `401` when nobody is logged in, so that the renderer can keep an unsaved form. It stands outside Inertia, whose error page would replace the form, and before the CSRF check, which an ended session fails. Then the locale, `recordRememberedLogin`, which dispatches `LoggedIn` for a user whom a remember cookie brought back, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
 5. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
 
 The panel's ability runs once per request and user, the first time that the route or a shared prop asks (`authorizeAccess`).
@@ -93,6 +93,12 @@ Then `routes.go` groups the routes by guard: guests', signed in, and those of a 
 `Panel.SocialLogin(providers...)` takes providers alone: its type parameter asks the user type for `accounts.HasSocialLogin[U]`, so a panel over any other fails to compile. Prefer a constraint over a boot problem wherever one can say it.
 
 Every way in ends at the same checks: the panel's ability, then the second factor. A flow that adds a way in goes through them, dispatches its security event and takes its limit from a `rate.Limit`.
+
+- **Laravel's events** fire beside Halogen's, each once. `auth.Login` dispatches its own, and the flow the rest: `auth.AttemptingLogin`, `auth.LoginFailed`, `auth.LoginThrottled` and `auth.Registered`. An impersonation logs in under `event.Muted`, since nobody logged in.
+- **`accountflows.LoginKey`** folds case and accents in every limit's key made of a login, as Laravel's throttle does.
+- **A check that can be wrong** counts before it runs, with `rate.Attempt`, or takes turns under a `cache.Lock` when only a wrong answer counts. A check, then a hit, lets requests sent at once outrun the limit.
+- **A reset** takes an email address whatever `LoginField` is. A user whom the panel denies ends the link's callback with an error, so that Laravel forgets the token and dispatches no `auth.PasswordResetLinkSent`.
+- **A social login** passes its client with the panel's callback in `social.Options`, so two panels can offer one provider.
 
 ## Resources
 

@@ -39,9 +39,9 @@ An admin who starts [impersonating a colleague](impersonation.md) leaves their o
 
 ## Handle failed answers
 
-Five wrong answers per minute exhaust the limit for a user and IP address on this panel. A second limit counts failed confirmations by IP address across users and uses the panel's `LoginRateLimit` setting. The answer field shows how long to wait.
+A user and IP address get five answers per minute on this panel, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. A second limit counts failed confirmations by IP address across users and uses the panel's `LoginRateLimit` setting. Over either limit, the answer field shows how long to wait.
 
-A wrong answer dispatches `accounts.PasswordConfirmationFailed`. Success clears the count for the user and IP pair and dispatches `accounts.PasswordConfirmed`. Both events identify the panel, user and IP address.
+A wrong answer dispatches `accounts.PasswordConfirmationFailed`, and a right one `accounts.PasswordConfirmed`. Both events identify the panel, user and IP address.
 
 ## Test the requirement
 
