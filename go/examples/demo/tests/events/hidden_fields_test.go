@@ -425,6 +425,80 @@ func TestAnAIClientFollowsNoRelationshipThatThePanelHidesFromItsUser(t *testing.
 	}
 }
 
+// The View page shows the capacity of a meetup with a price, a speaker's topic for a keynote, and their email
+// masked.
+func TestAProgramReadsNoMoreThanAVisibleFuncShows(t *testing.T) {
+	for name, test := range map[string]struct {
+		access  func(m *models.Meetup) *api.Access
+		clients []string
+		second  []string
+		refused []string
+	}{
+		"a resource without a field": {
+			func(m *models.Meetup) *api.Access { return api.NewReadAccess().WithoutFields(&m.ReservedSeats) },
+			[]string{"script", "AI client"},
+			[]string{"github", "headshot", "keynote", "minutes", "name"},
+			[]string{"id", "speakers", "title"},
+		},
+		"a representation": {
+			func(*models.Meetup) *api.Access {
+				return api.NewReadAccess().Representation(func(m *models.Meetup) evening {
+					return evening{m.ID, m.Title, m.Price, m.Capacity, m.ReservedSeats, m.Keywords, m.Speakers.V}
+				})
+			},
+			[]string{"script"},
+			[]string{"email", "github", "headshot", "keynote", "minutes", "name"},
+			[]string{"id", "keywords", "price", "reserved_seats", "speakers", "title"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := feed(t, hiding("evenings").
+				Infolist(func(m *models.Meetup) *entries.Infolist {
+					return entries.New(
+						entries.NewTextEntry(&m.Title),
+						entries.NewTextEntry(&m.Capacity).VisibleFunc(func(m *models.Meetup) bool { return m.Price != nil }),
+						entries.NewRepeatableEntry(&m.Speakers).Schema(func(s *models.Speaker) []form.Component {
+							return []form.Component{
+								entries.NewTextEntry(&s.Name),
+								entries.NewTextEntry(&s.Topic).VisibleFunc(func(s *models.Speaker) bool { return s.Keynote }),
+								entries.NewComputedTextEntry("email", func(*models.Speaker) string { return "On request" }),
+							}
+						}),
+					)
+				}).
+				API(test.access).
+				MCP(func(m *models.Meetup) *mcp.Access { return mcp.NewReadAccess().WithoutFields(&m.ReservedSeats) }))
+			meetup := lineUp(t, client)
+			priced := reads(t, client, models.RoleAdmin, "evenings", meetup.ID)
+			for _, program := range test.clients {
+				read := priced[program]
+				if read["capacity"] != 80.0 {
+					t.Errorf("the %s reads the capacity of a meetup with a price as %v", program, read["capacity"])
+				}
+				speakers, _ := read["speakers"].([]any)
+				if len(speakers) != 2 {
+					t.Fatalf("the %s reads the speakers %v", program, read["speakers"])
+				}
+				keynote, _ := speakers[0].(map[string]any)
+				talk, _ := speakers[1].(map[string]any)
+				if fields := slices.Sorted(maps.Keys(talk)); keynote["topic"] != "Shipping Rust" || !slices.Equal(fields, test.second) {
+					t.Errorf("the %s reads the keynote %v, and %v of the talk, not %v", program, keynote, fields, test.second)
+				}
+			}
+
+			if err := model.Update(client.Context(), meetup, db.Values{"price": nil}); err != nil {
+				t.Fatal(err)
+			}
+			free := reads(t, client, models.RoleAdmin, "evenings", meetup.ID)
+			for _, program := range test.clients {
+				if fields := slices.Sorted(maps.Keys(free[program])); !slices.Equal(fields, test.refused) {
+					t.Errorf("the %s reads %v of a free meetup, not %v", program, fields, test.refused)
+				}
+			}
+		})
+	}
+}
+
 // The board may read a post and not edit it. Its form has no rule for the fee, which the View page shows to the admins
 // alone, and its slug stands beside an entry of the same name that the admins alone see.
 func TestAnEntryThatHidesAFieldTakesItOutOfTheTimelineAndARepresentation(t *testing.T) {
