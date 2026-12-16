@@ -40,6 +40,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Related value average](#textcolumnavg) | `table.NewAvgTextColumn` | A relationship's field and a numeric column | Shows a mean, empty without contributions. |
 | [Computed values](#textcolumncomputed) | `table.NewComputedTextColumn` | A name and a `func(*M) V` | Computes each row's value. |
 | [Values loaded after the rows](#lazy) | `Lazy` | None | Computes a computed column's values once the rows show. |
+| [Values from another service](#textcolumnloaded) | `table.NewLoadedTextColumn` | A name, a `func(*M) K` and a `func(context.Context, []K) (map[K]V, error)` | Reads a page's values in one call, once the rows show. |
 
 The setters of [TextColumn](text-column.md) apply too.
 
@@ -114,6 +115,16 @@ A row waits again whenever it arrives anew: the next rows of a list that scrolls
 The function runs on the request, as every computed column's does. A [relation manager's](../resources/relation-managers.md) and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Lazy)
+
+### Values from another service [#textcolumnloaded]
+
+A computed column runs once for each record, so a value that a service holds would cost a request a row. `table.NewLoadedTextColumn` takes a name, a function that gives each record's key, and a function that receives the request's context with the keys of the page's records and returns a map of their values. These orders show where the carrier has each:
+
+::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/deliveries.go#tables/relationship-columns/10]{meta='title="admin/deliveries.go"'}
+
+The column is lazy. The rows show first, and one request to the carrier fills the cells. An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, as any of a page's does, so return an empty map when the list should show without the carrier's answers. `SortableBy` or `SearchableBy` on the column fails the boot, and it stays empty in relation managers and table widgets.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewLoadedTextColumn)
 
 ## Testing
 
