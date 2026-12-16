@@ -180,6 +180,8 @@ Build the file named by `stylesheets` in the banner module.
 npx @tailwindcss/cli -i css/maintenance-banner.css -o dist/maintenance-banner.css --minify
 ```
 
+The `styles` job of the generated CI refuses a literal color in a rule, so the panel's colors and its dark mode reach the plugin's parts. Read a [token](../../shared/design-tokens.md) with `var()`, mix tokens with `color-mix()`, or put your own color in a custom property that has a value for each mode.
+
 The output includes the utilities your files use and reads the panel's token values for each mode and density. The panel and theme utilities take priority over the plugin's layer. See [Styling a plugin](../extending/asset-modules.md#styling-a-plugin).
 
 ## Ship the bundle in the crate
@@ -239,6 +241,7 @@ The generated workflows run on pull requests, pushes to `main` and a weekly sche
 | `lint` | Formatting and Clippy with SQLite |
 | `test` | Feature and conformance tests across the database matrix |
 | `package` | Rebuilt renderer output or element tests, archive contents and compilation of the packaged crate |
+| `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `semver` | Public API compatibility against the pull request's base |
 | `audit` | RustSec advisories |
 | `zizmor` | Workflow permissions and injection risks |

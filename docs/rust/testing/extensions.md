@@ -86,7 +86,7 @@ Import the renderer type and call the assertion in a plain test.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 
-The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks stylesheet sources, tokens and contrast across modes and densities.
+The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks that its files load under the default Content Security Policy. The stylesheet may set only the tokens and select only the hooks of the [theme contract's version](../../shared/themes.md#the-contracts-version) that the theme targets. Contrast is checked in each mode and density, outside media queries.
 
 Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 

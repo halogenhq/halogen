@@ -44,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:doctor --advisories` warns about each installed plugin version that the plugin directory's security advisories name, and `--json` gives them as each plugin's `advisories`. Go's `doctor.Plugin.Advisories` holds them.
 - `make:halogen-plugin --crate`, and Go's `--module`, write a `compatibility` workflow that runs the plugin directory's check, and a README that says where to publish an advisory.
 - `halogen::RendererId` names an asset module's renderer by its `ID`.
+- `halogen:doctor` lists each panel's themes with the theme contract's version that they target, as `themes` in `--json` and in the `doctor` tool of `halogen:mcp`.
+- The CI of a generated plugin or theme refuses a literal color in a stylesheet's rules, with stylelint.
 
 ### Changed
 
@@ -136,6 +138,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
 - **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
 - **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
+- **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
+- **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
 - **Breaking:** every renderer shares `@tiptap/core` with its asset modules, as `runtime/tiptap-core.js` in its bundle, where only React's did.
 - **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
 - **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
@@ -165,6 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
