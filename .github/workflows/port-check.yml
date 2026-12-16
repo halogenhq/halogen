@@ -17,7 +17,16 @@ env:
 
 jobs:
   test:
+    name: test (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: halogen and The Forge's posts
+            forge: true
+          - name: the docs' preview scenes
+            previews: true
     timeout-minutes: 90
     permissions:
       contents: read
@@ -46,13 +55,18 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
+      - if: ${{ matrix.forge }}
+        run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
         env:
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
       # U31: one test thread, since a parallel test can reclaim a SQLite file before the previous one rolls back.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.forge }}
         run: >-
           cargo nextest run -p halogen-demo --no-default-features --features sqlite --test posts --cargo-profile ci
           --locked --no-fail-fast --test-threads 1
         env:
           DATABASE_URL: sqlite:///tmp/halogen.sqlite?mode=rwc
+      - if: ${{ matrix.previews }}
+        run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
