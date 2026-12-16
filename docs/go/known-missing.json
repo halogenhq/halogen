@@ -45,10 +45,6 @@
       "reason": "its assistant provider settings need T70.53"
     },
     {
-      "page": "reference/filament-map",
-      "phase": "P70"
-    },
-    {
       "page": "resources/definition",
       "phase": "P70",
       "reason": "its hooks list a resource's HTTP API access (T70.51) and its lenses, which wait on Rust's (T70.27)"
@@ -81,10 +77,6 @@
       "page": "testing/mcp",
       "phase": "P70",
       "reason": "halogentest has no client of the MCP server yet (T70.50)"
-    },
-    {
-      "page": "testing/reference",
-      "phase": "P70"
     }
   ]
 }

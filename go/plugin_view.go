@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/log"
 
 	"halogenhq.dev/halogen/internal/registry"
 )
@@ -106,17 +105,13 @@ func (p *panel) Info() PanelInfo {
 // It fails when that panel, or without one every panel of the application,
 // has no plugin of type P.
 func PluginOf[P any](ctx context.Context) (P, error) {
-	serving, ok := ctx.Value(panelKey{}).(*panel)
-	if id, dispatched := log.Hidden[string](ctx, dispatchedPanel); !ok && dispatched {
-		found, err := registeredPanel(ctx, id)
-		if err != nil {
-			var none P
+	serving, err := servingPanel(ctx)
+	if err != nil {
+		var none P
 
-			return none, err
-		}
-		serving, ok = found, true
+		return none, err
 	}
-	if ok {
+	if serving != nil {
 		if plugin, ok := pluginIn[P](serving.pluginValues()); ok {
 			return plugin, nil
 		}

@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -30,11 +31,11 @@ type library struct {
 	booted   *halogen.PanelInfo
 	// What each panel's value read of the deployment as it booted.
 	boots *[]string
-	// The limits of the plugins that its jobs read.
-	jobs *[]int
+	// The panel and the plugin's limit that each of its jobs read.
+	jobs *[]string
 }
 
-// It reads the plugin of the panel whose request dispatched it.
+// It reads the panel whose request dispatched it, and that panel's plugin.
 type libraryJob struct{}
 
 func (libraryJob) Handle(ctx context.Context) error {
@@ -42,7 +43,11 @@ func (libraryJob) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	*plugin.jobs = append(*plugin.jobs, plugin.limit)
+	panel := halogen.For[member]().CurrentPanel(ctx)
+	if panel == nil {
+		return errors.New("the job has no current panel")
+	}
+	*plugin.jobs = append(*plugin.jobs, fmt.Sprintf("%s %d", panel.ID(), plugin.limit))
 	return nil
 }
 
@@ -169,10 +174,10 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	}
 }
 
-func TestAJobReadsThePluginOfThePanelWhoseRequestDispatchedIt(t *testing.T) {
+func TestAJobReadsThePanelWhoseRequestDispatchedItAndItsPlugin(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	allow := func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }
-	var jobs []int
+	var jobs []string
 	options := laravel.Options{
 		Packages: []laravel.Package{
 			halogen.NewPanel("admin", allow).Renderer(renderer).Plugins(&library{limit: 3, installs: new(int), jobs: &jobs}),
@@ -186,10 +191,10 @@ func TestAJobReadsThePluginOfThePanelWhoseRequestDispatchedIt(t *testing.T) {
 	if len(jobs) != 0 {
 		t.Fatalf("the job ran as the request dispatched it: %v", jobs)
 	}
-	// The worker's job has no request: the write panel's plugin, not the first panel's.
+	// The worker's job has no request: the write panel and its plugin, not the first panel's.
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()
-	if !slices.Equal(jobs, []int{5}) {
-		t.Errorf("the job read the plugins of limits %v, want the write panel's 5", jobs)
+	if !slices.Equal(jobs, []string{"write 5"}) {
+		t.Errorf("the job read %v, want the write panel and its plugin's limit 5", jobs)
 	}
 }
 
