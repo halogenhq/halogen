@@ -591,6 +591,7 @@ impl<R: StoreResource> StoreParts<R> {
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,
             search_capped: false,
+            options: Vec::new(),
         };
         for record in &page.rows {
             let key = record_key(record)?;

@@ -51,30 +51,36 @@ func TestAMultipleSelectRefusesMoreItemsThanItProcesses(t *testing.T) {
 	}
 }
 
-func TestARelationshipSelectOffersItsOptionForms(t *testing.T) {
+func TestARelationshipSelectOffersItsOptionFormsAndItsTable(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").CreateOptionForm().EditOptionForm(),
-			form.NewBelongsToManySelect(&s.Editors, "name").CreateOptionForm(),
+			form.NewBelongsToManySelect(&s.Editors, "name").CreateOptionForm().TableSelect(),
 		)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := bound.Inputs[0].OptionForms; !got.Create || !got.Edit {
+	if got := bound.Inputs[0].Modals; !got.CreateOptionForm || !got.EditOptionForm || got.TableSelect {
 		t.Errorf("the author's select offers %+v", got)
 	}
-	if got := bound.Inputs[1].OptionForms; !got.Create || got.Edit {
+	if got := bound.Inputs[1].Modals; !got.CreateOptionForm || got.EditOptionForm || !got.TableSelect {
 		t.Errorf("the editors' select offers %+v", got)
 	}
-	// The panel grants them per user, so the declared schema holds neither.
-	if strings.Contains(string(mustJSON(t, bound.Schema.Components)), "OptionForm") {
-		t.Errorf("the schema grants an option form: %s", mustJSON(t, bound.Schema.Components))
+	if bound.Inputs[0].Records != nil || bound.Inputs[1].Records == nil {
+		t.Error("the select that opens a table alone carries its records")
+	}
+	// The panel grants them per user, so the declared schema holds none.
+	if declared := string(mustJSON(t, bound.Schema.Components)); strings.Contains(declared, "OptionForm") || strings.Contains(declared, "tableSelect") {
+		t.Errorf("the schema grants a modal: %s", declared)
 	}
 
 	for want, build := range map[string]func(s *story) *form.Form{
 		"has an option form, which creates or edits a related record: call Relationship": func(s *story) *form.Form {
 			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).CreateOptionForm())
+		},
+		"the status select chooses from a table, which lists the related model's records: call Relationship": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).TableSelect())
 		},
 		"whose EditOptionForm can't tell which to edit": func(s *story) *form.Form {
 			return form.New(form.NewBelongsToManySelect(&s.Editors, "name").EditOptionForm())
@@ -95,8 +101,8 @@ func TestACreateOptionFormWithBindsItsOwnFormOverTheRelatedModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := bound.Inputs[0]
-	if !input.OptionForms.Create || input.OptionForms.Edit {
-		t.Errorf("the author's select offers %+v", input.OptionForms)
+	if !input.Modals.CreateOptionForm || input.Modals.EditOptionForm {
+		t.Errorf("the author's select offers %+v", input.Modals)
 	}
 	if input.CreateForm == nil || len(input.CreateForm.Inputs) != 1 || input.CreateForm.Inputs[0].Field.Column != "name" {
 		t.Fatalf("the author's select creates through %+v", input.CreateForm)

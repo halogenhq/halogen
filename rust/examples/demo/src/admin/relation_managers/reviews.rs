@@ -42,9 +42,12 @@ impl halogen::RelationManagerHooks for ReviewsRelationManager {
     }
 
     fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
-        // A published post awaits no review.
+        // A published post awaits no review. An editor narrows the drafts by author, section and stage in
+        // the posts' own table as they hand them out.
         actions.add_with::<AssociateAction>(|associate| {
-            associate.query_with(|query, _: &User| query.filter(Post::published.eq(false)))
+            associate
+                .pick_from_table()
+                .query_with(|query, _: &User| query.filter(Post::published.eq(false)))
         })
     }
 

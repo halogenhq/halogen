@@ -12,7 +12,7 @@ use super::search::trashed_scope;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
 use crate::macro_support::table_for;
-use crate::resource::{BoxFuture, RecordOptions, Resource};
+use crate::resource::{BoxFuture, Choices, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
 use crate::table::{SearchMode, TableSpec};
 
@@ -153,15 +153,35 @@ pub fn offer_related<'a, U: PanelUser>(
     })
 }
 
+// Those of `matching`, the records that a table's query finds, that the table may choose. A closure of the host's
+// narrows them in a subquery, since an order that it adds would come before the table's.
+pub(super) fn choosable(
+    engine: &dyn ResourceEngine,
+    matching: ModelQuery,
+    choices: &Choices,
+) -> laravel::Result<ModelQuery> {
+    let (model, options) = (engine.model(), &choices.options);
+    let offered = match &choices.linkable {
+        Some(linkable) => linkable.clone(),
+        None if options.modifies_query() => offered(engine, options)?,
+        None => return Ok(selectable(model, matching, options)),
+    };
+    let key = model.key_column();
+    Ok(matching.filter(key.clone().is_in(offered.select_column(key))))
+}
+
 // The records of the viewer's scope that a relationship offers: as its `modify_query` narrows them, without the record
 // being edited when it ignores it.
 fn offered(engine: &dyn ResourceEngine, options: &RecordOptions) -> laravel::Result<ModelQuery> {
-    let model = engine.model();
-    let mut records = trashed_scope(model, engine.scoped(), None);
-    if let Some(key) = options.except().and_then(|key| model.parse_route_key(key)) {
-        records = records.filter(model.route_key_column().ne(key));
+    narrowed(engine, selectable(engine.model(), engine.scoped(), options), options)
+}
+
+fn selectable(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) -> ModelQuery {
+    let records = trashed_scope(model, records, None);
+    match options.except().and_then(|key| model.parse_route_key(key)) {
+        Some(key) => records.filter(model.route_key_column().ne(key)),
+        None => records,
     }
-    narrowed(engine, records, options)
 }
 
 fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
@@ -183,7 +203,7 @@ fn searched(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) ->
     Ok(records.filter(db::any(conditions)))
 }
 
-fn labelled(
+pub(super) fn labelled(
     engine: &dyn ResourceEngine,
     records: &Records,
     options: &RecordOptions,

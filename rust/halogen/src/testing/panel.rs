@@ -22,7 +22,7 @@ use crate::form::relation_name;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
-    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name,
+    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name, scoped_query,
 };
 use crate::resource::{key_segment, lens_path};
 use crate::schema::PageComponent;
@@ -594,6 +594,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let field = field.into_field_path();
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
+    }
+
+    /// Fetches the table that the relationship select on `field` opens to choose from, as
+    /// [`search`](Self::search), [`filter`](Self::filter) and [`sort`](Self::sort) set it, which
+    /// [`assert_select_table`](super::AssertsHalogenJson::assert_select_table) reads.
+    #[track_caller]
+    pub fn select_table<R>(&self, field: impl IntoFieldPath<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
+        self.app.get(self.url::<R>(&format!("/fields/{field}/table")))
     }
 
     /// Fetches the create option form of the relationship select on `field`: the form of the related
@@ -1613,6 +1625,22 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         )))
     }
 
+    /// Fetches the table that the picker of the header action `A` opens, as
+    /// [`search`](Self::search), [`filter`](Self::filter) and [`sort`](Self::sort) set it.
+    #[track_caller]
+    pub fn linkable_table<A: ManagerHeaderAction>(&self) -> TestRequest {
+        self.app
+            .get(self.table_url(&format!("/actions/{}/fields/{LINKED}/table", A::ACTION.name())))
+    }
+
+    /// Fetches the table that the relationship select on `field` of the manager's form opens, as
+    /// [`search`](Self::search), [`filter`](Self::filter) and [`sort`](Self::sort) set it.
+    #[track_caller]
+    pub fn select_table(&self, field: impl IntoFieldPath<M::Model>) -> TestRequest {
+        let field = field.into_field_path();
+        self.app.get(self.table_url(&format!("/fields/{field}/table")))
+    }
+
     /// Fetches the options of the select on `field` of the manager's form, whose title contains
     /// `search`.
     #[track_caller]
@@ -1671,6 +1699,11 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
 
     fn url(&self, path: &str) -> String {
         format!("{}/relations/{}{path}", self.record, self.relation)
+    }
+
+    // A select's table keeps its query out of the manager's namespace.
+    fn table_url(&self, path: &str) -> String {
+        format!("{}?{}", self.url(path), scoped_query(&self.query, self.relation))
     }
 
     fn page_url_with(&self, open: &str) -> String {

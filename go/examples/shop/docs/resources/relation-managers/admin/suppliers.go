@@ -59,3 +59,12 @@ func Suppliers() *Resource[models.Supplier] {
 }
 
 //#endregion resources/relation-managers/5
+
+//#region resources/relation-managers/6
+
+// ProductsFromTable gives the picker of Attach the product resource's table.
+func ProductsFromTable() *halogen.RelationManager[models.Supplier, models.Product, models.User] {
+	return ProductsManager().HeaderActions(action.NewAttachAction().PickFromTable())
+}
+
+//#endregion resources/relation-managers/6

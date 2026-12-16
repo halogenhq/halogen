@@ -6,6 +6,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -43,5 +44,69 @@ func TestAPanelRefusesACreateOptionFormThatTheRelatedResourceCantSave(t *testing
 	booking := func(s *shelf) *form.Form { return form.New(form.NewTextInput(&s.Name).Required().MaxLength(40)) }
 	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(plaques(booking), named)); strings.Contains(message, "can't save") {
 		t.Errorf("a form that the shelves resource saves fails:\n%s", message)
+	}
+}
+
+func TestOnlyAResourcesFormOpensAModalFromASelect(t *testing.T) {
+	refusal := " can't open a modal from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect"
+	message := boot(t, halogen.NewPanel("admin", everyone).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(shelves()).
+		Pages(halogen.NewPage[plaque]("Label maker", everyone).
+			Form(func(p *plaque) *form.Form {
+				return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").TableSelect())
+			})))
+	if want := "its form" + refusal; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+type cabinet struct {
+	ID      int64    `json:"id"`
+	Name    string   `json:"name"`
+	Drawers []drawer `json:"drawers,omitzero" model:"has_many"`
+}
+
+type drawer struct {
+	ID        int64  `json:"id"`
+	CabinetID *int64 `json:"cabinet_id"`
+	ShelfID   int64  `json:"shelf_id"`
+	Shelf     *shelf `json:"shelf,omitzero" model:"belongs_to"`
+	Label     string `json:"label"`
+}
+
+func TestAPanelRefusesAnOptionFormInAManagersForm(t *testing.T) {
+	message := func(build func(d *drawer) *form.Select) string {
+		t.Helper()
+		manager := panels.NewRelationManager(func(c *cabinet) *[]drawer { return &c.Drawers }).
+			Form(func(d *drawer) *form.Form {
+				return form.New(form.NewTextInput(&d.Label).Required(), build(d).Required())
+			}).
+			Table(func(d *drawer) *table.Table { return table.New(table.NewTextColumn(&d.Label)) })
+
+		return boot(t, halogen.NewPanel("admin", everyone).Resources(
+			shelves(),
+			panels.NewResource[drawer]().
+				Policy(open[drawer]()).
+				Table(func(d *drawer) *table.Table { return table.New(table.NewTextColumn(&d.Label)) }),
+			panels.NewResource[cabinet]().
+				Policy(open[cabinet]()).
+				Table(func(c *cabinet) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+				RelationManagers(manager),
+		))
+	}
+	shelved := func(d *drawer) *form.Select { return form.NewSelect(&d.ShelfID).Relationship(&d.Shelf, "name") }
+
+	want := "the admin panel's cabinets resource's drawers relation manager: its form can't open an option form from the shelf_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm"
+	for setter, build := range map[string]func(d *drawer) *form.Select{
+		"CreateOptionForm": func(d *drawer) *form.Select { return shelved(d).CreateOptionForm() },
+		"EditOptionForm":   func(d *drawer) *form.Select { return shelved(d).EditOptionForm() },
+	} {
+		if got := message(build); !strings.Contains(got, want) {
+			t.Errorf("the boot error of a select with %s doesn't say %q:\n%s", setter, want, got)
+		}
+	}
+	if got := message(func(d *drawer) *form.Select { return shelved(d).TableSelect() }); strings.Contains(got, "drawers relation manager") {
+		t.Errorf("a manager's select that chooses from a table fails:\n%s", got)
 	}
 }

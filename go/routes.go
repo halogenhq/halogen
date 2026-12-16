@@ -186,6 +186,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	live.Post("/actions/{action}", handle((*resourcePages).resourceAction)).Name("resource-actions")
 	route.Post("/reorderings", handle((*resourcePages).reorderings)).Name("reorderings")
 	part.Get("/fields/{field}/options", handle((*resourcePages).fieldOptions)).Name("fields.options")
+	part.Get("/fields/{field}/table", handle((*resourcePages).fieldTable)).Name("fields.table")
 	part.Get("/fields/{field}/option-form", handle((*resourcePages).optionFormCreate)).Name("fields.option-form.create")
 	// The router finds /fields/{field}/option-form as specific as
 	// /{record}/actions/{action}, and a block's routes as specific as a
@@ -249,7 +250,9 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		part.Get("/bulk-actions/{action}/fields/{field}/options", modalOptions(handle((*resourcePages).relationBulkAction))).Name("bulk-actions.fields.options")
 		route.Post("/actions/{action}", handle((*resourcePages).relationLink)).Name("links")
 		part.Get("/actions/{action}/fields/{field}/options", handle((*resourcePages).relationLinkOptions)).Name("links.options")
+		part.Get("/actions/{action}/fields/{field}/table", handle((*resourcePages).relationLinkTable)).Name("links.table")
 		part.Get("/fields/{field}/options", handle((*resourcePages).relationFieldOptions)).Name("fields.options")
+		part.Get("/fields/{field}/table", handle((*resourcePages).relationFieldTable)).Name("fields.table")
 		p.relationTransferRoutes(route, pages)
 	})
 }

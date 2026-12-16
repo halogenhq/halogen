@@ -1,8 +1,8 @@
 import type { SelectOption, SelectOptionPaginator } from '@halogenhq/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxCreate } from '@ui-sdk/react/combobox';
-import { PencilIcon, PlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import { PencilIcon, PlusIcon, TableIcon } from 'lucide-react';
+import { useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
@@ -14,6 +14,7 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
 const OptionFormDialog = lazyExport(() => import('@/components/fields/option-form'), 'OptionFormDialog');
+const TableSelectDialog = lazyExport(() => import('@/components/fields/table-select'), 'TableSelectDialog');
 
 export type Related = {
     url: string;
@@ -21,10 +22,13 @@ export type Related = {
     params: Record<string, string>;
     debounce?: number;
     optionForm: OptionFormTarget;
+    table: TableTarget;
 };
 
 // `titleAttribute` is the related model's column that labels its records, which a created record takes from the search.
 type OptionFormTarget = { url: string; create: boolean; edit: boolean; label: string; titleAttribute?: string };
+
+type TableTarget = { url: string; show: boolean; label: string };
 
 // A combobox over a related model's records, searched on the server as the user types. It starts with the chosen
 // record, labelled by the preloaded label, and loads the first records when it opens.
@@ -46,6 +50,16 @@ export function RelationshipSingle({
     const forms = useOptionForms(search.optionForm, (option) => {
         setKnown([option]);
         onChange(option.value);
+    });
+    const table = useTableSelect(search, {
+        chosen: value === null ? [] : [optionOf([...known, ...related.options], value)],
+        multiple: false,
+        maxItems: null,
+        disabledOptions: choice.disabledOptions,
+        onChosen: (options) => {
+            setKnown(options);
+            onChange(options[0]?.value ?? null);
+        },
     });
 
     return (
@@ -69,7 +83,12 @@ export function RelationshipSingle({
                 <SearchInput
                     choice={choice}
                     placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
-                    actions={value !== null && forms.editButton(value)}
+                    actions={
+                        <>
+                            {value !== null && forms.editButton(value)}
+                            {table.button}
+                        </>
+                    }
                 />
                 <Options
                     choice={choice}
@@ -82,6 +101,7 @@ export function RelationshipSingle({
                 />
             </Combobox>
             {forms.dialog}
+            {table.dialog}
         </>
     );
 }
@@ -106,6 +126,16 @@ export function RelationshipMultiple({
     const forms = useOptionForms({ ...search.optionForm, create, edit: false }, (option) => {
         setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
         if (!value.includes(option.value)) onChange([...value, option.value]);
+    });
+    const table = useTableSelect(search, {
+        chosen: value.map((key) => optionOf([...known, ...related.options], key)),
+        multiple: true,
+        maxItems: choice.maxItems,
+        disabledOptions: choice.disabledOptions,
+        onChosen: (options) => {
+            setKnown(options);
+            onChange(options.map((option) => option.value));
+        },
     });
 
     return (
@@ -135,6 +165,7 @@ export function RelationshipMultiple({
                     anchor={anchor}
                     label={label}
                     placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                    actions={table.button}
                 />
                 <Options
                     choice={choice}
@@ -148,6 +179,7 @@ export function RelationshipMultiple({
                 />
             </Combobox>
             {forms.dialog}
+            {table.dialog}
         </>
     );
 }
@@ -258,4 +290,38 @@ function useOptionForms(target: OptionFormTarget, onSaved: (option: SelectOption
             </Suspense>
         ),
     };
+}
+
+// The button of a select that chooses from a table too, and the modal that it opens.
+function useTableSelect(
+    { table, params }: Pick<Related, 'table' | 'params'>,
+    modal: Omit<ComponentProps<typeof TableSelectDialog>, 'url' | 'params' | 'title' | 'onClosed'>,
+) {
+    const t = useTranslator();
+    const [open, setOpen] = useState(false);
+    const title = t('forms.fields.select.table_open', { label: table.label });
+
+    return {
+        button: table.show && (
+            <InputGroupButton size="icon-xs" variant="ghost" aria-label={title} onClick={() => setOpen(true)}>
+                <TableIcon />
+            </InputGroupButton>
+        ),
+        dialog: open && (
+            <Suspense>
+                <TableSelectDialog
+                    {...modal}
+                    url={table.url}
+                    params={params}
+                    title={title}
+                    onClosed={() => setOpen(false)}
+                />
+            </Suspense>
+        ),
+    };
+}
+
+// Labelled by its key when none of them has it.
+function optionOf(options: SelectOption[], key: string): SelectOption {
+    return options.find((option) => option.value === key) ?? { value: key, label: key };
 }

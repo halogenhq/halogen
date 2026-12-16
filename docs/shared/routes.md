@@ -141,6 +141,7 @@ A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Eac
 | POST | `/form-state` | Live field-state round trip |
 | POST | `/form-actions/{action}` | Unsaved form operation |
 | GET | `/fields/{field}/options` | Relationship options |
+| GET | `/fields/{field}/table` | The related resource's table, for a select that opens it |
 | GET, POST | `/fields/{field}/option-form` | Option create form and save |
 | GET, PATCH | `/fields/{field}/option-form/{key}` | Option edit form and save |
 | GET | `/fields/{field}/mentions` | Editor mention candidates |
@@ -228,6 +229,7 @@ A relation manager's routes sit under `{panel}/{resource}/{key}/relations/{relat
 | POST | `/actions/{action}` | Attach, associate or another table action |
 | POST | `/form-state` | Live field-state round trip |
 | GET | `/fields/{field}/options` | Options of a select of the form |
+| GET | `/fields/{field}/table`, `/actions/{action}/fields/{field}/table` | The related resource's table, for a select of the form or an action's picker that opens it |
 | POST | `/exports`, `/imports` | Start export or import |
 | GET | `/exports/{file}`, `/imports/example`, `/imports/{import}/failures` | Queued file, example CSV or failed rows |
 

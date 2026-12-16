@@ -10,7 +10,6 @@ related:
 prerequisites:
   - resources
 filament: RelationManager
-roadmap: [P9]
 ---
 
 To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and the scope, and the manager decides what the team does from the customer’s page.
@@ -70,12 +69,12 @@ Give the join table a unique index on its two keys, unless the picker allows dup
 | `search_columns` | Match typed columns |
 | `query_with` | Narrow the related query further |
 | `allow_duplicates()` | Allow a pair to be linked more than once |
-| `pick_from_table()` | Pick with the related table's controls |
+| `pick_from_table()` | Add the related resource's table to the picker |
 | `slide_over()`, `modal_width` | Set the presentation |
 
-To filter and sort while picking, put a table picker in the manager's `header_actions`.
+To compare, filter and sort products while picking, give the picker the product resource's table. Its button opens a dialog over the modal, whose rows are the products that the picker offers, and the chosen rows fill the picker.
 
-::include[../../../rust/examples/shop/samples/roadmap/resources/relation-managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
 
 The boot check refuses picker settings on Create and duplicate links outside Attach.
 
@@ -123,7 +122,7 @@ Apply any further scope to the count yourself. `is_visible`, which isn't `async`
 
 `Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.
 
-The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's.
+The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's. A relationship select in its form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.
 
 Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 

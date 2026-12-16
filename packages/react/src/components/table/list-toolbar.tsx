@@ -174,7 +174,7 @@ export function ListToolbar({
             {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. */}
             <Subscribe source={table.atoms.rowSelection} selector={isNoneSelected}>
                 {(isEmpty) => {
-                    const selecting = selection.allMatching || !isEmpty;
+                    const selecting = !!bulkBar && (selection.allMatching || !isEmpty);
                     return (
                         <div className="flex min-h-control min-w-0 items-center gap-2">
                             {!selecting && <RenderHook hook="tableToolbarStart" />}

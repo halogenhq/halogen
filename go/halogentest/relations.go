@@ -166,6 +166,21 @@ func (m *RelationManager) Linkable(browser *webtest.Client, name, search string)
 	return browser.GetJSON(m.url("/actions/"+url.PathEscape(name)+"/fields/records/options") + "?" + url.Values{"search": {search}}.Encode())
 }
 
+// LinkableTable fetches the table that the picker of the header action named
+// name opens, under query, a list's own parameters such as sort and
+// filter[published], as its select's options are fetched. [ReadSelectTable]
+// reads it.
+func (m *RelationManager) LinkableTable(browser *webtest.Client, name string, query url.Values) *webtest.Response {
+	return browser.GetJSON(m.url("/actions/"+url.PathEscape(name)+"/fields/records/table") + "?" + query.Encode())
+}
+
+// SelectTable fetches the table that the relationship select on field of the
+// manager's form opens to choose from, under query, as
+// [RelationManager.LinkableTable] does.
+func (m *RelationManager) SelectTable(browser *webtest.Client, field string, query url.Values) *webtest.Response {
+	return browser.GetJSON(m.url("/fields/"+url.PathEscape(field)+"/table") + "?" + query.Encode())
+}
+
 // Options fetches the options of the relationship select on field of the
 // manager's form, whose title contains search.
 func (m *RelationManager) Options(browser *webtest.Client, field, search string) *webtest.Response {
@@ -183,6 +198,18 @@ func (m *RelationManager) openQuery() string {
 
 func (m *RelationManager) url(path string) string {
 	return m.record + "/relations/" + url.PathEscape(m.relation) + path
+}
+
+// ReadSelectTable returns the table that response holds, which a
+// relationship select opens to choose from, failing t when it breaks the
+// contract. Its options hold a choice for each of its records, in their
+// order.
+func ReadSelectTable(t testing.TB, response *webtest.Response) schema.SelectTable {
+	t.Helper()
+	var table schema.SelectTable
+	readDefinition(t, response.AssertOK(), DefinitionSelectTable, &table)
+
+	return table
 }
 
 // RelationManagerTable is the table of a relation manager as a page shows

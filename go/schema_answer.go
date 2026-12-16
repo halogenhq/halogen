@@ -339,10 +339,10 @@ func shownExpansion(table schema.Table, access bind.InfolistAccess) (schema.Tabl
 
 // A formAnswer is what a request decides of a resource's form.
 type formAnswer struct {
-	Adjusted bind.Adjusted               `json:"adjusted"`
-	Access   bind.Access                 `json:"access"`
-	Defaults map[string]jsontext.Value   `json:"defaults,omitempty"`
-	Grants   map[string]bind.OptionForms `json:"grants,omitempty"`
+	Adjusted bind.Adjusted                `json:"adjusted"`
+	Access   bind.Access                  `json:"access"`
+	Defaults map[string]jsontext.Value    `json:"defaults,omitempty"`
+	Grants   map[string]bind.SelectModals `json:"grants,omitempty"`
 }
 
 func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
@@ -358,15 +358,15 @@ func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	if answer.Defaults, err = bind.ResolveDefaults(ctx, d.inputs); err != nil {
 		return formAnswer{}, err
 	}
-	granted, err := resource.optionForms(ctx)
+	granted, err := resource.selectModals(ctx)
 	if err != nil {
 		return formAnswer{}, err
 	}
-	for column, form := range granted {
+	for column, modals := range granted {
 		if answer.Grants == nil {
-			answer.Grants = map[string]bind.OptionForms{}
+			answer.Grants = map[string]bind.SelectModals{}
 		}
-		answer.Grants[column] = form.grant
+		answer.Grants[column] = modals.grant
 	}
 
 	return answer, nil
@@ -382,7 +382,7 @@ func (a formAnswer) form(declared schema.Form) (schema.Form, error) {
 		return form, nil
 	}
 
-	return bind.GrantOptionForms(form, a.Grants), nil
+	return bind.GrantSelectModals(form, a.Grants), nil
 }
 
 func (a formAnswer) locked(inputs []bind.Input) formAnswer {

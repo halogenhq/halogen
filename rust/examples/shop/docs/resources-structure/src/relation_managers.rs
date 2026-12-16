@@ -203,6 +203,36 @@ pub mod attach_existing_records_2 {
     //#endregion resources/relation-managers/5
 }
 
+pub mod pick_from_table {
+    use halogen::action::AttachAction;
+    use halogen::form::{Form, TextInput};
+    use halogen::relation_manager::HeaderActions;
+    use halogen::table::{Table, TextColumn};
+
+    use super::attach_existing_records_2::Supplier;
+    use crate::models::Product;
+
+    #[halogen::relation_manager(
+        relationship = Supplier::products,
+        record_title_attribute = Product::name
+    )]
+    impl halogen::RelationManagerHooks for ProductsRelationManager {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((TextInput::new(Product::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name).searchable(),))
+        }
+
+        //#region resources/relation-managers/6
+        fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+            actions.add_with::<AttachAction>(|attach| attach.pick_from_table())
+        }
+        //#endregion resources/relation-managers/6
+    }
+}
+
 pub mod run_application_actions {
     //#region resources/relation-managers/7
     use halogen::action::{Actions, DeleteAction, EditAction};

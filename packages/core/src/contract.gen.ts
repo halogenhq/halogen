@@ -6671,6 +6671,11 @@ export type Select = FieldBase & {
      */
     suffixIcon?: Icon;
     /**
+     * Whether the user may choose from the related resource's table in a modal, with its search, sort,
+     * filters and tabs, which the field's table endpoint serves.
+     */
+    tableSelect?: boolean;
+    /**
      * Whether an option's label that is wider than the list is cut short rather than wrapped.
      */
     withoutOptionLabelWrapping?: boolean;
@@ -12737,6 +12742,37 @@ export interface RichEditorBlockPreview {
      * The block's preview, HTML that the application renders and trusts.
      */
     preview: string;
+}
+/**
+ * The table that a `Select` with `tableSelect` opens in a modal: the related resource's schema, as
+ * the user may see it, and a page of the records that the select offers, which the field's table
+ * endpoint serves for the table's query.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "SelectTable".
+ */
+export interface SelectTable {
+    /**
+     * The option of each record of the page, in the page's order: the value that choosing the record
+     * writes, and how the select shows it.
+     */
+    options: SelectOption[];
+    /**
+     * The table's search, sort, filters, tab and page.
+     */
+    query: TableQuery;
+    /**
+     * The drawings of the icons that the records' cells name, from the closures of the columns.
+     */
+    recordIconNodes?: IconNodes;
+    /**
+     * The page of records that the table's query asks for.
+     */
+    records: Records;
+    /**
+     * The related resource, without its form, its infolist and its actions.
+     */
+    resource: Resource;
 }
 /**
  * One labelled figure of a stats overview.

@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, is_false};
-use crate::{Icon, IconNodes};
+use crate::props::TableQuery;
+use crate::{Icon, IconNodes, Resource};
 
 /// A choice among options, or among the records of a related model.
 #[serde_with::skip_serializing_none]
@@ -92,6 +93,10 @@ pub struct Select {
     /// form, which the field's option-form endpoint serves and saves.
     #[serde(default, skip_serializing_if = "is_false")]
     pub edit_option_form: bool,
+    /// Whether the user may choose from the related resource's table in a modal, with its search, sort,
+    /// filters and tabs, which the field's table endpoint serves.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub table_select: bool,
 }
 
 builtin!(Select);
@@ -212,6 +217,26 @@ pub struct OptionForm {
     pub download_urls: crate::props::FileUrls,
 }
 
+/// The table that a [`Select`] with `table_select` opens in a modal: the related resource's schema, as
+/// the user may see it, and a page of the records that the select offers, which the field's table
+/// endpoint serves for the table's query.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SelectTable {
+    /// The related resource, without its form, its infolist and its actions.
+    pub resource: Resource,
+    /// The page of records that the table's query asks for.
+    pub records: serde_json::Value,
+    /// The option of each record of the page, in the page's order: the value that choosing the record
+    /// writes, and how the select shows it.
+    pub options: Vec<SelectOption>,
+    /// The table's search, sort, filters, tab and page.
+    pub query: TableQuery,
+    /// The drawings of the icons that the records' cells name, from the closures of the columns.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -284,6 +309,7 @@ mod tests {
             without_option_label_wrapping: true,
             prefix_icon: Some(Icon::User),
             create_option_form: true,
+            table_select: true,
             ..Select::default()
         }));
         assert_eq!(
@@ -301,6 +327,7 @@ mod tests {
         assert_eq!(reviewer["withoutSelectablePlaceholder"], true);
         assert_eq!(reviewer["withoutOptionLabelWrapping"], true);
         assert_eq!(reviewer["createOptionForm"], true);
+        assert_eq!(reviewer["tableSelect"], true);
         assert!(reviewer.get("editOptionForm").is_none());
     }
 }

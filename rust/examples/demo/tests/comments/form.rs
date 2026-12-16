@@ -1,8 +1,9 @@
-//! The comment form: the post it starts on, and the screenshots the reader's Markdown attaches on the
+//! The comment form: the post it starts on, the posts' table that it picks one from, and the screenshots the reader's Markdown attaches on the
 //! public disk.
 
 use app::admin::resources::CommentResource;
-use app::models::{Comment, Role, User};
+use app::models::{Comment, Post, Role, Stage, User};
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::storage;
@@ -28,6 +29,60 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
     let page = page.assert_halogen().resource::<CommentResource>();
     assert_eq!(page.form_field(Comment::post_id)["default"], json!(post.id));
     page.equals("optionLabels.post_id", "Ownership in practice");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderator_picks_a_comments_post_from_the_posts_own_table(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let writer = staff(Role::Author).await?;
+    let ownership = draft(&writer, "Ownership in practice").await?;
+    let mut lifetimes = draft(&writer, "Lifetimes in practice").await?;
+    let panel = app.halogen::<User>().tenant(&forge);
+
+    let page = panel
+        .create::<CommentResource>()
+        .acting_as_past_challenge(&moderator)
+        .await;
+    let page = page.assert_halogen().resource::<CommentResource>();
+    assert_eq!(page.form_field(Comment::post_id)["tableSelect"], json!(true));
+
+    // The table is the posts' own, without what it does beside finding one.
+    let table = panel
+        .clone()
+        .sort(Post::title, SortDirection::Asc)
+        .select_table::<CommentResource>(Comment::post_id)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_select_table();
+    assert_eq!(table.resource.slug, "posts");
+    let shown = &table.resource.table;
+    assert!(shown.record_actions.is_empty() && shown.toolbar_actions.is_empty() && shown.groups.is_empty());
+    let offered: Vec<(String, &str)> = table
+        .options
+        .iter()
+        .map(|option| (option.value.clone(), option.label.as_str()))
+        .collect();
+    assert_eq!(
+        offered,
+        [
+            (lifetimes.id.to_string(), "Lifetimes in practice"),
+            (ownership.id.to_string(), "Ownership in practice"),
+        ]
+    );
+
+    // Its filters narrow what it offers.
+    lifetimes.update().stage(Stage::Ready).await?;
+    let table = panel
+        .clone()
+        .filter(Post::stage, [Stage::Ready])
+        .select_table::<CommentResource>(Comment::post_id)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_select_table();
+    assert_eq!(table.options.len(), 1);
+    assert_eq!(table.options[0].value, lifetimes.id.to_string());
     Ok(())
 }
 

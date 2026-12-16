@@ -8504,6 +8504,10 @@
                             "$ref": "./icons.schema.json#/$defs/Icon",
                             "description": "An icon shown after the select, before the suffix."
                         },
+                        "tableSelect": {
+                            "description": "Whether the user may choose from the related resource's table in a modal, with its search, sort,\nfilters and tabs, which the field's table endpoint serves.",
+                            "type": "boolean"
+                        },
                         "withoutOptionLabelWrapping": {
                             "description": "Whether an option's label that is wider than the list is cut short rather than wrapped.",
                             "type": "boolean"
@@ -8678,6 +8682,42 @@
                     "description": "Below the select."
                 }
             ]
+        },
+        "SelectTable": {
+            "description": "The table that a `Select` with `tableSelect` opens in a modal: the related resource's schema, as\nthe user may see it, and a page of the records that the select offers, which the field's table\nendpoint serves for the table's query.",
+            "properties": {
+                "options": {
+                    "description": "The option of each record of the page, in the page's order: the value that choosing the record\nwrites, and how the select shows it.",
+                    "items": {
+                        "$ref": "#/$defs/SelectOption"
+                    },
+                    "type": "array"
+                },
+                "query": {
+                    "$ref": "./query.schema.json#/$defs/TableQuery",
+                    "description": "The table's search, sort, filters, tab and page."
+                },
+                "recordIconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the records' cells name, from the closures of the columns."
+                },
+                "records": {
+                    "$ref": "./paginator.schema.json#/$defs/Records",
+                    "description": "The page of records that the table's query asks for."
+                },
+                "resource": {
+                    "$ref": "#/$defs/Resource",
+                    "description": "The related resource, without its form, its infolist and its actions."
+                }
+            },
+            "required": [
+                "resource",
+                "records",
+                "options",
+                "query"
+            ],
+            "type": "object",
+            "additionalProperties": false
         },
         "SlideOverPosition": {
             "description": "The side of the page that a slide-over enters from: its start, the left in a left-to-right\nlanguage, or its end.",

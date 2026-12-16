@@ -21,8 +21,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type optionForm struct {
-	grant   bind.OptionForms
+// What a relationship select opens for the user: the option forms and the table of its related resource.
+type selectModals struct {
+	grant   bind.SelectModals
 	related *resource
 	// creates is the related resource as a create option form saves
 	// through it, with the select's own form when it has one.
@@ -106,19 +107,19 @@ func (r *resource) creatingWith(form bind.Form) (*resource, []error) {
 	return &creates, nil
 }
 
-func (r *resource) optionForms(ctx context.Context) (map[string]optionForm, error) {
+func (r *resource) selectModals(ctx context.Context) (map[string]selectModals, error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-	forms := map[string]optionForm{}
+	modals := map[string]selectModals{}
 	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
-		return forms, nil
+		return modals, nil
 	}
 	for _, input := range r.inputs {
-		offered, column := input.OptionForms, input.Field.Column
-		if !offered.Create && !offered.Edit || input.Related == nil || access.IsLocked(column) {
+		offered, column := input.Modals, input.Field.Column
+		if !offered.Any() || input.Related == nil || access.IsLocked(column) {
 			continue
 		}
 		related, ok := panel.resourceOf(input.Related)
@@ -132,18 +133,18 @@ func (r *resource) optionForms(ctx context.Context) (map[string]optionForm, erro
 		if !canList {
 			continue
 		}
-		grant := bind.OptionForms{Edit: offered.Edit}
-		if offered.Create {
-			if grant.Create, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
+		grant := offered
+		if offered.CreateOptionForm {
+			if grant.CreateOptionForm, err = isAllowed(related.authorizeCreate(ctx)); err != nil {
 				return nil, err
 			}
 		}
-		if grant.Create || grant.Edit {
-			forms[column] = optionForm{grant: grant, related: related, creates: cmp.Or(r.createForms[column], related)}
+		if grant.Any() {
+			modals[column] = selectModals{grant: grant, related: related, creates: cmp.Or(r.createForms[column], related)}
 		}
 	}
 
-	return forms, nil
+	return modals, nil
 }
 
 func (r *resource) findKey(ctx context.Context, key string) (any, error) {
@@ -166,16 +167,16 @@ func (r *resource) optionOf(record any) (key, title string, err error) {
 }
 
 func (pg *resourcePages) optionFormOf(r *web.Request, creating bool) (*resourcePages, error) {
-	offered, err := pg.resource.optionForms(r)
+	offered, err := pg.resource.selectModals(r)
 	if err != nil {
 		return nil, err
 	}
 	form, ok := offered[r.PathValue("field")]
 	related := form.related
 	if creating {
-		ok, related = ok && form.grant.Create, form.creates
+		ok, related = ok && form.grant.CreateOptionForm, form.creates
 	} else {
-		ok = ok && form.grant.Edit
+		ok = ok && form.grant.EditOptionForm
 	}
 	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")

@@ -10,6 +10,7 @@ use app::models::{Beat, Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
 use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
 use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, FieldPath, TestRelationManager};
 use laravel::event;
@@ -348,6 +349,43 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
         .await
         .assert_status(422);
     assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_picks_the_reviews_to_hand_out_from_the_posts_own_table(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    review(&author, &author, "Already reviewed").await?;
+    draft(&author, "Published").await?.update().published(true).await?;
+    draft(&author, "Borrowing").await?;
+    draft(&author, "Async traits").await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
+
+    // The table lists the drafts that the author doesn't review yet, as the picker offers them.
+    let table = reviews
+        .clone()
+        .sort(Post::title, SortDirection::Asc)
+        .linkable_table::<AssociateAction>()
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_select_table();
+    assert_eq!(table.resource.slug, "posts");
+    let labels: Vec<&str> = table.options.iter().map(|option| option.label.as_str()).collect();
+    assert_eq!(labels, ["Async traits", "Borrowing"]);
+
+    // The Posts manager's select of a section opens no table.
+    app.halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(author.id)
+        .select_table(Post::category_id)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_forbidden();
     Ok(())
 }
 

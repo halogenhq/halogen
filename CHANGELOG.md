@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. `TestPanel::lens` sends a test's requests to one.
+- `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under.
+
+## [0.4.0] - 2026-12-17
+
+[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
+
+### Added
+
 - `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
 - `@halogenhq/core` exports `yieldToWrites`, the options of a reload that a write cancels.
 - `@halogenhq/core` exports `visitOptions`, Inertia's global visit options, which a renderer passes to `createInertiaApp`.
@@ -13,7 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/react`'s `toast` takes an `id`, and replaces the toast that shows under it.
 - `halogen::is_session_read_only`, and Go's `halogen.IsSessionReadOnly`, tell a panel's middleware that what the request writes to the session is lost.
 - `@halogenhq/react` exports `useFormSelector(store, select)`, which draws a component again once what it selects of a form changes.
-- `useFormStore` and `createFormSession` take `errors`, the errors that the page came with.
 - `@halogenhq/core` exports `changeField` and `leaveField`, what a control runs as the user changes it and leaves it.
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
@@ -61,6 +69,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The modal of any action takes a dependent, searched or relationship select of its own, on a page and in the user menu too. Each loads its options from `GET {action URL}/fields/{field}/options`, authorized as the run.
 - Rust: `TestPanel::action_options`, `resource_action_options`, `bulk_action_options` and `page_action_options` read the options of a modal's select, and `TestRelationManager` has the first and the third.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
+- A relationship select opens its related resource's table to choose from, with `table_select::<PostResource>()` in Rust and `TableSelect()` in Go: the table's columns, search, filters, tabs, sort and pages, over the records that the select offers. A relation manager's **Attach** and **Associate** do with `pick_from_table()` and `PickFromTable()`.
+- `TestPanel::select_table`, `TestRelationManager::linkable_table` and `select_table`, and `assert_select_table` read that table in a Rust test, and `halogentest.RelationManager.LinkableTable`, `SelectTable` and `ReadSelectTable` in a Go one.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
 - Go: an OAuth 2.1 authorization server for AI clients, which `OAuth(ai.NewOAuthServer("halogen_oauth"))` turns on: PKCE, Client ID Metadata Documents, dynamic registration, a consent page, rotating refresh tokens and an identity provider's grants from `HALOGEN_MCP_IDP_ISSUER`.
@@ -68,7 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:install --ai` writes the stores and migrations of the tokens and the OAuth server, `halogen:prune` deletes what ended more than a day ago, and `halogen:doctor` reports a missing table.
 - Go: `halogentest.CreateAccessToken` and `halogentest.ReadAIAccess`, and `AssertSecurityEvent` takes the events of package `ai`.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
-- Go: the HTTP API, which `API(api.New())` serves at `{panel}/api` with personal access tokens, and a resource's `API` function opens: reads, writes over the edit page's version in `If-Match`, actions, queued runs, relation managers, its own representation and input, problem details and an OpenAPI 3.1 document.
+- Go: the HTTP API, which `API(api.New())` serves at `{panel}/api` with personal access tokens, and a resource's `API` function opens: reads, writes over the edit page's version in `If-Match`, actions, queued runs, relation managers, its own representation and input, problem details and an OpenAPI 3.1 document. `WithoutFields` keeps out the named columns and every value that the resource's own functions compute.
 - Go: `WithoutUI` serves a panel's API and MCP server alone, and `halogen:openapi` writes the API's document.
 - Go: `halogentest.NewAPI` calls the API as a user's script, and `AssertProblem`, `AssertPreconditionRequired`, `AssertPreconditionFailed` and `AssertRunQueued` read its answers.
 - `halogen:mcp`'s `list-resources` gives what the MCP server and the HTTP API open of each resource in Go too.
@@ -80,47 +90,171 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
 - `TextColumn::url_to_related` in Rust and `URLToRelated` in Go link a relationship column's cells to the related record: its View page, or else its Edit page, as the related resource's policy allows.
 - `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs. Go's `StoreResource` takes `MCP` and `API`.
-
 - Go: `Table.RecordURLFunc` links each row to the URL that a function over the record gives, and `Table.WithoutRecordURL` leaves the rows with no link, as Rust's `record_url_with` and `without_record_url` do.
 - Go: `Select.IgnoreRecord` leaves the record being edited out of a relationship to its own model, such as a section's parent, and refuses its key on a write.
 - Go: a `TextInputColumn` edits a `uuid.UUID` and a `netip.Addr`.
 - Go: a `CustomColumn` takes `Tooltip`, `TooltipFunc`, `Description`, `DescriptionFunc`, `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding`, as Rust's does.
 - `Panel::action::<A>()` in Rust and `Panel.Actions` in Go add an action that no page and no menu shows, which the HTTP API and the MCP server open by its name, also in a panel without pages.
 - The OpenAPI document describes a list's rows and a record by the types of the columns that they show, where it gave an open object.
-- A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. `TestPanel::lens` sends a test's requests to one.
-- `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under.
 - `contract/v1` describes the HTTP API's successful answers in `api.schema.json`. `halogen-schema` and Go's `schema` hold `RecordPage`, `ActionRunResult`, `PanelActionResult`, `AcceptedRun` and `RunStatus`, and both test kits check the answers against them.
+- Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
+- `@halogenhq/core/table` exports `rowTarget`, `isEditableColumn` and `isCustomColumn`.
+- `halogen::reaches_nothing` keeps a resource's `query` from reaching any record, for a guest it doesn't admit.
+- `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
+- `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
+- `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
+- `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
+- `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
+- The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
+- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`. `errorMessage` is `undefined` for a `401`, whose message isn't worded for the user.
+- `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
+- `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
+- `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).
+- `AssertableHalogenPage::submitted` reads what a resource page's form submits as it opens, with the record's version.
+- `TestPanel::asset_version` reads the panel's Inertia asset version.
+- `TestPanel::action_upload` uploads a file for a field of an action's modal, and `AssertsHalogenJson::assert_upload_invalid` asserts an upload's refusal.
+- `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
+- `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
+- `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
+- `@halogenhq/core` exports `isPanelUrl`, `pathOf` and `initials`, and `@halogenhq/core/multi-factor-authentication` holds `isPasskeySupported`, `createPasskey`, `getPasskey` and `qrCode`.
+- Go: `i18n.WordsOf` returns a builder's words as they read at boot, with the catalog's label that a request reads.
+- `@halogenhq/core/form-session`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer. It starts on the `errors` that the page came with, keeps the draft under `draftKey` and autosaves after `autosave.delay`.
 
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
-- The page lies on a darker chrome as a sheet beside the docked sidebar, whose current item is raised with a bar in the primary. `--sidebar` is a color of its own rather than `--inset`, `--radius` is `0.5rem`, and a page's title is 28 px.
-- A link that stands alone is underlined, by the `link-underline` utility of core's preset.
-- Halogen has a new logo, a panel with a lit corner.
 - **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
 - **Breaking:** `ResourceImports::prune_imported_rows` and `ManagesRelation::prune_imported_rows` take the IDs of the imports whose rows go, in place of a ULID that they started before.
 - **Breaking:** Rust's `one_of` and `not_one_of` of a field take `laravel::validation::IntoRuleChoice`: text, or the variants of a `laravel::Enum`.
 - **Breaking:** `halogen::testing` leaves `precognitive` and the assertion on a valid answer to Laravel, whose `assert_successful_precognition` takes the place of `assert_precognition_valid`.
-- Rust: a panel's handlers see no `Precognition` header, which the panel reads after the host's middleware, and each route that validates live answers `Vary: Precognition`.
 - **Breaking:** the `translations` prop is gone. The panel serves each locale's messages as a module at `{panel}/lang/{locale}.js`, compressed once and immutable at its content hash, and `panel.catalogUrl` names it. Read a message with `useTranslator()` of `@halogenhq/react` or `translator(props)` of `@halogenhq/core`, which takes `panel` alone, in place of `props.translations`.
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
 - **Breaking:** the npm packages, and the Node process of server rendering, require Node 26.
 - **Breaking:** Go requires Laravel for Go 0.4, which renames its relationship calls and takes a relationship's name last. `model.Attach` takes models, and `model.AttachTo` the name and the keys.
 - **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
-- Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
-- Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
 - **Breaking:** Rust: `Form`, `Table`, `Infolist`, `ImportAction` and `ExportAction` hold their setters and their schema alone. What the panel reads of them, such as `Table::for_user` and `ExportAction::row_cap`, isn't public.
 - **Breaking:** Rust: `Actions`, `ActionGroup`, `BulkActions` and `BulkActionGroup` hold their setters and their schema alone. What a request does with them, such as `Actions::find` and `Actions::states`, isn't public, nor are `BulkRun`, `Replica` and `DeleteAction::deleted`.
 - **Breaking:** Rust: `RecordAction` and `BulkRecordAction` are over the panel's user rather than the resource, and take a record as an `ErasedRecord`. `ReplacedCreate`, `ReplacedSave` and `ReplacedDelete` are over the user alone.
 - **Breaking:** Rust: a model that `CreateAction::create_with`, `EditAction::save_with` or `DeleteAction::delete_with` writes is `Sync`, as every `#[model]` without a `Cell` is.
 - **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
-- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions, imports, a resource's capabilities and its relation managers is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
 - **Breaking:** Rust: a resource that `#[halogen::resource]` declares implements `Resource` alone, whose accessors reach what it can do: `PostResource::new().identity().slug()` in place of `ResourceIdentity::slug(&PostResource::new())`. `writes()`, `exports()`, `imports()`, `global_search()`, `tenancy()`, `activity_log()` and `discussions()` give an `Option`. The capability traits are sealed: Halogen's resources alone implement them.
 - **Breaking:** Rust: `ChildWrites`, `ChildWrite`, `ChildPolicy`, `Children` and `kept_children_error` of `halogen::form`, which the resource macro's has-many writes used, aren't public.
-- The models that `halogen:install` writes for the feature stores leave out `user = User`, which the derives take by default.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
+- **Breaking:** `@halogenhq/core`'s `trackRequests`, `isRequesting`, `subscribeToRequests` and `afterRequests` are `trackVisits`, `isVisiting`, `subscribeToVisits` and `afterVisits`, which follow the router's visits alone.
+- **Breaking:** `@halogenhq/core`'s `retryingLockedSession` is gone: a `423` shows its toast without a second try.
+- **Breaking:** `@halogenhq/react`'s `useIsRequesting` is `useIsWriting`.
+- **Breaking:** `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
+- **Breaking:** `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
+- **Breaking:** the badge that `count_badge_with` in Rust and `CountBadgeFunc` in Go read loads after the page, in the deferred prop `actionBadges` by the action's name, where `actionStates` held it and the page waited for it. The action's `countBadge` tells a renderer to keep room for it. On a list it loads again with the tabs' counts after a write, a poll and a live update.
+- **Breaking:** one query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
+- **Breaking:** the list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
+- **Breaking:** the icons are Lucide 1.89.0's. `navigation-2` and `navigation-2-off` are `navigation-vertical` and `navigation-vertical-off`, `square-split-horizontal` is `square-axis-vertical`, and `square-split-vertical` is `square-axis-horizontal`, in the constants' names too. Sixteen icons are added, `grid-lines` and `search-sparkles` among them.
+- **Breaking:** `ResourceSchema` in Rust answers before it builds: `table_answer` and `schema_answer` ask the policies, `table_schema_for` and `schema_for` build from the answer, `revision` hashes what the resource declares, and `offer_related` fills the relationship filters. They take the place of `index_schema`. `form_access`, `create_form_access` and `form_schema_for` take the place of `form_for` and `create_form_for`.
+- **Breaking:** `ResourceIdentity` in Rust has `record_route_key_name` and `record_title_attribute`.
+- **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
+- **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
+- **Breaking:** `FormRecord::model` in Rust is the record that the page read. `ManagesRelation::bind` borrows the owner's record, `ResourceActivityLog::activity_subject` takes the record in place of its key, and `ResourceDiscussions` has `discussion_of`.
+- **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
+- **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
+- **Breaking:** Rust: a plugin adds its crate's `ServiceProvider` in `Plugin::providers`, which takes the place of `Plugin::config` and `Plugin::services`.
+- **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
+- **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
+- **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it.
+- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none. A `Boot` method of another signature, which the panel can't call, fails the boot.
+- **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
+- **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
+- **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
+- **Breaking:** every renderer shares `@tiptap/core` with its asset modules, as `runtime/tiptap-core.js` in its bundle, where only React's did.
+- **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
+- **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
+- **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
+- **Breaking:** Go: a panel's package writes the type of its users once, in `var panels = halogen.For[models.User]()`. `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewDashboard`, `NewSubNavigation`, `NewRenderHook` and `CurrentPanel` are methods of `panels`, as in `panels.NewResource[models.Product]()`. The generators write them.
+- **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder`, `accounts.MultiFactorAuthentication` and `ImpersonateAction`, and `action.ResourceURLAction` have no type parameter. The panel refuses to boot when their functions take another type of user than its own, and an item that `NavigationFunc` builds fails its request.
+- **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder` have their setters alone. What read them back is gone: `Label`, `GroupLabel`, `Target`, `Parent`, `IsVisible`, `HasBadge`, `Badge`, `Overlay`, `Problem` and `Resolve` of an item, `Action`, `Problem` and `Resolve` of a menu item, and the builder's `All`.
+- **Breaking:** `RecordsChanged` names its records in `keys`, where it named one in `key`. A bulk action, an import, a reorder and an undo send one event for up to 100 records, where each record sent its own.
+- **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
+- **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
+- **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
+- **Breaking:** a decimal average rounds a tie away from zero, as Laravel and the databases do: orders of `10.00` and `10.25` average `10.13`, where they averaged `10.12`.
+- **Breaking:** a write's listener that fails once the record is saved is reported, and the write answers as saved, with its files.
+- **Breaking:** Rust's `StoredFiles::settle` takes what the write answered, in place of `commit` and `discard`.
+- **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
+- **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
+- **Breaking:** Go's `FileVisibility` is in `schema`, as `schema.FileVisibilityPublic` and `schema.FileVisibilityPrivate`, in place of `form.FileVisibility` and its constants.
+- **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
+- **Breaking:** a modal's relationship select offers the records of the related model's resource, narrowed by its own query, where it offered what the form's select of the same column did. The panel refuses to boot with one only when it has no resource of the model.
+- **Breaking:** Rust: an action's run checks what a dependent or searched select chose against its options.
+- **Breaking:** Rust: `ResourceActions::action_form` takes the place of `action_upload` and gives the modal's whole form. `run_record_less_action`, `action_modal` and `run_bulk_action` take no `related`, and `halogen::action::Relationships` is gone.
+- **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
+- **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
+- **Breaking:** the contract's `AuthConfirmPasswordProps` requires `hasPassword` and `hasRecovery`, and `MultiFactorAuthenticationState` the `confirmUrl` that its controls visit.
+- **Breaking:** Go: `entries.NewComputedTextEntry` and `table.NewComputedTextColumn` take the type that their function returns, and the boot checks a text entry's and a text column's formatters against it, and a relationship's against its column, or a list of it for a relationship to several records, as against a field. A computed entry or column that returns `any` takes no formatter that needs a type, such as `Date` or `Bulleted`.
+- **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
+- **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
+- **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
+- **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
+- **Breaking:** Go: the activity log's table needs a nullable JSON `origin` column, which `halogen:install --activity-log` writes. Add it to an existing table with `table.JSON("origin").Nullable()`.
+- **Breaking:** an action that runs for the user on no record is a `PanelAction` in both editions. Rust's `UserMenuAction` takes that name, and Go's `action.UserMenu`, `NewUserMenuAction` and `UserMenuAction` are `action.Panel`, `NewPanelAction` and `PanelAction`.
+- **Breaking:** a select's option form outside a resource's form, which never worked, stops the boot: in an action's modal, in a relation manager's form and among a dashboard's filters in both editions, and in Go in a page's form and in an item of a repeater or a builder too. Drop `create_option_form`, `create_option_form_with` and `edit_option_form`, or Go's `CreateOptionForm`, `CreateOptionFormWith` and `EditOptionForm`, from those selects.
+- **Breaking:** resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
+- **Breaking:** each hook has one signature: a hook that does I/O is an `async fn`, the create and save hooks take the form's extra input before the user, and `query` takes the user as an `Option` and the resource's configuration.
+- **Breaking:** `#[halogen::page]` goes on an `impl halogen::Page` or `impl halogen::RecordPage` block.
+- **Breaking:** a schema page's `mount` returns its starting values in an `Option`, and its `table` an `Option<PageTable>`.
+- **Breaking:** a resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
+- **Breaking:** `Panel::oauth` names the OAuth server's tables.
+- **Breaking:** `check_current_password` lives in `halogen::auth`.
+- **Breaking:** `useFormStore` binds the form session and takes its options as one object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`. A form's `autosave` is the last autosave's status, where it was a function.
+- **Breaking:** `FormStoreValues` is `FormValues`, the one type of a form's values.
+- **Breaking:** `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
+- **Breaking:** Go's panels take resources as `halogen.PanelResource[U]`: `Panel.Resources`, `ResourcesFunc`, `RenderHook.Resources`, `SubNavigation.Resource` and `NavigationParentItem`. `NewStoreResource` returns a `*halogen.StoreResource[R, U]`, which has no model-only setters.
+- **Breaking:** Go's `Resource` keeps its builder methods, URL helpers, `ScopedQuery`, `Under` and `Clone`; tests reach its boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`, which takes the application's context.
+- **Breaking:** Go's `PanelInfo.Resources` holds `[]halogen.Labels`, and `ActivityPanel.Resources` holds `[]halogen.ActivityResource`, which `ActivityLog.Timeline` takes.
+- **Breaking:** Go: a store resource's policy needs `ViewAny` and the abilities that its pages and Delete action call. An ability that it leaves out is one nobody has, which `Panel.Abilities` leaves out.
+- **Breaking:** Go: a `TableSource` without a `Total` returns up to `query.Limit()` rows, and a page of exactly `PerPage` rows offers no next page.
+- **Breaking:** `CustomPage` extends `PanelPage`: a custom page declares its user, slug, cluster, title and navigation in `impl PanelPage`, as a dashboard does.
+- **Breaking:** every page's title and navigation label are `PanelPage::title()` and `navigation_label()`, which return a `Label`, and its navigation constants are `PanelPage`'s.
+- **Breaking:** a cluster derives `halogen::Cluster` with `#[cluster(..)]`, and its title, navigation label and breadcrumb are `fn .. -> Label`.
+- **Breaking:** table filters, tabs, searches and sorts take their queries as closures: `Tab::query_with`, `TernaryFilter::query_with`, `QueryFilter::query_with`, `CustomFilter::new(..).query_with`, `Table::search_with` and `Sort::named(..).query_with`.
+- **Breaking:** a list's query carries its open tab as `tab` (`TableQuery::tab`, `query.tab` in `@halogenhq/core`), which `?tab=` alone sets, and a filter may be named `tab`.
+- **Breaking:** `Stat::of(query)`, `Trend::of(query, date)` and `Partition::of(query, column)` end in the aggregate: `.count()`, `.sum(..)`, `.avg(..)`, `.min(..)` or `.max(..)`; Go's `widgets.NewStatAggregate(query)`, `NewTrend(query, date)` and `NewPartition(query, relation)` end in `Count`, `Sum`, `Avg`, `Min` or `Max`.
+- **Breaking:** `@halogenhq/core`'s `Filter` is a discriminated union, and `@halogenhq/core/filters`' `isBuiltinFilter` takes a filter.
+- **Breaking:** a `DateFilter` that takes times says so with `time`, its setter's name, where it said `hasTime`.
+- **Breaking:** Go: `table.NewFormQueryFilter[I]` and `table.NewCustomFilter[I]` take a `QueryFunc` over their typed input.
+- **Breaking:** Go: `halogenhq.dev/halogen/auth` is `halogenhq.dev/halogen/accounts`, and the panel's account setters are `Panel`'s own.
+- **Breaking:** Go: `halogen.NewPanel` and `Panel.ActivityLogPage` take the ability's function, `func() auth.Ability[U]`, as `halogen.NewPanel("admin", policies.ViewPanel)`.
+- **Breaking:** Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
+- **Breaking:** Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
+- **Breaking:** `PanelPage`'s and `Cluster`'s navigation group is `fn navigation_group() -> Option<Label>`, and `NavigationGroup::new`, `NavigationItem::group`, `PageOptions::navigation_group` and `ResourceNavigation::navigation_group` use a `Label`.
+- **Breaking:** `EmailAuthentication::code_expiry(10.minutes())` sets how long a mailed code lasts, and Go's `CodeExpiry` takes a `time.Duration`.
+- **Breaking:** `Panel::content_security_policy(directive, sources)` and Go's `ContentSecurityPolicy(directive, sources...)` add sources with no closure, beside `content_security_policy_report_to`, `_report_to_panel` and `_report_only` (Go's `ContentSecurityPolicyReportTo`, `ReportToPanel` and `ReportOnly`).
+- **Breaking:** Go: `halogentest.ReadList` returns a `ListPage` with the chained assertions of a relation manager's table, and a record's key is any value that names it.
+- **Breaking:** Go: `halogentest`'s `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled` and `AssertRecordActionHasURL` read a record page's header and take no key.
+- **Breaking:** the feature stores are derives written after `#[model(..)]`: `#[derive(halogen::DatabaseNotificationStore)]` with `#[database_notification(..)]`, and `ActivityLogStore` with `#[activity_log(..)]`, `DiscussionStore` with `#[discussion(..)]`, `CollaborationDraftStore`, `SavedViewStore` with `#[saved_view(..)]`, `AccessTokenStore` with `#[access_token(..)]` and `OauthStore` with `#[oauth(..)]`. Each takes `user = User` by default.
+- **Breaking:** each store trait's `has_table` defaults to the model's table on the model's connection, and the panel's store setters take a `#[model]`.
+- **Breaking:** an `Input`'s keys and a `Blocks` variant's tag follow serde's `rename`, `rename_all`, `flatten` and `skip`, and a flattened input's keys are the outer input's.
+- **Breaking:** the View page asks the policy's `view` when it has one, and its `update` when it doesn't.
+- **Breaking:** Halogen's `search` feature enables laravel-rust's `search`, and `search_mode(SearchMode::Engine)` without `search_engine` is a boot problem.
+- **Breaking:** an action's modal, a row's expansion and a record's View in a modal are JSON endpoints under the record: `GET {resource}/{key}/action-modal`, `/{key}/expansion` and `/{key}/record-view`, and a relation manager's `/{related}/action-modal`. A record page or a nested resource can't take one of their names as its slug.
+- **Breaking:** `ActionButton` takes `view`, `size` and `outlined` in place of `appearance`, and a button without a color is neutral.
+- **Breaking:** `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, named by the `title` that a `collapsible` section needs, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
+- **Breaking:** the test kit's field helpers take a column, an input's key or a `FieldPath`: `form_field`, `assert_form_field_*`, `options`, `option_form`, `create_option`, `edit_option_form`, `update_option`, `upload`, `edit_upload`, `page_options`, `page_upload`, `record_page_options`, `record_page_upload` and `TestRelationManager::options`. `form_field` and `assert_form_field_*` need a page typed by `resource::<R>()`, and `page_options` serves a schema page's fields, where a dashboard's filters take `dashboard_options`.
+- **Breaking:** `assert_infolist_entry_exists`, `assert_infolist_entry_hidden` and `assert_infolist_entry_state` take a column, an input's key or an `EntryName`; `column_options` takes a column, and `LoggedActivity::change` and `changed` a column or a `FieldPath`; `assert_halogen_invalid` and `assert_precognition_invalid` take columns, as `[Comment::status]`.
+- **Breaking:** `TestPanel::action_modal::<R, A>(key)` and `footer_action_modal::<R, A, F>(key, parent)` read the modal's endpoint without an asset version, and `AssertsHalogenJson::assert_action_modal` returns its `ActionModal`.
+- **Breaking:** Go: `halogentest.ActionModal` and `FooterActionModal` take the resource's list path and read the modal's endpoint, whose JSON holds `fill` at its root.
+- **Breaking:** `acting_as_past_challenge(&user)` on `TestRequest`, `TestFormState` and `TestFormAction` acts as the user past the multi-factor challenge.
+- **Breaking:** the test kit's traits on the framework's fakes and requests are named as verb phrases: `AssertsHalogenBroadcasts`, `AssertsCollaboration`, `AssertsQueuedExports`, `AssertsQueuedActions`, `AssertsDatabaseNotifications`, `AssertsDiscussionNotifications`, `AssertsDiscussionBroadcasts`, `AssertsDiscussionMail`, `ReadsEmailChangeLinks`, `ReadsEmailAuthenticationCodes` and `MakesPrecognitiveRequests`.
+- **Breaking:** `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
+- **Breaking:** `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
+- **Breaking:** `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
+- The page lies on a darker chrome as a sheet beside the docked sidebar, whose current item is raised with a bar in the primary. `--sidebar` is a color of its own rather than `--inset`, `--radius` is `0.5rem`, and a page's title is 28 px.
+- A link that stands alone is underlined, by the `link-underline` utility of core's preset.
+- Halogen has a new logo, a panel with a lit corner.
+- Rust: a panel's handlers see no `Precognition` header, which the panel reads after the host's middleware, and each route that validates live answers `Vary: Precognition`.
+- Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
+- Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
+- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions, imports, a resource's capabilities and its relation managers is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
 - Rust: an import's run reads its batch every ten minutes, as Go's does, and goes on once the batch has finished, where a lost callback left it waiting.
 - `halogen:prune` runs one at a time on servers that share a cache store, and passes over a file that another prune deleted. Go's scheduled pruning runs on one server each hour.
 - A second click on **Export** within ten seconds queues no second export of the same records, columns and format.
@@ -140,17 +274,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its user's last visit or write. Validation as the user types doesn't extend it either.
 - A form that isn't saved keeps its page and its values when the session ends. A toast opens the login in another tab, after which the form saves.
 - Once the session has ended, a write and a request that the page sends by itself get a `401` with `{"message":"Unauthenticated."}`, where an Inertia one led to the login page.
-- `errorMessage` of `@halogenhq/core` returns `undefined` for a `401`, whose message isn't worded for the user.
 - A handler that writes the session in a request that only reads it fails the request under `APP_DEBUG` and in tests.
 - A renderer sends `X-Halogen-Save-Session: true` with each write visit and each synchronous partial one, which core's `visitOptions` does.
-- `@halogenhq/core`'s `trackRequests`, `isRequesting`, `subscribeToRequests` and `afterRequests` are `trackVisits`, `isVisiting`, `subscribeToVisits` and `afterVisits`, which follow the router's visits alone.
-- `requestJson` sends every request at once and has no `background` option, and `retryingLockedSession` is gone: a `423` shows its toast without a second try.
-- `@halogenhq/react`'s `useIsRequesting` is `useIsWriting`.
 - A step of an HTTP case sends the cookies that every step of its persona before it set.
-- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. A form's `autosave` is the last autosave's status, where it was a function.
 - A letter typed in a form draws its field and the fields that depend on it, in a repeater's item, a builder's block, a modal and a filter too, where it drew the whole form.
-- `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
-- `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
 - A table's rows share one tooltip, one popover for the reasons of their disabled actions, and one menu for each group of their actions, where each trigger had its own.
 - A table registers the shortcut of a row action once, where each row did.
 - A full-text search reads the index and each column or relationship beside it apart, as a union of keys, and ranks in both editions only what the index finds. Go reads a page's keys first, and then its records.
@@ -158,85 +285,87 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a numbered list counts beside its first page's records, shows the `total` that a visit to another page carries instead of counting again, and reads the pages of its second half from the end.
 - Go: a page past the last shows the last page.
 - Go: a list whose records belong to a tenant through a parent looks up each record's parent, where SQLite listed every parent's key first.
-- **Breaking:** the badge that `count_badge_with` in Rust and `CountBadgeFunc` in Go read loads after the page, in the deferred prop `actionBadges` by the action's name, where `actionStates` held it and the page waited for it. The action's `countBadge` tells a renderer to keep room for it. On a list it loads again with the tabs' counts after a write, a poll and a live update.
-- One query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
 - One query sums every group of a page, in place of one for each.
-- The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
-- **Breaking:** the icons are Lucide 1.89.0's. `navigation-2` and `navigation-2-off` are `navigation-vertical` and `navigation-vertical-off`, `square-split-horizontal` is `square-axis-vertical`, and `square-split-vertical` is `square-axis-horizontal`, in the constants' names too. Sixteen icons are added, `grid-lines` and `search-sparkles` among them.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 - A request asks the policies once what its user sees of a resource, and the list, its counts, its exports, its actions, the HTTP API and MCP read that answer. The browser keeps a resource's schema under a hash of the answer and of what the resource declares, and the panel builds the schema only for a browser that lacks it.
 - A reload of the bell, or of other props that every page shares, resolves none of the list.
 - The View page shares the list's schema when its record hides no entry of the infolist.
-- **Breaking:** `ResourceSchema` in Rust answers before it builds: `table_answer` and `schema_answer` ask the policies, `table_schema_for` and `schema_for` build from the answer, `revision` hashes what the resource declares, and `offer_related` fills the relationship filters. They take the place of `index_schema`. `form_access`, `create_form_access` and `form_schema_for` take the place of `form_for` and `create_form_for`.
-- **Breaking:** `ResourceIdentity` in Rust has `record_route_key_name` and `record_title_attribute`.
-- **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
-- **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
 - A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
 - A list keeps only the columns that it shows of each record's JSON, and Rust encodes no other. A record's version is read from its column, where the whole record was hashed.
 - A page asks the policy once about each record and ability, and a record's page reads its record once. The record's abilities, the states of its actions, its sub-navigation, its relation managers and its discussion each asked.
-- **Breaking:** `FormRecord::model` in Rust is the record that the page read. `ManagesRelation::bind` borrows the owner's record, `ResourceActivityLog::activity_subject` takes the record in place of its key, and `ResourceDiscussions` has `discussion_of`.
 - Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
 - The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
 - A record of a Rust store that isn't a JSON object fails the list, where its row was empty.
-- **Breaking:** Go's `halogentest.ResourceSchema` takes the application's context, such as `client.Context()`, where the test's own was enough.
-- **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
-- **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
-- **Breaking:** Rust: a plugin adds its crate's `ServiceProvider` in `Plugin::providers`, which takes the place of `Plugin::config` and `Plugin::services`.
-- **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
-- **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
-- **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
-- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none. A `Boot` method of another signature, which the panel can't call, fails the boot.
-- **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
-- **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
-- **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
-- **Breaking:** every renderer shares `@tiptap/core` with its asset modules, as `runtime/tiptap-core.js` in its bundle, where only React's did.
-- **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
-- **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
-- **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
 - Go: the panel's engine compiles once, where each package that names a panel or a resource compiled it again. `go build ./...` of Go Shop takes 250 s on a hosted runner, where it took 641 s.
-- **Breaking:** Go: a panel's package writes the type of its users once, in `var panels = halogen.For[models.User]()`. `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewDashboard`, `NewSubNavigation`, `NewRenderHook` and `CurrentPanel` are methods of `panels`, as in `panels.NewResource[models.Product]()`. The generators write them.
-- **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder`, `accounts.MultiFactorAuthentication` and `ImpersonateAction`, and `action.ResourceURLAction` have no type parameter. The panel refuses to boot when their functions take another type of user than its own, and an item that `NavigationFunc` builds fails its request.
 - Go: two panels with different stores of one type refuse to boot, and the message names both.
-- **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder` have their setters alone. What read them back is gone: `Label`, `GroupLabel`, `Target`, `Parent`, `IsVisible`, `HasBadge`, `Badge`, `Overlay`, `Problem` and `Resolve` of an item, `Action`, `Problem` and `Resolve` of a menu item, and the builder's `All`.
-- **Breaking:** `RecordsChanged` names its records in `keys`, where it named one in `key`. A bulk action, an import, a reorder and an undo send one event for up to 100 records, where each record sent its own.
 - A list that refreshes itself reloads at most once every two seconds while changes arrive.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
-- **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
-- **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.
 - Go: starting or stopping an impersonation dispatches no `auth.LoggedIn`, since nobody logged in.
 - A request for a reset link that the panel refuses dispatches no `PasswordResetLinkSent`.
-- **Breaking:** Go's `halogen:doctor --json` names a policy's function `method`, as Rust's does, and each ability in snake_case, such as `view_any`. `doctor.Policy` has `Method` in place of `Function`.
-- **Breaking:** a decimal average rounds a tie away from zero, as Laravel and the databases do: orders of `10.00` and `10.25` average `10.13`, where they averaged `10.12`.
 - A create or save with file fields runs in a transaction whatever the panel sets. Its files end as the transaction does: a rollback deletes the copies, and a commit whose answer is lost keeps every file.
-- **Breaking:** a write's listener that fails once the record is saved is reported, and the write answers as saved, with its files.
-- **Breaking:** Rust's `StoredFiles::settle` takes what the write answered, in place of `commit` and `discard`.
 - A streamed export sorts its records in one query and reads each page by its keys.
 - A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
 - Rust: a user's connected applications are read in one query.
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
-- **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
-- **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
-- **Breaking:** Go's `FileVisibility` is in `schema`, as `schema.FileVisibilityPublic` and `schema.FileVisibilityPrivate`, in place of `form.FileVisibility` and its constants.
 - Go: a panel's confirm-password page asks for the factor of a plugin or of the host's own, as Rust's does, where it asked for the password.
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
-- **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
 - Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
-- **Breaking:** a modal's relationship select offers the records of the related model's resource, narrowed by its own query, where it offered what the form's select of the same column did. The panel refuses to boot with one only when it has no resource of the model.
-- **Breaking:** Rust: an action's run checks what a dependent or searched select chose against its options.
-- **Breaking:** Rust: `ResourceActions::action_form` takes the place of `action_upload` and gives the modal's whole form. `run_record_less_action`, `action_modal` and `run_bulk_action` take no `related`, and `halogen::action::Relationships` is gone.
-- **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
-- **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
-- **Breaking:** the contract's `AuthConfirmPasswordProps` requires `hasPassword` and `hasRecovery`, and `MultiFactorAuthenticationState` the `confirmUrl` that its controls visit.
-- **Breaking:** Go: `entries.NewComputedTextEntry` and `table.NewComputedTextColumn` take the type that their function returns, and the boot checks a text entry's and a text column's formatters against it, and a relationship's against its column, or a list of it for a relationship to several records, as against a field. A computed entry or column that returns `any` takes no formatter that needs a type, such as `Date` or `Bulleted`.
-- **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
-- **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
 - Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
-- **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
-- **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
-- **Breaking:** Go: the activity log's table needs a nullable JSON `origin` column, which `halogen:install --activity-log` writes. Add it to an existing table with `table.JSON("origin").Nullable()`.
-- **Breaking:** an action that runs for the user on no record is a `PanelAction` in both editions. Rust's `UserMenuAction` takes that name, and Go's `action.UserMenu`, `NewUserMenuAction` and `UserMenuAction` are `action.Panel`, `NewPanelAction` and `PanelAction`.
 - Rust: an action of the user menu, the tenant menu or a second factor runs in the panel's transaction where `database_transactions` is on, as Go's does.
+- Custom pages run their handlers and actions in the panel's transaction.
+- The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
+- `@halogenhq/core` depends on `laravel-precognition`.
+- A select filter's default is always text on the wire.
+- Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
+- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale. An empty state's heading and, in Go, a repeater's table column are labels too.
+- A field's helper text, hint and text slot take a catalog's key beside words and Markdown: Rust's `form::Text` converts from any `Catalog` key, and Go's `form.NewTextSlot` takes an `i18n.Label`.
+- Navigation groups match by their label: the catalog and its key for a catalog label, the words otherwise.
+- `#[derive(HasLabel)]` converts the enum into a `Label`, so it names a group or any other label.
+- Every Rust setter of a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, a `Span` or a `std::time::Duration`; a month counts from now.
+- The macros read their arguments with darling: a misspelt argument is "Unknown field" with the closest name, a repeated one "Duplicate field", and a flag given a value "Unexpected type".
+- `halogen-macros` builds on syn 3.
+- `ResourceRecord` declares `$title` and `$cells`.
+- `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
+- Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
+- The kits find a field of a repeater's or a builder's items by its path, Rust's `FieldPath::item` and `FieldPath::block` and Go's `"speakers.name"`, and `submitted()` and `Submitted` send the items that the form starts with.
+- The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- `halogen:stubs` publishes every template of `halogen:install` and the generators, Halogen's 119 and the renderer's: the panel, the access rule, the `make:halogen-user` command, the models and migrations of the storage options, and the parts of a resource and of a plugin crate.
+- A copy of `plugin.test.rs.stub` names the renderer's type with `{{ renderer_name }}`, and `{{ renderer }}` is its path.
+- `make:halogen-relation-manager` adds the manager to the `relation_managers` method that the resource has.
+- A generator without a panel to add to names the command that creates it, and prints the module and the call to add.
+- `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
+- A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
+- Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
+- Go: `make:halogen-cluster` names its icon by its constant, `schema.IconLayoutGrid`.
+
+### Removed
+
+- `#[halogen::database_notification]`, `#[halogen::activity_log]`, `#[halogen::discussion]`, `#[halogen::collaboration_draft]`, `#[halogen::saved_view]`, `#[halogen::access_token]` and `#[halogen::oauth_store]`.
+- The `view = true` argument of `#[halogen::resource]`.
+- `halogen-macros`' `search` feature.
+- The store traits' other paths: `halogen::DatabaseNotificationStore`, `halogen::DiscussionStore` and `halogen::SavedViewStore` as traits, `activity_log::ActivityLogStore`, `ai::AccessTokenStore`, `ai::oauth::OauthStore` and `collaboration::CollaborationDraftStore`.
+- The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
+- `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
+- Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
+- `#[halogen::cluster]`, and `Cluster::TITLE`, `NAVIGATION_LABEL` and `BREADCRUMB`.
+- `Dashboard::TITLE`, `Dashboard::NAVIGATION_LABEL` and the dashboard's navigation constants.
+- `CustomPage`'s `User`, `SLUG`, `CLUSTER`, `title`, `navigation_label` and navigation constants, and `Page`'s `title`, `navigation_label` and navigation constants.
+- The `#[filter]`, `#[tab]`, `#[ternary]`, `#[search]` and `#[sort]` marks, `Table::search_by` and `table::TAB`.
+- `EmailAuthentication::code_expiry_minutes`, Go's `CodeExpiryMinutes`, `PanelPage::NAVIGATION_GROUP`, `Cluster::NAVIGATION_GROUP` and the public `csp::ContentSecurityPolicy` (Go's `halogen.ContentSecurityPolicy`).
+- Go: `halogentest`'s package-level list assertions, such as `AssertCanSeeTableRecords` and `AssertBulkActionVisible`, and `RelationManagerTable`'s `AssertCanSeeRecords` and `AssertCanNotSeeRecords`; `ReadList` and `ReadRelationManager` share the assertions.
+- `@halogenhq/core`'s `TAB` and `stringProp`, and `filter[tab]` as the open tab.
+- Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
+- Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
+- Go's `Panel` account machinery, such as `MountAccounts`, `AccountProblems`, `IsGuestRead`, `SocialProviders` and `RegistrationURL`.
+- The `actionModal` page prop and the list's `expansion` prop.
+- `@halogenhq/core`'s `CELL_STATES` and `proseClass`, and `actionUploadTarget` from `@halogenhq/core/upload`.
+- `SavedViewBody` and `MessageInput`, for the contract's `SavedViewWrite` and `DiscussionMessageWrite`.
+- `@halogenhq/react`'s `FilterTrigger`, `ActionAppearance`, `DataTable`, `EmbeddedTable`, `useAppearance`, `useBulkSelection`, `useFilterLabels`, `useFocusFirstError`, `useInitials`, `useQueryKey` and `useRouteFocus`.
+- The `ghost` value of `data-halogen-button`.
+- The preset's single-element pattern classes, such as `section-title`, `page-description` and `filter-count`.
+- `PassesMultiFactorChallenges::with_multi_factor_challenge_passed`, and `TestFormState`'s and `TestFormAction`'s.
+- `halogen::testing::ActivityLogAssertions`.
 
 ### Fixed
 
@@ -251,7 +380,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
-- Go: an undo puts a record back though a record of its `form.NewHasManyRepeater` changed since, where it reported a conflict.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
 - Go: a widget's `Context.Scope` on a nested resource's page keeps the records under the page's parent record, as the page's list does. It counted every parent's.
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
@@ -350,152 +478,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A resource that keeps a foreign key from the MCP server or the HTTP API keeps its relationship from them too: the related record, its columns, entries and aggregates, and the searches, filters, sorts and groups over them. With `user_id` kept out, a client still read and searched `user__name`.
 - Rust: a resource with `without_fields` gives its clients the infolist's entries of the relationships that stay, which any kept-out field took out.
 - Rust: a column whose description `without_fields` keeps out stays in a client's reads without the description, as Go's does, where the column left too.
-- Go: a resource with `WithoutFields` gives the HTTP API no value that its own functions compute, which could read a kept-out column: computed columns and entries leave its answers, and a run's outcomes, queued or not, carry no title.
-- Go: an unlink through the HTTP API tells no title of a related record, which its own resource may keep from the API.
 - Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
-- Go: a list of the HTTP API leaves out `summaries` where no column sums up, as Rust's does, where it answered `null`.
 - Rust: `describe-resources` of the MCP server leaves out a page's action that the user may not run.
 - Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#store-reads).
 - Go: a delete, a restore or a force delete that a hook refuses goes back with the hook's message in a toast, where it showed the error page.
 - Go: a panel with `TenantRoutePrefix` and `PasswordReset` starts, where two of its routes matched the same requests. Its reset link is `{panel}/reset-password/{token}`, as it is for a panel with `TenantDomain`.
-
-## [0.4.0] - 2026-12-16
-
-[Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
-
-### Added
-
-- Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
-- `@halogenhq/core/table` exports `rowTarget`, `isEditableColumn` and `isCustomColumn`.
-- `halogen::reaches_nothing` keeps a resource's `query` from reaching any record, for a guest it doesn't admit.
-- `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
-- `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
-- `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
-- `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
-- `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
-- The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
-- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
-- `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
-- `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
-- `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).
-- `AssertableHalogenPage::submitted` reads what a resource page's form submits as it opens, with the record's version.
-- `TestPanel::asset_version` reads the panel's Inertia asset version.
-- `TestPanel::action_upload` uploads a file for a field of an action's modal, and `AssertsHalogenJson::assert_upload_invalid` asserts an upload's refusal.
-- `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
-- `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
-- `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
-- `@halogenhq/core` exports `isPanelUrl`, `pathOf` and `initials`, and `@halogenhq/core/multi-factor-authentication` holds `isPasskeySupported`, `createPasskey`, `getPasskey` and `qrCode`.
-- Go: `i18n.WordsOf` returns a builder's words as they read at boot, with the catalog's label that a request reads.
-
-### Changed
-
-- Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
-- Each hook has one signature: a hook that does I/O is an `async fn`, the create and save hooks take the form's extra input before the user, and `query` takes the user as an `Option` and the resource's configuration.
-- `#[halogen::page]` goes on an `impl halogen::Page` or `impl halogen::RecordPage` block.
-- A schema page's `mount` returns its starting values in an `Option`, and its `table` an `Option<PageTable>`.
-- A resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
-- Custom pages run their handlers and actions in the panel's transaction.
-- The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
-- `Panel::oauth` names the OAuth server's tables.
-- `check_current_password` lives in `halogen::auth`.
-- `@halogenhq/core/form-session`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
-- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
-- `FormStoreValues` is `FormValues`, the one type of a form's values.
-- `@halogenhq/core` depends on `laravel-precognition`.
-- `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
-- Go's panels take resources as `halogen.PanelResource[U]`: `Panel.Resources`, `ResourcesFunc`, `RenderHook.Resources`, `SubNavigation.Resource` and `NavigationParentItem`. `NewStoreResource` returns a `*halogen.StoreResource[R, U]`, which has no model-only setters.
-- Go's `Resource` keeps its builder methods, URL helpers, `ScopedQuery`, `Under` and `Clone`; tests reach its boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
-- Go's `PanelInfo.Resources` holds `[]halogen.Labels`, and `ActivityPanel.Resources` holds `[]halogen.ActivityResource`, which `ActivityLog.Timeline` takes.
-- Go: a store resource's policy needs `ViewAny` and the abilities that its pages and Delete action call. An ability that it leaves out is one nobody has, which `Panel.Abilities` leaves out.
-- Go: a `TableSource` without a `Total` returns up to `query.Limit()` rows, and a page of exactly `PerPage` rows offers no next page.
-- `CustomPage` extends `PanelPage`: a custom page declares its user, slug, cluster, title and navigation in `impl PanelPage`, as a dashboard does.
-- Every page's title and navigation label are `PanelPage::title()` and `navigation_label()`, which return a `Label`, and its navigation constants are `PanelPage`'s.
-- A cluster derives `halogen::Cluster` with `#[cluster(..)]`, and its title, navigation label and breadcrumb are `fn .. -> Label`.
-- Table filters, tabs, searches and sorts take their queries as closures: `Tab::query_with`, `TernaryFilter::query_with`, `QueryFilter::query_with`, `CustomFilter::new(..).query_with`, `Table::search_with` and `Sort::named(..).query_with`.
-- A list's query carries its open tab as `tab` (`TableQuery::tab`, `query.tab` in `@halogenhq/core`), which `?tab=` alone sets, and a filter may be named `tab`.
-- `Stat::of(query)`, `Trend::of(query, date)` and `Partition::of(query, column)` end in the aggregate: `.count()`, `.sum(..)`, `.avg(..)`, `.min(..)` or `.max(..)`; Go's `widgets.NewStatAggregate(query)`, `NewTrend(query, date)` and `NewPartition(query, relation)` end in `Count`, `Sum`, `Avg`, `Min` or `Max`.
-- `@halogenhq/core`'s `Filter` is a discriminated union, and `@halogenhq/core/filters`' `isBuiltinFilter` takes a filter.
-- A select filter's default is always text on the wire.
-- A `DateFilter` that takes times says so with `time`, its setter's name, where it said `hasTime`.
-- Go: `table.NewFormQueryFilter[I]` and `table.NewCustomFilter[I]` take a `QueryFunc` over their typed input.
-- Go: `halogenhq.dev/halogen/auth` is `halogenhq.dev/halogen/accounts`, and the panel's account setters are `Panel`'s own.
-- Go: `halogen.NewPanel` and `Panel.ActivityLogPage` take the ability's function, `func() auth.Ability[U]`, as `halogen.NewPanel("admin", policies.ViewPanel)`.
-- Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
-- Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
-- Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
-- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale. An empty state's heading and, in Go, a repeater's table column are labels too.
-- A field's helper text, hint and text slot take a catalog's key beside words and Markdown: Rust's `form::Text` converts from any `Catalog` key, and Go's `form.NewTextSlot` takes an `i18n.Label`.
-- Navigation groups match by their label: the catalog and its key for a catalog label, the words otherwise.
-- `PanelPage`'s and `Cluster`'s navigation group is `fn navigation_group() -> Option<Label>`, and `NavigationGroup::new`, `NavigationItem::group`, `PageOptions::navigation_group` and `ResourceNavigation::navigation_group` use a `Label`.
-- `#[derive(HasLabel)]` converts the enum into a `Label`, so it names a group or any other label.
-- Every Rust setter of a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, a `Span` or a `std::time::Duration`; a month counts from now.
-- `EmailAuthentication::code_expiry(10.minutes())` sets how long a mailed code lasts, and Go's `CodeExpiry` takes a `time.Duration`.
-- `Panel::content_security_policy(directive, sources)` and Go's `ContentSecurityPolicy(directive, sources...)` add sources with no closure, beside `content_security_policy_report_to`, `_report_to_panel` and `_report_only` (Go's `ContentSecurityPolicyReportTo`, `ReportToPanel` and `ReportOnly`).
-- Go: `halogentest.ReadList` returns a `ListPage` with the chained assertions of a relation manager's table, and a record's key is any value that names it.
-- Go: `halogentest`'s `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled` and `AssertRecordActionHasURL` read a record page's header and take no key.
-- The feature stores are derives written after `#[model(..)]`: `#[derive(halogen::DatabaseNotificationStore)]` with `#[database_notification(user = User)]`, and `ActivityLogStore` with `#[activity_log(..)]`, `DiscussionStore` with `#[discussion(..)]`, `CollaborationDraftStore`, `SavedViewStore` with `#[saved_view(..)]`, `AccessTokenStore` with `#[access_token(..)]` and `OauthStore` with `#[oauth(..)]`.
-- Each store trait's `has_table` defaults to the model's table on the model's connection, and the panel's store setters take a `#[model]`.
-- The macros read their arguments with darling: a misspelt argument is "Unknown field" with the closest name, a repeated one "Duplicate field", and a flag given a value "Unexpected type".
-- An `Input`'s keys and a `Blocks` variant's tag follow serde's `rename`, `rename_all`, `flatten` and `skip`, and a flattened input's keys are the outer input's.
-- The View page asks the policy's `view` when it has one, and its `update` when it doesn't.
-- Halogen's `search` feature enables laravel-rust's `search`, and `search_mode(SearchMode::Engine)` without `search_engine` is a boot problem.
-- `halogen-macros` builds on syn 3.
-- An action's modal, a row's expansion and a record's View in a modal are JSON endpoints under the record: `GET {resource}/{key}/action-modal`, `/{key}/expansion` and `/{key}/record-view`, and a relation manager's `/{related}/action-modal`. A record page or a nested resource can't take one of their names as its slug.
-- `ResourceRecord` declares `$title` and `$cells`.
-- `ActionButton` takes `view`, `size` and `outlined` in place of `appearance`, and a button without a color is neutral.
-- `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, named by the `title` that a `collapsible` section needs, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
-- `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
-- Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
-- The test kit's field helpers take a column, an input's key or a `FieldPath`: `form_field`, `assert_form_field_*`, `options`, `option_form`, `create_option`, `edit_option_form`, `update_option`, `upload`, `edit_upload`, `page_options`, `page_upload`, `record_page_options`, `record_page_upload` and `TestRelationManager::options`. `form_field` and `assert_form_field_*` need a page typed by `resource::<R>()`, and `page_options` serves a schema page's fields, where a dashboard's filters take `dashboard_options`.
-- `assert_infolist_entry_exists`, `assert_infolist_entry_hidden` and `assert_infolist_entry_state` take a column, an input's key or an `EntryName`; `column_options` takes a column, and `LoggedActivity::change` and `changed` a column or a `FieldPath`; `assert_halogen_invalid` and `assert_precognition_invalid` take columns, as `[Comment::status]`.
-- `TestPanel::action_modal::<R, A>(key)` and `footer_action_modal::<R, A, F>(key, parent)` read the modal's endpoint without an asset version, and `AssertsHalogenJson::assert_action_modal` returns its `ActionModal`.
-- Go: `halogentest.ActionModal` and `FooterActionModal` take the resource's list path and read the modal's endpoint, whose JSON holds `fill` at its root.
-- The kits find a field of a repeater's or a builder's items by its path, Rust's `FieldPath::item` and `FieldPath::block` and Go's `"speakers.name"`, and `submitted()` and `Submitted` send the items that the form starts with.
-- `acting_as_past_challenge(&user)` on `TestRequest`, `TestFormState` and `TestFormAction` acts as the user past the multi-factor challenge.
-- The test kit's traits on the framework's fakes and requests are named as verb phrases: `AssertsHalogenBroadcasts`, `AssertsCollaboration`, `AssertsQueuedExports`, `AssertsQueuedActions`, `AssertsDatabaseNotifications`, `AssertsDiscussionNotifications`, `AssertsDiscussionBroadcasts`, `AssertsDiscussionMail`, `ReadsEmailChangeLinks`, `ReadsEmailAuthenticationCodes` and `MakesPrecognitiveRequests`.
-- `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
-- `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
-- The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
-- `halogen:stubs` publishes every template of `halogen:install` and the generators, Halogen's 119 and the renderer's: the panel, the access rule, the `make:halogen-user` command, the models and migrations of the storage options, and the parts of a resource and of a plugin crate.
-- A copy of `plugin.test.rs.stub` names the renderer's type with `{{ renderer_name }}`, and `{{ renderer }}` is its path.
-- `make:halogen-relation-manager` adds the manager to the `relation_managers` method that the resource has.
-- A generator without a panel to add to names the command that creates it, and prints the module and the call to add.
-- `@halogenhq/core`'s formatters take the value, then one options object: `formatNumber(value, { locale, ...format })`, `formatDate(value, { format, locale, timeZone })`, `formatBucket(label, { interval, locale, timeZone })` and `comparisonChange(comparison, { locale })`.
-- `halogen::PanelUser` bounds the panel's and the test kit's generic methods, and every `Authenticatable + Serialize` type implements it.
-- A record's version token, the asset version and the once keys are SHA-256 hashes, the same from one Rust release to the next.
-- Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
-- Go: `make:halogen-cluster` names its icon by its constant, `schema.IconLayoutGrid`.
-
-### Removed
-
-- `#[halogen::database_notification]`, `#[halogen::activity_log]`, `#[halogen::discussion]`, `#[halogen::collaboration_draft]`, `#[halogen::saved_view]`, `#[halogen::access_token]` and `#[halogen::oauth_store]`.
-- The `view = true` argument of `#[halogen::resource]`.
-- `halogen-macros`' `search` feature.
-- The store traits' other paths: `halogen::DatabaseNotificationStore`, `halogen::DiscussionStore` and `halogen::SavedViewStore` as traits, `activity_log::ActivityLogStore`, `ai::AccessTokenStore`, `ai::oauth::OauthStore` and `collaboration::CollaborationDraftStore`.
-- The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
-- `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
-- Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
-- `#[halogen::cluster]`, and `Cluster::TITLE`, `NAVIGATION_LABEL` and `BREADCRUMB`.
-- `Dashboard::TITLE`, `Dashboard::NAVIGATION_LABEL` and the dashboard's navigation constants.
-- `CustomPage`'s `User`, `SLUG`, `CLUSTER`, `title`, `navigation_label` and navigation constants, and `Page`'s `title`, `navigation_label` and navigation constants.
-- The `#[filter]`, `#[tab]`, `#[ternary]`, `#[search]` and `#[sort]` marks, `Table::search_by` and `table::TAB`.
-- `EmailAuthentication::code_expiry_minutes`, Go's `CodeExpiryMinutes`, `PanelPage::NAVIGATION_GROUP`, `Cluster::NAVIGATION_GROUP` and the public `csp::ContentSecurityPolicy` (Go's `halogen.ContentSecurityPolicy`).
-- Go: `halogentest`'s package-level list assertions, such as `AssertCanSeeTableRecords` and `AssertBulkActionVisible`, and `RelationManagerTable`'s `AssertCanSeeRecords` and `AssertCanNotSeeRecords`; `ReadList` and `ReadRelationManager` share the assertions.
-- `@halogenhq/core`'s `TAB` and `stringProp`, and `filter[tab]` as the open tab.
-- Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
-- Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
-- Go's `Panel` account machinery, such as `MountAccounts`, `AccountProblems`, `IsGuestRead`, `SocialProviders` and `RegistrationURL`.
-- The `actionModal` page prop and the list's `expansion` prop.
-- `@halogenhq/core`'s `CELL_STATES` and `proseClass`, and `actionUploadTarget` from `@halogenhq/core/upload`.
-- `SavedViewBody` and `MessageInput`, for the contract's `SavedViewWrite` and `DiscussionMessageWrite`.
-- `@halogenhq/react`'s `FilterTrigger`, `ActionAppearance`, `DataTable`, `EmbeddedTable`, `useAppearance`, `useBulkSelection`, `useFilterLabels`, `useFocusFirstError`, `useInitials`, `useQueryKey` and `useRouteFocus`.
-- The `ghost` value of `data-halogen-button`.
-- The preset's single-element pattern classes, such as `section-title`, `page-description` and `filter-count`.
-- `PassesMultiFactorChallenges::with_multi_factor_challenge_passed`, and `TestFormState`'s and `TestFormAction`'s.
-- `halogen::testing::ActivityLogAssertions`.
-
-### Fixed
-
 - The login page keeps what the user types while the panel's bundle starts: a password typed as the form took over was lost.
 - A form with a collaborative rich editor opens clean over a draft that holds the saved value: a link, a list or an image at the end marked it as unsaved, and leaving the page asked first.
 - A form's action bar draws its hairline and its tone only while the window's bottom holds it, in every browser, and across the whole page. `@halogenhq/core`'s `watchStuck` marks it, and its `sticky-action-bar-row` utility is part of `sticky-action-bar`.

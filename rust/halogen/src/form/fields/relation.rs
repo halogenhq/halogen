@@ -7,12 +7,12 @@ use serde_json::{Value, json};
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, SelectSpec, as_text};
-use crate::Resource;
 use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, Form, FormSpec, FormValue, List};
 use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
+use crate::{ModelResource, Resource};
 
 /// How many records a relationship select's search returns at most.
 pub const OPTIONS_LIMIT: u64 = 50;
@@ -139,7 +139,8 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     /// Lets the user create a record of the related model in a modal, through the form of its
     /// resource in the panel, and chooses it. The select offers it to a user whom that resource's
     /// policy allows to `create`; the record is saved through the resource's write path, with its
-    /// validation, hooks and events, and labelled as the select labels its options.
+    /// validation, hooks and events, and labelled as the select labels its options. Only a resource's
+    /// form opens it: anywhere else, a relation manager's form included, it fails the boot.
     pub fn create_option_form(mut self) -> Self {
         self.spec.options_mut().set_create_option_form();
         self
@@ -158,9 +159,20 @@ impl<M, V, R: HasQuery> Select<M, V, R> {
     }
 
     /// Lets the user edit the chosen record of the related model in a modal, through the form of its
-    /// resource in the panel, under that resource's policy's `update`, and relabels it.
+    /// resource in the panel, under that resource's policy's `update`, and relabels it. Only a
+    /// resource's form opens it, as with [`create_option_form`](Self::create_option_form).
     pub fn edit_option_form(mut self) -> Self {
         self.spec.options_mut().set_edit_option_form();
+        self
+    }
+
+    /// Lets the user choose from the table of `Res`, the related model's resource in the panel, in a
+    /// modal: its columns, search, sort, filters and tabs, over the records that the select offers, as
+    /// in `table_select::<CustomerResource>()`. The select still searches its options as the user
+    /// types. The table shows to a user whom that resource's policy allows to `view_any`, without its
+    /// actions.
+    pub fn table_select<Res: ModelResource<Model = R>>(mut self) -> Self {
+        self.spec.options_mut().set_table_select();
         self
     }
 
@@ -346,7 +358,7 @@ mod tests {
 
     use super::*;
     use crate::ErasedRecord;
-    use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, OptionFormGrant, TextInput};
+    use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, SelectModals, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 
     fn schema<V: 'static, R: 'static>(select: &Select<Post, V, R>) -> Value {
@@ -431,29 +443,32 @@ mod tests {
     }
 
     #[test]
-    fn the_option_forms_show_only_as_the_users_grant_says() {
-        let select = Select::relationship(Post::ID, User::NAME)
+    fn the_modals_show_only_as_the_users_grant_says() {
+        let mut select = Select::relationship(Post::ID, User::NAME)
             .create_option_form()
             .edit_option_form();
+        select.spec.options_mut().set_table_select();
         let options = select.spec.field.relationship().unwrap();
-        assert!(options.has_create_option_form() && options.has_edit_option_form());
+        assert!(options.has_create_option_form() && options.has_edit_option_form() && options.has_table_select());
         let shown = |access: &FieldAccess| {
             let schema = select.spec.to_schema_for(access).unwrap();
             (
                 schema.props.get("createOptionForm").cloned(),
                 schema.props.get("editOptionForm").cloned(),
+                schema.props.get("tableSelect").cloned(),
             )
         };
-        assert_eq!(shown(&FieldAccess::default()), (None, None));
+        assert_eq!(shown(&FieldAccess::default()), (None, None, None));
         let mut access = FieldAccess::default();
-        access.grant_option_form(
+        access.grant_select_modals(
             "id",
-            OptionFormGrant {
-                create: false,
-                edit: true,
+            SelectModals {
+                create_option_form: false,
+                edit_option_form: true,
+                table_select: true,
             },
         );
-        assert_eq!(shown(&access), (None, Some(json!(true))));
+        assert_eq!(shown(&access), (None, Some(json!(true)), Some(json!(true))));
     }
 
     #[test]

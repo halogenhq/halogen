@@ -65,6 +65,7 @@ func (f itemForm) bind(what string) (boundItems, error) {
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, what, f.components(probe))
 	adjustments, components, placeErr := adjusting.placed(components)
 	problems := append([]error{err, placeErr}, namesProblems(inputs, what)...)
+	problems = append(problems, bind.ModalProblems(inputs, what)...)
 	if slices.ContainsFunc(adjustments, func(adjustment bind.Adjustment) bool { return adjustment.VisibleFor != nil }) {
 		problems = append(problems, fmt.Errorf("%s can't hold a layout with a VisibleFor, which only a form's own components take", what))
 	}
