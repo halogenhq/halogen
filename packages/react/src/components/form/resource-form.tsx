@@ -12,6 +12,7 @@ import {
     type Component,
     type FileUrls,
     type FormEndpoint,
+    type FormValues,
     type LiveEndpoint,
     type OptionLabels,
     type RecordActionState,
@@ -34,6 +35,7 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -67,9 +69,23 @@ const ANOTHER = 'another';
 // the field that its user is in, never its value, and another user's save reloads the record alone, whose changes go
 // into the fields that the user left alone.
 export function ResourceForm(props: Props) {
-    // Discarding a draft starts the form over, from the record's values.
-    const [restarts, setRestarts] = useState(0);
-    return <DraftedForm key={restarts} {...props} onDiscard={() => setRestarts((count) => count + 1)} />;
+    const { resource, record } = props;
+    const draftKey = formDraftKey(resource.slug, record && recordKey(resource, record));
+    const [draft, setDraft] = useBrowserState(
+        () => undefined,
+        () => restoreDraft(draftKey, record?.version),
+    );
+    // The form starts over from the record's values as its draft goes, and from the draft as it comes, once the server's
+    // page has hydrated.
+    return (
+        <DraftedForm
+            key={draft ? 'draft' : 'record'}
+            {...props}
+            draft={draft}
+            draftKey={draftKey}
+            onDiscard={() => setDraft(undefined)}
+        />
+    );
 }
 
 function DraftedForm({
@@ -79,8 +95,10 @@ function DraftedForm({
     fileUrls,
     entryUrls,
     formActions = {},
+    draft,
+    draftKey,
     onDiscard,
-}: Props & { onDiscard: () => void }) {
+}: Props & { draft: FormValues | undefined; draftKey: string; onDiscard: () => void }) {
     const page = usePage();
     const panel = usePanel();
     const t = useTranslator();
@@ -105,8 +123,6 @@ function DraftedForm({
         url: `${base}/form-actions`,
         states: formActions,
     };
-    const key = formDraftKey(resource.slug, record && recordKey(resource, record));
-    const [draft] = useState(() => restoreDraft(key, record?.version));
     const locked = !!resource.form.locked;
     const delay = record && !locked ? resource.autosave : undefined;
     const channel = record ? (page.props as { presence?: string | null }).presence : undefined;
@@ -126,7 +142,7 @@ function DraftedForm({
         live,
         actions,
         draft,
-        draftKey: key,
+        draftKey,
         autosave: delay === undefined ? undefined : { delay, except: shared },
     });
     const isDirty = useFormSelector(store, (form) => form.isDirty);
@@ -287,7 +303,7 @@ function DraftedForm({
                                 size="sm"
                                 className={cn('h-control-sm', controlSurface)}
                                 onClick={() => {
-                                    rememberDraft(key, fields, null, record?.version);
+                                    rememberDraft(draftKey, fields, null, record?.version);
                                     onDiscard();
                                 }}
                             >

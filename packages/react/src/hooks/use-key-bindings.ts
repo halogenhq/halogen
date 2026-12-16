@@ -35,7 +35,8 @@ export type KeyBinding = {
 
 const registered = new Map<string, KeyBinding[]>();
 const listeners = new Set<() => void>();
-let snapshot: KeyBinding[] = [];
+const none: KeyBinding[] = [];
+let snapshot = none;
 
 function publish() {
     snapshot = [...registered.values()].flat();
@@ -82,7 +83,11 @@ export function useKeyBindings(bindings: KeyBinding[]) {
 
 // In the order that the components declared them.
 export function useRegisteredKeyBindings(): KeyBinding[] {
-    return useSyncExternalStore(subscribe, () => snapshot);
+    return useSyncExternalStore(
+        subscribe,
+        () => snapshot,
+        () => none,
+    );
 }
 
 // Each once, though two of a page's lists may declare the same action.
@@ -172,7 +177,7 @@ function subscribeSingleKeys(listener: () => void) {
 }
 
 export function useSingleKeyShortcuts(): [boolean, (enabled: boolean) => void] {
-    const enabled = useSyncExternalStore(subscribeSingleKeys, readSingleKeys);
+    const enabled = useSyncExternalStore(subscribeSingleKeys, readSingleKeys, () => true);
     const set = (enabled: boolean) => {
         if (enabled) removeStorage(SINGLE_KEYS);
         else writeJson(SINGLE_KEYS, 'off', 'text');

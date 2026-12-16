@@ -18,7 +18,7 @@ import type {
 import { GROUP, groupParam, listsTableOrder, opensDefaultView, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
-import { memo, use, useRef, useState, type ReactNode } from 'react';
+import { memo, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -52,6 +52,8 @@ import type { ClientTable } from '@/lib/table-features';
 
 // A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
 const FiltersPanel = lazyExport(() => import('@/components/filters/table-filters'), 'FiltersPanel');
+// A client-side table, with the features that sort and search its records in the browser.
+const ClientDataTable = lazyExport(() => import('@/components/table/client-data-table'), 'ClientDataTable');
 // The empty state and the filters' chips show only on some visits, so the list's first load leaves their code out.
 const DataTableEmpty = lazyExport(() => import('@/components/table/data-table-empty'), 'DataTableEmpty');
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
@@ -123,16 +125,6 @@ export const DataTable = memo(function DataTable(props: Props) {
     return <ListTable {...props} />;
 });
 
-let clientTable: Promise<ClientTable> | undefined;
-
-function loadClientTable() {
-    return (clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable));
-}
-
-function ClientDataTable(props: Props) {
-    return <ListTable {...props} client={use(loadClientTable())} />;
-}
-
 export function DataTableLoading({ resource }: { resource: Resource }) {
     const t = useTranslator();
     const narrow = useIsBelow('sm');
@@ -161,7 +153,7 @@ function showsCards(resource: Resource, narrow: boolean) {
     );
 }
 
-function ListTable({
+export function ListTable({
     resource: schema,
     records,
     can,

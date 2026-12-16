@@ -43,7 +43,7 @@ export {
 } from './user-storage';
 export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
-export { isPanelUrl, isSafeUrl, pathOf } from './url';
+export { isPanelUrl, isSafeUrl, pageAddress, pathOf, resolveUrl } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.

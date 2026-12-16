@@ -2,9 +2,19 @@
 // the panel.
 const SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
 
+// The page's, or on the server that renders the page, which has none, an origin that stands for the panel's.
+export function pageAddress(): string {
+    return typeof window === 'undefined' ? 'http://localhost' : window.location.href;
+}
+
+// Against the page's address.
+export function resolveUrl(url: string): URL {
+    return new URL(url, pageAddress());
+}
+
 export function isSafeUrl(url: string): boolean {
     try {
-        return SCHEMES.includes(new URL(url, window.location.href).protocol);
+        return SCHEMES.includes(resolveUrl(url).protocol);
     } catch {
         return false;
     }
@@ -12,15 +22,15 @@ export function isSafeUrl(url: string): boolean {
 
 // Whether an Inertia visit can follow `url`, as it can't leave the panel at `panelPath`.
 export function isPanelUrl(url: string, panelPath: string): boolean {
-    const target = new URL(url, window.location.href);
+    const target = resolveUrl(url);
     return (
-        target.origin === window.location.origin &&
+        target.origin === new URL(pageAddress()).origin &&
         (target.pathname === panelPath || target.pathname.startsWith(`${panelPath}/`))
     );
 }
 
 // The path and the query of `url`, without the origin that the application's own URL builds.
 export function pathOf(url: string): string {
-    const target = new URL(url, window.location.href);
+    const target = resolveUrl(url);
     return target.pathname + target.search;
 }

@@ -85,7 +85,12 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
                     <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
                 </p>
                 {date && (
-                    <time dateTime={date.machine} title={date.full} className="block text-xs text-muted-foreground">
+                    <time
+                        suppressHydrationWarning
+                        dateTime={date.machine}
+                        title={date.full}
+                        className="block text-xs text-muted-foreground"
+                    >
                         {date.text}
                     </time>
                 )}

@@ -1,7 +1,16 @@
 import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type BreadcrumbItem } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+    memo,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ComponentProps,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
@@ -13,6 +22,7 @@ import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/c
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
@@ -153,7 +163,7 @@ function Shell({
                 <ImpersonationBanner />
                 <NetworkStatus />
                 <ActionProgress />
-                <div
+                <PageContent
                     className={cn(
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
                         width ? MAX_WIDTHS[width] : 'max-w-content',
@@ -185,7 +195,7 @@ function Shell({
                         {children}
                         <RenderHook hook="contentAfter" />
                     </div>
-                </div>
+                </PageContent>
             </SidebarInset>
             <KeyboardShortcuts openPalette={openPalette} openSheet={openSheet} />
             {palette.loaded && (
@@ -205,6 +215,12 @@ function Shell({
             <RenderHook hook="bodyEnd" />
         </SidebarProvider>
     );
+}
+
+// A page that the server rendered takes no input until the browser has hydrated it, which would lose what the user
+// typed, and send a form's fields in the URL. The navigation's links work from the start.
+function PageContent(props: ComponentProps<'div'>) {
+    return <div {...props} inert={!useIsHydrated()} />;
 }
 
 function useSlowVisit() {

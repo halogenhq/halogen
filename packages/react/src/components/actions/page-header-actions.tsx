@@ -1,4 +1,4 @@
-import type { Action, ActionItem, RecordActionState } from '@halogenhq/core';
+import { resolveUrl, type Action, type ActionItem, type RecordActionState } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
@@ -18,7 +18,7 @@ export function PageHeaderActions({
     controls?: ReactNode;
 }) {
     const page = usePage();
-    const url = new URL(page.url, window.location.href).pathname;
+    const url = resolveUrl(page.url).pathname;
     const slug = url.slice(page.props.panel.path.length + 1);
     const runner = useActionRunner({ slug, resourceUrl: url, uploads: { page: slug } });
     const actions = actionsOf(items);

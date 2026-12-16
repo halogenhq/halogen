@@ -15,8 +15,9 @@ function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
     return media;
 }
 
-// As Tailwind's `max-*` variants match, from the first render on. Only a component that must switch with the window
-// reads it, such as a popover that becomes a bottom sheet on a phone; content follows its container instead.
+// As Tailwind's `max-*` variants match, from the first render on. The server's markup is a wide window's, so a page
+// that it rendered matches once it has hydrated. Only a component that must switch with the window reads it, such as a
+// popover that becomes a bottom sheet on a phone; content follows its container instead.
 export function useIsBelow(breakpoint: ScreenSize): boolean {
     const subscribe = useCallback(
         (onChange: () => void) => {
@@ -26,5 +27,9 @@ export function useIsBelow(breakpoint: ScreenSize): boolean {
         },
         [breakpoint],
     );
-    return useSyncExternalStore(subscribe, () => mediaBelow(breakpoint)?.matches ?? false);
+    return useSyncExternalStore(
+        subscribe,
+        () => mediaBelow(breakpoint)?.matches ?? false,
+        () => false,
+    );
 }
