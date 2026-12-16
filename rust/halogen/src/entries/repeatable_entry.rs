@@ -452,7 +452,7 @@ mod tests {
 
     struct Column<T, M>(&'static str, PhantomData<fn() -> (T, M)>);
 
-    impl<T: 'static, M> ModelColumn<M> for Column<T, M> {
+    impl<T, M> ModelColumn<M> for Column<T, M> {
         type Value = T;
 
         fn name(&self) -> &'static str {

@@ -62,7 +62,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
 - Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
 - **Breaking:** Rust: `Form`, `Table`, `Infolist`, `ImportAction` and `ExportAction` hold their setters and their schema alone. What the panel reads of them, such as `Table::for_user` and `ExportAction::row_cap`, isn't public.
-- **Breaking:** Rust: `GlobalSearch` has no type parameter, `ModelQuery` is `halogen::ModelQuery`, and a `ModelColumn`'s `Value` is `'static`.
+- **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
 - Rust: the code behind forms, tables and infolists is compiled once, in `halogen`, where an application compiled it again for each of its models.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.

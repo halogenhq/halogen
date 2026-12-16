@@ -1271,7 +1271,7 @@ mod tests {
 
     impl<T> Copy for Column<T> {}
 
-    impl<T: 'static> ModelColumn<Post> for Column<T> {
+    impl<T> ModelColumn<Post> for Column<T> {
         type Value = T;
 
         fn name(&self) -> &'static str {

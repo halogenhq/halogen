@@ -56,7 +56,6 @@
 //! resource lists, such as a help center's articles or a search service's index. Its results come as
 //! a group of their own under its label, after the resources' groups.
 
-use std::any::TypeId;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -148,7 +147,6 @@ pub(crate) fn safe_results(
 pub struct GlobalSearchColumn {
     name: &'static str,
     relation: Option<&'static str>,
-    is_text: bool,
 }
 
 impl GlobalSearchColumn {
@@ -157,7 +155,6 @@ impl GlobalSearchColumn {
         Self {
             name: column.name(),
             relation: None,
-            is_text: holds_text::<C::Value>(),
         }
     }
 
@@ -174,7 +171,6 @@ impl GlobalSearchColumn {
         Self {
             name: column.name(),
             relation: Some(name),
-            is_text: holds_text::<C::Value>(),
         }
     }
 
@@ -188,10 +184,6 @@ impl GlobalSearchColumn {
         self.relation
     }
 
-    pub(crate) fn is_text(&self) -> bool {
-        self.is_text
-    }
-
     // The name of the table's column of the same column.
     pub(crate) fn table_name(&self) -> String {
         match self.relation {
@@ -199,10 +191,6 @@ impl GlobalSearchColumn {
             None => self.name.to_owned(),
         }
     }
-}
-
-fn holds_text<T: 'static>() -> bool {
-    [TypeId::of::<String>(), TypeId::of::<Option<String>>()].contains(&TypeId::of::<T>())
 }
 
 /// A resource's global search, which `#[halogen::resource]` builds from its arguments.
@@ -507,8 +495,6 @@ mod tests {
         assert_eq!((author.name(), author.relation()), ("name", Some("user")));
         assert_eq!(author.table_name(), "user__name");
         assert_eq!(GlobalSearchColumn::new(Post::TITLE).table_name(), "title");
-        assert!(author.is_text() && GlobalSearchColumn::new(Post::BODY).is_text());
-        assert!(!GlobalSearchColumn::new(Post::ID).is_text());
     }
 
     struct Viewer {

@@ -21,7 +21,7 @@ macro_rules! model {
             $(pub const $column: support::Column<$model, $ty> = support::Column::new(stringify!($column));)*
         }
 
-        impl<T: 'static> halogen::ModelColumn<$model> for support::Column<$model, T> {
+        impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
             type Value = T;
 
             fn name(&self) -> &'static str {
