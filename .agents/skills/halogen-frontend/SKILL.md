@@ -200,7 +200,7 @@ A write and a request that only reads the session get a `401` once the session h
 - **Which forms aren't saved** comes from `useUnsavedChanges`, the hook of the prompt before leaving, through `holdUnsavedForm`. A form that calls the hook needs nothing else.
 - **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
 - **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
-- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `use-record-modal.ts` do.
+- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `createActionModal` do.
 
 ### Realtime
 
