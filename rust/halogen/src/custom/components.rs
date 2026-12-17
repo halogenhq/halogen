@@ -12,7 +12,7 @@ use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::related::offer_options;
 use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, RelatedValue, field};
 use crate::i18n::Label;
-use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::model_column::{HoldsValue, Marker, ModelColumn, Searchable};
 use crate::resource::engine::plugin_values::PluginValue;
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Custom};
@@ -383,7 +383,7 @@ field!(HostField<V>, HostFieldSpec);
 /// [`related`](CustomColumn::related), which it can do neither.
 pub struct HostColumn<M, V, S = Stored> {
     spec: HostColumnSpec,
-    model: PhantomData<fn() -> (M, V, S)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct HostColumnSpec {
