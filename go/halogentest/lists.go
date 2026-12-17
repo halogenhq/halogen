@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -321,9 +322,9 @@ func ReadList(t testing.TB, response *webtest.Response) *ListPage {
 	return list
 }
 
-func listPage(t testing.TB, response *webtest.Response) *page {
+func listPage(t testing.TB, response *webtest.Response) *contract.Page {
 	t.Helper()
-	p, err := readPage(response)
+	p, err := contract.ReadPage(response)
 	if err != nil {
 		t.Fatalf("expected a list page: %v", err)
 	}
@@ -331,7 +332,7 @@ func listPage(t testing.TB, response *webtest.Response) *page {
 		t.Fatalf("expected a list page, but the page is %s", p.Component)
 	}
 	isPartial := response.Request != nil && response.Request.Header.Get("X-Inertia-Partial-Component") != ""
-	if problems := checkPage(p, isPartial); len(problems) > 0 {
+	if problems := contract.CheckPage(p, isPartial); len(problems) > 0 {
 		t.Fatalf("the list page breaks the contract: %v", problems)
 	}
 

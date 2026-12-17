@@ -7,13 +7,13 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
 
 func init() {
-	maps.Copy(declarations, halogentest.Declarations{
+	maps.Copy(declarations, conformance.Declarations{
 		"v1/chart-widgets.json": chartWidgets,
 		"v1/dashboards.json":    dashboards,
 	})
@@ -34,7 +34,7 @@ func week(day int, aggregate float64, partial bool) widgets.TrendValue {
 	return widgets.TrendValue{Start: time.Date(2026, time.November, day, 0, 0, 0, 0, time.UTC), Interval: schema.IntervalWeek, Aggregate: aggregate, Partial: partial}
 }
 
-func chartWidgets(t testing.TB) []halogentest.Parts {
+func chartWidgets(t testing.TB) []conformance.Parts {
 	weekly := widgets.NewBarChart().
 		Trend("News", []widgets.TrendValue{week(23, 3, false), week(30, 5, true)}).
 		Dataset(widgets.NewDataset("Tutorials", 1, 2).Color(schema.ColorInfo)).
@@ -59,7 +59,7 @@ func chartWidgets(t testing.TB) []halogentest.Parts {
 		widgets.NewStat("Pending comments", 4),
 	)
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{Data: map[string]any{"posts-per-week": weekly.Schema(t.Context())}},
 		{Data: map[string]any{
 			"posts-by-section": widgets.NewPolarAreaChart().Partition("Posts", sections).Schema(t.Context()),
@@ -98,7 +98,7 @@ func dashboardOf(t testing.TB, dashboard *halogen.Dashboard[staff, newsroomFilte
 	return &declared
 }
 
-func dashboards(t testing.TB) []halogentest.Parts {
+func dashboards(t testing.TB) []conformance.Parts {
 	newsroom := panels.NewDashboard[newsroomFilters]("").
 		Title("Newsroom").
 		Columns(3).
@@ -109,7 +109,7 @@ func dashboards(t testing.TB) []halogentest.Parts {
 		FiltersInModal().
 		Filters(section)
 
-	return []halogentest.Parts{
+	return []conformance.Parts{
 		{
 			Dashboard: dashboardOf(t, newsroom),
 			Data:      map[string]any{"posts-overview": widgets.NewStatsOverview(widgets.NewStat("Published", 112)).Schema(t.Context())},

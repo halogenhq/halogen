@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -76,7 +77,7 @@ func LiveProps(t testing.TB, response *webtest.Response) map[string]LiveProp {
 	t.Helper()
 	body := response.Body
 	if response.Header.Get("X-Inertia") == "" {
-		found := pageScript.FindStringSubmatch(body)
+		found := contract.PageScript.FindStringSubmatch(body)
 		if found == nil {
 			t.Fatal("the response isn't an Inertia page")
 		}

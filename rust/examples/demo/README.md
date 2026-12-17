@@ -862,8 +862,8 @@ Each area's tests use the helpers of the features that it owns. `halogen::testin
 
 | Helpers | Rust | Go | Docs |
 |---|---|---|---|
-| Acting as the first staff member of a role, under a title and a panel | `acting_as_first`, `tenant`, `panel`; `tests/support/mod.rs` | `halogentest.ActAsFirst`, `halogentest.WithMultiFactorChallengePassed`; `tests/tests.go` | [Set up tests](../../../docs/rust/testing/set-up.md) |
-| The HTTP cases | `HttpCases`; `tests/conformance.rs` | `halogentest.ReadHTTPCases`, `halogentest.ReadKnownMissing`; `tests/conformance/conformance_test.go` | [Testing a panel](../../../docs/rust/testing/index.md) |
+| Acting as the first staff member of a role, under a title and a panel | `acting_as_first`, `tenant`, `panel`; `tests/support/mod.rs` | `conformance.ActAsFirst`, `halogentest.WithMultiFactorChallengePassed`; `tests/tests.go` | [Set up tests](../../../docs/rust/testing/set-up.md) |
+| The HTTP cases | `HttpCases`; `tests/conformance.rs` | `conformance.ReadHTTPCases`, `conformance.ReadKnownMissing`; `tests/conformance/conformance_test.go` | [Testing a panel](../../../docs/rust/testing/index.md) |
 | The boot's checks | `assert_panel_boots`; `tests/panel/boot_check.rs` | `halogentest.Validate`; `tests/panel/plugins_test.go` | [Smoke-test every resource](../../../docs/rust/testing/smoke-tests.md) |
 | A list: its records, columns, filters and cells | `assert_can_see_table_records`, `assert_count_table_records`, `assert_table_column_exists`, `assert_table_filter_exists`; `tests/posts/table.rs` | `halogentest.ReadList`, `halogentest.LoadTable`, `halogentest.TableRecordVersion`; `tests/posts/list_test.go` | [Test tables](../../../docs/rust/testing/tables.md) |
 | A cell written, and rows put in order | `update_column`, `reorder`; `tests/comments/inline_status.rs`, `tests/taxonomy/reordering.rs` | `halogentest.UpdateColumn`, `halogentest.Reorder`; `tests/posts/editable_cells_test.go`, `tests/comments/reorder_test.go` | [Test tables](../../../docs/rust/testing/tables.md) |

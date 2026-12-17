@@ -1,4 +1,4 @@
-package halogentest
+package conformance
 
 import (
 	"encoding/json/v2"
@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/internal/contract"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -202,17 +203,17 @@ func (p *Parity) cases(file string) ([]map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	decoded, err := decode(data)
+	decoded, err := contract.Decode(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	expected := dig(decoded, "cases")
+	expected := contract.Dig(decoded, "cases")
 	for _, entry := range p.accepted {
 		if entry.Corpus != file {
 			continue
 		}
 		for _, at := range slices.Sorted(maps.Keys(entry.Replace)) {
-			value, err := decode(entry.Replace[at])
+			value, err := contract.Decode(entry.Replace[at])
 			if err != nil {
 				return nil, fmt.Errorf("%s's go difference at %s: %w", file, at, err)
 			}
@@ -244,7 +245,7 @@ func compareCase(file string, index int, expected map[string]any, parts Parts) s
 	if err != nil {
 		return fmt.Sprintf("%s: the parts don't encode: %v", at, err)
 	}
-	decoded, err := decode(encoded)
+	decoded, err := contract.Decode(encoded)
 	if err != nil {
 		return fmt.Sprintf("%s: %v", at, err)
 	}
@@ -278,7 +279,7 @@ func compareCase(file string, index int, expected map[string]any, parts Parts) s
 	if path, differs := difference(want, got, ""); differs {
 		holds, _ := pointer(want, path)
 		builds, _ := pointer(got, path)
-		return fmt.Sprintf("%s: the builders differ at %s: expected %s, built %s", at, path, encode(holds), encode(builds))
+		return fmt.Sprintf("%s: the builders differ at %s: expected %s, built %s", at, path, contract.Encode(holds), contract.Encode(builds))
 	}
 	if builtDashboard != nil {
 		maps.Copy(builtDashboard, served)
@@ -297,7 +298,7 @@ func compareCase(file string, index int, expected map[string]any, parts Parts) s
 	}
 	var problems []string
 	for _, part := range contracted {
-		if err := Validate(part.Definition, part.Value); err != nil {
+		if err := contract.Validate(part.Definition, part.Value); err != nil {
 			problems = append(problems, fmt.Sprintf("%s, %s: %v", at, part.Name, err))
 		}
 	}

@@ -1,4 +1,4 @@
-package halogentest
+package conformance
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
+	"halogenhq.dev/halogen/halogentest"
 )
 
 // ActAs returns a browser that sends its requests as the seeded staff member who first took the
@@ -19,7 +20,7 @@ import (
 //	func(browser *webtest.Client, persona string) *webtest.Client {
 //		user := staff[persona]
 //		return browser.WithContext(func(ctx context.Context) context.Context {
-//			return WithMultiFactorChallengePassed(ctx, user)
+//			return halogentest.WithMultiFactorChallengePassed(ctx, user)
 //		})
 //	}
 type ActAs func(browser *webtest.Client, persona string) *webtest.Client
@@ -29,14 +30,14 @@ type ActAs func(browser *webtest.Client, persona string) *webtest.Client
 // persona, the staff member who first took the role, read through ctx, such as a laraveltest
 // client's Context. It fails t when no user holds the persona's role.
 //
-//	cases.Case(t, name).Run(t, client, halogentest.ActAsFirst[models.User](t, client.Context(), "role"))
+//	cases.Case(t, name).Run(t, client, conformance.ActAsFirst[models.User](t, client.Context(), "role"))
 func ActAsFirst[U auth.Authenticatable](t testing.TB, ctx context.Context, column string) ActAs {
 	return func(browser *webtest.Client, persona string) *webtest.Client {
 		t.Helper()
 		user := firstOf[U](t, ctx, column, persona)
 
 		return browser.WithContext(func(ctx context.Context) context.Context {
-			return WithMultiFactorChallengePassed(ctx, &user)
+			return halogentest.WithMultiFactorChallengePassed(ctx, &user)
 		})
 	}
 }
