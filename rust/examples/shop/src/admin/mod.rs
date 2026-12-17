@@ -19,7 +19,9 @@ use halogen::form::FormDefaults;
 use halogen::{Icon, NavigationGroup, Panel};
 use halogen_react::React;
 
-use crate::models::{AccessToken, Conversation, DatabaseNotification, OauthClient, User};
+use crate::models::{
+    AccessToken, Conversation, DatabaseNotification, OauthClient, Screen, User,
+};
 use crate::policies::AdminPolicy;
 
 /// A group of the sidebar, which each resource joins by value.
@@ -39,6 +41,7 @@ pub fn panel() -> Panel<User> {
         // The team asks about the orders and the catalog in its own words, from every page,
         // once `.env` names a provider.
         .conversations::<Conversation>()
+        .screens::<Screen>()
         .assistant(Assistant::new())
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")

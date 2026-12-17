@@ -15,6 +15,7 @@ mod oauth_identity;
 mod oauth_token;
 mod order;
 mod product;
+mod screen;
 mod setting;
 mod store;
 mod subscription;
@@ -47,6 +48,7 @@ pub use order::{
     OrderStatus, ShippingMethod,
 };
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
+pub use screen::Screen;
 pub use setting::Setting;
 pub use store::{Store, StoreFactory, StorePolicy};
 pub use subscription::{Subscription, SubscriptionFactory};
