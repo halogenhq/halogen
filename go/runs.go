@@ -37,8 +37,10 @@ type HealthRun struct {
 // first. An application that keeps its results elsewhere has none here.
 type HealthRuns[U User] struct{}
 
-// Capabilities returns none: the runs keep their order.
-func (HealthRuns[U]) Capabilities() halogen.SourceCapabilities { return halogen.SourceCapabilities{} }
+// Capabilities returns the key alone, which orders the runs as they ended.
+func (HealthRuns[U]) Capabilities() halogen.SourceCapabilities {
+	return halogen.SourceCapabilities{Sortable: []string{"id"}}
+}
 
 // Records returns the page of runs that query asks for.
 func (HealthRuns[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *U) (halogen.SourcePage[HealthRun], error) {
@@ -47,8 +49,13 @@ func (HealthRuns[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *
 	if err != nil {
 		return page, err
 	}
-	items, err := model.Query[spatie.HistoryItem]().
-		OrderByDesc("id").
+	items := model.Query[spatie.HistoryItem]()
+	if len(query.Sort) > 0 && !query.Sort[0].Descending {
+		items = items.OrderBy("id")
+	} else {
+		items = items.OrderByDesc("id")
+	}
+	found, err := items.
 		Offset(query.Offset()).
 		Limit(query.PerPage).
 		Get(ctx)
@@ -56,9 +63,9 @@ func (HealthRuns[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *
 		return page, err
 	}
 	page.Total = new(total)
-	page.Rows = make([]HealthRun, len(items))
+	page.Rows = make([]HealthRun, len(found))
 	decode := spatie.DatabaseStore("").Decode
-	for i, item := range items {
+	for i, item := range found {
 		snapshot, err := decode(item)
 		if err != nil {
 			return page, err
@@ -125,6 +132,7 @@ func runsTable[U User]() *halogen.SourceTable[HealthRun, U] {
 					),
 				table.NewTextColumn(&r.Problems).Label("Needs attention").Placeholder("Nothing"),
 			).
+				DefaultSort(&r.ID, table.SortDirectionDesc).
 				EmptyStateHeading("No runs kept").
 				EmptyStateDescription("Run the checks, or schedule health:check, to see how they change over time.").
 				Paginated(10, 25, 50)

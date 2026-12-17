@@ -1,5 +1,5 @@
 use halogen::HasOptions;
-use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::{Color, PageTable};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,7 @@ impl HealthRuns {
                     .label("Needs attention")
                     .placeholder("Nothing"),
             ))
+            .default_sort(HealthRun::id, SortDirection::Desc)
             .empty_state_heading("No runs kept")
             .empty_state_description("Run the checks, or schedule health:check, to see how they change over time.")
             .paginated([10, 25, 50]);
@@ -98,11 +99,15 @@ impl HealthRuns {
 impl<U: HealthUser> TableSource<U> for HealthRuns {
     type Row = HealthRun;
 
+    const SORTABLE: &'static [&'static str] = &["id"];
+
     async fn records(&self, query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<HealthRun>> {
         let total = HealthHistory::query().count().await?;
         let runs = HealthHistory::query()
-            .order_by(HealthHistory::finished_at.desc())
-            .order_by(HealthHistory::id.desc())
+            .order_by(match query.sort.first() {
+                Some((_, SortDirection::Asc)) => HealthHistory::id.asc(),
+                _ => HealthHistory::id.desc(),
+            })
             .offset(query.offset())
             .limit(query.per_page)
             .get()
