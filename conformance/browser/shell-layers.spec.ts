@@ -146,11 +146,10 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 
     await page.goto('/admin/forge/venues/1/edit');
-    const avatar = page.getByRole('button', { name: /^Linh Tran/ }).getByRole('img');
-    if (await avatar.isVisible())
-        expect(await avatar.evaluate((image) => getComputedStyle(image.parentElement!, '::after').borderRadius)).toBe(
-            await avatar.evaluate((image) => getComputedStyle(image.parentElement!).borderRadius),
-        );
+    const avatar = page.getByRole('button', { name: /^Linh Tran/ }).locator('[data-slot="avatar"]');
+    expect(await avatar.evaluate((root) => getComputedStyle(root, '::after').borderRadius)).toBe(
+        await avatar.evaluate((root) => getComputedStyle(root).borderRadius),
+    );
     const tone = await page
         .getByRole('button', { name: 'Save changes' })
         .evaluate((button) => getComputedStyle(button.parentElement!).backgroundColor);
