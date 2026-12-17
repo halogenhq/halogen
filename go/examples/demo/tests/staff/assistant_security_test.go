@@ -2,6 +2,7 @@ package staff_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http"
 	"testing"
 
@@ -145,4 +146,55 @@ func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
 	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
 	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
 	tests.AsUser(client, editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+}
+
+func TestAnUpdateWaitsForTheUserWithItsChangesAndWritesOnceApproved(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, comment := tests.Staff(t, ctx, models.RoleEditor), aForgeComment(t, ctx)
+	read := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Tool("get-record", map[string]any{"resource": "comments", "key": comment}).AssertOK()
+	version := read.Structured[struct {
+		Version jsontext.Value `json:"version"`
+	}]().Version
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("update-record", map[string]any{"resource": "comments", "key": comment, "version": version, "values": map[string]any{"author_name": "Renamed **reader**"}}),
+		halogentest.TextReply("Renamed."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+	asked := staff.Send("Rename the comment's author").AssertProposed("update-record", "Renamed **reader**")
+	name, err := db.Table("comments").WhereEq("id", comment).Value[string](ctx, "author_name")
+	if err != nil || name == "Renamed **reader**" {
+		t.Fatalf("the proposal saved the comment before anyone approved it: %q, %v", name, err)
+	}
+
+	staff.Approve(asked).AssertText("Renamed.")
+	if name, _ := db.Table("comments").WhereEq("id", comment).Value[string](ctx, "author_name"); name != "Renamed **reader**" {
+		t.Errorf("the approved update left the author %q", name)
+	}
+}
+
+func TestAnActionThatAsksNothingOnThePanelStillWaitsForTheUser(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	pending := func() int {
+		count, err := db.Table("comments").WhereEq("status", "pending").Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	before := pending()
+	if before == 0 {
+		t.Fatal("the seed has no pending comment")
+	}
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve the pending comments").AssertProposed("run-action")
+
+	if after := pending(); after != before {
+		t.Errorf("the action ran before the moderator approved it: %d pending comments, not %d", after, before)
+	}
 }

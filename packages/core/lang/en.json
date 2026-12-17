@@ -383,6 +383,7 @@
 
     "actions.cancel": "Cancel",
     "actions.clear": "Clear",
+    "actions.create": "Create",
     "actions.delete": "Delete",
     "actions.edit": "Edit",
     "actions.view": "View",
