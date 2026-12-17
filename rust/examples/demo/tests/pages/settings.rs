@@ -1,8 +1,8 @@
-//! The Settings page (T34.1, T34.4): the publication's settings, a singular resource that
-//! `#[halogen::page]` reads in `mount` and writes in `submit` under its policy, which viewers and
-//! authors read without changing, with the tools in its header's menu, one without input and one with
-//! a repeater that only admins run, and the test email beside the contact address, a form action that
-//! sends from the address as the form holds it. A submit saves in the panel's transaction.
+//! The Settings page (T34.1, T34.4, P66 T66.4): the publication's settings, a group of the Settings
+//! plugin whose store the page reads and writes under its policy, which viewers and authors read
+//! without changing, with the tools in its header's menu, one without input and one with a repeater
+//! that only admins run, and the test email beside the contact address, a form action that sends from
+//! the address as the form holds it. A submit saves in the panel's transaction.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -10,14 +10,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use app::admin::pages::{
     InviteStaff, InviteStaffInput, Invitee, PAGE_CACHE_GENERATION, PurgeCache, SendTestEmail, Settings, SettingsPage,
 };
-use app::models::{Role, Setting, User};
+use app::models::{Role, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
+use halogen_settings::Group;
 use laravel::auth::ResetPasswordEmail;
 use laravel::cache;
 use laravel::db::Json;
 use laravel::mail::{self, Message};
-use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -25,8 +25,17 @@ use serde_json::{Value, json};
 
 use crate::support::{forge, names, staff};
 
-async fn publication() -> laravel::Result<Setting> {
-    create!(Setting::factory() { tagline: "Software, written well." }).await
+async fn publication() -> laravel::Result<()> {
+    Settings {
+        tagline: Some("Software, written well.".to_owned()),
+        ..Settings::default()
+    }
+    .save()
+    .await
+}
+
+async fn site_name() -> laravel::Result<String> {
+    Ok(Settings::load().await?.site_name)
 }
 
 /// The names of the fields that a JSON response's errors name, in order.
@@ -48,7 +57,7 @@ fn settings(site_name: &str, structured_data: &str) -> FormData<Settings> {
 #[laravel::test]
 async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let setting = publication().await?;
+    publication().await?;
     let editor = staff(Role::Editor).await?;
 
     let refused = app
@@ -70,15 +79,14 @@ async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> larave
         .schema_page::<SettingsPage>()
         .assert_has_form_errors((Settings::site_name, Settings::structured_data))
         .assert_not_notified();
-    app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
-        .await;
+    assert_eq!(site_name().await?, "The Forge");
     Ok(())
 }
 
 #[laravel::test]
 async fn a_precognition_request_validates_without_submitting(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let setting = publication().await?;
+    publication().await?;
     let editor = staff(Role::Editor).await?;
     let precognition = |site_name: &str| {
         app.halogen()
@@ -93,8 +101,7 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
         .await
         .assert_status(422)
         .assert_header("precognition", "true");
-    app.assert_database_has("settings", json!({ "id": setting.id, "site_name": "The Forge" }))
-        .await;
+    assert_eq!(site_name().await?, "The Forge");
     Ok(())
 }
 
@@ -120,17 +127,16 @@ async fn a_save_that_another_overtook_writes_nothing_and_brings_theirs(app: Appl
     let opened = open().await.assert_halogen().prop("record.version").cloned();
     let opened = opened.expect("the page's record has a version");
 
-    app.travel(1.minute());
     save("The Anvil", &opened).await.assert_redirect_to(&url);
     let late = save("The Kiln", &opened).follow_redirects().await.assert_halogen();
     late.flash("conflict.theirs.site_name", "The Anvil")
         .missing_flash("toasts");
-    assert_eq!(Setting::current().await?.site_name, "The Anvil");
+    assert_eq!(site_name().await?, "The Anvil");
 
     // The merged save carries the version that the conflict brought.
     let current = &late.page().flash["conflict"]["version"];
     save("The Kiln", current).await.assert_redirect_to(&url);
-    assert_eq!(Setting::current().await?.site_name, "The Kiln");
+    assert_eq!(site_name().await?, "The Kiln");
     Ok(())
 }
 
@@ -145,7 +151,7 @@ async fn a_submit_saves_in_the_panels_transaction(app: Application) -> laravel::
     let counted = Arc::clone(&joined);
     laravel::db::listen(move |query| {
         let sql = query.sql.to_lowercase().replace(['"', '`'], "");
-        if query.joined_transaction && sql.starts_with("update") && names(&sql, "settings") {
+        if query.joined_transaction && sql.starts_with("update") && names(&sql, "halogen_settings") {
             counted.fetch_add(1, Ordering::SeqCst);
         }
     });
@@ -156,7 +162,7 @@ async fn a_submit_saves_in_the_panels_transaction(app: Application) -> laravel::
         .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
-    assert_eq!(Setting::current().await?.site_name, "The Anvil");
+    assert_eq!(site_name().await?, "The Anvil");
     assert_eq!(joined.load(Ordering::SeqCst), 1);
     Ok(())
 }
@@ -207,7 +213,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .assert_forbidden()
             .assert_see("Only editors change the settings.");
     }
-    assert_eq!(Setting::current().await?.site_name, "The Forge");
+    assert_eq!(site_name().await?, "The Forge");
     Ok(())
 }
 
@@ -272,7 +278,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
         sent.has_to(&editor.email) && sent.subject() == "A test email from The Forge"
     });
     assert_eq!(
-        Setting::current().await?.contact_email,
+        Settings::load().await?.contact_email,
         "newsroom@example.com",
         "the test writes no setting"
     );

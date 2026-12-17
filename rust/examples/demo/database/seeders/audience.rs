@@ -1,3 +1,4 @@
+use halogen_settings::Group;
 use laravel::db::seeder;
 use laravel::model::{IntoRow, Morph, create, row};
 use laravel::time::{Timestamp, ToSpan};
@@ -7,9 +8,10 @@ use serde_json::json;
 use super::publications::title;
 use super::staff::member;
 use super::{at, ulid_at};
+use crate::admin::pages::Settings;
 use crate::models::{
     DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Leadable, Meetup, Post, Publication,
-    Setting, SponsorBlock, StoryBlock, Subscriber, SubscriberStatus,
+    SponsorBlock, StoryBlock, Subscriber, SubscriberStatus,
 };
 
 const FIRST_NAMES: [&str; 20] = [
@@ -164,13 +166,15 @@ pub async fn audience() -> laravel::Result<()> {
         .await?;
     }
 
-    create!(Setting {
-        site_name: "The Forge",
-        tagline: "Software, written well.",
-        contact_email: "newsroom@example.com",
-        comments_enabled_by_default: true,
-        structured_data: r#"{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge","url":"https://theforge.example"}"#,
-    })
+    Settings {
+        tagline: Some("Software, written well.".to_owned()),
+        structured_data: Some(
+            r#"{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"The Forge","url":"https://theforge.example"}"#
+                .to_owned(),
+        ),
+        ..Settings::default()
+    }
+    .save()
     .await?;
 
     Ok(())

@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"testing"
@@ -13,6 +14,8 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
+	settings "github.com/halogenhq/halogen-settings/go"
+
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -21,10 +24,21 @@ import (
 	"demo/tests"
 )
 
+// publication returns the publication's settings as the plugin keeps them.
+func publication(t *testing.T, ctx context.Context) admin.Settings {
+	t.Helper()
+	group, err := settings.Load[admin.Settings](ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return *group
+}
+
 func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	settings := map[string]any{
+	input := map[string]any{
 		"site_name": "The Forge Weekly", "tagline": nil, "contact_email": "newsroom@example.com",
 		"comments_enabled_by_default": false, "structured_data": nil,
 	}
@@ -34,7 +48,7 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	if page.Submit != nil || page.SubmitDenial == nil || *page.SubmitDenial != "Only editors change the settings." {
 		t.Fatalf("a viewer's settings page submits %v, under %v", page.Submit, page.SubmitDenial)
 	}
-	viewer.PatchJSON("/admin/forge/website/settings", settings).AssertForbidden()
+	viewer.PatchJSON("/admin/forge/website/settings", input).AssertForbidden()
 	if !sidebarHas(viewer.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel"), "Website") {
 		t.Error("the sidebar hides the settings from a viewer, who reads them")
 	}
@@ -46,13 +60,9 @@ func TestOnlyTheEditorsSaveTheSettingsThatTheirReadersSee(t *testing.T) {
 	}
 
 	editor := tests.As(t, client, models.RoleEditor)
-	editor.WithoutRedirects().PatchJSON("/admin/forge/website/settings", settings).AssertRedirect("/admin/forge/website/settings")
-	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if setting.SiteName != "The Forge Weekly" || setting.Tagline != nil || *setting.CommentsEnabledByDefault {
-		t.Errorf("the save stored %+v", setting)
+	editor.WithoutRedirects().PatchJSON("/admin/forge/website/settings", input).AssertRedirect("/admin/forge/website/settings")
+	if saved := publication(t, ctx); saved.SiteName != "The Forge Weekly" || saved.Tagline != nil || saved.CommentsEnabledByDefault {
+		t.Errorf("the save stored %+v", saved)
 	}
 	editor.PatchJSON("/admin/forge/website/settings", map[string]any{"site_name": "", "contact_email": "newsroom"}).AssertUnprocessable()
 }
@@ -61,26 +71,19 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 	client := tests.New(t)
 	ctx := client.Context()
 	const page = "/admin/forge/website/settings"
-	settings := func(siteName string, version any) map[string]any {
+	input := func(siteName string, version any) map[string]any {
 		return map[string]any{
 			"site_name": siteName, "tagline": nil, "contact_email": "newsroom@example.com",
 			"comments_enabled_by_default": true, "structured_data": nil, "version": version,
 		}
 	}
-	saved := func() string {
-		setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return setting.SiteName
-	}
+	saved := func() string { return publication(t, ctx).SiteName }
 	editor := tests.As(t, client, models.RoleEditor)
 	opened := editor.Get(page).AssertOK().Prop[string]("record.version")
 
-	client.Travel(time.Minute)
 	// Both saves share a session, and the first one's toast waits in it until its page shows.
-	editor.From(page).PatchJSON(page, settings("The Anvil", opened)).AssertOK()
-	late := editor.From(page).PatchJSON(page, settings("The Kiln", opened)).AssertOK()
+	editor.From(page).PatchJSON(page, input("The Anvil", opened)).AssertOK()
+	late := editor.From(page).PatchJSON(page, input("The Kiln", opened)).AssertOK()
 	halogentest.AssertNotNotified(t, late)
 	conflict := late.Flash[schema.Conflict]("conflict")
 	if theirs := string(conflict.Theirs["site_name"]); theirs != `"The Anvil"` || saved() != "The Anvil" {
@@ -88,7 +91,7 @@ func TestASettingsSaveThatAnotherOvertookWritesNothingAndBringsTheirs(t *testing
 	}
 
 	// The merged save carries the version that the conflict brought.
-	editor.WithoutRedirects().PatchJSON(page, settings("The Kiln", conflict.Version.String())).AssertRedirect(page)
+	editor.WithoutRedirects().PatchJSON(page, input("The Kiln", conflict.Version.String())).AssertRedirect(page)
 	if name := saved(); name != "The Kiln" {
 		t.Errorf("the merged save left %s", name)
 	}
@@ -210,12 +213,8 @@ func TestATestEmailGoesOutFromTheContactAddressBeforeItIsSaved(t *testing.T) {
 	emails.AssertSent(func(_ admin.TestEmail, email *mail.Email) bool {
 		return email.HasTo(user.Email) && email.From.Email == "desk@example.com" && email.Subject == "A test email from The Forge"
 	})
-	setting, err := model.Query[models.Setting]().OrderBy("id").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if setting.ContactEmail != "newsroom@example.com" {
-		t.Errorf("the test stored the contact address %s", setting.ContactEmail)
+	if address := publication(t, ctx).ContactEmail; address != "newsroom@example.com" {
+		t.Errorf("the test stored the contact address %s", address)
 	}
 
 	sendTestEmail(t, tests.As(t, client, models.RoleViewer), "desk@example.com").AssertForbidden()
