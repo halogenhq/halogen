@@ -1059,12 +1059,15 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
     ) -> BoxFuture<'a, schema::PageHeading> {
         Box::pin(async move {
             let hooks = R::hooks();
-            if let Some(heading) = hooks.record_heading {
-                return heading(page.try_map(ErasedRecord::downcast_ref::<R::Model>)?, user).await;
-            }
-            match (hooks.page_heading, page) {
-                (Some(heading), ResourcePage::Index) => heading(RecordLessPage::Index, user).await,
-                (Some(heading), ResourcePage::Create) => heading(RecordLessPage::Create, user).await,
+            match (page, hooks.page_heading, hooks.record_heading) {
+                (ResourcePage::Index, Some(heading), _) => heading(RecordLessPage::Index, user).await,
+                (ResourcePage::Create, Some(heading), _) => heading(RecordLessPage::Create, user).await,
+                (ResourcePage::Edit(record), _, Some(heading)) => {
+                    heading(Operation::Edit, record.downcast_ref::<R::Model>()?, user).await
+                }
+                (ResourcePage::View(record), _, Some(heading)) => {
+                    heading(Operation::View, record.downcast_ref::<R::Model>()?, user).await
+                }
                 _ => Ok(schema::PageHeading::default()),
             }
         })

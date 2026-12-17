@@ -11,7 +11,7 @@ use halogen::api::{Api, ApiAccess};
 use halogen::cluster::ClusterInfo;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
-use halogen::form::{Form, FormData, TextInput};
+use halogen::form::{Form, FormData, Operation, TextInput};
 use halogen::i18n::Label;
 use halogen::macro_support::ResourceCapabilities;
 use halogen::store::{Capability, RecordStore, Stored};
@@ -265,6 +265,17 @@ impl halogen::StoreHooks for TicketResource {
     async fn page_heading(page: RecordLessPage, _user: &User) -> laravel::Result<schema::PageHeading> {
         Ok(schema::PageHeading {
             heading: (page == RecordLessPage::Index).then(|| "The help desk".to_owned()),
+            ..schema::PageHeading::default()
+        })
+    }
+
+    async fn record_heading(
+        operation: Operation,
+        ticket: &Ticket,
+        _user: &User,
+    ) -> laravel::Result<schema::PageHeading> {
+        Ok(schema::PageHeading {
+            subheading: (operation == Operation::Edit).then(|| format!("Opened as {}", ticket.reference)),
             ..schema::PageHeading::default()
         })
     }
@@ -738,6 +749,7 @@ async fn an_edit_shows_and_saves_what_its_hooks_make_of_the_values(app: Applicat
         .assert_ok()
         .assert_halogen()
         .equals("record.subject", "A missing issue")
+        .equals("heading.subheading", "Opened as T-1")
         .missing("resource.form.locked");
 
     let save = || {
