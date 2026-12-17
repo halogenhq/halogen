@@ -176,17 +176,18 @@ pub(super) async fn listed<U: PanelUser>(
         .collect())
 }
 
-// Outside a tenant, a resource whose records belong to tenants is left out, since its scope reaches none of them there.
 fn reachable<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &dyn Resource<U>> {
     registered(panel).map(|resource| &**resource)
 }
 
+// Outside a tenant of a panel with tenants, a resource whose records belong to tenants is left out, since its scope
+// reaches none of them there.
 fn registered<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &Arc<dyn Resource<U>>> {
-    let has_tenant = Identified::current().is_some();
+    let is_outside_tenants = panel.has_tenancy() && Identified::current().is_none();
     panel
         .resources
         .iter()
-        .filter(move |resource| has_tenant || !belongs_to_tenants(&***resource))
+        .filter(move |resource| !(is_outside_tenants && belongs_to_tenants(&***resource)))
 }
 
 fn belongs_to_tenants<U>(resource: &dyn Resource<U>) -> bool {
