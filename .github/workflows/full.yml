@@ -26,8 +26,9 @@ jobs:
       - run: npm audit
 
   # Each vendor's oldest and newest supported release (P45): PostgreSQL 15 and 19, MySQL's LTS releases 8.4 and 9.7,
-  # MariaDB's 10.11 and 12.3, and SQLite. The Forge and Shop build with the engine's driver feature alone, which serves
-  # MySQL and MariaDB both and reads the engine from DATABASE_URL's scheme.
+  # MariaDB's 10.11 and 12.3, and SQLite, but for what ci.yml's jobs run on the same commit: Rust on PostgreSQL 19, and
+  # Go on PostgreSQL 19 and SQLite. The Forge and Shop build with the engine's driver feature alone, which serves MySQL
+  # and MariaDB both and reads the engine from DATABASE_URL's scheme.
   rust-engines:
     name: rust on ${{ matrix.name }}
     needs: copies
@@ -37,42 +38,41 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix: &engines
+      matrix:
         include:
-          - name: PostgreSQL 15
+          - &postgres-15
+            name: PostgreSQL 15
             feature: postgres
             postgres: public.ecr.aws/docker/library/postgres:15
             url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: PostgreSQL 19
-            feature: postgres
-            postgres: public.ecr.aws/docker/library/postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-          - name: MySQL 8.4
+          - &mysql-8
+            name: MySQL 8.4
             feature: mysql
             mysql: public.ecr.aws/docker/library/mysql:8.4
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
-          - name: MySQL 9.7
+          - &mysql-9
+            name: MySQL 9.7
             feature: mysql
             mysql: public.ecr.aws/docker/library/mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
-          - name: MariaDB 10.11
+          - &mariadb-10
+            name: MariaDB 10.11
             feature: mysql
             mysql: public.ecr.aws/docker/library/mariadb:10.11
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
-          - name: MariaDB 12.3
+          - &mariadb-12
+            name: MariaDB 12.3
             feature: mysql
             mysql: public.ecr.aws/docker/library/mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
-          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back. Laravel for Go gives
-          # each test a database in memory.
+          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
           - name: SQLite
             feature: sqlite
             url: sqlite:///tmp/halogen.sqlite?mode=rwc
-            go-url: 'sqlite::memory:'
             threads: 1
     # A leg's engine runs as a service, and an empty image starts none. PostgreSQL's Debian images order text by their
     # en_US.utf8 locale, as a production server's UTF-8 database does and as the sorts expect (D41).
@@ -141,10 +141,11 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix: *engines
+      matrix:
+        include: [*postgres-15, *mysql-8, *mysql-9, *mariadb-10, *mariadb-12]
     services: *services
     env:
-      DATABASE_URL: ${{ matrix.go-url || matrix.url }}
+      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
