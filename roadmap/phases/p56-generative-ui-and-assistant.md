@@ -403,7 +403,7 @@ The model is untrusted, as is every record that it reads. Instructions lower the
 | Another tenant's records or conversations | The tenant's scope, and the place in every row | `assert_tenant_isolation` over the new routes |
 | Another user's conversation or saved screens | The owner in every query, `404`, off while impersonating, encrypted rows. The saved screens' routes and their sidebar item are off while impersonating too. | Each route with another user's ID, and under impersonation: `an_admin_acting_as_someone_else_has_none_of_their_screens` in the Rust Forge's `tests/posts/screens.rs` |
 | Data goes to a provider without anyone's decision | Off until `AI_PROVIDER` names one. Chips say what a message shares, and a step what was sent. `store: false` at OpenAI. | The provider's requests, over the HTTP fake |
-| A bill | The rate limit, the budget, the steps, the calls, the length, one run a conversation | Each limit's own test, and a run without end that stops at ten |
+| A bill | The rate limit, the budget, the steps, the calls, the length, one run a conversation. The budget counts each step's tokens in `halogen_conversation_tokens`, which deleting a conversation leaves. | Each limit's own test, and a run without end that stops at ten; the budget's test deletes the spent conversation and still answers `429` |
 | A stale write | The version that `get-record` gave | `update-record` with an old one writes nothing |
 | A request from another site | The panel's CSRF check. Reads change nothing. | Each write without the token |
 | The provider's key | Never in a prop, a log, an error or `Debug` | An error that echoes it is reported without it |

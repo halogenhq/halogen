@@ -30,7 +30,7 @@ pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
 pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
-pub use crate::model_database::{connection, is_null, lost_race, transaction};
+pub use crate::model_database::{connection, is_null, lost_race, tokens_table, transaction};
 pub use crate::page::nested_problems;
 pub use crate::records::search::FoundRecord;
 pub use crate::records::shape::withheld_title;
