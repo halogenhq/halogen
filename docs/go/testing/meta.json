@@ -16,6 +16,7 @@
     "exports-and-imports",
     "extensions",
     "tenancy",
+    "mcp",
     "http-api",
     "browser-tests",
     "---Reference---",

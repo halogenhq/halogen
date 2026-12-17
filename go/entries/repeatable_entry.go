@@ -189,27 +189,35 @@ func (e *RepeatableEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (s
 		repeatable.Table = append(repeatable.Table, column.column)
 	}
 	name, decode, maxItems, relation := b.entry.Name, e.decode, e.maxItems, b.relation
-	b.entry.State = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+	b.entry.Repeated = func(record any, attributes schema.ResourceRecord) ([]any, error) {
 		var list []any
 		if relation != nil {
 			value := reflect.ValueOf(record).Elem().FieldByIndex(relation.Index)
 			for i := range value.Len() {
 				list = append(list, value.Index(i).Addr().Interface())
 			}
-		} else {
-			var values []jsontext.Value
-			if encoded, ok := attributes[name]; ok && string(encoded) != "null" {
-				if err := json.Unmarshal(encoded, &values); err != nil {
-					return nil, fmt.Errorf("the %s entry's column holds no list: %w", name, err)
-				}
+			return list, nil
+		}
+		var values []jsontext.Value
+		if encoded, ok := attributes[name]; ok && string(encoded) != "null" {
+			if err := json.Unmarshal(encoded, &values); err != nil {
+				return nil, fmt.Errorf("the %s entry's column holds no list: %w", name, err)
 			}
-			for _, value := range values {
-				item, err := decode(value)
-				if err != nil {
-					return nil, err
-				}
-				list = append(list, item)
+		}
+		for _, value := range values {
+			item, err := decode(value)
+			if err != nil {
+				return nil, err
 			}
+			list = append(list, item)
+		}
+		return list, nil
+	}
+	repeated := b.entry.Repeated
+	b.entry.State = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		list, err := repeated(record, attributes)
+		if err != nil {
+			return nil, err
 		}
 		if maxItems > 0 && len(list) > maxItems {
 			return nil, web.Errorf(http.StatusRequestEntityTooLarge, "The %s entry processes at most %d items.", name, maxItems)

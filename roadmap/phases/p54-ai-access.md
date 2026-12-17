@@ -37,7 +37,7 @@
 - **Metadata (RFC 9728):** `/.well-known/oauth-protected-resource{panel}/mcp` serves `resource`, `authorization_servers` (T54.5), `scopes_supported` (the four scopes) and `bearer_methods_supported: ["header"]`. A panel without OAuth lists no authorization server, and a client then needs a personal access token.
 - **Audience (RFC 8707):** an OAuth access token is accepted only when its audience is this panel's MCP URL. A token issued for another resource, or the panel's session cookie, is refused: no token passthrough.
 - **Origin:** a request whose `Origin` isn't the panel's own or one of `Mcp::allowed_origins([..])` gets `403`, as MCP's transport requires against DNS rebinding.
-- **Throttles:** per address before authentication (P46 T46.2's buckets), and per credential after (P55 T55.6).
+- **Throttles:** per address before authentication (P46 T46.2's buckets), and per user after (P55 T55.6; D49, 2026-12-17).
 - **Until the MCP server (P55 T55.1):** `POST {panel}/mcp` runs the resource server, then answers `501` to an authenticated call, which the demo's tests read as "past the resource server". The challenges that need a tool call, a read token's `403 insufficient_scope` on a write and a narrowed token's refusals, come with P55's tools, whose acceptance checks them.
 - **Its own authentication (D38):** the MCP route authenticates itself with the same store, which the public API allows: Halogen's tools take the user as a value, as its handlers already do. The request-guard hooks that would let a `RequestGuard` shape these challenges are other contributors' open pull requests (U35).
 

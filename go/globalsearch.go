@@ -221,7 +221,14 @@ func (r *resource) globalSearchOrder() (int, bool) {
 	return r.search.order, r.search.fields != nil
 }
 
-func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
+// foundRecord is a record that the search found, with the resource that holds it: under its parent's record for a
+// nested one.
+type foundRecord struct {
+	resource *resource
+	record   any
+}
+
+func (r *resource) searchRecords(ctx context.Context, text string) ([]foundRecord, error) {
 	if r.search.fields == nil || strings.TrimSpace(strings.ReplaceAll(text, `"`, "")) == "" {
 		return nil, nil
 	}
@@ -265,16 +272,28 @@ func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSea
 	if err != nil {
 		return nil, err
 	}
-	var results []GlobalSearchResult
+	var found []foundRecord
 	for _, record := range records {
 		resource, err := r.forParent(ctx, record)
 		if err != nil {
 			return nil, err
 		}
-		if resource == nil {
-			continue
+		if resource != nil {
+			found = append(found, foundRecord{resource, record})
 		}
-		result, err := resource.searchResult(ctx, record)
+	}
+
+	return found, nil
+}
+
+func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
+	found, err := r.searchRecords(ctx, text)
+	if err != nil {
+		return nil, err
+	}
+	var results []GlobalSearchResult
+	for _, one := range found {
+		result, err := one.resource.searchResult(ctx, one.record)
 		if err != nil {
 			return nil, err
 		}
@@ -282,6 +301,7 @@ func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSea
 			results = append(results, *result)
 		}
 	}
+
 	return results, nil
 }
 
@@ -412,46 +432,50 @@ func (p *panel) searched() []*resource {
 }
 
 func (p *panel) searchGroups(ctx context.Context, text string, searched []*resource, providers []searchProvider) ([]GlobalSearchGroup, error) {
-	type target struct {
-		search *resource
-		order  int
-		labels Labels
+	byOrder := slices.SortedStableFunc(slices.Values(searched), func(a, b *resource) int { return cmp.Compare(a.search.order, b.search.order) })
+	var searches []search[GlobalSearchGroup]
+	for _, resource := range byOrder {
+		labels := resource.Labels()
+		searches = append(searches, search[GlobalSearchGroup]{"resource", labels.Slug, func(ctx context.Context) (GlobalSearchGroup, error) {
+			results, err := resource.searchGlobally(ctx, text)
+			return GlobalSearchGroup{Resource: labels.Slug, Label: labels.In(ctx).NavigationLabel, Results: results}, err
+		}})
 	}
-	var targets []target
-	for _, resource := range searched {
-		order, _ := resource.globalSearchOrder()
-		targets = append(targets, target{resource, order, resource.Labels()})
+	for _, provider := range providers {
+		searches = append(searches, search[GlobalSearchGroup]{"provider", provider.id(), func(ctx context.Context) (GlobalSearchGroup, error) {
+			return providerGroup(ctx, provider, text)
+		}})
 	}
-	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
+	groups, err := searchAll(ctx, searches)
+
+	return slices.DeleteFunc(groups, func(g GlobalSearchGroup) bool { return len(g.Results) == 0 }), err
+}
+
+// search is what one resource or provider finds, under the kind and the name that the log gives it.
+type search[T any] struct {
+	kind, name string
+	find       func(ctx context.Context) (T, error)
+}
+
+// searchAll answers what the searches find, in their order, four of them at once. One that runs over the two seconds
+// that they share finds nothing.
+func searchAll[T any](ctx context.Context, searches []search[T]) ([]T, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	groups := make([]GlobalSearchGroup, len(targets)+len(providers))
-	failures := make([]error, len(groups))
+	found := make([]T, len(searches))
+	failures := make([]error, len(searches))
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
-	for i, t := range targets {
+	for i, search := range searches {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			results, err := t.search.searchGlobally(ctx, text)
+			result, err := search.find(ctx)
 			if ctx.Err() == context.DeadlineExceeded {
-				slog.WarnContext(ctx, "Global search timed out", "resource", t.labels.Slug)
+				slog.WarnContext(ctx, "Global search timed out", search.kind, search.name)
 				return
 			}
-			failures[i] = err
-			groups[i] = GlobalSearchGroup{Resource: t.labels.Slug, Label: t.labels.In(ctx).NavigationLabel, Results: results}
-		})
-	}
-	for i, provider := range providers {
-		slots <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-slots }()
-			group, err := providerGroup(ctx, provider, text)
-			if ctx.Err() == context.DeadlineExceeded {
-				slog.WarnContext(ctx, "Global search timed out", "provider", provider.id)
-				return
-			}
-			failures[len(targets)+i], groups[len(targets)+i] = err, group
+			found[i], failures[i] = result, err
 		})
 	}
 	wg.Wait()
@@ -460,5 +484,6 @@ func (p *panel) searchGroups(ctx context.Context, text string, searched []*resou
 			return nil, err
 		}
 	}
-	return slices.DeleteFunc(groups, func(g GlobalSearchGroup) bool { return len(g.Results) == 0 }), nil
+
+	return found, nil
 }

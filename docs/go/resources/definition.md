@@ -172,7 +172,7 @@ Each setter takes the place's `action.Item` values, and a list that you set repl
 | `MCP` | `func(p *M) *mcp.Access`, what AI clients reach |
 | `API` | `func(p *M) *api.Access`, what scripts reach |
 
-Without `MCP`, the AI clients of a panel with an MCP server read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
+Without `MCP`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
 
 ::include[../../../go/examples/shop/docs/resources/definition/clients/orders.go#resources/definition/3]{meta='title="admin/orders.go"'}
 

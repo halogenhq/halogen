@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
-    view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableAnswer, TableQuery, Update, UserTable,
+    index_attributes, view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -525,7 +525,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         } else {
             None
         };
-        let declared = self.resource.schema().declared();
+        let declared = with_every_column(self.resource);
         let labels = column_labels(&declared.table);
         let rows = index
             .records
@@ -1278,6 +1278,18 @@ fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
         .unwrap_or(wanted)
 }
 
+// What the resource declares leaves out the columns that its table shows to some users alone.
+fn with_every_column<U>(resource: &dyn Resource<U>) -> crate::schema::Resource {
+    let mut declared = resource.schema().declared();
+    let columns = &mut declared.table.columns;
+    for column in resource.schema().table_schema_for(&TableAnswer::default()).columns {
+        if !columns.iter().any(|declared| declared.name == column.name) {
+            columns.push(column);
+        }
+    }
+    declared
+}
+
 fn column_labels(table: &crate::schema::Table) -> Map<String, Value> {
     table
         .columns
@@ -1357,7 +1369,7 @@ pub(crate) struct DescribedRecords {
 
 impl DescribedRecords {
     pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
-        let declared = resource.schema().declared();
+        let declared = with_every_column(resource);
         let kept_out = KeptOut::of(resource, exposure.excluded_fields());
         let relations = resource.identity().entry_relations();
         let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
@@ -1384,7 +1396,7 @@ impl DescribedRecords {
         let mut row = index_attributes(&declared);
         for lens in resource.navigation().lenses() {
             if let Some(shown) = resource.lens(lens.name()) {
-                row.extend(index_attributes(&shown.schema().declared()));
+                row.extend(index_attributes(&with_every_column(&*shown)));
             }
         }
         Self {

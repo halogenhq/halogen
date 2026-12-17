@@ -2,6 +2,7 @@ package comments
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"go.laravel.com/eventtest"
@@ -121,4 +122,32 @@ func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
 	for _, writer := range []models.Role{models.RoleAuthor, models.RoleContributor, models.RoleModerator} {
 		tests.As(t, client, writer).Get("/admin/forge/media").AssertForbidden()
 	}
+}
+
+func TestAnEditorsAgentListsTheImagesAndAWritersIsRefused(t *testing.T) {
+	client := tests.New(t)
+	fillTheFolder(t, client.Context())
+	mcp := agentOf(t, client, models.RoleEditor)
+
+	mcp.Tool("describe-resources", map[string]any{"resource": "media"}).AssertOK().
+		AssertStructured(map[string]any{"resources": []any{map[string]any{"resource": "media"}}})
+	var titles []string
+	for _, image := range mcp.Tool("list-records", map[string]any{"resource": "media", "sort": "name", "per_page": 50}).AssertOK().Structured[struct {
+		Records []struct {
+			Title string `json:"title"`
+		} `json:"records"`
+	}]().Records {
+		titles = append(titles, image.Title)
+	}
+	if !slices.IsSorted(titles) || !slices.Contains(titles, "hanoi-meetup-room.jpg") || !slices.Contains(titles, "hanoi-room-copy.jpg") {
+		t.Errorf("the agent lists %v", titles)
+	}
+	for _, hidden := range []string{"notes.txt", ".hidden.jpg", "rust-release.jpg"} {
+		if slices.Contains(titles, hidden) {
+			t.Errorf("the agent lists %s", hidden)
+		}
+	}
+
+	// A writer's client is refused as the writer is.
+	agentOf(t, client, models.RoleAuthor).Tool("list-records", map[string]any{"resource": "media"}).AssertToolError("forbidden")
 }

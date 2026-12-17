@@ -1,0 +1,263 @@
+package posts
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/halogentest"
+
+	"demo/models"
+	"demo/tests"
+)
+
+// The review desk through The Forge's MCP server. An editor's agent lists
+// unclaimed posts and publishes a post once she confirms it. A change since
+// she read it blocks the publish even after confirmation. Without the version
+// that she read, the agent never asks her to confirm.
+
+const forgeMCP = "/admin/forge/mcp"
+
+func agentOf(t *testing.T, client *laraveltest.Client, role models.Role) *halogentest.MCP {
+	t.Helper()
+
+	return halogentest.NewMCP(t, client, "admin", forgeMCP, tests.Staff(t, client.Context(), role))
+}
+
+// drafted stores a draft of The Forge's called title, by its first author.
+func drafted(t *testing.T, ctx context.Context, title string) models.Post {
+	t.Helper()
+	post := models.Post{
+		PublicationID: tests.Forge(t, ctx).ID, UserID: tests.Staff(t, ctx, models.RoleAuthor).ID, Title: title, Slug: models.Slug(title),
+	}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+
+	return post
+}
+
+// The version of post that get-record gives mcp's client.
+func versionFor(t *testing.T, mcp *halogentest.MCP, post models.Post) any {
+	t.Helper()
+	read := mcp.Tool("get-record", map[string]any{"resource": "posts", "key": post.ID}).AssertOK().Structured[map[string]any]()
+	if read["version"] == nil {
+		t.Fatalf("the post has no version: %v", read)
+	}
+
+	return read["version"]
+}
+
+func isPublished(client *laraveltest.Client, post models.Post) bool {
+	return client.Find[models.Post](post.ID).Published
+}
+
+func TestNeedsReviewListsOnlyPostsInReviewWithoutAReviewer(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	mcp := agentOf(t, client, models.RoleEditor)
+	type page struct {
+		Count   int `json:"count"`
+		Records []struct {
+			Key   string `json:"key"`
+			Title string `json:"title"`
+		} `json:"records"`
+	}
+	listed := func() page {
+		return mcp.Tool("list-records", map[string]any{"resource": "posts", "read": "needs_review", "per_page": 50}).AssertOK().Structured[page]()
+	}
+	before := listed()
+
+	post := drafted(t, ctx, "Async Rust in production")
+	post.Stage = models.StageInReview
+	if err := model.Save(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	after := listed()
+	if after.Count != before.Count+1 || len(after.Records) != len(before.Records)+1 {
+		t.Fatalf("the queue holds %d posts after %d", after.Count, before.Count)
+	}
+	key := strconv.FormatInt(post.ID, 10)
+	found := 0
+	for _, record := range after.Records {
+		if record.Key == key && record.Title == post.Title {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Errorf("the queue lists %+v", after.Records)
+	}
+}
+
+func TestAnEditorsAgentPublishesAPostOnceSheConfirmsIt(t *testing.T) {
+	client := tests.New(t)
+	post := drafted(t, client.Context(), "Async traits, a year on")
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
+
+	mcp.Tools().AssertListed("run-action")
+	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": versionFor(t, mcp, post)})
+	if message := asked.AssertInputRequired(); message != "Publish “Async traits, a year on”?" {
+		t.Errorf("the client asks %q", message)
+	}
+	if isPublished(client, post) {
+		t.Error("the post is published before she answers")
+	}
+
+	mcp.Accept(asked).AssertOK().AssertStructured(map[string]any{
+		"resource": "posts",
+		"action":   "publish",
+		"outcomes": []any{map[string]any{"key": strconv.FormatInt(post.ID, 10), "title": "Async traits, a year on", "outcome": "succeeded"}},
+	})
+	if !isPublished(client, post) {
+		t.Error("the post isn't published")
+	}
+}
+
+func TestAPostChangedSinceItsVersionWasReadPublishesNothing(t *testing.T) {
+	client := tests.New(t)
+	post := drafted(t, client.Context(), "Pinning in practice")
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
+	read := versionFor(t, mcp, post)
+	arguments := map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": read}
+
+	// The editor confirmed the publish of the post as she read it, then its
+	// writer saved it again.
+	asked := mcp.Tool("run-action", arguments)
+	asked.AssertInputRequired()
+	agentOf(t, client, models.RoleAuthor).Scopes(ai.ScopeRead, ai.ScopeWrite).
+		Tool("update-record", map[string]any{"resource": "posts", "key": post.ID, "version": read, "values": map[string]any{"title": "Pinning, in practice"}}).
+		AssertOK().AssertStructured(map[string]any{"title": "Pinning, in practice"})
+	mcp.Accept(asked).AssertToolError("stale")
+	if isPublished(client, post) {
+		t.Error("the stale publish ran")
+	}
+
+	// Asked again with the stale version, the agent learns at once, before the
+	// editor is asked.
+	mcp.Tool("run-action", arguments).AssertToolError("stale")
+}
+
+func TestAPublishWithoutThePostsVersionAsksTheEditorNothing(t *testing.T) {
+	client := tests.New(t)
+	post := drafted(t, client.Context(), "Error handling, revisited")
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions)
+
+	for _, arguments := range []map[string]any{
+		{"resource": "posts", "action": "publish", "keys": []int64{post.ID}},
+		{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": nil},
+	} {
+		refused := mcp.Tool("run-action", arguments).AssertToolError("invalid")
+		if !strings.Contains(refused.Text(), "`version`") {
+			t.Errorf("the refusal reads %s", refused.Text())
+		}
+	}
+	if isPublished(client, post) {
+		t.Error("the post is published")
+	}
+}
+
+func TestAClientThatOpensURLsAloneConfirmsThePublishInThePanel(t *testing.T) {
+	client := tests.New(t)
+	post := drafted(t, client.Context(), "Arenas without tears")
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeActions).
+		Capabilities(map[string]any{"elicitation": map[string]any{"url": map[string]any{}}})
+
+	asked := mcp.Tool("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": versionFor(t, mcp, post)})
+	asked.AssertInputRequiredAt(fmt.Sprintf("http://example.com/admin/forge/posts?action=publish&record=%d", post.ID))
+	mcp.Accept(asked).AssertToolError("confirm_in_panel")
+	if isPublished(client, post) {
+		t.Error("the client published what the panel's modal asks")
+	}
+}
+
+func TestAnAdminsAgentReadsTheDeskByStageAndSumsNoFee(t *testing.T) {
+	client := tests.New(t)
+	mcp := agentOf(t, client, models.RoleAdmin)
+	type label struct {
+		Name  string `json:"name"`
+		Label string `json:"label"`
+	}
+
+	resources := mcp.Tool("describe-resources", map[string]any{"resource": "posts"}).AssertOK().Structured[struct {
+		Resources []struct {
+			Description string  `json:"description"`
+			Groups      []label `json:"groups"`
+			Fields      []label `json:"fields"`
+		} `json:"resources"`
+	}]().Resources
+	if len(resources) != 1 || fmt.Sprint(resources[0].Groups) != fmt.Sprint([]label{{"stage", "Stage"}, {"category__name", "Section"}}) {
+		t.Fatalf("the posts are described as %+v", resources)
+	}
+	if !strings.HasPrefix(resources[0].Description, "The magazine's articles") {
+		t.Errorf("the posts are %q", resources[0].Description)
+	}
+	for _, field := range resources[0].Fields {
+		if field.Name == "fee" {
+			t.Error("the description names the fee")
+		}
+	}
+
+	listed := mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "stage", "summaries": true}).AssertOK()
+	if page := listed.Structured[struct {
+		Groups []any `json:"groups"`
+	}](); len(page.Groups) == 0 {
+		t.Error("the page has no groups")
+	}
+	// The fee is the list's one sum, and no AI client reads it, an admin's
+	// included.
+	if strings.Contains(listed.Body, "fee") {
+		t.Errorf("the page names the fee: %s", listed.Body)
+	}
+	mcp.Tool("list-records", map[string]any{"resource": "posts", "group": "fee"}).AssertToolError("invalid")
+	mcp.Tool("list-records", map[string]any{"resource": "posts", "sort": "fee"}).AssertToolError("invalid")
+}
+
+func TestAnAgentsUpdateIsCheckedAsTheFormsIs(t *testing.T) {
+	client := tests.New(t)
+	post := drafted(t, client.Context(), "Lifetimes, explained")
+	mcp := agentOf(t, client, models.RoleEditor).Scopes(ai.ScopeRead, ai.ScopeWrite)
+	update := func(version any, values map[string]any) *halogentest.MCPToolResult {
+		return mcp.Tool("update-record", map[string]any{"resource": "posts", "key": post.ID, "version": version, "values": values})
+	}
+	version := versionFor(t, mcp, post)
+
+	type refusal struct {
+		Fields map[string][]string `json:"fields"`
+	}
+	for field, values := range map[string]map[string]any{
+		"seo_title": {"seo_title": strings.Repeat("x", 256)},
+		"fee":       {"fee": 1},
+	} {
+		refused := update(version, values).AssertToolError("invalid")
+		if fields := refused.Structured[refusal]().Fields; len(fields[field]) == 0 {
+			t.Errorf("the refusal of %s names %v", field, fields)
+		}
+	}
+	update(nil, map[string]any{"seo_title": "Never"}).AssertToolError("invalid")
+
+	update(version, map[string]any{"seo_title": "Lifetimes in five minutes"}).AssertOK()
+	stale := update(version, map[string]any{"seo_title": "Something else"}).AssertToolError("stale").Structured[struct {
+		Current map[string]any `json:"current"`
+		Version any            `json:"version"`
+	}]()
+	if stale.Current["seo_title"] != "Lifetimes in five minutes" || stale.Version == nil || stale.Version == version {
+		t.Errorf("the stale update answers %+v", stale)
+	}
+	if _, ok := stale.Current["fee"]; ok {
+		t.Error("the stale update tells the fee")
+	}
+	if got := client.Find[models.Post](post.ID).SEOTitle; got == nil || *got != "Lifetimes in five minutes" {
+		t.Errorf("the post's SEO title is %v", got)
+	}
+
+	// A read token writes nothing, whatever its user may do in the panel.
+	agentOf(t, client, models.RoleEditor).
+		Tool("update-record", map[string]any{"resource": "posts", "key": post.ID, "version": stale.Version, "values": map[string]any{"seo_title": "Nope"}}).
+		AssertForbidden()
+}
