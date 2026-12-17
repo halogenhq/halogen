@@ -90,6 +90,8 @@ trait RecordFacts: Send + Sync {
         cursor: String,
     ) -> BoxFuture<'static, (Vec<Value>, CursorPaginator<()>)>;
 
+    fn get_route_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>>;
+
     fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value>;
 
     fn attributes(
@@ -124,7 +126,7 @@ impl<K: Decode> FromRow for KeyedRow<K> {
 
 struct Of<M>(fn() -> Builder<M>);
 
-impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
+impl<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>> RecordFacts for Of<M> {
     fn query(&self) -> ModelQuery {
         ModelQuery::new((self.0)())
     }
@@ -206,6 +208,12 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
         })
     }
 
+    fn get_route_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
+        let column = col(format!("{}.{}", M::META.table, M::META.route_key));
+        let keys = keys.pluck::<<M as RouteModel>::Key>(column);
+        Box::pin(async move { Ok(keys.await?.iter().map(serde_json::to_value).collect::<Result<_, _>>()?) })
+    }
+
     fn json(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         Ok(to_wire(serde_json::to_value(record.downcast_ref::<M>()?)?))
     }
@@ -271,7 +279,9 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
 
 impl ModelFacts {
     /// Those of the model that `query` reads.
-    pub fn of<M: Model + Serialize + RouteModel<Key: IntoExpr>>(query: fn() -> Builder<M>) -> Self {
+    pub fn of<M: Model + Serialize + RouteModel<Key: IntoExpr + Decode + Serialize>>(
+        query: fn() -> Builder<M>,
+    ) -> Self {
         let meta = M::META;
         Self {
             model: TypeId::of::<M>(),
@@ -582,6 +592,13 @@ impl ModelFacts {
     // The text that URLs and a bulk action's selection name `record` by.
     pub(crate) fn route_key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
         self.route_key_text(&self.attribute(record, self.route_key)?)
+    }
+
+    // Those of the records that `query` finds, in its order, which reads nothing else of them.
+    pub(crate) async fn route_keys_of(&self, query: ModelQuery) -> laravel::Result<Vec<String>> {
+        let keys = query.select_column(self.route_key_column());
+        let keys = self.record.get_route_keys(&keys).await?;
+        keys.into_iter().map(|key| self.route_key_text(&to_wire(key))).collect()
     }
 
     // As `route_key_of`, of a record's attributes.

@@ -70,7 +70,7 @@ impl ProvidesScrollMetadata for TimelinePage {
 }
 
 pub(crate) async fn record_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &ReadRecord,
@@ -100,7 +100,7 @@ pub(crate) async fn record_props<U: PanelUser>(
         _ => None,
     };
     let (panel, user, resource, store) = (
-        panel.clone(),
+        Arc::clone(panel),
         user.clone(),
         Arc::clone(resource),
         Arc::clone(&log.store),

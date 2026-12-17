@@ -56,7 +56,7 @@ async fn home_page<U: PanelUser, I: PanelId>(
         Some(dashboard) => {
             dashboard.authorize(user).await?.authorize()?;
             dashboard
-                .props(panel, user, request.uri().query().unwrap_or_default())
+                .props(panel.shared(), user, request.uri().query().unwrap_or_default())
                 .await?
         }
         None => match panel.home_url_for(Some(user))? {
@@ -75,7 +75,7 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
     let dashboard = dashboard::find::<D>(&panel)?;
     dashboard::authorize::<D>(&user).await?.authorize()?;
     let props = dashboard
-        .props(&panel, &user, request.uri().query().unwrap_or_default())
+        .props(panel.shared(), &user, request.uri().query().unwrap_or_default())
         .await?;
     Ok(inertia::render(PageComponent::Dashboard, props))
 }

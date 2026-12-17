@@ -29,6 +29,7 @@ pub(crate) use self::abilities::before;
 pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
 pub use self::branding::{Colors, Font, ThemeColor};
 pub(crate) use self::branding::{Theme, attribute, css_length};
+pub use self::mounted::panel;
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
@@ -194,7 +195,7 @@ impl<U, P: PanelId> Deref for Panel<U, P> {
 
 impl<U, P: PanelId> DerefMut for Panel<U, P> {
     fn deref_mut(&mut self) -> &mut AnyPanel<U> {
-        Arc::make_mut(&mut self.any)
+        any_panel::changed(&mut self.any)
     }
 }
 

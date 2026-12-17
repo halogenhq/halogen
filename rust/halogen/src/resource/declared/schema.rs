@@ -14,12 +14,12 @@ use crate::form::{Field, FieldAccess, FormSpec};
 use crate::macro_support::{
     FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
+use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
-    BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders,
-    RecordLessPage, ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess,
-    TableAnswer, exposed_schema, index_attributes,
+    BoxFuture, ErasedRecord, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
+    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::spec::TableSpec;

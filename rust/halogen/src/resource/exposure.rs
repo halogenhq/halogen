@@ -32,6 +32,8 @@ pub struct Exposure {
     pub(crate) description: Option<String>,
     pub(crate) representation: Option<Representation>,
     pub(crate) input: Option<InputMapping>,
+    // Everything that the resource has is open, as it is to the application's own code.
+    pub(crate) is_whole: bool,
 }
 
 impl Default for Exposure {
@@ -54,7 +56,18 @@ impl Exposure {
             description: None,
             representation: None,
             input: None,
+            is_whole: false,
         }
+    }
+
+    pub(crate) const fn whole() -> Self {
+        let mut exposure = Self::none();
+        exposure.is_whole = true;
+        exposure.reads = true;
+        exposure.creates = true;
+        exposure.updates = true;
+        exposure.deletes = true;
+        exposure
     }
 
     pub(crate) const fn read() -> Self {

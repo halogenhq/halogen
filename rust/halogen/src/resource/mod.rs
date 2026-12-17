@@ -6,7 +6,6 @@ mod configuration;
 pub(crate) mod decisions;
 mod declared;
 pub(crate) mod engine;
-pub(crate) mod exposed;
 mod exposure;
 mod lens;
 pub(crate) mod pages;
@@ -52,12 +51,6 @@ pub use self::engine::finders::reaches_nothing;
 use self::engine::query::AnyQuery;
 pub use self::engine::query::ModelQuery;
 use self::engine::viewer::ErasedUser;
-#[cfg(feature = "dev-mcp")]
-pub(crate) use self::exposed::without_required;
-pub use self::exposed::{
-    ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
-    withheld_title,
-};
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
 pub(crate) use self::lens::{LENSES, lens_items, lens_path};
@@ -620,7 +613,7 @@ pub struct Narrowing {
     keys: Option<Vec<String>>,
     withheld: Vec<&'static str>,
     max_per_page: Option<u64>,
-    interface: Option<exposed::Interface>,
+    interface: Option<crate::records::Interface>,
     client_summaries: bool,
     choices: Option<Choices>,
 }
@@ -694,7 +687,11 @@ impl Narrowing {
         }
     }
 
-    pub(crate) fn of_client(interface: exposed::Interface, withheld: Vec<&'static str>, max_per_page: u64) -> Self {
+    pub(crate) fn of_client(
+        interface: crate::records::Interface,
+        withheld: Vec<&'static str>,
+        max_per_page: u64,
+    ) -> Self {
         Self {
             withheld,
             max_per_page: Some(max_per_page),
@@ -706,7 +703,7 @@ impl Narrowing {
     /// Whether page links carry the request's query. HTTP API clients follow the links, while
     /// the panel keeps its own query and MCP carries it in an encrypted cursor.
     pub fn should_keep_query_string(&self) -> bool {
-        self.interface == Some(exposed::Interface::Api)
+        self.interface == Some(crate::records::Interface::Api)
     }
 
     /// The page size that the list reads of the table's `size`: at most the client's most.

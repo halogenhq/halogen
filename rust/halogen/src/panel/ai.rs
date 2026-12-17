@@ -13,7 +13,7 @@ use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
-use crate::resource::exposed::ExposedAction;
+use crate::records::ExposedAction;
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
