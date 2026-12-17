@@ -347,7 +347,9 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 		}).
 		Infolist(func(r *WorkflowRun) *entries.Infolist {
 			return entries.New(
-				entries.NewComputedTextEntry("resumed_by", func(*WorkflowRun) string { return word(textRunsImportDescription) }).
+				entries.NewComputedTextEntry("resumed_by", func(ctx context.Context, _ *WorkflowRun) string {
+					return catalog.Message(ctx, textRunsImportDescription)
+				}).
 					Label(catalog.Label(textRunsImportHeading)).
 					Icon(schema.IconInfo).
 					ColumnSpanFull().
