@@ -435,7 +435,6 @@ func (p *panel) problems() []error {
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.layoutProblems()...)
-	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
@@ -481,6 +480,8 @@ func (p *panel) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.createFormProblems(booted)...)
+	// After the resources boot, which gives a cluster's member its path, so that every message names it alike.
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)
