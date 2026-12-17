@@ -11,7 +11,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
-	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -42,10 +41,10 @@ func rowQuery(r *web.Request, list *bind.Table, query schema.TableQuery) schema.
 	return query
 }
 
-func (r *resource) cursorPage(req *web.Request, builder rows.Rows, page pagination.Page, query schema.TableQuery) (*pagination.CursorPaginator[any], error) {
+func (r *resource) cursorPage(req *web.Request, listing bind.Listing, page pagination.Page, query schema.TableQuery) (*pagination.CursorPaginator[any], error) {
 	if key := reloadKey(req, &r.list); key != "" {
 		page.Cursor = pagination.Cursor{}
-		record, err := builder.FromRouteBy(req, key, r.routeKey)
+		record, err := listing.Ordered().FromRouteBy(req, key, r.routeKey)
 		var items []any
 		if err == nil {
 			items = []any{record}
@@ -55,7 +54,7 @@ func (r *resource) cursorPage(req *web.Request, builder rows.Rows, page paginati
 		return pagination.NewCursor(items, page, pagination.Cursor{}, pagination.Cursor{}), nil
 	}
 	page.Cursor, _ = pagination.ParseCursor(optional.Value(query.Cursor))
-	return builder.CursorPaginate(req, page)
+	return listing.CursorPage(req, page)
 }
 
 type scrollPage struct {

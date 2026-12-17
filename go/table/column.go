@@ -451,6 +451,10 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
 		shown = reflect.SliceOf(related.Type)
 	}
+	key, err := bind.ColumnOf(probe.Type(), relation.ForeignKey)
+	if err != nil {
+		return source{}, err
+	}
 
 	return source{
 		field: bind.Field{Column: name, Type: shown},
@@ -462,6 +466,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 			ForeignKey: relation.ForeignKey,
 			Column:     c.relatedColumn,
 			Text:       isText(related.Type),
+			Nullable:   related.Type.Kind() == reflect.Pointer || key.Type.Kind() == reflect.Pointer,
 		},
 	}, nil
 }

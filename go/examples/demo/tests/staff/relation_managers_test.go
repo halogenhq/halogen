@@ -6,10 +6,12 @@
 package staff
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -446,5 +448,94 @@ func TestAnEditOfABeatWritesItsJoinRow(t *testing.T) {
 	}
 	if len(rows) != 1 || !rows[0].LeadEditor || rows[0].Since == nil || rows[0].Since.String() != "2025-01-06" {
 		t.Fatalf("the editor's beat is %+v", rows)
+	}
+}
+
+func TestAReviewerWalksTheQueueByAuthorThroughItsCursorAndBack(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	writers := []*models.User{tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleContributor), editor}
+	// Several drafts of one writer tie on the author, and their keys order them.
+	for i := range 14 {
+		draft(t, ctx, writers[i%len(writers)], editor, fmt.Sprintf("Draft %d", i))
+	}
+	browser := tests.AsUser(client.NewBrowser(), editor)
+	reviews := halogentest.NewRelationManager(staffURL(editor), "reviewed_posts")
+	read := func(m *halogentest.RelationManager) ([]string, *schema.CursorPaginator) {
+		t.Helper()
+		manager := halogentest.ReadRelationManager(t, m.Page(browser).AssertOK(), "reviewed_posts")
+		if manager.Table.Records.Cursor == nil {
+			t.Fatalf("the Reviews tab pages as %+v", manager.Table.Records)
+		}
+		return manager.Keys(), manager.Table.Records.Cursor
+	}
+
+	// walk reads the queue from its first page to its last through the cursors, each post once.
+	walk := func(sort string) ([]string, [][]string, *schema.CursorPaginator) {
+		t.Helper()
+		var walked []string
+		var pages [][]string
+		at := reviews
+		if sort != "" {
+			at = reviews.Query("sort", sort)
+		}
+		for {
+			keys, page := read(at)
+			walked, pages = append(walked, keys...), append(pages, keys)
+			if page.NextCursor == nil {
+				if len(pages) < 2 {
+					t.Fatalf("the queue by %q fits one page: %v", sort, walked)
+				}
+				for i, key := range walked {
+					if slices.Contains(walked[:i], key) {
+						t.Fatalf("the walk by %q shows %s twice: %v", sort, key, walked)
+					}
+				}
+				return walked, pages, page
+			}
+			if len(walked) > 100 {
+				t.Fatalf("the walk by %q never ends: %v", sort, pages[:3])
+			}
+			if sort == "" {
+				at = reviews.Query("cursor", *page.NextCursor)
+			} else {
+				at = reviews.Query("sort", sort).Query("cursor", *page.NextCursor)
+			}
+		}
+	}
+	queue, _, _ := walk("")
+	ids := make([]int64, len(queue))
+	for i, key := range queue {
+		ids[i], _ = strconv.ParseInt(key, 10, 64)
+	}
+	posts, err := model.Query[models.Post]().With("user").WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, sort := range []string{"user__name", "-user__name"} {
+		walked, pages, end := walk(sort)
+		ordered := slices.SortedFunc(slices.Values(posts), func(a, b models.Post) int {
+			by := cmp.Or(strings.Compare(a.User.Name, b.User.Name), cmp.Compare(a.ID, b.ID))
+			if sort[0] == '-' {
+				return -by
+			}
+			return by
+		})
+		want := make([]string, len(ordered))
+		for i, post := range ordered {
+			want[i] = fmt.Sprint(post.ID)
+		}
+		if !slices.Equal(walked, want) {
+			t.Errorf("the walk by %s is %v, not %v", sort, walked, want)
+		}
+
+		if end.PrevCursor == nil {
+			t.Fatalf("the last page by %s has no way back", sort)
+		}
+		if back, _ := read(reviews.Query("sort", sort).Query("cursor", *end.PrevCursor)); !slices.Equal(back, pages[len(pages)-2]) {
+			t.Errorf("back from the last page by %s is %v, not %v", sort, back, pages[len(pages)-2])
+		}
 	}
 }

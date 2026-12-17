@@ -340,7 +340,8 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		Table(func(p *models.Post) *table.Table {
 			return table.New(
 				table.NewTextColumn(&p.Title).Searchable(),
-				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated(),
+				// A reviewer takes a writer's drafts together, so the queue sorts by its author, through its cursor too.
+				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").URLToRelated().Sortable(),
 			).CursorPaginate()
 		}).
 		// A published post awaits no review. An editor narrows the drafts by

@@ -208,6 +208,11 @@ func (t *Table) sortTerms(d db.Dialect, level schema.SortLevel, filtered map[str
 		return []orderTerm{{sub: filtered[level.Name], count: relation, descending: level.Descending}}
 	}
 	if related, ok := t.Related[level.Name]; ok {
+		if t.Cursor {
+			// A cursor pages by the joined value itself, which the table's boot keeps from NULL.
+			join := related.join()
+			return join.read([]orderTerm{{column: join.alias + "." + relatedValue, descending: level.Descending}})
+		}
 		return relatedTerms(d, related, t.relatedOrdering(level.Name, related), level.Descending)
 	}
 	columns, ok := t.SortBy[level.Name]
