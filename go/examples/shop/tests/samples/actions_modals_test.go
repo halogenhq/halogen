@@ -26,7 +26,7 @@ func TestTheModalsValidateFillAndStepThroughTheirInput(t *testing.T) {
 		orders := ownActions(admin.Orders().RecordActions(action.NewRecordAction(modals.ChangeCustomer{})))
 		customers := admin.Customers().RecordActions(action.NewRecordAction(modals.TakePhoneOrder{Orders: orders}))
 		products := admin.Products().RecordActions(action.NewRecordAction(modals.Restock{}), action.NewRecordAction(modals.AddPhotos{}))
-		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(orders, customers, admin.OrderItems(), products, admin.Categories(), admin.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))
@@ -66,7 +66,7 @@ func TestTheModalsValidateFillAndStepThroughTheirInput(t *testing.T) {
 func TestRestockOffersToActivateTheProductWithTheSameUnits(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		products := admin.Products().RecordActions(footer.RestockOrActivate())
-		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders(), admin.Customers(), admin.OrderItems(), products, admin.Categories(), admin.Tags())
 		options.Packages = []laravel.Package{panel}
 	}))

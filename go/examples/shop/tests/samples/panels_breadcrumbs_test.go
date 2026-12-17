@@ -14,7 +14,7 @@ import (
 
 func TestThePanelSendsNoBreadcrumbs(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages[len(o.Packages)-1] = shop.ContentLocales(breadcrumbs.Panel()).Resources(shop.Products(), shop.Categories(), shop.Tags())
+		o.Packages[len(o.Packages)-1] = shop.ForProducts(breadcrumbs.Panel()).Resources(shop.Products(), shop.Categories(), shop.Tags())
 	}))
 	admin := client.Create(factories.User)
 	client.ActingAs(&admin).Get("/admin/products/create").AssertOK().AssertProp("panel.withoutBreadcrumbs", true)

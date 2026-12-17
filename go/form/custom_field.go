@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -24,6 +25,53 @@ type CustomField struct {
 	related         bind.RelatedValue
 	search          RelatedSearcher
 	relatedProblems func() []string
+	uploads         *FileRules
+}
+
+// FileRules are the checks of each file that a field takes through the
+// panel's upload route, which the route validates the file with and the
+// save checks again, as a [FileUpload]'s setters of the same names set them.
+// [CustomField.Uploads] takes them:
+//
+//	form.NewFileRules().Image().MaxSize(10240)
+type FileRules struct {
+	rules files.Rules
+}
+
+// NewFileRules returns rules that take any file, which the setters narrow.
+func NewFileRules() *FileRules {
+	return &FileRules{}
+}
+
+// Image takes only images, as the image rule checks them by their content.
+func (r *FileRules) Image() *FileRules {
+	r.rules.Image = true
+
+	return r
+}
+
+// AcceptedFileTypes takes only files of these types: MIME types such as
+// application/pdf or image/*, or extensions such as pdf, which the mimes
+// rule checks by the file's content.
+func (r *FileRules) AcceptedFileTypes(types ...string) *FileRules {
+	r.rules.AcceptedFileTypes = types
+
+	return r
+}
+
+// MinSize takes files of at least kilobytes kilobytes of 1,024 bytes.
+func (r *FileRules) MinSize(kilobytes int64) *FileRules {
+	r.rules.MinSize = kilobytes
+
+	return r
+}
+
+// MaxSize takes files of at most kilobytes kilobytes of 1,024 bytes. An
+// upload request also stays under the application's request limit.
+func (r *FileRules) MaxSize(kilobytes int64) *FileRules {
+	r.rules.MaxSize = kilobytes
+
+	return r
 }
 
 // NewCustomField returns a field of the column of field, a pointer to a
@@ -54,19 +102,34 @@ func (c *CustomField) Default(value any) *CustomField {
 	return c
 }
 
+// Uploads lets the field upload files through the panel's upload route,
+// each checked by rules, such as form.NewFileRules().Image().MaxSize(10240).
+// The component gets an upload that sends a file and answers its token,
+// which the value holds in the file's place, and the field's [RelatedValue]
+// takes the file with [Save.Upload] as the record saves. Only a field of
+// [NewRelatedCustomField] takes files: the form fails to bind any other.
+func (c *CustomField) Uploads(rules *FileRules) *CustomField {
+	c.uploads = rules
+
+	return c
+}
+
 func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
 	resolved, err := c.resolve(probe)
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
+	var problems []error
 	if c.relatedProblems != nil {
-		var problems []error
 		for _, problem := range c.relatedProblems() {
 			problems = append(problems, fmt.Errorf("the %s field: %s", resolved.field.Column, problem))
 		}
-		if err := errors.Join(problems...); err != nil {
-			return schema.Component{}, nil, err
-		}
+	}
+	if c.uploads != nil && c.related == nil {
+		problems = append(problems, fmt.Errorf("the %s field takes uploads, which only a related value keeps, as the column would hold their tokens: declare it with form.NewRelatedCustomField", resolved.field.Column))
+	}
+	if err := errors.Join(problems...); err != nil {
+		return schema.Component{}, nil, err
 	}
 	props := c.hostProps
 	if props == nil {
@@ -89,8 +152,15 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	if wire, dehydrate := unwrapped(resolved.field.Type); wire != nil {
 		input.Wire, input.Dehydrate = wire, dehydrate
 	}
+	var upload *schema.CustomFieldUpload
+	if c.uploads != nil {
+		rules := c.uploads.rules
+		input.RelatedUploads = &rules
+		upload = &schema.CustomFieldUpload{AcceptedFileTypes: rules.AcceptedFileTypes, MaxSize: positive(rules.MaxSize), MinSize: positive(rules.MinSize)}
+		setFlags(map[**bool]bool{&upload.Image: rules.Image})
+	}
 	var component schema.Component
-	encoded, err := json.Marshal(schema.CustomField{FieldBase: resolved.base, Component: c.component, Custom: "field", Props: encodedProps})
+	encoded, err := json.Marshal(schema.CustomField{FieldBase: resolved.base, Component: c.component, Custom: "field", Props: encodedProps, Upload: upload})
 	if err == nil {
 		err = json.Unmarshal(encoded, &component)
 	}
