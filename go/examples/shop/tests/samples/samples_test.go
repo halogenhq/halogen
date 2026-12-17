@@ -29,7 +29,7 @@ func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *larav
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).Resources(resources...)
+		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).Resources(resources...)
 		options.Packages = []laravel.Package{panel}
 	}))
 }

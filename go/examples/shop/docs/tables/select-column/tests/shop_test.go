@@ -27,7 +27,7 @@ func installTables(options *laravel.Options, orders func(*models.Order) *table.T
 	products := admin.Products().Table(func(p *models.Product) *table.Table {
 		return table.New(table.NewTextColumn(&p.Name).Searchable(), columns.Category(p))
 	})
-	panel := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
+	panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Form(columns.OrderForm).Table(orders), admin.Customers(), admin.OrderItems(), products, admin.Categories(), admin.Tags())
 	options.Packages = []laravel.Package{panel}
