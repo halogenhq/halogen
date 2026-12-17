@@ -469,9 +469,10 @@ impl TableSpec {
             .collect()
     }
 
-    /// The values that the table's [`loaded`](super::TextColumn::loaded) columns read for
-    /// `records`, by column name for each record in their order, rendered as
-    /// [`lazy_states`](Self::lazy_states) renders them: one call of each column's loader.
+    /// The values that the table's columns that load them at once, as a
+    /// [`loaded`](super::TextColumn::loaded) column and a related value's do, read for `records`, by
+    /// column name for each record in their order, rendered as [`lazy_states`](Self::lazy_states)
+    /// renders them: one call of each column's loader.
     pub async fn loaded_states(&self, records: &[ErasedRecord<'_>]) -> laravel::Result<Vec<Map<String, Value>>> {
         let mut states = vec![Map::new(); records.len()];
         for column in self.shown_columns() {

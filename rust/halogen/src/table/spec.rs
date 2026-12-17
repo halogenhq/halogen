@@ -69,8 +69,8 @@ pub trait ColumnSpec: Send + Sync + 'static {
         None
     }
 
-    /// The values of a [`loaded`](TextColumn::loaded) column for `records`, in their order, which
-    /// one call reads for them all; none for any other column.
+    /// The values of a column that one call reads for all of `records`, in their order, as a
+    /// [`loaded`](TextColumn::loaded) column and a related value's do; none for any other column.
     fn load(&self, _records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
         None
     }
