@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use app::models::{Meetup, MeetupPolicy, PostPolicy, Role, Speaker, User};
+use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, User};
 use halogen::action::Actions;
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
@@ -12,7 +12,7 @@ use halogen::form::{Form, Repeater, TextInput};
 use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, Lens, Panel};
+use halogen::{Action, ActionDefinition, ActionResult, HasOptions, Lens, Panel};
 use laravel::auth::Access;
 use laravel::foundation::Providers;
 use laravel::http::Method;
@@ -174,7 +174,8 @@ impl JsonSchema for Evening {
     }
 }
 
-/// Its record has no View page entries, so a program reads the form's fields, and it keeps the level from everyone.
+/// Its record has no View page entries, so a program reads the form's fields, and an agent reads no reserved seats. The
+/// list shows the kind to the admins alone.
 #[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "bookings")]
 impl halogen::ResourceHooks for BookingResource {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
@@ -193,7 +194,12 @@ impl halogen::ResourceHooks for BookingResource {
     }
 
     fn table(table: Table<Meetup>) -> Table<Meetup> {
-        table.columns((TextColumn::new(Meetup::title),))
+        table.columns((
+            TextColumn::new(Meetup::title),
+            TextColumn::new(Meetup::kind)
+                .labels(MeetupKind::options())
+                .visible_for(PostPolicy::view_fee),
+        ))
     }
 
     fn api() -> ApiAccess<Self> {
@@ -504,6 +510,41 @@ async fn a_program_reads_no_field_that_the_form_hides_from_its_user(app: Applica
                 "{role:?}'s rights, with which {client} reads {record}"
             );
         }
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_bookings)]
+async fn a_column_for_some_users_alone_is_described_and_labelled_as_any_other(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut booking = line_up().await?;
+    booking.update().kind(MeetupKind::Workshop).await?;
+    for (role, kind) in [
+        (Role::Admin, json!({ "value": "workshop", "label": "Workshop" })),
+        (Role::Editor, Value::Null),
+    ] {
+        let reader = staff(role).await?;
+        // One document describes the resource to every script.
+        let described = app.halogen().tenant(&forge).api(&reader).openapi().await;
+        described.assert_ok();
+        let row = &described.json()["components"]["schemas"]["bookings.row"]["properties"];
+        assert!(row["title"].is_object() && row["kind"].is_object(), "{row}");
+
+        let listed = app
+            .halogen()
+            .tenant(&forge)
+            .mcp(&reader)
+            .tool(Tool::ListRecords, json!({ "resource": "bookings" }))
+            .await;
+        listed.assert_ok();
+        let records = &listed.structured()["records"];
+        let record = records
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|record| record["key"] == booking.id.to_string());
+        let record = record.expect("the booking is on the page");
+        assert_eq!(record["attributes"]["kind"], kind, "{role:?} reads {record}");
     }
     Ok(())
 }
