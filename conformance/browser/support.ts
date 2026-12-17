@@ -497,3 +497,46 @@ export function smallTargets(page: Page, min: number) {
         [CONTROLS, min] as const,
     );
 }
+
+type Question = { ask: string; steps: { text?: string }[] };
+
+/** The Forge's scripted provider: its questions, and the closing words of each. */
+export const script = JSON.parse(
+    readFileSync(fileURLToPath(new URL('../assistant/script.json', import.meta.url)), 'utf8'),
+) as { questions: Question[]; otherwise: string; failed: string };
+
+/** The closing words of the script's `question`, with each `{n/pointer}` filled from `values`. */
+export function closing(question: string, values: Record<string, string | number> = {}) {
+    const asked = script.questions.find((each) => each.ask === question);
+    const words = asked?.steps.findLast((step) => step.text && !('calls' in step))?.text;
+    if (!words) throw new Error(`The script has no closing words for "${question}".`);
+    return words.replace(/\{(\d+\/[^}]+)\}/g, (place, pointer: string) => String(values[pointer] ?? place));
+}
+
+/**
+ * Opens the assistant from the top bar, in the panel's words: beside the page, a region, or over it on a phone, a
+ * dialog.
+ */
+export async function openAssistant(page: Page, said: Record<string, string>, role: 'region' | 'dialog' = 'region') {
+    await page.getByRole('button', { name: said['assistant.open'], exact: true }).click();
+    const panel = page.getByRole(role, { name: said['assistant.title'], exact: true });
+    await expect(panel).toBeVisible();
+    return panel;
+}
+
+/** The assistant's answers in `panel`, each under its heading. */
+export const answers = (panel: Locator, said: Record<string, string>) =>
+    panel
+        .getByRole('article')
+        .filter({ has: panel.page().getByRole('heading', { name: said['assistant.title'], exact: true }) });
+
+/** Sends `question` from the composer and returns its answer once the run has written it. */
+export async function ask(panel: Locator, said: Record<string, string>, question: string) {
+    const before = await answers(panel, said).count();
+    const composer = panel.getByRole('textbox', { name: said['assistant.composer.label'], exact: true });
+    await composer.fill(question);
+    await composer.press('Enter');
+    await expect(answers(panel, said)).toHaveCount(before + 1);
+    await expect(panel.getByRole('button', { name: said['assistant.stop'], exact: true })).toHaveCount(0);
+    return answers(panel, said).last();
+}
