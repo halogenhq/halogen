@@ -415,3 +415,9 @@ func streamError(message, fallback string) error {
 
 // unended is a stream that stops before the step ends.
 var unended = errors.New("the stream ended before the step did")
+
+// withoutKey is a provider as a log or a format shows it: its wire, its base URL
+// and its model, never its key.
+func withoutKey(wire, baseURL, model string) string {
+	return fmt.Sprintf("%s(%s, %s)", wire, baseURL, model)
+}

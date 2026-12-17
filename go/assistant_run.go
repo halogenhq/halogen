@@ -159,7 +159,7 @@ func (p *panel) admitMessage(r *web.Request) (*web.Response, error) {
 	if settings.DailyTokenBudget == nil {
 		return nil, nil
 	}
-	now, midnight := budgetDay(r)
+	now, midnight := p.budgetDay(r)
 	spent, err := p.ai.conversations.TokensSince(r, auth.ID(r), midnight)
 	if err != nil || spent < *settings.DailyTokenBudget {
 		return nil, err
@@ -168,12 +168,18 @@ func (p *panel) admitMessage(r *web.Request) (*web.Response, error) {
 	return tooMany(midnight.Add(24 * time.Hour).Sub(now)), nil
 }
 
-// budgetDay is now and the day's start in UTC, which a budget counts from,
-// as a host's cost and the same in every case.
-func budgetDay(ctx context.Context) (time.Time, time.Time) {
-	now := date.Now(ctx).UTC()
+// budgetDay is now and the day's start in the panel's own time zone, which
+// a budget counts from, whatever a user's own zone.
+func (p *panel) budgetDay(ctx context.Context) (time.Time, time.Time) {
+	zone := time.UTC
+	if p.languages.timezone != "" {
+		if location, err := time.LoadLocation(p.languages.timezone); err == nil {
+			zone = location
+		}
+	}
+	now := date.Now(ctx).In(zone)
 
-	return now, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return now, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, zone)
 }
 
 // The user's message, as the contract writes it.
@@ -667,7 +673,7 @@ func (p *panel) withinBudget(r *web.Request) error {
 	if budget == nil {
 		return nil
 	}
-	_, midnight := budgetDay(r)
+	_, midnight := p.budgetDay(r)
 	spent, err := p.ai.conversations.TokensSince(r, auth.ID(r), midnight)
 	if err != nil || spent < *budget {
 		return err
