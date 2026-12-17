@@ -89,15 +89,17 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
                             let scoped = ::laravel::model::Relation::query(ResourceModel::#relation, |query| {
                                 resource.authorization().scope(user, ::halogen::ModelQuery::new(query)).downcast()
                             });
-                            ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), scoped).await?;
+                            ::laravel::model::ModelList::load(&mut *models, scoped).await?;
                         } else {
+                            is_loaded = false;
                             // The resource's own query may have loaded the relation already.
-                            model.#relation = ::core::default::Default::default();
+                            for model in models.iter_mut() {
+                                model.#relation = ::core::default::Default::default();
+                            }
                         }
                     }
                     ::core::option::Option::None => {
-                        ::laravel::model::ModelList::load(::core::slice::from_mut(&mut *model), ResourceModel::#relation)
-                            .await?;
+                        ::laravel::model::ModelList::load(&mut *models, ResourceModel::#relation).await?;
                     }
                 }
             }
@@ -115,19 +117,21 @@ pub(super) fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) 
         }
     });
     quote! {
-        /// Loads into the record the relations that the infolist's relationship entries show with the
+        /// Loads into the records the relations that the infolist's relationship entries show with a
         /// record, or with the lazy section whose key is `section`, through their related models'
-        /// resources in `related`.
+        /// resources in `related`, and answers whether the user may view the records of each.
         async fn load_entry_relations(
-            model: &mut ResourceModel,
+            models: &mut [ResourceModel],
             infolist: &::halogen::macro_support::InfolistSpec,
             section: ::core::option::Option<&str>,
             user: ::core::option::Option<&#user>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],
-        ) -> ::laravel::Result<()> {
-            let _ = (&model, infolist, section, user, related);
+        ) -> ::laravel::Result<bool> {
+            let _ = (&models, infolist, section, user, related);
+            #[allow(unused_mut)]
+            let mut is_loaded = true;
             #(#loads)*
-            ::core::result::Result::Ok(())
+            ::core::result::Result::Ok(is_loaded)
         }
 
         /// The relations of the infolist's relationship and aggregate entries, with their related

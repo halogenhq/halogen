@@ -165,7 +165,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                     let view = allows(scope, user, &model, ::halogen::RecordAbility::View);
                     trace.authorize(decisions.reading(user, &model, view)).await?.authorize()?;
                     if let ::core::option::Option::Some(infolist) = infolist {
-                        load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
+                        load_entry_relations(::core::slice::from_mut(&mut model), infolist, ::core::option::Option::None, user, related).await?;
                     }
                     let record = ::halogen::ErasedRecord::owned(resource.slug(), model);
                     let read = ::halogen::macro_support::ReadRecord::with_decisions(record, decisions);
@@ -176,6 +176,29 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                         }
                         ::core::option::Option::None => guest_record(resource, &read).await,
                     }
+                })
+            }
+
+            fn viewed_records<'a>(
+                &'a self,
+                resource: ::halogen::macro_support::Declared<'a, #user>,
+                user: &'a #user,
+                keys: &'a [::std::string::String],
+                related: ::halogen::macro_support::Related<'a, #user>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, (::std::vec::Vec<::halogen::ErasedRecord<'static>>, bool)> {
+                ::std::boxed::Box::pin(async move {
+                    let (infolist, user) = (resource.infolist.as_ref(), ::core::option::Option::Some(user));
+                    let query = scoped(user, self.current_scope())
+                        .filter(model_facts().route_key_column().is_in(model_facts().route_keys(keys)));
+                    let (query, mut is_complete) =
+                        with_entry_aggregates(query, infolist, ::core::option::Option::None, user, related).await?;
+                    let mut models = query.get().await?;
+                    if let ::core::option::Option::Some(infolist) = infolist {
+                        is_complete &=
+                            load_entry_relations(&mut models, infolist, ::core::option::Option::None, user, related).await?;
+                    }
+                    let records = models.into_iter().map(|model| ::halogen::ErasedRecord::owned(resource.slug(), model));
+                    ::core::result::Result::Ok((records.collect(), is_complete))
                 })
             }
 
@@ -219,7 +242,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                     let ::core::option::Option::Some(infolist) = &resource.infolist else {
                         return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                     };
-                    load_entry_relations(&mut model, infolist, ::core::option::Option::Some(section), user, related).await?;
+                    load_entry_relations(::core::slice::from_mut(&mut model), infolist, ::core::option::Option::Some(section), user, related).await?;
                     let Value::Object(attributes) = to_json(&model)? else {
                         return ::core::result::Result::Ok(::halogen::schema::EntryStates::default());
                     };

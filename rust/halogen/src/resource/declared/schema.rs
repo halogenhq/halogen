@@ -10,14 +10,14 @@ use crate::broadcast::LiveEvent;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::macro_support::{
-    FormActionEntry, create_access, fill_access, form_access, form_for, resource_table, table_for,
+    FormActionEntry, create_access, fill_access, form_access, form_for, record_form_access, resource_table, table_for,
 };
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
-    BoxFuture, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage,
-    ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer,
-    exposed_schema, index_attributes,
+    BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders,
+    RecordLessPage, ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess,
+    TableAnswer, exposed_schema, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::spec::TableSpec;
@@ -135,10 +135,12 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         fields.any(|field| field.name() == name && field.formats_state())
     }
 
-    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
-        let expansions = self.parts.tables().filter_map(TableSpec::expansion);
-        let infolists = self.parts.infolist.iter().chain(expansions);
-        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    fn infolist(&self) -> Option<&InfolistSpec> {
+        self.parts.infolist.as_ref()
+    }
+
+    fn expansion(&self) -> Option<&InfolistSpec> {
+        self.table().expansion()
     }
 
     fn other_tables(&self) -> Vec<&TableSpec> {
@@ -249,6 +251,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
         Box::pin(form_access(self, &self.parts.form, user))
+    }
+
+    fn record_form_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, FieldAccess> {
+        Box::pin(async move { record_form_access(self, &self.edit_form(), user, record).await })
     }
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {

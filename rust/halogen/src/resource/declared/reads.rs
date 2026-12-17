@@ -8,7 +8,9 @@ use crate::form::OPTIONS_LIMIT;
 use crate::resource::engine::finders::{find_key, record_links, tree_node};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
-use crate::resource::{BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, RecordOptions, TableQuery};
+use crate::resource::{
+    BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, RecordOptions, TableQuery, ViewedRecords,
+};
 use crate::schema::{self, props::ColumnSummaries};
 use crate::{PanelUser, Resource};
 
@@ -55,6 +57,35 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
             return Box::pin(async { Err(laravel::abort(403)) });
         }
         self.typed.view_record(self, user, key, related)
+    }
+
+    fn viewed_records<'a>(
+        &'a self,
+        user: &'a U,
+        keys: &'a [String],
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Option<ViewedRecords>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        Box::pin(async move {
+            let (records, is_complete) = match self.typed.viewed_records(self, user, keys, related).await {
+                Ok(viewed) => viewed,
+                // Such as a required relation whose record is gone, which fails the View page alone.
+                Err(error) => {
+                    let resource = self.slug();
+                    tracing::warn!(resource, %error, "a record can't load what its View page shows");
+                    return Ok(None);
+                }
+            };
+            let records = records
+                .into_iter()
+                .map(|record| Ok((self.model.route_key_of(&record)?, record)));
+            Ok(Some(ViewedRecords {
+                records: records.collect::<laravel::Result<_>>()?,
+                is_complete,
+            }))
+        })
     }
 
     fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
