@@ -24,7 +24,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Ok(caller) => caller,
     };
     panel.enter_as(&request, &caller.user);
-    panel.layout.form_defaults.share();
+    panel.share_forms();
     resource_server::enter_tenant(&panel, &caller, &mut request).await?;
     mcp::serve(panel.erased(), caller, request).await
 }

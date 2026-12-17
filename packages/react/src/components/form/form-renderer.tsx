@@ -110,6 +110,8 @@ const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
 // The assistant's suggestion for a field, which only a form that got one loads.
 const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
+// Only a form with translatable fields shows it.
+const LocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'LocaleSwitcher');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
@@ -133,6 +135,7 @@ export function FormRenderer({
     const processing = useFormSelector(store, (form) => form.processing);
     const failed = useFormSelector(store, (form) => Object.keys(form.errors).length > 0);
     const focused = useFormSelector(store, (form) => form.fields.find((field) => field.autofocus)?.name);
+    const translates = useFormSelector(store, (form) => form.locales !== undefined);
     const given = useKept({
         resourceUrl,
         optionsUrl,
@@ -150,7 +153,7 @@ export function FormRenderer({
     useFocusFirstError(root, processing, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => preload(components, operation), [components, operation]);
-    const form = row ? (
+    const fields = row ? (
         <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
@@ -162,6 +165,17 @@ export function FormRenderer({
                 <Items components={components} columns={context.columns} fallback="full" context={context} />
             )}
         </GridLayout>
+    );
+    // The translatable fields show one content locale at a time, which the switcher above them picks.
+    const form = translates ? (
+        <div className="flex flex-col gap-field">
+            <Suspense fallback={<Skeleton className="h-control w-48" />}>
+                <LocaleSwitcher store={store} />
+            </Suspense>
+            {fields}
+        </div>
+    ) : (
+        fields
     );
     return (
         <FormActionsProvider value={store}>

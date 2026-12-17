@@ -16,6 +16,7 @@ mod secret;
 pub(crate) mod spec;
 pub(crate) mod state;
 mod text;
+pub(crate) mod translatable;
 
 pub use actions::FormActions;
 pub use defaults::FormDefaults;
@@ -92,6 +93,7 @@ pub(crate) use spec::{FormComponentSpec, FormSpec, Restriction, fields_json_sche
 pub use state::{FormState, StateUpdated};
 pub(crate) use state::{hydrate_extra_inputs, update_state};
 pub use text::{Slot, Text};
+pub use translatable::{Translation, TranslationDriver};
 
 use std::collections::BTreeMap;
 use std::marker::PhantomData;

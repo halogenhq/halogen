@@ -89,6 +89,7 @@ pub struct Field {
     items: Option<Items>,
     max_items_for_processing: Option<usize>,
     extra_input: bool,
+    join_row: bool,
     value_type: Option<&'static str>,
     value_json_schema: Option<fn() -> Schema>,
     unique_where: Option<UniqueWhere>,
@@ -97,6 +98,9 @@ pub struct Field {
     live_validation: Option<bool>,
     after_state_updated: Option<StateHook>,
     actions: FieldActions,
+    translatable: bool,
+    locale_map: bool,
+    required_locales: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,6 +172,7 @@ impl Field {
             items: None,
             max_items_for_processing: None,
             extra_input: false,
+            join_row: false,
             value_type: None,
             value_json_schema: None,
             unique_where: None,
@@ -176,6 +181,9 @@ impl Field {
             live_validation: None,
             after_state_updated: None,
             actions: FieldActions::default(),
+            translatable: false,
+            locale_map: false,
+            required_locales: Vec::new(),
         }
     }
 
@@ -248,6 +256,55 @@ impl Field {
     /// form validates and hands to the resource's hooks, and never writes.
     pub fn is_extra_input(&self) -> bool {
         self.extra_input
+    }
+
+    /// Whether the field holds a relation manager's join row, which no column of the related model
+    /// holds.
+    pub fn is_join_row(&self) -> bool {
+        self.join_row
+    }
+
+    pub(crate) fn mark_join_row(&mut self) {
+        self.join_row = true;
+    }
+
+    /// Whether the field keeps a value for each of the panel's content locales, in a JSON column
+    /// that maps each locale to its value.
+    pub fn is_translatable(&self) -> bool {
+        self.translatable
+    }
+
+    pub(crate) fn writes_locale_map(&self) -> bool {
+        self.locale_map
+    }
+
+    pub(crate) fn required_locales(&self) -> &[String] {
+        &self.required_locales
+    }
+
+    // The locales that a required translatable field needs a value in: those it names, or else the panel's first.
+    pub(crate) fn locales_required(&self) -> Vec<String> {
+        self.locales_required_after(super::translatable::first())
+    }
+
+    pub(crate) fn locales_required_after(&self, first: Option<String>) -> Vec<String> {
+        if self.required_locales.is_empty() {
+            first.into_iter().collect()
+        } else {
+            self.required_locales.clone()
+        }
+    }
+
+    pub(crate) fn set_translatable(&mut self) {
+        self.translatable = true;
+    }
+
+    pub(crate) fn set_locale_map(&mut self) {
+        self.locale_map = true;
+    }
+
+    pub(crate) fn set_required_locales(&mut self, locales: Vec<String>) {
+        self.required_locales = locales;
     }
 
     /// The column's `unique` rule as the field's `unique_where` changes it, or else `rule` as it is.
@@ -339,7 +396,9 @@ impl Field {
             None => self.value_json_schema.map_or_else(any, |schema| schema()),
         };
         let mut value = self.rules.json_schema(base);
-        if self.nullable {
+        if self.translatable {
+            value = self.locales_json_schema(value, operation);
+        } else if self.nullable {
             value = nullable(value);
         }
         value.insert("title".into(), self.label().into());
@@ -357,6 +416,26 @@ impl Field {
             value.insert("default".into(), default.clone());
         }
         value
+    }
+
+    // An object of the content locales, each holding the field's value or null, which requires those that the page
+    // requires.
+    fn locales_json_schema(&self, value: Schema, operation: Operation) -> Schema {
+        let locale = nullable(value).to_value();
+        let properties: Map<String, Value> = super::translatable::codes()
+            .into_iter()
+            .map(|code| (code, locale.clone()))
+            .collect();
+        let required = if self.is_required_on(operation) {
+            self.locales_required()
+        } else {
+            Vec::new()
+        };
+        super::json_schema::schema(serde_json::json!({
+            "type": "object",
+            "properties": properties,
+            "required": required,
+        }))
     }
 
     /// Whether the field uploads files, which a client that writes without the panel's pages can't
@@ -388,9 +467,37 @@ impl Field {
     /// date of a timestamp picked without its time: a text without the characters that its
     /// `strip_characters` lists and, when it trims, without the whitespace at its start and end,
     /// then after its `dehydrate_state` hooks.
+    ///
+    /// A translatable field does so for each locale's value, and a blank one becomes `null`, which
+    /// removes the locale.
     pub fn dehydrate_state(&self, value: Value) -> Value {
+        if self.translatable {
+            return self.each_locale(value, |value| {
+                let value = self
+                    .dehydrate
+                    .iter()
+                    .fold(self.clean(value), |value, hook| (hook.0)(value));
+                if super::translatable::is_blank(&value) {
+                    Value::Null
+                } else {
+                    value
+                }
+            });
+        }
         let value = self.clean(value);
         self.dehydrate.iter().fold(value, |value, hook| (hook.0)(value))
+    }
+
+    fn each_locale(&self, value: Value, mut each: impl FnMut(Value) -> Value) -> Value {
+        match value {
+            Value::Object(translations) => Value::Object(
+                translations
+                    .into_iter()
+                    .map(|(locale, value)| (locale, each(value)))
+                    .collect(),
+            ),
+            value => value,
+        }
     }
 
     /// Whether the field trims its text: a text field does unless its `without_trim`, or the panel's
@@ -432,6 +539,11 @@ impl Field {
     /// The value the edit and View pages show for the record's `value`, after its `format_state`
     /// hooks.
     pub fn format_state(&self, value: Value) -> Value {
+        if self.translatable {
+            return self.each_locale(value, |value| {
+                self.format.iter().fold(value, |value, hook| (hook.0)(value))
+            });
+        }
         self.format.iter().fold(value, |value, hook| (hook.0)(value))
     }
 
@@ -511,8 +623,9 @@ impl Field {
             label: self.label(),
             required,
             without_required_mark: self.without_required_mark,
-            translatable: false,
-            required_locales: Vec::new(),
+            translatable: self.translatable,
+            // Without its own, a field requires the form's first locale, which the form's `locales` says.
+            required_locales: self.required_locales.clone(),
             required_on: if required {
                 Vec::new()
             } else {
