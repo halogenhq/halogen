@@ -28,9 +28,8 @@ mod widgets;
 
 use std::sync::Arc;
 
-use halogen::cluster::ClusterInfo;
 use halogen::i18n::Label;
-use halogen::{Cluster, Panel, PanelId, Plugin};
+use halogen::{Cluster, Panel, PanelId, Placement, Plugin};
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::{Providers, ServiceProvider};
@@ -49,8 +48,7 @@ type Configure = Arc<dyn Fn(&mut spatie_health::Health) -> spatie_health::Result
 #[derive(Clone, Default)]
 pub struct Health {
     configure: Option<Configure>,
-    cluster: Option<ClusterInfo>,
-    navigation_group: Option<Label>,
+    placement: Placement,
 }
 
 impl Health {
@@ -68,13 +66,13 @@ impl Health {
 
     /// Files the page in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        self.cluster = Some(ClusterInfo::of::<C>());
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
     /// Files the page under the application's sidebar `group`.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-        self.navigation_group = Some(group.into());
+        self.placement = self.placement.navigation_group(group);
         self
     }
 
@@ -101,14 +99,10 @@ impl<U: HealthUser, P: PanelId> Plugin<U, P> for Health {
     }
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        let (cluster, group) = (self.cluster, self.navigation_group.clone());
+        let placement = self.placement.clone();
         panel
             .catalog::<HealthText>()
-            .page_with::<HealthPage<U>>(move |page| match (cluster, group) {
-                (Some(cluster), _) => page.cluster(cluster),
-                (None, Some(group)) => page.navigation_group(group),
-                (None, None) => page,
-            })
+            .page_with::<HealthPage<U>>(move |page| page.placement(&placement))
             .widget_with::<HealthSummary<U, P>>(|widget| widget.visible_for(HealthPolicy::view::<U>))
     }
 }

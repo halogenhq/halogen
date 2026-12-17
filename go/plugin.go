@@ -35,8 +35,7 @@ import (
 // in code for one panel.
 type Plugin[U User] struct {
 	configure []func(*spatie.Config)
-	cluster   *halogen.Cluster
-	group     i18n.Label
+	placement halogen.Placement
 }
 
 // New returns the plugin with the checks that configure registers, beside the
@@ -49,7 +48,7 @@ func New[U User](configure ...func(*spatie.Config)) *Plugin[U] {
 // Cluster files the page in the application's cluster, under its path and in
 // its sub-navigation.
 func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
-	p.cluster = cluster
+	p.placement.Cluster(cluster)
 
 	return p
 }
@@ -57,7 +56,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // NavigationGroup files the page under the application's sidebar group labeled
 // label, words or a catalog's label.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
-	p.group = i18n.LabelOf(label)
+	p.placement.NavigationGroup(label)
 
 	return p
 }
@@ -84,13 +83,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds the page where the application files it, and the summary to the
 // home dashboard, for the users who see the checks.
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
-	page := healthPage[U]()
-	switch {
-	case p.cluster != nil:
-		page.Cluster(p.cluster)
-	case p.group.Key() != "":
-		page.NavigationGroup(p.group)
-	}
+	page := healthPage[U]().Placement(&p.placement)
 	panel.
 		Catalog(catalog).
 		Pages(page).
