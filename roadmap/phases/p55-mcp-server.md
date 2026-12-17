@@ -76,7 +76,7 @@
 - **Confirmation through the panel's page:** a client without form elicitation confirms in the panel only where P8 T8.11's deep link exists, a list row's action with a modal. Bulk, resource, page and relation-manager actions, and a soft-deleting resource's delete, refuse it with `confirmation_unavailable` until the renderer's action runner opens them from a link.
 - **HTTP cases for MCP (done):** a case sends a captured text in its JSON body too, as an MRTR exchange repeats its `requestState` there. `mcp/confirmed-delete` asks, refuses the answer for another comment, deletes and refuses the answer again.
 - **An SDK client end to end:** the acceptance's rmcp client, which connects to the served Forge with a personal access token, lists the posts in review and publishes one after confirming, isn't written; `conformance/browser/mcp.spec.ts` sends JSON-RPC requests of its own. Place: the review desk, beside `mcp.spec.ts`.
-- **The review desk's age:** T55.7's "in review for over a week" needs the time a post entered review and a date filter on it in Posts' table; the `needs_review` tab gives "in review with no reviewer" alone. Place: Posts' table (`rust/examples/demo/src/admin/resources/posts.rs`).
+- **The review desk's age (done):** a post keeps the time that it last entered review, `submitted_at`, which its model sets on any write that moves it there. The posts' table has a column, hidden by default, and a date filter of it, so an editor's agent asks for the `needs_review` tab filtered by it.
 
 **Acceptance**
 - The MCP conformance suite passes against the demo (CI).

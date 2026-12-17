@@ -469,6 +469,9 @@ func post(
 		ReadingTime:     new(int32(4 + (index*7)%15)),
 		CreatedAt:       at(ctx, -daysAgo, 3, 0),
 	}
+	if reviewer != nil {
+		p.SubmittedAt = new(at(ctx, -daysAgo, 9, 0))
+	}
 	if id, ok := sections[subject.section]; ok {
 		p.CategoryID = &id
 	}
@@ -616,6 +619,7 @@ func anvil(ctx context.Context, editor, admin *models.User) error {
 			Excerpt:       &s.teaser,
 			Content:       new("<p>" + s.teaser + "</p>"),
 			Stage:         models.StageInReview,
+			SubmittedAt:   new(at(ctx, -daysAgo, 9, 0)),
 			Published:     s.published,
 			ReadingTime:   new(int32(6)),
 			CreatedAt:     at(ctx, -daysAgo, 3, 0),
