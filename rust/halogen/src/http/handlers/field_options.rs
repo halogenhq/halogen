@@ -97,12 +97,7 @@ pub(crate) async fn options<U: PanelUser>(
     } else {
         None
     };
-    if resource
-        .identity()
-        .relationships()
-        .iter()
-        .any(|(name, _)| *name == field)
-    {
+    if resource.schema().relationships().iter().any(|(name, _)| *name == field) {
         // A read-only select shows its choice from the page's option labels and never searches.
         if access.is_read_only(field) {
             return Err(laravel::abort(403));
@@ -313,7 +308,7 @@ async fn create_form<U: PanelUser>(
 
 async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str) -> laravel::Result<String> {
     related
-        .identity()
+        .reads()
         .route_key_of(user, key)
         .await?
         .ok_or_else(|| laravel::abort(404))

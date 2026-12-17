@@ -21,9 +21,8 @@ use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
-use crate::relation_manager::{
-    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name, scoped_query,
-};
+use crate::relation_manager::{ManagerAction, ManagerHeaderAction, OwnedBy, RELATION, prop_name, scoped_query};
+use crate::resource::engine::managers::{LINKED, ManagesRelation};
 use crate::resource::{key_segment, lens_path};
 use crate::schema::PageComponent;
 use crate::table::SortDirection;

@@ -499,7 +499,7 @@ where
             .iter()
             .filter(|resource| resource.identity().parent_model().is_none())
         {
-            let relationships = resource.identity().relationships().into_iter();
+            let relationships = resource.schema().relationships().into_iter();
             let mut offers: Vec<(&str, &str, &str)> = relationships
                 .filter(|(_, related)| *related == model)
                 .flat_map(|(name, _)| [("fields", name, ""), ("filters", name, "")])

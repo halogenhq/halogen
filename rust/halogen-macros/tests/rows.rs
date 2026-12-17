@@ -7,9 +7,9 @@ mod models {
     pub use super::support::User;
 }
 
-use halogen::Resource;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::table::{Group, IconColumn, SearchMode, SelectFilter, Table, TernaryFilter, TextColumn};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, HasMany, model};
@@ -145,7 +145,7 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 #[test]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
     assert_eq!(
-        IndirectColumnResource::new().identity().problems(),
+        IndirectColumnResource::new().schema().problems(),
         [
             "IndirectColumnResource can't show `published` on the list page: write its column as `Post::published` in \
           `table()`"
@@ -282,7 +282,7 @@ impl halogen::ResourceHooks for CursorCountResource {
 #[test]
 fn a_cursor_paginated_table_cant_sort_by_a_count() {
     assert_eq!(
-        CursorCountResource::new().identity().problems(),
+        CursorCountResource::new().schema().problems(),
         [
             "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count. Remove \
           `sortable()` or `cursor_paginate()`"
@@ -305,7 +305,7 @@ impl halogen::ResourceHooks for CursorAuthorResource {
 
 #[test]
 fn a_cursor_paginated_table_sorts_by_a_required_relationships_column() {
-    assert!(CursorAuthorResource::new().identity().problems().is_empty());
+    assert!(CursorAuthorResource::new().schema().problems().is_empty());
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
@@ -322,7 +322,7 @@ impl halogen::ResourceHooks for SortedRepliesResource {
 #[test]
 fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
     assert_eq!(
-        SortedRepliesResource::new().identity().problems(),
+        SortedRepliesResource::new().schema().problems(),
         [
             "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column through a \
           `#[belongs_to]` relation, whose foreign key the record holds"
@@ -354,7 +354,7 @@ fn a_table_groups_by_a_related_record_only_through_a_belongs_to_relation() {
         .collect();
     assert_eq!(names, [("user__name", "User"), ("replies__votes", "Replies")]);
     assert_eq!(
-        resource.identity().problems(),
+        resource.schema().problems(),
         [
             "GroupedArticleResource can't group by `replies__votes`: a table groups by a related record through a \
           `#[belongs_to]` relation, whose foreign key the record holds"

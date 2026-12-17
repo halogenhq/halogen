@@ -13,6 +13,7 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::i18n::Label;
+use halogen::macro_support::ResourceCapabilities;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;

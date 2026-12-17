@@ -241,18 +241,18 @@ pub(crate) fn typed_methods(user: &Path) -> TokenStream {
             &'a self,
             slug: &'a str,
             user: &'a #user,
-            key: ::halogen::discussions::DiscussionKey<'a>,
+            key: ::halogen::macro_support::DiscussionKey<'a>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::ErasedRecord<'static>>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let model = match key {
-                    ::halogen::discussions::DiscussionKey::Route(key) => {
+                    ::halogen::macro_support::DiscussionKey::Route(key) => {
                         let ::core::result::Result::Ok(route_key) = ::halogen::macro_support::parse_key::<RouteKey>(key) else {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         };
                         find_by_route_key(::core::option::Option::Some(user), route_key, scope).await?
                     }
-                    ::halogen::discussions::DiscussionKey::Primary(key) => {
+                    ::halogen::macro_support::DiscussionKey::Primary(key) => {
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let ::core::result::Result::Ok(key) =
                             ::halogen::macro_support::parse_key::<<ResourceModel as ::laravel::model::Model>::Key>(key)
