@@ -436,6 +436,12 @@ func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
 	})
 
 	wantProblem(t, err, "has 2 columns for 1 components")
+
+	bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Table(entries.NewTableColumn("Body")).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }))
+	})
 }
 
 func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
