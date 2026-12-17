@@ -116,14 +116,17 @@ func TestTheAssistantIsOffWhileAnAdminActsAsSomeoneElse(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	admin, editor := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleEditor)
+	// A page offers the assistant only with a provider.
+	halogentest.FakeAssistant(t, client)
+	tests.AsUser(client, editor).Get(forgeAssistant + "/posts").AssertOK().Prop[map[string]any]("panel.assistant")
 
+	// The impersonation's session replaces the client's, so it comes last.
 	impersonated := halogentest.ImpersonatedBy(client.WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, editor)
 	}), "/admin", admin, editor)
 	impersonated.Get(forgeAssistant + "/assistant/conversations").AssertStatus(http.StatusNotFound)
 	// Nor does a page offer it.
 	impersonated.Get(forgeAssistant + "/posts").AssertOK().AssertPropMissing("panel.assistant")
-	tests.AsUser(client, editor).Get(forgeAssistant + "/posts").AssertOK().Prop[map[string]any]("panel.assistant")
 }
 
 func TestARunThatNeverEndsStopsAtItsStepsLimit(t *testing.T) {
