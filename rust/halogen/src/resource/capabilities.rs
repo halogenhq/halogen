@@ -601,7 +601,7 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
     /// The record of the View page, which shows the infolist, or else the form read-only, and which the
     /// HTTP API and the MCP server read too, with or without the page. `related`
-    /// holds the resources of the [`entry_relations`](ResourceIdentity::entry_relations)' related
+    /// holds the resources of the [`entry_relations`](ResourceSchema::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
     /// there loads all of its records. A guest's record offers no action.
@@ -862,7 +862,7 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
     /// Restores the record in the trash whose route key is `key`, as
     /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
     /// transaction that the caller runs it in ends (see
-    /// [`transaction`](ResourceIdentity::transaction)): a record outside the user's query scope or the
+    /// [`transaction`](ResourceActions::transaction)): a record outside the user's query scope or the
     /// trash is a `404`, and one that the policy's `restore` refuses a `403`.
     fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
         let _ = (user, key);

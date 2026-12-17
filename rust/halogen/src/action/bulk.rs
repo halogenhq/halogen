@@ -36,7 +36,7 @@ const NAMED_REASONS: usize = 3;
 /// The records that a run of a bulk action selects: the rows that the user ticked, by route key,
 /// or every record that the list's search, filters and tab match, but the rows that the user
 /// unticked since, `{ "all": true, "except": [..] }`. Wherever a selection comes from, the table's
-/// "select all", a test or another client, it [resolves](Self::resolve) to the same keys, under
+/// "select all", a test or another client, it resolves to the same keys, under
 /// the table's [`max_selectable_records`](crate::table::Table::max_selectable_records) (D12).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
