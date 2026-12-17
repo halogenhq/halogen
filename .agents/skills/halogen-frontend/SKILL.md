@@ -276,7 +276,8 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 `packages/react/vite.config.ts` builds `dist/panel`, served under `/vendor/halogen-react/`: `app.js`, `app.css`, `fonts.css`, the modules under `runtime/` that the import map shares, `version.json`, `manifest.json` and hashed assets. A second config adds [`ssr.js`](#rendering-on-the-server). `writing-laravel-rust-packages` describes what the crate does with each.
 
 - **The shared modules** are core, its registry, Inertia's core and React adapter, the renderer's host API, TipTap's core and React itself. A module that a host must share joins the config and both backends' lists.
-- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `form`, `panel`, `records`, `lists`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel`, `records` and `record`.
+- **Groups.** `codeSplitting.groups` cuts what pages share by what a page is, with no plugin of ours: `react`, the named `icons`, `app`, `base`, `textarea`, `form`, `panel`, `records`, `lists`, `record-form`, `relations`, `record` and `table`. A group takes the modules that its `test` names with all that they import, except what a group above it took, so chunks import upwards alone. Login stops at `form`. The dashboard takes `panel` beyond `base`, a list `panel`, `records`, `lists` and `table`, and Create, Edit and View `form`, `panel` and `records`, with `record-form` for Create, `record-form` and `relations` for Edit, and `relations` and `record` for View.
+- **`textarea`** is the registry's textarea alone, which the form's input group imports and the assistant's and a discussion's composers draw, so that neither composer loads the form's group.
 - **A page's module is in no group,** since the manifest must keep its key for the backends to preload it.
 - **A module that moves between families** can make a page load a group that it has no other use for, as a static import of a module of `form` brings the whole `form` chunk. Name it in the `test` of the highest group whose pages all use it. The page's budget shows the miss, and the manifest says which chunk imports which.
 - **Lazy parts** stay out of the groups: a control, an editor, a chart, a table inside a page, a dialog, a confirmation, a menu, a filter, a discussion, the reorder's drag and drop, the assistant. A split must save more than its request costs, so a part that every page of a family draws belongs to the family.
@@ -292,7 +293,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
 | The assistant | With the intent: its button's pointer down or focus, its shortcut, or the palette's item |
 | The reorder's drag and drop | As the pointer or the focus reaches **Reorder**, or with the click |
-| A field's suggestion, the side panel's handle | With the first one that shows |
+| A field's suggestion, a form's table of contents, the side panel's handle | With the first one that shows |
 | The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
 | An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
@@ -307,11 +308,12 @@ A part that loads on use joins the map of its kind, so that one import serves bo
 | What | Where its limit is | Who measures it |
 |---|---|---|
 | The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
+| What opening the assistant loads on the dashboard, as "Assistant" | The same file | The same command |
 | `ssr.js`, as "Server" | The same file | The same command |
 | The round trips, requests and bytes of a page of The Forge, cold and repeated, and how soon the content of one that the server renders shows | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
 | What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
-- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
+- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component. "Assistant" adds the closure of `components/assistant/assistant.tsx` to the dashboard's.
 - To find what grew, read a build's manifest: compare each page's closure, chunk by chunk, with `main`'s committed one, and follow the `imports` of a chunk that a page shouldn't load. A build with `build.sourcemap` on a branch that never merges tells a chunk's bytes by module.
 - A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
 

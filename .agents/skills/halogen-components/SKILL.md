@@ -233,7 +233,7 @@ Rules of the kinds:
 
 ### The chunk and its placeholder
 
-The form's own chunk holds what nearly every form has: the text input, the textarea, the checkbox, the toggle, the light layouts and the content components. Anything else loads when a schema has it.
+The form's own chunk holds what nearly every form has: the text input, the checkbox, the toggle, the light layouts and the content components. Anything else loads when a schema has it, the textarea among them.
 
 1. Add `Name: () => import('@/components/fields/<name>')` to `chunks`, which is keyed by the schema's name.
 2. Draw it with `lazyExport(chunks.Name, 'NameField')`. A static import on the form's eager path undoes the split.
