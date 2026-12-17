@@ -83,6 +83,7 @@ type panel struct {
 	allowsPublicFilesDisk bool
 	maxPendingUploadBytes int64
 	exportsRetention      time.Duration
+	workbooks             bind.WorkbookReader
 	loginRateLimit        *rate.Limit
 	sessionLock           sessionLock
 	shell                 panelShell

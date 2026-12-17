@@ -12,7 +12,7 @@ use crate::resource::engine::viewer::ErasedUser;
 pub(crate) enum Argument {
     None,
     Value(FilterValue),
-    Choice(Option<bool>),
+    Choice(bool),
     Search(String),
 }
 
@@ -212,9 +212,9 @@ mod tests {
             query.push(format!("{user}: {argument:?}"));
             query
         });
-        let callback = closure.bind("mine", Argument::Choice(Some(true)));
+        let callback = closure.bind("mine", Argument::Choice(true));
         let ann = "ann".to_owned();
-        assert_eq!(callback.queried(&ann), ["ann: Choice(Some(true))"]);
+        assert_eq!(callback.queried(&ann), ["ann: Choice(true)"]);
         assert!(
             callback
                 .run(Box::new(Vec::<String>::new()), ErasedUser::new(&7_u32))
@@ -222,8 +222,8 @@ mod tests {
         );
         assert!(callback.run(Box::new(0_u8), ErasedUser::new(&ann)).is_none());
         assert_eq!(callback.owner(), "mine");
-        assert_eq!(callback, closure.bind("mine", Argument::Choice(Some(true))));
-        assert_ne!(callback, closure.bind("mine", Argument::Choice(None)));
+        assert_eq!(callback, closure.bind("mine", Argument::Choice(true)));
+        assert_ne!(callback, closure.bind("mine", Argument::Choice(false)));
     }
 
     #[test]

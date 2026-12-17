@@ -562,6 +562,7 @@
     "forms.fields.select.searching": "Đang tìm…",
     "forms.fields.select.failed": "Không tải được các lựa chọn.",
     "forms.fields.select.empty": "Không có lựa chọn nào.",
+    "forms.fields.select.waiting": "Chọn :label trước",
     "forms.fields.select.show_options": "Hiện các lựa chọn",
     "forms.fields.select.remove": "Bỏ :label",
     "forms.fields.select.move_up": "Chuyển :label lên",

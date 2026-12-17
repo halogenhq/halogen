@@ -8,7 +8,7 @@ use halogen::table::{
     DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
     SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
 };
-use halogen::widgets::Widgets;
+use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
@@ -337,7 +337,9 @@ impl halogen::ResourceHooks for SubscriberResource {
     }
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<AudienceGrowth>().add::<SubscribersByStatus>()
+        widgets
+            .add_with::<AudienceGrowth>(|widget| widget.on(WidgetPage::Index))
+            .add_with::<SubscribersByStatus>(|widget| widget.on(WidgetPage::Index))
     }
 
     /// Readers' personal data stays out of AI clients, whoever connects them.
