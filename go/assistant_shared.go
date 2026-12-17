@@ -18,16 +18,17 @@ const (
 	suggestEdits     = "suggest-edits"
 )
 
-// ownTools are what the message shares makes the model reach: the shared
-// context, and suggestions for a shared form.
+// ownTools are show-screen, and what the message shares makes the model
+// reach: the shared context, and suggestions for a shared form.
 func (x *run) ownTools() []assistant.ToolDefinition {
+	tools := []assistant.ToolDefinition{screenTool()}
 	if len(x.steps.Shared) == 0 {
-		return nil
+		return tools
 	}
-	tools := []assistant.ToolDefinition{{
+	tools = append(tools, assistant.ToolDefinition{
 		Name: getSharedContext, Parameters: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
 		Description: "Reads what the user shared with the message: a record, a list, a selection of records, a form with the values that the user typed, or a screen. Call it when the message speaks of \"this\" page, record or form.",
-	}}
+	})
 	if x.sharedForm() != nil {
 		tools = append(tools, assistant.ToolDefinition{
 			Name: suggestEdits,
@@ -55,6 +56,8 @@ func (x *run) sharedForm() *schema.SharedForm {
 // false for a call of the toolbox's.
 func (x *run) callOwn(call assistant.ToolCall) (assistant.ContentPart, bool) {
 	switch call.Name {
+	case showScreen:
+		return x.showScreen(call), true
 	case getSharedContext:
 		return x.answered(call, x.readShared()), true
 	case suggestEdits:

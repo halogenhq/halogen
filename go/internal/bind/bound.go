@@ -139,6 +139,9 @@ type Input struct {
 	// Related is the model whose records a relationship select chooses, or
 	// nil.
 	Related reflect.Type
+	// JoinRow is whether the field holds a relation manager's join row,
+	// whose fields Items gives, beside the related record's own.
+	JoinRow bool
 	// Exists is a relationship select's rule that its value is a record of
 	// the related model, which a write outside a panel checks, where no
 	// resource of that model bounds the records with its scope.

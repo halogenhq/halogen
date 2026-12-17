@@ -133,8 +133,34 @@ pub struct Form {
     /// server refuses the save with a `409`.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub locked: bool,
+    /// The content locales that the form's translatable fields hold a value in, and the one that it
+    /// shows first. Absent from a form without a translatable field.
+    pub locales: Option<FormLocales>,
     /// The form's fields, entries and layouts, in order.
     pub components: Vec<Component>,
+}
+
+/// The content locales of a form with translatable fields: each that the switcher offers, in the
+/// panel's order, and the one that the form shows first. The content locale is apart from the
+/// interface's language: an editor may write Vietnamese in an English panel.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormLocales {
+    /// The locales that the switcher offers, in the panel's order. The first is the one whose value
+    /// an expression over a translatable field reads, in the browser and on the server alike.
+    pub available: Vec<ContentLocale>,
+    /// The locale that the form shows first, one of `available`.
+    pub active: String,
+}
+
+/// A content locale that a form's switcher offers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentLocale {
+    /// Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
+    pub code: String,
+    /// Its name in the interface's language, such as "Vietnamese".
+    pub label: String,
 }
 
 /// What the View page shows of a record: entries, and layouts that hold them.

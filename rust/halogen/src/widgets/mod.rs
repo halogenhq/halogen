@@ -25,7 +25,9 @@ pub use aggregate::{
     Aggregate, AggregateQuery, Aggregates, Function, GroupRow, Grouped, Groups, MAX_GROUPS, Number, Partition,
     PartitionLabels, PartitionValue, StatAggregate, Summable, Trend, TrendRow, TrendValue, Within,
 };
-pub(crate) use aggregate::{OTHER, arranged, compared, decimal_average, grouped, last_buckets, zero_for_no_sum};
+pub(crate) use aggregate::{
+    OTHER, arranged, compared, decimal_average, grouped, last_buckets, other, ranked, zero_for_no_sum,
+};
 pub use chart::{ChartFilter, ChartWidget, Dataset};
 pub use halogen_macros::Widget;
 pub use stats::{EmptyState, ListUrl, Stat, StatsOverviewWidget};

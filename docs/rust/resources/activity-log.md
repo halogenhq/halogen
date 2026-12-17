@@ -35,7 +35,7 @@ Panels at different paths may share the table, and each reads the entries of its
 
 A create and a delete each write an entry, and an update writes one only when its data changes. A record action records its name, and a bulk run's entries, one per record, share a batch. The changes cover the form's columns, with secrets and values that Halogen can't serialize redacted.
 
-A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record. A `password` field's value is redacted.
+A save of a [schema page](../pages/schema-pages.md), such as the store's settings, writes an entry with the fields that it changed, under the page's slug and without a record. The value of a `password` field, and of any field over a `Secret`, is redacted.
 
 A save of a [record page](record-pages.md#react-to-a-save), such as a product's Stock page, is its record's update, with the form's columns and the page's own fields that it changed. A save that changes nothing writes none.
 
@@ -68,10 +68,10 @@ The log stores what each changed field held, so a secret in a plain text field i
 | To keep out | Do |
 |---|---|
 | The value of a model's column | Give it a type that Halogen redacts: `PasswordHash` or `Encrypted`. A column that the model doesn't serialize is redacted too. |
-| The value of a schema page's or a record page's field | Make the field a `password()` input. A repeater with one in its items is redacted whole. |
+| The value of a schema page's or a record page's field | Bind it to a [`Secret`](../forms/text-input.md#secret) member, or make it a `password()` input. A repeater with one in its items is redacted whole. |
 | Everything about a resource or a schema page | Add `without_activity_log` to its declaration. |
 
-Halogen can't tell that a plain text field named `api_key` is one, so check the settings' form before you turn the log on. An entry that the log already holds keeps its values. Delete it from `activity_log`, and replace the secret.
+A `Secret` puts the secret in the member's type, so every field over it is a password, with no setter to forget. No page or modal sends its value to the browser, and the log stores `[redacted]` for it. An entry that the log already holds keeps its values. Delete it from `activity_log`, and replace the secret.
 
 ## Authorize record history
 

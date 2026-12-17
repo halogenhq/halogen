@@ -4,7 +4,8 @@ use super::{Grant, ResourceScope, Scope};
 use crate::resource::Exposure;
 use crate::{RecordAbility, Resource};
 
-/// What an AI client asks to do with a resource, which [`can`] checks.
+/// What an AI client asks to do with a resource, which the panel checks against the resource's AI
+/// access, the credential's grant and the user's policies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operation<'a> {
     /// Read the resource's description: its fields, filters, sorts and actions.
@@ -40,9 +41,9 @@ impl Operation<'_> {
     }
 }
 
-/// What [`can`] says of an operation.
+/// What `can` says of an operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Decision {
+pub(crate) enum Decision {
     /// The resource's AI access, the grant and the policy all allow it.
     Allowed,
     /// The resource's AI access doesn't open the operation to AI clients, whatever the grant.
@@ -83,7 +84,7 @@ impl Decision {
 ///
 /// Fails when a policy method fails, or with a `500` when `record` isn't one of the resource's
 /// model's records.
-pub async fn can<U: Send + Sync + 'static>(
+pub(crate) async fn can<U: Send + Sync + 'static>(
     user: &U,
     grant: &Grant,
     resource: &dyn Resource<U>,

@@ -661,6 +661,7 @@ impl<U: Send + Sync + 'static> Run<U> {
             return Ok(Map::new());
         };
         form.access(user).await?.hide_in(&mut values);
+        values.retain(|name, _| !form.fields().any(|field| field.name() == name && field.is_password()));
         Ok(values)
     }
 }

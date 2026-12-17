@@ -1,0 +1,544 @@
+package rows
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strconv"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Function is what an aggregate computes over the rows of a query.
+type Function int
+
+const (
+	// FunctionCount counts the rows.
+	FunctionCount Function = iota
+	// FunctionSum adds a column up, 0 over no rows.
+	FunctionSum
+	// FunctionAvg averages a column.
+	FunctionAvg
+	// FunctionMin takes a column's least value.
+	FunctionMin
+	// FunctionMax takes a column's greatest value.
+	FunctionMax
+)
+
+// Kind is the kind of number that a column holds.
+type Kind int
+
+const (
+	// KindInteger is a whole number.
+	KindInteger Kind = iota
+	// KindFloat is a float.
+	KindFloat
+	// KindDecimal is an exact decimal, a numeric.Decimal.
+	KindDecimal
+)
+
+// KindOf returns the kind of number that a column of Go type t holds, and
+// false for a type that holds none: an integer, a float, a numeric.Decimal,
+// or a pointer to one.
+func KindOf(t reflect.Type) (Kind, bool) {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch {
+	case t == reflect.TypeFor[numeric.Decimal]():
+		return KindDecimal, true
+	case t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64:
+		return KindFloat, true
+	case t.Kind() >= reflect.Int && t.Kind() <= reflect.Uint64:
+		return KindInteger, true
+	}
+
+	return 0, false
+}
+
+// IsMoment reports whether a column of Go type t is a date or a moment,
+// which a trend buckets its rows by: a time.Time, a date.Date, or a pointer
+// to one.
+func IsMoment(t reflect.Type) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
+}
+
+// IsBoolean reports whether a column of Go type t is a bool, or a pointer to
+// one.
+func IsBoolean(t reflect.Type) bool {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t.Kind() == reflect.Bool
+}
+
+// Aggregate is a function over a column of a query's rows, which a count
+// takes none of.
+type Aggregate struct {
+	Function Function
+	Column   string
+	Kind     Kind
+}
+
+// Source is the rows that an aggregate reads: a typed builder's query or the
+// engine's Rows. The aggregate selects the columns that it reads alone.
+type Source interface {
+	Count(ctx context.Context) (int, error)
+	Select(columns ...string) *db.Query
+}
+
+// IsExactAverage reports whether a is the average of a decimal, which a sum
+// and a count give exactly: a database's average of a decimal is a float on
+// SQLite, which holds about 15 significant digits of an amount.
+func (a Aggregate) IsExactAverage() bool {
+	return a.Function == FunctionAvg && a.Kind == KindDecimal
+}
+
+// SQL returns the aggregate over value, a column of the rows or 1. An exact
+// average is the sum, which the rows' count of value divides.
+func (a Aggregate) SQL(value string) string {
+	switch {
+	case a.Function == FunctionCount:
+		return "count(*)"
+	case a.IsExactAverage():
+		return "sum(" + value + ")"
+	}
+
+	return [...]string{"", "sum", "avg", "min", "max"}[a.Function] + "(" + value + ")"
+}
+
+// Value returns the aggregate over the rows of source as a stat's value on
+// the wire, and as a float to compare, nil without a value: a count and a sum
+// of no rows are 0, and the others null.
+func Value(ctx context.Context, a Aggregate, source Source) (jsontext.Value, *float64, error) {
+	if a.Function == FunctionCount {
+		count, err := source.Count(ctx)
+		return encoded(count), new(float64(count)), err
+	}
+	over := db.TableSub(source.Select(a.Column), "halogen_rows")
+	switch {
+	case a.IsExactAverage():
+		average, err := exactAverage(ctx, a, over)
+		if err != nil || average == nil {
+			return jsontext.Value("null"), nil, err
+		}
+		return encoded(average.String()), new(average.Float64()), nil
+	case a.Function == FunctionAvg || a.Kind == KindFloat:
+		var value *float64
+		var err error
+		switch a.Function {
+		case FunctionAvg:
+			value, err = over.Avg[*float64](ctx, a.Column)
+		case FunctionSum:
+			var sum float64
+			sum, err = over.Sum[float64](ctx, a.Column)
+			value = &sum
+		case FunctionMin:
+			value, err = over.Min[*float64](ctx, a.Column)
+		default:
+			value, err = over.Max[*float64](ctx, a.Column)
+		}
+		if err != nil || value == nil {
+			return jsontext.Value("null"), nil, err
+		}
+		return encoded(*value), value, nil
+	}
+	var value *numeric.Decimal
+	var err error
+	switch a.Function {
+	case FunctionSum:
+		var sum numeric.Decimal
+		sum, err = over.Sum[numeric.Decimal](ctx, a.Column)
+		value = &sum
+	case FunctionMin:
+		value, err = over.Min[*numeric.Decimal](ctx, a.Column)
+	default:
+		value, err = over.Max[*numeric.Decimal](ctx, a.Column)
+	}
+	if err != nil || value == nil {
+		return jsontext.Value("null"), nil, err
+	}
+	float := value.Float64()
+	if a.Kind == KindDecimal {
+		return encoded(value.String()), &float, nil
+	}
+	if whole, err := strconv.ParseInt(value.String(), 10, 64); err == nil {
+		return encoded(whole), &float, nil
+	}
+
+	return encoded(value.String()), &float, nil
+}
+
+func encoded(value any) jsontext.Value {
+	text, _ := json.Marshal(value)
+
+	return text
+}
+
+type averageRow struct {
+	Total *numeric.Decimal `db:"total"`
+	Count int64            `db:"counted"`
+}
+
+func exactAverage(ctx context.Context, a Aggregate, over *db.Query) (*numeric.Decimal, error) {
+	column := db.From(ctx).Dialect().Quote(a.Column)
+	read, err := over.SelectRaw("sum(" + column + ") as total, count(" + column + ") as counted").Get[averageRow](ctx)
+	if err != nil || len(read) == 0 {
+		return nil, err
+	}
+
+	return DecimalAverage(read[0].Total, read[0].Count), nil
+}
+
+// DecimalAverage returns sum divided by count at sum's scale, rounding a tie
+// away from zero, as conformance/vectors/averages.json has it, and nil when
+// count is 0. sum's scale is the column's on PostgreSQL and MySQL, and the
+// stored values' on SQLite.
+func DecimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
+	if sum == nil || count == 0 {
+		return nil
+	}
+	average := sum.Div(numeric.FromInt(count), sum.Scale())
+
+	return &average
+}
+
+// Compared returns the aggregate over the rows of the last days days that
+// within gives, as Value does, and how it compares with the days before
+// them: the change from those, none when either has no value or the earlier
+// one is 0.
+func Compared(ctx context.Context, a Aggregate, days int, within func(from, to time.Time) Source) (jsontext.Value, *schema.StatComparison, error) {
+	now := date.Now(ctx).UTC()
+	window := time.Duration(days) * 24 * time.Hour
+	value, current, err := Value(ctx, a, within(now.Add(-window), now))
+	if err != nil {
+		return nil, nil, err
+	}
+	_, previous, err := Value(ctx, a, within(now.Add(-2*window), now.Add(-window)))
+	if err != nil {
+		return nil, nil, err
+	}
+	comparison := &schema.StatComparison{Days: int64(days)}
+	if current != nil && previous != nil && *previous != 0 {
+		comparison.Change = new((*current - *previous) / math.Abs(*previous))
+	}
+
+	return value, comparison, nil
+}
+
+// Calendar buckets moments by an interval, in UTC, its weeks starting on
+// WeekStart.
+type Calendar struct {
+	Interval  schema.Interval
+	WeekStart time.Weekday
+}
+
+// IsValid reports whether the calendar's interval is one that it buckets by.
+func (c Calendar) IsValid() bool {
+	return slices.Contains([]schema.Interval{schema.IntervalMinute, schema.IntervalHour, schema.IntervalDay, schema.IntervalWeek, schema.IntervalMonth, schema.IntervalYear}, c.Interval)
+}
+
+// Start returns the first moment of the bucket that holds at.
+func (c Calendar) Start(at time.Time) time.Time {
+	year, month, day := at.Date()
+	switch c.Interval {
+	case schema.IntervalMinute:
+		return at.Truncate(time.Minute)
+	case schema.IntervalHour:
+		return at.Truncate(time.Hour)
+	case schema.IntervalWeek:
+		offset := (int(at.Weekday()) - int(c.WeekStart) + 7) % 7
+		return time.Date(year, month, day-offset, 0, 0, 0, 0, time.UTC)
+	case schema.IntervalMonth:
+		return time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+	case schema.IntervalYear:
+		return time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
+	}
+
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+}
+
+// Next returns the first moment of the bucket after the one that starts at
+// start.
+func (c Calendar) Next(start time.Time) time.Time {
+	switch c.Interval {
+	case schema.IntervalMinute:
+		return start.Add(time.Minute)
+	case schema.IntervalHour:
+		return start.Add(time.Hour)
+	case schema.IntervalWeek:
+		return start.AddDate(0, 0, 7)
+	case schema.IntervalMonth:
+		return start.AddDate(0, 1, 0)
+	case schema.IntervalYear:
+		return start.AddDate(1, 0, 0)
+	}
+
+	return start.AddDate(0, 0, 1)
+}
+
+// Last returns the first moment of the last count buckets up to the one that
+// holds now, and the moment after them, which no row of theirs reaches.
+func (c Calendar) Last(now time.Time, count int) (time.Time, time.Time) {
+	current := c.Start(now)
+	first := current
+	for range count - 1 {
+		first = c.Start(first.Add(-time.Nanosecond))
+	}
+
+	return first, c.Next(current)
+}
+
+// Between returns the first moment of the bucket of from, and the moment
+// after to's day.
+func (c Calendar) Between(from, to date.Date) (time.Time, time.Time) {
+	start := time.Date(from.Year, from.Month, from.Day, 0, 0, 0, 0, time.UTC)
+	end := time.Date(to.Year, to.Month, to.Day+1, 0, 0, 0, 0, time.UTC)
+
+	return c.Start(start), end
+}
+
+// Point is a bucket of a trend: its first moment, the aggregate over its
+// rows, 0 for a bucket without any, and whether it holds now, so that it is
+// still filling.
+type Point struct {
+	Start     time.Time
+	Aggregate float64
+	Partial   bool
+}
+
+type bucketRow struct {
+	Bucket string           `db:"bucket"`
+	Value  *numeric.Decimal `db:"aggregate"`
+	Count  int64            `db:"counted"`
+}
+
+type bucket struct {
+	start time.Time
+	value numeric.Decimal
+	count int64
+}
+
+// Trend returns the aggregate over the rows in each bucket of c from from to
+// to by the date column, with the one that holds now marked partial. within
+// gives the rows whose date falls in a range, so that an index finds them.
+func Trend(ctx context.Context, a Aggregate, c Calendar, within func(from, to time.Time) Source, date string, from, to, now time.Time) ([]Point, error) {
+	// A week's rows come by day, which the points add up into the week that holds the day.
+	grain := c.Interval
+	if grain == schema.IntervalWeek {
+		grain = schema.IntervalDay
+	}
+	columns := []string{date}
+	if a.Column != "" && a.Column != date {
+		columns = append(columns, a.Column)
+	}
+	d := db.From(ctx).Dialect()
+	value := "1"
+	if a.Column != "" {
+		value = d.Quote(a.Column)
+	}
+	rows := within(from, to).Select(columns...)
+	dated := db.TableSub(rows, "halogen_rows").SelectRaw(dialect.Bucket(d, grain, d.Quote(date)) + " as bucket, " + value + " as value")
+	read, err := db.TableSub(dated, "halogen_buckets").
+		SelectRaw("bucket, " + a.SQL("value") + " as aggregate, count(value) as counted").
+		GroupBy("bucket").
+		Get[bucketRow](ctx)
+	if err != nil {
+		return nil, err
+	}
+	buckets := make([]bucket, 0, len(read))
+	for _, row := range read {
+		start, err := dialect.ParseBucket(grain, row.Bucket)
+		if err != nil {
+			return nil, fmt.Errorf("a trend's bucket %q: %w", row.Bucket, err)
+		}
+		value := numeric.FromInt(0)
+		if row.Value != nil {
+			value = *row.Value
+		}
+		buckets = append(buckets, bucket{start: start, value: value, count: row.Count})
+	}
+
+	return fill(a, c, from, to, now, buckets), nil
+}
+
+func fill(a Aggregate, c Calendar, from, to, now time.Time, rows []bucket) []Point {
+	var points []Point
+	for start := from; start.Before(to); start = c.Next(start) {
+		var own []bucket
+		for _, row := range rows {
+			if c.Start(row.start).Equal(start) {
+				own = append(own, row)
+			}
+		}
+		points = append(points, Point{
+			Start:     start,
+			Aggregate: combine(a, own),
+			Partial:   !now.Before(start) && now.Before(c.Next(start)),
+		})
+	}
+
+	return points
+}
+
+// An exact average divides its parts' sums by their counts, rather than averaging their averages.
+func combine(a Aggregate, rows []bucket) float64 {
+	if len(rows) == 0 {
+		return 0
+	}
+	switch {
+	case a.Function == FunctionMin:
+		least := math.Inf(1)
+		for _, row := range rows {
+			least = math.Min(least, row.value.Float64())
+		}
+		return least
+	case a.Function == FunctionMax:
+		most := math.Inf(-1)
+		for _, row := range rows {
+			most = math.Max(most, row.value.Float64())
+		}
+		return most
+	case a.IsExactAverage():
+		total, count := numeric.FromInt(0), int64(0)
+		for _, row := range rows {
+			total, count = total.Add(row.value), count+row.count
+		}
+		if average := DecimalAverage(&total, count); average != nil {
+			return average.Float64()
+		}
+		return 0
+	case a.Function == FunctionAvg:
+		var weighted, count float64
+		for _, row := range rows {
+			weighted += row.value.Float64() * float64(row.count)
+			count += float64(row.count)
+		}
+		if count == 0 {
+			return 0
+		}
+		return weighted / count
+	}
+	total := numeric.FromInt(0)
+	for _, row := range rows {
+		total = total.Add(row.value)
+	}
+
+	return total.Float64()
+}
+
+// MaxGroups is the most groups that a partition by a column's values shows,
+// the last of them "Other" when the rows hold more values.
+const MaxGroups = 50
+
+// Named is a value of a column that names a group of a partition: its text,
+// as the database gives it, and its label.
+type Named struct {
+	Value string
+	Label string
+}
+
+// Grouped is the aggregate of each group of a partition, in the order of its
+// names, and that of "Other", nil when it is 0.
+type Grouped struct {
+	Values []float64
+	Other  *float64
+}
+
+type groupRow struct {
+	Key   *string          `db:"grouped"`
+	Value *numeric.Decimal `db:"aggregate"`
+	Count int64            `db:"counted"`
+}
+
+// Groups returns the aggregate over the rows of source per value of the
+// column by, as one GROUP BY: a group for each of the first MaxGroups - 1 of
+// named, in its order, with 0 for a value that no row holds, and "Other" for
+// the rows without a value, of a value that named lacks, and of the values
+// past those. boolean reads the database's 1 and 0 as true and false.
+func Groups(ctx context.Context, a Aggregate, source Source, by string, named []Named, boolean bool) (Grouped, error) {
+	columns := []string{by}
+	if a.Column != "" && a.Column != by {
+		columns = append(columns, a.Column)
+	}
+	d := db.From(ctx).Dialect()
+	value := "1"
+	if a.Column != "" {
+		value = d.Quote(a.Column)
+	}
+	read, err := db.TableSub(source.Select(columns...), "halogen_rows").
+		SelectRaw(d.Quote(by) + " as grouped, " + a.SQL(value) + " as aggregate, count(" + value + ") as counted").
+		GroupBy(by).
+		Get[groupRow](ctx)
+	if err != nil {
+		return Grouped{}, err
+	}
+
+	return arranged(a, read, named, boolean), nil
+}
+
+func arranged(a Aggregate, read []groupRow, named []Named, boolean bool) Grouped {
+	shown := named[:min(len(named), MaxGroups-1)]
+	parts := make([][]bucket, len(shown))
+	var rest []bucket
+	for _, row := range read {
+		part := bucket{value: numeric.FromInt(0), count: row.Count}
+		if row.Value != nil {
+			part.value = *row.Value
+		}
+		index := -1
+		if row.Key != nil {
+			key := *row.Key
+			if boolean {
+				key = booleanText(key)
+			}
+			for i, name := range shown {
+				if name.Value == key {
+					index = i
+					break
+				}
+			}
+		}
+		if index < 0 {
+			rest = append(rest, part)
+			continue
+		}
+		parts[index] = append(parts[index], part)
+	}
+	grouped := Grouped{Values: make([]float64, len(shown))}
+	for i, own := range parts {
+		grouped.Values[i] = combine(a, own)
+	}
+	if other := combine(a, rest); other != 0 {
+		grouped.Other = &other
+	}
+
+	return grouped
+}
+
+// The text of a stored boolean, which SQLite and MySQL keep as 1 and 0.
+func booleanText(key string) string {
+	switch key {
+	case "1", "t", "true", "TRUE":
+		return "true"
+	case "0", "f", "false", "FALSE":
+		return "false"
+	}
+
+	return key
+}

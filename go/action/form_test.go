@@ -60,3 +60,15 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 		t.Errorf("a confirmed form action binds with %v", err)
 	}
 }
+
+func TestAFilledModalLeavesItsSecretsOut(t *testing.T) {
+	inputs := []bind.Input{{Field: bind.Field{Column: "name"}}, {Field: bind.Field{Column: "key"}, Password: true}}
+	fill := map[string]any{"name": "The Forge", "key": form.NewSecret("sk_live_stored")}
+	shown, err := shownFill(context.Background(), inputs, fill)
+	if err != nil || string(shown["name"]) != `"The Forge"` {
+		t.Fatalf("the modal shows %v: %v", shown, err)
+	}
+	if key, ok := shown["key"]; ok {
+		t.Errorf("the modal shows the key %s", key)
+	}
+}

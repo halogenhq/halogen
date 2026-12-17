@@ -335,7 +335,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                         }),
                     ) if resource.identity().parent_model().is_none() => {
                         let slug = resource.identity().slug();
-                        Some(self.panel.url(&format!("/{slug}/{}", key_segment(&route_key))))
+                        Some(self.panel.url(&format!("/{slug}/{}", key_segment(route_key))))
                     }
                     _ => None,
                 };

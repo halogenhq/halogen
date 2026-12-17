@@ -476,6 +476,30 @@ test("the comment queue's status and time sit level with each comment", async ({
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
 });
 
+// At 1040 px the Subscribers page's widgets share the content beside the sidebar, where the pie's card is narrower than
+// its legend's one row: the drawing takes its card's width, and the legend wraps inside it.
+test("a chart's legend stays inside its card", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 900 });
+    await signIn(page, 'admin');
+    await page.goto('/admin/forge/subscribers');
+    const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
+    await expect(widget).toBeVisible();
+    const escaping = await widget.evaluate(async (section) => {
+        const card = section.querySelector('[data-halogen-card]')!.getBoundingClientRect();
+        // Recharts lays its legend out once it has measured the drawing.
+        const legend = await new Promise<Element>((resolve) => {
+            const found = () => section.querySelector('.recharts-legend-wrapper');
+            const wait = () => (found()?.firstElementChild ? resolve(found()!) : requestAnimationFrame(wait));
+            wait();
+        });
+        return [...legend.querySelectorAll(':scope > div > div')].flatMap((item) => {
+            const box = item.getBoundingClientRect();
+            return box.left < card.left - 0.5 || box.right > card.right + 0.5 ? [item.textContent] : [];
+        });
+    });
+    expect(escaping, 'every item of the legend is inside the card').toEqual([]);
+});
+
 // WebKit lays a fieldset's legend out as an item of the fieldset's flex column, where a stretched legend would take
 // the border's whole top edge with it.
 test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
