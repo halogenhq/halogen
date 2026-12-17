@@ -33,6 +33,21 @@ func NewCustomEntry[V any](field *V, component string) *CustomEntry {
 	return e
 }
 
+// NewRelatedCustomEntry returns an entry of the related value that a
+// plugin's field keeps in rows of its own, over field, the pointer to the
+// field of the probe that no column holds which the form's field takes too,
+// that the component registered as component draws, such as a media
+// collection's thumbnails. The record that the View page reads holds the
+// value, for a user who sees the field:
+//
+//	entries.NewRelatedCustomEntry(&m.Photos, "MediaThumbnails")
+func NewRelatedCustomEntry[V any](field *V, component string) *CustomEntry {
+	e := &CustomEntry{component: component}
+	e.ofRelated(e, e, field)
+
+	return e
+}
+
 // Props sets the host's own props, which the component receives as they
 // encode to JSON, each time the panel builds a request's schema: an
 // i18n.Label in them encodes as its message in the request's locale, with

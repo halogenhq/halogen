@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
@@ -78,11 +79,23 @@ type pinner struct {
 
 func (pinner) TableName() string { return "customers" }
 
-// pinnedOrders keeps no pin, and refuses an order of another customer's.
+// pinnedOrders pins each customer's first order until they pin another, and
+// refuses an order of another customer's.
 type pinnedOrders struct{}
 
-func (pinnedOrders) Load(_ context.Context, records []*pinner) ([]*int64, error) {
-	return make([]*int64, len(records)), nil
+func (pinnedOrders) Load(ctx context.Context, records []*pinner) ([]*int64, error) {
+	pinned := make([]*int64, len(records))
+	for i, customer := range records {
+		ids, err := model.Query[models.Order]().WhereEq("customer_id", customer.ID).OrderBy("id").Limit(1).Pluck[int64](ctx, "id")
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) > 0 {
+			pinned[i] = &ids[0]
+		}
+	}
+
+	return pinned, nil
 }
 
 func (pinnedOrders) Save(context.Context, *pinner, *int64, *form.Save) (*form.Change, error) {
@@ -105,17 +118,28 @@ func (pinnedOrders) Check(ctx context.Context, customer *pinner, order *int64, c
 	return &web.InputError{Fields: invalid}
 }
 
-func TestAnEditsCheckReadsTheRecordThatTheEditChanges(t *testing.T) {
+// servePinners serves the pinners' resource with the components that draw
+// its field and its entry.
+func servePinners(t *testing.T) *laraveltest.Client {
+	t.Helper()
 	pinners := panels.NewResource[pinner]().Policy(allowed[pinner]()).
 		WithoutCreatePage().
 		Form(func(p *pinner) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required(), form.NewRelatedCustomField[pinner](&p.PinnedOrder, "OrderPicker", pinnedOrders{}))
 		}).
+		Infolist(func(p *pinner) *entries.Infolist {
+			return entries.New(entries.NewRelatedCustomEntry(&p.PinnedOrder, "PinnedOrderCard"))
+		}).
 		Table(func(p *pinner) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
-	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
+
+	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Packages[len(o.Packages)-1] = halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(pinners).
-			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "order-picker", elements, "elements.js").Components("OrderPicker"))
+			AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "pinners", elements, "elements.js").Components("OrderPicker", "PinnedOrderCard"))
 	}))
+}
+
+func TestAnEditsCheckReadsTheRecordThatTheEditChanges(t *testing.T) {
+	client := servePinners(t)
 	staff := client.Create(factories.User.State(factories.Staff))
 	order, theirs := client.Create(factories.Order), client.Create(factories.Order)
 	edit := fmt.Sprintf("/admin/pinners/%d", order.CustomerID)
@@ -126,4 +150,13 @@ func TestAnEditsCheckReadsTheRecordThatTheEditChanges(t *testing.T) {
 	browser.WithPrecognition().PatchJSON(edit, pinning(theirs.ID)).AssertUnprocessable().AssertInvalid("pinned_order")
 	browser.WithPrecognition().PatchJSON(edit, pinning(order.ID)).AssertSuccessfulPrecognition()
 	browser.PatchJSON(edit, pinning(order.ID)).AssertFound()
+}
+
+func TestACustomEntryShowsWhatARelatedValuesFieldLoads(t *testing.T) {
+	client := servePinners(t)
+	staff := client.Create(factories.User.State(factories.Staff))
+	order := client.Create(factories.Order)
+
+	page := client.ActingAs(&staff).Get(fmt.Sprintf("/admin/pinners/%d", order.CustomerID)).AssertOK()
+	halogentest.ReadInfolist(t, page).AssertInfolistEntryExists("pinned_order").AssertInfolistEntryState("pinned_order", order.ID)
 }

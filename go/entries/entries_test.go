@@ -2,6 +2,7 @@ package entries_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"net/http"
@@ -652,4 +653,38 @@ func TestACustomEntrysPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
 			t.Errorf("the entry in %s is labelled %q with the props %v", locale, label, props)
 		}
 	}
+}
+
+// A gallery keeps its photos in a plugin's rows, which no column holds.
+type gallery struct {
+	ID     int64    `json:"id"`
+	Title  string   `json:"title"`
+	Photos []string `json:"photos" db:"-"`
+}
+
+func TestACustomEntryOfARelatedValueShowsWhatTheFieldLoads(t *testing.T) {
+	probe, g := bind.NewProbe[gallery]()
+	shown, err := entries.New(entries.NewRelatedCustomEntry(&g.Photos, "MediaThumbnails")).BindInfolist(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(shown.Schema.Components[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var component map[string]any
+	if err := json.Unmarshal(encoded, &component); err != nil {
+		t.Fatal(err)
+	}
+	if component["component"] != "MediaThumbnails" || component["custom"] != "entry" || component["name"] != "photos" {
+		t.Errorf("the entry is %s", encoded)
+	}
+	photos, err := shown.Entries[0].State(context.Background(), &gallery{}, schema.ResourceRecord{"photos": jsontext.Value(`["harbour.png"]`)})
+	if err != nil || string(photos.(jsontext.Value)) != `["harbour.png"]` {
+		t.Errorf("the entry shows %v: %v", photos, err)
+	}
+
+	probe, g = bind.NewProbe[gallery]()
+	_, err = entries.New(entries.NewRelatedCustomEntry(&g.Title, "MediaThumbnails")).BindInfolist(probe)
+	wantProblem(t, err, "is a column: give it a field of its own that no column holds")
 }
