@@ -48,7 +48,7 @@ For an email about an order awaiting shipment, import `MarkAsShipped` and pass i
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/linking.rs#resources/linking/4]{meta='title="src/mail/to_ship.rs"'}
 
-Following the link opens the row action's modal. Shipping still requires submission and authorization. Use a notification's `run` only for immediate actions that take no input.
+Following the link opens the action's modal on the record, or a confirmation for an action that has none. Shipping still requires submission and authorization. Use a notification's `run` only for immediate actions that take no input.
 
 ## Prefill creation
 

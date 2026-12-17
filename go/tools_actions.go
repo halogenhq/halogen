@@ -232,11 +232,9 @@ func (b *toolbox) runAction(r *web.Request, asked runArguments, approved approva
 		if err != nil {
 			return toolReply{}, err
 		}
-		page := ""
-		if run.target == runsOnRecord && e.opensModal(action.Schema.Name) {
-			if page, err = e.actionURL(r, action.Schema.Name, run.key); err != nil {
-				return toolReply{}, err
-			}
+		page, err := e.runPage(r, action, run, ready.keys)
+		if err != nil {
+			return toolReply{}, err
 		}
 		return toolReply{proposal: &proposal{message, page}}, nil
 	}
@@ -282,7 +280,11 @@ func (b *toolbox) runPanelAction(r *web.Request, asked runArguments, approved ap
 		return toolReply{}, runRefused(runsOnResource, err)
 	}
 	if !confirmed {
-		return toolReply{proposal: &proposal{b.panel.trans(r, "ai.proposals.run", map[string]string{"action": b.panel.actionLabel(r, opened.action)}), ""}}, nil
+		page, err := opened.actionPage(r)
+		if err != nil {
+			return toolReply{}, err
+		}
+		return toolReply{proposal: &proposal{b.panel.trans(r, "ai.proposals.run", map[string]string{"action": b.panel.actionLabel(r, opened.action)}), page}}, nil
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -332,17 +334,6 @@ func (b *toolbox) runQuestion(r *web.Request, e exposed, action *bind.Action, ta
 	return localize.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
 		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records,
 	}), nil
-}
-
-// opensModal is whether the action asks or shows something in a modal over the list, which a link opens.
-func (e exposed) opensModal(name string) bool {
-	action, ok := e.rowAction(func(action *bind.Action) bool { return action.Schema.Name == name })
-	if !ok {
-		return false
-	}
-	modal := action.Schema
-
-	return modal.RequiresConfirmation || len(modal.Schema) > 0 || modal.ModalContent != nil || len(modal.ExtraFooterActions) > 0
 }
 
 func ranReply(slug *string, name string, ran ranAction) (toolReply, error) {

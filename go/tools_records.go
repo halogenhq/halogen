@@ -739,11 +739,9 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		message := b.panel.trans(r, "ai.proposals.record", map[string]string{
 			"action": b.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
 		})
-		page := ""
-		if action, ok := e.rowAction(func(action *bind.Action) bool { return action.Builtin == bind.BuiltinDelete }); ok && action.Schema.RequiresConfirmation {
-			if page, err = e.actionURL(r, action.Schema.Name, key); err != nil {
-				return toolReply{}, err
-			}
+		page, err := e.recordActionPage(r, string(bind.BuiltinDelete), key, "")
+		if err != nil {
+			return toolReply{}, err
 		}
 		return toolReply{proposal: &proposal{message, page}}, nil
 	}
@@ -752,22 +750,4 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 	}
 
 	return answered(fmt.Sprintf("the record of `%s` that was deleted", asked.Resource), deletedOutput{Resource: asked.Resource, Key: key, Deleted: true})
-}
-
-// rowAction is the action of the list's rows that matches and opens over the list rather than on a page.
-func (e exposed) rowAction(matches func(*bind.Action) bool) (*bind.Action, bool) {
-	for _, action := range bind.Actions(e.pages().placed(placeRecord)) {
-		if inModal := action.Schema.InModal; matches(action) && (inModal == nil || !*inModal) {
-			return action, true
-		}
-	}
-
-	return nil, false
-}
-
-// actionURL is the list's page with the action's modal open over the record.
-func (e exposed) actionURL(ctx context.Context, name, key string) (string, error) {
-	list, err := pageURL(ctx, e.resource, "index", "")
-
-	return list + "?" + url.Values{"action": {name}, "record": {key}}.Encode(), err
 }

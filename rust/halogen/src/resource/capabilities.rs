@@ -1067,6 +1067,15 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
+    /// The page that shows the action named `action`, which its address opens the action's modal on: the
+    /// list for an action of the rows, of the table's toolbar or of the list's header, and else the
+    /// create, the edit or the View page whose header holds it. `None` by default, as for a relation
+    /// manager.
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        let _ = (on, action);
+        None
+    }
+
     /// The form of the modal of the action named `action`, which a request about the modal's fields
     /// reads, such as an upload's, a live field's or a select's options. The record and the action are
     /// found and authorized as for [`run_action`](Self::run_action) and

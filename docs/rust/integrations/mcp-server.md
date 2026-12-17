@@ -78,7 +78,7 @@ A delete, an action marked `destructive()` and one that [requires confirmation](
 
 It then repeats the call within five minutes, with the encrypted state and the user's answer. The server checks the panel, the tenant, the user, the credential, the tool and the arguments again. One acceptance covers one run, and declining or cancelling changes nothing.
 
-A client that supports URL elicitation alone opens the panel's confirmation modal where the action has one, and its user finishes there. A client that supports neither gets `confirmation_unavailable`.
+A client that supports URL elicitation alone gets a [link](../../shared/query.md#links-to-actions) to the page of the panel that shows the action, and its user confirms there. A link holds up to 100 records. Where no page can ask, as for an action that the panel adds itself or a panel `without_ui`, and for a client that supports neither, the call answers `confirmation_unavailable`.
 
 ## Follow queued actions
 

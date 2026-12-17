@@ -46,7 +46,7 @@ For an email about an order awaiting shipment, pass the `MarkAsShipped` type to 
 
 ::include[../../../go/examples/shop/docs/resources/linking/mail/to_ship.go#resources/linking/4]{meta='title="mail/to_ship.go"'}
 
-Following the link opens the list with the action's modal on the record, and runs nothing until the user submits it. The list checks the action's authorization and the resource's scope as the modal opens. `A` is one of the resource's record actions, in its rows or a record page's header, and an action that it doesn't list returns an error.
+Following the link opens the list with the action's modal on the record, or a confirmation for an action that has none, and runs nothing until the user submits it. The list checks the action's authorization and the resource's scope as the modal opens. `A` is one of the resource's record actions, in its rows or a record page's header, and an action that it doesn't list returns an error.
 
 `RunURL[A]` gives the endpoint that runs the action on the record without a modal, which a notification action's `RunURL` posts to. It returns an error for an action that collects input, so keep it for an action that runs at once.
 
