@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
@@ -374,11 +373,12 @@ func TestAnApprovedDeleteOfARecordChangedSinceDeletesNothing(t *testing.T) {
 	)
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
 	asked := staff.Send("Delete that comment").AssertStatus(schema.MessageStatusAwaitingApproval)
-	if _, err := db.Table("comments").WhereEq("id", comment).Update(ctx, db.Values{"author_name": "Changed since", "updated_at": time.Now().Add(time.Minute)}); err != nil {
+	// A colleague's save while the proposal waits counts in the comment's version, as the edit page's does.
+	if _, err := db.Table("comments").WhereEq("id", comment).Update(ctx, db.Values{"author_name": "Changed since", "lock_version": db.Raw("lock_version + 1")}); err != nil {
 		t.Fatal(err)
 	}
 
-	staff.Approve(asked).AssertToolError("delete-record", "")
+	staff.Approve(asked).AssertToolError("delete-record", "Someone saved the record")
 
 	if !commentExists(t, ctx, comment) {
 		t.Error("the approved delete deleted a comment that changed since its card")

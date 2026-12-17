@@ -46,10 +46,13 @@ impl Publish {
 
     async fn publish(post: &mut Post, user: &User, input: PublishInput) -> laravel::Result<ActionResult> {
         let published_at = input.published_at.unwrap_or_else(Timestamp::now);
+        // A publish counts as a save, so an edit form opened before it is stale.
+        let lock_version = post.lock_version + 1;
         post.update()
             .stage(Stage::Ready)
             .published(true)
             .published_at(published_at)
+            .lock_version(lock_version)
             .await?;
         // Stored in the action's transaction, so a publish that rolls back notifies nobody, and shown at once
         // as a toast in each page of the panel that the author has open.
