@@ -19,12 +19,14 @@ const (
 
 // ViewQuery returns what a saved view keeps of raw, a list's query string,
 // as table reads it: the search, the column searches, the sort, the group,
-// the page size, the tab and the filters that the query string sets and the
-// table offers, without its page. An empty group= and an empty filter[]
-// stay, since they open the list past its default group and filters.
-func ViewQuery(raw string, table *Table) string {
+// the page size, the tab, the content locale among locales, the panel's, of
+// a table with translatable columns, and the filters that the query string
+// sets and the table offers, without its page. An empty group= and an empty
+// filter[] stay, since they open the list past its default group and
+// filters.
+func ViewQuery(raw string, table *Table, locales []string) string {
 	query := ParseQuery(raw, table)
-	var sorts, tab string
+	var sorts, tab, locale string
 	setsSort, setsGroup, setsPerPage, setsFilters := false, false, false, false
 	for pair := range strings.SplitSeq(raw, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
@@ -43,6 +45,8 @@ func ViewQuery(raw string, table *Table) string {
 			setsPerPage = true
 		case key == "tab" && value != "":
 			tab = value
+		case key == "locale" && value != "":
+			locale = value
 		case strings.HasPrefix(key, "filter["):
 			setsFilters = true
 		}
@@ -69,6 +73,9 @@ func ViewQuery(raw string, table *Table) string {
 	}
 	if slices.ContainsFunc(table.Tabs, func(t Tab) bool { return t.Name == tab }) {
 		add("tab", tab)
+	}
+	if i := slices.IndexFunc(locales, func(code string) bool { return strings.EqualFold(code, locale) }); i >= 0 && len(table.Translatable) > 0 {
+		add("locale", locales[i])
 	}
 	if setsFilters {
 		names := slices.Sorted(maps.Keys(query.Filters))

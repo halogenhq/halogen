@@ -639,6 +639,9 @@ pub struct TableQuery {
     pub filters: BTreeMap<String, FilterValue>,
     /// The open tab, `?tab=..`.
     pub tab: Option<String>,
+    /// The content locale that a table with translatable columns shows, the page's `?locale=..`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 /// The views of a list that a user may apply: their own, then those that others share with the

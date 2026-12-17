@@ -92,10 +92,10 @@ describe('FileUploadField', () => {
         expect(document.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/a.png');
         set(null);
         choose(new File(['x'.repeat(4096)], 'large.png', { type: 'image/png' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 2 KB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 2 kB.');
         fireEvent.click(screen.getByRole('button', { name: 'Remove large.png' }));
         choose(new File(['x'], 'small.png', { type: 'image/png' }));
-        expect((await screen.findByRole('alert')).textContent).toBe('The file is smaller than 1 KB.');
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is smaller than 1 kB.');
         expect(request).not.toHaveBeenCalled();
     });
 
@@ -256,7 +256,7 @@ describe('FileUploadField', () => {
                 {...props}
             />
         ));
-        expect(screen.getByText('Up to 2048 KB.')).toBeTruthy();
+        expect(screen.getByText('Up to 2 MB.')).toBeTruthy();
         expect(screen.getByText('An aspect ratio of 16:9.')).toBeTruthy();
         expect(screen.getByText('At least 640 px wide.')).toBeTruthy();
     });

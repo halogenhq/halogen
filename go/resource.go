@@ -1479,6 +1479,14 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		return recordList{}, err
 	}
 	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle, joined: joined}.write(req, paginator, items)
+	if err != nil {
+		return recordList{}, err
+	}
+	for _, row := range recordRows(records) {
+		if err := bind.TranslateRecord(req, row, list.Translatable); err != nil {
+			return recordList{}, err
+		}
+	}
 
 	return recordList{Records: records, scroll: scroll, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }

@@ -306,10 +306,17 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
 impl<U> AnyPanel<U> {
     /// Shares what the panel sets for every form with the request: its form defaults, and its
-    /// content locales in the request's locale.
-    pub(crate) fn share_forms(&self) {
+    /// content locales in the request's locale, with the one that the query string's `locale` asks
+    /// its tables and infolists to show.
+    pub(crate) async fn share_forms(&self, request: &laravel::http::Request) {
         self.layout.form_defaults.share();
-        translatable::share(&self.localization.content_locales);
+        let asked = translatable::asked_locale(request.uri().query().unwrap_or_default());
+        translatable::share(
+            &self.localization.content_locales,
+            asked.as_deref(),
+            self.localization.translation_driver.as_ref(),
+        )
+        .await;
     }
 }
 
@@ -332,24 +339,37 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
             ),
         }
     }
-    let fields: Vec<_> = panel
-        .resources
-        .iter()
-        .flat_map(|resource| {
-            let owner = format!("`{}`'s form", resource.identity().slug());
-            let model = resource.identity().model();
+    let mut translated = Vec::new();
+    for resource in &panel.resources {
+        let (slug, model) = (resource.identity().slug(), resource.identity().model());
+        let fields = resource.schema().form_fields().into_iter();
+        translated.extend(
+            fields
+                .filter(|field| field.is_translatable())
+                .map(|field| translatable::Translated {
+                    owner: format!("`{slug}`'s form"),
+                    model,
+                    name: field.name(),
+                    required_locales: field.required_locales(),
+                }),
+        );
+        translated.extend(
             resource
                 .schema()
-                .form_fields()
+                .translatable_names()
                 .into_iter()
-                .filter(|field| field.is_translatable())
-                .map(move |field| (owner.clone(), model, field))
-        })
-        .collect();
+                .map(|name| translatable::Translated {
+                    owner: format!("`{slug}`'s table or infolist"),
+                    model,
+                    name,
+                    required_locales: &[],
+                }),
+        );
+    }
     problems.extend(translatable::problems(
         &panel.localization.content_locales,
         panel.localization.translation_driver.as_deref(),
-        &fields,
+        &translated,
     ));
     problems
 }

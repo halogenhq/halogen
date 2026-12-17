@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laravel::inertia;
 
 use super::record::{AnyRecordPage, RecordPage, RegisteredRecordPage};
-use crate::http::routes::RECORD_SEGMENTS;
+use crate::http::routes::is_record_segment;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{OwnedBy, RelationManager};
 use crate::resource::engine::managers::ManagesRelation;
@@ -212,7 +212,7 @@ pub trait NestedResource: ModelResource {
 /// record's own routes takes, which its list at `{parent}/{key}/{slug}` would shadow.
 pub fn nested_problems(resource: &str, slug: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    if RECORD_SEGMENTS.contains(&slug) || slug == "create" {
+    if is_record_segment(slug) {
         problems.push(format!(
             "{resource}'s slug `{slug}` is one of its parent record's own routes: give it another"
         ));

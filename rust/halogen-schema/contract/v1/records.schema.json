@@ -320,6 +320,13 @@
                     "description": "What the columns' closures, such as `TextColumn::tooltip_with`, give the record's cells, by column name, on a list's row.",
                     "type": "object"
                 },
+                "$locales": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.",
+                    "type": "object"
+                },
                 "$title": {
                     "description": "What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.",
                     "type": "string"

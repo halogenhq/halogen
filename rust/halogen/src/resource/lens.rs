@@ -3,7 +3,7 @@ use std::fmt;
 use super::engine::model::ModelFacts;
 use super::{Resource, Revisions};
 use crate::PanelUser;
-use crate::http::routes::RECORD_SEGMENTS;
+use crate::http::routes::is_record_segment;
 use crate::i18n::Label;
 use crate::macro_support::{read_model, table_problems};
 use crate::model_column::{HasQuery, RelationKey, label_for};
@@ -225,7 +225,7 @@ fn name_problem(owner: &str, lens: &LensSpec, others: &[LensSpec]) -> Option<Str
             "{owner}'s name isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is"
         ));
     }
-    if RECORD_SEGMENTS.contains(&name) {
+    if is_record_segment(name) {
         return Some(format!(
             "{owner} has the name of one of a record's own routes, which would shadow it: give it another"
         ));
