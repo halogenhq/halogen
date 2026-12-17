@@ -107,13 +107,12 @@ pub fn colleagues() -> Application {
 }
 
 #[laravel::test(app = colleagues)]
-async fn a_reader_opens_the_dashboard(app: Application) {
-    app.get("/admin")
-        .acting_as(&Colleague {
-            id: 2,
-            edits: false,
-        })
-        .await
-        .assert_ok();
+async fn a_reader_opens_the_dashboard_and_publishes_nothing(app: Application) {
+    let reader = Colleague {
+        id: 2,
+        edits: false,
+    };
+    assert!(!reader.can_publish_announcements());
+    app.get("/admin").acting_as(&reader).await.assert_ok();
 }
 //#endregion testing/extensions/tests-own-user
