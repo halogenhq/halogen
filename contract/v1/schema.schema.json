@@ -4465,6 +4465,14 @@
                     "description": "Whether both the create and the edit page require a value.",
                     "type": "boolean"
                 },
+                "requiredLocales": {
+                    "description": "The content locales that a translatable field requires a value in, by default the form's first.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
                 "requiredOn": {
                     "description": "The one page that requires a value, when only one does, such as a password required on create.",
                     "items": {
@@ -4482,6 +4490,10 @@
                         "$ref": "#/$defs/FormAction"
                     },
                     "type": "array"
+                },
+                "translatable": {
+                    "description": "Whether the field's value is a map of the form's content locales to a value each, such as\n`{\"en\": \"Hello\", \"vi\": \"Xin chào\"}`. The form shows the active locale's, keeps every locale's\nunsaved input as the user switches, and submits the whole map. Its errors name the locale, as\n`title.vi`.",
+                    "type": "boolean"
                 },
                 "visibleTo": {
                     "description": "Whether a policy decides who sees the field (`visible_for`): the page then tells no other user\nabout it, such as by the focus that a user shows on it.",
@@ -5095,6 +5107,10 @@
                     },
                     "type": "array"
                 },
+                "locales": {
+                    "$ref": "#/$defs/FormLocales",
+                    "description": "The content locales that the form's translatable fields hold a value in, and the one that it shows\nfirst. Absent from a form without a translatable field."
+                },
                 "locked": {
                     "description": "Whether the record can't be saved as it stands, as a resource's `form_locked` or the form's\n`disabled_when` decides. The renderer then offers no Save and no save shortcut, since the\nserver refuses the save with a `409`.",
                     "type": "boolean"
@@ -5113,6 +5129,30 @@
                 "components"
             ],
             "type": "object",
+            "additionalProperties": false
+        },
+        "FormLocales": {
+            "description": "The content locales of a form with translatable fields: each that the switcher offers, in the\npanel's order, and the one that the form shows first. The content locale is apart from the\ninterface's language: an editor may write Vietnamese in an English panel.",
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "The locales that the switcher offers, in the panel's order. The first is the one whose value an\nexpression over a translatable field reads, in the browser and on the server alike.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ContentLocale"
+                    },
+                    "minItems": 1
+                },
+                "active": {
+                    "description": "The locale that the form shows first, one of `available`.",
+                    "type": "string",
+                    "minLength": 1
+                }
+            },
+            "required": [
+                "available",
+                "active"
+            ],
             "additionalProperties": false
         },
         "FormAction": {
@@ -10831,6 +10871,26 @@
                     ]
                 }
             ]
+        },
+        "ContentLocale": {
+            "description": "A content locale that a form's switcher offers.",
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "label": {
+                    "description": "Its name in the interface's language, such as \"Vietnamese\".",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "code",
+                "label"
+            ],
+            "additionalProperties": false
         }
     }
 }
