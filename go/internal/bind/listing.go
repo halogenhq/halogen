@@ -99,7 +99,8 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 }
 
 // Ordered returns the listing's query in its order, which no full-text
-// search ranks.
+// search ranks. An order that reads a related column reads it through a
+// join that only a select of the keys adds.
 func (l Listing) Ordered() rows.Rows {
 	return ordered(l.matching, l.order)
 }
