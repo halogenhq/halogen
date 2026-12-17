@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
@@ -178,16 +179,23 @@ func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, er
 	if err != nil {
 		return message, web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity")
 	}
-	text := strings.TrimSpace(message.Text)
-	if text == "" || len([]rune(message.Text)) > maxMessageLength {
-		return message, web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity")
+	switch {
+	case strings.TrimSpace(message.Text) == "":
+		return message, refusedInput("text", p.trans(r, "assistant.errors.empty", nil))
+	case len([]rune(message.Text)) > maxMessageLength:
+		return message, refusedInput("text", p.trans(r, "assistant.errors.too_long", map[string]string{"max": strconv.Itoa(maxMessageLength)}))
+	case len(message.Context) > maxShared:
+		return message, refusedInput("context", p.trans(r, "assistant.errors.too_much_shared", nil))
 	}
 
 	return message, nil
 }
 
-// The most characters of a message.
-const maxMessageLength = 10_000
+// The most characters of a message, and the most that it shares.
+const (
+	maxMessageLength = 10_000
+	maxShared        = 10
+)
 
 // conversationTitle is a first message's words, on one line and cut at a
 // word past 80 characters.
@@ -567,7 +575,7 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 	var mu sync.Mutex
 	for i, call := range calls {
 		tool, found := assistantTool(call.Name)
-		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: tool.title, Input: call.Arguments})
+		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
 		if !found {
 			results[i] = x.refused(call, newToolError("unknown_tool", "No tool is named %s.", call.Name))
 			continue
@@ -632,7 +640,7 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 		x.steps.Calls = map[string]jsontext.Value{}
 	}
 	x.steps.Calls[call.ID] = reply.value
-	output, _ := json.Marshal(schema.ToolOutput{Summary: &schema.ToolSummary{Summary: summaryOf(reply.about), Records: []schema.ProposalRecord{}}})
+	output, _ := json.Marshal(schema.ToolOutput{Summary: &schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}})
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
@@ -643,14 +651,6 @@ func (x *run) refused(call assistant.ToolCall, refusal *toolError) assistant.Con
 	encoded, _ := refusal.json()
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(encoded), Failed: true}
-}
-
-func summaryOf(about string) string {
-	if about == "" {
-		return ""
-	}
-
-	return strings.ToUpper(about[:1]) + about[1:]
 }
 
 // withinBudget refuses a step past the user's day's budget.
@@ -673,3 +673,10 @@ type providerFailure struct{ err error }
 
 func (f *providerFailure) Error() string { return f.err.Error() }
 func (f *providerFailure) Unwrap() error { return f.err }
+
+func refusedInput(field, message string) error {
+	var invalid validation.Errors
+	invalid.Add(field, message)
+
+	return &web.InputError{Fields: invalid}
+}
