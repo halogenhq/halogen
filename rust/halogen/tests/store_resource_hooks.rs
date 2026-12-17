@@ -10,6 +10,7 @@ use halogen::ai::{AiAccess, Mcp, Scope, Tool};
 use halogen::api::{Api, ApiAccess};
 use halogen::cluster::ClusterInfo;
 use halogen::entries::{Infolist, TextEntry};
+use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::i18n::Label;
 use halogen::store::{Capability, RecordStore, Stored};
@@ -22,6 +23,7 @@ use halogen::{
     ResourceConfiguration, ResourcePage, Row, Status, SubNavigation, any_user, schema,
 };
 use laravel::auth::Access;
+use laravel::event::Event;
 use laravel::testing::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -576,6 +578,11 @@ fn serving(panel: Panel<User>) -> Application {
                 log: Mutex::default(),
             });
         })
+        .with_events(|events, _| {
+            events.listen(async |_: Event<RecordCreated>| note("told of the create").await);
+            events.listen(async |_: Event<RecordUpdated>| note("told of the save").await);
+            events.listen(async |_: Event<RecordDeleted>| note("told of the delete").await);
+        })
         .create()
 }
 
@@ -706,7 +713,10 @@ async fn a_create_runs_its_hooks_around_the_store_and_leads_where_the_resource_s
 
     let created = store().acting_as(&EDITOR).await;
     created.assert_redirect_to("/admin/tickets/T-3");
-    assert_eq!(log(&app).await, ["before create", "created", "after create T-3"]);
+    assert_eq!(
+        log(&app).await,
+        ["before create", "created", "after create T-3", "told of the create"]
+    );
     let desk = app.resolve::<Desk>().await;
     assert_eq!(desk.ticket("T-3"), Some(ticket("T-3", "A late issue", false)));
 
@@ -741,6 +751,7 @@ async fn an_edit_shows_and_saves_what_its_hooks_make_of_the_values(app: Applicat
             format!("before save {TAG}A missing issue"),
             "saved".to_owned(),
             format!("after save {tagged}"),
+            "told of the save".to_owned(),
         ]
     );
     save()
@@ -785,7 +796,10 @@ async fn a_delete_runs_its_hooks_around_the_store(app: Application) {
     delete("T-1").await.assert_redirect();
     assert!(log(&app).await.is_empty(), "the store deleted nothing");
     delete("T-2").await.assert_redirect();
-    assert_eq!(log(&app).await, ["before delete", "deleted", "after delete T-2"]);
+    assert_eq!(
+        log(&app).await,
+        ["before delete", "deleted", "after delete T-2", "told of the delete"]
+    );
 }
 
 #[test]

@@ -20,6 +20,7 @@ mod speakers;
 mod undo;
 mod venue_import;
 mod venues;
+mod write_order;
 
 use app::models::Meetup;
 use laravel::model::create;
