@@ -78,11 +78,12 @@ A stored message is the AI SDK's `UIMessage`, as `GET {conversation}` gives it: 
 | Messages a minute, per user and panel | 10 unless the host sets another | `429` with when to send again |
 | Tokens a day, per user and panel | 1,000,000 unless the host sets another | `429` until the next day of the panel's time zone |
 | Steps of one answer | 10 unless the host sets another, 50 at most | The answer ends with what it wrote |
+| Tool calls | 8 a step and 20 an answer | A `tool-output-error` that tells the model to call again in the next step, or to answer with what it read |
 | A run's time | 5 minutes | The answer ends with an `error` chunk |
 | A proposal's life | 60 minutes | An approval after it runs nothing, and the call reads "The proposal lapsed" |
 | A conversation's life | 90 days after its last message unless the host sets another | `halogen:prune` deletes it |
 
-A conversation shows its last 1,000 messages, and a step sends the model the last 40. A shared selection reads 20 of its records at most.
+A conversation shows its last 1,000 messages, and a step sends the model the last 40.
 
 ## See also
 
