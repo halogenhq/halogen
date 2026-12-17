@@ -149,11 +149,11 @@ type Assistant struct {
 }
 
 // NewAssistant opens the assistant of the panel or tenant at path, such as
-// /admin/forge, as user, with the fake provider of client, if a test made
-// one.
+// /admin/forge, as user past any second factor, with the fake provider of
+// client, if a test made one.
 func NewAssistant[U auth.Authenticatable](t testing.TB, client *laraveltest.Client, path string, user *U) *Assistant {
 	t.Helper()
-	acting := client.ActingAs(user)
+	acting := client.WithContext(func(ctx context.Context) context.Context { return WithMultiFactorChallengePassed(ctx, user) })
 	if fake, ok := fakeAssistants.Load(client); ok {
 		acting = acting.WithContext(func(ctx context.Context) context.Context {
 			return providers.WithFake(ctx, fake.(*AssistantFake))

@@ -49,9 +49,9 @@ func TestAConversationIsItsOwnersAlone(t *testing.T) {
 	answer := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Remember the deadline.").AssertText("Noted.")
 
 	path := forgeAssistant + "/assistant/conversations/" + answer.Message.Metadata.ConversationID
-	client.ActingAs(colleague).Get(path).AssertStatus(http.StatusNotFound)
-	client.ActingAs(colleague).DeleteJSON(path, nil).AssertStatus(http.StatusNotFound)
-	client.ActingAs(editor).Get(path).AssertOK()
+	tests.AsUser(client, colleague).Get(path).AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, colleague).DeleteJSON(path, nil).AssertStatus(http.StatusNotFound)
+	tests.AsUser(client, editor).Get(path).AssertOK()
 }
 
 func TestAMessageOfSpacesAloneOpensNoConversation(t *testing.T) {
@@ -60,9 +60,9 @@ func TestAMessageOfSpacesAloneOpensNoConversation(t *testing.T) {
 	provider := halogentest.FakeAssistant(t, client)
 	halogentest.NewAssistant(t, client, forgeAssistant, editor)
 
-	client.ActingAs(editor).PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "   "}).
+	tests.AsUser(client, editor).PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "   "}).
 		AssertStatus(http.StatusUnprocessableEntity)
-	client.ActingAs(editor).PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": strings.Repeat("é", 10_001)}).
+	tests.AsUser(client, editor).PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": strings.Repeat("é", 10_001)}).
 		AssertStatus(http.StatusUnprocessableEntity)
 	provider.AssertNotPrompted()
 }
