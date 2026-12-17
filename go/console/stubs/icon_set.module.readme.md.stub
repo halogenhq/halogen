@@ -1,0 +1,46 @@
+# {{ name }}
+
+The {{ title }} icon set of [Halogen](https://github.com/halogenhq/halogen) panels.
+
+## Installation
+
+Add the module to your application:
+
+```shell
+go get {{ module }}
+```
+
+Then add the set to the panel, in `admin/panel.go`:
+
+```go
+import {{ package }} "{{ module }}"
+
+halogen.NewPanel("admin", viewPanel).
+	IconSet({{ package }}.New())
+```
+
+Each place where the panel shows an icon of its own takes the set's, unless the panel's own `Icons` gives it another. The set's icons go wherever an icon goes, by the module's constants, such as `{{ package }}.Bell`. A response that names one carries its drawing from the module, so the application needs no Node.
+
+## Compatibility
+
+| {{ module }} | halogenhq.dev/halogen |
+|---|---|
+| v0.1.0 | {{ halogen_version }} |
+
+`go list -m halogenhq.dev/halogen` prints the version that a release was built and tested on.
+
+## Development
+
+`icons.json` holds the set's drawings, which the module embeds. The tests check them against the rules of an icon set, with an icon of the set for every place, and boot a panel that draws them:
+
+```shell
+cd go
+go vet ./...
+go test ./...
+```
+
+The `release` workflow tags the module `go/vX.Y.Z` on the commit of the set's tag, and the Go module proxy fetches it from there.
+
+## License
+
+Licensed under the [MIT license](../LICENSE).

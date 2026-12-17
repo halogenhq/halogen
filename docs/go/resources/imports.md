@@ -12,7 +12,7 @@ prerequisites:
 filament: Import action
 ---
 
-Import a CSV file or a workbook through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
+Import a CSV file, or an Excel workbook in a panel that reads them, through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
 
 ## Declare mapped columns
 
@@ -72,7 +72,7 @@ The fields' rules, conditions and abilities apply as in a modal. The request sen
 
 Halogen detects the format from the bytes. CSV takes commas, semicolons, tabs and vertical bars as separators. It recognizes UTF-8 and UTF-16 byte order marks, and reads invalid UTF-8 as Windows-1252.
 
-A workbook gives its first sheet, with cached formula results and ISO dates.
+A workbook needs the panel's reader: `WorkbookImports(xlsx.Reader{})`, with package `halogenhq.dev/halogen/imports/xlsx`, lets every import of the panel read a workbook's first sheet, with cached formula results and ISO dates. A panel without it refuses a workbook as unreadable, and an application that imports no workbook builds without the reader's library.
 
 | Limit | Default |
 |---|---|

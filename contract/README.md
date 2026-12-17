@@ -66,7 +66,7 @@ The [presence suite](../conformance/contract/v1) holds a file for each definitio
 
 ## Send an icon’s drawing
 
-A value names its icon, and the prop that holds the value carries the drawing beside it. `IconNodes` maps names to drawings, so a prop that names one icon fifty times draws it once. A renderer reads the maps that it has received and asks for no drawing.
+A value names its icon, and the prop that holds the value carries the drawing beside it. `IconNodes` maps icons to drawings, so a prop that names one icon fifty times draws it once. A renderer reads the maps that it has received and asks for no drawing.
 
 A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, and a map whose values are icons is `icons`. Backends and tests find the icons of a value by these names.
 
@@ -79,7 +79,9 @@ A property that holds an icon is `icon`, or ends in `Icon` as `modalIcon` does, 
 
 A map loads with its own prop. Inertia keeps a once prop across visits, fetches a deferred one after the page and merges a partial reload, so one map for the whole page could lack a drawing that such a prop names later. An icon that two props name may therefore travel twice.
 
-Where nothing in its scope names an icon, a map is empty or left out. It never holds a custom icon, which the host’s asset module draws. For a Lucide name that no map covers, such as one that a host’s component picks in the browser, the renderer loads Lucide’s own module.
+A map is keyed by the icon as the value names it. A Lucide icon’s drawing comes from `lucide-static`’s `icon-nodes.json` at `LucideVersion`, and a custom icon’s, `custom:<name>`, from the icon set that draws it. A set’s names start with its ID, so two sets never draw one name, and a backend sends a set’s drawings in any panel of the application once a panel adds the set. A drawing is a list of `IconElement`s: SVG’s basic shapes, each with its geometry and paint attributes as text, on a grid of 24 by 24 over lucide’s defaults. A backend refuses at boot a set whose drawing holds anything else, so no script, link or style reaches the browser through one.
+
+Where nothing in its scope names an icon, a map is empty or left out. A custom icon that no set draws has no drawing in it, and the host’s asset module draws it. For a Lucide name that no map covers, such as one that a host’s component picks in the browser, the renderer loads Lucide’s own module.
 
 ## Serve a locale’s messages
 

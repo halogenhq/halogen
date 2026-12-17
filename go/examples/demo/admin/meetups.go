@@ -337,8 +337,8 @@ func meetupTable(m *models.Meetup) *table.Table {
 			}),
 	).
 		// Organisers look up what is on in a city, which the list shows only
-		// as the venue's name.
-		Searchable(table.NewRelatedSearch(&m.Venue, "city")).
+		// as the venue's name, and the meetup of a talk on its agenda.
+		Searchable(table.NewRelatedSearch(&m.Venue, "city"), table.NewRelatedSearch(&m.AgendaItems, "title")).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
 }
 

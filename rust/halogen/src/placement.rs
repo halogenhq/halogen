@@ -41,7 +41,7 @@ impl Placement {
         self
     }
 
-    /// Files their items under the sidebar group `group`: words, a key of a
+    /// Files their items under the sidebar group `group` outside a cluster: words, a key of a
     /// [`Catalog`](crate::i18n::Catalog), or a value of the application's type of groups.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
         self.navigation_group = Some(group.into());
@@ -65,20 +65,20 @@ impl ResourceConfiguration for Placement {
     }
 
     fn navigation_group(&self) -> Option<Label> {
-        self.navigation_group.clone()
+        match self.cluster {
+            Some(_) => None,
+            None => self.navigation_group.clone(),
+        }
     }
 }
 
 impl<U> PageOptions<U> {
     /// Files the page where `placement` says, in the application's cluster or under a sidebar group.
     pub fn placement(self, placement: &Placement) -> Self {
-        let page = match placement.cluster {
-            Some(cluster) => self.cluster(cluster),
-            None => self,
-        };
-        match &placement.navigation_group {
-            Some(group) => page.navigation_group(group.clone()),
-            None => page,
+        match (placement.cluster, &placement.navigation_group) {
+            (Some(cluster), _) => self.cluster(cluster),
+            (None, Some(group)) => self.navigation_group(group.clone()),
+            (None, None) => self,
         }
     }
 }
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn a_placement_files_a_resource_and_a_page_alike() {
+    fn a_placement_files_a_resource_and_a_page_alike_and_drops_its_group_in_a_cluster() {
         let operations = Placement::default().navigation_group("Operations");
         assert_eq!(
             ResourceConfiguration::navigation_group(&operations).map(|group| group.text()),
@@ -124,6 +124,7 @@ mod tests {
             ResourceConfiguration::cluster(&clustered).map(|cluster| cluster.slug),
             Some("website")
         );
+        assert!(ResourceConfiguration::navigation_group(&clustered).is_none());
         assert_eq!(
             clustered.sidebar_group().map(|group| group.text()),
             Some("Administration".to_owned())
