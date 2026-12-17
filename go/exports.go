@@ -35,8 +35,10 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialogoptions"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -171,7 +173,11 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
 		return web.Fail(err)
 	}
-	if body.Options, err = chosenOptions(req, r.export.Options); err != nil {
+	values, err := validate.Values(req)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if body.Options, err = chosenOptions(req, r.export.Options, values[dialogoptions.Member]); err != nil {
 		return web.Fail(err)
 	}
 	sheet, format, err := r.chooseExport(req, p, body)

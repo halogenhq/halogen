@@ -23,8 +23,8 @@ pub(super) struct ResourceImpl<'a> {
 pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &TokenStream, nests: bool) -> TokenStream {
     let development = cfg!(feature = "dev-mcp").then(|| {
         quote! {
-            fn development(&self) -> ::core::option::Option<&dyn ::halogen::ResourceDevelopment<#user>> {
-                ::halogen::Resource::<#user>::development(#declared)
+            fn development(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceDevelopment<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::development(#declared)
             }
         }
     });
@@ -39,7 +39,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
 
             fn nest(
                 self: ::std::sync::Arc<Self>,
-                parent: ::halogen::ParentRecord,
+                parent: ::halogen::macro_support::ParentRecord,
             ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
                 self.0.nested(parent)
             }
@@ -50,53 +50,55 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             fn identity(&self) -> &dyn ::halogen::ResourceIdentity<#user> {
                 ::halogen::Resource::<#user>::identity(#declared)
             }
+        }
 
-            fn navigation(&self) -> &dyn ::halogen::ResourceNavigation<#user> {
-                ::halogen::Resource::<#user>::navigation(#declared)
+        impl ::halogen::macro_support::ResourceCapabilities<#user> for #target {
+            fn navigation(&self) -> &dyn ::halogen::macro_support::ResourceNavigation<#user> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::navigation(#declared)
             }
 
-            fn schema(&self) -> &dyn ::halogen::ResourceSchema<#user> {
-                ::halogen::Resource::<#user>::schema(#declared)
+            fn schema(&self) -> &dyn ::halogen::macro_support::ResourceSchema<#user> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::schema(#declared)
             }
 
-            fn reads(&self) -> &dyn ::halogen::ResourceReads<#user> {
-                ::halogen::Resource::<#user>::reads(#declared)
+            fn reads(&self) -> &dyn ::halogen::macro_support::ResourceReads<#user> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::reads(#declared)
             }
 
-            fn authorization(&self) -> &dyn ::halogen::ResourceAuthorization<#user> {
-                ::halogen::Resource::<#user>::authorization(#declared)
+            fn authorization(&self) -> &dyn ::halogen::macro_support::ResourceAuthorization<#user> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::authorization(#declared)
             }
 
-            fn actions(&self) -> &dyn ::halogen::ResourceActions<#user> {
-                ::halogen::Resource::<#user>::actions(#declared)
+            fn actions(&self) -> &dyn ::halogen::macro_support::ResourceActions<#user> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::actions(#declared)
             }
 
-            fn writes(&self) -> ::core::option::Option<&dyn ::halogen::ResourceWrites<#user>> {
-                ::halogen::Resource::<#user>::writes(#declared)
+            fn writes(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceWrites<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::writes(#declared)
             }
 
-            fn exports(&self) -> ::core::option::Option<&dyn ::halogen::ResourceExports<#user>> {
-                ::halogen::Resource::<#user>::exports(#declared)
+            fn exports(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceExports<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::exports(#declared)
             }
 
-            fn imports(&self) -> ::core::option::Option<&dyn ::halogen::ResourceImports<#user>> {
-                ::halogen::Resource::<#user>::imports(#declared)
+            fn imports(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceImports<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::imports(#declared)
             }
 
-            fn global_search(&self) -> ::core::option::Option<&dyn ::halogen::ResourceGlobalSearch<#user>> {
-                ::halogen::Resource::<#user>::global_search(#declared)
+            fn global_search(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceGlobalSearch<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::global_search(#declared)
             }
 
-            fn tenancy(&self) -> ::core::option::Option<&dyn ::halogen::ResourceTenancy> {
-                ::halogen::Resource::<#user>::tenancy(#declared)
+            fn tenancy(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceTenancy> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::tenancy(#declared)
             }
 
-            fn activity_log(&self) -> ::core::option::Option<&dyn ::halogen::ResourceActivityLog<#user>> {
-                ::halogen::Resource::<#user>::activity_log(#declared)
+            fn activity_log(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceActivityLog<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::activity_log(#declared)
             }
 
-            fn discussions(&self) -> ::core::option::Option<&dyn ::halogen::ResourceDiscussions<#user>> {
-                ::halogen::Resource::<#user>::discussions(#declared)
+            fn discussions(&self) -> ::core::option::Option<&dyn ::halogen::macro_support::ResourceDiscussions<#user>> {
+                ::halogen::macro_support::ResourceCapabilities::<#user>::discussions(#declared)
             }
 
             #development

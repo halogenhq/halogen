@@ -386,7 +386,7 @@ func (r *resource) uploadField(ctx context.Context, path string, operation schem
 	return upload.FieldAt(ctx, r.inputs, path, operation)
 }
 
-func (r *resource) storeFiles(req *web.Request, written *written, record any) (*upload.Stored, error) {
+func (r *resource) storeFiles(ctx context.Context, w write, written *written, record any) (*upload.Stored, error) {
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
@@ -394,7 +394,7 @@ func (r *resource) storeFiles(req *web.Request, written *written, record any) (*
 			return nil, err
 		}
 	}
-	if attached, ok := upload.AttachedOf(req); ok && record != nil {
+	if attached, ok := upload.AttachedOf(ctx); ok && record != nil {
 		key, err := r.recordKeyOf(record)
 		if err != nil {
 			return nil, err
@@ -407,15 +407,10 @@ func (r *resource) storeFiles(req *web.Request, written *written, record any) (*
 		inputs = append(inputs, list.input)
 		items[list.input.Field.Column] = list.items
 	}
-	settled, inputs, err := upload.StoreForm(req, files.ResourceTarget(r.labels.Slug), inputs, names, written.scratch, stored, items)
+	settled, inputs, err := upload.StoreForm(ctx, w.session, files.ResourceTarget(r.labels.Slug), inputs, names, written.scratch, stored, items)
 	written.inputs = slices.DeleteFunc(inputs, func(input bind.Input) bool { return input.Children != nil })
 
 	return settled, err
-}
-
-// The run settles the files: committed once it succeeds, and deleted when it fails.
-func (pg *resourcePages) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *upload.Stored, error) {
-	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
 // A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.

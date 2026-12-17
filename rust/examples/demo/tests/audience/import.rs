@@ -14,9 +14,10 @@ use app::admin::resources::{SubscriberImportOptions, SubscriberResource};
 use app::models::{ActivityEntry, Publication, Role, Subscriber, SubscriberStatus, User};
 use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
+use halogen::macro_support::ResourceCapabilities;
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Resource, Status};
+use halogen::{Notification, Status};
 use laravel::db::{self, Json};
 use laravel::mail::{self, Message};
 use laravel::model::create;
@@ -79,6 +80,10 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
         .expect("Bob is added, his address lowercased");
     assert_eq!(bob.source, "import");
     assert_eq!(bob.status, SubscriberStatus::Pending);
+    assert_eq!(
+        bob.locale, "en",
+        "a column that the sheet leaves out takes its field's default"
+    );
     assert_eq!(
         Subscriber::query().count().await?,
         2,

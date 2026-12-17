@@ -5,6 +5,7 @@ mod create;
 mod delete;
 mod describe;
 mod get;
+mod links;
 mod list;
 mod run_action;
 mod search;

@@ -11,10 +11,8 @@ use laravel::validation::{Rule, Rules};
 use schemars::Schema;
 use serde_json::{Map, Value};
 
-use super::{
-    Capability, RecordStore, StoreAdditions, StoreRegistration, StoreUse, Stored, WrittenHooks, record_key,
-    store_problems,
-};
+use super::hooks::{StoreAdditions, StoreRegistration, WrittenHooks};
+use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
 use crate::action::queued::TimeBudget;
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
@@ -37,15 +35,16 @@ use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
+use crate::resource::pages::action_page;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
     ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, decode_key,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key,
     edit_attributes, exposed_schema, registration_slug, version_token,
 };
 use crate::resource::{
-    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
+    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceIdentity,
+    ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, RunsOn,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
 use crate::table::{RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec, records_of};
@@ -526,13 +525,13 @@ impl<R: StoreResource> StoreParts<R> {
         let pages = self.declaration.pages;
         let mut can = Vec::new();
         if pages.view && R::check(user, record, RecordAbility::View).await?.allowed() {
-            can.push("view");
+            can.push(schema::props::RecordAbility::View);
         }
         if pages.edit && R::check(user, record, RecordAbility::Update).await?.allowed() {
-            can.push("update");
+            can.push(schema::props::RecordAbility::Update);
         }
         if Self::can(Capability::Delete) && R::check(user, record, RecordAbility::Delete).await?.allowed() {
-            can.push("delete");
+            can.push(schema::props::RecordAbility::Delete);
         }
         Ok(can)
     }
@@ -795,7 +794,7 @@ impl<R: StoreResource> StoreParts<R> {
         user: &R::User,
         operation: Operation,
         record: Option<&R::Model>,
-        input: Map<String, Value>,
+        write: Write,
         related: &[(&str, &dyn Resource<R::User>)],
     ) -> laravel::Result<(FormData<R::Model>, StoredFiles)> {
         let form = self.form();
@@ -811,10 +810,9 @@ impl<R: StoreResource> StoreParts<R> {
             form,
             operation,
             user,
-            input,
+            write,
             stored.as_ref(),
             rules,
-            &[],
             &[],
             |column: &'static str| -> Rule {
                 unreachable!("the panel refuses to boot with the unique field `{column}` of a store-backed resource")
@@ -849,7 +847,9 @@ impl<R: StoreResource> Resource<R::User> for R {
     fn identity(&self) -> &dyn ResourceIdentity<R::User> {
         self
     }
+}
 
+impl<R: StoreResource> ResourceCapabilities<R::User> for R {
     fn navigation(&self) -> &dyn ResourceNavigation<R::User> {
         self
     }
@@ -887,13 +887,13 @@ impl<R: StoreResource> Resource<R::User> for R {
     }
 
     #[cfg(feature = "dev-mcp")]
-    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<R::User>> {
+    fn development(&self) -> Option<&dyn crate::resource::ResourceDevelopment<R::User>> {
         Some(self)
     }
 }
 
 #[cfg(feature = "dev-mcp")]
-impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
+impl<R: StoreResource> crate::resource::ResourceDevelopment<R::User> for R {
     fn model_name(&self) -> &'static str {
         crate::boot::short_name::<R::Model>()
     }
@@ -931,43 +931,16 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
         &self.parts().labels.slug
     }
 
-    fn labels(&self) -> &Labels {
-        &self.parts().labels
+    fn model_label(&self) -> String {
+        self.parts().labels.model_label.text()
+    }
+
+    fn plural_model_label(&self) -> String {
+        self.parts().labels.plural_model_label.text()
     }
 
     fn model(&self) -> TypeId {
         TypeId::of::<R::Model>()
-    }
-
-    fn problems(&self) -> &[String] {
-        &self.parts().problems
-    }
-
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
-        None
-    }
-
-    /// The relationship fields of the form, which hold the keys of a model's records.
-    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
-        self.parts()
-            .form()
-            .fields()
-            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
-            .collect()
-    }
-
-    fn route_key_of<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
-        let _ = (user, key);
-        Box::pin(async { Ok(None) })
-    }
-
-    /// A store has no transaction: the write runs as it is.
-    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
-        write
-    }
-
-    fn has_transactions(&self) -> bool {
-        false
     }
 
     fn record_route_key_name(&self) -> &'static str {
@@ -1009,6 +982,10 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceNavigation<R::User> for R {
+    fn declared_slug(&self) -> &str {
+        &self.parts().labels.slug
+    }
+
     fn navigation_label(&self) -> String {
         self.parts().labels.navigation_label.text()
     }
@@ -1081,6 +1058,23 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceSchema<R::User> for R {
+    fn problems(&self) -> &[String] {
+        &self.parts().problems
+    }
+
+    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
+        None
+    }
+
+    /// The relationship fields of the form, which hold the keys of a model's records.
+    fn relationships(&self) -> Vec<(&'static str, TypeId)> {
+        self.parts()
+            .form()
+            .fields()
+            .filter_map(|field| Some((field.name(), field.relationship()?.model()?)))
+            .collect()
+    }
+
     // A store's columns hold what their closures read, whose types it doesn't name.
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
         let parts = self.parts();
@@ -1290,6 +1284,11 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceReads<R::User> for R {
+    fn route_key_of<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        let _ = (user, key);
+        Box::pin(async { Ok(None) })
+    }
+
     fn record_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Map<String, Value>> {
         attributes_of(record.downcast_ref::<R::Model>()?, names, Map::new())
     }
@@ -1582,7 +1581,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
     fn store<'a>(
         &'a self,
         user: &'a R::User,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, SavedRecord> {
         Box::pin(async move {
@@ -1594,7 +1593,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             trace.authorize(create::<R>(user)).await?.authorize()?;
             let hooks = R::hooks();
             let (mut data, files) = trace
-                .validate(parts.validate(user, Operation::Create, None, input, related))
+                .validate(parts.validate(user, Operation::Create, None, write, related))
                 .await?;
             let created = async {
                 if let Some(mutate) = hooks.mutate_before_create {
@@ -1637,7 +1636,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
         &'a self,
         user: &'a R::User,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, Update> {
         Box::pin(async move {
@@ -1645,10 +1644,11 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             if !parts.declaration.pages.edit {
                 return Err(laravel::abort(404));
             }
-            let mut input = input;
+            let mut write = write;
             // Without the version check, a field of the form may be named `version`.
             let sent = if parts.declaration.version_check {
-                input.remove("version")
+                write.values.remove("version");
+                write.version.take().filter(|_| write.check.is_none())
             } else {
                 None
             };
@@ -1680,7 +1680,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             }
             let hooks = R::hooks();
             let (mut data, files) = trace
-                .validate(parts.validate(user, Operation::Edit, Some(&record), input, related))
+                .validate(parts.validate(user, Operation::Edit, Some(&record), write, related))
                 .await?;
             // A store without versions of its own was checked above.
             let version = sent
@@ -1828,6 +1828,15 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
 }
 
 impl<R: StoreResource> ResourceActions<R::User> for R {
+    /// A store has no transaction: the write runs as it is.
+    fn transaction<'a>(&'a self, write: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
+        write
+    }
+
+    fn has_transactions(&self) -> bool {
+        false
+    }
+
     fn undo_offer<'a>(
         &'a self,
         user: &'a R::User,
@@ -1928,6 +1937,11 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             let erased = ErasedRecord::new(self.slug(), &record);
             actions.modal(user, &erased, &to_json(&record)?, action, input).await
         })
+    }
+
+    fn action_page<'a>(&self, on: RunsOn<'a>, action: &str) -> Option<ResourcePage<'a, str>> {
+        let parts = self.parts();
+        action_page(parts.action_lists(), &parts.toolbar_actions, on, action)
     }
 
     fn action_form<'a>(&'a self, user: &'a R::User, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {

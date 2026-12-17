@@ -1,12 +1,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Call, Failure, Key};
+use super::{Answer, Call, Failure, Key, links};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::{Operation, Tool};
 use crate::mcp::confirmation::{self, Ask};
-use crate::schema::ActionItem;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -43,17 +42,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             "ai.proposals.record",
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
-        let declared = resource.schema().declared();
-        let opens_modal = declared
-            .table
-            .record_actions
-            .iter()
-            .flat_map(ActionItem::actions)
-            .any(|row| row.name == DeleteAction::NAME && !row.in_modal && row.requires_confirmation);
-        let deep_link = opens_modal.then(|| {
-            let list = call.panel.url(&format!("/{}", resource.identity().slug()));
-            crate::macro_support::action_url(list, DeleteAction::NAME, key.as_str())
-        });
+        let deep_link = links::of_record(call, &*resource, DeleteAction::NAME, &key);
         return Err(confirmation::ask(call, Tool::DeleteRecord, Ask { message, deep_link }));
     }
     exposed.delete(&key, None).await?;

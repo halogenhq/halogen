@@ -24,15 +24,17 @@ use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_panel_boots};
 use halogen::{
-    Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, PanelId, PanelUser, Plugin, Row, Status,
-    any_user, schema,
+    Action, ActionDefinition, ActionResult, BulkCollectionAction, Input, Panel, PanelId, PanelUser, Plugin, Row,
+    Status, any_user, schema,
 };
 use laravel::auth::Access;
 use laravel::event::Event;
+use laravel::http::Download;
 use laravel::http::client::Attachment;
 use laravel::storage;
+use laravel::stream;
 use laravel::testing::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 pub mod support;
@@ -331,6 +333,41 @@ impl halogen::StoreHooks for ReleaseResource {
         actions
             .add::<EditAction>()
             .add_with::<DeleteAction>(DeleteAction::delete_with(Self::withdraw))
+            .add::<SignRelease>()
+    }
+}
+
+/// The signature that a release's notes go out with.
+#[derive(Input, Serialize, Deserialize)]
+pub struct SignatureInput {
+    signature: String,
+}
+
+/// Downloads a release's notes, signed with the file that its modal uploads.
+#[derive(Action)]
+pub struct SignRelease;
+
+impl Action<ReleaseResource> for SignRelease {
+    type Input = SignatureInput;
+
+    fn definition(definition: ActionDefinition<Release, SignatureInput>) -> ActionDefinition<Release, SignatureInput> {
+        definition
+            .downloads()
+            .schema((FileUpload::new(SignatureInput::signature)
+                .disk("local")
+                .directory("signatures")
+                .required(),))
+    }
+
+    async fn authorize(_user: &User, _release: &Release) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(release: &mut Release, _user: &User, input: SignatureInput) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::download(Download::stream(
+            format!("{}.txt", release.name),
+            stream::iter([input.signature]),
+        )))
     }
 }
 
@@ -820,6 +857,41 @@ async fn a_precognitive_delete_stops_before_the_write_that_replaces_it(app: Appl
     assert!(WITHDRAWN.lock().unwrap().is_empty());
     delete().await.assert_redirect();
     assert_eq!(*WITHDRAWN.lock().unwrap(), ["halogen"]);
+}
+
+#[laravel::test(app = create)]
+async fn a_download_takes_the_file_that_its_modal_uploaded(app: Application) {
+    let local = storage::fake("local").unwrap();
+    let uploaded = app
+        .post("/admin/uploads?resource=releases&record=halogen&action=sign-release&field=signature")
+        .acting_as(&WRITER)
+        .header("accept", "application/json")
+        .attach("file", Attachment::fake("signature.pdf", 4))
+        .await;
+    uploaded.assert_ok();
+    let signature = uploaded.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+
+    let started = app
+        .halogen::<User>()
+        .call_action::<ReleaseResource, SignRelease>("halogen", SignatureInput { signature })
+        .acting_as(&WRITER)
+        .with_cookies_from(&uploaded)
+        .header("x-inertia", "true")
+        .await;
+    started.assert_status(409);
+    let link = started.header("x-inertia-location").expect("the link").to_owned();
+    let notes = app
+        .get(link.as_str())
+        .acting_as(&WRITER)
+        .with_cookies_from(&uploaded)
+        .await;
+    notes.assert_ok().assert_download("halogen.txt");
+    let stored = notes.text();
+    assert!(stored.starts_with("signatures/"), "{stored}");
+    local.assert_exists(&stored).await;
 }
 
 #[laravel::test(app = create)]

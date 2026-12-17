@@ -116,15 +116,11 @@ pub use plugin::{AssetModule, ModuleTarget, Plugin, RendererId, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
-#[cfg(feature = "dev-mcp")]
-pub use resource::ResourceDevelopment;
 pub use resource::{
     ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, ExposedAction, ExposedField, ExposedSchema,
-    Exposure, FoundRecord, Lens, LensSpec, ModelQuery, ModelResource, PanelColumn, ParentRecord, RecordAbility,
-    RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions,
-    ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceConfiguration, ResourceDiscussions,
-    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes, reaches_nothing,
+    Exposure, Lens, ModelQuery, ModelResource, PanelColumn, RecordAbility, RecordLessPage, ReplacedCreate,
+    ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceAdditions, ResourceConfiguration,
+    ResourceIdentity, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges};

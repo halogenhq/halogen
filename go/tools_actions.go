@@ -233,11 +233,9 @@ func (s *mcpServer) runAction(r *web.Request, asked runArguments, call mcpwire.C
 		if err != nil {
 			return mcpwire.Result{}, err
 		}
-		page := ""
-		if run.target == runsOnRecord && e.opensModal(action.Schema.Name) {
-			if page, err = e.actionURL(r, action.Schema.Name, run.key); err != nil {
-				return mcpwire.Result{}, err
-			}
+		page, err := e.runPage(r, action, run, ready.keys)
+		if err != nil {
+			return mcpwire.Result{}, err
 		}
 		return s.ask(r, call, message, page)
 	}
@@ -283,7 +281,11 @@ func (s *mcpServer) runPanelAction(r *web.Request, asked runArguments, call mcpw
 		return mcpwire.Result{}, runRefused(runsOnResource, err)
 	}
 	if !confirmed {
-		return s.ask(r, call, s.panel.trans(r, "ai.proposals.run", map[string]string{"action": s.panel.actionLabel(r, opened.action)}), "")
+		page, err := opened.actionPage(r)
+		if err != nil {
+			return mcpwire.Result{}, err
+		}
+		return s.ask(r, call, s.panel.trans(r, "ai.proposals.run", map[string]string{"action": s.panel.actionLabel(r, opened.action)}), page)
 	}
 	ran, err := ready.run()
 	if err != nil {
@@ -333,17 +335,6 @@ func (s *mcpServer) runQuestion(r *web.Request, e exposed, action *bind.Action, 
 	return localize.Replace(p.transChoice(r, "ai.proposals.records", len(keys)), map[string]string{
 		"action": label, "label": e.resource.Labels().In(r).PluralModelLabel, "records": records,
 	}), nil
-}
-
-// opensModal is whether the action asks or shows something in a modal over the list, which a link opens.
-func (e exposed) opensModal(name string) bool {
-	action, ok := e.rowAction(func(action *bind.Action) bool { return action.Schema.Name == name })
-	if !ok {
-		return false
-	}
-	modal := action.Schema
-
-	return modal.RequiresConfirmation || len(modal.Schema) > 0 || modal.ModalContent != nil || len(modal.ExtraFooterActions) > 0
 }
 
 func (s *mcpServer) ranAnswer(r *web.Request, call mcpwire.Call, slug *string, name string, ran ranAction) (mcpwire.Result, error) {

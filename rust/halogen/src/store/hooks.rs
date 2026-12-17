@@ -1,4 +1,4 @@
-use super::StoreResource;
+use super::resource::StoreResource;
 use crate::action::Actions;
 use crate::cluster::ClusterInfo;
 use crate::form::FormData;

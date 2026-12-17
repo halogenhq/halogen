@@ -93,11 +93,7 @@ func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.C
 	if asked.Summaries {
 		reads.Set("summaries", "true")
 	}
-	request, err := programRequest(r.Context(), r, http.MethodGet, nil, reads)
-	if err != nil {
-		return mcpwire.Result{}, err
-	}
-	request = e.within(request)
+	request := e.within(listRequest(r, reads))
 	listed, err := e.list(request)
 	if err != nil {
 		return mcpwire.Result{}, err
@@ -618,11 +614,11 @@ func (s *mcpServer) createRecord(r *web.Request, asked createArguments, _ mcpwir
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPost, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	record, err := e.create(request)
+	record, err := e.create(r, values)
 	if err != nil {
 		return mcpwire.Result{}, refusesWhole("values", err)
 	}
@@ -668,11 +664,11 @@ func (s *mcpServer) updateRecord(r *web.Request, asked updateArguments, _ mcpwir
 			return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
 		}
 	}
-	request, err := programRequest(r.Context(), r, http.MethodPatch, asked.Values, nil)
+	values, err := json.Marshal(asked.Values)
 	if err != nil {
 		return mcpwire.Result{}, err
 	}
-	err = e.update(request, record, version)
+	err = e.update(r, record, values, version)
 	if _, conflict := errors.AsType[*conflictError](err); conflict {
 		return mcpwire.Result{}, e.staleRecord(r, string(asked.Key))
 	}
@@ -740,11 +736,9 @@ func (s *mcpServer) deleteRecord(r *web.Request, asked deleteArguments, call mcp
 		message := s.panel.trans(r, "ai.proposals.record", map[string]string{
 			"action": s.panel.trans(r, "actions.delete", nil), "record": "“" + title + "”",
 		})
-		page := ""
-		if action, ok := e.rowAction(func(action *bind.Action) bool { return action.Builtin == bind.BuiltinDelete }); ok && action.Schema.RequiresConfirmation {
-			if page, err = e.actionURL(r, action.Schema.Name, key); err != nil {
-				return mcpwire.Result{}, err
-			}
+		page, err := e.recordActionPage(r, string(bind.BuiltinDelete), key, "")
+		if err != nil {
+			return mcpwire.Result{}, err
 		}
 		return s.ask(r, call, message, page)
 	}
@@ -753,22 +747,4 @@ func (s *mcpServer) deleteRecord(r *web.Request, asked deleteArguments, call mcp
 	}
 
 	return answered(fmt.Sprintf("the record of `%s` that was deleted", asked.Resource), deletedOutput{Resource: asked.Resource, Key: key, Deleted: true})
-}
-
-// rowAction is the action of the list's rows that matches and opens over the list rather than on a page.
-func (e exposed) rowAction(matches func(*bind.Action) bool) (*bind.Action, bool) {
-	for _, action := range bind.Actions(e.pages().placed(placeRecord)) {
-		if inModal := action.Schema.InModal; matches(action) && (inModal == nil || !*inModal) {
-			return action, true
-		}
-	}
-
-	return nil, false
-}
-
-// actionURL is the list's page with the action's modal open over the record.
-func (e exposed) actionURL(ctx context.Context, name, key string) (string, error) {
-	list, err := pageURL(ctx, e.resource, "index", "")
-
-	return list + "?" + url.Values{"action": {name}, "record": {key}}.Encode(), err
 }

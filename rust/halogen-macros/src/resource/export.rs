@@ -26,7 +26,7 @@ impl Exchange {
 
     pub(super) fn export_action(&self, relation_keys: &[TokenStream]) -> TokenStream {
         match &self.export {
-            Some(call) => quote!(::core::option::Option::Some(::halogen::export::ExportSpec::from(#call(
+            Some(call) => quote!(::core::option::Option::Some(::halogen::macro_support::ExportSpec::from(#call(
                 ::halogen::export::ExportAction::with_relation_keys([#(#relation_keys),*])
             )))),
             None => quote!(::core::option::Option::None),
@@ -78,7 +78,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 export: ::halogen::export::QueuedExport,
             }
 
-            #[::laravel::queue::job(timeout = ::halogen::export::PLAN_TIMEOUT)]
+            #[::laravel::queue::job(timeout = ::halogen::macro_support::PLAN_TIMEOUT)]
             impl #export_plan {
                 async fn handle(self) -> ::laravel::Result<()> {
                     self.export.plan(&self.user).await

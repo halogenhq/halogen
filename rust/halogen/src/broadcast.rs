@@ -537,7 +537,7 @@ async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, k
     let Ok(resource) = panel.resource_at(user, &resource.replace(';', "/")).await else {
         return Ok(false);
     };
-    let Some(route_key) = resource.identity().route_key_of(user, key).await? else {
+    let Some(route_key) = resource.reads().route_key_of(user, key).await? else {
         return Ok(false);
     };
     for page in [
