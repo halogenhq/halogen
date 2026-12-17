@@ -180,9 +180,6 @@ async fn resource_action<U: PanelUser>(
     }
 }
 
-// The records of a bulk run that the user may run it on, which its proposal names, since a person isn't asked to
-// approve what the checks refuse. One that the action's policy refuses, that the action hides or disables, or that is
-// gone is left out, and a run that leaves none is refused with the first refusal, the policy's words.
 // The values that the action runs with, under its modal's fields, in their order.
 fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> Vec<ProposalInput> {
     fields
@@ -200,6 +197,9 @@ fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> V
         .collect()
 }
 
+// The records of a bulk run that the user may run it on, which its proposal names, since a person isn't asked to
+// approve what the checks refuse. One that the action's policy refuses, that the action hides or disables, or that is
+// gone is left out, and a run that leaves none is refused with the first refusal, the policy's words.
 async fn proposed<U: PanelUser>(
     records: &UserRecords<'_, U>,
     action: &ExposedAction,

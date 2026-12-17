@@ -291,7 +291,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = actions.records.iter().find_map(|list| list.find(name).ok()) {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Record,
                 action.is_destructive(),
                 input,
@@ -308,7 +308,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Resource,
                 action.is_destructive(),
                 input,
@@ -319,7 +319,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Ok(action) = actions.toolbar.find(name) {
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Records,
                 action.is_destructive(),
                 input,
