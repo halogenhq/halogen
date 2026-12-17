@@ -13,7 +13,7 @@ use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
 use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
-use crate::form::{FieldAccess, FormSpec};
+use crate::form::{FieldAccess, FormSpec, translatable};
 use crate::http::middleware::panel_user;
 use crate::page::SubPage;
 use crate::panel::AnyPanel;
@@ -257,15 +257,50 @@ impl Narrowing {
             .iter()
             .filter(|(page, ..)| opened.contains(page))
             .filter(|(_, _, shown)| !self.withheld.holds(&shown.name))
-            .filter_map(|(_, access, shown)| self.change(shown, access, changes));
+            .flat_map(|(_, access, shown)| self.field_changes(shown, access, changes));
         self.fields
             .iter()
             .filter(|shown| !self.withheld.holds(&shown.name))
             .flat_map(|shown| match &shown.related {
                 Some(fields) => self.related_changes(shown, fields, changes),
-                None => self.change(shown, &self.access, changes).into_iter().collect(),
+                None => self.field_changes(shown, &self.access, changes),
             })
             .chain(pages)
+            .collect()
+    }
+
+    // A translatable field's change is one for each content locale whose value the write changed, named after the
+    // locale, as `summary.vi`, and shown as a field of that locale alone. The field's rule on who sees it holds for
+    // every locale.
+    fn field_changes(
+        &self,
+        shown: &Shown,
+        access: &FieldAccess,
+        changes: &[FieldChange],
+    ) -> Vec<schema::ActivityChange> {
+        let Some(change) = self.change(shown, access, changes) else {
+            return Vec::new();
+        };
+        let is_translatable = shown.component.props.get("translatable") == Some(&Value::Bool(true));
+        let locales = match translatable::current() {
+            Some(locales) if is_translatable && !change.masked => locales.available,
+            _ => return vec![change],
+        };
+        let mut component = shown.component.clone();
+        component.props.remove("translatable");
+        component.props.remove("requiredLocales");
+        let value = |map: &Value, code: &str| map.get(code).cloned().unwrap_or(Value::Null);
+        locales
+            .iter()
+            .map(|locale| schema::ActivityChange {
+                field: format!("{}.{}", change.field, locale.code),
+                label: format!("{} ({})", change.label, locale.label),
+                old: value(&change.old, &locale.code),
+                new: value(&change.new, &locale.code),
+                masked: false,
+                component: Some(component.clone()),
+            })
+            .filter(|change| change.old != change.new)
             .collect()
     }
 
@@ -558,6 +593,45 @@ mod tests {
         let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))], &[]);
         assert_eq!(created.len(), 2);
         assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
+    }
+
+    #[laravel::test]
+    async fn a_translatable_fields_change_is_one_for_each_locale_that_it_changed() {
+        let locales = [("en", "English"), ("vi", "Vietnamese")].map(|(code, label)| translatable::ContentLocaleSpec {
+            code: code.into(),
+            label: label.into(),
+        });
+        translatable::share(&locales, None, None).await;
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "TextInput", "name": "summary", "label": "Summary", "translatable": true, "maxLength": 160,
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing { fields, ..narrowing() };
+        let changes = narrowing.changes(
+            &[change(
+                "summary",
+                json!({ "en": "Soft linen", "vi": "Vải lanh" }),
+                json!({ "en": "Soft linen", "vi": "Vải lanh mềm", "fr": "Lin" }),
+            )],
+            &[],
+        );
+        let [vi] = &changes[..] else {
+            panic!("{} changes show", changes.len());
+        };
+        assert_eq!(
+            (vi.field.as_str(), vi.label.as_str()),
+            ("summary.vi", "Summary (Vietnamese)")
+        );
+        assert_eq!((&vi.old, &vi.new), (&json!("Vải lanh"), &json!("Vải lanh mềm")));
+        let component = vi.component.as_ref().unwrap();
+        assert_eq!(component.props.get("translatable"), None);
+        assert_eq!(component.props.get("maxLength"), Some(&json!(160)));
+
+        let created = narrowing.changes(&[change("summary", Value::Null, json!({ "en": "Soft linen" }))], &[]);
+        let fields: Vec<_> = created.iter().map(|change| change.field.as_str()).collect();
+        assert_eq!(fields, ["summary.en"]);
     }
 
     #[test]
