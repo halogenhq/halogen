@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, can, reachable};
+use super::{Answer, Refusal, Toolbox};
 use crate::PanelUser;
 use crate::ai::Operation;
 use crate::resource::exposed::{self, Interface};
@@ -27,15 +27,18 @@ struct Hit {
     details: Map<String, Value>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Arguments) -> Result<Answer, Refusal> {
     let Arguments { query } = arguments;
     let mut resources = Vec::new();
-    for resource in reachable(call.panel).filter(|resource| resource.global_search().is_some()) {
-        if can(call.caller, resource, Operation::Search).await?.is_allowed() {
+    for resource in toolbox
+        .reachable()
+        .filter(|resource| resource.global_search().is_some())
+    {
+        if toolbox.can(resource, Operation::Search).await?.is_allowed() {
             resources.push(resource);
         }
     }
-    let found = exposed::search(&call.caller.ai.user, &resources, Interface::Ai, &query).await?;
+    let found = exposed::search(toolbox.user, &resources, Interface::Ai, &query).await?;
     let results: Vec<Hit> = found
         .into_iter()
         .flat_map(|found| {

@@ -98,13 +98,13 @@ func (s *mcpServer) confirmed(r *web.Request, call mcpwire.Call) (bool, error) {
 	return true, nil
 }
 
-// ask has the client ask its user to confirm the call: by a form, or by the panel's own modal at page for a client that
-// takes none.
-func (s *mcpServer) ask(r *web.Request, call mcpwire.Call, message, page string) (mcpwire.Result, error) {
+// ask has the client ask its user to approve the call: by a form, or by the panel's own modal for a client that takes
+// none.
+func (s *mcpServer) ask(r *web.Request, call mcpwire.Call, asks proposal) (mcpwire.Result, error) {
 	refused := func(why string) (mcpwire.Result, error) {
 		return mcpwire.Result{}, newToolError("confirmation_unavailable", "This call needs the user's confirmation, %s", why)
 	}
-	question := &mcpwire.Question{ID: confirmField, Message: message}
+	question := &mcpwire.Question{ID: confirmField, Message: asks.message}
 	switch {
 	case !call.TakesQuestions:
 		return refused("which a client asks for from MCP 2026-07-28 on: ask the user to run it in the admin panel, or to update the client.")
@@ -114,9 +114,9 @@ func (s *mcpServer) ask(r *web.Request, call mcpwire.Call, message, page string)
 			"properties": map[string]any{confirmField: map[string]any{"type": "boolean", "title": s.panel.trans(r, "mcp.confirmation.field", nil)}},
 			"required":   []string{confirmField},
 		}
-	case call.Elicitation == mcpwire.ElicitsURLs && page != "":
-		question.URL = page
-		question.Message = s.panel.trans(r, "mcp.confirmation.in_panel", map[string]string{"message": message})
+	case call.Elicitation == mcpwire.ElicitsURLs && asks.page != "":
+		question.URL = asks.page
+		question.Message = s.panel.trans(r, "mcp.confirmation.in_panel", map[string]string{"message": asks.message})
 	case call.Elicitation == mcpwire.ElicitsURLs:
 		return refused("which the admin panel has no page to ask for and this client takes no form for: ask the user to run it in the panel.")
 	default:
