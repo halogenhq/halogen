@@ -89,10 +89,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A field that the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge. A disabled field's value was muted on a hairline, which read as an empty placeholder.
 - Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes checks its dependencies with cargo-machete and with cargo-deny over its own `deny.toml` (advisories, licenses, sources, and no database driver outside its tests), in place of `rustsec/audit-check`, and runs Cargo on its committed `Cargo.lock`. Its `package` and `semver` jobs and the directory's Rust check wait while its manifest patches crates.io, and its release refuses a patched manifest. On a Halogen between two releases, the generator writes the renderer of its tests and a `[patch.crates-io]` from the commit that the application's lock holds. A Go module's `lint` job runs `go mod tidy -diff`.
 - A member of a cluster with a navigation group of its own fails the boot in both editions: Go's `Register` returns it where Go ignored the group, and Rust checks what a page or a dashboard declares, where it checked only a page's registration. Go refuses a clustered resource's `NavigationParentItem` and `NavigationActiveIcon` too, as Rust does, and a navigation item or a parent item that names a cluster's member names its cluster.
 - Rust: `halogen::testing::plugin_app` takes a panel of any user type, so a plugin crate's tests declare users of their own, which implement the plugin's user trait under `tests/`. The Redirects plugin's tests move to its `tests/` on such users.
+- **Breaking:** Go: an import reads an Excel workbook with the panel's reader, `WorkbookImports(xlsx.Reader{})` from package `imports/xlsx`, and refuses one as unreadable without it. Package `imports` imports no excelize, so an application or a plugin that reads no workbook, such as one that only asks `imports.IsRun`, builds without it. Rust's `xlsx` feature decides the same for a crate. The Go 0.5 upgrade guide gives the line to add.
 - **Breaking:** Rust: `Panel::oauth` turns the OAuth server on alone, for the MCP server and the HTTP API, and `Panel::dynamic_client_registration` lets clients register. `Mcp::oauth` and `Mcp::dynamic_client_registration` are gone.
 - **Breaking:** a consent belongs to one server, the MCP server or the HTTP API: `halogen_oauth_consents` takes a `resource` column, and its unique key covers it. Rust's `OauthConsent` takes `resource`, and `OauthStore::consent` takes the server's URL. The 0.5 upgrade guides give the migration.
 - **Breaking:** `AiClientItem` in the contract lists what a connected client may do at each server in `servers`, in place of its `grant` and `issuer`.
@@ -136,9 +138,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 - Rust: `StoreHooks::form` has a default, an empty form, for a resource over a store `without_create_page` and `without_edit_page`. In both editions the boot refuses a Create or an Edit page of a store's resource whose form has no field.
 - Halogen's own counted messages on the server, such as an import's notification, take their form by the locale's CLDR plural rules in both editions, where the server knew `one` and `other` alone.
+- **Breaking:** Rust: a `TernaryFilter`'s `query_with` takes the choice as a `bool`, and runs only once the user chooses yes or no, as Go's `QueryFunc` does. A blank filter keeps every record, a guest's list included. `query_with` on a ternary filter of a column fails the boot, as in Go: name a filter of a query with `TernaryFilter::query`.
+- **Breaking:** Rust: a default page size outside the table's sizes, and two tabs of one name, fail the boot, as in Go. The list opened at the first size, and the second tab hid behind the first.
+- Go: a list's search looks in a column of a `has_one`, `has_many` or `belongs_to_many` relationship's records, through `table.NewRelatedSearch` or a relationship column's `Searchable`, as in Rust. Through a `belongs_to`, every search mode reads up to 1,000 matching keys first, where the full-text mode alone did.
 
 ### Fixed
 
+- A select that searches the options of another field says which field to fill first while that field is empty, as "Choose Lead type first", where it showed an empty box.
+- The sidebar opens the group of the current page, whatever the browser kept, until the user closes it on that page.
+- Each end of a date range's or a date filter's range names its calendar button by its own field, as "Choose a date for From". The start's was named by the range.
 - In Go, a job writes its tenant's numeric key whole, as `1000000`, which its payload's JSON read back as `1e+06` from a million up.
 - A cached widget keeps its data for each locale, in both editions. A user in another locale saw the words, such as the labels of a chart, of whoever filled the cache first.
 - An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.

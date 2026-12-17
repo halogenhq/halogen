@@ -56,7 +56,7 @@
                 },
                 {
                     "role": "button",
-                    "name": "Choose a date for When"
+                    "name": "Choose a date for Starts at"
                 },
                 {
                     "role": "combobox",

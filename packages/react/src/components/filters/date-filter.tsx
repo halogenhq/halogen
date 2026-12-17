@@ -94,7 +94,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     )}
                 >
                     {ends.map(({ end, isEnd, label, timeLabel }) => {
-                        const choose = t('forms.fields.date.choose', { label: isEnd ? label : filter.label });
+                        const choose = t('forms.fields.date.choose', { label });
                         return (
                             <div key={label} className="flex min-w-0 flex-1 gap-2">
                                 <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>

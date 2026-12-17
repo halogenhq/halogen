@@ -52,7 +52,7 @@ The query string carries the choice: `filter[shipped_at]=1` or `true` for yes, a
 | [Yes label](#true_label) | `true_label` | `impl Into<Label>` | Names the yes choice, **Yes** by default. |
 | [No label](#false_label) | `false_label` | `impl Into<Label>` | Names the no choice, **No** by default. |
 | [Default value](#default) | `default` | `bool` | Opens the list on one answer. |
-| [Query condition](#ternaryfilterquery) | `TernaryFilter::query`, then `query_with` | A name, then `Fn(M::Query, &U, Option<bool>) -> M::Query` | Decides each answer in a closure. |
+| [Query condition](#ternaryfilterquery) | `TernaryFilter::query`, then `query_with` | A name, then `Fn(M::Query, &U, bool) -> M::Query` | Decides each answer in a closure. |
 
 A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), read in the request's locale.
 
@@ -90,20 +90,19 @@ No column says whether a customer has ordered. `TernaryFilter::query("has_orders
 
 ::include[../../../rust/examples/shop/docs/tables-filters/src/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
 
-The choice is `Some(true)` for yes and `Some(false)` for no. While the filter is blank, or the URL holds a value that is neither, the closure still runs, with `None`. This one returns the query unchanged for `None`.
+The choice is `true` for yes and `false` for no. While the filter is blank, or the URL holds a value that is neither, the list keeps its query and doesn't call the closure.
 
-On a filter of a column, `query_with` replaces the column's condition, as Filament's `queries` does.
-
-A `TernaryFilter::query` without `query_with` would keep every record, so the panel refuses to boot:
+The panel checks the pairing when it boots. A `TernaryFilter::query` without `query_with` would keep every record, and a filter of a column keeps its column's values, which a closure would leave unused:
 
 ```text
 CustomerResource's `has_orders` filter keeps every record: give it its query with `query_with`
+OrderResource's `shipped_at` filter is a filter of the `shipped_at` column, which keeps its values: drop its `query_with`, or name a filter of a query with `TernaryFilter::query`
 ```
 
 The boot also refuses a closure whose user type isn't the panel's.
 
 :::warning
-A guest's list runs no filter closure and keeps no record for one. Since a `query_with` ternary filter runs while it's blank too, a list open to guests that has one shows them no record.
+A guest's list runs no filter closure, so a `query_with` filter that a guest turns on keeps no record for them. At rest, the filter keeps every record.
 :::
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.query_with)
