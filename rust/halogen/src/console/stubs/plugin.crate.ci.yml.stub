@@ -20,7 +20,8 @@ defaults:
 
 jobs:
   # halogen enables laravel-rust's `database` feature and leaves the driver to the application, and that feature compiles
-  # only beside a driver, so the crate alone is checked with SQLite's.
+  # only beside a driver, so the crate alone is checked with SQLite's. Then the dependencies, on each change and each
+  # week: none unused, and `deny.toml`'s rules on RustSec's advisories, their licences and sources, and the drivers.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -31,11 +32,43 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+          fallback: none
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets --features database-sqlite -- -D warnings
+      - run: cargo clippy --all-targets --locked --features database-sqlite -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo machete
+      - if: ${{ !cancelled() }}
+        run: cargo deny --locked check advisories licenses sources
+      # The application picks the database driver, so the crate's own graph holds none.
+      - if: ${{ !cancelled() }}
+        run: cargo deny --locked --exclude-dev check bans
 
-{{ test_job }}  # What crates.io gets: the bundle in `dist`, which the crate embeds, and the packaged crate, which builds.
+{{ test_job }}  # Whether the manifest patches crates.io, as it does while it requires a Halogen between two releases, which
+  # crates.io doesn't have: its `[patch.crates-io]` builds Halogen from a commit of its repository.
+  manifest:
+    runs-on: ubuntu-latest
+    outputs:
+      patched: ${{ steps.patch.outputs.patched }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: patch
+        run: |
+          if grep -q '^\[patch\.crates-io\]' Cargo.toml; then
+            echo "patched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "patched=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # What crates.io gets: the bundle in `dist`, which the crate embeds, and the packaged crate, which builds. A package
+  # leaves `[patch]` out and builds on crates.io's releases, so it waits for the Halogen release that the crate requires.
   package:
+    needs: manifest
+    if: needs.manifest.outputs.patched == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,14 +80,14 @@ jobs:
           workspaces: rust
       - name: Check that the package carries the bundle
         run: |
-          files=$(cargo package --list)
+          files=$(cargo package --list --locked)
           for file in dist/{{ module }}{{ bundle_files }}; do
             if ! grep -qx "$file" <<<"$files"; then
               echo "::error::The package leaves out $file."
               exit 1
             fi
           done
-      - run: cargo package --features database-sqlite
+      - run: cargo package --locked --features database-sqlite
 
   # A pull request's public API against its base branch's, which a semver-compatible release keeps.
   semver:
@@ -72,20 +105,3 @@ jobs:
           baseline-rev: ${{ github.event.pull_request.base.sha }}
           feature-group: only-explicit-features
           features: database-sqlite
-
-  # RustSec's advisories against the dependencies, on each change and each week.
-  audit:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      issues: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: test -f Cargo.lock || cargo generate-lockfile
-      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: rust
