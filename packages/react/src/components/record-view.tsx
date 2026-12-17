@@ -14,7 +14,6 @@ import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Suspense } from '@/components/suspense';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/hooks/use-form-store';
-import { useLocaleInAddress } from '@/hooks/use-locale-in-address';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
 
@@ -92,8 +91,6 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, downloadUrls, 
         locales: resource.form.locales,
         address: url,
     });
-    // A modal leaves its page's address as it is.
-    useLocaleInAddress(store, fillsPage ? resource.form.locales : undefined);
     return (
         <FormRenderer
             store={store}
