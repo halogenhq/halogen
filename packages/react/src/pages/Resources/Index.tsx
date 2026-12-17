@@ -256,6 +256,7 @@ const PageActions = memo(function PageActions({
             resource={resource}
             actions={headerActions}
             states={actionStates}
+            deepLinks
             primary={
                 canCreate &&
                 (simple ? (

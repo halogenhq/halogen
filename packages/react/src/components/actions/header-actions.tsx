@@ -4,6 +4,7 @@ import {
     type Action,
     type ActionGroup,
     type ActionItem,
+    type ActionLink,
     type BuiltinActionName,
     type RecordActionState,
     type Resource,
@@ -11,7 +12,7 @@ import {
 } from '@halogenhq/core';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { chunks } from '@/components/actions/action-chunks';
+import { chunks, linkedAction } from '@/components/actions/action-chunks';
 import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -19,6 +20,7 @@ import { builtinName } from '@/components/actions/builtin-actions';
 import { recordActionRun } from '@/components/actions/record-actions';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { useActionLink } from '@/hooks/use-action-link';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -257,8 +259,18 @@ type ResourceHeaderProps = {
     primary?: ReactNode;
     // Without `primary`.
     choice?: PrimaryChoice;
+    // Whether the page's address may name one of the actions.
+    deepLinks?: boolean;
     className?: string;
 };
+
+// The one of `actions`, of those that run on no record, that `link` names and the user may run.
+export function linkedOnNone(link: ActionLink, actions: Action[], states: Record<string, RecordActionState>) {
+    if (link.record !== null || link.records.length > 0) return undefined;
+    const action = actions.find((action) => action.name === link.action);
+    const state = action && states[action.name];
+    return state && !state.disabled && state.url === undefined ? linkedAction(action) : undefined;
+}
 
 // An action that the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
 export function ResourceHeaderActions({
@@ -267,6 +279,7 @@ export function ResourceHeaderActions({
     states,
     primary,
     choice = 'auto',
+    deepLinks,
     className,
 }: ResourceHeaderProps) {
     const panel = usePanel();
@@ -284,6 +297,11 @@ export function ResourceHeaderActions({
         resourceActions.run(action, trigger);
     };
     useActionKeyBindings(flat, { states, run, running });
+    useActionLink((link) => {
+        const action = deepLinks && linkedOnNone(link, flat, states);
+        if (action) run(action, null);
+        return Boolean(action);
+    });
     return (
         <>
             <HeaderActionBar

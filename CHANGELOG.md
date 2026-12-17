@@ -41,9 +41,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
 - `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
 - `createSelection` of `@halogenhq/core/table` runs a list's selection for a renderer: across pages, by range, and over every matching record but those deselected.
+- A page's address opens any action that the page shows: `?action=` with `record` for a row's or a record page's, with `records[]` for a bulk action on those records, or alone for one on no record. `version` and `versions[key]` carry the versions that the run sends. `@halogenhq/core` exports `actionLink` and `withoutActionLink`, which read and drop such a link, and `Selection` takes `selectOnly`.
 
 ### Changed
 
+- A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - **Breaking:** a resource declares what AI clients reach in `fn ai` with `halogen::ai::AiAccess` in Rust, in place of `fn mcp` with `halogen::mcp::McpAccess`, and in `Resource.AI` with `ai.Access` in Go, in place of `Resource.MCP` with `mcp.Access`. `ResourceSchema::mcp_access` is `ai_access`, `Exposure::allows` takes the place of the trait `ai::AiAccess`, and the development server says `aiAccess` in place of `mcpAccess`.
 - **Breaking:** `halogen::mcp::Tool` is `halogen::ai::Tool`, and the module `halogen::mcp` is gone.
 - **Breaking:** the catalog's `mcp.confirmation.run`, `.record` and `.records` are `ai.proposals.run`, `.record` and `.records`.

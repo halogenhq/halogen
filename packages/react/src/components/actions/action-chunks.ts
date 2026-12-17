@@ -25,6 +25,11 @@ export function opensModal(action: Action) {
     return Boolean(action.inModal || action.requiresConfirmation || hasForm(action) || action.recordModal);
 }
 
+// `action` as an address names it: a link runs nothing, so an action without a modal asks for confirmation.
+export function linkedAction(action: Action): Action {
+    return opensModal(action) ? action : { ...action, requiresConfirmation: true };
+}
+
 // Starts the code of what `action` opens, with its fields' controls.
 export function startAction(action: Action) {
     const builtin = builtinName(action);
