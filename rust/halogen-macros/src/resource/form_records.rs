@@ -68,13 +68,20 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 }
             }
             let entry_urls = entries.urls;
-            let locked_form = match operation {
-                ::halogen::form::Operation::Edit => {
-                    let reason = form_locked(model, user).await;
-                    ::halogen::macro_support::locked_form(&resource.form, user, &attributes, reason).await?
-                }
+            let reason = match operation {
+                ::halogen::form::Operation::Edit => form_locked(model, user).await,
                 _ => ::core::option::Option::None,
             };
+            let locked_form = ::halogen::macro_support::record_form(
+                resource,
+                &resource.edit_form(),
+                user,
+                operation,
+                read.record(),
+                &attributes,
+                reason,
+            )
+            .await?;
             let key = attributes
                 .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
                 .cloned()

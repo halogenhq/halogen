@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
-    view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, field_name,
+    index_attributes, view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -1394,7 +1394,7 @@ impl DescribedRecords {
 fn names(schema: &Value) -> BTreeSet<String> {
     fn collect(value: &Value, names: &mut BTreeSet<String>) {
         match value {
-            Value::Object(component) => match component.get("name").and_then(Value::as_str) {
+            Value::Object(component) => match field_name(component) {
                 Some(name) => {
                     names.insert(name.to_owned());
                 }

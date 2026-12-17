@@ -26,6 +26,7 @@ impl Saving {
     pub(super) fn of(
         declaration: &Declaration,
         columns: &[Ident],
+        related: &[Ident],
         lifecycle: &Lifecycle,
         version: &Version,
     ) -> syn::Result<Self> {
@@ -51,16 +52,23 @@ impl Saving {
                         ::core::option::Option::None => return ::core::result::Result::Err(::laravel::abort(404)),
                     }))?),
                     columns,
+                    related,
                 ),
-                None => write(quote!(create), quote!(tenant_fill(ResourceModel::create())?), columns),
+                None => write(
+                    quote!(create),
+                    quote!(tenant_fill(ResourceModel::create())?),
+                    columns,
+                    related,
+                ),
             },
             Some(Manager { relation, .. }) => write(
                 quote!(create),
                 quote!(tenant_fill(OwnerModel::#relation(scope.owner).create())?),
                 columns,
+                related,
             ),
         };
-        let update = write(quote!(update), quote!(record.update()), columns);
+        let update = write(quote!(update), quote!(record.update()), columns, related);
         // A record that a replaced create returns in a relation manager is the owner's: the owner's key
         // goes into the data for the manager's `foreign_key`, and a `#[belongs_to_many]` relation, which
         // its manager attaches through, attaches it unless the replacement returned a record that the

@@ -1280,20 +1280,26 @@ fn keep_unwritten<'a>(
 ) -> BoxFuture<'a, ()> {
     Box::pin(async move {
         for list in lists {
-            let (Some(items), Some(Value::Array(records)), Some(Value::Array(written))) =
+            let (Some(items), Some(records), Some(written)) =
                 (list.items(), record.get(list.name()), values.get(list.name()))
             else {
                 continue;
             };
+            let (records, written) = (items.entries(records), items.entries(written));
             let (Some(has_many), Some(kind)) = (items.has_many(), items.kinds().into_iter().next()) else {
                 continue;
             };
             let carried = keys.list(list.name());
             for stored in records.iter().filter_map(Value::as_object) {
                 let stored_key = stored.get(has_many.key()).and_then(crate::table::option_text);
-                let carrier = stored_key
-                    .as_deref()
-                    .and_then(|stored_key| carried.iter().position(|item| item.key() == Some(stored_key)));
+                // The values of a layout are its one record's, whether or not they carry its key.
+                let carrier = if has_many.is_one() {
+                    (!carried.is_empty()).then_some(0)
+                } else {
+                    stored_key
+                        .as_deref()
+                        .and_then(|stored_key| carried.iter().position(|item| item.key() == Some(stored_key)))
+                };
                 let unwritten = match carrier {
                     None if has_many.is_deletable() => continue,
                     None => stored.clone(),
@@ -1312,7 +1318,13 @@ fn keep_unwritten<'a>(
                             .collect()
                     }
                 };
-                let one = Map::from_iter([(list.name().to_owned(), Value::Array(vec![Value::Object(unwritten)]))]);
+                let unwritten = Value::Object(unwritten);
+                let held = if has_many.is_one() {
+                    unwritten
+                } else {
+                    Value::Array(vec![unwritten])
+                };
+                let one = Map::from_iter([(list.name().to_owned(), held)]);
                 for (field_path, held) in held_item_files([list], &one).await? {
                     kept.entry(format!("{path}{field_path}"))
                         .or_default()
@@ -1335,10 +1347,10 @@ fn settle_items<'a>(
 ) -> BoxFuture<'a, ()> {
     Box::pin(async move {
         for list in lists {
-            let (Some(items), Some(Value::Array(entries))) = (list.items(), values.get_mut(list.name())) else {
+            let (Some(items), Some(entries)) = (list.items(), values.get_mut(list.name())) else {
                 continue;
             };
-            for (index, entry) in entries.iter_mut().enumerate() {
+            for (index, entry) in items.entries_mut(entries).iter_mut().enumerate() {
                 let item_key = items.item_path(&format!("{key}{}", list.name()), index);
                 let Some((kind, item)) = items.kind_of_mut(entry) else {
                     continue;

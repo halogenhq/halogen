@@ -283,7 +283,8 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                     Some(slug) => match resources.iter().find(|resource| resource.identity().slug() == slug) {
                         Some(resource) => {
                             if !narrowings.contains_key(slug) {
-                                narrowings.insert(slug.to_owned(), Narrowing::of(&***resource, user).await?);
+                                narrowings
+                                    .insert(slug.to_owned(), Narrowing::of(&self.panel, &***resource, user).await?);
                             }
                             narrowings.get(slug)
                         }

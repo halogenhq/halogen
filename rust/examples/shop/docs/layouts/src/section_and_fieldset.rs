@@ -266,3 +266,27 @@ pub mod footer_actions {
     }
     //#endregion layouts/section-and-fieldset/14
 }
+
+pub mod belongs_to {
+    //#region layouts/section-and-fieldset/15
+    use halogen::form::*;
+
+    use crate::models::{Customer, Order};
+
+    pub fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            TextInput::new(Order::number)
+                .prefix("#")
+                .required()
+                .unique(),
+            Group::belongs_to(Order::customer).schema(|customer: Form<Customer>| {
+                customer.columns(2).components((
+                    TextInput::new(Customer::name).required().max_length(255),
+                    TextInput::new(Customer::email).email().required().unique(),
+                    TextInput::new(Customer::phone).tel().max_length(32),
+                ))
+            }),
+        ))
+    }
+    //#endregion layouts/section-and-fieldset/15
+}

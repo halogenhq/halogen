@@ -74,6 +74,7 @@ pub use layouts::fused_group::FusedGroup;
 pub use layouts::grid::Grid;
 pub use layouts::group::Group;
 pub use layouts::prime;
+pub use layouts::related::RelatedRecord;
 pub use layouts::section::{Section, SectionFooter, SectionHeader};
 pub use layouts::tabs::{Tab, Tabs};
 pub(crate) use layouts::wizard::StepSpec;
@@ -336,6 +337,18 @@ impl FieldAccess {
             .collect()
     }
 
+    pub(crate) fn hide(&mut self, field: &'static str) {
+        if !self.hidden.contains(&field) {
+            self.hidden.push(field);
+        }
+    }
+
+    pub(crate) fn lock(&mut self, field: &'static str) {
+        if !self.read_only.contains(&field) {
+            self.read_only.push(field);
+        }
+    }
+
     pub(crate) fn lock_others(&mut self, form: &FormSpec, fields: &[String]) {
         for field in form.fields() {
             if !fields.iter().any(|name| name == field.name()) && !self.read_only.contains(&field.name()) {
@@ -360,10 +373,12 @@ impl FieldAccess {
                 Some((list, block)) => (list, Some(block)),
                 None => (items.as_str(), None),
             };
-            let Some(Value::Array(list)) = record.get_mut(list) else {
-                continue;
+            let items = match record.get_mut(list) {
+                Some(Value::Array(items)) => items.as_mut_slice(),
+                Some(related) => std::slice::from_mut(related),
+                None => continue,
             };
-            for item in list.iter_mut().filter_map(Value::as_object_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
                 let values = match block {
                     None => Some(item),
                     Some(block) if item.get("type").and_then(Value::as_str) == Some(block) => {

@@ -236,15 +236,13 @@ Register the related model's resource, whose policy decides what the user can do
 | Denies `Update` and allows `View` | Shows the fields read-only |
 | Denies both, or denies `Create` when there is no record yet | Is left out, with its values |
 
+An order can't do without a customer. A user who may not create one gets a `403` from the order's Create page and from its save.
+
 A save names the related record that the user edited. When another save has given the order a different customer, nothing is written, and the form takes that customer's values.
 
-Use the layout on a resource's own create and edit pages. The boot refuses it in a simple resource, a relation manager and the items of a repeater, and in a form that writes the same foreign key with another field:
+Use the layout on a resource's own create and edit pages. The boot refuses it in a simple resource, in a relation manager, in a repeater's items and in a form that writes the same foreign key with another field. [A layout that can't edit its related record](../reference/boot-resources.md#a-layout-that-cant-edit-its-related-record) lists the messages.
 
-```text
-halogen: the admin panel's orders resource: its form edits the customer relationship's record and writes its foreign key customer_id too, which would relate another record: keep the layout or the field
-```
-
-Give a simple resource create and edit pages of its own, or edit the record in its own resource. To choose among existing records, use a [relationship select](../forms/relationship-select.md). To edit several records with their owner, use a [repeater of related records](../forms/repeater.md#repeaterhas_many).
+To choose among existing records, use a [relationship select](../forms/relationship-select.md). To edit several records with their owner, use a [repeater of related records](../forms/repeater.md#repeaterhas_many).
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Group.Relationship).
 
