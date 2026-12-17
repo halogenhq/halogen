@@ -2,7 +2,8 @@
 // `conformance/assistant/script.json`: it makes the panel's own tool calls as the user, and words its answer from what
 // they returned. Minh Nguyen, an editor, finds the posts in review in a table of the answer that sorts in place, and
 // opens it as a page with the assistant beside it; his publish of the ready posts is `assistant-publish.spec.ts`, which
-// runs last. On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
+// runs last. He also shares a draft's form, whose excerpt takes the assistant's suggestion as he accepts it, while the
+// title that he typed stays. On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
 // moderator, approves the pending comments that she filed for the run and undoes it from the step. Dung Hoang, a
 // viewer, is refused with who may, and a question that the script doesn't know says that it is a script. An answer
 // that a poisoned record would lead to, with an image and links out of the panel, makes no request out of it. Minh and
@@ -120,6 +121,43 @@ test('a moderator approves the pending comments through the assistant, then undo
     await expect(undo, 'the step offers its undo once').toHaveCount(0);
     await page.goto(pending);
     await expect(rows(), 'the comments are pending again').toHaveCount(2);
+});
+
+test("an editor shares a draft's form and accepts the suggested excerpt, keeping the title that he typed", async ({
+    page,
+    run,
+}) => {
+    const question = 'Tighten the excerpt';
+    const asked = script.questions.find((each) => each.ask === question)!.steps[0] as unknown as {
+        calls: { input: { suggestions: { field: string; value: string }[] } }[];
+    };
+    const suggested = asked.calls[0].input.suggestions.find(({ field }) => field === 'excerpt')!.value;
+    await signIn(page, 'editor');
+    await page.goto('/admin/forge/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(`Suggested excerpt ${run}`);
+    await page.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+    const title = page.getByLabel('Title', { exact: true });
+    await title.fill(`Suggested excerpt, retitled ${run}`);
+
+    // The form goes with the message once he turns its chip on.
+    const panel = await openAssistant(page, vi);
+    const chip = panel.getByRole('button', { name: vi['assistant.context.form'], exact: true });
+    await expect(chip, 'the form is off until he turns it on').toHaveAttribute('aria-pressed', 'false');
+    await chip.click();
+    const answer = await ask(panel, vi, question);
+    await expect(answer).toContainText(closing(question));
+
+    const excerpt = page.getByLabel('Excerpt', { exact: true });
+    const suggestion = page
+        .locator('[data-halogen-field]')
+        .filter({ has: excerpt })
+        .getByText(vi['forms.suggestion.label']);
+    await expect(suggestion, 'the suggestion waits beside the excerpt').toBeVisible();
+    await audit(page, 'a suggestion beside a field');
+    await page.getByRole('button', { name: vi['forms.suggestion.accept'], exact: true }).click();
+    await expect(excerpt).toHaveValue(suggested);
+    await expect(title, 'the title that he typed stays').toHaveValue(`Suggested excerpt, retitled ${run}`);
 });
 
 test('a viewer is refused with who may, and a question that the script lacks says that it is a script', async ({
