@@ -12,7 +12,7 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
         let module = syn::Ident::new(hook, proc_macro2::Span::call_site());
         let kind = syn::Ident::new(kind, proc_macro2::Span::call_site());
         code.extend(quote! {
-            let #module = <::halogen::Exposure as ::core::convert::From<::halogen::#module::#kind<Self>>>::from(
+            let #module = <::halogen::macro_support::Exposure as ::core::convert::From<::halogen::#module::#kind<Self>>>::from(
                 <Self as ::halogen::ResourceHooks>::#module(),
             );
         });

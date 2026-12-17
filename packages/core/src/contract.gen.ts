@@ -10714,7 +10714,8 @@ export interface Visibility {
 export interface LayoutRelationship {
     /**
      * The name of the related record's key, such as `id`, under which the values of a record that exists hold it.
-     * A save writes no other record than the one that the values name.
+     * A save writes no other record than the one that the values name. Empty for a relation manager's join row,
+     * which the owner record and the related record name.
      */
     key: string;
     /**

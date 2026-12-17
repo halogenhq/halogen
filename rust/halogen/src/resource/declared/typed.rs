@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::resource::engine::join_rows::JoinRowValue;
 use laravel::queue::BatchId;
 use laravel::workflow::RunId;
 
@@ -12,8 +13,9 @@ use crate::discussions::DiscussionKey;
 use crate::export::QueuedExport;
 use crate::import::QueuedImport;
 use crate::navigation::Badge;
+use crate::records::search::FoundRecord;
 use crate::resource::engine::ResourceEngine;
-use crate::resource::{BoxFuture, ErasedRecord, FormRecord, FoundRecord, ModelQuery, Reordering};
+use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering};
 use crate::schema;
 
 /// The resource that a declared resource's capabilities hand the typed code of `#[halogen::resource]`.
@@ -78,6 +80,11 @@ pub trait TypedResource<U>: Send + Sync {
         section: &'a str,
         related: Related<'a, U>,
     ) -> BoxFuture<'a, schema::EntryStates>;
+
+    /// The join row of a relation manager's record, which the manager's form edits beside it. None by default.
+    fn join_row(&self) -> Option<&JoinRowValue> {
+        None
+    }
 
     /// Deletes `record` through the model, or the replaced delete.
     fn delete_model<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {

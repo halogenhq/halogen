@@ -1,7 +1,8 @@
 use super::{DeclaredResource, RecordMethod, ResourceActivityLog, ResourceDiscussions, ResourceGlobalSearch};
 use crate::activity_log::{ActivityReach, key_text};
 use crate::discussions::{DiscussionKey, RecordDiscussion};
-use crate::resource::{BoxFuture, ErasedRecord, FoundRecord, RecordAbility, ResourceIdentity as _};
+use crate::records::search::FoundRecord;
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceIdentity as _};
 use crate::{PanelUser, Resource, schema};
 
 impl<U: PanelUser> ResourceActivityLog<U> for DeclaredResource<'_, U> {

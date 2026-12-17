@@ -31,6 +31,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, dispatch_write, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
+use crate::records::{ExposedActions, ExposedSchema, exposed_schema};
 use crate::relation_manager::RelationManager;
 use crate::resource::Sealed;
 use crate::resource::attributes::{attribute_of, attributes_of};
@@ -39,10 +40,10 @@ use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
 use crate::resource::pages::action_page;
 use crate::resource::{
-    Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
-    ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key,
-    edit_attributes, exposed_schema, registration_slug, version_token,
+    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, ModelQuery, Narrowing, PageHeader,
+    PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess,
+    TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key, edit_attributes, registration_slug,
+    version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceIdentity,
@@ -906,7 +907,7 @@ impl<R: StoreResource> crate::resource::ResourceDevelopment<R::User> for R {
 
     fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
         let parts = self.parts();
-        let actions = crate::resource::ExposedActions {
+        let actions = ExposedActions {
             records: &parts.action_lists(),
             toolbar: &parts.toolbar_actions,
         };
