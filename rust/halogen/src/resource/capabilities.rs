@@ -727,6 +727,19 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         None
     }
 
+    /// The options that the table's filter `filter` finds on the server: those of `values` with
+    /// their labels, when there are some, or else those that it finds for `search`. None by default,
+    /// when the table has no such filter.
+    fn filter_search_results<'a>(
+        &'a self,
+        filter: &'a str,
+        search: &'a str,
+        values: Vec<String>,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        let _ = (filter, search, values);
+        Box::pin(async { Ok(None) })
+    }
+
     /// The related records that the table's relationship select column `column` offers, at most
     /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) a page. None by default, when the table has no
     /// such column.

@@ -35,7 +35,7 @@ impl ReorderColumn {
             SortDirection::Asc => index + 1,
             SortDirection::Desc => count.checked_sub(index)?,
         };
-        T::try_from(position).ok()
+        T::at(position)
     }
 }
 
@@ -222,6 +222,8 @@ mod tests {
         assert_eq!(descending.position::<i64>(0, 3), Some(3));
         assert_eq!(descending.position::<i64>(2, 3), Some(1));
         assert_eq!(ascending.position::<i16>(40_000, 40_001), None);
+        assert_eq!(ascending.position::<Option<i32>>(1, 3), Some(Some(2)));
+        assert_eq!(ascending.position::<Option<i16>>(40_000, 40_001), None);
     }
 
     #[tokio::test]

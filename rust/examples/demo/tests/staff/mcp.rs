@@ -129,6 +129,10 @@ async fn a_filter_or_a_sort_that_the_list_doesn_t_offer_is_named_back(app: Appli
         staff_list["filters"]["properties"]["verified"].is_object(),
         "{staff_list}"
     );
+    assert_eq!(
+        staff_list["filters"]["properties"]["time_zone"],
+        json!({ "type": "array", "items": { "type": "string" }, "title": "Time zone" })
+    );
     let sorts: Vec<&str> = staff_list["sorts"]
         .as_array()
         .into_iter()

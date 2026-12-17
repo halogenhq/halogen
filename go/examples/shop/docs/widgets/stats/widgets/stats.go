@@ -32,6 +32,19 @@ func Carrier() *widgets.Stat {
 
 //#endregion widgets/stats/4
 
+//#region widgets/stats/formatted-values
+
+// Catalog is the size of the products' images and how long an order takes
+// to ship.
+func Catalog() *widgets.StatsOverview {
+	return widgets.NewStatsOverview(
+		widgets.NewStat("Product images", widgets.Bytes(1_250_000_000)),
+		widgets.NewStat("Time to ship", widgets.Duration(31*time.Hour)),
+	)
+}
+
+//#endregion widgets/stats/formatted-values
+
 //#region widgets/stats/5
 
 // CustomerCount counts the customers whom the user may list, labelled
@@ -110,6 +123,17 @@ func Returns() *widgets.Stat {
 }
 
 //#endregion widgets/stats/11
+
+//#region widgets/stats/description-values
+
+// OrdersToday is today's orders, with how long ago the last one came in.
+func OrdersToday(placedAt time.Time) *widgets.Stat {
+	return widgets.NewStat("Orders today", 18).
+		Description("The last one :placed").
+		DescriptionValue("placed", widgets.Since(placedAt))
+}
+
+//#endregion widgets/stats/description-values
 
 //#region widgets/stats/12
 

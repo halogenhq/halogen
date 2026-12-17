@@ -103,7 +103,7 @@ func (e exposed) previewValues(r *web.Request, operation schema.Operation, value
 func (b *toolbox) proposal(r *web.Request, e exposed, label string, record any, key string, changes []FieldChange, values map[string]jsontext.Value) (schema.Proposal, error) {
 	proposed := schema.Proposal{Label: b.panel.trans(r, label, nil), Records: []schema.ProposalRecord{}}
 	if record != nil {
-		title, err := e.resource.recordTitle(record)
+		title, err := e.resource.recordTitle(r.Context(), record)
 		if err != nil {
 			return schema.Proposal{}, err
 		}

@@ -157,6 +157,10 @@ func TestAFilterOrASortThatTheListDoesntOfferIsNamedBack(t *testing.T) {
 	if staff.Resource != "staff" || staff.Key != "id" || staff.TitleAttribute != "name" || staff.Filters.Properties["verified"] == nil {
 		t.Errorf("the staff are described as %+v", staff)
 	}
+	zones := map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "title": "Time zone"}
+	if got := staff.Filters.Properties["time_zone"]; fmt.Sprint(got) != fmt.Sprint(zones) {
+		t.Errorf("the time zone filter is described as %v, not %v", got, zones)
+	}
 	if !slices.Contains(staff.Sorts, "name") || !slices.Contains(staff.Sorts, "email") {
 		t.Errorf("the staff sort by %v", staff.Sorts)
 	}

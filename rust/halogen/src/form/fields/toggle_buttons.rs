@@ -7,8 +7,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::radio::choice;
-use super::select::labelled;
-use crate::form::{Field, FormValue, List, field};
+use super::select::{labelled, unmatched_option};
+use crate::form::{Field, FormValue, List, SchemaError, field};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
@@ -95,11 +95,12 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
 
     /// Shows a tooltip on the buttons of some options, as `(value, text)` pairs, such as
     /// `[("wifi", "Wi-Fi for every guest")]`, which
-    /// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs.
+    /// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs, before or after the
+    /// options. The panel fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
     pub fn tooltips<O: Serialize, D: Into<String>>(
         self,
@@ -110,30 +111,20 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             model: PhantomData,
         };
         for (value, text) in tooltips {
-            let value = tipped.spec.option_value(value, "tooltip");
+            let value = tipped.spec.option_value(value, "a tooltip");
             tipped.spec.tooltips.insert(value, text.into());
         }
+        tipped.spec.settle_details();
         tipped
     }
 }
 
 impl<M, V> ToggleButtons<M, V, Tipped> {
     /// Shows each button's icon alone, which its tooltip explains and its label still names for a
-    /// screen reader. Every option needs an icon and a tooltip, which are set first.
-    ///
-    /// # Panics
-    ///
-    /// When an option has no icon or no tooltip, so that the panel fails to boot.
-    #[track_caller]
+    /// screen reader. The panel fails to boot when an option has no icon or no tooltip.
     pub fn hidden_button_labels(mut self) -> Self {
-        let name = self.spec.field.name();
-        for value in self.spec.values() {
-            assert!(
-                self.spec.icons.contains_key(&value) && self.spec.tooltips.contains_key(&value),
-                "the option `{value}` of the `{name}` toggle buttons hides its label, so it needs an icon and a tooltip"
-            );
-        }
         self.spec.hidden_button_labels = true;
+        self.spec.settle_details();
         self
     }
 }
@@ -260,32 +251,36 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
 
 impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     /// Colors the buttons of some options while they are chosen, as `(value, color)` pairs, such as
-    /// `[("published", Color::Success)]`. The others are `Color::Primary`.
+    /// `[("published", Color::Success)]`, before or after the options. The others are
+    /// `Color::Primary`. The panel fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
     pub fn colors<O: Serialize>(mut self, colors: impl IntoIterator<Item = (O, Color)>) -> Self {
         for (value, color) in colors {
-            let value = self.spec.option_value(value, "color");
+            let value = self.spec.option_value(value, "a color");
             self.spec.colors.insert(value, color);
         }
+        self.spec.settle_details();
         self
     }
 
     /// Shows an icon on the buttons of some options, as `(value, icon)` pairs, such as
-    /// `[("draft", Icon::Pencil)]`.
+    /// `[("draft", Icon::Pencil)]`, before or after the options. The panel fails to boot when a value
+    /// isn't one of the options.
     ///
     /// # Panics
     ///
-    /// When a value isn't one of the options, which are set first, so that the panel fails to boot.
+    /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
     pub fn icons<O: Serialize>(mut self, icons: impl IntoIterator<Item = (O, Icon)>) -> Self {
         for (value, icon) in icons {
-            let value = self.spec.option_value(value, "icon");
+            let value = self.spec.option_value(value, "an icon");
             self.spec.icons.insert(value, icon);
         }
+        self.spec.settle_details();
         self
     }
 
@@ -343,6 +338,7 @@ impl ToggleButtonsSpec {
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
         let allowed = labelled(values, &self.options);
         self.field.rules_mut().one_of_options(allowed, self.multiple);
+        self.settle_details();
     }
 
     #[track_caller]
@@ -352,8 +348,30 @@ impl ToggleButtonsSpec {
             .ok()
             .and_then(choice)
             .map(|(value, _)| value)
-            .filter(|value| self.values().contains(value))
-            .unwrap_or_else(|| panic!("a {what} of the `{name}` toggle buttons isn't for one of its options"))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{what} of the `{name}` toggle buttons is for a value that isn't a string, a number or a boolean"
+                )
+            })
+    }
+
+    fn settle_details(&mut self) {
+        let values = self.values();
+        let details = [
+            ("a color", self.colors.keys().collect()),
+            ("an icon", self.icons.keys().collect()),
+            ("a tooltip", self.tooltips.keys().collect()),
+        ];
+        let problem = unmatched_option(&self.field, &values, details).or_else(|| {
+            let bare = values
+                .iter()
+                .find(|value| !self.icons.contains_key(*value) || !self.tooltips.contains_key(*value))?;
+            self.hidden_button_labels.then(|| SchemaError::HiddenButtonLabel {
+                field: [self.field.name()],
+                value: bare.clone(),
+            })
+        });
+        self.field.set_option_problem(problem);
     }
 
     fn values(&self) -> Vec<String> {
@@ -408,7 +426,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{Form, FormComponentSpec, Operation};
+    use crate::form::{Form, FormComponentSpec, Operation, SchemaError};
     use crate::model_column::fixtures::Post;
 
     fn status() -> ToggleButtons<Post, String> {
@@ -491,9 +509,16 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a color of the `title` toggle buttons isn't for one of its options")]
     fn a_color_is_for_an_option() {
-        let _ = status().colors([("secret", Color::Danger)]);
+        let form = Form::<Post>::new().components((status().colors([("secret", Color::Danger)]),));
+        assert_eq!(
+            form.spec.check(&[]),
+            Err(SchemaError::UnmatchedOption {
+                field: ["title"],
+                detail: "a color",
+                value: "secret".into(),
+            })
+        );
     }
 
     #[test]
@@ -555,10 +580,21 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(
-        expected = "the option `published` of the `title` toggle buttons hides its label, so it needs an icon and a tooltip"
-    )]
     fn hidden_labels_need_an_icon_and_a_tooltip() {
-        let _ = status().tooltips([("draft", "Not live yet")]).hidden_button_labels();
+        let check =
+            |buttons: ToggleButtons<Post, String, Tipped>| Form::<Post>::new().components((buttons,)).spec.check(&[]);
+        assert_eq!(
+            check(status().tooltips([("draft", "Not live yet")]).hidden_button_labels()),
+            Err(SchemaError::HiddenButtonLabel {
+                field: ["title"],
+                value: "published".into(),
+            })
+        );
+        let labelled = ToggleButtons::<Post, String>::new(Post::TITLE)
+            .tooltips([("draft", "Not live yet"), ("published", "Live")])
+            .hidden_button_labels()
+            .icons([("draft", Icon::Pencil), ("published", Icon::Globe)])
+            .options([("draft", "Draft"), ("published", "Published")]);
+        assert_eq!(check(labelled), Ok(()));
     }
 }

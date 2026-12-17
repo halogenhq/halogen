@@ -959,10 +959,10 @@ type Aggregate struct {
 }
 
 // Computed is a column whose value State computes from each record, a
-// pointer to the model's struct.
+// pointer to the model's struct, for the request on ctx.
 type Computed struct {
 	Name  string
-	State func(record any) any
+	State func(ctx context.Context, record any) any
 	// Load returns the values of records, a page's, in their order, nil for
 	// one without, in place of State: values that the server reads at once.
 	Load func(ctx context.Context, records []any) ([]any, error)
@@ -1027,6 +1027,10 @@ type RelatedValue interface {
 	// Load returns the value of each of records, pointers to the model, in
 	// their order.
 	Load(ctx context.Context, records []any) ([]any, error)
+	// Check checks value, which the request sent for check.Field, beside the
+	// field's rules, before the save writes anything, or passes it for a
+	// value that doesn't check itself.
+	Check(ctx context.Context, value any, check RelatedCheck) error
 	// Save writes value, which the request sent for save.Field, beside
 	// record, a pointer to the model, and returns the value's change, nil when
 	// it stayed as it was.
@@ -1041,6 +1045,19 @@ type RelatedValue interface {
 	// Import returns the value that an import's cell writes, as the field's
 	// input takes it.
 	Import(ctx context.Context, cell string) (any, error)
+}
+
+// RelatedCheck is the save whose value a related value checks.
+type RelatedCheck struct {
+	// Field is the field's name, which an error of one of the value's items
+	// starts with.
+	Field string
+	// Creates is whether the save creates the record.
+	Creates bool
+	// Upload finds the upload that token names, which the save's session
+	// made for the field through the upload route and which waits still, or
+	// returns false for a token that names none.
+	Upload func(ctx context.Context, token string) (files.Token, bool, error)
 }
 
 // RelatedSave is the save that a related value writes in.
