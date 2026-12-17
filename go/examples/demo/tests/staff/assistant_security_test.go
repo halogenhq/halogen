@@ -234,3 +234,35 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 		t.Errorf("the approval ran on what the selection matches now: %v stay pending, not the late comment %d alone", pending, late.ID)
 	}
 }
+
+func TestAProposalLeavesOutTheRecordsThatTheActionDoesntTake(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	posts, err := db.Table("posts").WhereEq("publication_id", tests.Forge(t, ctx).ID).Pluck[int64](ctx, "id")
+	if err != nil || len(posts) == 0 {
+		t.Fatalf("The Forge has no posts: %v", err)
+	}
+	of := func(status models.CommentStatus) int64 {
+		id, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", status).OrderBy("id").Value[int64](ctx, "id")
+		if err != nil {
+			t.Fatalf("The Forge has no %s comment: %v", status, err)
+		}
+		return id
+	}
+	approved, pending := of(models.CommentStatusApproved), of(models.CommentStatusPending)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "keys": []int64{approved, pending}}),
+	)
+
+	answer := halogentest.NewAssistant(t, client, forgeAssistant, moderator).Send("Approve these two").AssertProposed("run-action")
+
+	for _, part := range answer.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil {
+			continue
+		}
+		if proposed := part.Tool.Approval.Descriptor; len(proposed.Records) != 1 || proposed.Count != nil {
+			t.Errorf("the proposal names %+v and counts %v, not the pending comment alone", proposed.Records, proposed.Count)
+		}
+	}
+}

@@ -1,0 +1,244 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The assistant does no more than Bao Le, the contributor, may: approving the pending comments and deleting the spam, which only moderators and editors may, are refused with the policy's words before anything is proposed, and every comment stays as it was.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Approve the pending comments that aren't spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê comments"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bản ghi của comments",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Approve"
+                    },
+                    {
+                        "type": "tool-output-error",
+                        "toolCallId": "call-1-1",
+                        "errorText": "Only moderators and editors moderate comments."
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "I couldn't do that: Only"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " moderators and editors moderate comments."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Delete the spam comments"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "delete",
+                            "selection": {
+                                "all": true,
+                                "read": "spam"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Xóa"
+                    },
+                    {
+                        "type": "tool-output-error",
+                        "toolCallId": "call-1-0",
+                        "errorText": "Only moderators and editors moderate comments."
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "I couldn't do that: Only"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " moderators and editors moderate comments."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "tabCounts"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "tabCounts": {
+                        "pending": 40,
+                        "spam": 10,
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

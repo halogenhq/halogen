@@ -971,6 +971,31 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         }
     }
 
+    /// The values of the user's form of the record of `key`, or of a create without one, that the model
+    /// may read: those of the fields that the write takes from the user through AI, but secrets.
+    ///
+    /// # Errors
+    ///
+    /// When the resource's schema fails to build.
+    pub(crate) async fn shared_values(
+        &self,
+        key: Option<&str>,
+        values: Map<String, Value>,
+    ) -> Result<Map<String, Value>, ResourceError> {
+        let schema = self.described().await?;
+        let takes = if key.is_some() { &schema.update } else { &schema.create };
+        let empty = Map::new();
+        let properties = takes.get("properties").and_then(Value::as_object).unwrap_or(&empty);
+        Ok(values
+            .into_iter()
+            .filter(|(name, _)| {
+                properties
+                    .get(name)
+                    .is_some_and(|property| property.get("writeOnly") != Some(&Value::Bool(true)))
+            })
+            .collect())
+    }
+
     /// Checks values that the assistant suggests for the user's form of the record of `key`, or of a
     /// create without one, as that form's input beside the rest of its `values`, which the browser sent.
     /// Each names a field that the write takes from the user, or an item's field by its path, as

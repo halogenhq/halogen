@@ -9,6 +9,7 @@ pub mod policies;
 pub mod seeders;
 pub mod stores;
 pub mod testing;
+pub mod translations;
 pub mod warehouse;
 
 pub use app::{configure, configure_with, create};
