@@ -58,6 +58,7 @@ mod page;
 mod panel;
 mod panel_id;
 mod panel_user;
+mod placement;
 mod plugin;
 mod public_file;
 pub mod records;
@@ -113,10 +114,11 @@ pub use page::{
 };
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
-    ThemeColor, any_user, panel,
+    ThemeColor, any_user, panel, user_name,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;
+pub use placement::Placement;
 pub use plugin::{AssetModule, ModuleTarget, Plugin, RendererId, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};

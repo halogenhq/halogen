@@ -33,13 +33,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use halogen::cluster::ClusterInfo;
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::i18n::Label;
 use halogen::schema::PageComponent;
 use halogen::{
     AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelColumn,
-    PanelId, PanelUser, Plugin, RenderHook, Resource,
+    PanelId, PanelUser, Placement, Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -54,7 +53,7 @@ use serde_json::Value;
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage, LinksOverview, path_of};
-pub use self::resource::{Placement, RedirectResource};
+pub use self::resource::RedirectResource;
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
 /// them. The application implements it for its user, as `impl RedirectsUser for User`.
@@ -127,16 +126,14 @@ impl<R: PostLinks> ServiceProvider for RedirectsServiceProvider<R> {
 /// readers fail to reach. The application configures it in code for its panel, as
 /// `.plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())`.
 pub struct Redirects<R> {
-    cluster: Option<ClusterInfo>,
-    navigation_group: Option<Label>,
+    placement: Placement,
     posts: PhantomData<fn() -> R>,
 }
 
 impl<R> Default for Redirects<R> {
     fn default() -> Self {
         Self {
-            cluster: None,
-            navigation_group: None,
+            placement: Placement::default(),
             posts: PhantomData,
         }
     }
@@ -146,16 +143,14 @@ impl<R> Redirects<R> {
     /// Files the redirects and Check a link in the application's cluster `C`, under its path and in its
     /// sub-navigation, and the link to Search Console under the cluster's sidebar group.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        self.cluster = Some(ClusterInfo::of::<C>());
-        self.navigation_group = C::navigation_group();
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
     /// Files the redirects, Check a link and the link to Search Console under the application's
     /// sidebar `group`, which are otherwise among the items that lead the sidebar.
     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
-        self.cluster = None;
-        self.navigation_group = Some(group.into());
+        self.placement = self.placement.navigation_group(group);
         self
     }
 }
@@ -191,17 +186,13 @@ where
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
             .visible_for(RedirectPolicy::create::<U>);
-        let (cluster, group) = (self.cluster, self.navigation_group.clone());
-        let search_console = match group.clone() {
+        let search_console = match self.placement.sidebar_group() {
             Some(group) => search_console.group(group),
             None => search_console,
         };
-        let placement = Placement {
-            cluster,
-            group: group.clone().filter(|_| cluster.is_none()),
-        };
+        let placement = self.placement.clone();
         panel
-            .configured_resource(RedirectResource::<U>::with_configuration(placement))
+            .configured_resource(RedirectResource::<U>::with_configuration(self.placement.clone()))
             // Only the application reads its posts' titles, so the list gets their column here.
             .resources_with(|resource, additions| {
                 if resource.model() != TypeId::of::<Redirect>() {
@@ -213,11 +204,7 @@ where
                         .placeholder("Added by an editor"),
                 )
             })
-            .page_with::<CheckLinkPage<U>>(move |page| match (cluster, group) {
-                (Some(cluster), _) => page.cluster(cluster),
-                (None, Some(group)) => page.navigation_group(group),
-                (None, None) => page,
-            })
+            .page_with::<CheckLinkPage<U>>(move |page| page.placement(&placement))
             .navigation_item(search_console)
             .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
                 hook.props_with(move |_writer, page| notice(post_path.clone(), page))

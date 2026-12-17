@@ -278,3 +278,10 @@ async fn the_plugins_code_reads_the_plugin_that_the_panel_added(_app: Applicatio
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn a_plugin_names_a_user_as_the_panels_user_menu_does(_app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    assert_eq!(halogen::user_name(&editor).await?, format!("{} (Editor)", editor.name));
+    Ok(())
+}

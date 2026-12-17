@@ -164,6 +164,50 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+// A plugin's catalog ships English alone, and the application gives it Vietnamese in the panel, as Laravel keeps a
+// package's translations in lang/vendor.
+func TestAPanelsCatalogTranslationsGiveAPluginsCatalogTheRequestsLocale(t *testing.T) {
+	words := i18n.NewCatalog("newsroom", "article", "articles", "docs").
+		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`))
+	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).
+			CatalogTranslations(words, "vi", []byte(`{"articles": "Bài báo", "docs": "Tài liệu"}`)).
+			CatalogTranslations(words, "vi", []byte(`{"article": "bài báo"}`)).
+			Resources(articles).Pages(preferences).
+			NavigationItems(navigation.NewItem(words.Label("docs")).URL("https://docs.example"))
+	})
+
+	var labels []string
+	for _, group := range as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
+		for _, item := range group.Items {
+			labels = append(labels, item.Label)
+		}
+	}
+	if !slices.Contains(labels, "Bài báo") || !slices.Contains(labels, "Tài liệu") {
+		t.Errorf("the sidebar reads %q", labels)
+	}
+}
+
+func TestAPanelRefusesCatalogTranslationsThatCheckNothing(t *testing.T) {
+	words := i18n.NewCatalog("newsroom", "docs").Messages("en", []byte(`{"docs": "Docs"}`))
+	unregistered := i18n.NewCatalog("redirects", "links").Messages("en", []byte(`{"links": "Links"}`))
+	err := boot(t, halogen.NewPanel("admin", everyone).
+		Translations("vi", []byte(vietnamese)).
+		Catalog(words).
+		CatalogTranslations(words, "vi", []byte(`{"doc": "Tài liệu"}`)).
+		CatalogTranslations(unregistered, "vi", []byte(`{"links": "Liên kết"}`)))
+	for _, want := range []string{
+		`the panel's vi translations of the newsroom catalog name keys that it doesn't declare: "doc"`,
+		`the newsroom catalog's vi messages lack "docs"`,
+		`the redirects catalog's vi translations are for a catalog that the panel doesn't register: add it with Catalog`,
+	} {
+		if !strings.Contains(err, want) {
+			t.Errorf("the boot doesn't say %s:\n%s", want, err)
+		}
+	}
+}
+
 func TestACustomPageShowsInTwoPanelsWithEachOnesOptions(t *testing.T) {
 	count := 2
 	words := i18n.NewCatalog("portal", "tally", "count").

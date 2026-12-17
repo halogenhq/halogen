@@ -1,4 +1,5 @@
 import { isBlankText } from '@halogenhq/core';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
 export function Placeholder({ text }: { text?: string | null }) {
@@ -7,6 +8,17 @@ export function Placeholder({ text }: { text?: string | null }) {
     return (
         <span className="text-muted-foreground" aria-label={t('values.empty')}>
             —
+        </span>
+    );
+}
+
+// Holds the place of a lazy column's value, which arrives after the row once the table shows.
+export function LazyPlaceholder({ label }: { label: string }) {
+    const t = useTranslator();
+    return (
+        <span className="inline-flex">
+            <Skeleton aria-hidden className="h-4 w-16" />
+            <span className="sr-only">{t('table.lazy_value', { label })}</span>
         </span>
     );
 }

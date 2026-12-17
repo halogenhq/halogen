@@ -391,6 +391,77 @@ func TestALoadedColumnReadsAPagesValuesInOneCall(t *testing.T) {
 	}
 }
 
+// The photos of each desk, which a table of their own would hold.
+type deskPhotos struct {
+	asked *[][]string
+}
+
+func (p deskPhotos) Load(_ context.Context, desks []*desk) ([][]string, error) {
+	var names []string
+	photos := make([][]string, len(desks))
+	for at, d := range desks {
+		names = append(names, d.Name)
+		if d.Name == "News" {
+			photos[at] = []string{"front.jpg"}
+		}
+	}
+	*p.asked = append(*p.asked, names)
+
+	return photos, nil
+}
+
+func TestARelatedCustomColumnLoadsAPagesValuesAfterTheRowsInOneCall(t *testing.T) {
+	var asked [][]string
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewTextColumn(&d.Name),
+		table.NewRelatedCustomColumn[desk, []string]("photos", "MediaThumbnails", deskPhotos{&asked}).
+			Props(map[string]int{"size": 48}).
+			Label("Photos"),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	photos := bound.Schema.Columns[1]
+	if photos.Component != "MediaThumbnails" {
+		t.Errorf("the column's component is %s", photos.Component)
+	}
+	for prop, want := range map[string]string{"name": `"photos"`, "custom": `"column"`, "lazy": "true", "props": `{"size":48}`} {
+		if got := string(photos.Props[prop]); got != want {
+			t.Errorf("the column's %s is %s, want %s", prop, got, want)
+		}
+	}
+	if lazy := bound.LazyColumns(); !slices.Equal(lazy, []string{"photos"}) {
+		t.Errorf("the lazy columns are %v", lazy)
+	}
+	states, err := bound.LazyStates(t.Context(), []any{&desk{Name: "News"}, &desk{Name: "Events"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A list with no rows is empty, as Rust's Vec of the same value serializes.
+	for at, want := range []string{`["front.jpg"]`, "[]"} {
+		if got := string(states[at]["photos"]); got != want {
+			t.Errorf("record %d's photos are %s, want %s", at, got, want)
+		}
+	}
+	if len(asked) != 1 || !slices.Equal(asked[0], []string{"News", "Events"}) {
+		t.Errorf("the values were read for %v, want one call for the page", asked)
+	}
+
+	bound, err = table.New(table.NewCustomColumn(&d.Name, "DeskName")).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := bound.Schema.Columns[0].Props["lazy"]; ok || len(bound.LazyColumns()) > 0 {
+		t.Errorf("a column of the model's own is lazy: %s", bound.Schema.Columns[0].Props["lazy"])
+	}
+
+	_, err = table.New(table.NewRelatedCustomColumn[desk, []string]("photos", "MediaThumbnails", deskPhotos{&asked}).Sortable()).BindTable(probe, "name")
+	if want := "the photos column loads its values after the rows, so the list can't sort by it or search it"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a related column that sorts says %v", err)
+	}
+}
+
 func TestACountColumnRefusesWhatItCantShow(t *testing.T) {
 	bareProbe, bare := bind.NewProbe[bareDesk]()
 	if _, err := table.New(table.NewCountTextColumn(&bare.Stories)).BindTable(bareProbe, ""); err == nil ||
