@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -24,11 +25,15 @@ func TestANewTokenIsOfferedAWeekAMonthAndAQuarterWithinTheLongestLifetime(t *tes
 }
 
 func TestAForgedTokenIsRefusedWhatTheOfferLeavesOut(t *testing.T) {
-	offer := tokenOffer{scopes: []ai.Scope{ai.ScopeRead}, resources: []schema.AIResourceOption{{Value: "posts"}}, lifetimes: []int{7, 30}}
+	offer := tokenOffer{
+		scopes: []ai.Scope{ai.ScopeRead}, resources: []schema.AIResourceOption{{Value: "posts"}}, lifetimes: []int{7, 30},
+		tenants: []tenant.Current{{Model: "models.Publication", Key: int64(1), Name: "The Forge"}},
+	}
 	for refusal, asked := range map[string]newAccessToken{
 		"ai.tokens.scopes_required":   {ExpiresInDays: 7},
 		"ai.tokens.invalid_scopes":    {Scopes: []string{"read", "write"}, ExpiresInDays: 7},
 		"ai.tokens.invalid_resources": {Scopes: []string{"read"}, Resources: []string{"posts", "staff"}, ExpiresInDays: 7},
+		"ai.tokens.invalid_tenants":   {Scopes: []string{"read"}, Tenants: []string{"1", "2"}, ExpiresInDays: 7},
 		"ai.tokens.invalid_expiry":    {Scopes: []string{"read"}, ExpiresInDays: 365},
 	} {
 		if grant, _, got := offer.grant(asked); got != refusal || !grant.IsEmpty() {
@@ -37,6 +42,13 @@ func TestAForgedTokenIsRefusedWhatTheOfferLeavesOut(t *testing.T) {
 	}
 	if grant, _, refusal := offer.grant(newAccessToken{Scopes: []string{"read"}, Resources: []string{"posts"}, ExpiresInDays: 7}); refusal != "" || grant.String() != "read:posts" {
 		t.Errorf("an offered token is refused with %q, or grants %q", refusal, grant)
+	}
+}
+
+func TestALimitShowsTheUsersTenantsByNameAndOneThatTheyLeftByItsKey(t *testing.T) {
+	tenants := []tenant.Current{{Model: "models.Publication", Key: int64(2), Name: "The Anvil"}, {Model: "models.Publication", Key: int64(1), Name: "The Forge"}}
+	if names := tenantNames([]string{"Publication:1", "Publication:2", "Publication:7"}, tenants); !slices.Equal(names, []string{"The Anvil", "The Forge", "7"}) {
+		t.Errorf("the limit shows %v", names)
 	}
 }
 

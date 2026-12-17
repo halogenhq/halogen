@@ -21,7 +21,7 @@ The test makes an order with a number of its own, reads it and sends its `ETag` 
 
 ::include[../../../go/examples/shop/docs/testing/http-api/tests/api_test.go#testing/http-api/1]{meta='title="tests/api_test.go"'}
 
-`withAPI` serves the panel of [Serve an HTTP API](../integrations/http-api.md#enable-the-api) in place of Shop's. The root names the tenant in a panel with tenants, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a client that sends a header with each request.
+`withAPI` serves the panel of [Serve an HTTP API](../integrations/http-api.md#enable-the-api) in place of Shop's. The root names the tenant in a panel with tenants, as `/admin/north-shop/api`. `Only("orders")` narrows the token to some resources, `OnlyTenants(&northShop)` limits it to some tenants, and `Token(text)` sends a token that the test made itself. `WithHeader` returns a client that sends a header with each request.
 
 | Method | Request |
 |---|---|

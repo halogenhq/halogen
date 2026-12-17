@@ -1,153 +1,32 @@
-import { isWriting, type Action, type DatabaseNotification, isPanelUrl } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { announce } from '@ui-sdk/core';
-import { usePolling } from '@/hooks/use-polling';
+import type { Action, DatabaseNotification } from '@halogenhq/core';
+import { createDatabaseNotifications } from '@halogenhq/core/database-notifications';
+import { usePage } from '@inertiajs/react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
+import { useSnapshot } from '@/hooks/use-snapshot';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
-import { useIsWriting } from '@/lib/writes';
 
-const LIST = 'databaseNotifications';
-const COUNT = 'unreadDatabaseNotificationsCount';
-
-// Every page carries the count, and the bell reloads it alone. UI SDK's live region reads out a rise that a poll finds.
-export function useUnreadDatabaseNotificationsPolling(count: number, pollingInterval: number | null | undefined) {
-    const t = useTranslator();
-    usePolling(
-        pollingInterval ?? 0,
-        () => ({
-            only: [COUNT],
-            onSuccess: (page) => {
-                const after = page.props.unreadDatabaseNotificationsCount ?? 0;
-                if (after > count) announce(t('notifications.unread', { count: after }));
-            },
-        }),
-        !!pollingInterval,
-    );
-}
-
-type Write = {
-    method: 'patch' | 'delete';
-    url: string;
-    read?: boolean;
-    // The drawer's list after the change.
-    update: (notifications: DatabaseNotification[]) => DatabaseNotification[];
-    // Reaches the notifications that the drawer hasn't loaded too, which leaves none unread.
-    all?: boolean;
-    onFinish?: () => void;
-};
-
-const unread = (notifications: DatabaseNotification[]) =>
-    notifications.filter((notification) => !notification.readAt).length;
-
-// The drawer asks for the list each time it opens and again when the count rises, after any write in flight. Each
-// change shows at once, as an optimistic visit that rolls back, with a toast, when the server refuses it.
+// The drawer's list and what changes it, which core's `createDatabaseNotifications` runs.
 export function useDatabaseNotifications(open: boolean) {
     const { props } = usePage();
     const panel = usePanel();
     const t = useTranslator();
-    const base = `${panel.path}/database-notifications`;
     const count = props.unreadDatabaseNotificationsCount ?? 0;
-    const writing = useIsWriting();
-
-    const requested = useRef(false);
-    // The page keeps the list that an earlier opening loaded, which may be out of date, so it shows once this one's
-    // own load lands.
-    const [loaded, setLoaded] = useState(false);
-    const load = () => {
-        requested.current = true;
-        router.reload({ only: [LIST], reset: [LIST], preserveErrors: true, onFinish: () => setLoaded(true) });
-    };
-    // Per opening rather than per mount: a drawer reopened while it still closes keeps its content mounted, though the
-    // visit that closed it may have left the page whose list it loaded.
-    useEffect(() => {
-        if (!open) {
-            requested.current = false;
-            return;
-        }
-        if (requested.current || writing || isWriting()) return;
-        setLoaded(false);
-        load();
-    }, [open, writing]);
-    const seen = useRef(count);
-    useEffect(() => {
-        const rose = count > seen.current;
-        seen.current = count;
-        if (rose && requested.current && !isWriting()) load();
-    }, [count]);
-
-    const fail = () => {
-        void toast({ status: 'danger', title: t('notifications.failed') });
-        return false;
-    };
-    const write = ({ method, url, read, update, all, onFinish }: Write) =>
-        router.visit(url, {
-            method,
-            data: read === undefined ? {} : { read },
-            only: [COUNT],
-            preserveScroll: true,
-            preserveState: true,
-            optimistic: (current) => {
-                const before = current.databaseNotifications?.data ?? [];
-                const after = update(before);
-                const total = current.unreadDatabaseNotificationsCount ?? 0;
-                return {
-                    [LIST]: current.databaseNotifications && { ...current.databaseNotifications, data: after },
-                    [COUNT]: all ? 0 : Math.max(0, total + unread(after) - unread(before)),
-                };
-            },
-            // Core's `followSession` answers an ended session.
-            onHttpException: ({ status }) => (status === 401 ? undefined : fail()),
-            onNetworkError: fail,
-            onFinish,
-        });
-
-    const mark = (target: DatabaseNotification, read: boolean, onFinish?: () => void) => {
-        const readAt = read ? new Date().toISOString() : undefined;
-        write({
-            method: 'patch',
-            url: `${base}/${target.id}`,
-            read,
-            update: (notifications) =>
-                notifications.map((notification) =>
-                    notification.id === target.id ? { ...notification, readAt } : notification,
-                ),
-            onFinish,
-        });
-    };
-
+    const options = { panelPath: panel.path, t, notify: toast, open, count };
+    const [session] = useState(() => createDatabaseNotifications(options));
+    useLayoutEffect(() => session.setOptions(options));
+    useEffect(() => session.start(), [session]);
+    const { loaded } = useSnapshot(session, (snapshot) => snapshot);
     return {
         notifications: loaded ? props.databaseNotifications?.data : undefined,
         count,
-        mark,
-        remove: (target: DatabaseNotification) =>
-            write({
-                method: 'delete',
-                url: `${base}/${target.id}`,
-                update: (notifications) => notifications.filter((notification) => notification.id !== target.id),
-            }),
-        markAllAsRead: () => {
-            const readAt = new Date().toISOString();
-            write({
-                method: 'patch',
-                url: base,
-                update: (notifications) =>
-                    notifications.map((notification) => ({ ...notification, readAt: notification.readAt ?? readAt })),
-                all: true,
-            });
-        },
-        clear: () => write({ method: 'delete', url: base, update: () => [], all: true }),
-        // Marks the notification as its action asks, then opens the action's URL or sends its `run`: after the write
-        // when the URL replaces the page or the run visits, either of which would otherwise cut the write short.
+        mark: session.mark,
+        remove: session.remove,
+        markAllAsRead: session.markAllAsRead,
+        clear: session.clear,
         open: (target: DatabaseNotification, action: Action, event: MouseEvent, run?: () => void) => {
-            const read = action.markAsRead ? true : action.markAsUnread ? false : null;
-            if (read === null || read === !!target.readAt) return run?.();
-            if (run) return mark(target, read, run);
-            const url = action.url;
-            if (!url || action.openUrlInNewTab) return mark(target, read);
-            event.preventDefault();
-            mark(target, read, () => (isPanelUrl(url, panel.path) ? router.visit(url) : window.location.assign(url)));
+            if (session.openAction(target, action, run)) event.preventDefault();
         },
     };
 }

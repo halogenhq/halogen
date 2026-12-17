@@ -14,7 +14,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
     Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], Json(metadata)).into_response())
 }
 
-// Under a tenant, the tenant must be one of the user's.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     mut request: Request,
@@ -26,16 +25,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     panel.enter_as(&request, &caller.user);
     panel.layout.form_defaults.share();
-    if let Some(members) = panel.tenancy.members() {
-        panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
-        let has_tenant = request
-            .current_route()
-            .is_some_and(|route| route.param("tenant").is_some());
-        if has_tenant {
-            members
-                .identify(&mut request, &caller.user, panel.tenancy.attribute())
-                .await?;
-        }
-    }
+    resource_server::enter_tenant(&panel, &caller, &mut request).await?;
     mcp::serve(panel.erased(), caller, request).await
 }

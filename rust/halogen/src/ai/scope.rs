@@ -4,6 +4,9 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::Tenant;
+use crate::tenancy::tenant_id;
+
 /// What an AI client may do with a resource's records, which a credential's [`Grant`] carries. On
 /// the wire, as an OAuth scope or a token's stored scopes, each is its lowercase name: `read`,
 /// `write`, `delete` and `actions`.
@@ -164,9 +167,9 @@ impl fmt::Display for ParseScopeError {
 
 impl std::error::Error for ParseScopeError {}
 
-/// What a credential lets an AI client do: its scopes and the resources they cover, every resource
-/// of the panel or a chosen set. A personal access token stores its grant, and an OAuth access token
-/// carries it as its scopes.
+/// What a credential lets an AI client do: its scopes, the resources they cover, every resource of
+/// the panel or a chosen set, and the tenants it works in, every one of its user's or a chosen set. A
+/// personal access token stores its grant, and an OAuth access token carries it as its scopes.
 ///
 /// ```
 /// use halogen::ai::{Grant, Scope};
@@ -179,14 +182,17 @@ impl std::error::Error for ParseScopeError {}
 /// assert_eq!("read:comments read:posts".parse::<Grant>().unwrap(), grant);
 /// ```
 ///
-/// It serializes as the list of its scopes' wire forms, as a token's `scopes` column holds it, and
-/// displays as OAuth's `scope` parameter does, its scopes separated by spaces. A grant asks the
-/// least privilege first: a client starts with [`Scope::Read`], and a write that its grant lacks
-/// answers `403 insufficient_scope` with the one scope that [`needed`](Self::needed) names, which a
-/// new consent or a new token adds.
+/// It serializes as the list of its scopes' wire forms, as a token's `scopes` column holds it, or
+/// with the tenants that [`only_tenants`](Self::only_tenants) chose as `{"scopes": [..], "tenants":
+/// [..]}`. It displays as OAuth's `scope` parameter does, its scopes separated by spaces, without the
+/// tenants. A grant asks the least privilege first: a client starts with [`Scope::Read`], and a write
+/// that its grant lacks answers `403 insufficient_scope` with the one scope that
+/// [`needed`](Self::needed) names, which a new consent or a new token adds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Grant {
     scopes: BTreeSet<ResourceScope>,
+    // By their IDs, or none for every tenant of the user's and the panel's own URL.
+    tenants: Option<BTreeSet<String>>,
 }
 
 impl Grant {
@@ -194,6 +200,7 @@ impl Grant {
     pub fn new(scopes: impl IntoIterator<Item = Scope>) -> Self {
         Self {
             scopes: scopes.into_iter().map(ResourceScope::every).collect(),
+            tenants: None,
         }
     }
 
@@ -215,7 +222,48 @@ impl Grant {
                 Some(_) => Vec::new(),
             })
             .collect();
-        Self { scopes }
+        Self {
+            scopes,
+            tenants: self.tenants,
+        }
+    }
+
+    /// The grant limited to `tenants`, such as `[&forge]`: its credential works under their URLs
+    /// alone. Another tenant is a `404`, as if its user didn't belong to it, and the panel's own URL a
+    /// `403`. A grant that is limited already keeps the tenants that both name. It names a tenant by
+    /// its model and its key, so a tenant that takes another's slug gets none of its credentials.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a tenant serializes without its key.
+    pub fn only_tenants<'a, T: Tenant>(self, tenants: impl IntoIterator<Item = &'a T>) -> laravel::Result<Self> {
+        let ids: laravel::Result<BTreeSet<String>> = tenants.into_iter().map(tenant_id).collect();
+        Ok(self.within_tenants(ids?))
+    }
+
+    pub(crate) fn within_tenants(self, ids: BTreeSet<String>) -> Self {
+        let tenants = match self.tenants {
+            Some(limited) => limited.intersection(&ids).cloned().collect(),
+            None => ids,
+        };
+        Self {
+            scopes: self.scopes,
+            tenants: Some(tenants),
+        }
+    }
+
+    // A client's request names scopes alone, so it works where the user let the client work.
+    pub(crate) fn where_allowed(self, allowed: &Self) -> Self {
+        match &allowed.tenants {
+            Some(tenants) => self.within_tenants(tenants.clone()),
+            None => self,
+        }
+    }
+
+    /// The IDs of the tenants that the grant is limited to, each its model's name and its key, such as
+    /// `Publication:1`, or `None` for a grant that works wherever its user does.
+    pub fn tenants(&self) -> Option<impl Iterator<Item = &str>> {
+        self.tenants.as_ref().map(|ids| ids.iter().map(String::as_str))
     }
 
     /// Whether the grant lets a client `scope` the records of the resource whose slug is `resource`.
@@ -235,13 +283,54 @@ impl Grant {
         }
     }
 
-    /// Whether every scope of `self` is one that `other` covers, as a step-up keeps to what the
-    /// user may grant.
+    /// Whether every scope of `self` is one that `other` covers, in tenants that `other` reaches, as a
+    /// step-up keeps to what the user may grant.
     pub fn is_within(&self, other: &Self) -> bool {
-        self.scopes.iter().all(|granted| match &granted.resource {
-            None => other.scopes.contains(granted),
-            Some(resource) => other.allows(granted.scope, resource),
-        })
+        self.reaches_no_further(other) && self.scopes.iter().all(|granted| other.covers(granted))
+    }
+
+    fn covers(&self, asked: &ResourceScope) -> bool {
+        match &asked.resource {
+            None => self.scopes.contains(asked),
+            Some(resource) => self.allows(asked.scope, resource),
+        }
+    }
+
+    pub(crate) fn reaches_no_further(&self, other: &Self) -> bool {
+        match (&self.tenants, &other.tenants) {
+            (_, None) => true,
+            (None, Some(_)) => false,
+            (Some(own), Some(others)) => own.is_subset(others),
+        }
+    }
+
+    // What `self`, a user's answer, lets a client do that `earlier` didn't.
+    pub(crate) fn beyond(&self, earlier: &Self) -> Self {
+        let is_known = |scope: &ResourceScope| self.reaches_no_further(earlier) && earlier.covers(scope);
+        Self {
+            scopes: self.scopes.iter().filter(|scope| !is_known(scope)).cloned().collect(),
+            tenants: self.tenants.clone(),
+        }
+    }
+
+    // The consent after the answer `self` to a client that held `earlier`. An answer for further tenants drops the
+    // earlier scopes, which its page didn't show, rather than take them there.
+    pub(crate) fn over(&self, earlier: &Self) -> Self {
+        let mut scopes = self.beyond(earlier).scopes;
+        if self.reaches_no_further(earlier) {
+            scopes.extend(earlier.scopes.iter().cloned());
+        }
+        Self {
+            scopes,
+            tenants: self.tenants.clone(),
+        }
+    }
+
+    // A panel's own URL is under no tenant.
+    pub(crate) fn works_in(&self, tenant: Option<&str>) -> bool {
+        self.tenants
+            .as_ref()
+            .is_none_or(|ids| tenant.is_some_and(|id| ids.contains(id)))
     }
 
     /// The grant's scopes in [`Scope`]'s order, each over every resource before its narrowed ones.
@@ -249,9 +338,9 @@ impl Grant {
         self.scopes.iter()
     }
 
-    /// Whether the grant lets a client do nothing.
+    /// Whether the grant lets a client do nothing: it has no scope, or is limited to no tenant.
     pub fn is_empty(&self) -> bool {
-        self.scopes.is_empty()
+        self.scopes.is_empty() || self.tenants.as_ref().is_some_and(BTreeSet::is_empty)
     }
 }
 
@@ -259,6 +348,7 @@ impl FromIterator<ResourceScope> for Grant {
     fn from_iter<I: IntoIterator<Item = ResourceScope>>(scopes: I) -> Self {
         Self {
             scopes: scopes.into_iter().collect(),
+            tenants: None,
         }
     }
 }
@@ -289,16 +379,40 @@ impl FromStr for Grant {
     }
 }
 
+// A reader that knows no tenants fails on a limited grant, so that it never takes it for a whole one.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LimitedGrant {
+    scopes: BTreeSet<ResourceScope>,
+    tenants: BTreeSet<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum StoredGrant {
+    Whole(BTreeSet<ResourceScope>),
+    Limited(LimitedGrant),
+}
+
 impl Serialize for Grant {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(&self.scopes)
+        let scopes = self.scopes.clone();
+        match self.tenants.clone() {
+            None => StoredGrant::Whole(scopes),
+            Some(tenants) => StoredGrant::Limited(LimitedGrant { scopes, tenants }),
+        }
+        .serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for Grant {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Self {
-            scopes: BTreeSet::deserialize(deserializer)?,
+        Ok(match StoredGrant::deserialize(deserializer)? {
+            StoredGrant::Whole(scopes) => Self { scopes, tenants: None },
+            StoredGrant::Limited(LimitedGrant { scopes, tenants }) => Self {
+                scopes,
+                tenants: Some(tenants),
+            },
         })
     }
 }
@@ -389,5 +503,79 @@ mod tests {
         let posts = Grant::new([Scope::Read]).only(["posts"]);
         assert!(!Grant::new([Scope::Read]).is_within(&posts));
         assert!(Grant::default().is_within(&posts));
+    }
+
+    fn ids(ids: &[&str]) -> BTreeSet<String> {
+        ids.iter().map(|id| (*id).to_owned()).collect()
+    }
+
+    fn limited(scopes: &str, tenants: &[&str]) -> Grant {
+        scopes.parse::<Grant>().unwrap().within_tenants(ids(tenants))
+    }
+
+    #[test]
+    fn a_limited_grant_works_in_its_tenants_alone() {
+        let forge = limited("read", &["Publication:1"]);
+        assert!(forge.works_in(Some("Publication:1")));
+        assert!(!forge.works_in(Some("Publication:2")));
+        assert!(
+            !forge.works_in(Some("Team:1")),
+            "another model's tenant of the same key"
+        );
+        assert!(!forge.works_in(None), "the panel's own URL is under no tenant");
+        let whole = Grant::new([Scope::Read]);
+        assert!(whole.works_in(Some("Publication:1")) && whole.works_in(None));
+        let both = limited("read", &["Publication:1", "Publication:2"]);
+        assert_eq!(
+            both.within_tenants(ids(&["Publication:2", "Publication:3"])),
+            limited("read", &["Publication:2"])
+        );
+        assert!(forge.within_tenants(ids(&["Publication:2"])).is_empty());
+    }
+
+    #[test]
+    fn a_limited_grant_is_stored_as_what_a_list_of_scopes_can_t_be_read_from() {
+        let forge = limited("read write:posts", &["Publication:1"]);
+        let json = serde_json::to_string(&forge).unwrap();
+        assert_eq!(json, r#"{"scopes":["read","write:posts"],"tenants":["Publication:1"]}"#);
+        assert_eq!(serde_json::from_str::<Grant>(&json).unwrap(), forge);
+        assert!(serde_json::from_str::<Vec<String>>(&json).is_err());
+        assert_eq!(forge.to_string(), "read write:posts", "OAuth's scopes name no tenant");
+        for unknown in [
+            r#"{"scopes":["read"]}"#,
+            r#"{"scopes":["read"],"tenants":["Publication:1"],"until":"noon"}"#,
+        ] {
+            assert!(serde_json::from_str::<Grant>(unknown).is_err(), "{unknown}");
+        }
+    }
+
+    #[test]
+    fn a_grant_is_within_another_only_in_tenants_that_it_reaches() {
+        let forge = limited("read", &["Publication:1"]);
+        let both = limited("read", &["Publication:1", "Publication:2"]);
+        let whole = Grant::new([Scope::Read]);
+        assert!(forge.is_within(&both) && both.is_within(&whole));
+        assert!(!both.is_within(&forge) && !whole.is_within(&both));
+        assert_eq!(whole.where_allowed(&forge), forge, "a client's request names no tenant");
+    }
+
+    #[test]
+    fn a_further_scope_joins_the_earlier_ones_where_the_client_worked() {
+        let earlier = limited("read delete", &["Publication:1", "Publication:2"]);
+        let answer = limited("read write", &["Publication:1"]);
+        assert_eq!(answer.over(&earlier), limited("read write delete", &["Publication:1"]));
+        assert_eq!(answer.beyond(&earlier), limited("write", &["Publication:1"]));
+    }
+
+    #[test]
+    fn further_tenants_take_no_scope_that_the_answer_didn_t_show() {
+        let earlier = limited("read delete", &["Publication:1"]);
+        let answer: Grant = "read write".parse().unwrap();
+        assert_eq!(
+            answer.over(&earlier),
+            answer,
+            "Delete stays asked for in the tenants it never had"
+        );
+        assert_eq!(answer.beyond(&earlier), answer);
     }
 }

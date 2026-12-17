@@ -4752,8 +4752,8 @@ export type ResourcesRelatedProps = SharedProps & {
 /**
  * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
  * client act as them: it names the client and where it sends the user back, lists the scopes it
- * asks for, which the user may untick, and the resources that the user may narrow them to, before
- * Allow or Deny.
+ * asks for, which the user may untick, and the resources and the tenants that the user may narrow
+ * them to, before Allow or Deny.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "OauthAuthorizeProps".
@@ -4791,7 +4791,17 @@ export type OauthAuthorizeProps = SharedProps & {
      */
     selectedResources: string[];
     /**
-     * Where the answer posts, as `{ request, allow, scopes, resources }`.
+     * The keys of the tenants that the user limited the client to before, which the page starts
+     * with, or none for a client that works wherever the user does.
+     */
+    selectedTenants?: string[];
+    /**
+     * The user's tenants, which the client works in all of, and in those that the user joins later,
+     * unless the user picks some. None in a panel without tenants.
+     */
+    tenantOptions?: AiTenantOption[];
+    /**
+     * Where the answer posts, as `{ request, allow, scopes, resources, tenants }`.
      */
     url: string;
 };
@@ -4920,6 +4930,11 @@ export interface AiGrantSummary {
      * The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
      */
     scopes: string[];
+    /**
+     * The names of the tenants that the credential works in, or none for wherever its user works. A
+     * tenant that the user left is its key.
+     */
+    tenants?: string[];
 }
 /**
  * A field that an entry changed, as the viewer may see it now.
@@ -5160,6 +5175,11 @@ export interface NewAccessTokenOptions {
      * alone for a user who only reads.
      */
     scopes: string[];
+    /**
+     * The user's tenants, which the token works in all of, and in those that the user joins later,
+     * unless the user picks some. None in a panel without tenants.
+     */
+    tenants?: AiTenantOption[];
 }
 /**
  * A resource that a token may be narrowed to.
@@ -5174,6 +5194,22 @@ export interface AiResourceOption {
     label: string;
     /**
      * The resource's slug, which the token's scopes name.
+     */
+    value: string;
+}
+/**
+ * A tenant of the user's that a credential may be limited to.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "AiTenantOption".
+ */
+export interface AiTenantOption {
+    /**
+     * The tenant's name, such as `The Forge`.
+     */
+    label: string;
+    /**
+     * The tenant's key, which the answer names.
      */
     value: string;
 }

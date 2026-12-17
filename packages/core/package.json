@@ -53,6 +53,11 @@
             "types": "./dist/rich-content.d.ts",
             "import": "./dist/rich-content.js"
         },
+        "./database-notifications": {
+            "@halogenhq/source": "./src/database-notifications.ts",
+            "types": "./dist/database-notifications.d.ts",
+            "import": "./dist/database-notifications.js"
+        },
         "./discussions": {
             "@halogenhq/source": "./src/discussions.ts",
             "types": "./dist/discussions.d.ts",
@@ -117,6 +122,11 @@
             "@halogenhq/source": "./src/heading.ts",
             "types": "./dist/heading.d.ts",
             "import": "./dist/heading.js"
+        },
+        "./action-run": {
+            "@halogenhq/source": "./src/action-run.ts",
+            "types": "./dist/action-run.d.ts",
+            "import": "./dist/action-run.js"
         },
         "./action-link": {
             "@halogenhq/source": "./src/action-link.ts",

@@ -178,7 +178,7 @@ Without `AI`, the AI clients of a panel with an [MCP server](../integrations/mcp
 
 Both clients read orders without their notes, and only AI clients may ship one. [Give clients scoped access](../integrations/access.md) covers the tokens that reach them.
 
-## Resource values and helpers [#capability-traits-and-generated-helpers]
+## Resource values and helpers [#identity-and-generated-helpers]
 
 `Panel.Resources` takes `halogen.PanelResource[U]` values, which only `NewResource` and `NewStoreResource` return, so a resource over another user type doesn't compile. A store resource's pages are those that its store implements: `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter` and `StoreVersioner`. The boot refuses a page that the store can't serve.
 

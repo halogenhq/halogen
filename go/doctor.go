@@ -327,6 +327,7 @@ func (r *resource) inspect(ctx context.Context) ([]string, []doctor.Policy, erro
 	}
 	own := func(column string) bool { return slices.Contains(inspection.ModelColumns, column) }
 	inspection.RelationKeys = slices.DeleteFunc(bind.BelongsToKeys(t), func(column string) bool { return !own(column) })
+	inspection.MorphKeys = slices.DeleteFunc(bind.MorphToKeys(t), func(key []string) bool { return !own(key[0]) || !own(key[1]) })
 	if r.ownerField != nil {
 		inspection.TenantKey = r.ownerField.Column
 	} else if r.nested != nil {

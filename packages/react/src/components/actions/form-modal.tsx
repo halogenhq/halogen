@@ -9,6 +9,7 @@ import {
     type FormValues,
     type UploadTarget,
 } from '@halogenhq/core';
+import { runBody, runUrl } from '@halogenhq/core/action-run';
 import { usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import {
@@ -24,7 +25,7 @@ import {
 } from 'react';
 import { ActionModal, succeeded, type ModalProps } from '@/components/actions/action-modal';
 import { alignmentOf, ModalIcon, modalText, optimistically } from '@/components/actions/action-modal-header';
-import { body, runUrl, type UploadOwner } from '@/components/actions/action-runner';
+import type { UploadOwner } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
@@ -259,7 +260,7 @@ function ActionForm(props: ActionFormProps) {
             method: 'post',
             url,
             ...((options.selection || options.input) && {
-                wrap: (input) => body(options.selection, { ...input, ...options.input }),
+                wrap: (input) => runBody(options.selection, { ...input, ...options.input }),
             }),
         },
         live: { url: `${url}/form-state` },
@@ -414,7 +415,7 @@ function ActionForm(props: ActionFormProps) {
                             invalidateCacheTags: resourceCacheTag(slug),
                             onSuccess: (page) => !failed(page) && succeeded(props),
                         },
-                        (input) => body(options.selection, { ...input, ...options.input }),
+                        (input) => runBody(options.selection, { ...input, ...options.input }),
                     );
                 }}
             >

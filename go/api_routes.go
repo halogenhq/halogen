@@ -118,8 +118,11 @@ func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 		denied()
 		return web.Fail(refusal)
 	}
-	acting, err := p.actingAs(r, caller.user)
+	acting, err := p.actingAs(r, caller)
 	if err != nil {
+		if web.StatusOf(err) == http.StatusForbidden {
+			denied()
+		}
 		return web.Fail(err)
 	}
 	writes := !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, r.Method)
