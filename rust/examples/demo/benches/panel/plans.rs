@@ -352,6 +352,8 @@ impl Indexes {
 /// The index of the order that the posts list opens in, and the one of its published posts, on every engine.
 const POSTS_ORDER: &str = "posts_publication_id_stage_published_at_id_published_index";
 const PUBLISHED_ORDER: &str = "posts_publication_id_published_stage_published_at_id_index";
+/// The index that holds the posts' keys with their authors'.
+const AUTHORS: &str = "posts_publication_id_user_id_id_index";
 
 /// What a case's plan must show: the plan of the statement that `reads` names and that holds `holds`, with every node
 /// of `shows` and none of `lacks`.
@@ -390,7 +392,8 @@ impl Reads {
 }
 
 /// What the plan of the case `name` must show on `engine` at `rows` rows. The posts list reads its pages in order from
-/// an index, with no sort. A search's page and count read every match,
+/// an index, with no sort. No index holds an order by the authors' names, so that sort reads every post, from an index
+/// that holds all it needs of them. A search's page and count read every match,
 /// as the posts' relevance does, so their plans start from the indexes. An author's posts are a set of keys of their
 /// own beside those of the text, never the two indexes' rows read together. The subscribers' page, in their key's order,
 /// may walk the key until it holds a page of matches, so their count, which reads them all up to its limit, is the one
@@ -410,6 +413,12 @@ fn expected(engine: &str, name: &str, rows: u64, indexes: Option<&Indexes>) -> O
             holds: "websearch_to_tsquery",
             shows: vec![scan(&indexes.full_text)],
             lacks: vec!["BitmapOr"],
+        }),
+        (_, "posts: sort by author", _) => Some(Expected {
+            reads: Reads::Page("posts"),
+            holds: "halogen_related_key",
+            shows: vec![AUTHORS.to_owned()],
+            lacks: Vec::new(),
         }),
         (_, "posts: list" | "posts: last page" | "posts: filter", _) => {
             let index = if name == "posts: filter" {

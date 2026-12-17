@@ -1,11 +1,10 @@
-use std::collections::HashMap;
-
 use laravel::stream::{BoxStream, TryStreamExt, try_stream};
 use serde_json::Value;
 
 use super::ResourceEngine;
 use super::model::ModelFacts;
 use super::order::{RelatedTrash, Sort};
+use super::pages::by_keys;
 use super::query::ModelQuery;
 use super::records::Records;
 use super::search::{filtered, with_keys, without_keys};
@@ -140,18 +139,8 @@ fn frozen_pages(pages: Pages, keys: Vec<Value>) -> BoxStream<'static, laravel::R
     Box::pin(try_stream! {
         let Pages { model, matching, shown, trash, slug } = pages;
         for wanted in keys.chunks(CHUNK_SIZE as usize) {
-            let wanted_keys = wanted.iter().filter_map(|key| model.decode_key(key)).collect::<Vec<_>>();
-            let page = model
-                .with_relations(matching.clone(), &shown, &trash)
-                .filter(model.key_column().is_in(wanted_keys))
-                .get();
-            let found = Trace::new(&slug, "export").query(page).await?;
-            let mut indexes = HashMap::with_capacity(found.len());
-            for (index, record) in found.iter(&slug).enumerate() {
-                indexes.insert(model.key_text(&model.key_of(&record)?), index);
-            }
-            let order: Vec<usize> = wanted.iter().filter_map(|key| indexes.remove(&model.key_text(key))).collect();
-            yield found.arranged(&order);
+            let records = model.with_relations(matching.clone(), &shown, &trash);
+            yield Trace::new(&slug, "export").query(by_keys(model, records, wanted)).await?;
         }
     })
 }
