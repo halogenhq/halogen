@@ -112,7 +112,7 @@ func (queuedRunChunk[U]) JobName() string { return jobName[U]("halogen.actions.q
 // JobOptions runs the job once, since a second try would run its records
 // again, for the action's timeout, a minute by default.
 func (j queuedRunChunk[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: 1, Timeout: j.Run.Timeout}
+	return queue.Options{Tries: 1, Timeout: time.Duration(j.Run.Timeout)}
 }
 
 // Outcomes reads this job's results before the finishing job clears them.

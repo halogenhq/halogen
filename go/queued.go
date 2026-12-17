@@ -78,9 +78,11 @@ type queuedRun struct {
 	// WithoutTitles keeps the records' titles from the program that started
 	// the run, whose access keeps fields out.
 	WithoutTitles bool `json:"withoutTitles,omitzero"`
-	// Queue and Timeout are the action's, which each job takes as its own.
-	Queue   string        `json:"queue,omitzero"`
-	Timeout time.Duration `json:"timeout,omitzero"`
+	// Queue and Timeout are the action's, which each job takes as its own: its
+	// timeout in nanoseconds, as a time.Duration counts them, since JSON has no
+	// duration type.
+	Queue   string `json:"queue,omitzero"`
+	Timeout int64  `json:"timeout,omitzero"`
 	// Lock is what a run without overlapping holds until its batch ends.
 	Lock *heldLock `json:"lock,omitzero"`
 }
@@ -188,7 +190,7 @@ func (pg *resourcePages) enqueue(r *web.Request, asked actionRun, kind queuedKin
 		Input:        input,
 		Chunk:        chunkOf(action, len(keys)),
 		Queue:        action.Queue,
-		Timeout:      action.Timeout,
+		Timeout:      int64(action.Timeout),
 	}
 	if kind == queuedRecord {
 		run.Version = asked.version
