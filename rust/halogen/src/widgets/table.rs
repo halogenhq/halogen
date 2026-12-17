@@ -16,7 +16,7 @@ use crate::resource::{IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
-use crate::{ModelResource, PanelUser};
+use crate::{ModelResource, PanelUser, Resource};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
@@ -62,7 +62,7 @@ pub(crate) struct TableDefaults {
     per_page: Option<u64>,
     filters: BTreeMap<String, FilterValue>,
     tab: Option<String>,
-    columns: Option<Vec<&'static str>>,
+    columns: Option<Vec<String>>,
     query: Option<Narrow>,
     limit: Option<u64>,
     paginated: bool,
@@ -72,6 +72,22 @@ pub(crate) struct TableDefaults {
 impl TableDefaults {
     pub(crate) fn model(&self) -> TypeId {
         self.model
+    }
+
+    // A screen's table of the model's records: `columns` of them, paged, without actions.
+    pub(crate) fn of_screen(model: TypeId, columns: Vec<String>) -> Self {
+        Self {
+            model,
+            sort: None,
+            per_page: None,
+            filters: BTreeMap::new(),
+            tab: None,
+            columns: (!columns.is_empty()).then_some(columns),
+            query: None,
+            limit: None,
+            paginated: true,
+            with_actions: false,
+        }
     }
 }
 
@@ -98,7 +114,7 @@ impl<R: ModelResource> TableWidget<R> {
     /// Shows only `columns` of the table, in this order, such as `(Comment::body, Comment::created_at)`.
     /// A column that the table doesn't show the user stays hidden.
     pub fn columns(mut self, columns: impl IntoModelColumns<R::Model>) -> Self {
-        self.defaults.columns = Some(columns.into_names());
+        self.defaults.columns = Some(columns.into_names().into_iter().map(str::to_owned).collect());
         self
     }
 
@@ -210,7 +226,7 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TablePage {
     resource: schema::Resource,
-    records: Value,
+    pub(crate) records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, schema::RecordActionState>>,
     #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
@@ -229,10 +245,10 @@ pub(crate) async fn can_list<U: PanelUser>(panel: &AnyPanel<U>, user: &U, model:
 pub(crate) async fn page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
+    resource: &dyn Resource<U>,
     defaults: TableDefaults,
     query_string: &str,
 ) -> laravel::Result<TablePage> {
-    let resource = panel.resource_of(defaults.model).ok_or_else(|| laravel::abort(404))?;
     if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
@@ -242,7 +258,7 @@ pub(crate) async fn page<U: PanelUser>(
         form: resource.schema().form_schema_for(&access),
         ..resource.schema().schema_for(&answer)
     };
-    offer_related(panel, user, &**resource, &mut schema.table).await?;
+    offer_related(panel, user, resource, &mut schema.table).await?;
     if !defaults.with_actions {
         schema.table.record_actions.clear();
     }

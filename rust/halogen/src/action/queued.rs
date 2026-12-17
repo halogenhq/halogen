@@ -200,11 +200,23 @@ impl QueuedRun {
             .iter()
             .filter_map(|key| self.versions.get(key).map(|version| (key.clone(), version.clone())))
             .collect();
+        // Field by field, since a copy of the run for each of its jobs would hold every key as many times.
         Self {
+            id: self.id.clone(),
+            resource: self.resource.clone(),
+            action: self.action.clone(),
+            label: self.label.clone(),
+            owner: self.owner.clone(),
+            kind: self.kind.clone(),
             keys,
             versions,
+            input: self.input.clone(),
             chunk: usize::MAX,
-            ..self.clone()
+            success_title: self.success_title.clone(),
+            failure_title: self.failure_title.clone(),
+            workplace: self.workplace.clone(),
+            manager: self.manager.clone(),
+            withholds_titles: self.withholds_titles,
         }
     }
 
@@ -718,6 +730,26 @@ mod tests {
         assert_eq!(planned.chunk_keys(0).len(), 100);
         assert_eq!(planned.chunk_keys(2), &planned.keys()[200..]);
         assert_eq!(planned.chunk_keys(3), &[] as &[String]);
+        let versioned = QueuedRun {
+            versions: [("7", "a"), ("240", "b")]
+                .map(|(key, version)| (key.into(), version.into()))
+                .into(),
+            ..planned
+                .clone()
+                .managed("42".into(), "subscriptions".into())
+                .withholding_titles()
+        };
+        let last = QueuedRun {
+            keys: versioned.keys()[200..].to_vec(),
+            versions: [("240".to_owned(), "b".to_owned())].into(),
+            chunk: usize::MAX,
+            ..versioned.clone()
+        };
+        assert_eq!(
+            versioned.chunk(2),
+            last,
+            "a job has its own keys, their versions and the rest of the run"
+        );
         assert_eq!(planned.batch_name(), "halogen.action.subscribers.unsubscribe-selected");
     }
 

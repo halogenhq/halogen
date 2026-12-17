@@ -282,6 +282,21 @@ fn no_debug_shows_a_key() {
         format!("{:?}", OpenAi::with_api_key(key)),
         format!("{:?}", OpenAiCompatible::new("http://localhost:11434/v1").api_key(key)),
         format!("{:?}", BoxTextProvider::new(Anthropic::with_api_key(key))),
+        format!(
+            "{:?}",
+            crate::assistant::Settings {
+                provider: Some("anthropic".to_owned()),
+                anthropic_api_key: Some(key.to_owned()),
+                anthropic_model: None,
+                anthropic_base_url: None,
+                openai_api_key: Some(key.to_owned()),
+                openai_model: None,
+                openai_base_url: None,
+                ollama_url: None,
+                ollama_model: None,
+                ollama_api_key: Some(key.to_owned()),
+            }
+        ),
     ];
     for shown in shown {
         assert!(!shown.contains(key), "{shown} shows the key");

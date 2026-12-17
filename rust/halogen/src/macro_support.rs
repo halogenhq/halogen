@@ -57,6 +57,7 @@ pub use crate::resource::engine::finders::{
 };
 pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
+pub use crate::resource::engine::join_rows::{JOIN_ROW, JoinRowValue, LoadJoinRow, SaveJoinRow};
 pub use crate::resource::engine::links::LinkFact;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::managers::{
@@ -83,7 +84,7 @@ pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
     Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
-    RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
+    Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
     ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
     ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,

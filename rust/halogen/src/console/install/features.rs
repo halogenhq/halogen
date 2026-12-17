@@ -42,6 +42,7 @@ impl Options {
             (self.collaboration, &COLLABORATION),
             (self.ai, &ACCESS_TOKENS),
             (self.ai, &OAUTH),
+            (self.assistant, &ASSISTANT),
         ]
         .into_iter()
         .filter_map(|(asked, feature)| asked.then_some(feature))
@@ -207,6 +208,35 @@ Panel::new(AdminPolicy::view_panel)
     .mcp(Mcp::new().oauth())
     .access_tokens::<AccessToken>()
     .oauth::<OauthClient>()",
+};
+
+static ASSISTANT: Feature = Feature {
+    models: &[
+        FeatureModel {
+            module: "conversation",
+            name: "Conversation",
+            stub: "model.conversation.rs.stub",
+        },
+        FeatureModel {
+            module: "conversation_message",
+            name: "ConversationMessage",
+            stub: "model.conversation-message.rs.stub",
+        },
+    ],
+    migration: Migration {
+        suffix: "_create_halogen_conversations_tables.rs",
+        stub: "migration.conversations.rs.stub",
+    },
+    has_user: true,
+    call: ".conversations::<",
+    title: "Turn the assistant on, in src/admin/mod.rs, then name its provider in .env, such as \
+            `AI_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`",
+    code: "use crate::models::Conversation;
+use halogen::assistant::Assistant;
+
+Panel::new(AdminPolicy::view_panel)
+    .conversations::<Conversation>()
+    .assistant(Assistant::new())",
 };
 
 /// The workflow tables that run an import, unless a migration declares them already, and the table

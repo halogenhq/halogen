@@ -34,6 +34,7 @@ pub(crate) fn resource() -> Resource {
             max_width: None,
             table_of_contents: false,
             locked: false,
+            locales: None,
             components: vec![Component {
                 component: "TextInput".into(),
                 props: props(json!({

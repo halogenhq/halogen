@@ -41,7 +41,7 @@ Each path below is relative to the module. Application code imports these public
 | `doctor` | The report that [`Panel.Checkup`](../deployment/doctor.md) returns and `halogen:doctor --json` prints |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
-| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |
+| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, [`Secret`](../forms/text-input.md#secret) and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the clients of the [MCP server](../testing/mcp.md) and the [HTTP API](../testing/http-api.md) |
 | `halogentest/conformance` | The runners of the [HTTP cases](../testing/reference.md#http-conformance-cases) and the other suites that test Halogen itself |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
@@ -64,7 +64,7 @@ Each path below is relative to the module. Application code imports these public
 | Constructors for the panel's users | `For`, which returns `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
 | Models and policies | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager` |
 | The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn`, which `ResourcesFunc` adds to each resource |
-| Pages | `NewPage`, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
+| Pages | `NewPage`, `PageStore`, which [`Page.Store`](../pages/schema-pages.md#read-and-save-through-a-store) takes, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
 | External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |

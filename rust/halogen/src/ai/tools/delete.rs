@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, Writes, links};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::Operation;
@@ -46,7 +46,15 @@ pub(super) async fn call<U: PanelUser>(
             &[("action", &label), ("record", &format!("“{title}”"))],
         );
         let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
-        return Ok(Reply::Proposal(Proposal { message, deep_link }));
+        let writes = Writes {
+            is_destructive: true,
+            ..toolbox.writes(&*resource, label, vec![key], &[]).await?
+        };
+        return Ok(Reply::Proposal(Proposal {
+            message,
+            deep_link,
+            writes,
+        }));
     }
     records.delete(&key, None).await?;
     Ok(Answer {

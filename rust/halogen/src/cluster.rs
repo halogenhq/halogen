@@ -379,14 +379,14 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
 
 // Read once a request, however many of the page's props ask for it.
 fn member_items<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     cluster: ClusterInfo,
     path: &str,
 ) -> impl Future<Output = laravel::Result<Arc<Vec<schema::SubNavigationItem>>>> + Send + 'static {
     memo::once(
         (cluster.slug, path.to_owned()),
-        (panel.clone(), user.clone(), path.to_owned()),
+        (Arc::clone(panel), user.clone(), path.to_owned()),
         move |(panel, user, path)| async move {
             sub_navigation(&panel, &user, cluster.slug, Some(&path))
                 .await
@@ -398,7 +398,7 @@ fn member_items<U: PanelUser>(
 /// The drawings of the icons in the sub-navigation of `cluster`, which the page at `path` joins, if it
 /// joins one.
 pub(crate) fn icon_nodes<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     cluster: Option<ClusterInfo>,
     path: &str,
@@ -414,7 +414,7 @@ pub(crate) fn icon_nodes<U: PanelUser>(
 
 // Deferred, so that counting doesn't hold up the visit.
 pub(crate) async fn member_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     cluster: ClusterInfo,
     path: &str,
@@ -426,7 +426,7 @@ pub(crate) async fn member_props<U: PanelUser>(
     );
     if Member::of(panel, cluster.slug).any(|member| member.badge(user).is_some()) {
         let listeners = badge_listeners(panel, user, cluster.slug).await?;
-        let (panel, user) = (panel.clone(), user.clone());
+        let (panel, user) = (Arc::clone(panel), user.clone());
         let badges = inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await);
         props.insert(
             "subNavigationBadges",
@@ -466,7 +466,7 @@ async fn badge_listeners<U: PanelUser>(
 }
 
 pub(crate) async fn page_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     cluster: ClusterInfo,
     path: &str,

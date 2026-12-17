@@ -3,10 +3,11 @@
 //! [`Panel::screens`](crate::Panel::screens) keeps the saved ones.
 
 mod resolve;
+pub(crate) mod show;
 mod store;
 mod view;
 
-pub(crate) use self::resolve::{Faults, Resolved, resolve, resolve_part};
+pub(crate) use self::resolve::{Faults, Figure, Resolved, resolve, resolve_part};
 pub use self::resolve::{MAX_FIGURES, MAX_PARTS};
 pub use self::store::{NewScreen, ScreenChanges, ScreenStore, StoredScreen};
 pub(crate) use self::store::{Screens, of};

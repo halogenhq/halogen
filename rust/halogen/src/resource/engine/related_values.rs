@@ -102,10 +102,10 @@ pub(crate) struct PrecedingWrite<'a> {
 }
 
 /// What a save took for each related value that its input writes.
-pub(crate) struct TakenValues(Vec<(&'static dyn RelatedValue, Taken)>);
+pub(crate) struct TakenValues<'a>(Vec<(&'a dyn RelatedValue, Taken)>);
 
-impl TakenValues {
-    pub(crate) fn take(edit: &EditForm<'_>, form: &mut FormInput, keys: &ItemKeys) -> Self {
+impl<'a> TakenValues<'a> {
+    pub(crate) fn take(edit: &EditForm<'a>, form: &mut FormInput, keys: &ItemKeys) -> Self {
         Self(
             edit.related_values()
                 .filter_map(|value| Some((value, value.take(edit, form, keys)?)))

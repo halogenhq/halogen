@@ -1,24 +1,31 @@
-use laravel::prelude::*;
 use laravel::routing::Router;
 
-// The assistant's routes, under the panel's path or its tenant's. Each answers `404` until its handler takes its place.
-pub(super) fn routes(route: &mut Router) {
+use super::WriteSession;
+use crate::http::handlers::{conversations, screen_calls};
+use crate::{PanelId, PanelUser};
+
+// The assistant's routes, under the panel's path or its tenant's. A running answer holds no lock on the session.
+pub(super) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     let conversations = "/assistant/conversations";
     let conversation = format!("{conversations}/{{conversation}}");
-    route.get(conversations, missing);
-    route.post(conversations, missing);
-    route.get(&conversation, missing);
-    route.patch(&conversation, missing);
-    route.delete(&conversation, missing);
-    route.post(&format!("{conversation}/messages"), missing);
-    route.post(&format!("{conversation}/approvals"), missing);
-    route.get(&format!("{conversation}/run"), missing);
-    route.delete(&format!("{conversation}/run"), missing);
-    route.get(&format!("{conversation}/calls/{{call}}"), missing);
-    route.get(&format!("{conversation}/calls/{{call}}/screen"), missing);
-    route.get(&format!("{conversation}/calls/{{call}}/screen/{{part}}"), missing);
-}
-
-pub(super) async fn missing() -> laravel::Result<Response> {
-    Err(laravel::abort(404))
+    route.without_middleware::<WriteSession>().group(|route| {
+        route.get(conversations, conversations::index::<U, I>);
+        route.post(conversations, conversations::store::<U, I>);
+        route.get(&conversation, conversations::show::<U, I>);
+        route.patch(&conversation, conversations::update::<U, I>);
+        route.delete(&conversation, conversations::destroy::<U, I>);
+        route.post(&format!("{conversation}/messages"), conversations::message::<U, I>);
+        route.post(&format!("{conversation}/approvals"), conversations::approvals::<U, I>);
+        route.get(&format!("{conversation}/run"), conversations::run::<U, I>);
+        route.delete(&format!("{conversation}/run"), conversations::stop::<U, I>);
+        route.get(&format!("{conversation}/calls/{{call}}"), conversations::call::<U, I>);
+        route.get(
+            &format!("{conversation}/calls/{{call}}/screen"),
+            screen_calls::show::<U, I>,
+        );
+        route.get(
+            &format!("{conversation}/calls/{{call}}/screen/{{part}}"),
+            screen_calls::part::<U, I>,
+        );
+    });
 }

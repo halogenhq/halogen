@@ -57,6 +57,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An AI client that opens URLs alone has its user confirm in the panel every run that a page can ask about: bulk actions, those on no record, a page's, and a delete that the panel doesn't ask about itself. Each answered `confirmation_unavailable`.
 - The activity log keeps each run of an action on no record: a resource's, a page's header action and the panel's own, such as the user menu's. The panel dispatches `ResourceActionRan`, `PageActionRan` and `PanelActionRan` for them, and the Activity page shows each to whom may list the resource or open the page.
 - A record store tells a record that is gone from one that the user may not see: `Capability::Exists` with `RecordStore::exists` in Rust, `StoreExister` in Go. The Activity page then shows the entries of a record that is gone, its deletion among them, as a model's.
+- `Secret`, text that a form takes and never shows back, such as a payment gateway's key: `halogen::form::Secret` in Rust and `form.Secret` in Go. Every field of one treats it as a password: a page never sends it to the browser, a blank input keeps it, and the activity log masks it. A text input masks it by its type, its JSON Schema is `writeOnly`, and its debug output is redacted. A table's row can't hold one, which Rust's `Row` derive refuses and Go's boot.
+- A schema page over a store, which gives it its `mount`, `version` and `submit`: `#[halogen::page(store = S)]` over `PageStore<U>` in Rust, and `Page.Store` over `PageStore[D, U]` in Go. The page keeps its own form, policy and actions.
+- `halogentest.NewMCP` calls a panel's MCP server in a test, and a result's `Structured` reads it as a type.
+- A relation manager with a `join_row_form` in Rust or a `JoinRowForm` in Go edits the join row in its Edit and View modals, beside the related record's own fields. One save writes both, and the record's version covers the join row.
+- A form's fields take `translatable` and `requiredLocales` in the contract, and the form takes `locales`, its content locales and the one that it shows first (`FormLocales`, `ContentLocale`). In Rust, these are the optional fields `translatable` and `required_locales` of `halogen::schema::FieldBase` and `locales` of `Form`: end a literal of either with `..Default::default()`.
 
 ### Changed
 
@@ -92,6 +97,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
+- **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
+- **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, the lines of a CSV file in `export`, the limits of `imports` but `MaxRows`, the doctor's inspection, package `lang`, `FormDataOf`, `RunState`, `EntryOf` and `EntryBinder` of package `form`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `DiscussionKey`, `RecordDiscussion`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
+- **Breaking:** Go's `halogentest/conformance` holds what tests Halogen itself: the runners of the HTTP cases, of builder parity and of the development server's cases. `halogentest` keeps what tests a panel, and checks a value against the contract with `Validate`, in place of `ValidatePage` and its kin.
+- `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`, and `halogen:stubs` publishes its templates in both editions.
+- Go: a request works out once what its signed-in user sees of a resource's table, form and schema. Each reader of them worked it out again.
+- An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
+- Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
+- Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 
 ### Fixed
 
@@ -130,6 +144,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 - Rust: a row of an import that creates a record writes the columns of its file and those that the import fills, as Go does. It also wrote the default of a disabled or read-only field whose column the file left out.
 - Rust: an action that `Panel::resources_with` adds to a resource dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan`, as in Go, so the activity log and the open lists learn of its run.
+- An action's modal that `fill_with` in Rust or `FillFunc` in Go fills leaves out its password fields, as a page's mount does. It sent them to the browser.
+- Go: a relationship select, a filter and a discussion read a key of a type that reads text, such as a `uuid.UUID`, as that text. They read it as JSON, which refused it.
+- In Go, a queued export finishes when 10,000 of its rows hold more than 8 MiB of text. Its last job failed to read them back.
+- In Go, an export writes the source of a Markdown or HTML column, as in Rust. It wrote the HTML that the list shows.
 
 ## [0.4.1] - 2026-12-17
 

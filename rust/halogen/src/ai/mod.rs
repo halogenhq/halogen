@@ -4,8 +4,8 @@
 //! - [`Scope`]s say what a client may do, `read`, `write`, `delete` and `actions`, each over every
 //!   resource or narrowed to one, as `read:posts`.
 //! - [`AiAccess`] is what a resource opens to AI at most, as its `fn ai` declares it.
-//! - [`can`] is the one access check of every AI call: the resource's AI access, the credential's
-//!   grant and the policy method that the panel calls for the same operation.
+//! - One access check runs for every AI call: the resource's AI access, the credential's grant and
+//!   the policy method that the panel calls for the same operation.
 //! - [`AccessTokens`] are the users' personal access tokens, which a host model keeps with
 //!   `#[derive(halogen::AccessTokenStore)]` and `halogen:install --ai` writes.
 //! - [`Mcp`] holds the panel's settings of its AI access: the tokens' prefix and longest lifetime,
@@ -29,7 +29,8 @@ use laravel::rate_limit::Limit;
 use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 use crate::action::ActionName;
-pub use access::{Decision, Operation, can};
+pub use access::Operation;
+pub(crate) use access::{Decision, can};
 pub use declared::AiAccess;
 pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};

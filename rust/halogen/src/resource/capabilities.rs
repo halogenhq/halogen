@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
     BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
-    PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility, SavedRecord,
-    SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    PageHeaders, ParentRecord, Preview, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
+    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -829,6 +829,23 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
         write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, Update>;
+
+    /// What [`store`](Self::store) would write from `write`, or [`update`](Self::update) when `key`
+    /// names the record, as its event would carry it: it fails where the write would, by the policy,
+    /// the form's lock and the rules, finds a version that another save overtook, and writes nothing.
+    /// It runs the model's write in a transaction that it rolls back, with the resource's
+    /// `mutate_before_*` hook alone of its hooks. A resource whose writes no transaction holds
+    /// previews nothing, a `404`.
+    fn preview<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        write: Write,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, Preview> {
+        let _ = (user, key, write, related);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
 
     /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
     /// records: through its `delete_record`, the model, or into the trash when it
