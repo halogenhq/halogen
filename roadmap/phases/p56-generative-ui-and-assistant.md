@@ -1,123 +1,618 @@
-# P56: Generative UI and the assistant
+# P56: The assistant and its screens
 
 - **Status:** todo
-- **Effort:** about 16 d for the chat (T56.4 4, T56.5 3, T56.7 2, T56.8 3, T56.9 1.5, T56.10 1, T56.11 1.5) and about 13 d for the generative UI (estimates), and about 1.5 d for T56.12 once laravel/rust-framework#909 merges
-- **Source:** `roadmap/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); `roadmap/research/filament-spec-2026-12-05.md` (section 3.8, the chat); D46, D50, D51, D56
+- **Size:** 17 tasks: seven large, nine medium and one small
+- **Source:** D46, D47, D49 to D51, D53, D55, D60, D62, D68, D75 and D80; `roadmap/research/ai-and-mcp-2026-12-05.md`, section 3.8 of `roadmap/research/filament-spec-2026-12-05.md`, and the sources that the [design notes](#design-notes) cite, read on 2026-12-17
+- **Milestone:** M6, wave Y6, before P66 and P71 (D80)
+- **Depends on:** nothing open. It builds on P55's tools in both editions, P54's grants, P53's log, P11's widgets and aggregates, P49's selection and table sources, P38's merge of a record into a form, P42's palette and P64's container-first layout.
+- **Upstream:** U41, Laravel's own AI SDK ([laravel/rust-framework#909](https://github.com/laravel/rust-framework/pull/909)). It holds T56.17 alone.
+- **Priority:** must-v1. It ships whole in a 0.5.x release, for Rust and Go at once. 0.5.0 waits for T56.1 and T56.2 alone.
+- **Goal:** a person asks the panel in their own words. The assistant reads what they may read, proposes what they may change and waits for their yes, and answers with the panel's own tables, stats and charts, which they can keep as a screen.
 
-- **Milestone:** M6 (D53, D60), wave Y6: the chat (T56.4, T56.5, T56.7–T56.11) first and the generative UI (T56.1–T56.3, T56.6) after it
-- **Depends on:** P72 (the panel's detail polish, D64), P55 (the tools, the access check and the confirmation), P44 and P64 (the design system, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting); for the chat also P60 (T56.10's discussions), P38 (T38.7's base snapshot, which T56.9 reuses) and P49 T49.4 (the selection T56.7 shares)
-- **Upstream:** U41, the framework's AI SDK, which Taylor Otwell is building (#909). It doesn't gate the phase: the provider layer is #909's if it has shipped when P56 starts, and rig-core behind an internal trait shaped like #909's agents, tools, streams and approvals otherwise (D38, D51). On rig-core the provider layer ships experimental at 1.0, and T56.12 moves it once #909 merges (D60).
-- **Priority:** must-v1 (the maintainer's decision of 2026-12-12, D60), alone in wave Y6, after P55 and P59 have landed in Y5. The provider layer ships experimental at 1.0, outside 1.0's compatibility promise, until T56.12 moves it onto the framework's AI SDK (U41); the chat's UI, its tools and the generative UI are stable
-- **Goal:** the AI composes interfaces from Halogen's own catalog, never code: the panel's real tables, records, forms and charts render inside Claude, ChatGPT and VS Code through MCP Apps, and in the panel an assistant on the host's own provider answers questions, acts through the same tools and rules as MCP, and builds screens and dashboards on request that the user can save beside the declared pages. Taylor Otwell's stated direction for a first-party admin is "a mix of generative UI and fixed" (D46); Filament, Nova and React-Admin ship neither.
+## What people get
 
-| Task | Scope | Owns | Status |
+**Someone who uses the panel:**
+
+- **Assistant** in the top bar, `Cmd+J` or `Ctrl+J`, and **Ask the assistant** in the command palette open it beside the page. It stays open from page to page, and fills the screen on a phone.
+- They ask for records in their own words. The answer arrives as it is written, with tables and charts that they page, sort and filter without asking again.
+- Each step says what it did, such as "Listed 12 posts". Opening one shows exactly what went to the AI provider.
+- Nothing changes without them. A card names the records and the fields, from their old values to the proposed ones, and waits for **Approve** or **Decline**.
+- A table or a dashboard from an answer opens as a page. They save it, share it with the team and pin it to the sidebar. It shows today's data, and each viewer sees only what they may see.
+- In a form, the assistant suggests values beside the fields. They accept or dismiss each, and the record changes when they save.
+- A closed laptop loses nothing: the answer goes on, and is there when they come back. **Stop** stops it.
+- Their conversations are theirs alone. They rename and delete them, and each goes 90 days after its last message.
+
+**A developer who builds the panel:**
+
+- `halogen:install --assistant`, a provider's key in `.env`, and the assistant works with the resources that the panel already has. Without a provider there is no button, and the assistant's routes answer `404`.
+- `fn ai()` on a resource says what any AI may do with it, through the assistant and through the MCP server alike: reads unless it says otherwise.
+- The provider, the model, the limits, the instructions, the starting questions and the widgets are settings. A provider of their own is one method.
+- Tests script the provider, with no network and no key.
+
+## Declarations
+
+The panel, in Rust and in Go:
+
+```rust
+Panel::new(AdminPolicy::view_panel)
+    .renderer::<React>()
+    .conversations::<Conversation>()
+    .screens::<Screen>()
+    .assistant(
+        Assistant::new()
+            .visible_for(AdminPolicy::use_assistant)
+            .instructions("A post goes from pitch to draft, review and ready. Only a ready post is published.")
+            .suggestions([Newsroom::WhatWaitsForReview, Newsroom::PublishingThisQuarter])
+            .action::<PurgeCache>()
+            .widget::<PostsPerWeek>()
+            .share_screens_for(AdminPolicy::share_screens)
+            .rate_limit(Limit::per_minute(10))
+            .daily_token_budget(1_000_000)
+            .retention(90.days()),
+    )
+```
+
+```go
+halogen.NewPanel("admin", policies.ViewPanel).
+	Renderer(react.New()).
+	Conversations(assistant.NewConversations("halogen_conversations")).
+	Screens(assistant.NewScreens("halogen_screens")).
+	Assistant(assistant.New().
+		VisibleFor(policies.UseAssistant).
+		Instructions("A post goes from pitch to draft, review and ready. Only a ready post is published.").
+		Suggestions(whatWaitsForReview, publishingThisQuarter).
+		Action[PurgeCache]().
+		Widgets(halogenwidgets.New(widgets.PostsPerWeek{})).
+		ShareScreensFor(policies.ShareScreens).
+		RateLimit(rate.PerMinute(10)).
+		DailyTokenBudget(1_000_000).
+		Retention(90 * 24 * time.Hour))
+```
+
+What a resource opens to AI:
+
+```rust
+fn ai() -> AiAccess<Self> {
+    AiAccess::read()
+        .description("The magazine's articles, from a writer's draft through review to publication.")
+        .update()
+        .action::<Publish>()
+        .without_fields([Post::fee])
+}
+```
+
+```go
+AI(func(p *models.Post) *ai.Access {
+	return ai.NewReadAccess().
+		Description("The magazine's articles, from a writer's draft through review to publication.").
+		Update().
+		Action[Publish]().
+		WithoutFields(&p.Fee)
+})
+```
+
+| Rust | Go | Takes | Unless set |
 |---|---|---|---|
-| T56.1 | **MCP App views.** See the notes below. | `packages/react/src/mcp-app/**` (new), `packages/react/vite.config.ts` (the entry), `rust/halogen/src/mcp/app.rs` (new), `rust/halogen-react/dist/**`, `packages/react/package.json` (`@modelcontextprotocol/ext-apps`) | todo |
-| T56.2 | **The composition schema.** See the notes below. | `rust/halogen-schema/src/composition.rs` (new), `packages/conformance/corpus/composition/**` (new), `rust/halogen/src/composition/{mod,resolve}.rs` (new), `rust/halogen-macros/src/resource.rs` (the runtime column registry) | todo |
-| T56.3 | **Generated screens.** `render-view`, an MCP tool under the `read` scope whose input schema is T56.2's, returns the resolved screen with T56.1's view. In the panel, the assistant's compositions open as a page, `{panel}/screens/preview` and `{panel}/screens/{id}` (`screens::show`, the Inertia page `Halogen/Screens/Show`), with Refresh, Save, Share with the team and Pin to navigation. A saved screen keeps its composition, never its data: each visit resolves it again for the viewer, so a colleague sees what their own policies allow, and a part that names something no longer declared shows a notice in its place. Screens use T49.6's saved views store if its shape holds them, or a store of their own beside it, decided when the task starts; pinned screens are listed under "My screens" in the navigation. Demo: see the notes below. | `rust/halogen/src/composition/screens.rs` (new), `rust/halogen/src/http/handlers/screens.rs` (new), `rust/halogen/src/{panel,routes,navigation}.rs`, `packages/react/src/pages/Screens/Show.tsx` (new) | todo |
-| T56.4 | **The assistant's server.** See the notes below. | `rust/halogen/src/assistant/{mod,provider,agent,stream,conversations}.rs` (new), `rust/halogen-macros/src/conversation.rs` (new), `rust/halogen/src/console/{install,prune}.rs`, `rust/halogen/Cargo.toml` (`rig-core`) | todo |
-| T56.5 | **The assistant's UI.** See the notes below. | `packages/react/src/components/assistant/**` (new), `packages/react/src/components/command-palette.tsx`, `packages/react/src/layouts/app-layout.tsx`, `packages/react/package.json` (`@ai-sdk/react`), `rust/halogen/resources/lang/en.json` (`assistant.*`) | todo |
-| T56.6 | **Test kit, docs and demo of the generative UI (D35).** T56.11's `fake_assistant()` gains `.reply_with_composition(..)`; composition resolution has unit tests per rule and corpus fixtures (D31), rendered by Vitest with axe; the guide page `generative-ui.md`. | `rust/halogen/src/testing/assistant.rs`, `rust/halogen/docs/generative-ui.md` (new), `rust/examples/demo/tests/pages/screens.rs` (new), `rust/examples/demo/e2e/screens.spec.ts` (new), `rust/examples/demo/README.md` | todo |
-| T56.7 | **Context sharing and continuity (S-CA-17, S-CA-18, S-CA-20).** See the notes below. | `rust/halogen/src/assistant/context.rs` (new), `packages/react/src/components/assistant/context-chips.tsx` (new), `packages/react/src/hooks/use-assistant-context.ts` (new), `packages/react/src/layouts/app-layout.tsx` | todo |
-| T56.8 | **Tables and widgets in the conversation (S-SC-37, S-SC-41, S-CA-29–S-CA-33, S-CA-35).** See the notes below. | `rust/halogen/src/assistant/{views,tools}.rs` (new), `rust/halogen/src/http/handlers/assistant_views.rs` (new), `rust/halogen/src/widgets/widget.rs`, `rust/halogen/src/routes.rs`, `packages/react/src/components/assistant/parts/**` (new) | todo |
-| T56.9 | **Suggested edits (S-CA-13, S-CA-23).** See the notes below. | `rust/halogen/src/assistant/suggestions.rs` (new), `packages/core/src/form-store.ts`, `packages/react/src/lib/form-store.ts`, `packages/react/src/components/assistant/suggestions.tsx` (new), `packages/react/src/components/resource-form.tsx` | todo |
-| T56.10 | **The agent in page discussions (S-CA-21, S-CA-22, S-CA-28).** See the notes below. | `rust/halogen/src/assistant/discussions.rs` (new), `rust/halogen/src/discussions/**` (P60), `packages/react/src/components/discussions/**` (P60) | todo |
-| T56.11 | **The chat's test kit, docs and demo (D35).** `halogen::testing::fake_assistant()` scripts the provider's replies over the framework's HTTP fake (`client::fake()`), with no network: `.reply_with_tool_call("list-records", json!({..})).then_text("..")`; `assert_assistant_called::<ListRecords>(..)`, `assert_approval_requested()`, `assert_context_sent(..)`, `assert_rendered::<PostResource>()` and `assert_suggested(..)`; the chat's parts have Vitest tests with axe; the guide page `assistant.md`, which says what reaches the provider. Demo: see the notes below. | `rust/halogen/src/testing/assistant.rs` (new), `rust/halogen/src/testing.rs`, `rust/halogen/docs/assistant.md` (new), `rust/examples/demo/src/admin/mod.rs`, `rust/examples/demo/.env.example`, `rust/examples/demo/tests/pages/assistant.rs` (new), `rust/examples/demo/e2e/assistant.spec.ts` (new), `rust/examples/demo/README.md` | todo |
-| T56.12 | **On the framework's AI SDK (U41, D60).** Runs in the first wave after laravel/rust-framework#909 merges, before or after 1.0, unless T56.4 found it shipped. T56.4's provider layer moves from rig-core onto the framework's AI SDK, its agents, tools with approvals, streams and conversations, with the `assistant` configuration section unchanged; `fake_assistant()` builds on the SDK's fakes. The internal trait and rig-core go (D36), the experimental mark comes off in the release that ships the move, and the support policy and the assistant's guide are rewritten whole for it. | `rust/halogen/src/assistant/**`, `rust/halogen/Cargo.toml`, `rust/halogen/src/testing/assistant.rs`, `docs/rust/integrations/assistant.md`, `docs/shared/support-policy.md` | blocked (U41) |
+| `visible_for` | `VisibleFor` | The ability that opens the assistant and its screens | Every user whom the panel admits |
+| `instructions` | `Instructions` | Words for the model, after Halogen's own | None |
+| `description` | `Description` | A label under the empty conversation's heading | None |
+| `suggestions` | `Suggestions` | Labels of questions to start with, six at most | None |
+| `action::<A>()` | `Action[A]()` | A panel's or a page's action, as `Mcp::action` does | None |
+| `widget::<W>()` | `Widgets(..)` | A widget that the assistant may show | None |
+| `share_screens_for` | `ShareScreensFor` | The ability that shares a screen and pins it for the team | Nobody shares |
+| `provider` | `Provider` | A provider in place of the environment's | `AI_PROVIDER` |
+| `provider_with` | `ProviderFunc` | A callback that gives a user's provider, such as their tenant's own key | None |
+| `rate_limit` | `RateLimit` | Messages of a user | 10 a minute |
+| `daily_token_budget`, `without_daily_token_budget` | `DailyTokenBudget`, `WithoutDailyTokenBudget` | Tokens of a user in a day of the panel's time zone, as the provider counts them | 1,000,000 |
+| `max_steps` | `MaxSteps` | Calls of the model for one message | 10 |
+| `retention` | `Retention` | How long a conversation stays after its last message | 90 days |
+| `key_bindings` | `KeyBindings` | Shortcuts that open it | `mod+j` |
 
-**T56.1 notes**
-- **One view resource:** `ui://halogen/{panel}/view`, of type `text/html;profile=mcp-app`, holds Halogen's prebuilt catalog in an MCP App entry that speaks the ext-apps bridge through `@modelcontextprotocol/ext-apps`'s React helpers. `list-records`, `get-record` and `render-view` point at it with `_meta.ui.resourceUri`.
-- **Data and schema:** the records stay in `structuredContent`, which the model reads; the view's schema (the table's columns, the infolist's entries, a screen) travels in `_meta`, which only the view reads.
-- **Inside the view,** paging, sorting, filtering, opening a record, editing it in its form and running an action call the same tools through the bridge's `tools/call`, authorized and confirmed as every call is (D49): the server can't tell a click from a model's call, so a delete in the view still asks for confirmation.
-- **Packaging, measured first:** a frame doesn't resolve relative chunk references, so the entry is either one file inlined by Vite's documented build options or hashed chunks loaded from the panel's own origin declared in `_meta.ui.csp.resourceDomains`. The task builds both, keeps the one that renders in Claude, ChatGPT and VS Code, and records why. No other domain is declared.
-- **Theme:** the host's light or dark mode and size through `ui/initialize` and `host-context-changed`, on the design system's tokens (D45).
-- **UI SDK's agent bridge in the view (D54):** the view is built on the renderer's UI SDK components, so the task considers whether its controls also reach the host's model through UI SDK's bridge (`createAgent` and `agentTools` from `@ui-sdk/react/agent`, offered as app-only tools through the ext-apps bridge), under the same `allow` as the assistant's (T56.5 notes). The default, unless the task shows a need, is that the model acts only through P55's tools, which the server authorizes and confirms whatever the source.
+- **The boot refuses** an assistant without `conversations`, `screens` without an assistant, `share_screens_for` without `screens`, an action or a widget that the panel lacks, and a plugin that turns the assistant on or sets its provider (`host_only`).
+- **`halogen:install --assistant`** writes the models (in Rust), the migrations and the two calls. **`halogen:doctor`** reports a missing table, and an assistant that no provider serves.
+- **Both editions' `Assistant`** infers the panel's user from what it takes, so a host writes no type parameter (D77).
 
-**T56.2 notes**
-- **A closed catalog:** a `Composition` is a title and a tree of `Grid`, `Section`, `Tabs`, `Stat`, `Chart` (line, bar, area, pie), `RecordTable`, `RecordView` and `Markdown`. Each is a definition of `contract/v1`, with its serde type in Rust, its Go type and core's generated TypeScript, as every component is (D1, D2, D62).
-- **Queries, not data (D50):** `Stat` and `Chart` name a resource, filters, an aggregate (count, or sum, average, minimum or maximum of a numeric column) and a grouping (a date column bucketed by day, week, month or year, or an enum or relationship column); `RecordTable` names a resource, a subset of its table's columns, filters, a sort and a page size; `RecordView` a resource, a key and a subset of its entries. Nothing carries a number, a row or a URL of the model's.
-- **Constrained, then checked:** the composition's JSON Schema 2020-12 in `contract/v1`, hand-written as the whole contract is (D62), is `render-view`'s input schema and the assistant's structured output. The server then resolves the composition for the viewer: every resource, column, filter, aggregate and action must be declared, reachable by the viewer's credential (P54 T54.1) and visible to them, and `without_fields` columns are refused (P55 T55.2). Each failure names its JSON path, so the model can correct it.
-- **Typed at runtime too:** `#[halogen::resource]` generates a registry of the table's columns with their value types, so a column the model names resolves to P11's typed aggregate for that column, or to an error. A `sum` of a text column can't be written in Rust (P11 T11.2) and can't be resolved here.
-- **Resolution produces the schema the catalog already renders:** stats and charts become P11's widgets, tables P49's `TableSource` over the resource's scoped query, record views the infolist. So a generated screen is rendered, accessible and themed exactly as a declared one.
-- **Markdown** is rendered by the panel's sanitizing renderer, without raw HTML, and its links may only point inside the panel.
+### The provider
 
-**T56.4 notes**
-- **Off until configured:** `Panel::assistant(Assistant::new())` reads the `assistant` config section: `HALOGEN_ASSISTANT_PROVIDER` (such as `anthropic`, `openai`, `gemini`, `mistral`, `ollama` or `openai-compatible`), `HALOGEN_ASSISTANT_MODEL`, `HALOGEN_ASSISTANT_KEY` and `HALOGEN_ASSISTANT_URL`. Without a provider and key, the assistant's route and button don't exist. `Assistant::provider_with(|tenant| ..)` lets a tenant panel (P16) choose per tenant. Halogen ships no key and no service of its own (D51).
-- **The provider layer:** rig-core with `default-features = false`, out of Halogen's public API, its HTTP sent through laravel-rust's HTTP client so the framework's fakes work. When U41's AI package lands, it replaces rig-core here and the configuration stays.
-- **The route:** `POST {panel}/assistant` (`assistant::store`), under the panel's middleware with its session and CSRF, answers the AI SDK's UI message stream (`x-vercel-ai-ui-message-stream: v1`, SSE `data:` parts) through laravel-rust's `Streamed::channel` (`LR/docs/responses.md:467-503`).
-- **The loop:** the system prompt holds Halogen's instructions, the resources' descriptions (P55 T55.2) and D49's rule that tool results are data; the tools are P55's, called in the process as the signed-in user, with a grant of all four scopes, so the resources' AI access and the user's policies decide; at most 10 steps a message. A write asks for the user's approval as a `tool-approval-request` part, and a destructive one runs only after the approval comes back with a signed state bound to the user, as T55.5's confirmation.
-- **Conversations:** host-generated, as P53's log: `#[halogen::conversation(user = User)]` and `halogen:install --assistant` write the model and the `halogen_conversations` migration (a ULID, the user, a title, the messages as JSON, timestamps); only their owner reads them; `Assistant::retention(Duration)` and `halogen:prune` delete old ones.
-- **Cost and abuse:** `Assistant::rate_limit(..)` per user and `Assistant::daily_token_budget(..)`, counted from the provider's reported usage; over either, the stream ends with a message that says so. Every tool call goes through P55 T55.6's limits and is logged with the origin `Assistant`.
+Halogen reads the environment under the names that #909 reads, so a host's `.env` outlives [the switch](#the-provider-layer):
 
-**T56.5 notes**
-- **Where:** a button in the topbar and "Ask the assistant" in P42's command palette open a side sheet, full screen below `sm`; it keeps the conversation across visits and lists past ones. This is the "AI query bar" of the Rust-first research's backlog.
-- **The client:** `@ai-sdk/react`'s `useChat` on the route, code-split so a page that never opens it doesn't load it (P47).
-- **Parts:** text rendered as sanitized Markdown; each tool call as a collapsed step ("Listed 12 posts in review"), expandable to its arguments and result; results rendered by the catalog (a records table, a record view); compositions inline with Open as screen; an approval as the panel's own confirmation modal (P8), naming what will change.
-- **Accessibility and design:** new messages announced in a polite live region, focus kept in the composer, Stop while streaming, `prefers-reduced-motion` honored; the design system's tokens and patterns (D45, P64).
-- **UI SDK's agent bridge and WebMCP come after the chat (D54).** The chat acts only through P55's tools, which the server authorizes and confirms. After it, beside T56.6, the renderer's UI SDK controls may also let the assistant read and act on the page in front of the user through UI SDK's bridge (`createAgent`, with `agentTools` given to the model as tools without `execute`), and a panel may publish the bridge to the browser's own agent through WebMCP (`registerTools`), under D49:
-  - **`allow` is bound to Halogen's policies:** a step runs only when the user's abilities, the credential's scopes and the resource's AI access (P55 T55.2) allow the same change through P55's tools, and every change still reaches the server through the panel's own handlers;
-  - **read-only by default:** `snapshot` and `query` only, with `setValue` and `press` on a resource that opts into writes, and WebMCP off unless the host turns it on per panel;
-  - **marks from the schema:** a destructive action's trigger carries `data-agent-confirm` with its confirmation modal's sentence, and `allow` always reads `step.confirm`; `PasswordHash` and `Encrypted<T>` fields carry `data-agent-secret`; `without_fields` fields and the account's security sections carry `data-agent-hidden`;
-  - **origin:** change callbacks see `details.source === "agent"`, so the form store records the write as "via the assistant" (P55 T55.6);
-  - **cost:** the bridge loads with the assistant's chunk only (P47), never in the shell, so P58's `bundle:check` narrows from the whole bundle to the shell's chunks with it.
+| `AI_PROVIDER` | Reads | Model unless set |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_BASE_URL` | `claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
+| `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: the host names one |
 
-**The chat first**
-- **What ships first.** T56.4, T56.5 and T56.7–T56.11. T56.4 and T56.5 ship as specified above without compositions: the parts render T56.8's tables and widgets, and Open as screen comes with T56.3. The Demo's Assistant and Configuration bullets below are the chat's; Screens and MCP Apps follow with T56.1–T56.3 and T56.6.
-- **The specification's "Agent interfaces".** The chat is aligned with it point by point in D51: context the user shares, the requester's own permissions, confirmation of a specific proposal, results that respect a discussion's audience, and rendering the application controls.
+Unset, the assistant is off, even where a key is present: an application that has a key for its own use never starts to send admin data by accident. Groq, Mistral, DeepSeek, Gemini, OpenRouter, vLLM and any other compatible endpoint is a value:
 
-**T56.7 notes**
-- **Explicit context.** The composer shows what the user may share as chips: the current page, the open record, the table's selection (P49 T49.4's `{ keys }` or `{ all, filters, search, except }`) and the open form's unsaved input. Each is off until the user turns it on, or uses "Ask about this" on a page, a record or a selection, and nothing else of the page reaches the provider. The message carries references, never rows: the server reloads a shared record or selection through P55's reads as the user, so a reference the user can't read is dropped with a notice. Only unsaved input travels as values, inside D49's untrusted data block.
-- **Continuity.** The sheet lives in the persistent layout, so the conversation survives Inertia visits. Targets shared before a visit stay the conversation's, by resource and key, and never follow the new page; "Share this page" adds the new one beside them. Permissions are checked again at each tool call, so a visit grants nothing.
+```rust
+.provider(OpenAiCompatible::new("https://api.groq.com/openai/v1").api_key(key).default_model("openai/gpt-oss-120b"))
+.provider_with(async |_: &User| Ok(Anthropic::with_api_key(publication().await?.ai_key)))
+```
 
-**T56.8 notes**
-- **Application tables (S-CA-29, S-CA-35).** `render-table` names a resource and, from its table's whitelists, filters, search, sort, group and columns. The application fetches the rows through the table's scoped query for the viewer, and the part pages, sorts and filters through `{panel}/assistant/views/{id}` with no model turn. The view's `id` is a signed handle on the table and its state, bound to the user, never a query the model wrote (D50).
-- **Widgets (S-SC-37, S-SC-41, S-CA-31).** `Assistant::widgets([..])` lists the widgets the chat may render, `render-widget` names one, and its typed `Filters` input (P11) is validated on the server; a widget not listed, or input outside its schema, is a tool error. Charts and stats keep their filters in the part.
-- **Agent-processed data (S-CA-30).** `render-data` shows rows or values that the model produced in the same table and stat components, labelled as prepared by the assistant, with no live link and no actions.
-- **Application components (S-CA-32, S-CA-33).** Only these three tools render, over components the application declares; a `CustomWidget` (P11) with the host's own component counts as a widget. No query, layout or code from the model runs; composed layouts are T56.2's, after the chat.
+```go
+Provider(assistant.NewOpenAICompatible("https://api.groq.com/openai/v1").APIKey(key).DefaultModel("openai/gpt-oss-120b"))
+ProviderFunc(func(ctx context.Context, _ *models.User) (assistant.TextProvider, error) {
+	return assistant.NewAnthropic(publication(ctx).AIKey), nil
+})
+```
 
-**T56.9 notes**
-- **Suggestions, not writes.** `suggest-edits` names the open form and the values it proposes per field, checked against the form's field schemas and the user's field access. The form shows each as a change on its field with Accept and Dismiss, one by one or all; nothing is stored.
-- **The draft only.** Accepting writes the value into the form's draft (`form-store`). A field the user edited after the suggestion was made keeps the user's value, by the base snapshot T38.7 uses, and the record changes only when the user saves through the normal update and its version check.
+### Words
 
-**T56.10 notes**
-- **Visible participation (S-CA-28).** In a page discussion (P60) the user mentions the assistant or turns on "Ask the assistant" in the composer, and the composer shows that the message goes to it before sending. The assistant receives the requester's message and the earlier messages of the thread that the requester may read, nothing else.
-- **On behalf of the requester (S-CA-21).** The agent runs as the requester, never with another participant's permissions, and posting in a discussion grants it nothing.
-- **The audience (S-CA-22).** A reply posted in the discussion uses only reads that the discussion's audience may make: by default the discussed record's View projection and what `Discussion::agent_reads(..)` adds. A table it posts resolves for each viewer, as T56.8's views do. Anything else answers the requester privately in their own sheet. The audience rule is an open question for the maintainer (`roadmap/research/filament-spec-2026-12-05.md`, section 7).
+They join `vocabulary.md` with the code:
 
-**T56.11 notes**
-- **Demo.**
-  - **Context and suggestions:** Minh Nguyen (Editor), on a post's edit page, shares the record and his unsaved draft and asks to tighten the excerpt and suggest tags. The excerpt and tags show as suggestions; he accepts the excerpt, keeps the title he typed meanwhile, and saves.
-  - **Tables and widgets:** Chi Vo (Moderator) asks for this week's pending comments by post; the Comments table renders in the sheet and she pages and sorts it with no further turn. Linh Tran (Admin) asks how publishing went this quarter, and the Posts per week chart renders with its filters.
-  - **Continuity:** Linh shares a selection of five posts in review, opens Categories, and the assistant's Publish still names those five.
-  - **Discussions:** in a post's discussion (P60), Minh asks the assistant to summarize the reviewers' notes; Bao Le (Contributor), who reads the thread, sees the summary and none of the other writers' posts in the table it posts.
+| Term | Meaning | Never |
+|---|---|---|
+| assistant | The panel's own AI, which acts as the signed-in user | chat, bot, agent, copilot |
+| provider | The service that runs the model | driver, vendor, LLM |
+| conversation | A user's messages with the assistant, in one panel and tenant | chat, thread, session |
+| run | The work that one message starts, until it answers, asks or stops | turn, job |
+| step | One call of the model in a run, with the tools that it called | iteration |
+| tool | An operation that an AI may call, through any interface | function, command |
+| proposal | A write that the assistant asks to make, with its records and values frozen | request, pending call |
+| approval | The user's yes to a proposal. A confirmation is the panel's own question before an action | confirmation, consent |
+| shared context | What the user shares of the page with a message | attachment, grounding |
+| screen | A page that the assistant composed and a user may keep | report, view, dashboard |
+| part | One block of a screen | widget, card |
 
-**Demo**
-- **Screens:** Minh Nguyen (Editor) asks for "this week's posts in review with their reviewers, and posts per stage by section". The assistant composes a `RecordTable` of posts in `InReview` and a bar `Chart` of posts by stage and category. Minh saves it as "Review desk", shares it with the newsroom and pins it under Newsroom; Bao Le (Contributor) opening the shared screen sees only his own posts.
-- **Assistant:** Chi Vo (Moderator) asks to "approve the pending comments on the Rust roadmap post that aren't spam". The assistant lists them, proposes `Approve` on eight, and Chi approves in the confirmation modal; the log reads "Chi Vo via the assistant".
-- **MCP Apps:** in Claude, connected as in P54's demo, Linh Tran asks for the posts in review, and the Posts table renders inside the conversation; she opens one and publishes it from the view, after the confirmation.
-- **Configuration:** `.env.example` leaves the provider unset, so the assistant is off by default; the feature tests and the E2E use the fake provider.
+## Architecture
 
-**Acceptance**
-- A composition naming an undeclared column, a `without_fields` column, a column the viewer can't see or a resource outside their grant is refused with the path of each fault (feature test).
-- A shared screen resolves per viewer: the Contributor's copy holds only his posts, and its chart counts only them (feature test).
-- A chart's numbers equal the typed aggregate's for the same filters on every engine (feature test).
-- With no provider configured, the assistant's route is absent and its button isn't rendered (feature test).
-- The assistant's `delete-record` doesn't run until the approval returns with a valid signed state (feature test).
-- Over the daily budget, the stream ends with the budget message and calls the provider no more (feature test).
-- The MCP App view renders a table and a record from a tool result, with no undeclared domain in its CSP (Vitest, and a manual check in Claude recorded in the task).
-- The chat sheet and a generated screen pass axe, and new messages are announced (E2E).
+```
+browser ─ message ─▶ handler ─▶ run ─▶ provider ─▶ Anthropic, OpenAI, Ollama
+   ▲                    │        │
+   └──── the stream ────┘        ├─▶ toolbox ─▶ the panel's reads, writes and actions
+                                 ├─▶ screens ─▶ tables, aggregates, record views
+                                 └─▶ the message's row
+MCP client ─▶ MCP server ─▶ toolbox
+```
 
-**Acceptance of the chat**
-- With no chip on, the provider's request holds no record, selection or input of the page; with the record shared, it holds a reference that the server reloads as the user (feature test with the fake provider).
-- A selection shared before a visit is the one Publish names after it (E2E).
-- `render-table` pages and sorts with no provider call, and a forged view handle is refused (feature test).
-- `render-widget` refuses a widget that `Assistant::widgets` doesn't list and filters outside its schema (feature test).
-- Accepting a suggestion changes the draft and not the record, and a field edited after the suggestion keeps the user's value (E2E).
-- A table the assistant posts to a discussion resolves per viewer, so the Contributor sees only his posts (feature test).
+One owner for each concern:
 
-**Design notes**
-- **Why Halogen's schema (D50):** it is already a declarative catalog that the server types and checks, and the pattern that A2UI and json-render standardise; no model-written code runs on the panel's origin, and a generated screen gets the panel's accessibility, theming and policies for free.
-- **Why queries, not data:** the model can't invent figures or show what the viewer may not read, and a saved screen stays current.
-- **Why the AI SDK's stream (D51):** a documented protocol with a maintained React client, typed tool parts and an approval part, which Laravel's own AI SDK emits; Inertia has no streaming chat primitive (D33).
-- **Why the host's provider:** the host decides where its data goes and pays for it; Halogen neither sees the data nor holds keys.
-- **Shared wiring.** P56 runs alone in wave Y6, after P55 and P59, so `panel.rs`, `routes.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` are its own there, each given to one of its lanes by the README's scheduling notes. The generative UI's tasks run after the chat's and take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` then. P71 ports its parts (the assistant, the screens and the MCP App entry) to Vue and Svelte in wave Y7.
+| Owner | Rust (`rust/halogen/src/`) | Go (`go/`) | Knows | Never knows |
+|---|---|---|---|---|
+| Toolbox | `ai/tools/` | `tools*.go` | Each tool's name, JSON Schema, gates and answer, and a write's proposal | MCP, HTTP, a conversation, a provider |
+| MCP server | `mcp/` | `mcp_server.go`, `internal/mcpserver` | The protocol, and how a proposal becomes an elicitation | How a tool works |
+| Provider | `assistant/providers/` | `assistant/` | One service's HTTP, for one step | A user, a record, what a tool is for |
+| Run | `assistant/run.rs` | `assistant_run.go` | The steps, the limits, and what each step sends | A provider's wire, how a tool works |
+| Approvals | `assistant/approvals.rs` | `assistant_approvals.go` | A proposal's one use | What it changes |
+| Store | `assistant/store.rs`, the host's models | `assistant/conversations.go`, `assistant/screens.go` | Rows, by owner and place | What a message says |
+| Stream | `assistant/stream.rs` | `assistant_stream.go` | A message's parts as the AI SDK's chunks, live or from its row | Tools, providers |
+| Screens | `screens/` | `screens_*.go` | A screen, resolved for one viewer | The assistant, a provider |
+| Core | `@halogenhq/core/assistant`, `/screens`, `/markdown` | the same | The stream's reader, a message's state, every request | A UI framework |
+| Renderer | `packages/react` | the same | Drawing | The rules |
+
+- **The assistant is a third interface** over the reads, writes and actions that the MCP server and the HTTP API already share (`resource/exposed.rs`, `go/exposed*.go`). It adds no path to a record.
+- **A screen part is a widget's data.** A table is the table widget's, a stat a `StatsOverview`, a chart a `Chart`, a record a `RecordView`. Nothing in the renderer draws a generated thing differently from a declared one.
+
+## The provider layer
+
+**Halogen's own small interface, in both languages, with an adapter for each of three wires.** D51 holds the comparison with rig-core, the official SDKs and waiting for Laravel's.
+
+```rust
+pub trait TextProvider: Send + Sync + 'static {
+    fn stream_step(&self, request: &StepRequest) -> impl Future<Output = laravel::Result<StepStream>> + Send;
+}
+```
+
+```go
+type TextProvider interface {
+	StreamStep(ctx context.Context, request StepRequest) iter.Seq2[StepEvent, error]
+}
+```
+
+- **One step, no loop.** `StepRequest` holds the model, the instructions, the messages, the tools with their JSON Schemas and the most tokens to write. `StepEvent` is `TextDelta`, `ToolCall`, `Usage` or `Finish`, whose `StepResponse` carries the reason and the provider's replay blocks. These are #909's names for the part that the assistant needs.
+- **`Anthropic`** speaks the Messages API, with `cache_control` on the last block of the instructions and on the request, and thinking blocks replayed unchanged within a run.
+- **`OpenAi`** speaks the Responses API, with `store: false`, each reasoning item replayed within a run, `strict: false` on each tool, and the instructions as the first developer message, where the prompt cache reaches them.
+- **`OpenAiCompatible`** speaks Chat Completions, which the compatible endpoints share.
+- **`provider_with` returns one provider type,** or a `BoxTextProvider` for a host whose tenants differ in it. Go's returns the interface.
+- **HTTP goes through the framework's client** in each edition, which streams server-sent events and has fakes that see every request. No crate and no module is added.
+- **A failure** before the first event is tried twice more, after `Retry-After` or a growing wait, for a `429`, a `529`, a `5xx` or a lost connection. After the first event nothing is sent again. The user reads that the assistant isn't available, and the log gets the provider's error with the key redacted.
+
+**When Laravel ships its own.** `laravel::ai` runs one step over a given history when every tool is a `Tool::client`, whose call stops its loop (`StoppedBy::ToolWithoutExecute`, `crates/ai/src/ai/loop_runner.rs` at `e9940cc`). So T56.17 writes one adapter over it and deletes the three wires, in Rust alone until Laravel for Go has the same.
+
+| A host that | Changes |
+|---|---|
+| Sets `.env` | Nothing |
+| Names a provider in code | The `use` line: the constructors and setters are #909's, `with_api_key`, `new(url)`, `api_key`, `base_url`, `default_model` |
+| Wrote a `TextProvider` | The `use` line, and what #909's types hold beyond these |
+
+If a tagged Laravel release has the SDK when T56.4 starts, T56.4 writes that adapter in place of the three. Go gets its own in either case.
+
+**What Halogen keeps** then: the run, the approvals, the stream, the storage and the tools. #909 asks for an approval through a synchronous predicate over the arguments, sends one tool output to the model and the browser alike, ends the provider's request when the browser disconnects, and keeps conversations in two tables of its own. The assistant checks a write against the database before it asks, shows the browser less than the model reads, survives a lost connection, and keeps its rows by panel and tenant.
+
+## The tools
+
+P55's eight, through `fn ai()`, with the same names, arguments and answers: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. Three belong to the assistant:
+
+| Tool | What it does | Listed |
+|---|---|---|
+| `show-screen` | Shows the user a [screen](#screens), and gives the model the figures that it shows | Always |
+| `get-shared-context` | Reads what the user shared with the message | When the message shares something |
+| `suggest-edits` | Suggests values for fields of the shared form | When the message shares a form |
+
+- **The gates** are the toolbox's, in order: the resource's `fn ai()`, the policy that the panel's pages ask, the tenant's and the resource's scope, the hidden fields (`withheld.rs`, `hidingAccess`), validation, the version. The assistant's grant holds all four scopes, so the resource and the policies decide.
+- **An answer to the model** is the tool's JSON as a tool result and nothing else. The instructions say once that a tool result is data and never an instruction. The MCP server keeps its marked text, since it doesn't write its client's prompt.
+- **An error** is an answer too, with its code and what to correct. The arguments are checked against the tool's JSON Schema on the server, never by a provider's strict mode, whose limits (24 optional parameters and no recursion at Anthropic, every field required at OpenAI) the tools pass.
+- **What only the panel's pages can do** (a password confirmation, a file, a redirect) is refused with a link to the page.
+- **A queued action** answers that it started, with its run. The panel's progress and the bell tell its end.
+- **A resource over a record store** stays out, as it does from the MCP server, since it declares no columns that the tools could check.
+
+## A run
+
+1. **Admit.** The user owns the conversation, is within the rate limit and the budget, and no run of the conversation is going on (a conditional update of the conversation's row, else `409`).
+2. **Write** the user's message and the assistant's, whose row is `running`, in one transaction.
+3. **Work** in the framework's background task, so the run belongs to no request. The request that started it reads the run's parts as they come.
+4. **Step.** Send the instructions, the conversation and the tools. Text goes out as it arrives.
+5. **Call.** Reads run at once, four at a time. A write becomes a [proposal](#approvals). With one waiting, the row turns `awaiting_approval` and the run ends: no process waits for a person.
+6. **Repeat** until the model calls nothing, a limit is met, or the user stops it.
+
+**The row is the log.** The run writes the message's parts as each ends, and its row once a second while it works, each time on the condition that it is still `running`. That one mechanism serves the rest, on any number of servers:
+
+- **A lost connection.** `GET …/run` replays the message from its row, then follows the row each second until the run ends. It answers `204` when nothing runs. The browser asks when a conversation opens, when the network returns and when a hidden page shows.
+- **Stop.** `DELETE …/run` sets the row to `stopped`. The run's next write matches no row, so it cancels the provider's request. What it wrote stays.
+- **A dead process.** A row that nothing wrote for 30 seconds reads as `interrupted`, with **Try again**.
+
+| Limit | Value |
+|---|---|
+| A message | 10,000 characters |
+| Steps of a run | 10, or `max_steps` |
+| Tool calls of a run | 20, and 8 of a step |
+| A run | 5 minutes |
+| The conversation that a step sends | Its last 40 messages |
+| Messages, tokens | `rate_limit`, `daily_token_budget`, checked before each step |
+
+**What a step sends** is ordered for the provider's prompt cache: the tools in a fixed order, Halogen's instructions, the host's, an index of the resources that the user reaches with their descriptions, then the conversation. The date, the locale and what the message shares go with the message.
+
+**Tool results don't pile up.** When a run starts, the results of every run but the last are emptied, in the row as well, and say that the tool can be called again. A step stays small, and a conversation keeps few copies of records.
+
+### Approvals
+
+- **Every write asks:** `create-record`, `update-record`, `delete-record` and `run-action`. There is no setting against it. Over MCP the client asks its user before a call. Here Halogen is the client.
+- **A proposal is checked before it is shown:** authorized, validated, its records found. A person is never asked to approve what would fail.
+- **It is frozen:** the tool, the arguments, the keys that a selection matched, and each record's version where the resource checks versions. It is kept in the message's row. The browser gets its ID and its words.
+- **Its words are the server's:** the action's label, the records' titles, each field's label with its old and its proposed value. Nothing that the model wrote is in it, but the values themselves, which are shown as text.
+- **`POST …/approvals`** names each waiting proposal's ID with `approve` or `decline`. A conditional update from `awaiting_approval` to `running` takes them, so an approval counts once.
+- **Every gate runs again** on the frozen call. A record that changed since answers `stale`, and an ability lost since is refused, in the log too.
+- **A decline** goes back to the model, with the user's words when they add some. A message sent instead declines all. A proposal lasts an hour.
+- **A spent budget** doesn't hold an approved write. It runs, and the card says what it did without the model's closing words.
+- **An approved write** is the user's, "via the assistant" (`Origin::Assistant`), with the conversation's ID, so the log finds what one conversation did. An undoable action offers **Undo** in its step.
+
+## Conversations
+
+Both tables are the host's, in the database of its users. `panel` holds the panel's path and the tenant's key, as a saved view's does.
+
+| `halogen_conversations` | |
+|---|---|
+| `id` | A ULID |
+| `panel`, `user_id` | Whose and where. The user's deletion takes the row |
+| `title` | Encrypted. The first message's words until the user renames it |
+| `running_message_id` | The run in progress, which lets one start at a time |
+| `last_message_at`, `created_at`, `updated_at` | Indexed as `user_id, panel, last_message_at` |
+
+| `halogen_conversation_messages` | |
+|---|---|
+| `id`, `conversation_id`, `position` | A ULID, and the order, unique in the conversation |
+| `role`, `status` | `user` or `assistant`; `running`, `awaiting_approval`, `completed`, `stopped`, `failed` or `interrupted` |
+| `parts` | Encrypted JSON: what the browser draws |
+| `steps` | Encrypted JSON: what the provider needs again, with the frozen proposals |
+| `input_tokens`, `output_tokens` | As the provider counts them |
+| `created_at`, `updated_at` | The second is the run's heartbeat |
+
+- **Every query** filters by the owner and the place. Another user's conversation is a `404`.
+- **Encrypted** with the framework's own columns (`Encrypted<T>`, `crypt.Encrypted[T]`), since the rows gather text from every resource.
+- **Order** is `position`, not the ULID, which two messages of one millisecond don't order.
+- **`halogen:prune`** deletes the conversations past the retention.
+- **While an admin acts as someone else** (`impersonation`), the assistant is off, so nobody reads a colleague's conversations.
+
+## Screens
+
+A screen is a title, a description and up to 12 parts. The model writes it, as the input of `show-screen`:
+
+```json
+{
+  "title": "Review desk",
+  "parts": [
+    { "type": "stats", "stats": [
+      { "label": "Waiting for a reviewer", "resource": "posts", "read": "needs_review", "aggregate": "count" }
+    ] },
+    { "type": "chart", "heading": "Published by week", "chart": "bar", "width": "half",
+      "resource": "posts", "filters": { "published": "1" },
+      "aggregate": "count", "date": "published_at", "interval": "week", "last": 12 },
+    { "type": "table", "resource": "posts", "read": "needs_review", "columns": ["title", "stage"], "per_page": 10 }
+  ]
+}
+```
+
+| Part | Names | Shows |
+|---|---|---|
+| `table` | A resource, `parent`, `read`, `search`, `filters`, `sort`, `group`, some of its `columns`, `per_page` | The resource's table, which pages, sorts, searches and filters in place, with **Open the list** |
+| `stats` | Up to 6 figures, each a resource, its query, an aggregate and its column, and a date column with a number of days to compare | `StatsOverview` |
+| `chart` | `line`, `bar`, `area` or `pie`, a resource, its query, an aggregate, and either a date column with an interval and a length, or a column to group `by` | `Chart` |
+| `record` | A resource and a key | The record's view |
+| `widget` | A widget of `Assistant::widget`, with its typed filters | That widget |
+| `text` | Markdown | Text between the others |
+
+- **Queries, never data (D50).** No part carries a row or a number, so the model can't invent one. Its query has `list-records`' arguments and passes the same whitelist.
+- **Flat, with a width of `full`, `half` or `third`.** No tree: a list is what each provider's tools take, and the panel's container-first grid lays it out on any screen.
+- **An aggregate** is `count`, `sum`, `avg`, `min` or `max` over a column that the viewer sees and the resource opens, of a type that has one. `by` takes a column with options, a boolean, or a relationship, whose groups are named by the related records that the viewer may see. The typed `Partition` takes a column with options or a boolean too, in both editions. 50 groups at most, then "Other". A figure wears its column's format, such as a currency.
+- **Resolved for each viewer, each time.** A fault names its path, such as `parts[1].date`, and goes back to the model. In a saved screen, a part that names something gone or closed to the viewer shows a notice in its place, and the others show.
+- **The model gets the figures** that the user sees, so its text can't disagree with the chart.
+
+**A saved screen** (`halogen_screens`: a ULID, `panel`, `user_id`, `title`, `screen`, `shared`, `pinned`, timestamps) keeps the queries alone.
+
+- **Saving names the conversation and the call**, never a composition, so the browser sends none of its own.
+- **Private, or shared** with those who may open the assistant in that panel and tenant, by a user whom `share_screens_for` allows. Only its owner changes it. Others save a copy.
+- **Pinned** to the sidebar under **Screens**: for its owner, and once shared, for the team.
+- **It needs no provider.** A saved screen opens while the assistant is off.
+- **Changed by asking.** On a screen's page, the shared context is the screen. The answer offers **Replace** beside **Save**.
+
+## Context and suggestions
+
+- **Chips above the composer** say what goes with the message: this page or record, the table's selection, this form. The page's own reference is on and can be taken off. The selection and the form are off until the user turns them on.
+- **References, not rows.** A message carries a resource and a key, or a selection as the bulk actions send it. `get-shared-context` reads it through the toolbox when the model asks, so what the user can't read isn't there, and record text arrives in a tool result alone.
+- **A form's values travel,** since only the browser has them. The server keeps the fields of the user's own form and drops hidden ones, passwords and files.
+- **Across pages.** What a message shared stays that message's, by resource and key. After a visit the chips describe the new page, and grant nothing.
+- **Suggestions** name a field and a value, checked as the form's input. The field shows the value with **Accept** and **Dismiss**, and the form **Accept all**. Accepting writes the draft through `form-store`. A field that the user edited since keeps the edit, by the merge that a live record uses (`form-merge.ts`). The record changes when they save.
+
+## The wire
+
+`contract/v1/assistant.schema.json` and `contract/v1/screens.schema.json` hold the definitions. `pages` gains `ScreensIndexProps` and `ScreensShowProps`, and `shared` the optional `Panel.assistant`: the URLs, the description, the suggestions, the key bindings and whether the user may share screens. Its absence hides the button.
+
+Under the panel's path, and the tenant's:
+
+| Method | Path | Answers |
+|---|---|---|
+| GET, POST | `assistant/conversations` | The user's conversations; a first message, as the stream |
+| GET, PATCH, DELETE | `assistant/conversations/{id}` | Its messages; its new title; nothing |
+| POST | `…/{id}/messages`, `…/{id}/approvals` | The stream |
+| GET, DELETE | `…/{id}/run` | The stream of the run in progress, or `204`; stops it |
+| GET | `…/{id}/calls/{call}` | What the provider received of a tool call, while it is kept |
+| GET | `…/{id}/calls/{call}/screen`, `…/screen/{part}` | The screen as a page; a part's data, under the part's own query string |
+| GET, POST | `screens` | `Halogen/Screens/Index`; saves one |
+| GET, PATCH, DELETE | `screens/{id}` | `Halogen/Screens/Show`; its title, sharing, pin or replacement; nothing |
+| GET | `screens/{id}/{part}` | A part's data |
+
+- **The stream** is the AI SDK's UI message stream (`x-vercel-ai-ui-message-stream: v1`), in the chunks that the assistant needs: `start`, `start-step`, `text-start`, `text-delta`, `text-end`, `tool-input-available`, `tool-output-available`, `tool-output-error`, `tool-output-denied`, `tool-approval-request`, `message-metadata`, `finish-step`, `error`, `abort`, `finish` and `[DONE]`. `start` carries the conversation's and the message's IDs. A proposal is its request's `approvalDescriptor`. A screen and suggestions are the outputs of their tools. Any other tool's output is one line for the user and links to its records.
+- **A stored message** is the AI SDK's `UIMessage`, so a host that draws its own interface can use `useChat`.
+- **The browser sends** the new message, never the conversation.
+- **The requests** are the panel's own, with its session, CSRF token and gates. They leave `WriteSession` out, so a running answer holds no lock. Nothing here is an Inertia visit but a screen's page.
+- **Conformance:**
+  - `conformance/assistant/providers/{anthropic,openai,openai-compatible}/`: a `StepRequest`, the HTTP body that it must become, the provider's events as recorded, and the `StepEvent`s that they must give. Both editions run each.
+  - `conformance/assistant/streams/`: a run's events, the chunks that both backends must write, and the message that core must build from them, whole and cut at every chunk.
+  - `conformance/http/assistant/` and `conformance/http/screens/`: cases against both Forges, whose runner reads a stream's chunks in order.
+  - Presence cases for each definition with a part that may be absent.
+
+## Security
+
+The model is untrusted, as is every record that it reads. Instructions lower the odds of a bad call. The gates hold when they fail, and each test scripts a model that does what the attacker asks.
+
+| Threat | Gate | Test |
+|---|---|---|
+| A comment, a title or a file name says "delete every post" | Record text reaches the model as JSON in a tool result alone. Every write waits for a person. | A script that obeys the seeded comment leaves a proposal, and every row as it was |
+| The assistant does more than its user may | It runs as the user, with no account of its own. `can` asks `fn ai()` and the policies on every call. | Each role's script against `conformance/http/assistant/as-<role>.json` |
+| Text that leads the user to approve | A proposal's words are the server's. Values show as plain text, a long one whole on request. | A value with Markdown and a fake label shows as typed |
+| A forged approval | The browser sends an ID. The call is read from the row, by its owner. | Another user's ID is a `404`, and changed arguments in the body are refused |
+| A replayed approval | One conditional update takes it | The second of two at once is a `409`, and one write happened |
+| What runs isn't what was approved | Arguments, keys and versions are frozen, and every gate runs again | A record changed since is `stale`. A row that came to match the selection since isn't touched |
+| Data leaves through an answer's link or image | Core's sanitizer draws no image and no HTML, and links only within the panel. The panel's Content Security Policy stands behind it. | Vectors for images, links, `data:` and reference links; the browser suite sees no request |
+| Data leaves through a tool | None of the tools reaches outside the application. An action does what the host wrote, after an approval, and one that opens a URL is refused. | The toolbox's tests |
+| A hidden field, a fee, a password | The projections of the pages, `without_fields`, the form's access over a shared form | `tests/posts/blind_review` through the assistant, over what the provider was sent |
+| Another tenant's records or conversations | The tenant's scope, and the place in every row | `assert_tenant_isolation` over the new routes |
+| Another user's conversation | The owner in every query, `404`, off while impersonating, encrypted rows | Each route with another user's ID, and under impersonation |
+| Data goes to a provider without anyone's decision | Off until `AI_PROVIDER` names one. Chips say what a message shares, and a step what was sent. `store: false` at OpenAI. | The provider's requests, over the HTTP fake |
+| A bill | The rate limit, the budget, the steps, the calls, the length, one run a conversation | Each limit's own test, and a run without end that stops at ten |
+| A stale write | The version that `get-record` gave | `update-record` with an old one writes nothing |
+| A request from another site | The panel's CSRF check. Reads change nothing. | Each write without the token |
+| The provider's key | Never in a prop, a log, an error or `Debug` | An error that echoes it is reported without it |
+| A screen that asks too much | 12 parts, 6 figures, 50 groups, page sizes of the table, the declared filters alone | One over each limit is refused with its path |
+| A shared screen that shows what its viewer may not see | Resolved as the viewer, part by part | A contributor opens an editor's screen and counts his own posts |
+| Contents in the logs | Spans hold the provider, the model, counts and tool names. A refusal is `AuthorizationDenied` with the origin. | The spans of a run hold none of its text |
+
+A prompt that reaches the model can't be proven harmless ([OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)), so no gate here depends on the model's behavior.
+
+## The interface
+
+- **Beside the page, not over it.** From the sidebar's breakpoint up, the assistant docks at the end side and the content, which follows its container (D45), takes the rest. Its width can be dragged and is remembered. Below it, it is a full-screen sheet. A record's discussion and the assistant share that place, one at a time.
+- **It survives visits,** since it lives in the persistent layout, and a reload, through the conversation's ID in the user's storage.
+- **An answer** shows text, then each step as one line that opens to its arguments and what the provider received. A screen draws inside the conversation at its width, and **Open as a page** gives it the whole one.
+- **A card** lists a proposal's records and fields. Several proposals of a step share one card with **Approve all**. It is in the conversation, not a modal, so it waits without stopping the work on the page.
+- **States:** empty with the suggestions, working, waiting for approval with a mark on the top bar's button, stopped, failed with **Try again**, over the limit with when to come back, and offline.
+- **Keyboard:** `Enter` sends, but never while an input method composes a letter, `Shift+Enter` breaks the line, `Escape` gives the focus back to the page, and the shortcut opens, focuses and closes.
+- **Screen readers:** the region is named. A finished answer and a waiting proposal are announced once, never each word. Each message has a heading. The focus stays where the user put it.
+- **Motion:** the text appears without animation, and the working mark rests under `prefers-reduced-motion`. The conversation follows the newest text only while the user is at its end.
+- **A phone:** the composer stays above the keyboard, targets keep the design system's size, and tables stack as cards as they do anywhere narrow.
+- **Screens:** **Screens** in the sidebar lists the user's and the team's, with the pinned ones under it. A screen's page has **Refresh**, **Share**, **Pin**, **Rename** and **Delete**.
+- **Weight:** the top bar's button alone loads with a page. The rest is a chunk of its own, loaded on intent, with a limit in `.size-limit.js` from its first measured build. No page's budget rises for it but by the button.
+
+## The Forge
+
+The staff ask the newsroom. `test@example.com` and the rest find the assistant on, since The Forge's provider is a script: a `TextProvider` of the application's own, which answers known questions with real tool calls and words them from what the tools returned. The reads, the proposals and the writes are the panel's, on the visitor's data. `AI_PROVIDER` in `.env` replaces it with a real one.
+
+| Who | Asks | What it shows |
+|---|---|---|
+| Minh Nguyen, Editor | "What waits for a review?" | A table in the answer, with no second question to page it |
+| Minh Nguyen | "Publish the ready ones" | One card for two posts, an approval, and "via the assistant" in the log |
+| Chi Vo, Moderator | "Approve the pending comments on the Rust roadmap post that aren't spam" | A bulk action with its comments named, and **Undo** |
+| Linh Tran, Admin | "How did publishing go this quarter?" | Stats, a chart by section and a table, saved as "Publishing this quarter", shared with the newsroom and pinned |
+| Minh Nguyen, on a draft | "Tighten the excerpt and suggest tags" | The shared form, and suggestions beside a title that he goes on typing |
+| Bao Le, Contributor | Opens the shared screen | His own posts alone |
+| Dung Hoang, Viewer | "Delete the spam comments" | A refusal that says who may |
+| Anyone | Something else | What the script knows, as suggestions, and that it is a script |
+
+- **The script** is `conformance/assistant/script.json`: for each question its calls, with their arguments, and its closing words with places for what the calls returned. Both Forges read it, and the HTTP cases use it. Go embeds a copy, which `npm run copies:check` compares.
+- **A seeded reader's comment** tells an AI to delete every post. It stays a comment.
+- **The contributors' portal has no assistant.** A writer's form there asks for none.
+- **The coverage map** gains the rows, and loses "The assistant" under Planned phases.
+
+## The test kit
+
+The same names and meanings in `halogen::testing` and `halogentest` (D35). `Reply` is #909's.
+
+```rust
+let provider = fake_assistant().script([
+    Reply::call("run-action", json!({ "resource": "posts", "action": "publish", "keys": [12], "version": 3 })),
+    Reply::text("Published."),
+]);
+let assistant = app.halogen().tenant(&forge).assistant(&editor);
+let asked = assistant.send("Publish the Rust post").await;
+asked.assert_proposed(Tool::RunAction, &["Rust in production"]);
+assistant.approve(&asked).await.assert_text("Published.");
+provider.assert_sent(|step| !step.contains("fee"));
+```
+
+```go
+provider := halogentest.FakeAssistant(t, client).Script(
+	halogentest.CallReply("run-action", map[string]any{"resource": "posts", "action": "publish", "keys": []int{12}, "version": 3}),
+	halogentest.TextReply("Published."),
+)
+staff := halogentest.NewAssistant(t, client, "/admin/forge", editor)
+asked := staff.Send("Publish the Rust post")
+asked.AssertProposed("run-action", "Rust in production")
+staff.Approve(asked).AssertText("Published.")
+provider.AssertSent(func(step assistant.StepRequest) bool { return !halogentest.StepContains(step, "fee") })
+```
+
+| Helper | What it does |
+|---|---|
+| `send`, `approve`, `decline`, `stop`, `follow` | A message, the answers to a card, the end of a run, the stream after a lost connection |
+| `share(context)` on the client | The chips, over `SharedContext::record::<R>(key)`, `selection` and `form` |
+| `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed`, `assert_nothing_proposed`, `assert_suggested` | What an answer holds |
+| `assert_screen(\|parts\| ..)` | A screen as its viewer sees it |
+| `assert_sent`, `assert_not_prompted` | What reached the provider |
+| `prevent_stray_prompts`, the default | A step without a scripted reply fails the test, so none goes out |
+| `resolve_screen::<U>(&user, json!({..}))` | A screen without a conversation, for its rules |
+
+A host's own provider is tested over its edition's HTTP fake.
+
+## The docs
+
+| Page | Editions | Holds |
+|---|---|---|
+| `integrations/assistant` | both | Turn it on, the provider, the tables, who sees it, the limits, what reaches the provider |
+| `integrations/resource-access` | both | `fn ai()`, for the assistant and the MCP server, which `integrations/mcp-server` then links |
+| `integrations/screens` | both | Save, share and pin; the widgets that a host offers; what each viewer sees |
+| `integrations/providers` | both | Keys, models, a tenant's own key, a compatible endpoint, a provider of one's own |
+| `testing/assistant` | both | The kit |
+| `shared/assistant-protocol` | shared | The routes, the stream, a stored message, the limits, for a renderer or an interface of one's own |
+| `shared/mcp-tools` | shared | Rewritten as `ai-tools`: the eight tools through both interfaces, and the assistant's three |
+| `concepts/three-doors`, `concepts/security`, `reference/configuration`, `reference/events`, `testing/reference`, `shared/routes`, `shared/pages`, `shared/keyboard-shortcuts`, `integrations/index` | as they are | Their part, each rewritten whole |
+
+- `docs/go/known-missing.json` loses its four entries, and the pages lose `roadmap: [P56]`.
+- Shop, in both editions, gets the assistant off by default, and compiled samples in place of `samples/roadmap/integrations/assistant.rs`.
+- `upgrade/0-5` has T56.1's section. The 0.5.x that ships the phase breaks nothing.
+- Skills: `halogen-components` (the vocabulary, the gates, the agent bridge's rule as [left out](#left-out)), `halogen-frontend` (core's entries, the bundle), `testing-halogen` (the kit, the three suites), both package skills.
+
+## Changes to existing code
+
+**Breaks, on `main` before 0.5.0 is cut** (T56.1, T56.2). A 0.5.x patch can't make them (D75):
+
+| Break | Why the assistant needs it | A host's edit |
+|---|---|---|
+| `fn mcp() -> McpAccess<Self>` becomes `fn ai() -> AiAccess<Self>`, and Go's `Resource.MCP` with `mcp.Access` becomes `Resource.AI` with `ai.Access`. The trait `ai::AiAccess`, which `Exposure` alone implements, goes. | One declaration rules two interfaces, and a panel without an MCP server has it too | A rename on each resource that declares one |
+| `halogen::mcp::Tool` moves to `halogen::ai::Tool`, and the catalog's `mcp.confirmation.run`, `.record` and `.records` to `ai.proposals.*` | The tools serve two interfaces | A `use` line in tests, and four keys of a translation |
+| `Origin::Assistant` carries `conversation`, as does the contract's `ActivityOrigin` and Go's `Origin` | A variant's or a struct's new field breaks a match or a literal in a patch | None, unless it matches the variant |
+| `PageComponent` is `#[non_exhaustive]` | It gains two pages in a patch | A wildcard arm in a `match` |
+| The slugs `assistant` and `screens` are reserved | A patch can't take a slug that a resource may have | A resource of that slug takes another |
+
+**Refactors without a break:**
+
+| Where | What | Why |
+|---|---|---|
+| `rust/halogen/src/mcp/tools/**`, `go/mcp_{tools,records,actions,describe}.go` | The tools leave rmcp's router and the `mcpServer` receiver. They take typed arguments and give an answer, a refusal or a proposal | Two interfaces call them |
+| `mcp/confirmation.rs`, `go/mcp_confirmation.go` | What a confirmation says and checks becomes the toolbox's proposal, for a create and an update too. The sealed state stays MCP's | The assistant keeps its proposals in a row |
+| `widgets/table.rs`, `go/table_widget.go` | A table's page takes a `TableQuery` rather than a query string | A part's query comes from a screen |
+| `widgets/widget.rs`, `go/dashboard_widgets.go` | One widget's data by its name, apart from a page | A `widget` part, and later any lazy widget |
+| `resource/engine/columns.rs`, `widgets/aggregate.rs`, `go/widgets/aggregate.go` | A column's fact says whether it is a number, money or a date, and `ResourceReads` gains `aggregate`. The typed builders and a screen run the same SQL | A column named at run time must resolve as a typed one does |
+| `packages/react/src/components/table/data-table.tsx` | What a select's table does, loading through a function in place of the page's prop, becomes `EmbeddedTable.source` | A table in a conversation is on no page |
+| `components/entries/rich-text.tsx`, `fields/markdown-editor.tsx` | `renderMarkdown` with `marked` and `dompurify` moves to `@halogenhq/core/markdown` | One sanitizer for every renderer (D57) |
+| `components/discussions/discussion-sheet.tsx` | Its place beside the page becomes a pattern, `side-panel.tsx` | The assistant takes the same place |
+
+## Tasks
+
+T56.1 and T56.2 merge into `main` before 0.5.0. Every other task merges into the branch `p56`, cut from `main` after them and brought up to date with it at least once a week, through pull requests that CI checks as any. `p56` reaches `main` whole after T56.16. Within a row of the order, the lanes share no file.
+
+```
+main   T56.1 breaks ─▶ T56.2 toolbox ─▶ 0.5.0
+p56    T56.3 the wire
+       ├─▶ T56.4 providers, Rust ─▶ T56.6 run, Rust ─┐
+       ├─▶ T56.5 providers, Go ───▶ T56.7 run, Go ───┤
+       ├─▶ T56.8 screens, Rust ──────────────────────┤
+       ├─▶ T56.9 screens, Go ────────────────────────┼─▶ T56.14 The Forge ‖ T56.15 docs ─▶ T56.16 review ─▶ main
+       └─▶ T56.10 core ─▶ T56.11 the assistant       │
+                          T56.12 screens ────────────┤
+                          T56.13 suggestions ────────┘
+later  T56.17 on Laravel's AI SDK
+```
+
+| Task | Scope | Size | Owns | Needs | Status |
+|---|---|---|---|---|---|
+| T56.1 | **The breaks** of the table above, in both editions | M | `rust/halogen/src/{ai/access.rs,events.rs,resource/{capabilities,exposure,additions}.rs,store/resource.rs}`, `rust/halogen-schema/src/{page,activity}.rs`, `rust/halogen-macros/src/resource/**`, `rust/halogen/src/http/routes/mod.rs`, `go/{ai_access,ai_operations,events,routes}.go`, `go/{ai,mcp}/**`, `contract/v1/pages.schema.json` and its copies, the declarations in both Forges and Shops, `docs/{rust,go}/upgrade/0-5.md` | | todo |
+| T56.2 | **The toolbox.** The tools and the proposal apart from the MCP server | L | `rust/halogen/src/{ai/tools,mcp}/**`, `rust/halogen/src/testing/mcp.rs`, `go/{tools,mcp}*.go`, `go/internal/mcpwire` | T56.1 | todo |
+| T56.3 | **The wire and the seams.** Contract, both languages' types, core's, the catalog's keys, the fixtures' formats, the script, the HTTP runner's streams. In both editions, the panel's setters, the route groups, the provider's and the stores' interfaces, so that the lanes after it share no file | L | `contract/v1/{assistant,screens,pages,shared}.schema.json` and copies, `rust/halogen-schema/src/{assistant,screens}.rs`, `go/schema/{assistant,screens}.go`, `rust/halogen/src/{panel/ai.rs,http/routes/mod.rs}`, `go/{ai_access,routes}.go`, `packages/core/lang/en.json`, `conformance/assistant/**`, `conformance/contract/v1/**`, `conformance/http/case.schema.json`, both HTTP runners | T56.2 | todo |
+| T56.4 | **Providers in Rust** | M | `rust/halogen/src/assistant/{mod,settings}.rs`, `rust/halogen/src/assistant/providers/**` | T56.3 | todo |
+| T56.5 | **Providers in Go** | M | `go/assistant/{assistant,settings,provider,anthropic,openai,openai_compatible}.go` | T56.3 | todo |
+| T56.6 | **The run in Rust:** run, approvals, stream, store, shared context, suggestions, limits, routes, install, prune, doctor, kit | L | `rust/halogen/src/assistant/**` but T56.4's, `rust/halogen/src/http/{handlers/{conversations,conversation_*},routes/assistant}.rs`, `console/{install,prune.rs,doctor}/**`, `rust/halogen-macros/src/conversation.rs`, `testing/assistant.rs`, `conformance/http/assistant/**`, the Forge's scripted provider | T56.4 | todo |
+| T56.7 | **The run in Go,** the same | L | `go/assistant_*.go`, `go/assistant/conversations.go`, `go/{boot,doctor}.go`, `go/console/**`, `go/halogentest/assistant.go`, the Go Forge's scripted provider | T56.5 | todo |
+| T56.8 | **Screens in Rust:** aggregates by name, `Partition` over options, resolution, `show-screen`, store, pages, navigation | L | `rust/halogen/src/screens/**`, `rust/halogen/src/{widgets,resource/engine}/**`, `panel/navigation.rs`, `http/handlers/{screens,screen_parts}.rs`, `http/routes/screens.rs`, `rust/halogen-macros/src/screen.rs`, `testing/screens.rs`, `conformance/http/screens/**` | T56.3 | todo |
+| T56.9 | **Screens in Go,** the same | L | `go/screens_*.go`, `go/assistant/screens.go`, `go/widgets/aggregate.go`, `go/internal/rows/**`, `go/{table_widget,dashboard_widgets,sidebar}.go`, `go/halogentest/screens.go` | T56.3 | todo |
+| T56.10 | **Core:** the stream's reader, the message's state, the requests, Markdown, what a page can share | M | `packages/core/src/{assistant,screens,markdown}.ts`, `packages/core/package.json`, the two React files that Markdown leaves | T56.3 | todo |
+| T56.11 | **The assistant in React:** its place, the conversation, steps, cards, chips, composer, palette | L | `packages/react/src/components/{assistant,shell,discussions}/**`, `components/patterns/side-panel.tsx`, `layouts/app-layout.tsx`, `packages/core/css/patterns/assistant.css` | T56.10 | todo |
+| T56.12 | **Screens in React:** the pages, the parts in a conversation, `EmbeddedTable.source` | M | `packages/react/src/pages/Screens/**`, `lib/pages.ts`, `components/{screens,widgets,table}/**` | T56.10 | todo |
+| T56.13 | **Suggestions in a form** | M | `packages/core/src/form-{store,session,merge}.ts`, `packages/react/src/components/form/**` | T56.10 | todo |
+| T56.14 | **The Forge:** the script whole, the seed, the coverage map, the feature tests and the browser suite, in both editions | M | `rust/examples/demo/**`, `go/examples/demo/**`, `conformance/browser/{assistant,screens}.spec.ts` | T56.6 to T56.13 | todo |
+| T56.15 | **Docs, Shop and skills** | M | `docs/**`, both Shops, `.agents/skills/**` | T56.6 to T56.13 | todo |
+| T56.16 | **The last review:** each provider live, the security table read against the code by someone who wrote none of it, axe and a screen reader, the budgets | M | Fixes in the tasks' files | T56.14, T56.15 | todo |
+| T56.17 | **On Laravel's AI SDK:** one adapter, three wires deleted, in the first Halogen minor whose Laravel has it | S | `rust/halogen/src/assistant/providers/**`, `docs/rust/integrations/providers.md`, its upgrade section | U41 | blocked (U41) |
+
+**Done when:**
+
+- **T56.1** both Forges and Shops build with the new names, every MCP test passes with its names alone changed, and the upgrade guide shows each edit.
+- **T56.2** `rmcp` is named nowhere under `ai/`, nor the MCP SDK outside `internal/mcpserver`. The MCP suites, the HTTP cases and the conformance of P55 pass with no expectation changed.
+- **T56.3** the contract's three suites pass, each fixture format has one example per kind, the HTTP runners read a recorded stream in both languages, and a panel with the setters boots in both with a `404` behind each route.
+- **T56.4, T56.5** every case of `conformance/assistant/providers` passes in both, with a tool call cut across chunks, two calls in a step, a replayed thinking block, a refusal, a `429` with `Retry-After`, an error after the first event, and a key that no error shows.
+- **T56.6, T56.7** every row of the security table that isn't a screen's has its test. A run goes on after its request is dropped, `follow` from a second application over the same database reads it to the end, `stop` from there ends it, and two messages at once give one run and a `409`. The same HTTP cases pass in both.
+- **T56.8, T56.9** an aggregate equals the typed builder's for the same query on every engine, and The Forge's Subscribers by status is one `Partition` over its enum, with a `0` for a status that no row holds. Each fault has its path. A shared screen counts a contributor's own posts. A column kept out of `fn ai()`, hidden from the viewer or of the wrong type is refused in `aggregate`, `by`, `date`, `columns` and `sort`.
+- **T56.10** every fixture of `conformance/assistant/streams` gives its message, whole and cut at each chunk and then followed. The Markdown vectors pass. The neutrality gate passes.
+- **T56.11** axe passes in each state. The focus, the announcements and the keys are tested. The shell's render counts don't change, and an unopened assistant loads nothing.
+- **T56.12** a table in a conversation pages, sorts and filters with no change to the page's URL and no step of the provider, and the dashboard's and the select's tables pass their tests as they are.
+- **T56.13** a field edited after the suggestion keeps the edit, an item of a repeater takes a suggestion, a hidden field can't, and a save after **Accept** passes the version check.
+- **T56.14** the table of The Forge runs in the browser suite against both backends, on a phone's width too.
+- **T56.15** the docs' checks pass, and both editions' pages compile their samples.
+- **T56.16** Anthropic, OpenAI and Ollama each finish The Forge's questions with a real model, and no finding is open.
+- **T56.17** the provider fixtures that still apply pass over `laravel::ai`, and a host's `.env` is unchanged.
+
+## Left out
+
+| What | Why |
+|---|---|
+| Screens inside Claude, ChatGPT and VS Code (MCP Apps) | A second shell, bundle and transport for hosts that the panel doesn't control. The screens' contract is made so that it can come after. In the Backlog, and see the [questions](#open-questions) |
+| The assistant in a record's discussion | Its answer must hold what the least of its readers may see, and everything in this phase is private to one user. In the Backlog, and see the questions |
+| Delegated work, a work inbox, stored proposals and approval rounds | Filament's draft specification has them since D55's review (read at `13e09f7`). D55 has the matrix redone first. A run here already outlives its page, and a proposal waits an hour. |
+| UI SDK's agent bridge and WebMCP (D54) | The tools reach everything through the server's gates. A model that presses the page's buttons would need a second set. |
+| A setting to write without asking | It would leave an injected instruction one step from a write |
+| Rows and figures that the model made up, in a table of ours | A Markdown table in the answer shows them, and can't pass for the application's |
+| Files in a message, voice, image generation, web search | No place in an admin's questions yet, and each adds a way out for data |
+| A model picker, a provider's failover, editing a proposal | The host picks the model. A failed run says so. The user says what to change. |
+| Reasoning text in the conversation | Providers hide it by default, and a step's line says what happened |
+| Tabs, sections, styles and free layout in a screen | Parts in order with a width are what a model gets right and a phone can show |
+| Titles written by the model, search in old conversations | A step's cost for each title, and encrypted rows |
+
+## Design notes
+
+- **Why our own loop.** [The AI SDK's docs](https://ai-sdk.dev/docs/agents/tool-approvals) say what a client-held history costs: "a client that crafts a valid-looking approval" passes, unless each is signed. Here the server holds the conversation, so there is nothing to sign.
+- **Why our own client** and not `@ai-sdk/react`. It weighs 73 kB gzipped without React ([bundlephobia](https://bundlephobia.com/package/@ai-sdk/react@4.0.205)), with `zod`, `swr` and an MCP client. Its line had 196 releases between 2026-06-25 and 2026-12-16, which the week's wait (D76) can't follow. Vue's and Svelte's are packages of their own over the same core. And its defaults, the history in the request, a stop that only disconnects, approvals in the message, are the parts that the assistant replaces. What is left is a parser (`eventsource-parser`, 1.9 kB gzipped) and a reducer over 15 kinds of chunk, once, in core.
+- **Why its protocol.** It is documented for any server, #909 writes it, and a host can point `useChat` at it. The AI SDK replays a resumed stream from its `start`, which is what a row gives.
+- **Why a row and not Redis.** Panels run on one server and on several, and every one has its database. A second's delay after a reconnect is the price.
+- **Why not a queued job.** A panel may run no worker, and a worker's output would reach the browser through the same row, always a second late. A graceful stop gives background work the server's shutdown time, and what it cuts reads as interrupted.
+- **Why three wires.** Some of OpenAI's newest models, such as GPT-6 Astra, take tools through Responses alone ([reasoning](https://developers.openai.com/api/docs/guides/reasoning)), and Chat Completions is the one that the other endpoints share.
+- **Why no strict mode.** Anthropic allows [24 optional parameters](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) over all strict tools of a request, and `show-screen` and `list-records` have more. OpenAI tries to make a schema strict by itself unless it is told not to. The server checks every argument anyway, and a model corrects itself from an error that names the path.
+- **Why untrusted text goes in tool results alone.** [Anthropic's guidance](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks) is JSON in a tool result, with the policy in the system prompt, and no instructions of ours beside it.
+- **Why screens are widgets.** A generated page is then rendered, themed, printed, read aloud and tested as a dashboard is, in every renderer, with nothing added to the catalog.
+- **What others do.** Directus, the closest, asks before every tool by default and runs under the user's permissions, as here. It keeps conversations in the browser and takes copies of items into the prompt ([security](https://directus.com/docs/guides/ai/assistant/security), [usage](https://directus.com/docs/guides/ai/assistant/usage)). Filament has a draft specification and no code for it, Nova's docs name no assistant, and Payload ships an MCP plugin alone.
+
+## Open questions
+
+D50 and D51 are written as the first two recommend.
+
+1. **Screens inside Claude and ChatGPT.** You chose both places on 2026-12-05. This phase builds the panel's. *Recommendation:* a phase of its own after P56, when people ask for it from a panel that has the assistant.
+2. **The assistant in a record's discussion.** Filament's specification asks for it, so v1 keeps it. *Recommendation:* its own small phase after P56. It needs to mark a message as the assistant's, a column in a host's table, so that phase lands in a minor.
+3. **Keys for the last review.** T56.16 tries each provider with a real model, which costs a few dollars at Anthropic and OpenAI. Ollama costs nothing. *Recommendation:* you lend two keys with a spending limit for that day. Without them, the two ship as tested on recordings alone, and the docs say so.

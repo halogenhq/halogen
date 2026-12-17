@@ -184,6 +184,7 @@ func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 // What a write and a URL read of the panel that serves the request, and the jobs that the request dispatches carry.
 func (p *panel) serves(ctx context.Context) context.Context {
 	ctx = validate.WithChosen(context.WithValue(ctx, panelKey{}, p), chosenIn)
+	ctx = validate.WithOffers(ctx, p.offers)
 	ctx = log.WithHidden(ctx, dispatchedPanel, p.id)
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {

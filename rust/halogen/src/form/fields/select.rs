@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 
 use crate::Icon;
 use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field,
-    item_fields, located,
+    Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
+    RuleKind, field, item_fields, located,
 };
 use crate::i18n::Label;
 use crate::model_column::{Boolean, Marker, ModelColumn};
@@ -382,6 +382,14 @@ impl<M, V: FormValue> Select<M, V> {
         for (value, icon) in icons {
             self.spec.option_mut(value, "an icon").icon = Some(icon);
         }
+        self
+    }
+
+    // Searches the records of the model that another field of the form names.
+    pub(super) fn of_morph(mut self, options: MorphOptions) -> Self {
+        self.spec.field.set_morph(options);
+        self.spec.searchable = true;
+        self.spec.presentation.search_results = true;
         self
     }
 
@@ -779,13 +787,14 @@ impl SelectSpec {
                 preload: self.preload,
                 ignore_record: options.is_ignoring_record(),
             }),
-            options_from: self
-                .field
-                .options_from()
-                .map(|options| match options.parents.as_slice() {
+            options_from: match (self.field.options_from(), self.field.morph()) {
+                (Some(options), _) => Some(match options.parents.as_slice() {
                     [parent] => schema::OptionsFrom::Field((*parent).into()),
                     parents => schema::OptionsFrom::Fields(parents.iter().map(|&parent| parent.into()).collect()),
                 }),
+                (None, Some(morph)) => Some(schema::OptionsFrom::Field(morph.kind.into())),
+                (None, None) => None,
+            },
             ..presentation
         }
     }

@@ -16,6 +16,7 @@ use super::bulk_action_runs::{
 use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
+use crate::form::Field;
 use crate::form::options::OptionsQuery;
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
@@ -650,6 +651,30 @@ pub(crate) mod field_options {
         let access = manager.schema().form_access(&user).await?;
         if access.is_hidden(&field) {
             return Err(laravel::abort(403));
+        }
+        let morph = manager
+            .schema()
+            .form_fields()
+            .into_iter()
+            .filter(|candidate| candidate.name() == field)
+            .find_map(Field::morph);
+        if let Some(morph) = morph {
+            if access.is_read_only(&field) {
+                return Err(laravel::abort(403));
+            }
+            let Some(options) = morph.of(Some(&OptionsQuery::of(&request).parent)) else {
+                return Ok(Json(Vec::new()));
+            };
+            let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+                return Err(laravel::abort(403));
+            };
+            if !related.authorization().can_view_any(Some(&user)).await? {
+                return Err(laravel::abort(403));
+            }
+            let mut options = options.clone();
+            options.set_search(query_value(&request, "search").as_deref());
+            let found = related.reads().record_options(&user, &options).await?;
+            return Ok(Json(found.into_items()));
         }
         if !manager
             .identity()

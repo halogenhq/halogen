@@ -6651,7 +6651,9 @@ export type Select = FieldBase & {
     searchPrompt?: string;
     /**
      * Whether the server finds the options as the user types, from the field-options endpoint's
-     * `?search=`, rather than the select holding them.
+     * `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
+     * values of those fields as `parent`, the select offers nothing while one of them has no value,
+     * and a change of one clears the choice, as the type of a polymorphic relation does its record.
      */
     searchResults?: boolean;
     /**

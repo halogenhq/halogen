@@ -203,6 +203,10 @@ type Input struct {
 	// paths of stored files and the tokens of uploads, which a write stores,
 	// or with Content, the content whose attached images they are.
 	Upload *files.Upload
+	// Morph, when set, makes the field the key of a polymorphic
+	// relationship, whose records [Input.OfMorph] offers by the type that
+	// another field holds.
+	Morph *Morph
 	// Modals are the modals that a relationship select offers, which the
 	// panel grants each user as the related resource allows.
 	Modals SelectModals
@@ -234,6 +238,64 @@ type Link struct {
 	// Keys converts the keys that the request sends to the related model's
 	// key type.
 	Keys func(keys []string) ([]any, error)
+}
+
+// Morph is a polymorphic relationship, whose key one field writes beside the
+// field that writes its type.
+type Morph struct {
+	// Kind is the column of the type, which holds a model's morph name.
+	Kind Field
+	// Types are the models whose records the key may be of, in order.
+	Types []MorphType
+}
+
+// MorphType is a model that a polymorphic relationship may hold a record of.
+type MorphType struct {
+	// Name is the model's morph name.
+	Name string
+	// Related is the model.
+	Related reflect.Type
+	// Records finds its records.
+	Records Records
+	// NarrowsFor is the user type that its function over the model's query
+	// takes, if any.
+	NarrowsFor reflect.Type
+}
+
+// OfMorph returns the key of a polymorphic relationship as a relationship
+// select of the model whose morph name is name. It returns any other field,
+// or the key of a type that the field doesn't offer, which chooses nothing,
+// as it is.
+func (i Input) OfMorph(name string) Input {
+	if i.Morph == nil {
+		return i
+	}
+	for _, of := range i.Morph.Types {
+		if of.Name == name {
+			i.Related, i.Options, i.OptionLabels = of.Related, of.Records.Options, of.Records.Labels
+			i.Holds, i.NarrowsFor, i.Morph = of.Records.Holds, of.NarrowsFor, nil
+			return i
+		}
+	}
+
+	return i
+}
+
+// Selects returns the relationship selects that the field is: itself, or the
+// key of a polymorphic relationship as one for each of its types.
+func (i Input) Selects() []Input {
+	if i.Morph != nil {
+		selects := make([]Input, len(i.Morph.Types))
+		for at, of := range i.Morph.Types {
+			selects[at] = i.OfMorph(of.Name)
+		}
+		return selects
+	}
+	if i.Related == nil {
+		return nil
+	}
+
+	return []Input{i}
 }
 
 // WireType returns the type that the request's value binds to.

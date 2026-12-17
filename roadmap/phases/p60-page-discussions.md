@@ -39,7 +39,7 @@
 - **Demo.**
   - **Posts:** a post's review thread. Bao Le (Contributor) asks his reviewer about a cut; Minh Nguyen (Editor) replies and mentions the reviewer, who gets the bell's notification. Mentioning another contributor, who can't read Bao's post, notifies nobody and says so.
   - **Issues:** the next newsletter issue's planning thread among editors.
-  - The agent joins these threads in P56 T56.10.
+  - The assistant joins these threads in a phase after P56 (D51).
   - **Seeded threads.** Bao's posts are Minh's to review, so in the seeded review thread of "WebAssembly components in practice" Bao asks Minh, and Minh mentions Linh Tran (Admin), the editor-in-chief, who gets the bell's notification.
 
 **T60.5 notes**

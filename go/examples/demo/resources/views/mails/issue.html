@@ -2,6 +2,10 @@
 
 {{define "content"}}
 {{.Intro}}
+{{with .Lead}}
+<h2>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+{{if .Summary}}<p>{{.Summary}}</p>{{end}}
+{{end}}
 {{range .Issue.Sections.V}}
 {{if eq .Type "heading"}}
 <h2>{{index .Data "content"}}</h2>

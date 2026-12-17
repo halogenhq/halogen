@@ -596,7 +596,9 @@ type Select struct {
 	// place of the catalog's.
 	SearchPrompt *string `json:"searchPrompt,omitzero"`
 	// SearchResults is whether the server finds the options as the user types, from the
-	// field-options endpoint's `?search=`.
+	// field-options endpoint's `?search=`. With OptionsFrom, each search carries the values of those
+	// fields as `parent`, the select offers nothing while one of them has no value, and a change of
+	// one clears the choice, as the type of a polymorphic relation does its record.
 	SearchResults *bool `json:"searchResults,omitzero"`
 	// Searchable is whether the user can filter the options by typing.
 	Searchable *bool `json:"searchable,omitzero"`

@@ -263,6 +263,9 @@ func (pg *schemaPage) optionLabels(ctx context.Context, p *panel, record schema.
 		return nil, err
 	}
 	for _, input := range pg.inputs {
+		if input.Morph != nil {
+			input = input.OfMorph(keyOf(record[input.Morph.Kind.Column]))
+		}
 		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults {
 			continue
 		}

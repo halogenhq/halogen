@@ -223,8 +223,10 @@ func (r *resource) attachTenant(ctx context.Context, record any) error {
 func (r *resource) relatedModels() []reflect.Type {
 	var related []reflect.Type
 	for _, input := range optionFields(r.inputs) {
-		if input.Related != nil && !slices.Contains(related, input.Related) {
-			related = append(related, input.Related)
+		for _, input := range input.Selects() {
+			if !slices.Contains(related, input.Related) {
+				related = append(related, input.Related)
+			}
 		}
 	}
 
@@ -245,7 +247,8 @@ func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 		inputs = nil
 	}
 	for _, input := range inputs {
-		if input.Field.Column == owning || input.Related == tenants {
+		choosesTenant := slices.ContainsFunc(input.Selects(), func(input bind.Input) bool { return input.Related == tenants })
+		if input.Field.Column == owning || choosesTenant {
 			problems = append(problems, fmt.Errorf("its form field %s writes %s, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field", input.Field.Column, owner.describe()))
 		}
 	}

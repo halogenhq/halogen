@@ -27,15 +27,17 @@ type issue struct {
 	subject   string
 	preheader string
 	intro     string
+	// The title of the post, or of the meetup, that the issue leads with.
+	post, meetup string
 }
 
 var issues = []issue{
-	{"Rust 1.92 lands", "Plus: a year of Rust in production", "The release we've been waiting for is here."},
-	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Bring a slow query to our next workshop."},
-	{"Forms everyone can fill in", "Accessible React, step by step", "Accessibility is a feature. Here's how to ship it."},
-	{"Admin panels, type-safe", "Watch the stream again", "Thanks to everyone who joined us online."},
-	{"WebAssembly beyond the browser", "Next week in Hanoi", "Our next meetup is about the server side of WebAssembly."},
-	{"The year in review", "Our best stories of the year", "A draft of the year's last issue."},
+	{"Rust 1.92 lands", "Plus: a year of Rust in production", "The release we've been waiting for is here.", "Rust 1.92: what changed", ""},
+	{"Faster queries, fewer indexes", "Our PostgreSQL workshop, written up", "Bring a slow query to our next workshop.", "", "Hands-on PostgreSQL tuning"},
+	{"Forms everyone can fill in", "Accessible React, step by step", "Accessibility is a feature. Here's how to ship it.", "A field guide to accessible forms", ""},
+	{"Admin panels, type-safe", "Watch the stream again", "Thanks to everyone who joined us online.", "", "Type-safe admin panels"},
+	{"WebAssembly beyond the browser", "Next week in Hanoi", "Our next meetup is about the server side of WebAssembly.", "", "WebAssembly beyond the browser"},
+	{"The year in review", "Our best stories of the year", "A draft of the year's last issue.", "", ""},
 }
 
 // Numbered from 1, as The Forge's are.
@@ -43,8 +45,9 @@ var anvilIssues = []issue{
 	{
 		"Rust on the ESP32", "Plus: six RISC-V boards on our bench",
 		"Our first issue, for everyone who builds the hardware and the code on it.",
+		"Rust on the ESP32-C6, a field guide", "",
 	},
-	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue."},
+	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue.", "", ""},
 }
 
 // The Forge's first readers joined at the edges of 2024 in Hanoi, which a filter in the panel's zone and one in UTC
@@ -119,6 +122,9 @@ func audience(ctx context.Context) error {
 			SentAt:        sentAt,
 			CreatedAt:     at(ctx, written, 1, 0),
 		}
+		if err := leadWith(ctx, &created, is); err != nil {
+			return err
+		}
 		if err := model.Create(ctx, &created); err != nil {
 			return err
 		}
@@ -150,6 +156,9 @@ func audience(ctx context.Context) error {
 			created.SentAt = new(at(ctx, -14, 1, 0))
 			created.CreatedAt = at(ctx, -17, 1, 0)
 		}
+		if err := leadWith(ctx, &created, is); err != nil {
+			return err
+		}
 		if err := model.Create(ctx, &created); err != nil {
 			return err
 		}
@@ -165,6 +174,29 @@ func audience(ctx context.Context) error {
 	}
 
 	return model.Create(ctx, &settings)
+}
+
+func leadWith(ctx context.Context, created *models.Issue, is issue) error {
+	var lead models.Leadable
+	var err error
+	switch {
+	case is.post != "":
+		var post models.Post
+		post, err = model.Query[models.Post]().WhereEq("publication_id", created.PublicationID).WhereEq("title", is.post).First(ctx)
+		lead = &post
+	case is.meetup != "":
+		var meetup models.Meetup
+		meetup, err = model.Query[models.Meetup]().WhereEq("title", is.meetup).First(ctx)
+		lead = &meetup
+	default:
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	model.Associate(created, lead)
+
+	return nil
 }
 
 func planningThread(ctx context.Context, next *models.Issue) error {

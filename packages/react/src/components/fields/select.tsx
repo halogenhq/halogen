@@ -89,12 +89,10 @@ export function SelectField(props: Props) {
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
         props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
-    const dependent = useDependentOptions(
-        optionsFrom ? url : null,
-        typeof optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue),
-        value,
-        onChange,
-    );
+    const parents = typeof optionsFrom === 'string' ? toKey(parentValue) : toKeys(parentValue);
+    const dependent = useDependentOptions(optionsFrom && !remote ? url : null, parents, value, onChange);
+    // A search for the options of other fields' values has nothing to find while one of them has none.
+    const searchesNothing = remote && !!optionsFrom && parents === null;
     const t = useTranslator();
     const ungrouped: SelectOption[] = boolean
         ? [
@@ -118,7 +116,7 @@ export function SelectField(props: Props) {
         maxItems: component.maxItems ?? null,
         required,
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
-        disabled: disabled || !!dependent?.loading,
+        disabled: disabled || !!dependent?.loading || searchesNothing,
         readOnly: !!component.readOnly,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
@@ -142,7 +140,10 @@ export function SelectField(props: Props) {
     const related: Related = {
         url,
         preload: !!relationship?.preload,
-        params: relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
+        params: {
+            ...(relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {}),
+            ...(remote && optionsFrom && parents !== null ? { parent: parents } : {}),
+        },
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
             url: `${props.optionsUrl}/fields/${field}/option-form`,
@@ -158,18 +159,23 @@ export function SelectField(props: Props) {
         },
     };
 
+    // The options that were found and the labels that they gave are of the values that they were searched for.
+    const search = JSON.stringify(related.params);
+
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             <Affixes component={component}>
                 {remote && multiple ? (
                     <RelationshipMultiple
+                        key={search}
                         {...list}
                         labels={Array.isArray(optionLabel) ? optionLabel : []}
                         related={related}
                     />
                 ) : remote ? (
                     <RelationshipSingle
+                        key={search}
                         {...single}
                         label={typeof optionLabel === 'string' ? optionLabel : undefined}
                         related={related}

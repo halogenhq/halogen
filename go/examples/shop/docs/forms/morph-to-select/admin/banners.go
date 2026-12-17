@@ -1,0 +1,41 @@
+// Package admin holds the forms of the Go edition's page "MorphToSelect"
+// (docs/go/forms/morph-to-select.md).
+package admin
+
+import (
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/form"
+
+	"shop/docs/forms/morph-to-select/models"
+)
+
+//#region forms/morph-to-select/banner-form
+
+// BannerForm picks what a banner opens.
+func BannerForm(b *models.Banner) *form.Form {
+	return form.New(
+		form.NewTextInput(&b.Heading).Required().MaxLength(80),
+		form.NewMorphToSelect(&b.Target,
+			form.NewMorphToSelectType[models.Product]("name"),
+			form.NewMorphToSelectType[models.Category]("name"),
+		).Label("Opens"),
+	)
+}
+
+//#endregion forms/morph-to-select/banner-form
+
+// ActiveProductsForm offers the products that the store sells.
+func ActiveProductsForm(b *models.Banner) *form.Form {
+	return form.New(form.NewMorphToSelect(&b.Target,
+		//#region forms/morph-to-select/active-products
+		form.NewMorphToSelectType[models.Product]("name").
+			Label("Catalog product").
+			QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+				return query.WhereEq("status", models.ProductStatusActive)
+			}).
+			SearchableColumns("name", "sku").
+			OptionDescriptionFunc(func(product *models.Product) string { return product.SKU }),
+		//#endregion forms/morph-to-select/active-products
+	))
+}

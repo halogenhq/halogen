@@ -21,12 +21,13 @@ import (
 // Choices checks what input, the form's submitted values by column, chooses
 // in the selects among inputs whose options the server finds: those of a
 // select that depends on other fields, against the options of their values,
-// and those of a select that searches, against what it labels. stored is the
+// those of a select that searches, against what it labels, and the key of a
+// polymorphic relationship, against the records of its type. stored is the
 // record that an edit changes, nil on a create. An edit that keeps a choice
 // isn't checked, since the options may have changed since.
 func Choices(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	var invalid validation.Errors
-	for _, check := range []func(context.Context, []bind.Input, map[string]any, schema.ResourceRecord) error{dependentOptions, searchResults} {
+	for _, check := range []func(context.Context, []bind.Input, map[string]any, schema.ResourceRecord) error{dependentOptions, searchResults, morphs} {
 		err := check(ctx, inputs, input, stored)
 		if failed, ok := errors.AsType[*web.InputError](err); ok {
 			invalid = append(invalid, failed.Fields...)
@@ -41,26 +42,96 @@ func Choices(ctx context.Context, inputs []bind.Input, input map[string]any, sto
 	return nil
 }
 
+// What a write makes of a record's values: those that it sends, and the record's in place of those that it leaves out.
+type changes struct {
+	input  map[string]any
+	stored schema.ResourceRecord
+}
+
+func (c changes) current(column string) (any, bool) {
+	if value, ok := c.input[column]; ok {
+		return value, true
+	}
+	var value any
+	if start, ok := c.stored[column]; ok && json.Unmarshal(start, &value) == nil {
+		return value, true
+	}
+
+	return nil, false
+}
+
+func (c changes) kept(column string) bool {
+	value, sent := c.input[column]
+	if !sent {
+		return true
+	}
+	var was any
+	start, ok := c.stored[column]
+
+	return ok && json.Unmarshal(start, &was) == nil && slices.Equal(OptionValues(was), OptionValues(value))
+}
+
+type offersKey struct{}
+
+// Offers reports whether key is of a record that a type of a polymorphic
+// relationship offers the user on ctx, such as one of its resource's scope.
+type Offers func(ctx context.Context, of bind.MorphType, key string) (bool, error)
+
+// WithOffers returns ctx, under which [Choices] checks the key of each
+// polymorphic relationship with offers, in place of any record of its type.
+func WithOffers(ctx context.Context, offers Offers) context.Context {
+	return context.WithValue(ctx, offersKey{}, offers)
+}
+
+func offered(ctx context.Context, of bind.MorphType, key string) (bool, error) {
+	if offers, ok := ctx.Value(offersKey{}).(Offers); ok {
+		return offers(ctx, of, key)
+	}
+	labels, err := of.Records.Labels(ctx, []string{key})
+
+	return len(labels) > 0, err
+}
+
+// The type and the key make one choice, so a write that changes either checks both.
+func morphs(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
+	made := changes{input: input, stored: stored}
+	var invalid validation.Errors
+	for _, field := range inputs {
+		if field.Morph == nil {
+			continue
+		}
+		column, kindColumn := field.Field.Column, field.Morph.Kind.Column
+		key, _ := made.current(column)
+		kind, _ := made.current(kindColumn)
+		keys, name := OptionValues(key), optionText(kind)
+		if len(keys) == 0 && name == "" || stored != nil && made.kept(column) && made.kept(kindColumn) {
+			continue
+		}
+		allowed := false
+		at := slices.IndexFunc(field.Morph.Types, func(of bind.MorphType) bool { return of.Name == name })
+		if at >= 0 && len(keys) == 1 {
+			var err error
+			if allowed, err = offered(ctx, field.Morph.Types[at], keys[0]); err != nil {
+				return err
+			}
+		}
+		if !allowed {
+			message := "The selected :attribute is invalid."
+			if custom, ok := field.MessagesIn(ctx)["exists"]; ok {
+				message = custom
+			}
+			invalid.Add(column, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+		}
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
+}
+
 func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
-	current := func(column string) (any, bool) {
-		if value, ok := input[column]; ok {
-			return value, true
-		}
-		var value any
-		if start, ok := stored[column]; ok && json.Unmarshal(start, &value) == nil {
-			return value, true
-		}
-		return nil, false
-	}
-	kept := func(column string) bool {
-		value, sent := input[column]
-		if !sent {
-			return true
-		}
-		var was any
-		start, ok := stored[column]
-		return ok && json.Unmarshal(start, &was) == nil && slices.Equal(OptionValues(was), OptionValues(value))
-	}
+	made := changes{input: input, stored: stored}
 	dependent := func(field bind.Input) bool {
 		return field.Options != nil && field.Related == nil && len(field.Parents) > 0
 	}
@@ -86,18 +157,18 @@ func dependentOptions(ctx context.Context, inputs []bind.Input, input map[string
 		if !dependent(field) {
 			continue
 		}
-		value, _ := current(field.Field.Column)
+		value, _ := made.current(field.Field.Column)
 		chosen := OptionValues(value)
 		if len(chosen) == 0 {
 			continue
 		}
 		parents := make([]string, len(field.Parents))
-		keeps := stored != nil && kept(field.Field.Column)
+		keeps := stored != nil && made.kept(field.Field.Column)
 		for i, parent := range field.Parents {
-			if value, ok := current(parent); ok {
+			if value, ok := made.current(parent); ok {
 				parents[i] = optionText(value)
 			}
-			keeps = keeps && kept(parent)
+			keeps = keeps && made.kept(parent)
 		}
 		if keeps {
 			continue
