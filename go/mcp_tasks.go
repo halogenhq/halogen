@@ -90,11 +90,11 @@ func (s *mcpServer) Task(id string) (mcpwire.Task, error) {
 			ended := endedRun{Action: handle.Action, Records: run.Records, Jobs: jobCounts{
 				Total: batch.TotalJobs, Processed: batch.ProcessedJobs(), Failed: batch.FailedJobs, Progress: batch.Progress(),
 			}}
-			result, err := answered("the end of the queued run of "+handle.Action, ended)
+			reply, err := answered("the end of the queued run of "+handle.Action, ended)
 			if err != nil {
 				return mcpwire.Task{}, err
 			}
-			task.Status, task.Result = mcpwire.TaskCompleted, &result
+			task.Status, task.Result = mcpwire.TaskCompleted, new(resultOf(reply))
 		}
 		return task, nil
 	})

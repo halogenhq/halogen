@@ -23,6 +23,7 @@ use crate::action::{
 use crate::broadcast::LiveEvent;
 use crate::console::doctor::Inspection;
 use crate::entries::infolist::InfolistSpec;
+use crate::events::FieldChange;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
@@ -432,7 +433,7 @@ impl<U: Send + Sync + 'static> Added<U> {
             if let (Some(record), true) = (&record, ran) {
                 self.inner
                     .actions()
-                    .added_action_ran(user, action, Some(record), is_bulk)
+                    .ran_without_changes(user, action, Some(record), is_bulk)
                     .await?;
             }
             Ok(Some(result))
@@ -1110,14 +1111,24 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         })
     }
 
-    fn added_action_ran<'a>(
+    fn ran_without_changes<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,
         record: Option<&'a ErasedRecord<'a>>,
         is_bulk: bool,
     ) -> BoxFuture<'a, ()> {
-        self.inner.actions().added_action_ran(user, action, record, is_bulk)
+        self.inner.actions().ran_without_changes(user, action, record, is_bulk)
+    }
+
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()> {
+        self.inner.actions().record_page_saved(user, before, after, page)
     }
 
     fn run_record_less_action<'a>(
@@ -1135,7 +1146,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let result = added.run(user, self.inner.identity(), None, input).await?;
             self.inner
                 .actions()
-                .added_action_ran(user, added.name(), None, false)
+                .ran_without_changes(user, added.name(), None, false)
                 .await?;
             Ok(result)
         })

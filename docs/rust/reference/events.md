@@ -40,7 +40,7 @@ Use `halogen::events` to observe [panel writes](../concepts/writes.md), action r
 
 `ResourceActionRan`, `PageActionRan` and `PanelActionRan` carry no `key` and no `changes`. `ResourceActionRan` has `resource`. `PageActionRan` has `page` in place of `resource`, as `PageSaved` does, and it's empty for the home dashboard. `PanelActionRan` has neither.
 
-Each of the three follows the action's `handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request dispatch none. A [form action](../forms/form-actions.md) dispatches no event: the value it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no changes, since the panel can't compare what it wrote.
+Each of the three follows the action's `handle` once it succeeds, inside the run's transaction when it has one. A refused run, a failed one and a Precognition request dispatch none. A [form action](../forms/form-actions.md) dispatches `ActionRan` on the edit page's record, `ResourceActionRan` from a create page and `PageActionRan` from a schema page's form, with no changes: the value it sets reaches the record with the save. An action that [`Panel::resources_with`](../resources/list-page.md#add-actions-and-columns-to-every-resource) adds dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan` with no changes, since the panel can't compare what it wrote.
 
 Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values appear as `[redacted]` unless null. Many-to-many changes use related keys as strings.
 

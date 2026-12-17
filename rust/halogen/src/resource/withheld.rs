@@ -62,7 +62,7 @@ impl Withheld {
         Ok(Names::of(declared)?.without(&Names::of(shown)?))
     }
 
-    fn add(&mut self, other: Self) {
+    pub(crate) fn add(&mut self, other: Self) {
         add_all(&mut self.fields, other.fields);
         add_all(&mut self.blocks, other.blocks);
     }
