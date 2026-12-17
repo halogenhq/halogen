@@ -139,8 +139,6 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
 					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
 			).
-				// Lines part the figures, which are read across.
-				ColumnBorders().
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
 					// An editor plans a call across the newsroom by the zones that

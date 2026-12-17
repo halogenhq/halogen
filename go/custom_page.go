@@ -319,6 +319,7 @@ func HandlerURL[U auth.Authenticatable, P, Q, I, O any](ctx context.Context, pag
 func (p *Panel[U]) CustomPages(pages ...*CustomPage[U]) *Panel[U] {
 	for _, page := range pages {
 		p.engine.customPages = append(p.engine.customPages, page.engine)
+		p.engine.shell.registered = append(p.engine.shell.registered, page.engine)
 	}
 
 	return p

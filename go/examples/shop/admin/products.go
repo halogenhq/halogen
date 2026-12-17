@@ -150,6 +150,12 @@ func Products() *Resource[models.Product] {
 					Size(schema.TextSizeLG).
 					Weight(schema.FontWeightSemibold).
 					ColumnSpanFull(),
+				//#region forms/translatable-fields/entry
+				entries.NewTextEntry(&p.Summary).
+					Translatable().
+					Placeholder("No summary").
+					ColumnSpanFull(),
+				//#endregion forms/translatable-fields/entry
 				entries.NewImageEntry(&p.Images).
 					Alt("Photo of the product").
 					Disk("public").
@@ -212,6 +218,14 @@ func Products() *Resource[models.Product] {
 					Stacked().
 					Limit(3),
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
+				//#region forms/translatable-fields/column
+				table.NewTextColumn(&p.Summary).
+					Translatable().
+					Sortable().
+					Searchable().
+					Placeholder("No summary").
+					Toggleable(),
+				//#endregion forms/translatable-fields/column
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 				table.NewTextInputColumn(&p.Stock).Suffix("units").Width("8rem").Sortable(),
 				table.NewRelatedTextColumn[models.Product, *int]("reorder_below", plugins.ReorderPoints{}).
@@ -224,6 +238,9 @@ func Products() *Resource[models.Product] {
 			).Groups(table.NewRelationshipGroup(&p.Category, "name").Collapsible()).Filters(
 				table.NewSelectFilter(&p.Status).EnumOptions(models.ProductStatuses...),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category"),
+				//#region forms/translatable-fields/filter
+				table.NewUntranslatedFilter(&p.Summary).Label("Summary not translated into"),
+				//#endregion forms/translatable-fields/filter
 				// The products to reorder, below 10 units.
 				table.NewQueryFilter("low_stock").
 					Label("Low stock").

@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -34,6 +35,10 @@ type TranslationDriver interface {
 	SetTranslation(ctx context.Context, translations map[string]any, locale string, value any) error
 	// ForgetTranslation removes locale's value from translations.
 	ForgetTranslation(ctx context.Context, translations map[string]any, locale string) error
+	// FallbackLocale returns the locale that a read with the fallback falls
+	// back to, which a list's search looks in beside the shown one, or ""
+	// when reads don't fall back.
+	FallbackLocale() string
 }
 
 type contentLocale struct {
@@ -112,9 +117,26 @@ func activeLocale(codes []string, locale string) string {
 }
 
 // forms returns ctx with what the panel sets for every form: its form defaults, and its content locales in the request's
-// locale.
-func (p *panel) forms(ctx context.Context) context.Context {
-	return bind.WithContentLocales(bind.WithFormDefaults(ctx, p.formDefaults), p.languages.contentLocalesIn(ctx))
+// locale, with the one that query, the request's query string, asks its tables and infolists to show with ?locale=,
+// else the one that a form shows first, and the driver that reads their values.
+func (p *panel) forms(ctx context.Context, query string) context.Context {
+	locales := p.languages.contentLocalesIn(ctx)
+	ctx = bind.WithContentLocales(bind.WithFormDefaults(ctx, p.formDefaults), locales)
+	if len(locales.Available) == 0 {
+		return ctx
+	}
+	values, _ := url.ParseQuery(query)
+	shown := locales.Active
+	asked := values.Get("locale")
+	if i := slices.IndexFunc(locales.Available, func(locale schema.ContentLocale) bool { return strings.EqualFold(locale.Code, asked) }); i >= 0 {
+		shown = locales.Available[i].Code
+	}
+	ctx = bind.WithShownContentLocale(ctx, shown)
+	if p.languages.translationDriver != nil {
+		ctx = bind.WithTranslations(ctx, p.languages.translationDriver)
+	}
+
+	return ctx
 }
 
 func (p *panel) translationProblems(booted map[*resource]bool) []error {
@@ -136,20 +158,17 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 		if !booted[resource] {
 			continue
 		}
-		for _, input := range resource.inputs {
-			if !input.Translatable {
-				continue
-			}
-			owner := fmt.Sprintf("the %s panel's %s resource's %s field", p.id, resource.Labels().Slug, input.Field.Column)
+		for _, translated := range resource.translated() {
+			owner := fmt.Sprintf("the %s panel's %s resource's %s %s", p.id, resource.Labels().Slug, translated.column, translated.part)
 			switch {
 			case len(locales) == 0:
 				problems = append(problems, fmt.Errorf("halogen: %s is Translatable, and the panel names no content locale: name each with ContentLocale(\"en\", \"English\")", owner))
 			case driver == nil:
 				problems = append(problems, fmt.Errorf("halogen: %s is Translatable, and the panel has no translation driver to read and write its values: install a translations plugin, or give one with TranslationDriver", owner))
-			case !driver.IsTranslatable(resource.model.New(), input.Field.Column):
+			case !driver.IsTranslatable(resource.model.New(), translated.column):
 				problems = append(problems, fmt.Errorf("halogen: %s is Translatable, and the panel's translation driver doesn't translate the column: declare it among the model's translatable columns", owner))
 			}
-			for _, required := range input.RequiredLocales {
+			for _, required := range translated.required {
 				if !slices.ContainsFunc(locales, func(locale contentLocale) bool { return locale.code == required }) {
 					problems = append(problems, fmt.Errorf("halogen: %s requires a value in %s, which isn't one of the panel's content locales: add it with ContentLocale(%q, ...)", owner, required, required))
 				}
@@ -158,6 +177,36 @@ func (p *panel) translationProblems(booted map[*resource]bool) []error {
 	}
 
 	return problems
+}
+
+// A translatable field, column, entry or filter of a resource, which the boot checks.
+type translatedPart struct {
+	part, column string
+	required     []string
+}
+
+func (r *resource) translated() []translatedPart {
+	var parts []translatedPart
+	for _, input := range r.inputs {
+		if input.Translatable {
+			parts = append(parts, translatedPart{part: "field", column: input.Field.Column, required: input.RequiredLocales})
+		}
+	}
+	for _, column := range r.list.Translatable {
+		parts = append(parts, translatedPart{part: "column", column: column})
+	}
+	for _, filter := range r.list.Filters {
+		if filter.Locales {
+			parts = append(parts, translatedPart{part: "filter", column: filter.Column})
+		}
+	}
+	if r.entries.infolist != nil {
+		for _, entry := range r.entries.infolist.Translatable() {
+			parts = append(parts, translatedPart{part: "entry", column: entry})
+		}
+	}
+
+	return parts
 }
 
 // An edit sends the locales that it changes: those that its map leaves out keep the record's values, so that the required

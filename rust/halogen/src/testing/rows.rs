@@ -345,7 +345,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                         .columns
                         .iter()
                         .find(|column| column.name == name)
-                        .map_or(name, |column| &column.label);
+                        .map_or(name.as_str(), |column| column.label.as_str());
                     errors.add(
                         format!("mapping.{name}"),
                         panel.trans("imports.mapping.required", &[("column", &label)]),

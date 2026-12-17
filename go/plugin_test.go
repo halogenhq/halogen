@@ -94,16 +94,19 @@ func TestAPanelRefusesSlugsThatItsOwnPathsOrAnotherPageTake(t *testing.T) {
 	posts := panels.NewResource[post]().Policy(open[post]()).Slug("uploads").
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 
-	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts).CustomPages(
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts).Dashboards(panels.NewDashboard[struct{}]("")).CustomPages(
 		halogen.NewCustomPage(reports{"uploads"}),
 		halogen.NewCustomPage(reports{"logout"}),
 		halogen.NewCustomPage(reports{"login/help"}),
+		halogen.NewCustomPage(reports{"actions"}),
 	))
 	for _, want := range []string{
 		"halogen: the admin panel's uploads page has the slug uploads of the admin panel's uploads resource, so only one would be reachable: give each its own",
 		"halogen: the admin panel's uploads resource has the slug uploads, one of the panel's own paths, whose routes would answer in its place: give it another",
 		"halogen: the admin panel's logout page has the slug logout, one of the panel's own paths",
 		"halogen: the admin panel's login/help page has the slug login/help, one of the panel's own paths",
+		// The home dashboard's actions answer at the panel's root.
+		"halogen: the admin panel's actions page has the slug actions, one of the panel's own paths",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

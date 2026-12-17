@@ -55,7 +55,7 @@ Export both types from `crate::stores`. `#[halogen::resource(store = ProductPhot
 
 - `table`, which every resource has, and `form`, an infolist and rules
 - `record_actions`, `toolbar_actions` and the header actions of each page
-- `navigation_badge`, `page_heading` or `record_heading`, `record_title` and `record_sub_navigation`
+- `navigation_badge`, `page_heading`, `record_heading`, `record_title` and `record_sub_navigation`
 - `header_widgets` and `footer_widgets`, whose [`table_query`](widgets.md) is the list's search and filters
 - the [write hooks](lifecycle-hooks.md), from `mutate_before_fill` to `after_delete`, with `form_locked`
 - the redirects and the toasts of a create and a save

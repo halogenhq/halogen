@@ -41,8 +41,8 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         None
     };
     // Before `mount`, so that a save between the two is a conflict rather than lost.
-    let version = if P::HAS_SUBMIT && submit_denial.is_none() {
-        page.version(&user).await?
+    let version = if P::HAS_VERSION && submit_denial.is_none() {
+        P::version(&user).await?
     } else {
         None
     };
@@ -163,10 +163,10 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
-    let sent = if page.has_version_field() {
-        None
-    } else {
+    let sent = if P::HAS_VERSION {
         input.remove(VERSION).filter(|version| !version.is_null())
+    } else {
+        None
     };
     let transactions = panel.writes.database_transactions || sent.is_some();
     let mut stored = StoredFiles::default();
@@ -210,7 +210,7 @@ async fn submit<P: Page>(
     stored: &mut StoredFiles,
 ) -> laravel::Result<Submitted> {
     let current = match &sent {
-        Some(_) => page.version(user).await?.map(Value::from),
+        Some(_) => P::version(user).await?.map(Value::from),
         None => None,
     };
     // Validating isn't saving, so a save since the page opened is no conflict yet.
