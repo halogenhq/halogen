@@ -976,7 +976,6 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     /// [`Invalid`](ResourceError::Invalid) for a field that the user can't fill, hidden, locked or kept
     /// from AI, for an item that the form doesn't hold, and for a value that the field's rules refuse. A
     /// key that the user may not edit fails as [`update`](Self::update) does.
-    #[expect(dead_code, reason = "the run's `suggest-edits` tool, T56.6's, calls it")]
     pub(crate) async fn check_suggestions(
         &self,
         key: Option<&str>,
@@ -1183,6 +1182,24 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .with("selection", format!("The selection holds more than {max} records."))
                 .into()
         })
+    }
+
+    // The title of each record of `keys` that the user may view, `None` for one that they may not, or that isn't there.
+    pub(crate) async fn viewable_titles(&self, keys: &[String]) -> Result<Vec<Option<String>>, ResourceError> {
+        let mut titles = Vec::with_capacity(keys.len());
+        for key in keys {
+            match self
+                .resource()
+                .authorization()
+                .owner(self.user, ResourcePage::View(key))
+                .await
+            {
+                Ok(owner) => titles.push(Some(self.title_of(&owner)?)),
+                Err(error) if matches!(error.status().as_u16(), 403 | 404) => titles.push(None),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(titles)
     }
 
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {

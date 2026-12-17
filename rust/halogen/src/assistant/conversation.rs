@@ -247,6 +247,7 @@ impl<U: PanelUser> Assisted<U> {
 
     /// Renames one of the user's conversations.
     pub(crate) async fn rename(&self, id: &str, body: Map<String, Value>) -> laravel::Result<Conversation> {
+        self.conversation(id).await?;
         let write: crate::schema::ConversationWrite = read(body)?;
         let title = write.title.trim();
         if title.is_empty() || title.chars().count() > RENAMED_LENGTH {
@@ -299,6 +300,10 @@ impl<U: PanelUser> Assisted<U> {
 
     /// A message: a first one opens a conversation. It answers with the stream of its run.
     pub(crate) async fn send(&self, id: Option<&str>, body: Map<String, Value>) -> laravel::Result<Response> {
+        let row = match id {
+            Some(id) => Some(self.conversation(id).await?),
+            None => None,
+        };
         let write: ConversationMessageWrite = read(body)?;
         let text = write.text.trim().to_owned();
         self.check(&text, &write.context)?;
@@ -342,7 +347,7 @@ impl<U: PanelUser> Assisted<U> {
             steps: json!({}),
         };
         let answer_id = answer.id.clone();
-        let conversation = match id {
+        let conversation = match row {
             None => {
                 let conversation = NewConversation {
                     id: laravel::str::ulid().to_string(),
@@ -355,8 +360,7 @@ impl<U: PanelUser> Assisted<U> {
                     .await?;
                 id
             }
-            Some(id) => {
-                let row = self.conversation(id).await?;
+            Some(row) => {
                 self.admit(&row, asked, answer).await?;
                 row.id
             }
@@ -465,6 +469,7 @@ impl<U: PanelUser> Assisted<U> {
 
     /// The user's answers to the proposals of the answer that waits. It goes on, as the stream.
     pub(crate) async fn approve(&self, id: &str, body: Map<String, Value>) -> laravel::Result<Response> {
+        let row = self.conversation(id).await?;
         let write: ApprovalsWrite = read(body)?;
         let unanswered = || -> laravel::Error {
             let message = self.panel.trans("assistant.errors.answers", &[]);
@@ -473,7 +478,6 @@ impl<U: PanelUser> Assisted<U> {
         if write.answers.is_empty() {
             return Err(unanswered());
         }
-        let row = self.conversation(id).await?;
         let Some(provider) = self.assistant().provider_for(&self.user).await? else {
             return Err(laravel::abort(404));
         };
@@ -667,6 +671,7 @@ impl<U: PanelUser> Assisted<U> {
             grant: &Calls::<U>::every_scope(),
             actions: &[],
             shared: context,
+            calls_url: None,
         };
         let mut labels = Vec::new();
         for shared in context {

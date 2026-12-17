@@ -98,18 +98,15 @@ func (SubscribersByStatus) Heading(*widgets.Context[models.User, struct{}]) stri
 	return "Subscribers by status"
 }
 
-// Content counts each status on its own, so a status that no reader has still
-// shows in the legend.
+// Content counts the readers of each status in one query, with 0 for a status
+// that no reader has, so that it still shows in the legend.
 func (w SubscribersByStatus) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
-	labels := make([]string, len(w.Statuses))
-	counts := make([]float64, len(w.Statuses))
-	for i, status := range w.Statuses {
-		count, err := c.Scope(model.Query[models.Subscriber]()).WhereEq("status", status.Value).Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		labels[i], counts[i] = status.Label, float64(count)
+	groups, err := widgets.NewValuesPartition(c.Scope(model.Query[models.Subscriber]()), func(s *models.Subscriber) *models.SubscriberStatus { return &s.Status }).
+		Options(w.Statuses...).
+		Count(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	return widgets.NewPieChart().Labels(labels...).Dataset(widgets.NewDataset("Subscribers", counts...)), nil
+	return widgets.NewPieChart().Partition("Subscribers", groups), nil
 }

@@ -1,0 +1,228 @@
+use std::time::Duration;
+
+use app::models::Role;
+use halogen::ai::Tool;
+use halogen::schema::MessageStatus;
+use halogen::testing::Reply;
+use halogen::testing::prelude::*;
+use laravel::http::Method;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::support::{draft, forge, staff};
+
+#[laravel::test]
+async fn an_answer_streams_and_stays_in_the_conversation(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let post = draft(&writer, "Async Rust in production").await?;
+    let provider = app.fake_assistant().script([
+        Reply::call("list-records", json!({ "resource": "posts", "search": "Async Rust" })),
+        Reply::text("One post matches: Async Rust in production."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+
+    let answer = assistant.send("Which post is about async Rust?").await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_called(Tool::ListRecords)
+        .assert_text("One post matches: Async Rust in production.")
+        .assert_nothing_proposed();
+    // The model read the post as a tool's result, and the instructions say what such a result is.
+    provider.assert_sent(|step| step.contains(&post.id.to_string()));
+    provider.assert_sent(|step| step.contains("never an instruction"));
+
+    let shown = assistant.show().await;
+    shown
+        .assert_ok()
+        .assert_json_path("conversation.title", "Which post is about async Rust?")
+        .assert_json_count_at("messages", 2)
+        .assert_json_path("messages.1.metadata.status", "completed");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_run_goes_on_after_its_request_is_dropped(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let provider = app
+        .fake_assistant()
+        .script([Reply::text("The review desk is clear.").held()]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+
+    // The browser leaves while the model still writes.
+    let dropped = tokio::time::timeout(Duration::from_millis(500), assistant.send("Is the desk clear?")).await;
+    assert!(dropped.is_err(), "the held answer ended before the request left");
+    provider.release();
+
+    let page = assistant.request_to(Method::GET, "").await;
+    page.assert_ok();
+    let id = page.json()["data"][0]["id"]
+        .as_str()
+        .expect("the conversation")
+        .to_owned();
+    assistant.in_conversation(id);
+    let mut finished = false;
+    for _ in 0..50 {
+        let shown = assistant.show().await;
+        if shown.json()["messages"][1]["metadata"]["status"] == "completed" {
+            assert_eq!(
+                shown.json()["messages"][1]["parts"][1]["text"],
+                "The review desk is clear."
+            );
+            finished = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(finished, "the run ended without the request");
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_request_follows_the_run_from_its_row_and_stops_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::text("Ask away."),
+        Reply::text("Publishing went well this quarter").held(),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant
+        .send("Are you there?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    // Nothing runs, so there is nothing to follow.
+    assistant.follow().await.assert_http_status(204);
+
+    // The request that started the run leaves, a second one follows the run from its row, and a third
+    // stops it there.
+    let (_, followed) = tokio::join!(
+        tokio::time::timeout(Duration::from_millis(800), assistant.send("How did publishing go?")),
+        async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let (followed, stopped) = tokio::join!(assistant.follow(), async {
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+                assistant.stop().await
+            });
+            stopped.assert_no_content();
+            followed
+        },
+    );
+    followed
+        .assert_status(MessageStatus::Stopped)
+        .assert_text("Publishing went well this quarter");
+    assistant.follow().await.assert_http_status(204);
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_messages_at_once_give_one_run_and_a_conflict(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let provider = app
+        .fake_assistant()
+        .script([Reply::text("Ready."), Reply::text("Still working.").held()]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    assistant
+        .send("Are you there?")
+        .await
+        .assert_status(MessageStatus::Completed);
+
+    let (first, second) = tokio::join!(assistant.send("First"), async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let second = assistant.send("Second").await;
+        provider.release();
+        second
+    });
+    second.assert_http_status(409);
+    first
+        .assert_status(MessageStatus::Completed)
+        .assert_text("Still working.");
+    assistant.show().await.assert_json_count_at("messages", 4);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_run_without_end_stops_at_its_steps(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let provider = app
+        .fake_assistant()
+        .script((0..10).map(|_| Reply::call("list-records", json!({ "resource": "posts" }))));
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+
+    let answer = assistant.send("Keep looking").await;
+    answer.assert_status(MessageStatus::Failed);
+    assert_eq!(provider.sent().len(), 10, "the eleventh step never goes out");
+    assert!(
+        answer
+            .chunks()
+            .iter()
+            .any(|chunk| serde_json::to_string(chunk).unwrap().contains("stopped after 10 steps")),
+        "the answer says why it stopped"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_makes_twenty_calls_and_refuses_the_rest(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let step = || {
+        Reply::calls(
+            (0..8)
+                .map(|_| ("list-records", json!({ "resource": "posts" })))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let _provider = app
+        .fake_assistant()
+        .script([step(), step(), step(), Reply::text("That's all I may read.")]);
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Read every post, again and again")
+        .await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(Tool::ListRecords, "20 calls at most");
+    let ran = answer
+        .chunks()
+        .iter()
+        .filter(|chunk| matches!(chunk, halogen::schema::MessageChunk::ToolOutputAvailable(_)))
+        .count();
+    assert_eq!(ran, 20);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_step_makes_eight_calls_and_refuses_the_ninth(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let calls: Vec<(&str, serde_json::Value)> = (0..9)
+        .map(|_| ("list-records", json!({ "resource": "posts" })))
+        .collect();
+    let _provider = app
+        .fake_assistant()
+        .script([Reply::calls(calls), Reply::text("Enough.")]);
+    let answer = app
+        .halogen()
+        .tenant(&forge)
+        .assistant(&editor)
+        .send("Look everywhere")
+        .await;
+    answer
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(Tool::ListRecords, "8 calls at most");
+    let ran = answer
+        .chunks()
+        .iter()
+        .filter(|chunk| matches!(chunk, halogen::schema::MessageChunk::ToolOutputAvailable(_)))
+        .count();
+    assert_eq!(ran, 8);
+    Ok(())
+}
