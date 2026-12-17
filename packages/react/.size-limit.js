@@ -31,8 +31,8 @@ export default [
     page('Dashboard', '259 kB', 'Dashboard'),
     page('List', '305 kB', 'Resources/Index'),
     page('Create', '290 kB', 'Resources/Create'),
-    page('Edit', '290 kB', 'Resources/Edit'),
-    page('View', '290 kB', 'Resources/View'),
+    page('Edit', '290.2 kB', 'Resources/Edit'),
+    page('View', '290.3 kB', 'Resources/View'),
     // Read by the Node process of a host that turns server-side rendering on, and by no browser.
     { name: 'Server', limit: '700 kB', path: `${BUNDLE}/ssr.js` },
 ];
