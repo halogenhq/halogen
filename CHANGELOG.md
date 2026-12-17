@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
 - In Rust, a list that redirects to its default view doesn't ask for its schema first.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
 - Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.

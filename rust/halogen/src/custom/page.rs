@@ -14,8 +14,10 @@ use super::handler::{PageHandlers, Run};
 use crate::action::PageActions;
 use crate::cluster::ClusterInfo;
 use crate::form::{FileRules, FormSpec, Operation};
+use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::icon_nodes;
+use crate::macro_support::hooked;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
 use crate::resource::BoxFuture;
@@ -221,7 +223,8 @@ fn ability<P: CustomPage>() -> crate::PolicyAbility {
 }
 
 pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
-    crate::macro_support::hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)))
+    let check = hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)));
+    Box::pin(decided_once(TypeId::of::<P>(), "authorize", Some(user), check))
 }
 
 impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {

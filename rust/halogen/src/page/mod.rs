@@ -17,7 +17,7 @@ pub use self::options::PageOptions;
 pub use self::record::RecordPage;
 pub(crate) use self::record::{AnyRecordPage, RecordFrame, Submitted};
 pub use self::schema::Page;
-pub(crate) use self::schema::Registered;
+pub(crate) use self::schema::{Registered, authorize};
 pub(crate) use self::sub_navigation::{
     ActivePage, SubPage, parse_record_page_path, record_page_path, relation_slug, sub_navigation, sub_navigation_badges,
 };

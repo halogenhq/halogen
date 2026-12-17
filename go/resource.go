@@ -1716,7 +1716,8 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 
 func (r *resource) authorizeViewAny(ctx context.Context) error {
 	if r.policy.guestViewAny != nil {
-		return r.policy.guestViewAny(ctx, r.users.Current(ctx), nil)
+		user := r.users.Current(ctx)
+		return decidedOnce(ctx, r.policy.declared, user, "view_any", func() error { return r.policy.guestViewAny(ctx, user, nil) })
 	}
 	if r.policy.viewAny == nil {
 		return auth.DenyAsNotFound()

@@ -14,7 +14,7 @@ use crate::form::StoredFiles;
 use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
-use crate::page::{AnyPage, MountedRecord, Page, Registered, TABLE, denial, mounted_record, object, transaction};
+use crate::page::{self, AnyPage, MountedRecord, Page, Registered, TABLE, denial, mounted_record, object, transaction};
 use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
@@ -27,7 +27,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<inertia::Page> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
     let mounted = P::mount(&user).await?;
@@ -201,7 +201,7 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
     let query = OptionsQuery::of(&request);

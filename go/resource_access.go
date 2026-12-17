@@ -92,6 +92,9 @@ type policyAbility func(ctx context.Context, user auth.Authenticatable, record a
 
 // A host's Policy as the engine asks it, each ability nil where the host leaves it out.
 type resourcePolicy struct {
+	// A pointer to the host's Policy, which the resource's lenses and the relation managers of its model share.
+	declared any
+
 	guestViewAny, guestView policyAbility
 
 	viewAny, create, export, imports, shareViews, reorder                                 policyAbility
@@ -104,6 +107,7 @@ type resourcePolicy struct {
 
 func policyOf[M any, U auth.Authenticatable](policy Policy[M, U]) resourcePolicy {
 	return resourcePolicy{
+		declared:           &policy,
 		guestViewAny:       abilityOver(policy.GuestViewAny),
 		guestView:          recordAbilityOver(policy.GuestView),
 		viewAny:            abilityOver(policy.ViewAny),
@@ -159,12 +163,16 @@ func (r *resource) asks(ctx context.Context, name string, ability policyAbility,
 		return auth.Allow(false)
 	}
 
-	panel, ok := ctx.Value(panelKey{}).(*panel)
-	if !ok || len(panel.grants) == 0 {
-		return ability(ctx, user, record)
+	ask := func() error {
+		return granted(ctx, user, r.ability(name, record != nil), func(ctx context.Context, user auth.Authenticatable) error {
+			return ability(ctx, user, record)
+		})
+	}
+	if record != nil {
+		return ask()
 	}
 
-	return panel.granted(ctx, user, r.ability(name, record != nil), func() error { return ability(ctx, user, record) })
+	return decidedOnce(ctx, r.policy.declared, user, name, ask)
 }
 
 // An ability outside the panel's inventory asks none of its AuthorizeFunc hooks.

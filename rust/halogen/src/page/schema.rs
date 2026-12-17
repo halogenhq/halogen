@@ -12,6 +12,7 @@ use crate::cluster::ClusterInfo;
 use crate::form::options::{related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
+use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::panel::AnyPanel;
@@ -396,6 +397,15 @@ impl<P: Page> Registered<P> {
     }
 }
 
+pub(crate) fn authorize<P: Page>(user: &P::User) -> BoxFuture<'_, Access> {
+    Box::pin(decided_once(
+        TypeId::of::<P>(),
+        "authorize",
+        Some(user),
+        P::authorize(user),
+    ))
+}
+
 impl<P: Page> AnyPage<P::User> for Registered<P> {
     fn page_type(&self) -> TypeId {
         TypeId::of::<P>()
@@ -420,11 +430,11 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+        Box::pin(async move { Ok(authorize::<P>(user).await?.allowed()) })
     }
 
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
-        Box::pin(P::authorize(user))
+        authorize::<P>(user)
     }
 
     fn ability(&self) -> Option<crate::PolicyAbility> {
