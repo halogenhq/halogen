@@ -129,7 +129,7 @@ version = "0.5.0-dev.0"
 source = "git+https://github.com/halogenhq/halogen?branch=main#0123456789abcdef0123456789abcdef01234567"
 
 [[package]]
-name = "halogen-react"
+name = "halogen-renderer"
 version = "0.5.0-dev.0"
 source = "git+https://github.com/halogenhq/halogen#0123456789abcdef0123456789abcdef01234567"
 
@@ -141,12 +141,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
         )
         .unwrap();
 
-        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_react");
-        assert_eq!(unreleased.renderer, "\nhalogen-react = \"0.5.0-dev.0\"");
+        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_renderer");
+        assert_eq!(unreleased.renderer, "\nhalogen-renderer = \"0.5.0-dev.0\"");
         assert!(
             unreleased.patch.ends_with(
                 "[patch.crates-io]\nhalogen = { git = \"https://github.com/halogenhq/halogen\", rev = \
-                 \"0123456789abcdef0123456789abcdef01234567\" }\nhalogen-react = { git = \
+                 \"0123456789abcdef0123456789abcdef01234567\" }\nhalogen-renderer = { git = \
                  \"https://github.com/halogenhq/halogen\", rev = \"0123456789abcdef0123456789abcdef01234567\" }\n"
             ),
             "{}",
@@ -158,7 +158,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
             unreleased.patch
         );
         let mut notes = Vec::new();
-        unreleased.notes("rust/Cargo.toml", "halogen_react", "which its tests run on", &mut notes);
+        unreleased.notes(
+            "rust/Cargo.toml",
+            "halogen_renderer",
+            "which its tests run on",
+            &mut notes,
+        );
         assert_eq!(
             notes,
             [Note::Snippet(
@@ -169,25 +174,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 
         // An application on a checkout of Halogen gives no commit, which the crate's author picks.
         fs::write(base.join("Cargo.lock"), "version = 4\n").unwrap();
-        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_react");
+        let unreleased = Unreleased::at("0.5.0-dev.0", &application, "halogen_renderer");
         assert_eq!(unreleased.patch, "");
         let mut notes = Vec::new();
-        unreleased.notes("rust/Cargo.toml", "halogen_react", "which its tests run on", &mut notes);
+        unreleased.notes(
+            "rust/Cargo.toml",
+            "halogen_renderer",
+            "which its tests run on",
+            &mut notes,
+        );
         assert!(
-            matches!(&notes[0], Note::Warn(warning) if warning.starts_with("Halogen 0.5.0-dev.0 is a commit") && warning.ends_with("the same for `halogen-react`.")),
+            matches!(&notes[0], Note::Warn(warning) if warning.starts_with("Halogen 0.5.0-dev.0 is a commit") && warning.ends_with("the same for `halogen-renderer`.")),
             "{notes:?}"
         );
 
         // A release is on crates.io, as its renderer is, which `cargo add` takes.
-        let released = Unreleased::at("0.5.0", &application, "halogen_react");
+        let released = Unreleased::at("0.5.0", &application, "halogen_renderer");
         assert_eq!((released.renderer.as_str(), released.patch.as_str()), ("", ""));
         let mut notes = Vec::new();
-        released.notes("rust/Cargo.toml", "halogen_react", "which its tests run on", &mut notes);
+        released.notes(
+            "rust/Cargo.toml",
+            "halogen_renderer",
+            "which its tests run on",
+            &mut notes,
+        );
         assert_eq!(
             notes[0],
             Note::Snippet(
                 "Add the panel's renderer, which its tests run on, to the crate".into(),
-                "cargo add --dev --manifest-path rust/Cargo.toml halogen_react".into(),
+                "cargo add --dev --manifest-path rust/Cargo.toml halogen_renderer".into(),
             )
         );
         let _ = fs::remove_dir_all(&base);
