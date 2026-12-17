@@ -19,8 +19,7 @@ export function useConversation(conversationsUrl: string) {
         const id = readJson(kept, 'text');
         if (id) void session.open(id);
         return stop;
-        // The key names the user and the panel, which the layout keeps.
-    }, [session]);
+    }, [session, kept]);
     const snapshot = useSnapshot(session, (snapshot) => snapshot);
     return {
         ...snapshot,

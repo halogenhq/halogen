@@ -890,6 +890,7 @@ impl halogen::ResourceHooks for PostResource {
             .description("The magazine's articles, from a writer's draft through review to publication.")
             .update()
             .action::<Publish>()
+            .bulk_action::<PublishSelected>()
             .without_fields([Post::fee])
     }
 

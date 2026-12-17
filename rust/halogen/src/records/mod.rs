@@ -146,6 +146,10 @@ pub struct ListedRecord {
     pub title: Option<String>,
     /// The values of the columns that the user sees, by name.
     pub attributes: Map<String, Value>,
+    /// The record's version, where an action that requires versions may run on it: the version that
+    /// its run sends back, as the list's own selection does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<Value>,
 }
 
 /// A record as its View page shows it to the user.
@@ -407,6 +411,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     row.get(attribute).filter(|_| !kept_out.holds(attribute)).cloned()
                 });
                 ListedRecord {
+                    version: index.record_versions.get(&key).cloned(),
                     key,
                     title: title.as_ref().and_then(text),
                     attributes: shaped(row, &kept_out, &labels),
@@ -1182,6 +1187,24 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 .with("selection", format!("The selection holds more than {max} records."))
                 .into()
         })
+    }
+
+    // The title of each record of `keys` that the user may view, `None` for one that they may not, or that isn't there.
+    pub(crate) async fn viewable_titles(&self, keys: &[String]) -> Result<Vec<Option<String>>, ResourceError> {
+        let mut titles = Vec::with_capacity(keys.len());
+        for key in keys {
+            match self
+                .resource()
+                .authorization()
+                .owner(self.user, ResourcePage::View(key))
+                .await
+            {
+                Ok(owner) => titles.push(Some(self.title_of(&owner)?)),
+                Err(error) if matches!(error.status().as_u16(), 403 | 404) => titles.push(None),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(titles)
     }
 
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {

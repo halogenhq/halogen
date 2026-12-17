@@ -15,11 +15,10 @@
                                     {
                                         "type": "table",
                                         "resource": "posts",
-                                        "read": "needs_review",
-                                        "columns": [
-                                            "title",
-                                            "stage"
-                                        ],
+                                        "filters": {
+                                            "stage": ["in_review"]
+                                        },
+                                        "columns": ["title", "stage"],
                                         "per_page": 10
                                     }
                                 ]
@@ -28,7 +27,7 @@
                     ]
                 },
                 {
-                    "text": "Here are the posts that wait for a reviewer."
+                    "text": "Here are the posts in review."
                 }
             ]
         },
@@ -42,7 +41,11 @@
                             "tool": "list-records",
                             "input": {
                                 "resource": "posts",
-                                "read": "needs_review"
+                                "filters": {
+                                    "stage": ["ready"],
+                                    "published": false
+                                },
+                                "per_page": 50
                             }
                         }
                     ]
@@ -53,17 +56,19 @@
                             "tool": "run-action",
                             "input": {
                                 "resource": "posts",
-                                "action": "publish",
-                                "selection": {
-                                    "all": true,
-                                    "read": "needs_review"
+                                "action": "publish-selected",
+                                "keys": "{0/records/*/key}",
+                                "versions": {
+                                    "$each": "{0/records}",
+                                    "key": "key",
+                                    "value": "version"
                                 }
                             }
                         }
                     ]
                 },
                 {
-                    "text": "Published the {0/count} posts that waited for a review."
+                    "text": "Published the {0/count} posts that were ready."
                 }
             ]
         },
@@ -120,7 +125,7 @@
                                                 "label": "Published",
                                                 "resource": "posts",
                                                 "filters": {
-                                                    "published": "1"
+                                                    "published": true
                                                 },
                                                 "aggregate": "count",
                                                 "date": "published_at",
@@ -135,7 +140,7 @@
                                         "width": "half",
                                         "resource": "posts",
                                         "filters": {
-                                            "published": "1"
+                                            "published": true
                                         },
                                         "aggregate": "count",
                                         "by": "category_id"
@@ -145,13 +150,10 @@
                                         "heading": "The latest",
                                         "resource": "posts",
                                         "filters": {
-                                            "published": "1"
+                                            "published": true
                                         },
                                         "sort": "-published_at",
-                                        "columns": [
-                                            "title",
-                                            "published_at"
-                                        ],
+                                        "columns": ["title", "published_at"],
                                         "per_page": 10
                                     }
                                 ]
@@ -162,6 +164,28 @@
                 {
                     "text": "Here is this quarter's publishing, by section."
                 }
+            ]
+        },
+        {
+            "ask": "Tighten the excerpt",
+            "persona": "editor",
+            "steps": [
+                {
+                    "calls": [
+                        {
+                            "tool": "suggest-edits",
+                            "input": {
+                                "suggestions": [
+                                    {
+                                        "field": "excerpt",
+                                        "value": "What changed, why it matters, and how to try it today."
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                { "text": "A tighter excerpt waits beside the field, for you to accept or dismiss." }
             ]
         },
         {
