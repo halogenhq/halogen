@@ -74,8 +74,7 @@ impl Default for Operations {
 impl Operations {
     /// Files the pages in the application's cluster `C`, under its path and in its sub-navigation.
     pub fn cluster<C: Cluster>(mut self) -> Self {
-        // A cluster's members take no group, which Halogen's placement still hands a resource and a page in Rust.
-        self.placement = Placement::default().cluster::<C>();
+        self.placement = self.placement.cluster::<C>();
         self
     }
 
