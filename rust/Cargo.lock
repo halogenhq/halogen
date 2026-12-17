@@ -2100,7 +2100,7 @@ dependencies = [
 [[package]]
 name = "halogen-backup"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-backup?branch=main#e48e0a3cea46d0e8b64cb6419fbccb6f8b00dd78"
+source = "git+https://github.com/halogenhq/halogen-backup?branch=main#dd7064d536beb7b50ab6817af83fea852cf81a74"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2181,7 +2181,7 @@ dependencies = [
 [[package]]
 name = "halogen-operations"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-operations?branch=main#16c6eec2eaf442974aa42da39f60ef9fafdba4b6"
+source = "git+https://github.com/halogenhq/halogen-operations?branch=main#a91dd91eb0f989914dfbf052c9b32dfb6194559e"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -7019,7 +7019,7 @@ dependencies = [
  "cc",
  "libc",
  "same-file",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
