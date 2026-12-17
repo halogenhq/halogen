@@ -124,6 +124,8 @@ func TestTheWorkbookOfManyReadersHoldsTheRowsOfTheirStreamedFile(t *testing.T) {
 			PublicationID: forge.ID,
 			Email:         fmt.Sprintf("guild.%d@guild.example", i),
 			FirstName:     []string{"Thảo", `Anh "Ace"`, "Mai,\nVy"}[i%3],
+			Status:        models.SubscriberStatusSubscribed,
+			ConfirmedAt:   new(time.Date(2026, 3, 1+i%3, 11, 0, 0, 0, time.UTC)),
 			Interests:     db.JSON[[]string]{V: []string{}},
 			CreatedAt:     time.Date(2026, 3, 1+i%3, 9, 0, 0, 0, time.UTC),
 		}
