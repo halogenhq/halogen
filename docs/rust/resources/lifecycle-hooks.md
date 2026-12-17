@@ -59,9 +59,9 @@ Filling the form writes nothing. The value shows on Edit, in a simple resource's
 1. Halogen authorizes Create or Edit and checks the form's lock and the record's version.
 2. It validates and decodes the input, stores the uploads and calls the mutation hook.
 3. It runs the before hook, writes the model and syncs relationships.
-4. It dispatches the record event and runs the after hook. Only a change dispatches `RecordUpdated`.
+4. It runs the after hook and dispatches the record event. Only a change dispatches `RecordUpdated`.
 
-A delete runs `before_delete`, removes or trashes the record, dispatches `RecordDeleted` and calls `after_delete`. Pages, simple modals, built-in actions and import rows share the hooks.
+A delete runs `before_delete`, removes or trashes the record, calls `after_delete` and dispatches `RecordDeleted`. Pages, simple modals, built-in actions and import rows share the hooks.
 
 ## Errors and transactions
 
