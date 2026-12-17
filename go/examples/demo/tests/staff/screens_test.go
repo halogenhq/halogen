@@ -268,3 +268,38 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 		t.Errorf("the contributor's sidebar pins %v, not the shared Desk alone", got)
 	}
 }
+
+func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("show-screen", map[string]any{"title": "Weeks", "parts": []any{
+			map[string]any{"type": "widget", "widget": "posts-per-week"},
+		}}),
+		halogentest.TextReply("Done."),
+		halogentest.CallReply("show-screen", map[string]any{"title": "Others", "parts": []any{
+			map[string]any{"type": "widget", "widget": "writer-fees"},
+			map[string]any{"type": "widget", "widget": "posts-per-week", "filters": map[string]any{"mine": true}},
+		}}),
+		halogentest.TextReply("Not those."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, editor)
+
+	view := shownScreen(t, staff.Send("Posts per week").AssertText("Done."))
+	if part := view.Parts[0]; part.Component == nil || *part.Component != "ChartWidget" || part.DataURL == nil {
+		t.Fatalf("the widget shows as %+v", part)
+	}
+	var data schema.ScreenPartData
+	if err := json.Unmarshal([]byte(client.ActingAs(editor).Get(*view.Parts[0].DataURL).AssertOK().Body), &data); err != nil {
+		t.Fatal(err)
+	}
+	var chart schema.Chart
+	if data.Widget == nil || json.Unmarshal(data.Widget.Data, &chart) != nil || len(chart.Labels) == 0 {
+		t.Errorf("the widget's data is %+v", data)
+	}
+
+	staff.Send("Fees and mine").AssertToolError("show-screen").AssertText("Not those.")
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, `"path":"parts[0].widget"`) && halogentest.StepContains(step, `"path":"parts[1].filters"`)
+	})
+}
