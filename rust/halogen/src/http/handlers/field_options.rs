@@ -10,7 +10,7 @@ use crate::form::options::{FieldOptions, OptionsQuery};
 use crate::form::{Field, FieldAccess, FormSpec, SelectModals, download_urls, file_urls, located, search_results};
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
-use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
+use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update, Write, WriteKind};
 use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
@@ -179,9 +179,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let related = option_form(&panel, &user, &slug, &field, |modals| modals.create_option_form).await?;
     let writes = related.writes().ok_or_else(|| laravel::abort(404))?;
     let resources = panel.related_resources(related);
+    let write = Write::sent(WriteKind::Form, input);
     let saved = match create_form(&panel, &user, &slug, &field).await? {
-        Some(form) => writes.store_with_form(&user, &form, input, &resources).await,
-        None => writes.store(&user, input, &resources).await,
+        Some(form) => writes.store_with_form(&user, &form, write, &resources).await,
+        None => writes.store(&user, write, &resources).await,
     };
     let option = match saved {
         Ok(saved) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),
@@ -252,7 +253,12 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let updated = related
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &key, input, &panel.related_resources(related))
+        .update(
+            &user,
+            &key,
+            Write::sent(WriteKind::Form, input),
+            &panel.related_resources(related),
+        )
         .await;
     let option = match updated {
         Ok(Update::Saved(saved)) => Ok(saved_option(&panel, &user, &slug, &field, related, saved).await?),

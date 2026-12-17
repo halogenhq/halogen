@@ -41,7 +41,7 @@ use crate::resource::pages::action_page;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
     ModelQuery, Narrowing, PageHeader, PageHeaders, RecordLessPage, RecordOptions, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, decode_key,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, ViewedRecords, Write, decode_key,
     edit_attributes, exposed_schema, registration_slug, version_token,
 };
 use crate::resource::{
@@ -796,7 +796,7 @@ impl<R: StoreResource> StoreParts<R> {
         user: &R::User,
         operation: Operation,
         record: Option<&R::Model>,
-        input: Map<String, Value>,
+        write: Write,
         related: &[(&str, &dyn Resource<R::User>)],
     ) -> laravel::Result<(FormData<R::Model>, StoredFiles)> {
         let form = self.form();
@@ -812,10 +812,9 @@ impl<R: StoreResource> StoreParts<R> {
             form,
             operation,
             user,
-            input,
+            write,
             stored.as_ref(),
             rules,
-            &[],
             &[],
             |column: &'static str| -> Rule {
                 unreachable!("the panel refuses to boot with the unique field `{column}` of a store-backed resource")
@@ -1583,7 +1582,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
     fn store<'a>(
         &'a self,
         user: &'a R::User,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, SavedRecord> {
         Box::pin(async move {
@@ -1595,7 +1594,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             trace.authorize(create::<R>(user)).await?.authorize()?;
             let hooks = R::hooks();
             let (mut data, files) = trace
-                .validate(parts.validate(user, Operation::Create, None, input, related))
+                .validate(parts.validate(user, Operation::Create, None, write, related))
                 .await?;
             let created = async {
                 if let Some(mutate) = hooks.mutate_before_create {
@@ -1638,7 +1637,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
         &'a self,
         user: &'a R::User,
         key: &'a str,
-        input: Map<String, Value>,
+        write: Write,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, Update> {
         Box::pin(async move {
@@ -1646,10 +1645,11 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             if !parts.declaration.pages.edit {
                 return Err(laravel::abort(404));
             }
-            let mut input = input;
+            let mut write = write;
             // Without the version check, a field of the form may be named `version`.
             let sent = if parts.declaration.version_check {
-                input.remove("version")
+                write.values.remove("version");
+                write.version.take().filter(|_| write.check.is_none())
             } else {
                 None
             };
@@ -1681,7 +1681,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             }
             let hooks = R::hooks();
             let (mut data, files) = trace
-                .validate(parts.validate(user, Operation::Edit, Some(&record), input, related))
+                .validate(parts.validate(user, Operation::Edit, Some(&record), write, related))
                 .await?;
             // A store without versions of its own was checked above.
             let version = sent

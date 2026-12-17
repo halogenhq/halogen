@@ -22,12 +22,12 @@ use crate::action::{
 };
 use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
-use crate::form::input::save_alone;
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
+use crate::resource::{Write, WriteKind};
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::spec::TableSpec;
@@ -964,7 +964,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         }
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource);
-        self.writes()?.store(self.user, values, &related).await
+        self.writes()?
+            .store(self.user, Write::new(WriteKind::Program, values, None), &related)
+            .await
     }
 
     pub(crate) async fn update(
@@ -974,11 +976,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         values: Map<String, Value>,
     ) -> laravel::Result<Updated> {
         let schema = self.schema().await?;
-        let mut values = self.input(values, &schema.update)?;
-        save_alone(values.keys().cloned().collect());
-        values.insert("version".to_owned(), version);
+        let values = self.input(values, &schema.update)?;
+        let write = Write::new(WriteKind::Program, values, Some(version));
         let related = self.panel.related_resources(self.resource);
-        let updated = self.writes()?.update(self.user, key, values, &related).await?;
+        let updated = self.writes()?.update(self.user, key, write, &related).await?;
         match updated {
             Update::Saved(saved) => {
                 crate::collaboration::sync::settle_attachments(self.panel, self.resource, &saved).await;

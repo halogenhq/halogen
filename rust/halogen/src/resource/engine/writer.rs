@@ -8,7 +8,7 @@ use crate::events::Origin;
 use crate::form::{ChildPolicy, FormSpec, Operation};
 use crate::macro_support::{FormInput, written_by};
 use crate::resource::writes::database_transactions;
-use crate::resource::{BoxFuture, ErasedRecord, Resource};
+use crate::resource::{BoxFuture, ErasedRecord, Resource, Write};
 use crate::{PanelUser, RecordAbility};
 
 /// The panel's user who writes a resource's records, with the resources of the relationships' related
@@ -18,17 +18,16 @@ pub trait Writer: Send + Sync {
     /// The user.
     fn user(&self) -> ErasedUser<'_>;
 
-    /// Validates `input` for `operation` through `form`, as [`FormInput::validate`] does.
+    /// Validates `write` for `operation` through `form`, as [`FormInput::validate`] does.
     #[expect(clippy::too_many_arguments, reason = "each is one of the validation's")]
     fn validate<'a>(
         &'a self,
         form: &'a FormSpec,
         operation: Operation,
-        input: Map<String, Value>,
+        write: Write,
         record: Option<&'a Map<String, Value>>,
         rules: Rules,
         required: &'a [&'a str],
-        imported: &'a [&'a str],
         unique: &'a mut (dyn FnMut(&'static str) -> Rule + Send),
     ) -> BoxFuture<'a, FormInput>;
 
@@ -108,15 +107,14 @@ impl<U: PanelUser> Writer for Writing<'_, U> {
         &'a self,
         form: &'a FormSpec,
         operation: Operation,
-        input: Map<String, Value>,
+        write: Write,
         record: Option<&'a Map<String, Value>>,
         rules: Rules,
         required: &'a [&'a str],
-        imported: &'a [&'a str],
         unique: &'a mut (dyn FnMut(&'static str) -> Rule + Send),
     ) -> BoxFuture<'a, FormInput> {
         Box::pin(FormInput::validate(
-            form, operation, self.user, input, record, rules, required, imported, unique,
+            form, operation, self.user, write, record, rules, required, unique,
         ))
     }
 

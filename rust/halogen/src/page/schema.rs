@@ -17,7 +17,7 @@ use crate::http::user_decisions::decided_once;
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::panel::AnyPanel;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, Write, WriteKind};
 use crate::schema::{self, Version, Width};
 use crate::widgets::{WidgetConfiguration, Widgets};
 use crate::{Admin, PanelId};
@@ -408,10 +408,9 @@ impl<P: Page> Registered<P> {
             &self.form,
             operation,
             user,
-            input,
+            Write::sent(WriteKind::Form, input),
             mounted.as_ref(),
             rules,
-            &[],
             &[],
             unique_in(&self.form, None),
         )

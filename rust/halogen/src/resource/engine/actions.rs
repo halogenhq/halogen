@@ -16,7 +16,7 @@ use crate::form::{StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
-use crate::resource::{BoxFuture, ErasedRecord, Labels, SavedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, Labels, SavedRecord, Write, WriteKind};
 use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -223,7 +223,7 @@ async fn run_on_key(
     let values = record_object(edit.model, edit.edit_record(&record)?)?;
     let input = replica.input(values, &record);
     let writer = run.writer();
-    let copy = boxed(|| store_record(engine, &*writer, edit.form, input, None, false)).await?;
+    let copy = boxed(|| store_record(engine, &*writer, edit.form, Write::new(WriteKind::Replica, input, None))).await?;
     run.replicated(copy).await
 }
 
@@ -253,7 +253,7 @@ async fn run_on_related(
         let record = trace.query(find(engine, key)).await?;
         trace.authorize(run.authorize(&record)).await?;
         engine.authorize_unlink(name).await?;
-        Precognition::stop()?;
+        Precognition::stop(Precognition::current().as_ref())?;
     }
     transaction(engine.model(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
@@ -351,7 +351,7 @@ fn run_record<'a>(
         let before = edit.model.copy(record)?;
         let (result, files) = match run.delete_write() {
             Some(write) => {
-                Precognition::stop()?;
+                Precognition::stop(Precognition::current().as_ref())?;
                 let deleting = Deleting::of(engine);
                 let mut hooks = engine.delete(edit.model.copy(record)?, Some(write))?;
                 delete(deleting, run.writer().written_by(), &mut *hooks).await?;

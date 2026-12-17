@@ -22,8 +22,7 @@ use crate::form::{ItemKeys, Operation, StoredFiles};
 use crate::macro_support::{boxed, dispatch_write, pinned};
 use crate::model_database::{is_null, transaction_on};
 use crate::resource::writes::{SaveTransactions, takes_files};
-use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Update, version_token};
-use crate::table::columns::check_written_cell;
+use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Update, Write, WriteKind, version_token};
 use crate::table::option_text;
 use crate::trace::Trace;
 use crate::{Notification, RecordAbility, schema};
@@ -202,13 +201,13 @@ impl EditForm<'_> {
         Ok(self.model.column_value(record, name)?.and_then(token))
     }
 
-    fn transactions(&self, declared: &FormSpec, imported: &[&str]) -> SaveTransactions {
+    fn transactions(&self, declared: &FormSpec, kind: &WriteKind) -> SaveTransactions {
         SaveTransactions {
             has_tree: self.writes.has_tree,
             has_links: !self.writes.links.is_empty(),
             has_children: !self.writes.children.is_empty(),
             has_form_locked: self.writes.has_form_locked,
-            has_files: takes_files(declared, imported),
+            has_files: takes_files(declared, kind),
         }
     }
 }
@@ -269,44 +268,37 @@ pub struct SavedPage {
     pub notification: Option<Option<Notification>>,
 }
 
-/// Creates a record from `input`, as the create page writes it, or an import's row with its
-/// columns, `imported`, through `declared`, the resource's form or a create option form's. The form
-/// writes an import's columns even when it shows them disabled or read-only. `replaceable` when the
-/// create action's `create_with` writes in place of the model.
+/// Creates a record from `write` through `declared`, the resource's form or a create option form's.
 pub fn store<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     writer: Box<dyn Writer + 'a>,
     declared: &'a FormSpec,
-    input: Map<String, Value>,
-    imported: Option<&'a [&'a str]>,
-    replaceable: bool,
+    write: Write,
 ) -> BoxFuture<'a, SavedRecord> {
-    Box::pin(async move { store_record(&*engine, &*writer, declared, input, imported, replaceable).await })
+    Box::pin(async move { store_record(&*engine, &*writer, declared, write).await })
 }
 
 pub(crate) async fn store_record(
     engine: &dyn ResourceEngine,
     writer: &dyn Writer,
     declared: &FormSpec,
-    input: Map<String, Value>,
-    imported: Option<&[&str]>,
-    replaceable: bool,
+    write: Write,
 ) -> laravel::Result<SavedRecord> {
-    let action = if imported.is_some() { "import" } else { "store" };
+    let mut write = write;
+    let action = write.kind.traced("store");
     let trace = Trace::new(engine.slug(), action);
-    let imported = imported.unwrap_or_default();
+    let replaceable = write.kind.is_replaceable();
     engine.authorize_create(trace).await?;
     let edit = engine.edit_form();
-    let mut input = input;
     for (field, _) in edit.withheld(writer, None).await? {
-        input.remove(field);
+        write.values.remove(field);
     }
-    let item_keys = item_keys(&edit, &input);
+    let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
-    let transactions = edit.transactions(declared, imported).create(enabled);
+    let transactions = edit.transactions(declared, &write.kind).create(enabled);
     let mut files = StoredFiles::default();
     let created = transaction(edit.model, transactions, async || {
-        let validated = validate(engine, writer, declared, Operation::Create, None, input, imported);
+        let validated = validate(engine, writer, declared, Operation::Create, None, write);
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
         files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
@@ -344,45 +336,42 @@ pub(crate) async fn store_record(
     created
 }
 
-/// Updates the record whose route key is `key` from `input`, as [`store`] creates one: an
-/// import's row writes through the model, whatever the Edit action replaces.
+/// Updates the record whose route key is `key` from `write`, as [`store`] creates one.
 pub fn update<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     writer: Box<dyn Writer + 'a>,
     key: &'a str,
-    input: Map<String, Value>,
-    imported: Option<&'a [&'a str]>,
+    write: Write,
 ) -> BoxFuture<'a, Update> {
-    Box::pin(async move { update_record(&*engine, &*writer, key, input, imported).await })
+    Box::pin(async move { update_record(&*engine, &*writer, key, write).await })
 }
 
 pub(crate) async fn update_record(
     engine: &dyn ResourceEngine,
     writer: &dyn Writer,
     key: &str,
-    input: Map<String, Value>,
-    imported: Option<&[&str]>,
+    write: Write,
 ) -> laravel::Result<Update> {
     let edit = engine.edit_form();
-    let mut input = input;
+    let mut write = write;
     let version = if edit.writes.version_check {
-        input.remove("version")
+        write.values.remove("version");
+        // Validating isn't saving, so a save since the page opened is no conflict yet.
+        write.version.take().filter(|_| write.check.is_none())
     } else {
         None
     };
-    let action = if imported.is_some() { "import" } else { "update" };
-    let trace = Trace::new(engine.slug(), action);
-    let replaceable = imported.is_none();
-    let imported = imported.unwrap_or_default();
+    let trace = Trace::new(engine.slug(), write.kind.traced("update"));
+    let replaceable = write.kind.is_replaceable();
     let mut record = trace.query(find(engine, key)).await?;
     authorize_update(engine, &record, trace).await?;
     for (field, _) in edit.withheld(writer, Some(&record)).await? {
-        input.remove(field);
+        write.values.remove(field);
     }
-    let item_keys = item_keys(&edit, &input);
+    let item_keys = item_keys(&edit, &write.values);
     let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
     let transactions = edit
-        .transactions(edit.form, imported)
+        .transactions(edit.form, &write.kind)
         .update(enabled, version.is_some());
     let mut files = StoredFiles::default();
     let updated = transaction(edit.model, transactions, async || {
@@ -395,7 +384,7 @@ pub(crate) async fn update_record(
         }
         let mut checked = None;
         if let Some(version) = &version
-            && !edit.is_own_version(&record, version, &input)?
+            && !edit.is_own_version(&record, version, &write.values)?
         {
             let theirs = edit.edit_values(&record, true).await?;
             if !edit.writes.children.is_empty()
@@ -407,7 +396,11 @@ pub(crate) async fn update_record(
                 return conflict(&edit, writer, &record, theirs).await;
             }
         }
-        check_written_cell(engine.table(), &record)?;
+        if let WriteKind::Cell(column) = &write.kind
+            && engine.table().is_cell_disabled(column, &record)
+        {
+            return Err(laravel::abort(403));
+        }
         let mut stored = edit.model.json(&record)?;
         if !edit.writes.children.is_empty() {
             add_children(&edit, &record, &mut stored, false, false).await?;
@@ -418,8 +411,7 @@ pub(crate) async fn update_record(
             edit.form,
             Operation::Edit,
             Some((&record, &stored)),
-            input,
-            imported,
+            write,
         );
         let mut form = trace.validate(validated).await?;
         if names_another(&edit, &form, &item_keys, &stored) {
@@ -526,8 +518,7 @@ fn validate<'a>(
     form: &'a FormSpec,
     operation: Operation,
     record: Option<(&'a ErasedRecord<'a>, &'a Value)>,
-    input: Map<String, Value>,
-    imported: &'a [&'a str],
+    write: Write,
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
         let edit = engine.edit_form();
@@ -572,16 +563,7 @@ fn validate<'a>(
             [model.required_columns(), gives].concat()
         };
         let input = writer
-            .validate(
-                form,
-                operation,
-                input,
-                stored.as_ref(),
-                rules,
-                &required,
-                imported,
-                &mut unique,
-            )
+            .validate(form, operation, write, stored.as_ref(), rules, &required, &mut unique)
             .await?;
         // The records that a `#[belongs_to_many]` field chooses must exist, so that a bad key is a field error rather
         // than a foreign key violation.

@@ -23,7 +23,7 @@ use super::{Field, FormData, FormSpec, Operation, Written};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
-use crate::resource::{ErasedRecord, RecordOptions};
+use crate::resource::{ErasedRecord, RecordOptions, Write};
 use crate::schema::FormStatePatch;
 use crate::table::option_text;
 
@@ -632,6 +632,7 @@ pub struct FormInput {
     // that take theirs.
     related: Vec<(&'static str, ErasedRecord<'static>)>,
     foreign_keys: Map<String, Value>,
+    check: Option<Precognition>,
 }
 
 impl FormInput {
@@ -655,14 +656,16 @@ impl FormInput {
             errors: InvalidInput::new(),
             related: Vec::new(),
             foreign_keys: Map::new(),
+            check: None,
         }
     }
 
-    /// Validates `user`'s `input` and keeps what `operation` writes.
+    /// Validates the values of `user`'s `write` and keeps what `operation` writes.
     ///
     /// The fields' expressions are evaluated as the browser evaluates them, over the values the page
     /// would submit: on create, a field that the input leaves out has its `default`, and on edit,
-    /// its value in `record`, the JSON of the record being edited. A field that the page shows
+    /// its value in `record`, the JSON of the record being edited. An edit that writes a part of the
+    /// form, as a section's save does, leaves the other fields out. A field that the page shows
     /// disabled or read-only, that `user` may not see or change, or that an
     /// expression hides or disables, submits nothing: it is neither validated nor written, whatever
     /// the input holds, and the other fields' expressions read it as `null`. `required_when`
@@ -676,10 +679,8 @@ impl FormInput {
     /// `Rule::unique(Post::slug).ignore(post.id)` for `"slug"`, which the resource builds over its
     /// model's typed column. On create, a field whose column is in
     /// `required_on_create` is also required, because the insert would fail without it. A row of an
-    /// import names in `imported` the columns it writes, even those that the page shows disabled or
-    /// read-only, and on edit only those (see [`ImportAction`](crate::import::ImportAction)); the
-    /// pages pass none. Once they
-    /// pass, a select whose options depend on other fields must choose among those of their
+    /// import writes its columns even where the page shows them disabled or read-only (see
+    /// [`ImportAction`](crate::import::ImportAction)). Once they pass, a select whose options depend on other fields must choose among those of their
     /// values (see [`Select::options_with`](crate::form::Select::options_with)), and one whose
     /// options the server finds as the user types, values that it labels (see
     /// [`Select::search_results_with`](crate::form::Select::search_results_with)). The errors
@@ -700,22 +701,25 @@ impl FormInput {
         form: &FormSpec,
         operation: Operation,
         user: &U,
-        input: Map<String, Value>,
+        write: Write,
         record: Option<&Map<String, Value>>,
         rules: Rules,
         required_on_create: &[&str],
-        imported: &[&str],
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Self> {
         let mut access = form.access(user).await?;
-        if let Some(saved) = saved_alone().filter(|_| operation == Operation::Edit) {
-            access.lock_others(form, &saved);
+        if let Some(part) = write.part().filter(|_| operation == Operation::Edit) {
+            access.lock_others(form, &part);
         }
+        let imported = write.imported();
+        let Write {
+            values: input, check, ..
+        } = write;
         if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
             access.lock_others(form, &[]);
         }
         let keys = ItemKeys::of(form, &input);
-        let (states, mut input) = form.resolve(operation, input, record, &access, imported)?;
+        let (states, mut input) = form.resolve(operation, input, record, &access, &imported)?;
         let rules = form
             .fields()
             .filter(|field| {
@@ -728,27 +732,25 @@ impl FormInput {
             .fold(rules, |rules, field| {
                 rules.field(field.name(), [field.field_rules().required()])
             });
-        Precognition::asked(
+        let asked = |result| Precognition::asked(check.as_ref(), result);
+        asked(
             form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
                 .await,
         )?;
-        Precognition::asked(form.check_dependent_options(operation, &input, &keys, record).await)?;
-        Precognition::asked(form.check_search_results(operation, &input, record).await)?;
-        let precognition = Precognition::current();
+        asked(form.check_dependent_options(operation, &input, &keys, record).await)?;
+        asked(form.check_search_results(operation, &input, record).await)?;
         // Each check spends one of the user's guesses, which typing mustn't.
-        if precognition.is_none() {
+        if check.is_none() {
             check_current_passwords(form, user, &input).await?;
         }
         let mut writable: Vec<&str> = form.writable(operation);
-        for name in imported {
-            if !writable.contains(name) {
+        for name in &imported {
+            if !writable.contains(&name.as_str()) {
                 writable.push(name);
             }
         }
         mutate_dehydrated(form, &mut input, |field| {
-            precognition
-                .as_ref()
-                .is_none_or(|precognition| precognition.covers(field))
+            check.as_ref().is_none_or(|check| check.covers(field))
         })?;
         let inputs: Vec<&str> = form
             .fields()
@@ -756,9 +758,10 @@ impl FormInput {
             .map(|field| field.name())
             .collect();
         let mut input = Self::new(input, &writable, &inputs);
-        if let Some(precognition) = precognition {
-            input.values.retain(|field, _| precognition.validates(field));
+        if let Some(check) = &check {
+            input.values.retain(|field, _| check.validates(field));
         }
+        input.check = check;
         if operation == Operation::Create {
             for field in form.fields() {
                 if let Some(value) = field.fill_on_create(user)? {
@@ -797,7 +800,7 @@ impl FormInput {
         record: Option<&Map<String, Value>>,
         except: Option<&str>,
     ) -> laravel::Result<()> {
-        check_relationships(form, user, &self.values, related, record, except).await
+        check_relationships(form, user, &self.values, related, record, except, self.check()).await
     }
 
     /// Stops the save of a Precognition request once its input is valid, before anything is written
@@ -816,17 +819,17 @@ impl FormInput {
         user: &U,
         decode: impl FnOnce(&mut Self),
     ) -> laravel::Result<()> {
-        let Some(precognition) = Precognition::current() else {
+        let Some(check) = self.check() else {
             return Ok(());
         };
         let mut copy = Self::of(self.values.clone());
         decode(&mut copy);
-        Precognition::asked(copy.finish())?;
-        let patch = match precognition.only() {
+        Precognition::asked(Some(check), copy.finish())?;
+        let patch = match check.only() {
             Some(only) => self.after_validation(form, operation, user, only).await?,
             None => None,
         };
-        Precognition::stop_with(patch)
+        Precognition::stop_with(Some(check), patch)
     }
 
     async fn after_validation<U: Send + Sync + 'static>(
@@ -845,7 +848,7 @@ impl FormInput {
         operation: Operation,
         user: &U,
     ) -> laravel::Result<()> {
-        stop_precognition_after_step(form, operation, user, &self.values).await
+        stop_precognition_after_step(form, operation, user, &self.values, self.check()).await
     }
 
     /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
@@ -908,6 +911,10 @@ impl FormInput {
         I::decode(std::mem::take(&mut self.inputs))
     }
 
+    pub(crate) fn check(&self) -> Option<&Precognition> {
+        self.check.as_ref()
+    }
+
     pub(crate) fn into_values(self) -> Map<String, Value> {
         self.values
     }
@@ -967,17 +974,6 @@ impl FormInput {
             Err(self.errors.into())
         }
     }
-}
-
-const SAVED_ALONE: &str = "halogen.saved_alone";
-
-pub(crate) fn save_alone(fields: Vec<String>) {
-    laravel::context::add_hidden(SAVED_ALONE, fields);
-}
-
-fn saved_alone() -> Option<Vec<String>> {
-    laravel::context::Context::current()?;
-    laravel::context::get_hidden(SAVED_ALONE)
 }
 
 async fn check_current_passwords<U: Send + Sync + 'static>(
@@ -1048,6 +1044,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
     related: &[(&str, &dyn Resource<U>)],
     record: Option<&Map<String, Value>>,
     except: Option<&str>,
+    check: Option<&Precognition>,
 ) -> laravel::Result<()> {
     let mut errors = InvalidInput::new();
     for field in form.fields() {
@@ -1123,7 +1120,7 @@ pub(crate) async fn check_relationships<U: Sync + 'static>(
             errors.add(key, format!("The selected {label} is invalid."));
         }
     }
-    Precognition::asked(if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
+    Precognition::asked(check, if errors.is_empty() { Ok(()) } else { Err(errors.into()) })
 }
 
 pub(crate) async fn stop_precognition_after_step<U: Send + Sync + 'static>(
@@ -1131,15 +1128,16 @@ pub(crate) async fn stop_precognition_after_step<U: Send + Sync + 'static>(
     operation: Operation,
     user: &U,
     values: &Map<String, Value>,
+    check: Option<&Precognition>,
 ) -> laravel::Result<()> {
-    let Some(precognition) = Precognition::current() else {
+    let Some(check) = check else {
         return Ok(());
     };
-    let patch = match precognition.only() {
+    let patch = match check.only() {
         Some(only) => step_patch(form, operation, user, only, values).await?,
         None => None,
     };
-    Precognition::stop_with(patch)
+    Precognition::stop_with(Some(check), patch)
 }
 
 async fn step_patch<U: Send + Sync + 'static>(

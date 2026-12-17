@@ -27,7 +27,7 @@ use crate::relation_manager::{
 };
 use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{offer_related, summarizes};
-use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
+use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update, Write, WriteKind};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
@@ -251,7 +251,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let stored = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(&user, input, &related)
+        .store(&user, Write::sent(WriteKind::Form, input), &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -326,7 +326,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
-    Json(mut input): Json<Map<String, Value>>,
+    Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     if !offers(
@@ -336,21 +336,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let related = panel.related_resources(&*manager);
-    if Precognition::current().is_some() {
-        // Validating isn't saving, so a save since the modal opened is no conflict yet.
-        input.remove("version");
-        let updated = manager
-            .writes()
-            .ok_or_else(|| laravel::abort(404))?
-            .update(&user, &related_key, input, &related)
-            .await;
-        return precognition::respond(updated);
-    }
     let updated = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &related_key, input, &related)
+        .update(&user, &related_key, Write::sent(WriteKind::Form, input), &related)
         .await;
+    if Precognition::current().is_some() {
+        return precognition::respond(updated);
+    }
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {

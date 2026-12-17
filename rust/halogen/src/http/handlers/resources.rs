@@ -13,7 +13,7 @@ use crate::cluster::{self, ClusterInfo, member_props};
 use crate::entries::InfolistAccess;
 use crate::errors::debug_detail;
 use crate::form::{
-    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
+    FieldAccess, download_urls, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels,
     search_result_labels,
 };
 use crate::http::middleware::{deny_guest, note_denial};
@@ -28,7 +28,7 @@ use crate::resource::decisions::ReadRecord;
 use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
     FormRecord, IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, RecordLessPage, RecordOptions, SavedRecord,
-    TableQuery, Update, lens_items,
+    TableQuery, Update, Write, WriteKind, lens_items,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
@@ -746,7 +746,7 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, input, &related)
+        .store(user, Write::sent(WriteKind::Form, input), &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -1375,28 +1375,23 @@ async fn update_record<U: PanelUser>(
     resource: &dyn Resource<U>,
     key: &str,
     query: UpdateQuery,
-    mut input: Map<String, Value>,
+    input: Map<String, Value>,
 ) -> laravel::Result<Response> {
     let slug = resource.identity().slug();
     let related = panel.related_resources(resource);
-    if query.section {
-        save_alone(input.keys().cloned().collect());
-    }
-    if Precognition::current().is_some() {
-        // Validating isn't saving, so a save since the page opened is no conflict yet.
-        input.remove("version");
-        let updated = resource
-            .writes()
-            .ok_or_else(|| laravel::abort(404))?
-            .update(user, key, input, &related)
-            .await;
-        return precognition::respond(updated);
-    }
+    let kind = if query.section {
+        WriteKind::Section
+    } else {
+        WriteKind::Form
+    };
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, input, &related)
+        .update(user, key, Write::sent(kind, input), &related)
         .await;
+    if Precognition::current().is_some() {
+        return precognition::respond(updated);
+    }
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.
     let saved = match updated {
