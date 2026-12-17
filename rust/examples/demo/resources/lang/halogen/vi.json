@@ -1168,7 +1168,6 @@
     "screens.delete.heading": "Xóa :title?",
     "screens.delete.description": "Màn hình sẽ mất. Cuộc trò chuyện đã tạo ra nó vẫn còn.",
     "screens.delete.shared": "Màn hình sẽ mất với bạn và với nhóm. Cuộc trò chuyện đã tạo ra nó vẫn còn.",
-    "screens.failed": "Không thay đổi được màn hình. Hãy thử lại.",
     "screens.open_list": "Mở danh sách",
     "screens.deleted": "Đã xóa màn hình",
     "screens.written_by": "Do :name viết, lưu ngày :date. Các số liệu là những gì bạn được xem.",

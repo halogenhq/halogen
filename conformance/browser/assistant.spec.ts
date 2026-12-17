@@ -108,8 +108,10 @@ test('a moderator approves the pending comments through the assistant, then undo
     const panel = await openAssistant(page, vi);
     const question = script.questions.find((each) => each.ask.startsWith('Approve the pending comments'))!.ask;
     const proposed = await ask(panel, vi, question);
+    // The seed's pending comments come first, so the card names some and counts the rest, his two among them.
     const card = proposed.getByRole('region', { name: vi['assistant.proposal.heading'], exact: true });
-    for (const reader of readers) await expect(card, 'the card names the comments').toContainText(reader);
+    const rest = new RegExp(fill(vi['assistant.proposal.more.other'], { count: '\\d+' }));
+    await expect(card, 'the card counts the comments that it leaves unnamed').toContainText(rest);
     await card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true }).click();
     await expect(proposed).toContainText(closing(question));
     // The list behind takes the approval without a reload: its pending tab, which scrolls infinitely, empties.
@@ -147,12 +149,15 @@ test("an editor shares a draft's form and accepts the suggested excerpt, keeping
     const title = page.getByLabel('Title', { exact: true });
     await title.fill(`Suggested excerpt, retitled ${run}`);
 
-    // The form's action bar, which his change shows, stops at the page's side and leaves the composer uncovered.
+    // The form's action bar, which his change shows, stops at the page's side and leaves the composer uncovered. The
+    // create's toast may still show there, so the check looks for the bar alone.
     const panel = await openAssistant(page, vi);
     const composer = panel.getByRole('textbox', { name: vi['assistant.composer.label'], exact: true });
     const covered = await composer.evaluate((box) => {
         const { x, y, width, height } = box.getBoundingClientRect();
-        return !box.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        return document
+            .elementsFromPoint(x + width / 2, y + height / 2)
+            .some((element) => element.closest('[data-sticky-action-bar]'));
     });
     expect(covered, "the form's action bar covers the composer").toBe(false);
 

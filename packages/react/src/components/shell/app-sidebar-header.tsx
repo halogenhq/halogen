@@ -199,7 +199,13 @@ export function PageBreadcrumbs({
                 </BreadcrumbList>
             </Breadcrumb>
             {back?.href && (
-                <Button variant="ghost" size="sm" className="min-w-0 sm:hidden" render={<PanelLink href={back.href} />}>
+                // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't.
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-w-0 shrink sm:hidden"
+                    render={<PanelLink href={back.href} />}
+                >
                     <ArrowLeftIcon className="rtl:rotate-180" />
                     <span className="truncate">{t('layout.back', { title: back.title })}</span>
                 </Button>

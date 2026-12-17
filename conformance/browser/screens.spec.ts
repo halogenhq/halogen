@@ -15,7 +15,8 @@ const PHONE = { width: 390, height: 800 };
 const QUESTION = 'How did publishing go this quarter?';
 const TITLE = 'Publishing this quarter';
 
-const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
+// The first cell with text, past a list's selection checkbox, which a screen's table has none of.
+const titlesOf = (table: Locator) => records(table).getByRole('cell').filter({ hasText: /\S/ }).first().allInnerTexts();
 
 test.describe.serial('a screen for the team', () => {
     test('the admin saves the answer as a screen, shares it and pins it', async ({ page }) => {
@@ -29,20 +30,32 @@ test.describe.serial('a screen for the team', () => {
         await expect(screen.getByRole('region', { name: 'Published by section', exact: true })).toBeVisible();
         await expect(records(screen.getByRole('table')).first()).toBeVisible();
 
+        // Saving opens the saved screen. The seed's screen of the same title is the admin's too, so the list's link is
+        // found by its address.
         await screen.getByRole('button', { name: en['screens.save'], exact: true }).click();
         await toast(page, en['screens.saved']).waitFor();
+        await page.waitForURL(/\/admin\/forge\/screens\/[^/]+$/);
+        const saved = new URL(page.url()).pathname;
         await page.goto('/admin/forge/screens');
-        await page.getByRole('link', { name: TITLE, exact: true }).first().click();
+        await page
+            .getByRole('link', { name: TITLE, exact: true })
+            .and(page.locator(`[href$="${saved}"]`))
+            .click();
         await expect(page.getByRole('heading', { level: 1, name: TITLE, exact: true })).toBeVisible();
         await expect(page.getByRole('region', { name: 'The latest', exact: true })).toBeVisible();
 
-        const more = page.getByRole('button', { name: en['actions.more'], exact: true });
-        await more.click();
-        await page.getByRole('menuitemcheckbox', { name: en['screens.share'], exact: true }).click();
-        await page.waitForLoadState('networkidle');
-        await more.click();
-        await page.getByRole('menuitemcheckbox', { name: en['screens.pin'], exact: true }).click();
-        await expect(navigation(page).getByRole('link', { name: TITLE, exact: true }).first()).toBeVisible();
+        // Its menu's checkboxes keep the menu open, so the share and the pin go in one opening.
+        const pinned = navigation(page).getByRole('link', { name: TITLE, exact: true });
+        const before = await pinned.count();
+        await page.getByRole('button', { name: en['actions.more'], exact: true }).click();
+        const share = page.getByRole('menuitemcheckbox', { name: en['screens.share'], exact: true });
+        await share.click();
+        await expect(share).toBeChecked();
+        const pin = page.getByRole('menuitemcheckbox', { name: en['screens.pin'], exact: true });
+        await pin.click();
+        await expect(pin).toBeChecked();
+        await page.keyboard.press('Escape');
+        await expect(pinned, 'the sidebar lists the pinned screen').toHaveCount(before + 1);
         await audit(page, "a screen's page");
     });
 

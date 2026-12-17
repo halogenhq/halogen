@@ -44,6 +44,7 @@ pub(crate) struct UpdateScreen {
     title: Sometimes<String>,
     shared: Sometimes<bool>,
     pinned: Sometimes<bool>,
+    source: Option<Source>,
 }
 
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
@@ -153,15 +154,20 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if shared == Some(true) && !assistant(&panel)?.can_share_screens(&user).await? {
         return Err(laravel::abort(403));
     }
+    let screen = match &input.source {
+        Some(source) => Some(called(&panel, &user, &session, &source.conversation_id, &source.tool_call_id).await?),
+        None => None,
+    };
+    let replaced = screen.is_some();
     let changes = ScreenChanges {
         title: input.title.present().map(|title| title.trim().to_owned()),
-        screen: None,
+        screen,
         shared,
         pinned: input.pinned.present().copied(),
     };
     store.update(&user, &place(&panel), &id, changes).await?;
-    notify(&panel, "screens.saved")?;
-    Ok(Redirect::back())
+    notify(&panel, if replaced { "screens.replaced" } else { "screens.saved" })?;
+    Ok(Redirect::to(format!("{}/screens/{id}", base_url(&panel))))
 }
 
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
