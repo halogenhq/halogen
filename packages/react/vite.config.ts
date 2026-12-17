@@ -135,13 +135,12 @@ const groups = [
     },
     // UI SDK's list box, behind the select and each combobox.
     { name: 'lists', test: modules('/react/src/components/ui/select\\.tsx$') },
-    // Create, Edit and View.
-    {
-        name: 'record',
-        test: modules(
-            '/react/src/components/(activity-timeline|record-view|form/resource-form|relation-managers/relation-managers)\\.tsx$',
-        ),
-    },
+    // Create and Edit: the resource's form, with its live record and the assistant's suggestions.
+    { name: 'record-form', test: modules('/react/src/components/form/resource-form\\.tsx$') },
+    // Edit and View.
+    { name: 'relations', test: modules('/react/src/components/relation-managers/relation-managers\\.tsx$') },
+    // View: the record's entries and its activity.
+    { name: 'record', test: modules('/react/src/components/(activity-timeline|record-view)\\.tsx$') },
     // The list, which a widget and a relation manager load on use.
     { name: 'table', test: modules('/react/src/components/table/data-table\\.tsx$') },
 ];
