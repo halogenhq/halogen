@@ -142,18 +142,22 @@ func queuedProblem(action *bind.Action) string {
 func (pg *resourcePages) queue(r *web.Request, run actionRun, kind queuedKind, keys []string) *web.Response {
 	label, _, err := pg.enqueue(r, run, kind, keys, "")
 
-	return pg.queued(r, label, err)
+	return pg.queued(r, label, err, web.Back())
 }
 
 // queueAlone queues the run of an action on no record of a resource's or a page's header.
 func (pg *resourcePages) queueAlone(r *web.Request, run actionRun, place runPlace) *web.Response {
 	label, _, err := pg.enqueue(r, run, place.queued, nil, place.page)
+	back := web.Back()
+	if page, ok := pg.ownPage(r, place); ok {
+		back = web.Redirect(page)
+	}
 
-	return pg.queued(r, label, err)
+	return pg.queued(r, label, err, back)
 }
 
-// A run that another run of its action holds back is refused in a toast, on the page that asked for it.
-func (pg *resourcePages) queued(r *web.Request, label string, err error) *web.Response {
+// A run that another run of its action holds back is refused in a toast, on the page that back leads to.
+func (pg *resourcePages) queued(r *web.Request, label string, err error, back *web.Response) *web.Response {
 	switch {
 	case err == nil:
 		NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": label})).
@@ -166,7 +170,7 @@ func (pg *resourcePages) queued(r *web.Request, label string, err error) *web.Re
 		return web.Fail(err)
 	}
 
-	return web.Back()
+	return back
 }
 
 // enqueue dispatches the run's batch, which its user follows, and answers the run's label and the batch. A page's run

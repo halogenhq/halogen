@@ -1,8 +1,10 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -153,8 +155,24 @@ func (pg *resourcePages) answerAlone(r *web.Request, action *bind.Action, place 
 	if err != nil {
 		return pg.actionFailed(r, err)
 	}
+	if page, ok := pg.ownPage(r, place); ok && (result == nil || result.Redirect == "") {
+		if result == nil {
+			result = &bind.Result{}
+		}
+		result.Redirect = page
+	}
 
 	return pg.panel.respond(r, result)
+}
+
+// ownPage is the page whose header holds the action, which a run goes back to when its request names none, as a
+// program's or a test's.
+func (pg *resourcePages) ownPage(r *web.Request, place runPlace) (string, bool) {
+	if place.queued != queuedPage || r.Header.Get("Referer") != "" {
+		return "", false
+	}
+
+	return cmp.Or(strings.TrimSuffix(pg.panel.base(r)+"/"+place.page, "/"), "/"), true
 }
 
 // answerOnRecord answers the request for a run on record, which the user may run action on.
