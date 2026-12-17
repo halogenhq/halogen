@@ -1,8 +1,8 @@
-//! A plugin crate's test, on the application that `halogen::testing::plugin_app` builds
-//! around a fixture user. It names nothing of the shop's, which keeps the shop's own
+//! A plugin crate's tests, on the application that `halogen::testing::plugin_app` builds
+//! around the tests' users. It names nothing of the shop's, which keeps the shop's own
 //! authentication pages out of the plugin's application.
 
-// Stands in for the plugin crate under test.
+// Stand in for the plugin crates under test.
 mod maintenance_banner {
     use halogen::{Panel, PanelId, Plugin, schema};
     use laravel::auth::Authenticatable;
@@ -11,6 +11,23 @@ mod maintenance_banner {
     pub struct MaintenanceBanner;
     impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBanner {
         const ID: &'static str = "maintenance-banner";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ();
+        fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+            panel
+        }
+    }
+}
+
+mod announcements {
+    use halogen::{Panel, PanelId, PanelUser, Plugin, schema};
+    pub trait AnnouncementsUser: PanelUser {
+        fn can_publish_announcements(&self) -> bool;
+    }
+    #[derive(Default)]
+    pub struct Announcements;
+    impl<U: AnnouncementsUser, P: PanelId> Plugin<U, P> for Announcements {
+        const ID: &'static str = "announcements";
         const SCHEMA: u32 = schema::VERSION;
         type Config = ();
         fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
@@ -46,3 +63,57 @@ async fn the_banner_shows_above_the_dashboard(app: Application) {
         .assert_ok();
 }
 //#endregion testing/extensions/3
+
+//#region testing/extensions/tests-own-user
+use announcements::{Announcements, AnnouncementsUser};
+use laravel::auth::Authenticatable;
+use laravel::hash::PasswordHash;
+use serde::Serialize;
+
+/// A colleague, whom the announcements let publish when they edit.
+#[derive(Clone, Serialize)]
+pub struct Colleague {
+    pub id: i64,
+    pub edits: bool,
+}
+
+impl Authenticatable for Colleague {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl AnnouncementsUser for Colleague {
+    fn can_publish_announcements(&self) -> bool {
+        self.edits
+    }
+}
+
+pub fn colleagues() -> Application {
+    let panel = Panel::new(any_user::<Colleague>)
+        .renderer::<React>()
+        .plugin::<Announcements>();
+    plugin_app(env!("CARGO_MANIFEST_DIR"), panel).create()
+}
+
+#[laravel::test(app = colleagues)]
+async fn a_reader_opens_the_dashboard(app: Application) {
+    app.get("/admin")
+        .acting_as(&Colleague {
+            id: 2,
+            edits: false,
+        })
+        .await
+        .assert_ok();
+}
+//#endregion testing/extensions/tests-own-user
