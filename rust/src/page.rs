@@ -203,6 +203,11 @@ impl<U: TagsUser> halogen::ResourceHooks for TagResource<U> {
         query.filter(Tag::r#type.eq(page.stored_type()))
     }
 
+    /// A tag goes by its name in the reader's language, in a delete's confirmation and its toast.
+    fn record_title(tag: &Tag) -> String {
+        name_of(tag, &halogen::i18n::locale())
+    }
+
     fn form(form: Form<Tag>) -> Form<Tag> {
         form
     }
