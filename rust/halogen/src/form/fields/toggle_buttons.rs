@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use super::select::{labelled, unmatched_option};
 use crate::form::{Field, FormValue, List, SchemaError, field};
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
@@ -33,6 +34,7 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
 struct ToggleButtonsSpec {
     field: Field,
     options: Vec<SelectOption>,
+    option_labels: CatalogLabels<String>,
     colors: BTreeMap<String, Color>,
     icons: BTreeMap<String, Icon>,
     boolean: bool,
@@ -41,7 +43,7 @@ struct ToggleButtonsSpec {
     columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
     disabled: Option<Arc<DisabledFn>>,
-    tooltips: BTreeMap<String, String>,
+    tooltips: BTreeMap<String, Label>,
     size: Option<ActionSize>,
     hidden_button_labels: bool,
     full_width: bool,
@@ -76,6 +78,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             spec: ToggleButtonsSpec {
                 field,
                 options: Vec::new(),
+                option_labels: CatalogLabels::default(),
                 colors: BTreeMap::new(),
                 icons: BTreeMap::new(),
                 boolean: false,
@@ -96,13 +99,14 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
     /// Shows a tooltip on the buttons of some options, as `(value, text)` pairs, such as
     /// `[("wifi", "Wi-Fi for every guest")]`, which
     /// [`hidden_button_labels`](ToggleButtons::hidden_button_labels) needs, before or after the
-    /// options. The panel fails to boot when a value isn't one of the options.
+    /// options. A text is words or a catalog's key, which reads in the request's locale. The panel
+    /// fails to boot when a value isn't one of the options.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to a string, a number or a boolean.
     #[track_caller]
-    pub fn tooltips<O: Serialize, D: Into<String>>(
+    pub fn tooltips<O: Serialize, D: Into<Label>>(
         self,
         tooltips: impl IntoIterator<Item = (O, D)>,
     ) -> ToggleButtons<M, V, Tipped> {
@@ -142,14 +146,15 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
     /// A value serializes to a string, a number or a boolean of the column's type, or of its items'
     /// type on a list column, as in `[(Status::Draft, "Draft")]`, `[(1, "Low"), (2, "High")]` or
-    /// `[(true, "Open"), (false, "Closed")]`.
+    /// `[(true, "Open"), (false, "Closed")]`. A label is words or a catalog's key, which reads in the
+    /// request's locale.
     ///
     /// # Panics
     ///
     /// When the options are already set, or when a value isn't one the column takes, repeats another
     /// or mixes a boolean with other values, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.field.name();
         assert!(
             self.spec.options.is_empty() && !self.spec.boolean,
@@ -178,6 +183,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
                 self.spec.options.iter().all(|option| option.value != value),
                 "the `{name}` toggle buttons have two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             self.spec.options.push(SelectOption::new(value, label));
         }
         self.spec.allow_options();
@@ -382,10 +388,12 @@ impl ToggleButtonsSpec {
     }
 
     fn to_builtin(&self) -> schema::ToggleButtons {
+        let mut options = self.options.clone();
+        self.option_labels.relabel_options(&mut options);
         schema::ToggleButtons {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
-            options: self.options.clone(),
+            options,
             colors: self.colors.clone(),
             icons: self.icons.clone(),
             boolean: self.boolean,
@@ -394,7 +402,11 @@ impl ToggleButtonsSpec {
             columns: self.columns,
             grid_direction: self.grid_direction,
             disabled_options: self.disabled_values(),
-            tooltips: self.tooltips.clone(),
+            tooltips: self
+                .tooltips
+                .iter()
+                .map(|(value, text)| (value.clone(), text.text()))
+                .collect(),
             size: self.size,
             hidden_button_labels: self.hidden_button_labels,
             full_width: self.full_width,

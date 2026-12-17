@@ -167,7 +167,7 @@ Import `laravel::time::ToSpan` for `48.hours()`. The closure returns `Some(Color
 
 ### Record tooltips [#tooltip_with]
 
-Use `tooltip_with` to return text or optional text for hover and focus. With `halogen::HasLabel` in scope, `order.status.label()` supplies the wording.
+Use `tooltip_with` to return text or optional text for hover and focus. With `halogen::HasLabel` in scope, `order.status.label().text()` supplies the wording, in the request's locale.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/icon_column.rs#tables/icon-column/13]
 

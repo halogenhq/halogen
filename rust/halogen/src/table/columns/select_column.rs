@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use super::{editable, editable_cell_state};
 use crate::PanelUser;
 use crate::form::{FormValue, OPTIONS_LIMIT};
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::{ErasedRecord, RecordFn, RecordOptions};
@@ -33,6 +33,7 @@ pub struct SelectColumn<M, V> {
 struct SelectColumnSpec {
     column: Column,
     builtin: schema::SelectColumn,
+    option_labels: CatalogLabels<String>,
     placeholder: Option<Label>,
     relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
@@ -60,6 +61,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                     nullable: V::NULLABLE,
                     ..schema::SelectColumn::default()
                 },
+                option_labels: CatalogLabels::default(),
                 placeholder: None,
                 relationship: None,
                 disabled_options: None,
@@ -71,15 +73,17 @@ impl<M, V: FormValue> SelectColumn<M, V> {
 
     /// Sets the options as `(value, label)` pairs, shown in this order. A value serializes to a
     /// string or a number of the column's type, as in `[(Status::Draft, "Draft")]` or
-    /// `[(1, "Low"), (2, "High")]`.
+    /// `[(1, "Low"), (2, "High")]`. A label is words or a catalog's key, which reads in the request's
+    /// locale.
     ///
     /// # Panics
     ///
     /// When a value isn't one the column takes, or repeats another, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         let name = self.spec.column.name();
         let mut choices: Vec<SelectOption> = Vec::new();
+        self.spec.option_labels = CatalogLabels::default();
         for (value, label) in options {
             let value = match serde_json::to_value(value) {
                 Ok(Value::String(text)) => text,
@@ -94,6 +98,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                 choices.iter().all(|known| known.value != value),
                 "the `{name}` select column has two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             choices.push(SelectOption::new(value, label));
         }
         self.spec.builtin.options = choices;
@@ -211,13 +216,14 @@ impl ColumnSpec for SelectColumnSpec {
                 .collect(),
             None => Vec::new(),
         };
-        schema::SelectColumn {
+        let mut builtin = schema::SelectColumn {
             column: self.column.base(),
             disabled_options,
             placeholder: self.placeholder.as_ref().map(Label::text),
             ..self.builtin.clone()
-        }
-        .into()
+        };
+        self.option_labels.relabel_options(&mut builtin.options);
+        builtin.into()
     }
 
     fn column(&self) -> &Column {

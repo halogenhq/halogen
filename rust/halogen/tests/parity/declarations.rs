@@ -2915,7 +2915,7 @@ enum Window {
 }
 
 impl HasLabel for Window {
-    fn label(&self) -> String {
+    fn label(&self) -> halogen::i18n::Label {
         match self {
             Self::Quarter => "Last 12 weeks".into(),
             Self::Year => "This year".into(),

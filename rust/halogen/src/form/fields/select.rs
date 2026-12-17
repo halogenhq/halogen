@@ -17,7 +17,7 @@ use crate::form::{
     Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, MorphOptions, Operation,
     RuleKind, SchemaError, field, item_fields, located,
 };
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, Marker, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -48,6 +48,7 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    option_labels: CatalogLabels<String>,
     descriptions: BTreeMap<String, String>,
     icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
@@ -113,14 +114,15 @@ impl<M, V: FormValue> Select<M, V> {
 
     /// Sets the options as `(value, label)` pairs, shown in this order, and allows only their values.
     /// A value serializes to a string or a number of the column's type, or of its items' type on a
-    /// list column, as in `[(Status::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`.
+    /// list column, as in `[(Status::Draft, "Draft")]` or `[(1, "Low"), (2, "High")]`. A label is
+    /// words or a catalog's key, which reads in the request's locale.
     ///
     /// # Panics
     ///
     /// When the options are already set, or when a value isn't one the column takes or repeats
     /// another, so that the panel fails to boot.
     #[track_caller]
-    pub fn options<O: Serialize, L: Into<String>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
+    pub fn options<O: Serialize, L: Into<Label>>(mut self, options: impl IntoIterator<Item = (O, L)>) -> Self {
         self.spec.assert_no_options();
         self.spec.options = self.choices(options);
         self.spec.allow_options();
@@ -156,7 +158,7 @@ impl<M, V: FormValue> Select<M, V> {
         G: Into<String>,
         I: IntoIterator<Item = (O, L)>,
         O: Serialize,
-        L: Into<String>,
+        L: Into<Label>,
     {
         assert!(
             self.spec.option_groups.is_empty() && self.spec.field.options_from().is_none() && !self.spec.boolean,
@@ -412,7 +414,10 @@ impl<M, V: FormValue> Select<M, V> {
     }
 
     #[track_caller]
-    fn choices<O: Serialize, L: Into<String>>(&self, options: impl IntoIterator<Item = (O, L)>) -> Vec<SelectOption> {
+    fn choices<O: Serialize, L: Into<Label>>(
+        &mut self,
+        options: impl IntoIterator<Item = (O, L)>,
+    ) -> Vec<SelectOption> {
         let name = self.spec.field.name();
         let mut choices: Vec<SelectOption> = Vec::new();
         for (value, label) in options {
@@ -439,6 +444,7 @@ impl<M, V: FormValue> Select<M, V> {
                     .all(|known| *known != value),
                 "the `{name}` select has two options with the value `{value}`"
             );
+            let label = self.spec.option_labels.add(value.clone(), label.into());
             choices.push(SelectOption::new(value, label));
         }
         choices
@@ -505,6 +511,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
                 field,
                 options: Vec::new(),
                 option_groups: Vec::new(),
+                option_labels: CatalogLabels::default(),
                 descriptions: BTreeMap::new(),
                 icons: BTreeMap::new(),
                 disabled: None,
@@ -742,6 +749,7 @@ impl SelectSpec {
 
     fn detailed(&self, options: &[SelectOption]) -> Vec<SelectOption> {
         let mut options = options.to_vec();
+        self.option_labels.relabel_options(&mut options);
         for option in &mut options {
             if let Some(description) = self.descriptions.get(&option.value) {
                 option.description = Some(description.clone());
@@ -1348,9 +1356,11 @@ mod tests {
     use crate::form::{
         CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput,
     };
+    use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
     use crate::resource::{Write, WriteKind};
+    use crate::{HasLabel, HasOptions};
 
     struct Column<T>(&'static str, PhantomData<fn() -> T>);
 
@@ -1638,6 +1648,51 @@ mod tests {
         assert!(errors(open(), json!(true)).is_empty());
         assert!(errors(open(), json!(false)).is_empty());
         assert_eq!(errors(open(), json!("maybe")).len(), 1);
+    }
+
+    /// A plan of the shelf, whose calendar a catalog labels.
+    #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Plan {
+        Calendar,
+        Draft,
+    }
+
+    impl HasLabel for Plan {
+        fn label(&self) -> Label {
+            match self {
+                Self::Calendar => TestCatalog::Calendar.into(),
+                Self::Draft => "Draft".into(),
+            }
+        }
+    }
+
+    impl HasOptions for Plan {
+        const VALUES: &'static [Self] = &[Self::Calendar, Self::Draft];
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_catalogs_option_labels_read_in_the_requests_locale(_app: laravel::Application) {
+        let plan = Column::<Plan>("plan", PhantomData);
+        let select = Select::<Post, _>::new(plan).enum_options();
+        let options =
+            |select: &Select<Post, Plan>| serde_json::to_value(select.spec.to_schema()).unwrap()["options"].clone();
+        assert_eq!(
+            options(&select),
+            json!([{ "value": "calendar", "label": "Calendar" }, { "value": "draft", "label": "Draft" }])
+        );
+        crate::i18n::set_locale("vi");
+        assert_eq!(
+            options(&select),
+            json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
+            "the catalog's label reads in each request's locale, the words as they are"
+        );
     }
 
     #[test]

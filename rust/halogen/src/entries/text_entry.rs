@@ -13,7 +13,7 @@ use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryRelationSpec, EntrySpec, entry, entry_component, form_entry};
 use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
 use crate::form::{self, FileStorage, FileVisibility, List, RelatedValue};
-use crate::i18n::Label;
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationValue, Text};
 use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{
@@ -54,6 +54,7 @@ struct TextEntrySpec {
     builtin: schema::TextEntry,
     prefix: Option<Label>,
     suffix: Option<Label>,
+    labels: CatalogLabels<Value>,
     relation: Option<(TypeId, &'static str)>,
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
@@ -223,6 +224,7 @@ impl<M, V, S> TextEntry<M, V, S> {
                 builtin: schema::TextEntry::default(),
                 prefix: None,
                 suffix: None,
+                labels: CatalogLabels::default(),
                 relation,
                 aggregate: None,
                 rendering: None,
@@ -302,24 +304,23 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows each value as a label, as in `[("draft", "Draft"), ("review", "In review")]`, or
-    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A value
-    /// without one shows as it is. A later label for the same value replaces the earlier one.
+    /// `Status::options()` for a type that implements [`HasOptions`](crate::HasOptions). A catalog's
+    /// key reads in the request's locale. A value without one shows as it is. A later label for the
+    /// same value replaces the earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
     where
         V: Serialize,
     {
         for (value, label) in labels {
             let value = self.spec.json(value.into());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
-            self.spec.builtin.labels.push(ValueLabel {
-                value,
-                label: label.into(),
-            });
+            let label = self.spec.labels.add(value.clone(), label.into());
+            self.spec.builtin.labels.push(ValueLabel { value, label });
         }
         self
     }
@@ -711,13 +712,14 @@ impl EntrySpec for TextEntrySpec {
     }
 
     fn to_builtin(&self) -> schema::Component {
-        schema::TextEntry {
+        let mut builtin = schema::TextEntry {
             entry: self.entry.to_schema(),
             prefix: self.prefix.as_ref().map(Label::text),
             suffix: self.suffix.as_ref().map(Label::text),
             ..self.builtin.clone()
-        }
-        .into()
+        };
+        self.labels.relabel(&mut builtin.labels);
+        builtin.into()
     }
 
     fn state(&self, record: &ErasedRecord<'_>, attributes: &Map<String, Value>) -> laravel::Result<Value> {

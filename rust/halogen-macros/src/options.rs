@@ -1,60 +1,44 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr, Variant};
+use syn::{Data, DeriveInput, Expr, Fields, Ident, LitStr, Variant};
 
 pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasLabel")?;
     let name = &input.ident;
     let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
-    let mut texts = Vec::new();
     let mut labels = Vec::new();
     for variant in &variants {
         let ident = &variant.ident;
-        let (text, label) = label_of(variant)?;
-        texts.push(quote!(Self::#ident => #text,));
-        labels.push(quote!(#name::#ident => #label,));
+        let label = label_of(variant)?;
+        labels.push(quote!(Self::#ident => ::halogen::i18n::Label::from(#label),));
     }
     Ok(quote! {
         impl #impl_generics ::halogen::HasLabel for #name #type_generics #where_clause {
-            fn label(&self) -> ::std::string::String {
+            fn label(&self) -> ::halogen::i18n::Label {
                 match self {
-                    #(#texts)*
+                    #(#labels)*
                 }
             }
         }
 
         impl #impl_generics ::core::convert::From<#name #type_generics> for ::halogen::i18n::Label #where_clause {
             fn from(value: #name #type_generics) -> Self {
-                match value {
-                    #(#labels)*
-                }
+                ::halogen::HasLabel::label(&value)
             }
         }
     })
 }
 
-fn label_of(variant: &Variant) -> syn::Result<(TokenStream, TokenStream)> {
+fn label_of(variant: &Variant) -> syn::Result<TokenStream> {
     let label = variant
         .attrs
         .iter()
-        .find(|attribute| attribute.path().is_ident("label"));
-    let words = match label.map(|attribute| attribute.parse_args::<Expr>()).transpose()? {
-        Some(Expr::Lit(ExprLit {
-            lit: Lit::Str(words), ..
-        })) => words,
-        Some(key) => {
-            return Ok((
-                quote!(::halogen::i18n::Catalog::message(#key)),
-                quote!(::halogen::i18n::Label::from(#key)),
-            ));
-        }
-        None => LitStr::new(&sentence(&variant.ident), variant.ident.span()),
-    };
-    Ok((
-        quote!(::std::string::String::from(#words)),
-        quote!(::halogen::i18n::Label::from(#words)),
-    ))
+        .find(|attribute| attribute.path().is_ident("label"))
+        .map(|attribute| attribute.parse_args::<Expr>())
+        .transpose()?;
+    let words = LitStr::new(&sentence(&variant.ident), variant.ident.span());
+    Ok(label.map_or_else(|| quote!(#words), |label| quote!(#label)))
 }
 
 pub(crate) fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {

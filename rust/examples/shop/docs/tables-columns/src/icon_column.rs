@@ -210,7 +210,7 @@ pub mod tooltip {
             //#region tables/icon-column/13
             IconColumn::new(Order::status)
                 .icons(OrderStatus::icons())
-                .tooltip_with(|order: &Order| order.status.label()),
+                .tooltip_with(|order: &Order| order.status.label().text()),
             //#endregion tables/icon-column/13
         ))
     }

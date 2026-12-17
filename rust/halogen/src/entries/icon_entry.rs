@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{EntryBase, EntrySpec, entry, entry_component, form_entry};
+use crate::i18n::{CatalogLabels, Label};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, Color, Icon, IconSize, ValueColor, ValueIcon, ValueLabel};
 
@@ -28,6 +29,7 @@ pub struct IconEntry<M, V> {
 struct IconEntrySpec {
     entry: EntryBase,
     builtin: schema::IconEntry,
+    labels: CatalogLabels<Value>,
 }
 
 impl<M, V> std::fmt::Debug for IconEntry<M, V> {
@@ -43,6 +45,7 @@ impl<M, V> IconEntry<M, V> {
             spec: IconEntrySpec {
                 entry: EntryBase::new(column.name()),
                 builtin: schema::IconEntry::default(),
+                labels: CatalogLabels::default(),
             },
             model: PhantomData,
         }
@@ -133,23 +136,22 @@ impl<M, V> IconEntry<M, V> {
 
     /// Names each value's icon, as in `Status::options()`: the label shows beside the icon, or on
     /// hover and focus of it with [`icon_only`](Self::icon_only), and assistive technology reads it.
-    /// A later label for the same value replaces the earlier one.
+    /// A catalog's key reads in the request's locale. A later label for the same value replaces the
+    /// earlier one.
     ///
     /// # Panics
     ///
     /// When a value doesn't serialize to JSON, so that the panel fails to boot.
     #[track_caller]
-    pub fn labels<K: Into<V>, L: Into<String>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
+    pub fn labels<K: Into<V>, L: Into<Label>>(mut self, labels: impl IntoIterator<Item = (K, L)>) -> Self
     where
         V: Serialize,
     {
         for (value, label) in labels {
             let value = self.spec.json(value.into());
             self.spec.builtin.labels.retain(|entry| entry.value != value);
-            self.spec.builtin.labels.push(ValueLabel {
-                value,
-                label: label.into(),
-            });
+            let label = self.spec.labels.add(value.clone(), label.into());
+            self.spec.builtin.labels.push(ValueLabel { value, label });
         }
         self
     }
@@ -196,11 +198,12 @@ impl EntrySpec for IconEntrySpec {
     }
 
     fn to_builtin(&self) -> schema::Component {
-        schema::IconEntry {
+        let mut builtin = schema::IconEntry {
             entry: self.entry.to_schema(),
             ..self.builtin.clone()
-        }
-        .into()
+        };
+        self.labels.relabel(&mut builtin.labels);
+        builtin.into()
     }
 }
 
