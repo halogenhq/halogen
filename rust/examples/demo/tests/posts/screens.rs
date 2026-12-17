@@ -175,10 +175,17 @@ async fn a_shared_screen_counts_the_posts_that_each_viewer_reads(app: Applicatio
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let contributor = staff(Role::Contributor).await?;
+    // The contributor's own posts, and an author's, which only the admin counts.
     Post::factory()
         .for_(Post::user, &contributor)
         .recycle(&forge)
         .count(2)
+        .create()
+        .await?;
+    Post::factory()
+        .for_(Post::user, &staff(Role::Author).await?)
+        .recycle(&forge)
+        .count(3)
         .create()
         .await?;
     let screen = saved(&app, &admin, desk()).await;
@@ -239,6 +246,26 @@ async fn a_screen_that_asks_too_much_is_refused_at_its_path(app: Application) ->
             .await;
         provider.assert_sent(|step| refused_at(step, path));
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_screen_past_the_contracts_bounds_is_refused_before_any_read(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let year_and_a_day = json!({ "title": "Every day", "parts": [
+        { "type": "chart", "resource": "posts", "chart": "line", "aggregate": "count",
+          "date": "published_at", "interval": "day", "last": 367 },
+        { "type": "stats", "stats": [
+            { "label": "Published", "resource": "posts", "aggregate": "count", "date": "published_at", "days": 367 }
+        ] }
+    ] });
+    app.halogen()
+        .tenant(&forge)
+        .resolve_screen(&editor, year_and_a_day)
+        .await
+        .assert_fault("parts[0].last", "At most 366.")
+        .assert_fault("parts[1].stats[0].days", "At most 366.");
     Ok(())
 }
 
@@ -304,6 +331,68 @@ async fn a_calls_screen_shows_the_toast_that_waits_once(app: Application) -> lar
     };
     open().await.assert_halogen().flash("toasts.0.title", "Screen saved");
     open().await.assert_halogen().missing_flash("toasts");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_screen_of_an_earlier_answer_still_shows_and_saves(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call("show-screen", json!({ "title": "The desk", "parts": desk() })),
+        Reply::text("Here it is."),
+        Reply::text("Noted."),
+        Reply::text("Noted again."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&editor);
+    let first = assistant.send("How is the desk?").await;
+    let call = first
+        .parts()
+        .iter()
+        .find_map(|part| match part {
+            ConversationPart::Tool(tool) if tool.tool_name == "show-screen" => Some(tool.tool_call_id.clone()),
+            _ => None,
+        })
+        .expect("the assistant showed a screen");
+    // The later answers empty the first one's results.
+    assistant.send("Thanks").await;
+    assistant.send("And now?").await;
+    let conversation = assistant.conversation().expect("the conversation");
+
+    app.get(format!(
+        "/admin/forge/assistant/conversations/{conversation}/calls/{call}/screen/0"
+    ))
+    .acting_as_past_challenge(&editor)
+    .await
+    .assert_status(200);
+    app.post(SCREENS)
+        .json(json!({ "source": { "conversationId": conversation, "toolCallId": call } }))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_acting_as_someone_else_has_none_of_their_screens(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let screen = saved(&app, &editor, desk()).await;
+    for path in [SCREENS.to_owned(), screen.clone(), format!("{screen}/0")] {
+        app.get(&path)
+            .acting_as_past_challenge(&editor)
+            .impersonated_by(&admin)
+            .await
+            .assert_status(404);
+    }
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&editor)
+        .impersonated_by(&admin)
+        .await
+        .assert_halogen();
+    let navigation = page.prop("panel.navigation").expect("the panel shares its navigation");
+    assert!(!navigation.to_string().contains("/screens"), "{navigation}");
     Ok(())
 }
 
