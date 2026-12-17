@@ -82,6 +82,12 @@ pub trait EntrySpec: Send + Sync + 'static {
         let _ = relations;
     }
 
+    /// What keeps the entry, as its setters left it, from showing, which the boot of the resource that
+    /// holds it reports. None by default.
+    fn problems(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The relation that the entry shows, which the View page loads with the record: a relationship
     /// entry's relation method, by its type.
     fn relation(&self) -> Option<TypeId> {

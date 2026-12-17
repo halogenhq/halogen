@@ -70,8 +70,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `OauthAuthorizeProps` in the contract takes `server`, the URL that the client asks for and its label.
 - A plugin's related value takes files: the field's upload rules, `HostField::uploads(FileRules::new()..)` in Rust and `Uploads(form.NewFileRules()..)` in Go, let it upload through the panel's upload route, and its component gets `upload`, core's `FieldUpload`, which resolves to the file's token. The save takes the file as a stream, with `Save::upload` (and `Check::upload`) in Rust and `save.Upload` in Go, and deletes the upload once it commits. `CustomField` in the contract takes `upload`, of `CustomFieldUpload`.
 - A related value removes what it wrote outside the database once the save rolls back, with `Save::on_rollback` in Rust and `save.OnRollback` in Go; copies itself to a record that `ReplicateAction` made, with `replicate` in Rust and `form.RelatedReplicator` in Go; and reads an import's cell, with `IMPORTS` and `import` in Rust and `form.RelatedImporter` in Go.
+- Go: a related value checks its whole value beside the field's rules with `form.RelatedChecker`, whose `form.Check` finds the field's uploads, as Rust's `check` does. Both editions check an upload against the field's rules again at the save, and a precognitive request gets a check's errors of the fields that it asks about alone.
 - A reorderable table and a has-many repeater keep their order in a nullable integer column too, as Spatie's `order_column`, which a write fills: an `Option` of `i16`, `i32` or `i64` in Rust, and a pointer to an integer in Go.
 - Go: a table paged by cursor sorts by a related record's column when neither it nor the foreign key may hold NULL, as Rust does. The page reads its records' keys through the join, then the records.
+- A stat's value, and a value of its description, can be a moment, a size or a length of time, which the browser writes in the reader's locale and a moment in their time zone: `Formatted` with `Stat::description_value` in Rust, and `widgets.Since`, `Date`, `DateTime`, `Time`, `Bytes` and `Duration` with `DescriptionValue` in Go. The Forge's venues say how long ago their last meetup was.
+- `Stat` in the contract takes `valueFormat` and `descriptionValues` (`ValueFormat`, `FormattedValue`), and `@halogenhq/core/formatted-value` exports `formatValue` and `replaceValues`.
 
 ### Changed
 
@@ -163,6 +166,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Rust, a resource generic over its user, as a plugin's is, takes a hook that names no user, such as `record_title`, which failed to compile for want of the user's type.
+- Rust: a repeatable entry's `table` and `schema`, and a choice field's `descriptions`, `icons`, `colors` and `tooltips` and its options, take either order, as in Go. A table with another number of columns than the schema's components, a detail for no option, and toggle buttons that hide a label with no icon or tooltip fail the boot with the others. `table` before `schema` panicked, and so did a detail before its options.
+- Rust: a store resource's form and a filter's form take the form's check at boot, and a custom block's form as it loads, as a resource's form does. An expression cycle or an invalid `regex` there went unreported.
 
 ## [0.4.1] - 2026-12-17
 

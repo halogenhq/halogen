@@ -1,7 +1,7 @@
 {
     "compilerOptions": {
         "target": "ES2022",
-        "lib": ["ES2022", "ES2023.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+        "lib": ["ES2022", "ES2023.Intl", "ES2025.Intl", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
         "module": "ESNext",
         "moduleResolution": "bundler",
         "customConditions": ["@halogenhq/source"],

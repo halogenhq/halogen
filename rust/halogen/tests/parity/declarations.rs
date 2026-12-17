@@ -44,7 +44,7 @@ use halogen::table::{
 };
 use halogen::testing::dashboard_schema;
 use halogen::widgets::{
-    ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue, Widgets,
+    ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Formatted, Interval, Stat, TrendValue, Widgets,
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions,
@@ -3011,6 +3011,22 @@ fn chart_widgets() -> Vec<Built> {
     ]
 }
 
+fn stat_values() -> Vec<Built> {
+    let at = |text: &str| text.parse::<Timestamp>().unwrap();
+    vec![Built::data([(
+        "backups-overview",
+        json!({
+            "stats": [
+                Stat::new("Archives", Formatted::bytes(1_250_000_000))
+                    .description("Newest on :newest, after :took")
+                    .description_value("newest", Formatted::date(at("2026-12-17T09:30:00Z")))
+                    .description_value("took", Formatted::duration(std::time::Duration::from_secs(125))),
+                Stat::new("Ends at", Formatted::time(at("2026-12-17T21:00:00Z"))),
+            ],
+        }),
+    )])]
+}
+
 /// What a dashboard's widgets read: the section whose posts they count, every section unless set.
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct NewsroomFilters {
@@ -3202,6 +3218,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("morph-to-select", morph_to_select),
         ("tree-select", tree_select),
         ("chart-widgets", chart_widgets),
+        ("stat-values", stat_values),
         ("dashboards", dashboards),
         ("table-counts", table_counts),
         ("editable-columns", editable_columns),

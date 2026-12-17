@@ -19,7 +19,7 @@ use super::fields::select::{OptionsFrom, SearchOptions};
 use super::input::FormValue;
 use super::json_schema::{any, nullable};
 use super::layouts::hide_within;
-use super::rules::FieldRules;
+use super::rules::{FieldRules, SchemaError};
 use super::state::StateHook;
 use super::text::{Slot, Text};
 use super::{FieldAccess, Operation};
@@ -114,6 +114,7 @@ pub struct Field {
     translatable: bool,
     locale_map: bool,
     required_locales: Vec<String>,
+    option_problem: Option<SchemaError>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,6 +200,7 @@ impl Field {
             translatable: false,
             locale_map: false,
             required_locales: Vec::new(),
+            option_problem: None,
         }
     }
 
@@ -1057,6 +1059,16 @@ impl Field {
 
     pub(crate) fn set_options_from(&mut self, options: OptionsFrom) {
         self.options_from = Some(options);
+    }
+
+    pub(crate) fn option_problem(&self) -> Option<&SchemaError> {
+        self.option_problem.as_ref()
+    }
+
+    // A choice field sets it after each setter of its options or of what they show, so that the boot
+    // reports it whichever came first.
+    pub(crate) fn set_option_problem(&mut self, problem: Option<SchemaError>) {
+        self.option_problem = problem;
     }
 
     pub(crate) fn search_options(&self) -> Option<&SearchOptions> {
