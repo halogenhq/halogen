@@ -1,8 +1,8 @@
 // The newsroom asks The Forge's assistant, whose provider is the script that both Forges read,
 // `conformance/assistant/script.json`: it makes the panel's own tool calls as the user, and words its answer from what
 // they returned. Minh Nguyen, an editor, finds the posts in review in a table of the answer that sorts in place, and
-// publishes the ready ones through one card that waits for his approval, which a post's timeline tells as his "via the
-// assistant". On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
+// opens it as a page with the assistant beside it; his publish of the ready posts is `assistant-publish.spec.ts`, which
+// runs last. On a phone the assistant covers the page and the table stacks as cards. Chi Vo, a
 // moderator, approves the pending comments that she filed for the run and undoes it from the step. Dung Hoang, a
 // viewer, is refused with who may, and a question that the script doesn't know says that it is a script. An answer
 // that a poisoned record would lead to, with an image and links out of the panel, makes no request out of it. Minh and
@@ -10,20 +10,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { fill, words } from './backend';
-import {
-    answers,
-    ask,
-    audit,
-    closing,
-    closingPattern,
-    expect,
-    openAssistant,
-    records,
-    script,
-    signIn,
-    test,
-    toast,
-} from './support';
+import { answers, ask, audit, closing, expect, openAssistant, records, script, signIn, test, toast } from './support';
 
 const vi = words('vi');
 const en = words('en');
@@ -47,9 +34,7 @@ async function pendingComment(page: Page, name: string) {
 
 const titlesOf = (table: Locator) => records(table).getByRole('cell').first().allInnerTexts();
 
-test('an editor finds the posts in review in the answer, and publishes the ready ones once he approves', async ({
-    page,
-}) => {
+test('an editor finds the posts in review in a table of the answer, which sorts in place', async ({ page }) => {
     await signIn(page, 'editor');
     await page.goto('/admin/forge');
     const panel = await openAssistant(page, vi);
@@ -86,24 +71,6 @@ test('an editor finds the posts in review in the answer, and publishes the ready
     await expect(page.getByRole('heading', { level: 1, name: 'Review desk', exact: true })).toBeVisible();
     await expect(panel, 'the assistant stays open from page to page').toBeVisible();
     await expect(answers(panel, vi)).toHaveCount(1);
-
-    // One card for the whole batch, which names the posts and waits for Minh beside the page.
-    const proposed = await ask(panel, vi, 'Publish the ready ones');
-    const card = proposed.getByRole('region', { name: vi['assistant.proposal.heading'], exact: true });
-    await expect(card.getByRole('listitem').first(), 'the card names the posts').toBeVisible();
-    const approve = card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true });
-    await expect(approve, 'one call proposes every ready post').toHaveCount(1);
-    const first = await card.getByRole('link').first().getAttribute('href');
-    expect(first, 'the card links each post that it names').not.toBeNull();
-    await audit(page, 'a proposal in the assistant');
-    await approve.click();
-    await expect(proposed).toContainText(closingPattern('Publish the ready ones'));
-    await expect(card, 'the answered card is gone').toHaveCount(0);
-
-    // A published post's timeline tells the publish as Minh's, through the assistant.
-    await page.goto(first!.replace(/\/edit$/, ''));
-    await page.getByRole('heading', { name: vi['activity.heading'], exact: true }).scrollIntoViewIfNeeded();
-    await expect(page.getByText(fill(vi['activity.via_assistant'], { name: 'Minh Nguyen' })).first()).toBeVisible();
 });
 
 test('the assistant covers a phone, and its table stacks as cards', async ({ browser }) => {
