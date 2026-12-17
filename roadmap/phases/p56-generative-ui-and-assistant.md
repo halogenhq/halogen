@@ -406,7 +406,7 @@ The model is untrusted, as is every record that it reads. Instructions lower the
 | A stale write | The version that `get-record` gave | `update-record` with an old one writes nothing |
 | A request from another site | The panel's CSRF check. Reads change nothing. | Each write without the token |
 | The provider's key | Never in a prop, a log, an error or `Debug` | An error that echoes it is reported without it |
-| A screen that asks too much | 12 parts, 6 figures, 50 groups, page sizes of the table, the declared filters alone | One over each limit is refused with its path |
+| A screen that asks too much | 12 parts, 6 figures, 50 groups, page sizes of the table, the declared filters alone | One part, figure or undeclared filter over is refused with its path; a `per_page` that the table doesn't offer is clamped to one that it does; past 49 values, the rest count as "Other" |
 | A shared screen that shows what its viewer may not see | Resolved as the viewer, part by part | A contributor opens an editor's screen and counts his own posts |
 | Contents in the logs | Spans hold the provider, the model, counts and tool names. A refusal is `AuthorizationDenied` with the origin. | The spans of a run hold none of its text |
 

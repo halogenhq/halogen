@@ -43,7 +43,7 @@ use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, Conversation, DatabaseNotification, DiscussionMessage, OauthClient,
-    PostPolicy, Publication, SavedView, User,
+    PostPolicy, Publication, SavedView, Screen, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -199,9 +199,12 @@ pub fn panel() -> Panel<User> {
         // Staff ask the assistant about the newsroom in their own words, and approve each write it proposes. Without
         // `AI_PROVIDER`, a script of The Forge's own answers its few questions, so the public demo needs no key.
         .conversations::<Conversation>()
+        // A screen that someone saves keeps its queries alone, which each viewer's own reads fill.
+        .screens::<Screen>()
         .assistant(
             Assistant::new()
                 .visible_for(AdminPolicy::use_assistant)
+                .share_screens_for(AdminPolicy::share_screens)
                 .instructions(
                     "A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only \
                      an editor publishes it.",
