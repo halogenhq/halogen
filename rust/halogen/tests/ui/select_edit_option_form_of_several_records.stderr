@@ -1,0 +1,22 @@
+error[E0277]: `edit_option_form` edits the one record that a select chooses, and a `halogen::macro_support::RelatedKeys` select chooses several
+  --> tests/ui/select_edit_option_form_of_several_records.rs:20:92
+   |
+20 |     let _ = Form::<Post>::new().components((Select::belongs_to_many(Post::tags, Tag::name).edit_option_form(),));
+   |                                                                                            ^^^^^^^^^^^^^^^^ this select chooses several records
+   |
+   = help: the trait `halogen::model_column::ChoosesOne<i64>` is not implemented for `halogen::macro_support::RelatedKeys`
+   = note: a select of several records can't tell which one to edit: drop `edit_option_form`, and keep `create_option_form` to add a record
+help: the trait `halogen::model_column::ChoosesOne<K>` is implemented for `Option<K>`
+  --> src/model_column.rs
+   |
+   | impl<K> ChoosesOne<K> for Option<K> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `form::fields::relation::<impl halogen::form::Select<M, V, R>>::edit_option_form`
+  --> src/form/fields/relation.rs
+   |
+   | impl<M, V, R: HasQuery> Select<M, V, R> {
+...
+   |     pub fn edit_option_form(mut self) -> Self
+...
+   |         V: ChoosesOne<R::Key>,
+   |            ^^^^^^^^^^^^^^^^^^ required by this bound in `form::fields::relation::<impl Select<M, V, R>>::edit_option_form`

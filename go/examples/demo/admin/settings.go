@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/cache"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -84,7 +86,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 		}).
 		// The upkeep of the website, which the settings' editors reach for
 		// less often than the form.
-		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(InviteStaff{})).
+		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(RebuildSearchIndex{}), action.NewPageAction(InviteStaff{})).
 			Label("Tools").
 			Icon(schema.IconWrench).
 			Button().
@@ -124,6 +126,49 @@ func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*acti
 	}
 
 	return action.Success("The website's cache was purged."), nil
+}
+
+// RebuildSearchIndex puts every post of the title into the website's search
+// index again, as each save does for its own post, such as after the search
+// engine's settings change. A title's archive takes longer than a request,
+// so it runs on the search queue's own worker, one rebuild at a time, for up
+// to half an hour.
+type RebuildSearchIndex struct{}
+
+// Definition queues the rebuild on the search queue, one at a time.
+func (RebuildSearchIndex) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Label(newsroomCatalog.Label("settings.rebuild_search_index")).
+		Icon(schema.IconScanSearch).
+		RequiresConfirmation().
+		ModalDescription("Every post of the title goes into the website's search again, in the background.").
+		Queue("search").
+		Timeout(30 * time.Minute).
+		WithoutOverlapping().
+		AuthorizationTooltip()
+}
+
+// Authorize admits the staff who may change the settings.
+func (RebuildSearchIndex) Authorize(ctx context.Context, user *models.User) error {
+	return policies.UpdateSettings()(ctx, user)
+}
+
+// Handle reindexes each post of the title and says how many the index holds.
+func (RebuildSearchIndex) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
+	publication, _ := tenancy.Key[int64](ctx)
+	posts, err := model.Query[models.Post]().WhereEq("publication_id", publication).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, post := range posts {
+		if err := reindex(ctx, post.ID, user.AuthIdentifier()); err != nil {
+			return nil, err
+		}
+	}
+	if len(posts) == 1 {
+		return action.Success("The search index holds the title's one post."), nil
+	}
+
+	return action.Success(fmt.Sprintf("The search index holds the title's %d posts.", len(posts))), nil
 }
 
 // SendTestEmail sends the editor an email from the contact address as the

@@ -150,19 +150,16 @@ func (p *panel) clusters() []*Cluster {
 	return clusters
 }
 
+// The resources, then the pages in the order that the panel added them, whatever their kind.
 func (p *panel) clusterMembers() []any {
-	members := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages))
+	members := make([]any, 0, len(p.resources)+len(p.shell.registered))
 	for _, resource := range p.resources {
 		members = append(members, resource)
 	}
-	for _, dashboard := range p.dashboards {
-		members = append(members, dashboard)
-	}
-	for _, page := range p.pages {
-		members = append(members, page)
-	}
-	for _, page := range p.customPages {
-		members = append(members, page)
+	for _, page := range p.shell.registered {
+		if _, ok := page.(*resource); !ok {
+			members = append(members, page)
+		}
 	}
 
 	return members

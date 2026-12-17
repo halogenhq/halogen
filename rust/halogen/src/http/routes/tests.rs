@@ -9,7 +9,7 @@ use laravel::time::Timestamp;
 use laravel::url::RouteParam;
 use serde::Serialize;
 
-use super::{PANEL_SEGMENTS, RECORD_SEGMENTS, TENANT_ROOT_SEGMENTS};
+use super::{PANEL_SEGMENTS, RECORD_SEGMENTS, TENANT_ROOT_SEGMENTS, is_record_segment};
 use crate::ai::oauth::enterprise::EnterpriseIdentity;
 use crate::ai::oauth::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
@@ -333,6 +333,14 @@ async fn a_client_protocols_endpoint_refuses_every_method_but_post(app: Applicat
                 .assert_header("allow", "POST");
         }
     }
+}
+
+#[test]
+fn a_page_of_a_record_takes_no_segment_of_either_editions_record_routes() {
+    for segment in ["edit", "expansion", "create", "action-downloads"] {
+        assert!(is_record_segment(segment), "{segment}");
+    }
+    assert!(!is_record_segment("comments"));
 }
 
 #[laravel::test(app = application)]

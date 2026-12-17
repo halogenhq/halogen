@@ -4,7 +4,7 @@
 
 use app::admin::actions::SendIssue;
 use app::admin::resources::IssueResource;
-use app::models::{HeadingBlock, Issue, IssueSection, Role, Subscriber, SubscriberStatus};
+use app::models::{DatabaseNotification, HeadingBlock, Issue, IssueSection, Role, Subscriber, SubscriberStatus};
 use halogen::ai::{Scope, Tool};
 use halogen::testing::prelude::*;
 use laravel::db::Json;
@@ -150,7 +150,7 @@ async fn a_finished_task_reports_each_record_s_outcome(app: Application) -> lara
     asked.assert_input_required();
     let task = mcp.accept(&asked).await.assert_task_started::<SendIssue>(&queued);
 
-    let (jobs, finished) = queued.queued_run::<IssueResource, _>();
+    let (jobs, finished) = queued.queued_run::<IssueResource, DatabaseNotification, _>();
     for job in jobs {
         app.job(job).await.assert_succeeded();
     }

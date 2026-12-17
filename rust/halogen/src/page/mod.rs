@@ -200,6 +200,20 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn header_actions(&self) -> &dyn Any;
 
+    // The names of its header actions that run on the queue, which the panel's database notifications run.
+    fn queued_actions(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    // A queued run's job runs the header action by its name, as the request that queued it would have.
+    fn run_header_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: serde_json::Map<String, serde_json::Value>,
+        transactions: bool,
+    ) -> BoxFuture<'a, crate::ActionResult>;
+
     // The user must be allowed to open the page, run the action and change the field: a `403` otherwise.
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 

@@ -1,0 +1,65 @@
+// Package {{.Package}} is the {{.Title}} icon set of Halogen panels: the
+// drawings of its icons, which a panel's responses carry beside the icons
+// that they name, and the icon that it gives each place where a panel shows
+// an icon of its own. The module embeds the drawings, so that an
+// application installs the set with go get, with no Node.
+package {{.Package}}
+
+import (
+	_ "embed"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
+)
+
+//go:embed icons.json
+var drawings []byte
+
+// The set's icons, which go wherever an icon goes.
+const (
+	Dashboard schema.Icon = "custom:{{.ID}}-dashboard"
+	Chevron   schema.Icon = "custom:{{.ID}}-chevron"
+	Bell      schema.Icon = "custom:{{.ID}}-bell"
+	Sun       schema.Icon = "custom:{{.ID}}-sun"
+	Moon      schema.Icon = "custom:{{.ID}}-moon"
+	Monitor   schema.Icon = "custom:{{.ID}}-monitor"
+	LogOut    schema.Icon = "custom:{{.ID}}-log-out"
+	Search    schema.Icon = "custom:{{.ID}}-search"
+	Filter    schema.Icon = "custom:{{.ID}}-filter"
+	Plus      schema.Icon = "custom:{{.ID}}-plus"
+	Eye       schema.Icon = "custom:{{.ID}}-eye"
+	Pencil    schema.Icon = "custom:{{.ID}}-pencil"
+	Trash     schema.Icon = "custom:{{.ID}}-trash"
+	Link      schema.Icon = "custom:{{.ID}}-link"
+	Unlink    schema.Icon = "custom:{{.ID}}-unlink"
+	Download  schema.Icon = "custom:{{.ID}}-download"
+	Upload    schema.Icon = "custom:{{.ID}}-upload"
+	Restore   schema.Icon = "custom:{{.ID}}-restore"
+)
+
+// New returns the {{.Title}} icon set, which a panel adds with its IconSet.
+func New() *halogen.IconSet {
+	return halogen.NewIconSet("{{.ID}}", drawings).Icons(map[schema.IconAlias]schema.Icon{
+		schema.IconAliasDashboardNavigationItem:               Dashboard,
+		schema.IconAliasSidebarGroupCollapseButton:            Chevron,
+		schema.IconAliasTopbarOpenDatabaseNotificationsButton: Bell,
+		schema.IconAliasThemeSwitcherLightButton:              Sun,
+		schema.IconAliasThemeSwitcherDarkButton:               Moon,
+		schema.IconAliasThemeSwitcherSystemButton:             Monitor,
+		schema.IconAliasUserMenuLogoutButton:                  LogOut,
+		schema.IconAliasTablesSearchField:                     Search,
+		schema.IconAliasTablesFiltersTriggerButton:            Filter,
+		schema.IconAliasCreateAction:                          Plus,
+		schema.IconAliasViewAction:                            Eye,
+		schema.IconAliasEditAction:                            Pencil,
+		schema.IconAliasDeleteAction:                          Trash,
+		schema.IconAliasAttachAction:                          Link,
+		schema.IconAliasDetachAction:                          Unlink,
+		schema.IconAliasAssociateAction:                       Link,
+		schema.IconAliasDissociateAction:                      Unlink,
+		schema.IconAliasExportAction:                          Download,
+		schema.IconAliasImportAction:                          Upload,
+		schema.IconAliasRestoreAction:                         Restore,
+		schema.IconAliasForceDeleteAction:                     Trash,
+	})
+}

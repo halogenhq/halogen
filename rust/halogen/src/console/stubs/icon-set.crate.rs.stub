@@ -1,0 +1,54 @@
+//! The {{ title }} icon set of Halogen panels: the drawings of its icons, which a panel's responses carry, and the
+//! icon that it gives each place where a panel shows an icon of its own.
+
+use halogen::{Icon, IconAlias, IconSet};
+
+/// The {{ title }} icon set: `.icon_set::<{{ lib }}::{{ set }}>()`.
+pub struct {{ set }};
+
+impl IconSet for {{ set }} {
+    const ID: &'static str = "{{ id }}";
+    const DRAWINGS: &'static str = include_str!("../icons.json");
+    const ICONS: &'static [(IconAlias, Icon)] = &[
+        (IconAlias::DashboardNavigationItem, DASHBOARD),
+        (IconAlias::SidebarGroupCollapseButton, CHEVRON),
+        (IconAlias::TopbarOpenDatabaseNotificationsButton, BELL),
+        (IconAlias::ThemeSwitcherLightButton, SUN),
+        (IconAlias::ThemeSwitcherDarkButton, MOON),
+        (IconAlias::ThemeSwitcherSystemButton, MONITOR),
+        (IconAlias::UserMenuLogoutButton, LOG_OUT),
+        (IconAlias::TablesSearchField, SEARCH),
+        (IconAlias::TablesFiltersTriggerButton, FILTER),
+        (IconAlias::CreateAction, PLUS),
+        (IconAlias::ViewAction, EYE),
+        (IconAlias::EditAction, PENCIL),
+        (IconAlias::DeleteAction, TRASH),
+        (IconAlias::AttachAction, LINK),
+        (IconAlias::DetachAction, UNLINK),
+        (IconAlias::AssociateAction, LINK),
+        (IconAlias::DissociateAction, UNLINK),
+        (IconAlias::ExportAction, DOWNLOAD),
+        (IconAlias::ImportAction, UPLOAD),
+        (IconAlias::RestoreAction, RESTORE),
+        (IconAlias::ForceDeleteAction, TRASH),
+    ];
+}
+
+pub const DASHBOARD: Icon = Icon::custom("{{ id }}-dashboard");
+pub const CHEVRON: Icon = Icon::custom("{{ id }}-chevron");
+pub const BELL: Icon = Icon::custom("{{ id }}-bell");
+pub const SUN: Icon = Icon::custom("{{ id }}-sun");
+pub const MOON: Icon = Icon::custom("{{ id }}-moon");
+pub const MONITOR: Icon = Icon::custom("{{ id }}-monitor");
+pub const LOG_OUT: Icon = Icon::custom("{{ id }}-log-out");
+pub const SEARCH: Icon = Icon::custom("{{ id }}-search");
+pub const FILTER: Icon = Icon::custom("{{ id }}-filter");
+pub const PLUS: Icon = Icon::custom("{{ id }}-plus");
+pub const EYE: Icon = Icon::custom("{{ id }}-eye");
+pub const PENCIL: Icon = Icon::custom("{{ id }}-pencil");
+pub const TRASH: Icon = Icon::custom("{{ id }}-trash");
+pub const LINK: Icon = Icon::custom("{{ id }}-link");
+pub const UNLINK: Icon = Icon::custom("{{ id }}-unlink");
+pub const DOWNLOAD: Icon = Icon::custom("{{ id }}-download");
+pub const UPLOAD: Icon = Icon::custom("{{ id }}-upload");
+pub const RESTORE: Icon = Icon::custom("{{ id }}-restore");

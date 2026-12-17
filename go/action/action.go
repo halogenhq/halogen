@@ -209,7 +209,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		return bind.FormAction{}, fmt.Errorf("the %s form action runs on the form of the model %s, not %s", name, model, probe.Model())
 	}
 	if definition.queued {
-		return bind.FormAction{}, fmt.Errorf("the %s form action runs beside a field, as the form changes: only a record or bulk action runs on the queue", name)
+		return bind.FormAction{}, fmt.Errorf("the %s form action runs beside a field, as the form changes: only an action of a resource's rows, toolbar or header, or of a page's header, runs on the queue", name)
 	}
 	if problem := definition.formActionProblem(); problem != "" {
 		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)

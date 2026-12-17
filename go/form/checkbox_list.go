@@ -61,19 +61,22 @@ func NewBelongsToManyCheckboxList[R any](relation *[]R, titleColumn string) *Che
 	return c
 }
 
-// Options sets the options, in the order the list shows them.
+// Options adds options after those that the list offers, in the order the
+// list shows them.
 func (c *CheckboxList) Options(options ...schema.SelectOption) *CheckboxList {
 	c.options = append(c.options, options...)
+	c.fixed = true
 
 	return c
 }
 
-// EnumOptions offers values, such as each constant of an enum type, labelled
-// by their Label method.
+// EnumOptions adds an option for each of values, such as each constant of
+// an enum type, labelled by their Label method.
 func (c *CheckboxList) EnumOptions[E Labeled](values ...E) *CheckboxList {
 	for _, value := range values {
 		c.options = append(c.options, Option(fmt.Sprint(value), value.Label()))
 	}
+	c.fixed = true
 
 	return c
 }
@@ -181,10 +184,10 @@ func (c *CheckboxList) bind(probe *bind.Probe) (schema.Component, []bind.Input, 
 	if !bind.IsList(column.Type) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list chooses several values, which its column, of type %s, can't hold: use a list column, such as a db.JSON[[]string]", column.Column, column.Type))
 	}
-	if c.relationship == nil && len(c.options) == 0 {
-		problems = append(problems, fmt.Errorf("the %s checkbox list has no options: call Options or EnumOptions", column.Column))
+	if c.relationship == nil && !c.fixed {
+		problems = append(problems, fmt.Errorf("the %s checkbox list names no source of options: call Options or EnumOptions", column.Column))
 	}
-	if c.relationship != nil && (len(c.options) > 0 || c.disabledFunc != nil) {
+	if c.relationship != nil && (c.fixed || c.disabledFunc != nil) {
 		problems = append(problems, fmt.Errorf("the %s checkbox list offers a relationship's records, which take no Options or DisabledOptionsFunc", column.Column))
 	}
 	problems = append(problems, c.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(c.descriptions)})...)

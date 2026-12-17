@@ -26,18 +26,27 @@ pub mod usage {
 
 pub mod custom_shapes {
     //#region panels/icons/2
-    use halogen::{Icon, IconAlias, Panel};
+    use halogen::{Icon, IconAlias, IconSet, Panel};
     use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
-    const SHOP_MARK: Icon = Icon::custom("shop-mark");
+    const SHOP_MARK: Icon = Icon::custom("shop-icons-mark");
+
+    pub struct ShopIcons;
+
+    impl IconSet for ShopIcons {
+        const ID: &'static str = "shop-icons";
+        const DRAWINGS: &'static str = include_str!("icons.json");
+        const ICONS: &'static [(IconAlias, Icon)] =
+            &[(IconAlias::DashboardNavigationItem, SHOP_MARK)];
+    }
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .icons([(IconAlias::DashboardNavigationItem, SHOP_MARK)])
+            .icon_set::<ShopIcons>()
     }
     //#endregion panels/icons/2
 }

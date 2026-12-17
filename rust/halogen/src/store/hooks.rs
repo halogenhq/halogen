@@ -1,7 +1,7 @@
 use super::resource::StoreResource;
 use crate::action::Actions;
 use crate::cluster::ClusterInfo;
-use crate::form::FormData;
+use crate::form::{FormData, Operation};
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::notification::Notification;
@@ -23,8 +23,8 @@ pub type DataHook<R> = for<'a> fn(&'a mut FormData<Record<R>>, &'a User<R>) -> B
 pub type RecordDataHook<R> = for<'a> fn(&'a mut FormData<Record<R>>, &'a Record<R>, &'a User<R>) -> BoxFuture<'a, ()>;
 /// A hook that words the list and the create page for the user.
 pub type PageHeadingHook<R> = for<'a> fn(RecordLessPage, &'a User<R>) -> BoxFuture<'a, PageHeading>;
-/// A hook that words each page for the user, the record's pages with their record.
-pub type RecordHeadingHook<R> = for<'a> fn(ResourcePage<'a, Record<R>>, &'a User<R>) -> BoxFuture<'a, PageHeading>;
+/// A hook that words a record's edit or View page for the user.
+pub type RecordHeadingHook<R> = for<'a> fn(Operation, &'a Record<R>, &'a User<R>) -> BoxFuture<'a, PageHeading>;
 /// A hook that names the page that a save leads to.
 pub type RedirectHook<R> = for<'a> fn(&'a Record<R>) -> ResourcePage<'a, Record<R>>;
 /// A hook that words the toast of a save, or leaves it out.
