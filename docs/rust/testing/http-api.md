@@ -60,7 +60,7 @@ Check the remaining keys too when exclusions matter. An unsupported filter gives
 
 ## Follow a queued run
 
-Install `queue::fake()` before dispatch. Use `assert_accepted()` and pass the response's `Location` to `run`. Expect `queued`. Retrieve the batch with `queue.queued_run::<R, _>()` and [run its jobs](actions.md#test-a-queued-action) with `app.job`. Finish with `app.callback(finished).finally()`.
+Install `queue::fake()` before dispatch. Use `assert_accepted()` and pass the response's `Location` to `run`. Expect `queued`. Retrieve the batch with `queue.queued_run::<R, DatabaseNotification, _>()`, over the panel's notification model, and [run its jobs](actions.md#test-a-queued-action) with `app.job`. Finish with `app.callback(finished).finally()`.
 
 Read the run again. Check `finished` and the outcomes in `records`. A different user gets `404` at that URL.
 
