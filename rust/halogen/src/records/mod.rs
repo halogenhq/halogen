@@ -45,6 +45,7 @@ use crate::broadcast::gathered;
 use crate::entries::infolist::InfolistSpec;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
+use crate::resource::engine::aggregates::{Aggregated, Aggregation};
 use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
 use crate::resource::{Exposure, Narrowing, RecordAbility, RunsOn, SchemaAnswer, TableQuery, Update, Write, WriteKind};
@@ -428,6 +429,26 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             groups: index.groups,
             summaries,
         })
+    }
+
+    // What `aggregation` computes over the records that `request` matches, by the names of the columns that the list
+    // shows the user, without those that the interface keeps out. A name or a query that the list doesn't offer is
+    // invalid, as in `list`.
+    pub(crate) async fn aggregate(
+        &self,
+        mut request: ListQuery,
+        aggregation: Aggregation,
+    ) -> Result<Aggregated, ResourceError> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        let query = table_query(&schema, &list.resource().schema().declared().table, request)?;
+        let withheld = self.kept_out().fields.to_vec();
+        Ok(list
+            .resource()
+            .reads()
+            .aggregate(self.user, query, aggregation, withheld)
+            .await?)
     }
 
     pub(crate) async fn paginated(

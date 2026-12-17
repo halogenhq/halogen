@@ -89,6 +89,24 @@ describe('the side panel', () => {
         expect(document.activeElement).toBe(opener);
     });
 
+    it('takes the width that the user drags or keys it to, which the browser keeps', async () => {
+        localStorage.clear();
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        const panel = await screen.findByRole('region', { name: 'Notes' });
+        expect(panel.style.width).toBe('448px');
+        const handle = await screen.findByRole('separator', { name: 'Resize the panel' });
+        expect(handle.getAttribute('aria-controls')).toBe(panel.id);
+        handle.focus();
+        fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+        expect(panel.style.width).toBe('464px');
+        cleanup();
+
+        renderPage(1440);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));
+        expect((await screen.findByRole('region', { name: 'Notes' })).style.width).toBe('464px');
+    });
+
     it('closes with the page whose owner leaves', async () => {
         const { rerender } = renderPage(1440);
         fireEvent.click(screen.getByRole('button', { name: 'Open Notes' }));

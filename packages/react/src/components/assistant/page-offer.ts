@@ -1,14 +1,21 @@
-import { offerContext, recordKey, type RecordKey, type Resource, type ResourceRecord } from '@halogenhq/core';
+import {
+    offerContext,
+    recordKey,
+    type RecordKey,
+    type Resource,
+    type ResourceRecord,
+    type SavedScreen,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
-type PageProps = { resource?: Resource; record?: ResourceRecord; screen?: { id: string; title: string } };
+type PageProps = { resource?: Resource; record?: ResourceRecord; saved?: SavedScreen };
 
 // The page's own reference, which a message shares until the user takes it off: a list as it is filtered and sorted,
 // a record, or a saved screen. The table offers its selection, and the form its values.
 export function usePageOffer() {
     const { component, props } = usePage<PageProps>();
-    const { resource, record, screen } = props;
+    const { resource, record, saved: screen } = props;
     const key: RecordKey | undefined = resource && record ? recordKey(resource, record) : undefined;
     const slug = resource?.slug;
     const label = resource

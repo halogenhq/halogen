@@ -1,5 +1,6 @@
 import {
     listUrl,
+    offerContext,
     type Action,
     type BulkActionNames,
     type RecordActionState,
@@ -17,7 +18,7 @@ import {
     selectionCount,
     type Selection,
 } from '@halogenhq/core/table';
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import { ActionGroupMenu } from '@/components/actions/action-group-menu';
 import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -78,6 +79,23 @@ export function DataTableBulkBar({
     const { allMatching, except } = shown;
     const total = recordsTotal(records, resource.table.countLimit);
     const count = selectionCount(shown, total);
+    // A list's selection is a chip of the assistant's, off until the user turns it on, which shares the selection as it
+    // is when the message goes. Its words stay as the selection changes, so that the chip stays as the user set it.
+    const isShared = count > 0 && tableProp === undefined;
+    const { slug, pluralModelLabel } = resource;
+    useEffect(() => {
+        if (!isShared) return;
+        return offerContext({
+            type: 'selection',
+            label: t('assistant.context.selection', { label: pluralModelLabel }),
+            read: () => ({
+                type: 'selection',
+                resource: slug,
+                selection: bulkSelection(selection.getSnapshot()),
+                query: window.location.search.slice(1),
+            }),
+        });
+    }, [isShared, slug, pluralModelLabel, selection, t]);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
         t('table.records', {

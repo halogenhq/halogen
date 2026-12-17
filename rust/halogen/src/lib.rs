@@ -92,7 +92,7 @@ pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
     AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, DatabaseNotificationStore,
     DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, OauthStore, Row, SavedViewStore,
-    page, relation_manager, resource,
+    ScreenStore, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{

@@ -54,7 +54,7 @@ pub use crate::collaboration::drafts::CollaborationDraftStore;
 pub use crate::database_notifications::store::DatabaseNotificationStore;
 pub use crate::discussions::store::DiscussionStore;
 pub use crate::saved_views::store::SavedViewStore;
-pub use crate::screens::ScreenStore;
+pub use crate::screens::{NewScreen, ScreenChanges, ScreenStore, StoredScreen};
 
 use crate::form::FormData;
 use crate::table::{Row, SourceOffer, TableSource, TableSpec};
