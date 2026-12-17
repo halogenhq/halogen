@@ -11,140 +11,164 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`StatsOverviewWidget` lays out labelled cards for figures such as an order count and the revenue. Each card can carry a comparison, a description and a sparkline.
+`StatsOverviewWidget` shows labelled figures side by side, such as the order count and the revenue, each in a card with an optional comparison, description and sparkline.
 
 ## Usage
 
-This `ShopOverview` compares the last 30 days with the 30 before them. Both cards leave out cancelled orders, and Revenue also draws a daily trend.
+This `ShopOverview` widget shows two stats over the orders that aren't cancelled. Each compares the last 30 days with the 30 before them. Revenue adds up the totals in dollars and draws the daily revenue under the figure.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/1]{meta='title="src/admin/widgets/shop_overview.rs"'}
 
-A computed card reads in one shape: `Stat::of` takes the query, `label` and `compare_previous` shape the card, and the aggregate, `count`, `sum`, `avg`, `min` or `max`, ends the chain and runs it. Awaiting it returns a `Stat` to format, color and link. The renderer writes numbers, moments, sizes and lengths of time in the page's locale and time zone, shows text as it is, and a dash for a missing value.
+A computed stat reads in one shape. `Stat::of` takes the query, `label` and `compare_previous` shape the stat, and the aggregate ends the chain: `count`, `sum`, `avg`, `min` or `max`. Awaiting it runs the query and returns a `Stat`, whose setters format it, color it and link it.
 
-**Binds to** a model's query, or the values that you give `Stat::new`.
+The browser writes a number, a moment, a size and a length of time in the reader's locale, and a moment in their time zone. A text shows as it is, and a missing value shows a dash.
 
-**Compiles only on** numeric columns for sums, averages and extrema, optional numbers included. A comparison takes a date or timestamp column.
+**Binds to:** a model's query, for a count or an aggregate, or the value that you give `Stat::new`.
+
+**Compiles only on:** a numeric column for `sum`, `avg`, `min` and `max`: an integer, `f32`, `f64` or `Decimal`, or an `Option` of one. `compare_previous` takes a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one.
 
 ## Options
 
-| Option | Method | Takes | Effect |
+| Option | Method | Takes | Does |
 |---|---|---|---|
-| [Cards](#cards) | `StatsOverviewWidget::new` | `Stat`s | Arranges the cards in order |
-| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Explains an empty overview |
-| [Supplied values](#supplied-values) | `Stat::new` | A label and a value | Shows the application's data |
-| [Moments, sizes and lengths of time](#formatted-values) | `Formatted::since`, `date`, `date_time`, `time`, `bytes`, `duration` | A timestamp, a count of bytes or a length of time | Writes it in the reader's locale and time zone |
-| [Counts](#counts) | `count` | Nothing | Counts rows |
-| [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | A numeric column | Computes a figure |
-| [Record scope](#record-scope) | `Stat::of` | A query | Chooses the records |
-| [Labels](#labels) | `label` | Text | Names an aggregate |
-| [Period comparisons](#period-comparisons) | `compare_previous` | A date column and days | Compares adjacent periods |
-| [Money](#money) | `money` | A currency code | Formats an amount |
-| [Locale](#locale) | `locale` | A language tag | Changes the number's locale |
-| [Icons](#icons) | `icon` | `Icon` | Illustrates the label |
-| [Descriptions](#descriptions) | `description`, `description_icon` | Text, `Icon` | Explains a figure |
-| [Values in a description](#description-values) | `description_value` | A name and a `Formatted` value | Writes a moment, a size or a length of time in the description |
-| [Sparklines](#sparklines) | `chart` | `f64`s | Draws a line |
-| [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Tints the text and the line |
-| [Links](#links) | `url` | A URL | Makes the card a link |
+| [Cards](#cards) | `StatsOverviewWidget::new` | `Stat`s | Sets the stats and their order. |
+| [Empty content](#empty-content) | `empty_state` | `EmptyState` | Replaces an overview without stats. |
+| [Supplied values](#supplied-values) | `Stat::new` | A label, and a number, a text or a `Formatted` value | Shows a value that your code has. |
+| [Moments, sizes and lengths of time](#formatted-values) | `Formatted::since`, `date`, `date_time`, `time`, `bytes`, `duration` | A timestamp, a count of bytes or a length of time | Writes it in the reader's locale and time zone. |
+| [Counts](#counts) | `count` | Nothing | Counts the query's records. |
+| [Numeric aggregates](#numeric-aggregates) | `sum`, `avg`, `min`, `max` | A numeric column | Computes a value over the column. |
+| [Record scope](#record-scope) | `Stat::of`, `Context::scope` | A query | Chooses the records, those that the user may list. |
+| [Labels](#labels) | `label` | `impl Into<Label>` | Replaces the aggregate's label. |
+| [Period comparisons](#period-comparisons) | `compare_previous` | A date column and a number of days | Compares two adjacent periods. |
+| [Money](#money) | `money` | An ISO 4217 code | Writes the value as an amount. |
+| [Locale](#locale) | `locale` | A BCP 47 tag | Writes the number in another locale. |
+| [Icons](#icons) | `icon` | `Icon` | Adds an icon beside the label. |
+| [Descriptions](#descriptions) | `description`, `description_icon` | `impl Into<Label>`, `Icon` | Adds text and its icon under the value. |
+| [Values in a description](#description-values) | `description_value` | A name and a `Formatted` value | Writes a moment, a size or a length of time in the description. |
+| [Sparklines](#sparklines) | `chart` | `f64`s | Draws a line under the value. |
+| [Colors](#colors) | `color`, `description_color`, `chart_color` | `Color` | Colors the description and the sparkline. |
+| [Links](#links) | `url`, `ListUrl` | A URL | Makes the card lead to a page. |
 
-The layout, the loading and the access are set as you [register the widget](write-a-widget.md#place-and-load-a-widget).
+You set the widget's place, span, loading and audience as you [register it](write-a-widget.md#place-and-load-a-widget).
 
 ## Overview content
 
 ### Cards
 
-An overview spans the grid. Give the cards in reading order, here a warehouse count and then the carrier's name.
+`StatsOverviewWidget::new` takes the stats in the order that the user reads them, here a warehouse count and then the carrier's name. An overview spans the full grid unless its registration sets another span.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/2]{meta='preview="Two stat cards, Warehouses showing 2 and Carrier showing Parcelway."'}
 
 ### Empty content
 
-On a customer's record page, `CustomerSpend` reads the record's key and scopes the order query by it. Without a key it returns no cards. For a customer without orders, it offers a link to the Create page.
+`empty_state` takes an `EmptyState`, which shows in place of an overview without stats. `EmptyState::new` takes the heading, and `description`, `icon` and `action` add the rest. Each text is words or a catalog's key, in the request's locale.
+
+On a customer's record page, `CustomerSpend` reads the record's key and narrows the order query to that customer. `context.record_key()` gives `None` on a dashboard, where the widget returns no stats. A customer without orders gets a link to the order Create page.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/3]{meta='title="src/admin/widgets/customer_spend.rs"'}
 
-An empty overview without an `EmptyState` draws nothing. A card that shows zero still counts as content.
+An overview without stats and without an `EmptyState` draws nothing. A stat whose value is zero is content.
 
 ## Values
 
 ### Supplied values
 
-`Stat::new` takes a label and a value: a number or a text that converts to JSON, or a [`Formatted`](#formatted-values) value. Use it for text or a figure that you computed.
+`Stat::new` takes a label and a value that your code computed elsewhere: a number, a text, or a [`Formatted`](#formatted-values) value. A `None` shows a dash.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/4]{meta='preview="A stat card labelled Carrier that shows Parcelway."'}
 
 ### Moments, sizes and lengths of time [#formatted-values]
 
-`Formatted` sends a value with how to write it, and the reader's browser writes it in their locale and a moment in their time zone, so no server words it:
+A `Formatted` value carries how to write it. The reader's browser writes it in their locale, and a moment in their time zone, so no server words it.
 
 | Constructor | Takes | Shows |
 |---|---|---|
 | `Formatted::since` | `impl Into<Timestamp>` | How long ago, or how far ahead, as in "3 hours ago" |
-| `Formatted::date`, `date_time`, `time` | `impl Into<Timestamp>` | The date, the date and time, or the time, as a `TextColumn` does |
+| `Formatted::date`, `date_time`, `time` | `impl Into<Timestamp>` | The date, the date and time, or the time, as a `TextColumn` writes them |
 | `Formatted::bytes` | `u64` | The largest unit of 1,000 that keeps it at one or more, as in "1.3 GB" |
-| `Formatted::duration` | A length of time, such as a `std::time::Duration` or `31.hours()` | Its largest unit and the one below it, as in "1 day, 7 hr" |
+| `Formatted::duration` | A length of time, such as a `std::time::Duration` or `31.hours()` with `laravel::time::ToSpan` imported | Its largest unit and the one below it, as in "1 day, 7 hr" |
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/formatted-values]{meta='preview="Two stat cards, Product images showing 1.3 GB and Time to ship showing 1 day, 7 hr."'}
 
-A `Formatted` value takes no `money` or `locale`, which format a number: either panics.
+`money` and `locale` format a number, so a `Formatted` value takes neither. Either one panics:
+
+```text
+the `Product images` stat's value is a moment, a size or a length of time, which `money` doesn't write: drop it
+```
 
 ### Counts
 
-In the overview's array of cards, count the customers whom the user can reach. The label defaults to the model's name in the plural, as its resource's navigation item has it.
+`count` counts the rows of the stat's query. Its label is the model's name in the plural, as a resource's navigation item has it by default, unless `label` sets another. This entry of the overview's array counts the customers whom the user may list.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/5]
 
 ### Numeric aggregates
 
-A closure such as `let orders = || context.scope::<Order>(Order::query())` gives each card its own query. These two entries of the array average the order totals and find the largest. The label defaults to the column's.
+`sum`, `avg`, `min` and `max` take a column of the query's model, whose label is the stat's. A closure such as `let orders = || context.scope::<Order>(Order::query())` gives each stat a query of its own. These two entries of the array average the order totals and find the largest.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/6]
 
-An empty sum is zero, and an empty average, minimum or maximum has no value. Sums and extrema keep the column's kind of number. An integer past JSON's safe range travels as text, and a decimal always does, to keep its precision.
+A sum of no records is zero, as Laravel's `sum` is. An average, a minimum or a maximum of no records is a missing value.
 
-The database averages integers and floats as floats. A decimal's average reads the sum and the count in one query, and Halogen divides them as decimals, rounded to the sum's scale with a tie away from zero. At two decimal places, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. SQLite uses the scale of the stored values.
+A sum, a minimum or a maximum keeps the column's kind of number. An integer travels as a JSON number, and as text past what a JavaScript number holds exactly. A `Decimal` always travels as text, which the card formats as a number with every digit kept.
+
+The database averages an integer or a float column as a float. A `Decimal` column's average is exact: one query reads the column's sum and its count of values, and Halogen divides them as decimals. It rounds to the sum's scale, with a tie away from zero. At two decimal places, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. SQLite stores a decimal as an integer or a float, so there the scale is that of the stored values.
 
 ### Record scope
 
-`Stat::of` takes the query whose rows the card aggregates, and every card names one. `Order::query()` reads all of a model's records, and `context.scope` narrows a query to the resource's scope for the user. This count applies the resource's scope, then keeps the products out of stock.
+`Stat::of` takes the query whose rows the stat aggregates, and every computed stat names one. `context.scope::<M>(query)` narrows a query to the records that the user may list through `M`'s resource in the panel, which the resource's [scope](../resources/scoping.md) decides. On a page of a nested resource, it keeps the records under the page's parent record. A model without a resource keeps its query.
+
+This count narrows the products to the user's scope, then keeps those out of stock.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/7]
 
-The query names its model, so a count needs no column to know what it counts.
+A stat over `Product::query()` alone reads every row of the table, whatever the resource's scope. The query names its model, so a count needs no column to know what it counts.
 
 ### Labels
 
-`label` replaces the model's or the column's label before the aggregate runs the query. **Out of stock** tells the user what the count leaves out.
+`label` replaces the aggregate's label, the model's or the column's, before the terminal call runs the query. It takes words or a catalog's key, in the request's locale. **Out of stock** above tells the user what the count keeps. Name the period and the unit that a figure measures.
 
 ### Period comparisons
 
-`compare_previous` runs the same aggregate over two adjacent periods. This card compares the customers who signed up in the last 30 days with the 30 days before.
+`compare_previous` takes a date column and a number of days. The stat aggregates the records of the last days alone, up to the current moment, and runs the same aggregate over the period of the same length before them. This stat counts the customers who signed up in the last 30 days.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/8]
 
-Zero days count as one. A rise shows in the success color and a fall in the danger color, and a previous value of zero or none shows no comparison. The comparison copies the query, so its builder is `Clone`, as laravel-rust's `Builder` is.
+The card shows the change under the value, as in "+12% vs the previous 30 days". Zero days count as one. A rise shows in the success color and a fall in the danger color. A previous value of zero, or none, leaves the comparison out. The direction alone doesn't say whether the result is good for the business, so word the label to make that plain.
+
+The comparison runs a copy of the query, so its builder is `Clone`, as laravel-rust's `Builder` is.
 
 ### Money
 
-`money` takes a three-letter ISO 4217 code, which the builder uppercases, and panics on a malformed one.
+`money` takes a three-letter ISO 4217 code, which it uppercases. The browser writes the amount in the page's formatting locale.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/9]{meta='preview="A stat card labelled Shipping, this month that shows $1,250.50."'}
 
+A code of another shape panics:
+
+```text
+the currency of the `Shipping, this month` stat is an ISO 4217 code, such as "EUR", not "dollars"
+```
+
 ### Locale
 
-`locale` writes the number in a BCP 47 tag, such as `vi-VN`, and panics on a malformed one such as `vi_VN`. The comparison keeps the page's locale.
+`locale` takes a BCP 47 tag, such as `vi-VN`, which writes the number in place of the page's formatting locale. The comparison keeps the page's locale. A tag of another shape, such as `vi_VN`, panics:
+
+```text
+the locale of the `Revenue` stat: "vi_VN" isn't a BCP 47 language tag, such as "vi" or "vi-VN"
+```
 
 ## Appearance
 
 ### Icons
 
-`icon` places `Icon::Users` beside the customers' label.
+`icon` places an icon beside the label, here `Icon::Users` beside the customers' count.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/10]{meta='preview="A stat card labelled Customers with a people icon, showing 60."'}
 
 ### Descriptions
 
-`description` puts the reporting period under the value, as words or a catalog's key in the request's locale, and `description_icon` places an icon beside it.
+`description` puts text under the value, such as the period that it covers. It takes words or a catalog's key, in the request's locale. `description_icon` draws an icon beside it.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/11]{meta='preview="A stat card labelled Returns showing 4, with Last 30 days under the figure."'}
 
@@ -156,35 +180,35 @@ Zero days count as one. A rise shows in the success color and a fall in the dang
 
 ### Sparklines
 
-`chart` takes at least two ordered points. This card counts every scoped order, and its line draws the last 30 daily counts of a [trend](charts.md#trends).
+`chart` takes the points of a line in order, and the card draws one from two points on. This stat counts every order that the user may list, and its line draws the counts of the last 30 days, which a [trend](charts.md#trends) gives.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/12]
 
 ### Colors
 
-`color` tints the description and the sparkline together, and `description_color` and `chart_color` set them apart. A comparison keeps the colors of its direction.
+`color` colors the description and the sparkline together. `description_color` and `chart_color` set each apart. A comparison keeps the color of its direction.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/13]{meta='preview="A stat card labelled Returns showing 4, with Up from 1 under the figure in red."'}
 
 ## Links
 
-`url` takes the user to the records behind the value. This helper links to the pending orders' tab.
+`url` makes the card lead to the records behind its figure. This stat links to the list's pending orders by a path written by hand.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/14]{meta='preview="A Pending stat card showing 12 and linking to the pending orders list."'}
 
-For a link that knows the panel, import `ListUrl` from `halogen::widgets`. In a function that returns `laravel::Result<[Stat; 2]>`, these entries link to the pending orders and the archived products.
+`ListUrl`, from `halogen::widgets`, builds the URL of a resource's list from the resource's type. In a function that returns `laravel::Result<[Stat; 2]>`, these entries link to the pending orders and the archived products.
 
 ::include[../../../rust/examples/shop/docs/widgets/src/stats.rs#widgets/stats/15]
 
-`tab` takes a tab's name, which the list reads from `?tab=`. `filter` takes a typed column and a value, and `filter_named` another filter's key. Building the URL needs a registered panel.
+`tab` selects a tab, `filter` takes a typed column and its value, and `filter_named` names any other filter, as [Query strings](../../shared/query.md#query-grammar) lists them. `url` gives the absolute URL of the list, and fails when no panel of the resource's users is registered.
 
 ## Testing
 
-Request the home page as an admin. `widget_data::<ShopOverview>().await` returns the overview, and loads deferred data when it has to. This assertion checks the first card's label.
+Request the home page as an admin. `widget_data::<ShopOverview>().await` asserts that the page shows the widget and returns its data, with a reload of the widget's prop when the widget isn't eager. This test checks the first stat's label.
 
 ::include[../../../rust/examples/shop/docs/widgets/tests/samples/stats.rs#widgets/stats/16]{meta='title="tests/dashboard.rs"'}
 
-Also check the values against known records, and each audience's [visibility](../testing/pages-and-widgets.md).
+Check the values against records that the test creates, and each audience's [visibility](../testing/pages-and-widgets.md).
 
 ## See also
 
