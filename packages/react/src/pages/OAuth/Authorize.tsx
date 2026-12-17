@@ -23,10 +23,10 @@ import type { PageLayout } from '@/types';
 
 type Props = OauthAuthorizeProps;
 
-// A logged-in user lets an MCP client act as them. Allow and Deny both post the answer, and the server sends the
-// browser back to the client.
+// A logged-in user lets a client act as them at one of the panel's servers, its MCP server or its HTTP API. Allow and
+// Deny both post the answer, and the server sends the browser back to the client.
 export default function Authorize(props: Props) {
-    const { url, request, client, redirectUri, scopes, resources, tenantOptions } = props;
+    const { url, request, client, server, redirectUri, scopes, resources, tenantOptions } = props;
     const t = useTranslator();
     const id = useId();
     const [ticked, setTicked] = useState(() => scopes.map((scope) => scope.scope));
@@ -59,6 +59,7 @@ export default function Authorize(props: Props) {
                 </div>
             </div>
             <p className="text-sm text-muted-foreground">{t('oauth.consent.host', { host: client.host })}</p>
+            <p className="text-sm text-muted-foreground">{t('oauth.consent.server', { server: server.label })}</p>
             <FieldGroup>
                 <FieldSet>
                     <FieldLegend variant="label">{t('oauth.consent.scopes')}</FieldLegend>

@@ -1,6 +1,7 @@
 // Package plugins holds Shop's plugins: Stock alerts, which tells the admins,
 // who keep the catalog, at the end of the sidebar how many active products
-// run low on stock, and downloads their list to reorder them.
+// run low on stock, and downloads their list to reorder them. A product may
+// have a reorder point of its own, which the plugin keeps in its own table.
 package plugins
 
 //#region plugins/build/3
@@ -101,7 +102,7 @@ func (s *StockAlerts) Register(panel *halogen.Panel[models.User]) {
 			route.Get("/stock-alerts/low-stock", lowStock).Name("stock-alerts.low-stock")
 		}).
 		AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "stock-alerts", stockAlertsBundle, "stock-alerts.js").
-			Components("StockAlertsNotice").
+			Components("StockAlertsNotice", "StockAlertsReorderPoint").
 			Stylesheets("stock-alerts.css").
 			Schema(1))
 }
@@ -137,10 +138,16 @@ func lowStock(r *web.Request) *web.Response {
 	}).WithHeader("Content-Type", "text/csv; charset=utf-8")
 }
 
+//#endregion plugins/build/3
+
+//#region plugins/build/reorder-low-on-stock
+
+// The active products with fewer units in stock than their reorder point, or
+// than threshold for those without one.
 func lowOnStock(threshold int) *model.Builder[models.Product] {
 	return model.Query[models.Product]().
 		WhereEq("status", models.ProductStatusActive).
-		Where("stock", "<", threshold)
+		WhereRaw("stock < coalesce((select reorder_below from stock_alert_reorder_points where product_id = products.id), ?)", threshold)
 }
 
-//#endregion plugins/build/3
+//#endregion plugins/build/reorder-low-on-stock

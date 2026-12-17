@@ -18,10 +18,11 @@ pub enum AiScope {
     Actions,
 }
 
-/// The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
-/// client act as them: it names the client and where it sends the user back, lists the scopes it
-/// asks for, which the user may untick, and the resources and the tenants that the user may narrow
-/// them to, before Allow or Deny.
+/// The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets a client
+/// act as them at one of the panel's servers, its MCP server or its HTTP API: it names the client,
+/// the server and where the client sends the user back, lists the scopes it asks for, which the
+/// user may untick, and the resources and the tenants that the user may narrow them to, before
+/// Allow or Deny.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -42,6 +43,7 @@ pub struct OauthAuthorizeProps {
     #[serde(default)]
     pub redirect_uri: String,
     /// The scopes that the client asks for, in their order from the least to the most privileged.
+    /// One that the client holds at any of the panel's servers shows as granted.
     #[serde(default)]
     pub scopes: Vec<ConsentScope>,
     /// The resources that the user may narrow the scopes to, by their slugs, all of them unless the
@@ -58,10 +60,23 @@ pub struct OauthAuthorizeProps {
     /// The keys of the tenants that the user limited the client to before, which the page starts
     /// with, or none for a client that works wherever the user does.
     pub selected_tenants: Option<Vec<String>>,
-    /// Whether the user let the client in before, so that the page asks only for what the client
-    /// adds: a step-up.
+    /// Whether the user let the client in before, at this server or another, so that the page asks
+    /// only for what the client adds: a step-up.
     #[serde(default)]
     pub is_step_up: bool,
+    /// The server that the client asks to act at.
+    #[serde(default)]
+    pub server: OauthServer,
+}
+
+/// A server of the panel that a client asks to act at.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OauthServer {
+    /// Its URL, which the token is bound to (RFC 8707).
+    pub url: String,
+    /// Its name, such as `HTTP API` or `MCP server of The Forge`.
+    pub label: String,
 }
 
 /// The client that asks for a user's consent, from its metadata document or its registration.
@@ -152,6 +167,10 @@ mod tests {
             }]),
             selected_tenants: Some(Vec::new()),
             is_step_up: true,
+            server: OauthServer {
+                url: "https://forge.test/admin/forge/api".to_owned(),
+                label: "HTTP API of The Forge".to_owned(),
+            },
             ..OauthAuthorizeProps::default()
         };
         let value = serde_json::to_value(&props).unwrap();
@@ -168,6 +187,10 @@ mod tests {
             "a client limited to tenants that the user left"
         );
         assert_eq!(value["isStepUp"], true);
+        assert_eq!(
+            value["server"],
+            json!({ "url": "https://forge.test/admin/forge/api", "label": "HTTP API of The Forge" })
+        );
         assert_eq!(serde_json::from_value::<OauthAuthorizeProps>(value).unwrap(), props);
     }
 }

@@ -8,9 +8,11 @@ import type {
     FilterValue,
     HostPageProps,
     ResourceRecord,
+    SelectOption,
     Widget,
 } from './contract.gen';
 import type { FieldProps } from './types';
+import { requestJson } from './writes';
 
 // What the host's own components receive from the server's `CustomField`, `CustomColumn`, `CustomEntry`,
 // `CustomFilter`, `CustomLayout`, `CustomWidget`, `HookComponent` and `CustomPage`: data and callbacks, the same
@@ -25,7 +27,28 @@ type WithProps<C, P> = Omit<C, 'props'> & { props: P };
 export type CustomFieldProps<P = unknown, V = FormDataConvertible> = Omit<
     FieldProps<WithProps<CustomField, P>>,
     'value' | 'onChange'
-> & { value: V | null; onChange: (value: V | null) => void };
+> & { value: V | null; onChange: (value: V | null) => void; options: FieldOptions };
+
+// The options that the server answers for a field that offers them, such as a plugin's tags, as a select's: `search`
+// finds a page of those that match, and `labels` gives those of the values that the form holds outside it. Both reject
+// for a field that offers none.
+export type FieldOptions = {
+    search(search: string): Promise<SelectOption[]>;
+    labels(values: string[]): Promise<SelectOption[]>;
+};
+
+// `path` is the field's in the form's schema, as a select's searches name it: in a list's items, a path such as
+// `speakers.photo`, which every item shares.
+export function fieldOptions(optionsUrl: string, path: string): FieldOptions {
+    const url = `${optionsUrl}/fields/${encodeURIComponent(path)}/options`;
+    return {
+        search: (search) =>
+            requestJson<SelectOption[]>({ method: 'get', url, params: search === '' ? undefined : { search } }),
+        // Without `values[]` the route searches, and answers its first page.
+        labels: async (values) =>
+            values.length === 0 ? [] : requestJson<SelectOption[]>({ method: 'get', url, params: { values } }),
+    };
+}
 
 // The panel renders the entry's label around it.
 export type CustomEntryProps<P = unknown, V = unknown> = { component: WithProps<CustomEntry, P>; value: V | null };

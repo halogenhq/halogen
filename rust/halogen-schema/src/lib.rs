@@ -64,7 +64,7 @@ mod width;
 
 pub use action::*;
 pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityOrigin, ActivityOriginKind, ActivityPage};
-pub use ai::{AiScope, ConsentResource, ConsentScope, OauthAuthorizeProps, OauthClientInfo};
+pub use ai::{AiScope, ConsentResource, ConsentScope, OauthAuthorizeProps, OauthClientInfo, OauthServer};
 pub use api::{AcceptedRun, ActionRunResult, PanelActionResult, RecordPage, RunState, RunStatus};
 pub use assistant::*;
 pub use color::Color;

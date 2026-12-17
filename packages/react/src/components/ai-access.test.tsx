@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AiAccessState } from '@halogenhq/core';
+import type { AiAccessState, AiClientItem } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -266,18 +266,22 @@ describe('AiAccess', () => {
     });
 
     it('lists the connected clients alone in a panel that keeps no tokens, and revokes one once confirmed', async () => {
-        const claude = {
+        const claude: AiClientItem = {
             id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
             name: 'Claude',
             host: 'claude.ai',
-            grant: { scopes: ['read'] },
-            issuer: 'https://idp.example.com',
+            servers: [
+                { label: 'MCP server', grant: { scopes: ['read'] }, issuer: 'https://idp.example.com' },
+                { label: 'HTTP API', grant: { scopes: ['read', 'write'] } },
+            ],
             connectedAt: '2026-12-09T03:00:00Z',
         };
         render(<AiAccess state={state({ tokensUrl: undefined, newToken: undefined, clients: [claude] })} />);
         expect(screen.queryByText('Personal access tokens')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
         expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
+        expect(screen.getByText('MCP server · Read', { exact: false })).toBeTruthy();
+        expect(screen.getByText('HTTP API · Read, Write', { exact: false })).toBeTruthy();
         expect(screen.getByText('Connected 9 Dec 2026', { exact: false })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Revoke Claude' }));
         fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));

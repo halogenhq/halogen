@@ -236,3 +236,26 @@ func TestAStepsReadsScreenAndProposalAnswerEachInItsOrder(t *testing.T) {
 		t.Errorf("the step's calls ended %q, not %q", states, want)
 	}
 }
+
+func TestAnApprovedUndoableActionOffersItsUndoInItsStep(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.Staff(t, client.Context(), models.RoleModerator)
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
+		halogentest.TextReply("Approved."),
+	)
+	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
+	asked := staff.Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
+
+	done := staff.Approve(asked).AssertToolCalled("run-action").AssertText("Approved.")
+
+	for _, part := range done.Message.Parts {
+		if part.Tool == nil || part.Tool.ToolName != "run-action" || part.Tool.Output == nil {
+			continue
+		}
+		toast := part.Tool.Output.Summary.Notification
+		if toast == nil || len(toast.Actions) != 1 || toast.Actions[0].Name != "undo" || toast.Actions[0].RunURL == nil {
+			t.Errorf("the approved approval offers no Undo: %+v", toast)
+		}
+	}
+}

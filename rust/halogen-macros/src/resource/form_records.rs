@@ -37,12 +37,15 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
             can_view: bool,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
             let model = read.record().downcast_ref::<ResourceModel>()?;
-            let attributes = match to_json(model)? {
+            let mut attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
             let (mut record, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
                 (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
+                    let fields = resource.form.access(user).await?;
+                    let hidden = move |name: &str| fields.is_hidden(name);
+                    attributes.extend(resource.edit_form().plugin_values(read.record(), &hidden).await?);
                     let access = infolist_access(resource, user, read.record(), infolist).await?;
                     let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
                     let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)

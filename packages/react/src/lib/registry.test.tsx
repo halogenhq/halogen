@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import type { Component, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
-import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Component, CustomFieldProps, FieldOptions, FormStore, ResourceRecord } from '@halogenhq/core';
+import { registerHalogenComponent, registerHalogenElement, registerHalogenIcon } from '@halogenhq/core/registry';
+import type { HttpRequestConfig } from '@inertiajs/core';
+import { http } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -42,6 +44,52 @@ const picker = {
     props: { center: [21, 105] },
 } as Component;
 
+// Each commit's `options`.
+const received: FieldOptions[] = [];
+
+function TopicPicker({ id, value, onChange, options }: CustomFieldProps<null, string[]>) {
+    useLayoutEffect(() => {
+        received.push(options);
+    });
+    return (
+        <button id={id} type="button" onClick={() => onChange([...(value ?? []), '9'])}>
+            {(value ?? []).join(',')}
+        </button>
+    );
+}
+registerHalogenComponent('TopicPicker', () => Promise.resolve({ default: TopicPicker }));
+
+class TopicTags extends HTMLElement {
+    #options?: FieldOptions;
+    set options(options: FieldOptions) {
+        this.#options = options;
+    }
+    get options() {
+        return this.#options!;
+    }
+}
+registerHalogenElement('TopicTags', 'forge-topic-tags', async () =>
+    customElements.define('forge-topic-tags', TopicTags),
+);
+
+const topics = {
+    component: 'TopicPicker',
+    custom: 'field',
+    name: 'topics',
+    label: 'Topics',
+    required: false,
+    props: null,
+} as Component;
+
+// The requests of a field's options, each answered with one option.
+function serveOptions() {
+    const request = vi
+        .fn<(config: HttpRequestConfig) => Promise<object>>()
+        .mockResolvedValue({ status: 200, data: '[{"value":"7","label":"Rust"}]', headers: {} });
+    vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+    return () => request.mock.calls.map(([config]) => [config.method, config.url, config.params]);
+}
+
 function renderForm(schema: Component[], record?: ResourceRecord) {
     const latest: { current?: FormStore } = {};
     function Form() {
@@ -70,6 +118,51 @@ describe('the host registry', () => {
     it("starts a host field from the record's value", async () => {
         renderForm([picker], { id: 1, location: { lat: 10, lng: 106 } } as ResourceRecord);
         expect((await screen.findByLabelText('Location')).textContent).toBe('10,106');
+    });
+
+    it("gives a host field in a list's items its options, under the items' path, the same as its value changes", async () => {
+        const requests = serveOptions();
+        received.length = 0;
+        const speakers = {
+            component: 'Repeater',
+            name: 'speakers',
+            label: 'Speakers',
+            required: false,
+            default: [],
+            columns: {},
+            children: [topics],
+        } as Component;
+        renderForm([speakers], { id: 1, speakers: [{ topics: ['7'] }] } as ResourceRecord);
+        fireEvent.click(await screen.findByLabelText('Topics'));
+        await waitFor(() => expect(screen.getByLabelText('Topics').textContent).toBe('7,9'));
+        expect(received.length).toBeGreaterThan(1);
+        expect(new Set(received).size).toBe(1);
+
+        const [options] = received;
+        expect(await options.search('ru')).toEqual([{ value: '7', label: 'Rust' }]);
+        expect(await options.labels(['7', '9'])).toEqual([{ value: '7', label: 'Rust' }]);
+        const url = '/admin/meetups/fields/speakers.topics/options';
+        expect(requests()).toEqual([
+            ['get', url, { search: 'ru' }],
+            ['get', url, { values: ['7', '9'] }],
+        ]);
+    });
+
+    it("gives a host field's custom element its options as a property", async () => {
+        const requests = serveOptions();
+        renderForm([{ ...topics, component: 'TopicTags' } as Component]);
+        const element = await waitFor(() => {
+            const found = document.querySelector('forge-topic-tags');
+            expect(found).toBeInstanceOf(TopicTags);
+            return found as TopicTags;
+        });
+        expect(await element.options.search('ru')).toEqual([{ value: '7', label: 'Rust' }]);
+        await element.options.labels(['7']);
+        const url = '/admin/meetups/fields/topics/options';
+        expect(requests()).toEqual([
+            ['get', url, { search: 'ru' }],
+            ['get', url, { values: ['7'] }],
+        ]);
     });
 
     it('shows a component that no asset module registers as unknown, and says why', () => {

@@ -41,7 +41,7 @@ The dependency key above is React's. Another renderer passes the declared versio
 | Suite | Checks |
 |---|---|
 | `runCorpus` | Every bundled schema version: built-ins and their states, the dashboards' pages, the roles and labels each case expects, container layout, interactions, the [CSS hooks](css-hooks.md) each case's kind carries, console errors and axe violations |
-| `runElements` | Every kind of element, properties set before connection, labels, field and filter changes, blur, layout slots, widget and hook data, a page's layout events and its header actions |
+| `runElements` | Every kind of element, properties set before connection, labels, field and filter changes, blur, a field's options and their requests, layout slots, widget and hook data, a page's layout events and its header actions |
 
 The frozen hooks are `CSS_HOOKS` in `@halogenhq/core`, with `HOOK_STATE` for a part's state and `CHART_LABELS_HOOK` for a chart's labels, so a renderer sets the same names that the corpus checks.
 
@@ -102,7 +102,7 @@ runPluginElements({
 
 A case names the element's `kind` (`field`, `filter`, `layout`, `column`, `entry`, `widget`, `hook` or `page`), the `component` name it registers under, the `props` the panel sets on it, and what it must then show, as `expect` queries by role, label or text.
 
-The suite hosts the element as every renderer does. It sets the props as properties before the element connects, and puts a field's control under its label, with `controlId` and `describedBy` beside the helper text and the error. It gives a filter the id of its label as `labelId`. It renders each of a layout's `children` in the element's light DOM under the slot that `layoutSlot(index)` names, and lists those names in `slotNames`.
+The suite hosts the element as every renderer does. It sets the props as properties before the element connects, and puts a field's control under its label, with `controlId` and `describedBy` beside the helper text and the error. It gives a field `options` whose `search` and `labels` resolve to no options, unless the case's `props` give its own. It gives a filter the id of its label as `labelId`. It renders each of a layout's `children` in the element's light DOM under the slot that `layoutSlot(index)` names, and lists those names in `slotNames`.
 
 | Case | Fails when |
 |---|---|

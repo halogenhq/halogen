@@ -121,6 +121,8 @@ A computed column runs once for each record, so a value that a service holds wou
 
 The column is lazy. The rows show first, and one request to the carrier fills the cells. An order that the carrier doesn't know shows the placeholder. An error from the function fails the request, as any of a page's does, so return an empty map when the list should show without the carrier's answers. The list can't sort or search the column, and it stays empty in relation managers and table widgets.
 
+The View page shows the same value with [`TextEntry::loaded`](../infolists/text-entry.md#textentryloaded), which takes the same function.
+
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.loaded)
 
 ## Testing

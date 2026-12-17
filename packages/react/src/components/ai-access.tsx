@@ -112,6 +112,12 @@ function grantText(t: Translator, { scopes, resources, tenants }: AiGrantSummary
         .join(' · ');
 }
 
+// An identity provider grants a client access to a server alone, which the item names.
+function managedBy(t: Translator, client: AiClientItem) {
+    const issuer = client.servers.find((server) => server.issuer)?.issuer;
+    return issuer ? t('ai.clients.managed_by', { issuer }) : undefined;
+}
+
 function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }) {
     const t = useTranslator();
     const date = useDate();
@@ -234,9 +240,11 @@ function Clients({ state, url }: { state: AiAccessState; url: string }) {
                                 )
                             }
                             title={client.name}
-                            badge={client.issuer ? t('ai.clients.managed_by', { issuer: client.issuer }) : undefined}
+                            badge={managedBy(t, client)}
                             lines={[
-                                grantText(t, client.grant),
+                                ...client.servers.map((server) =>
+                                    [server.label, grantText(t, server.grant)].join(' · '),
+                                ),
                                 [
                                     client.host,
                                     t('ai.clients.connected_at', { date: date(client.connectedAt) }),

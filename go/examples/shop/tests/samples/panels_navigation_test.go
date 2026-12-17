@@ -28,7 +28,7 @@ import (
 
 // Shop's resources need them beside the example's own.
 func completeResources(panel *halogen.Panel[models.User]) *halogen.Panel[models.User] {
-	return panel.DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Tags())
+	return shop.ContentLocales(panel).DatabaseNotifications(shop.Notifications).Resources(shop.OrderItems(), shop.Tags())
 }
 
 func sidebar(t *testing.T, panel *halogen.Panel[models.User], staff bool) string {
@@ -68,14 +68,14 @@ func TestTheNewOrderLinkLeadsTheSalesGroup(t *testing.T) {
 }
 
 func TestTheOrdersCountTheirPendingOnes(t *testing.T) {
-	halogentest.AssertPanelBoots(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	halogentest.AssertPanelBoots(t, shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(shop.Notifications).
 		Resources(badge.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags()))
 }
 
 func TestTheCategoriesShowUnderTheProducts(t *testing.T) {
 	products := shop.Products()
-	declared := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	declared := shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		Resources(products, parent.Categories(products), shop.Tags())
 	assertHolds(t, sidebar(t, declared, false), `"activeIcon":"folder-open"`, `"children"`)
 	assertHolds(t, sidebar(t, parentitem.Panel(), false), `"children"`)
@@ -97,17 +97,17 @@ func TestTheBootRefusesAnItemOfAnUnregisteredResourceAndAParentInAnotherGroup(t 
 		want  string
 	}{
 		{
-			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(products, shop.Tags()).
+			shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(products, shop.Tags()).
 				NavigationItems(navigation.NewResourceItem(shop.Categories())),
 			"which the panel doesn't register: add it to the panel",
 		},
 		{
-			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+			shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 				Resources(products, parent.Categories(products).NavigationGroup("Shelves"), shop.Tags()),
 			"which is in another group: give both one NavigationGroup",
 		},
 		{
-			halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).TopNavigation().WithoutTopbar().WithoutNavigation(),
+			shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).TopNavigation().WithoutTopbar().WithoutNavigation(),
 			"which leave its user menu no place",
 		},
 	} {

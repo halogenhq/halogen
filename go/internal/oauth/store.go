@@ -40,10 +40,13 @@ func (c Client) Host() string {
 	return hostOf(c.RedirectURIs[0])
 }
 
-// Connection is a client that may act as a user.
+// Connection is a client that may act as a user at one of the panel's
+// servers.
 type Connection struct {
 	Client
-	Grant ai.Grant
+	// Resource is the URL of the server, at the panel's own URL.
+	Resource string
+	Grant    ai.Grant
 	// Issuer is the identity provider that granted the access, and empty for
 	// the user's own consent.
 	Issuer      string
@@ -176,21 +179,37 @@ func (s store) consentsOf(user, client string) *db.Query {
 	return db.Table(s.consents()).WhereEq("user_id", user).WhereEq("oauth_client_id", client)
 }
 
-func (s store) consent(ctx context.Context, user, client string) (*consentRow, error) {
-	return first[consentRow](ctx, s.consentsOf(user, client).Select("scopes", "issuer"))
+// resource is the URL of the consent's server.
+func (s store) consent(ctx context.Context, user, client, resource string) (*consentRow, error) {
+	return first[consentRow](ctx, s.consentsOf(user, client).WhereEq("resource", resource).Select("scopes", "issuer"))
 }
 
-func (s store) saveConsent(ctx context.Context, user, client string, grant ai.Grant, issuer *string) error {
+// The user's own consents to the client, at each server.
+func (s store) ownConsents(ctx context.Context, user, client string) ([]ai.Grant, error) {
+	rows, err := s.consentsOf(user, client).WhereNull("issuer").Select("scopes", "issuer").Get[consentRow](ctx)
+	if err != nil {
+		return nil, err
+	}
+	grants := make([]ai.Grant, len(rows))
+	for i, row := range rows {
+		grants[i] = row.Scopes.V
+	}
+
+	return grants, nil
+}
+
+func (s store) saveConsent(ctx context.Context, user, client, resource string, grant ai.Grant, issuer *string) error {
 	at := now(ctx)
 	_, err := db.Table(s.consents()).Upsert(ctx, []db.Values{{
 		"id":              str.ULID(),
 		"user_id":         user,
 		"oauth_client_id": client,
+		"resource":        resource,
 		"scopes":          db.NewJSON(grant),
 		"issuer":          issuer,
 		"created_at":      at,
 		"updated_at":      at,
-	}}, []string{"user_id", "oauth_client_id"}, []string{"scopes", "issuer", "updated_at"})
+	}}, []string{"user_id", "oauth_client_id", "resource"}, []string{"scopes", "issuer", "updated_at"})
 
 	return err
 }
@@ -198,6 +217,7 @@ func (s store) saveConsent(ctx context.Context, user, client string, grant ai.Gr
 func (s store) connections(ctx context.Context, user string) ([]Connection, error) {
 	type row struct {
 		OAuthClientID string `db:"oauth_client_id"`
+		Resource      string
 		Scopes        db.JSON[ai.Grant]
 		Issuer        *string
 		CreatedAt     time.Time
@@ -225,7 +245,7 @@ func (s store) connections(ctx context.Context, user string) ([]Connection, erro
 		if !ok {
 			continue
 		}
-		connection := Connection{Client: client, Grant: consent.Scopes.V, ConnectedAt: consent.CreatedAt}
+		connection := Connection{Client: client, Resource: consent.Resource, Grant: consent.Scopes.V, ConnectedAt: consent.CreatedAt}
 		if consent.Issuer != nil {
 			connection.Issuer = *consent.Issuer
 		}
@@ -235,7 +255,8 @@ func (s store) connections(ctx context.Context, user string) ([]Connection, erro
 	return connections, nil
 }
 
-// The consent goes first, so that a token issued meanwhile is among those revoked or finds no consent once it's stored.
+// The consents at every server go first, so that a token issued meanwhile is among those revoked or finds no consent once
+// it's stored.
 func (s store) revokeConsent(ctx context.Context, user, client string) (bool, error) {
 	deleted, err := s.consentsOf(user, client).Delete(ctx)
 	if err != nil || deleted == 0 {

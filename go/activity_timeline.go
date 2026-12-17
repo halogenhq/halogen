@@ -89,6 +89,13 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
+	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader} {
+		actions, err := actionSchema(ctx, r.boundActions(place))
+		if err != nil {
+			return nil, err
+		}
+		pr.labels(actions)
+	}
 	pr.formLabels(r.boundFormActions())
 	return pr, pr.collectPages(ctx, r.recordPages())
 }

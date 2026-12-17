@@ -1,6 +1,8 @@
+use std::any::Any;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -10,7 +12,7 @@ use laravel::time::tz::TimeZone;
 use super::CellStates;
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
-use crate::form::{self, List};
+use crate::form::{self, List, Read, RelatedValue};
 use crate::i18n::Label;
 use crate::model_column::{
     DateTime, HasRelation, Marker, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
@@ -317,6 +319,36 @@ impl<M, V> TextColumn<M, V, Loaded> {
                             .get(key)
                             .map_or(Value::Null, |value| serde_json::to_value(value).unwrap_or(Value::Null))
                     })
+                    .collect())
+            })
+        }));
+        column
+    }
+}
+
+impl<M, V> TextColumn<M, V, Loaded> {
+    /// Shows what the related value `value` loads for the records of a page, under `name`, which also
+    /// gives the default label, with one `load` for the page, as a plugin's field keeps it in rows of
+    /// its own, such as a type of tags. The column is [`lazy`](TextColumn::lazy), as
+    /// [`loaded`](TextColumn::loaded)'s is.
+    pub fn related<R>(name: &'static str, value: R) -> Self
+    where
+        M: Any + Clone + Send + Sync,
+        V: Serialize + Send + 'static,
+        R: RelatedValue<M, Value = V>,
+    {
+        let value = Arc::new(value);
+        let mut column = Self::of(Column::computed(name), None);
+        column.spec.builtin.lazy = true;
+        column.spec.loader = Some(Box::new(move |records: &[ErasedRecord<'_>]| {
+            let records: Vec<M> = records.iter().map(|record| record.typed::<M>().clone()).collect();
+            let value = Arc::clone(&value);
+            Box::pin(async move {
+                let records: Vec<&M> = records.iter().collect();
+                let values = value.load(&records, &Read::current()).await?;
+                Ok(values
+                    .into_iter()
+                    .map(|value| serde_json::to_value(value).unwrap_or(Value::Null))
                     .collect())
             })
         }));
