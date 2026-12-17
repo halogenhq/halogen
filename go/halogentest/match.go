@@ -77,6 +77,16 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 }
 
+// filled is text with each captured text in place of its name, as in
+// Bearer {token}.
+func filled(text string, captured map[string]string) string {
+	for name, kept := range captured {
+		text = strings.ReplaceAll(text, "{"+name+"}", kept)
+	}
+
+	return text
+}
+
 // capture keeps the texts that want names with $capture.
 func capture(want, actual any, captured map[string]string) {
 	switch want := want.(type) {

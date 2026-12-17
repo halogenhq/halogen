@@ -1,0 +1,110 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The search-engine script rewrites a post's SEO title over the version that it read. The read carries the version as its ETag and leaves the writer's fee out for an admin too. A write without If-Match is a 428, one with the tag writes, and the same tag again is a 412 that holds the post as it is and writes nothing. The fee is no field of a script's write, which names it by its JSON Pointer.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "SEO script", "scopes": ["read", "write"], "resources": ["posts"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "seo" }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/api/posts/1", "headers": { "authorization": "Bearer {seo}" } },
+            "response": {
+                "status": 200,
+                "headers": { "etag": { "$capture": "read" } },
+                "json": { "title": "$any", "fee": "$absent", "version": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-none-match": "{read}" }
+            },
+            "response": { "status": 304 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}" },
+                "json": { "seo_title": "What changes this week" }
+            },
+            "response": {
+                "status": 428,
+                "headers": { "content-type": "application/problem+json" },
+                "json": { "title": "Precondition Required", "status": 428, "detail": "$any" }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-match": "{read}" },
+                "json": { "seo_title": "What changes this week" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "etag": { "$capture": "saved" } },
+                "json": { "seo_title": "What changes this week", "fee": "$absent", "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-match": "{read}" },
+                "json": { "seo_title": "Something else" }
+            },
+            "response": {
+                "status": 412,
+                "headers": { "content-type": "application/problem+json", "etag": "$any" },
+                "json": {
+                    "title": "Precondition Failed",
+                    "status": 412,
+                    "detail": "$any",
+                    "record": { "seo_title": "What changes this week", "fee": "$absent", "$etc": true }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-match": "{saved}" },
+                "json": { "fee": 1 }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/fee" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/posts/1",
+                "headers": { "authorization": "Bearer {seo}", "if-none-match": "{saved}" }
+            },
+            "response": { "status": 304 }
+        }
+    ]
+}
