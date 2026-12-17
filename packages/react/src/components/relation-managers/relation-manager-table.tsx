@@ -9,7 +9,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { startingLocale } from '@halogenhq/core/form-locales';
+import { startingLocale } from '@halogenhq/core/content-locales';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';

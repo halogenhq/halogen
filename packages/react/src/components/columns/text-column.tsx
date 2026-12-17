@@ -13,7 +13,7 @@ import {
     type TextSize,
     type Translator,
 } from '@halogenhq/core';
-import { fallbackLocale } from '@halogenhq/core/form-locales';
+import { fallbackLocale } from '@halogenhq/core/content-locales';
 import { awaitsLazyState } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';
 import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
