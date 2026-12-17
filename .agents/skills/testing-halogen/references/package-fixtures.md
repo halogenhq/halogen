@@ -55,9 +55,9 @@ Go's counterparts are `_test.go` files beside the package: the panel's in `go/`,
 
 An extension's crate tests without an application:
 
-- `assert_plugin_conforms::<U, R>(plugin)` checks a plugin's value in a panel of its own. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks `P` as `panel` adds it, in a panel of any ID and tenant.
-- `plugin_app(base_path, panel)` with `FixtureUser` runs its feature tests. Keep them in a target that links nothing of an application: laravel-rust collects every `#[laravel::auth::page]` that a binary links, and refuses to start an application that routes none of them.
+- `assert_plugin_conforms::<U, R>(plugin)` checks a plugin's value in a panel of its own, which shows the test kit's `FixtureNotification`s, as a queued action needs. `assert_plugin_conforms_in::<P, R, _, _>(panel)` checks `P` as `panel` adds it, in a panel of any ID and tenant.
+- `plugin_app(base_path, panel)` with `FixtureUser` runs its feature tests, and migrates the table of `FixtureNotification`, which a test's panel with a queued action shows. They queue no run: a test of the run derives `DatabaseNotificationStore` over a model of its users. Keep them in a target that links nothing of an application: laravel-rust collects every `#[laravel::auth::page]` that a binary links, and refuses to start an application that routes none of them.
 - `assert_theme_conforms::<T, R>()` checks a theme's files, contrast, tokens and selectors against the version of the theme contract that it declares. The Forge's is in `rust/examples/demo/themes/forge`.
 - `assert_icon_set_conforms::<S>()` checks an icon set's rules, which the boot checks too, and that it gives every `IconAlias` an icon that it draws. A set's drawings join the process's, so a fixture set takes an ID that no other test's set has.
 - `runPluginElements` checks a plugin's custom elements in the browser's terms.
-- Go has `halogentest.AssertPluginConforms`, `AssertThemeConforms` and `AssertIconSetConforms`.
+- Go has `halogentest.AssertPluginConforms`, `AssertThemeConforms` and `AssertIconSetConforms`, and `halogentest.FixtureNotifications()` with `FixtureMigrations` for a panel with a queued action.

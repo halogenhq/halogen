@@ -7,6 +7,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use serde::Serialize;
 
+use super::fixture_notification::fixture_migrations;
 use crate::{Panel, PanelId, PanelUser};
 
 /// A user of a plugin crate's tests, for a plugin that asks nothing of its users beyond [`PanelUser`]:
@@ -44,6 +45,13 @@ impl Authenticatable for FixtureUser {
     }
 }
 
+// The test kit's notifications keep the user's by their key.
+impl laravel::notification::Receives<crate::Database> for FixtureUser {
+    fn route(&self) -> Option<crate::NotifiableKey> {
+        Some(crate::NotifiableKey::new(self.id))
+    }
+}
+
 // A test signs its user in with `acting_as`, so the guard looks nobody up.
 struct FixtureUsers<U>(PhantomData<fn() -> U>);
 
@@ -74,7 +82,9 @@ impl<U: PanelUser> UserProvider for FixtureUsers<U> {
 /// [`refresh_database`](ApplicationBuilder::refresh_database) on an in-memory SQLite database, which
 /// each test migrates afresh. The panel brings the plugin's service providers
 /// ([`Plugin::providers`](crate::Plugin::providers)), and with them its migrations, as a host's panel
-/// does, and the plugin's crate enables laravel-rust's `database-sqlite` in its dev-dependencies.
+/// does, and the plugin's crate enables laravel-rust's `database-sqlite` in its dev-dependencies. The
+/// application migrates the table of [`FixtureNotification`](super::FixtureNotification) too, for a
+/// panel that shows database notifications.
 ///
 /// The users are [`FixtureUser`]s for a plugin that asks nothing more of them, and of a type that the
 /// tests declare for a plugin with a user trait, such as an editor whom it lets publish and one whom it
@@ -114,6 +124,7 @@ pub fn plugin_app<U: PanelUser, I: PanelId>(base_path: impl AsRef<Path>, panel: 
         .for_testing(base_path)
         .with_env("DATABASE_URL", "sqlite::memory:")
         .refresh_database()
+        .with_migrations(fixture_migrations())
         .with_services(|app| {
             app.instance(FixtureUsers::<U>(PhantomData));
         })

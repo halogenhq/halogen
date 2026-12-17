@@ -57,7 +57,9 @@ A plugin with a user trait of its own runs on a user type that its tests declare
 
 Pass a user to `acting_as` on every request. The application's provider looks no user up by key, so a session can't sign one in, and neither can a password.
 
-The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+The builder sets up testing, a session guard and an isolated in-memory database. The application registers the plugin's service provider with the panel, its migrations included, and migrates the table of the test kit's database notifications. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
+
+A panel with a queued action shows database notifications. Give the test's panel the test kit's own with `.database_notifications::<FixtureNotification>()`, which keeps any user's by their key. They queue no run, since a job reads its user again by key from a table. A test of the run itself derives `halogen::DatabaseNotificationStore` over a model of the tests' users, with that model's table among the tests' migrations.
 
 Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which these users don't. To test the plugin inside an application, use that application's own `app`.
 
