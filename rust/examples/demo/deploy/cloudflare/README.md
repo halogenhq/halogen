@@ -6,6 +6,7 @@ This directory, `rust/examples/demo/deploy/cloudflare` in Halogen's repository, 
 
 A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the request's host. The Durable Object runs one `basic` container of the image that `container/Dockerfile` describes.
 
+- **The processes.** `container/start.sh` runs the server, with a queue worker and the scheduler beside it, which it starts again when they stop. The jobs wait in the database.
 - **The data.** A container that starts from the image builds and seeds a SQLite database (`container/seed.sh`). What visitors change stays until one of them resets the demo or a deploy replaces the image.
 - **Resetting.** "Reset the demo" in the user menu runs `container/seed.sh`, which the image names in `DEMO_RESET_COMMAND`. It deletes the uploads, rebuilds the database and seeds it, which signs everyone out.
 - **Sleeping.** After ten minutes without a request, the Durable Object's alarm takes a [snapshot](https://developers.cloudflare.com/containers/guides/snapshots/) of the container's disk and stops the container. The next request starts it from that snapshot. Cloudflare keeps a snapshot for 30 days after its last start. A container that stops on its own, as when its host goes down, starts again from the last snapshot, without the changes made since.
@@ -22,7 +23,7 @@ The workflow:
 
 1. Builds the renderer's bundle and the demo's theme from that commit (`npm run copies`), then `halogen-demo` in release mode with the `sqlite` feature on GitHub's x86-64 Ubuntu 26.04 runner. The image's base is the same release, `ubuntu:26.04`, since the binary needs the C library it was linked against.
 2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents into `container/app`: the binary, the container's scripts, and The Forge's `public`, `resources` and `storage` at the checked-out commit.
-3. Builds the image and starts it, and stops the deploy when the login page doesn't answer. The live demo keeps its version.
+3. Builds the image, starts it and runs `halogen:doctor --strict` in it. It stops the deploy when the login page doesn't answer or the doctor has a finding, which the log names. The live demo keeps its version.
 4. Runs `npx cf deploy` here, which builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker. Each version carries the commit as its tag.
 
 ### Settings
