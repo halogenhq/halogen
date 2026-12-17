@@ -204,6 +204,32 @@ describe('a message', () => {
         expect(screen.getByText('Two').tagName).toBe('STRONG');
     });
 
+    it('shows the text as it comes, and as Markdown once it ends or its reading stops', () => {
+        const message = (state: 'streaming' | 'done'): ConversationMessage => ({
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' },
+            parts: [{ type: 'text', text: '**Two** wait', state }],
+        });
+        const drawn = (shown: ConversationMessage, reading: boolean) =>
+            render(
+                <Message
+                    message={shown}
+                    reading={reading}
+                    conversation="c1"
+                    conversationsUrl="/c"
+                    onAnswer={() => {}}
+                />,
+            ).container;
+        const streaming = drawn(message('streaming'), true);
+        expect(streaming.querySelector('strong')).toBeNull();
+        expect(streaming.querySelector('p')?.textContent).toBe('**Two** wait');
+        cleanup();
+        expect(drawn(message('done'), true).querySelector('strong')?.textContent).toBe('Two');
+        cleanup();
+        expect(drawn(message('streaming'), false).querySelector('strong')?.textContent).toBe('Two');
+    });
+
     it("offers the Undo of an action that ran in its step, once, and links the step's records", () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const message: ConversationMessage = {
