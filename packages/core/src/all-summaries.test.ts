@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import type { ColumnSummaries, TableQuery } from '@halogenhq/core';
-import { router } from '@inertiajs/react';
-import { cleanup, renderHook } from '@testing-library/react';
-import { act } from 'react';
+import { router } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAllSummaries } from '@/hooks/use-all-summaries';
+import { createAllSummaries, type AllSummariesOptions } from './all-summaries';
+import type { ColumnSummaries, TableQuery } from './contract.gen';
 
 type Reload = NonNullable<Parameters<typeof router.reload>[0]>;
 
@@ -33,23 +30,44 @@ beforeEach(() => {
     remember.mockReset().mockImplementation(() => {});
     restore.mockReset().mockReturnValue(undefined);
 });
-afterEach(cleanup);
+let stops: (() => void)[] = [];
+afterEach(() => {
+    stops.forEach((stop) => stop());
+    stops = [];
+});
 
 type Given = { values?: ColumnSummaries | null; query?: TableQuery; clientSide?: boolean };
 
-const list = (initialProps: Given) =>
-    renderHook(
-        ({ values, query: current = query, clientSide = false }: Given) => useAllSummaries(values, current, clientSide),
-        { initialProps },
-    );
+const options = ({ values, query: current = query, clientSide = false }: Given): AllSummariesOptions => ({
+    values,
+    query: current,
+    clientSide,
+});
+
+// As the list's renders set it: `result.current` is what the footer shows of the last render.
+function list(given: Given) {
+    const session = createAllSummaries(options(given));
+    let shown = options(given);
+    const stop = session.start();
+    stops.push(stop);
+    return {
+        result: {
+            get current() {
+                return session.shown(shown);
+            },
+        },
+        rerender: (next: Given) => {
+            shown = options(next);
+            session.setOptions(shown);
+        },
+        unmount: stop,
+    };
+}
 
 const filtered = { ...query, filters: { stage: 'draft' } };
-const succeed = () =>
-    act(() => {
-        void asked().onSuccess?.({} as never);
-    });
+const succeed = () => void asked().onSuccess?.({} as never);
 
-describe('useAllSummaries', () => {
+describe('createAllSummaries', () => {
     it("waits for the page's own, and keeps them for another page, sort or group", () => {
         const { result, rerender } = list({});
         expect(result.current).toBeUndefined();
