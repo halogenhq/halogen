@@ -132,7 +132,9 @@ describe('createMessageReader', () => {
 
 // The neutral fixtures, which both backends write and every renderer reads.
 const fixtures = new URL('../../../conformance/assistant/streams/', import.meta.url);
-const files = existsSync(fixtures) ? readdirSync(fixtures).filter((name) => name.endsWith('.json')) : [];
+const files = existsSync(fixtures)
+    ? readdirSync(fixtures).filter((name) => name.endsWith('.json') && name !== 'case.schema.json')
+    : [];
 
 describe.runIf(files.length > 0)('conformance/assistant/streams', () => {
     it.each(files)('%s builds its message, whole and cut after each chunk then followed', (name) => {
