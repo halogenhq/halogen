@@ -149,7 +149,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 	}
 	problems = append(problems, err)
 	scope := f.scope
-	result := bind.Filter{Name: f.name, Query: f.query, WithoutQuery: scope == nil}
+	result := bind.Filter{Name: f.name, Input: reflect.TypeFor[I](), Query: f.query, WithoutQuery: scope == nil}
 	result.Constrain = func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 		input, ok := f.decode(value)
 		if scope == nil || !ok {

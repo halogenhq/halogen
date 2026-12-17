@@ -136,17 +136,16 @@ impl Mcp {
         self
     }
 
-    /// The tool calls that each credential, and each user across their credentials, may make, 120 a
-    /// minute unless set: a call over it is a tool error that says when to try again. Listing the
-    /// tools and describing the server don't count.
+    /// The tool calls that each user may make, across their tokens and clients, 120 a minute unless
+    /// set: a call over it is a tool error that says when to try again. Listing the tools and
+    /// describing the server don't count.
     pub fn rate_limit(mut self, limit: Limit) -> Self {
         self.rate_limit = limit;
         self
     }
 
-    /// The calls of the tools that write a record or run an action that each credential, and each
-    /// user, may make, 30 a minute unless set, which they count against beside
-    /// [`rate_limit`](Self::rate_limit).
+    /// The calls of the tools that write a record or run an action that each user may make, 30 a
+    /// minute unless set, which they count against beside [`rate_limit`](Self::rate_limit).
     pub fn write_rate_limit(mut self, limit: Limit) -> Self {
         self.write_rate_limit = limit;
         self

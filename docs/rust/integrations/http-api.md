@@ -155,7 +155,7 @@ A [nested resource](../resources/nested-resources.md) is at `{panel}/api/{parent
 
 ## Limits and origin
 
-A token gets 120 calls a minute, and a user as many across their tokens. Of those, 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a 429 with `Retry-After`.
+A user gets 120 calls a minute across their tokens, of which 30 may write or run an action. `Api::rate_limit` and `Api::write_rate_limit` change each, and a call past either gets a 429 with `Retry-After`.
 
 Write events name the token as the client. A policy's refusal dispatches `AuthorizationDenied` with the origin `Api`.
 

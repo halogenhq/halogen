@@ -10,8 +10,9 @@ pub(crate) struct Limits {
     pub(crate) writes: Limit,
 }
 
-// Checks every limit, then takes the call from each with the limiter's atomic attempt, so that calls at the same moment
-// never pass one together.
+// Counts a call against the limit of its user, across the credentials that act as them. A client that many users connect
+// has one ID, so its own count would be the whole team's. Checks every limit, then takes the call from each with the
+// limiter's atomic attempt, so that calls at the same moment never pass one together.
 pub(crate) async fn admit<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &AiCaller<U>,
@@ -19,18 +20,11 @@ pub(crate) async fn admit<U: PanelUser>(
     limits: Limits,
     prefix: &str,
 ) -> laravel::Result<Result<(), TooManyAttempts>> {
-    let subjects = [caller.credential_key(), caller.user_key()?];
+    let user = caller.user_key()?;
     let channel = panel.channel_path();
-    let mut counted: Vec<(String, Limit)> = subjects
-        .iter()
-        .map(|subject| (key(prefix, &channel, "calls", subject), limits.calls))
-        .collect();
+    let mut counted = vec![(key(prefix, &channel, "calls", &user), limits.calls)];
     if writes {
-        counted.extend(
-            subjects
-                .iter()
-                .map(|subject| (key(prefix, &channel, "writes", subject), limits.writes)),
-        );
+        counted.push((key(prefix, &channel, "writes", &user), limits.writes));
     }
     let mut refused: Option<TooManyAttempts> = None;
     for (key, limit) in &counted {
@@ -59,40 +53,12 @@ fn key(prefix: &str, channel: &str, counter: &str, subject: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::{Credential, Grant};
-
-    fn oauth(token: &str) -> AiCaller<()> {
-        AiCaller {
-            user: (),
-            grant: Grant::default(),
-            credential: Credential::Oauth {
-                token: token.to_owned(),
-                client: "claude".to_owned(),
-            },
-        }
-    }
 
     #[test]
-    fn a_client_keeps_its_count_across_its_refreshed_tokens() {
-        assert_eq!(oauth("1").credential_key(), "oauth:claude");
-        assert_eq!(oauth("1").credential_key(), oauth("2").credential_key());
-        let token = AiCaller {
-            credential: Credential::AccessToken {
-                id: "7".to_owned(),
-                name: "Claude Code".to_owned(),
-            },
-            ..oauth("1")
-        };
-        assert_eq!(token.credential_key(), "token:7");
-    }
-
-    #[test]
-    fn the_server_and_the_api_count_one_client_under_their_own_prefixes() {
-        let subject = oauth("1").credential_key();
-        let mcp = key("halogen.mcp", "/admin", "calls", &subject);
-        let api = key("halogen.api", "/admin", "calls", &subject);
-        assert_eq!(mcp, "halogen.mcp|/admin|calls|oauth:claude");
-        assert_eq!(api, "halogen.api|/admin|calls|oauth:claude");
-        assert_eq!(mcp.strip_prefix("halogen.mcp"), api.strip_prefix("halogen.api"));
+    fn the_server_and_the_api_count_one_user_under_their_own_prefixes() {
+        let mcp = key("halogen.mcp", "/admin", "calls", "user:1");
+        let api = key("halogen.api", "/admin", "calls", "user:1");
+        assert_eq!(mcp, "halogen.mcp|/admin|calls|user:1");
+        assert_eq!(api, "halogen.api|/admin|calls|user:1");
     }
 }

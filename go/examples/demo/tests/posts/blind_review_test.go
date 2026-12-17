@@ -21,6 +21,7 @@ import (
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -31,8 +32,8 @@ import (
 	"demo/tests"
 )
 
-// A hostile configuration: posts that keep the key of their author from scripts, and show the author all the same in
-// their table, their View page, their search, a value that a function computes and their title.
+// A hostile configuration: posts that keep the key of their author from scripts and AI clients, and show the author all
+// the same in their table, their View page, their searches, a value that a function computes and their title.
 func blind() *halogen.Panel[models.User] {
 	signed := func(p *models.Post) string { return fmt.Sprintf("Signed %d", p.UserID) }
 	posts := panels.NewResource[models.Post]().
@@ -49,6 +50,9 @@ func blind() *halogen.Panel[models.User] {
 			Delete:  policies.DeletePost,
 		}).
 		RecordTitleFunc(signed).
+		GloballySearchableAttributes(func(p *models.Post) []any {
+			return []any{&p.Title, halogen.GlobalSearchRelationship(&p.User, func(u *models.User) *string { return &u.Name })}
+		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.UserID).Relationship(&p.User, "name").Required())
 		}).
@@ -73,6 +77,9 @@ func blind() *halogen.Panel[models.User] {
 		ToolbarActions(action.NewBulkAction(stamp{}), action.NewBulkAction(mailStamp{})).
 		API(func(p *models.Post) *api.Access {
 			return api.NewReadAccess().BulkAction[stamp]().BulkAction[mailStamp]().WithoutFields(&p.UserID)
+		}).
+		MCP(func(p *models.Post) *mcp.Access {
+			return mcp.NewReadAccess().BulkAction[stamp]().WithoutFields(&p.UserID)
 		})
 
 	staff := panels.NewResource[models.User]().WithoutTenantScope().WithoutCreatePage().
@@ -89,6 +96,7 @@ func blind() *halogen.Panel[models.User] {
 		Tenant[models.Publication]().
 		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
 		API(api.New()).
+		MCP(mcp.New()).
 		Resources(posts, staff)
 }
 
@@ -183,4 +191,69 @@ func TestAScriptsRunNamesNoTitleThatMayTellWhatIsKeptOut(t *testing.T) {
 	halogentest.AssertRunQueued(t, started)
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()
 	assertUntitled(scripted.Run(started.Header.Get("Location")).AssertOK().JSON[ran]())
+}
+
+func TestAnAgentReadsNoAuthorWhoseKeyIsKeptOut(t *testing.T) {
+	client, _, post := signedPost(t)
+	agent := halogentest.NewMCP(t, client, "blind", "/blind/forge/mcp", tests.Staff(t, client.Context(), models.RoleAdmin)).
+		Scopes(ai.ScopeRead, ai.ScopeActions).Only("blind-posts")
+	blind := func(arguments map[string]any) map[string]any {
+		arguments["resource"] = "blind-posts"
+		return arguments
+	}
+
+	described := agent.Tool("describe-resources", blind(map[string]any{})).AssertOK()
+	resources := described.Structured[struct {
+		Resources []struct {
+			Sorts   []string `json:"sorts"`
+			Groups  []any    `json:"groups"`
+			Filters struct {
+				Properties map[string]any `json:"properties"`
+			} `json:"filters"`
+			Search struct {
+				Columns []string `json:"columns"`
+			} `json:"search"`
+		} `json:"resources"`
+	}]().Resources
+	if len(resources) != 1 {
+		t.Fatalf("the posts are described as %+v", resources)
+	}
+	if told := resources[0]; !slices.Equal(told.Sorts, []string{"title", "category__name"}) || len(told.Groups) > 0 || len(told.Filters.Properties) > 0 || !slices.Equal(told.Search.Columns, []string{"title"}) {
+		t.Errorf("the posts' list is described as %+v", told)
+	}
+	assertUnsigned(t, described.Response)
+
+	listed := agent.Tool("list-records", blind(map[string]any{"search": "Zephyr"})).AssertOK().AssertStructured(map[string]any{
+		"count": 1, "records": []any{map[string]any{"attributes": map[string]any{"title": post.Title, "category__name": "Zephyr news"}}},
+	})
+	assertUnsigned(t, listed.Response)
+	read := agent.Tool("get-record", blind(map[string]any{"key": post.ID})).AssertOK().
+		AssertStructured(map[string]any{"attributes": map[string]any{"category__name": "Zephyr news"}})
+	if related := read.Structured[struct {
+		Related []any `json:"related"`
+	}]().Related; len(related) > 0 {
+		t.Errorf("the post relates %v", related)
+	}
+	assertUnsigned(t, read.Response)
+	ran := agent.Tool("run-action", blind(map[string]any{"action": "stamp", "selection": map[string]any{"keys": []int64{post.ID}}})).AssertOK()
+	assertUnsigned(t, ran.Response)
+
+	// A match, an order or a group would tell the author as well as their name does.
+	agent.Tool("list-records", blind(map[string]any{"search": "Lan Pham"})).AssertOK().AssertStructured(map[string]any{"count": 0})
+	type found struct {
+		Results []map[string]any `json:"results"`
+	}
+	if hits := agent.Tool("search-records", map[string]any{"query": "Lan Pham"}).AssertOK().Structured[found]().Results; len(hits) > 0 {
+		t.Errorf("a search for the author finds %v", hits)
+	}
+	hits := agent.Tool("search-records", map[string]any{"query": "Zephyr 1.92"}).AssertOK()
+	if results := hits.Structured[found]().Results; len(results) != 1 {
+		t.Errorf("a search for the title finds %v", results)
+	}
+	assertUnsigned(t, hits.Response)
+	for _, asked := range []map[string]any{
+		{"sort": "user__name"}, {"sort": "byline"}, {"group": "user__name"}, {"filters": map[string]any{"user": post.UserID}},
+	} {
+		agent.Tool("list-records", blind(asked)).AssertToolError("invalid")
+	}
 }

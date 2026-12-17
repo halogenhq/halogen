@@ -65,14 +65,14 @@ A lens's query shapes a list and protects nothing. A product with 40 units isn't
 
 ## Read a lens from a client
 
-The [HTTP API](../integrations/http-api.md) and the panel's MCP server read a lens by its name, in the `read` parameter that also names a tab:
+The [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md) read a lens by its name, in the `read` parameter that also names a tab:
 
 ```shell
 curl 'https://shop.example.com/admin/api/products?read=low-stock' \
   --header "Authorization: Bearer $SHOP_API_TOKEN"
 ```
 
-The lens's own filters, sorts and groups apply to the request. A field that the resource keeps out of a client stays out of its lenses too.
+The lens's own filters, sorts and groups apply to the request. An MCP client finds them in the `reads` of `describe-resources`. A field that the resource keeps out of a client stays out of its lenses too.
 
 ## Test a lens
 

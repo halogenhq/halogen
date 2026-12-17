@@ -79,5 +79,6 @@ Check that `WithoutFields` leaves its field out even for an admin, and that a so
 
 - How-to: [Serve an HTTP API](../integrations/http-api.md)
 - Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- Testing: [Test the MCP server](mcp.md)
 - Testing: [Test actions](actions.md)
 - Explanation: [The life of a write](../concepts/writes.md)

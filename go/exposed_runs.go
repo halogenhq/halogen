@@ -1,0 +1,693 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/str"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
+)
+
+func invalidAt(field, message string) error {
+	var invalid validation.Errors
+	invalid.Add(field, message)
+
+	return &web.InputError{Fields: invalid}
+}
+
+// under moves the fields of an invalid input under member, as a program's body nests them.
+func under(member string, err error) error {
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok {
+		return err
+	}
+	moved := make(validation.Errors, 0, len(invalid.Fields))
+	for _, field := range invalid.Fields {
+		switch {
+		case field.Field == "" || field.Field == member:
+		case member == "selection" && field.Field == "selection":
+		default:
+			field.Field = member + "." + field.Field
+		}
+		moved = append(moved, field)
+	}
+
+	return &web.InputError{Fields: moved}
+}
+
+// keysIn reads a list of keys, each a string or a number.
+func keysIn(value jsontext.Value) ([]string, bool) {
+	var items []jsontext.Value
+	if json.Unmarshal(value, &items) != nil {
+		return nil, false
+	}
+	keys := []string{}
+	for _, item := range items {
+		if key, ok := keyIn(item); ok {
+			keys = append(keys, key)
+		}
+	}
+
+	return keys, true
+}
+
+func keyIn(value jsontext.Value) (string, bool) {
+	switch value.Kind() {
+	case '"':
+		var key string
+		return key, json.Unmarshal(value, &key) == nil
+	case '0':
+		return string(value), true
+	}
+
+	return "", false
+}
+
+// programSelection is the records that a program's run selects.
+type programSelection struct {
+	keys, except []string
+	all          bool
+	filters      map[string]jsontext.Value
+	search, read *string
+}
+
+func selectionOf(value jsontext.Value) (programSelection, error) {
+	var selected programSelection
+	if len(value) == 0 || value.Kind() == 'n' {
+		return selected, nil
+	}
+	var members map[string]jsontext.Value
+	if value.Kind() != '{' || json.Unmarshal(value, &members) != nil {
+		return selected, invalidAt("selection", "The selection must be an object.")
+	}
+	var invalid validation.Errors
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		value, at := members[name], "selection."+name
+		wrongType := false
+		switch name {
+		case "keys", "except":
+			keys, ok := keysIn(value)
+			if !ok {
+				invalid.Add(at, "It must be a list of keys.")
+			} else if name == "keys" {
+				selected.keys = keys
+			} else {
+				selected.except = keys
+			}
+		case "all":
+			wrongType = json.Unmarshal(value, &selected.all) != nil
+		case "filters":
+			wrongType = value.Kind() != '{' || json.Unmarshal(value, &selected.filters) != nil
+		case "search", "read":
+			var text string
+			wrongType = value.Kind() != '"' || json.Unmarshal(value, &text) != nil
+			if name == "search" {
+				selected.search = &text
+			} else {
+				selected.read = &text
+			}
+		default:
+			invalid.Add(at, fmt.Sprintf("`%s` isn't part of a selection.", name))
+		}
+		if wrongType {
+			invalid.Add(at, "It isn't of the type that it takes.")
+		}
+	}
+	if len(invalid) > 0 {
+		return selected, &web.InputError{Fields: invalid}
+	}
+
+	return selected, nil
+}
+
+type runTarget int
+
+const (
+	runsOnResource runTarget = iota
+	runsOnRecord
+	runsOnRecords
+)
+
+// String is the target's name on the wire.
+func (t runTarget) String() string {
+	return [...]string{runsOnResource: "resource", runsOnRecord: "record", runsOnRecords: "records"}[t]
+}
+
+// programRun is what a program's run runs on: the resource, one record, or a selection of records, with the versions
+// that the program sent of them.
+type programRun struct {
+	target    runTarget
+	key       string
+	selection programSelection
+	versions  sentVersions
+}
+
+func runOn(bulk bool, selected programSelection) (programRun, error) {
+	if bulk {
+		narrows := selected.read != nil || selected.search != nil || len(selected.filters) > 0 || len(selected.except) > 0
+		if selected.all && len(selected.keys) == 0 || !selected.all && !narrows {
+			return programRun{target: runsOnRecords, selection: selected}, nil
+		}
+		return programRun{}, invalidAt("selection", "A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.")
+	}
+	if selected.all || len(selected.keys) > 1 {
+		return programRun{}, invalidAt("selection.keys", "This action runs on one record: name its key alone.")
+	}
+	if len(selected.keys) == 1 {
+		return programRun{target: runsOnRecord, key: selected.keys[0]}, nil
+	}
+
+	return programRun{target: runsOnResource}, nil
+}
+
+// sentVersions are the versions that a program sent of the records that it runs on, as a read gave them.
+type sentVersions struct {
+	// sent is whether the program sent any.
+	sent bool
+	// any runs on the records whatever their versions.
+	any bool
+	of  func(key string) (string, bool)
+}
+
+// missingVersions is a run of an action that requires its records' versions, of which the program sent none of keys.
+type missingVersions struct {
+	keys []string
+}
+
+func (e *missingVersions) Error() string {
+	return "halogen: the run lacks the versions of the records " + strings.Join(e.keys, ", ")
+}
+
+// changedVersion is a run over a version that the record of key no longer has.
+type changedVersion struct {
+	key   string
+	cause error
+}
+
+func (e *changedVersion) Error() string {
+	return e.cause.Error()
+}
+
+func (e *changedVersion) Unwrap() error {
+	return e.cause
+}
+
+// readyRun is a run that the policies, the records' versions and the input let through. Nothing has run yet, nor
+// counted against the action's rate limit.
+type readyRun struct {
+	keys []string
+	run  func() (ranAction, error)
+}
+
+// ranAction is what a run did: the outcome of each record with the action's data, or the batch of the queue that runs
+// it on so many records, under its label.
+type ranAction struct {
+	outcomes []schema.RecordOutcome
+	data     jsontext.Value
+	batch    string
+	label    string
+	records  int
+}
+
+// The run's data is null without any.
+func ranWith(outcomes []schema.RecordOutcome, result *bind.Result) (ranAction, error) {
+	ran := ranAction{outcomes: outcomes, data: jsontext.Value("null")}
+	if ran.outcomes == nil {
+		ran.outcomes = []schema.RecordOutcome{}
+	}
+	if result != nil {
+		if result.DataErr != nil {
+			return ranAction{}, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)
+		}
+		if len(result.Data) > 0 {
+			ran.data = result.Data
+		}
+	}
+
+	return ran, nil
+}
+
+// action is the action that the run names where it runs: a record's, the resource's, or the toolbar's. A program runs
+// neither a link nor an action that opens a page, and deletes through the record's own delete.
+func (e exposed) action(name string, target runTarget) (*bind.Action, error) {
+	pg := e.pages()
+	ran := func(action *bind.Action) bool {
+		switch action.Builtin {
+		case bind.BuiltinNone, bind.BuiltinRestore, bind.BuiltinForceDelete:
+			return true
+		}
+		return false
+	}
+	switch target {
+	case runsOnRecords:
+		if action, ok := findAction(pg.placed(placeToolbar), name); ok && action.Kind == bind.ActionBulk && (ran(action) || action.Builtin == bind.BuiltinDelete) {
+			return action, nil
+		}
+	case runsOnRecord:
+		if action, ok := pg.recordAction(name); ok && action.Kind == bind.ActionRecord && ran(action) {
+			return action, nil
+		}
+	case runsOnResource:
+		if action, ok := pg.recordLessAction(name); ok && action.Builtin == bind.BuiltinNone {
+			return action, nil
+		}
+	}
+
+	return nil, web.Errorf(http.StatusNotFound, "Not Found")
+}
+
+// A program can't give the password that an action asks for, nor download the file that one answers with.
+func refuseProgramRun(action *bind.Action) error {
+	if confirms := action.Schema.RequiresPasswordConfirmation; confirms != nil && *confirms {
+		return web.Errorf(http.StatusLocked, "%s", "This action asks for the user's password, which only the panel's pages take: run it there.")
+	}
+	if action.Downloads {
+		return web.Errorf(http.StatusNotAcceptable, "%s", "This action answers with a file, which only the panel's pages download: run it there.")
+	}
+
+	return nil
+}
+
+// ready checks the run as the pages that show the action check theirs, and answers what runs it.
+func (e exposed) ready(r *web.Request, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
+	if err := refuseProgramRun(action); err != nil {
+		return readyRun{}, err
+	}
+	pg, name := e.pages(), action.Schema.Name
+	switch run.target {
+	case runsOnRecord:
+		if err := pg.refuseReadOnly(r, name, runRecord); err != nil {
+			return readyRun{}, err
+		}
+		return e.readyOnRecord(r, pg, action, run, input)
+	case runsOnResource:
+		if err := pg.refuseReadOnly(r, name, runNoRecord); err != nil {
+			return readyRun{}, err
+		}
+		return e.readyOnResource(r, pg, action, input)
+	}
+	if err := pg.refuseReadOnly(r, name, runSelection); err != nil {
+		return readyRun{}, err
+	}
+
+	return e.readyOnRecords(r, pg, action, run, input)
+}
+
+func (e exposed) requiresVersions(action *bind.Action) bool {
+	return requiresVersion(action) && !e.resource.withoutVersionCheck
+}
+
+// A program sends the version that a read gave, and the run takes the record's own, which it compares again on the
+// record that it locks.
+func (e exposed) ownVersion(r *web.Request, record any, key, sent string) (string, error) {
+	current, err := e.resource.formVersion(r, record)
+	if err != nil {
+		return "", err
+	}
+	if current.String() != sent {
+		return "", &changedVersion{key, web.Errorf(http.StatusConflict, "The record `%s` changed since its version was read.", key)}
+	}
+	own, err := e.resource.recordVersion(r, record)
+
+	return own.String(), err
+}
+
+func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
+	key := run.key
+	record, err := e.resource.find(r, key)
+	if err != nil {
+		return readyRun{}, err
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return readyRun{}, err
+	}
+	query := url.Values{}
+	if e.requiresVersions(action) {
+		if !run.versions.sent {
+			return readyRun{}, &missingVersions{[]string{key}}
+		}
+		routeKey, err := e.resource.routeKeyOf(record)
+		if err != nil {
+			return readyRun{}, err
+		}
+		var version string
+		if run.versions.any {
+			var own schema.RecordVersion
+			own, err = e.resource.recordVersion(r, record)
+			version = own.String()
+		} else {
+			// The version of another record is none of this one's.
+			sent, _ := run.versions.of(routeKey)
+			version, err = e.ownVersion(r, record, key, sent)
+		}
+		if err != nil {
+			return readyRun{}, err
+		}
+		query.Set("version", version)
+	}
+	request, err := programRequest(r.Context(), r, http.MethodPost, input, query)
+	if err != nil {
+		return readyRun{}, err
+	}
+	prepared, err := pg.prepare(request, action)
+	if err != nil {
+		return readyRun{}, under("input", err)
+	}
+
+	return readyRun{keys: []string{key}, run: func() (ranAction, error) {
+		if isQueued(action) {
+			if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name+"|"+key); err != nil {
+				return ranAction{}, err
+			}
+			label, batch, err := pg.enqueue(request, action, queuedRecord, []string{key}, nil)
+			return ranAction{batch: batch, label: label, records: 1}, err
+		}
+		var result *bind.Result
+		var err error
+		if action.Builtin == bind.BuiltinNone {
+			result, err = pg.runAction(request, action, key, record, prepared)
+		} else {
+			err = db.Transaction(request, func(ctx context.Context) error {
+				current, err := e.resource.lockRecord(ctx, record)
+				if err != nil {
+					return err
+				}
+				return pg.runRecovery(ctx, action, current, "")
+			})
+		}
+		if web.StatusOf(err) == http.StatusConflict && query.Has("version") {
+			return ranAction{}, &changedVersion{key, err}
+		}
+		if err != nil {
+			return ranAction{}, under("input", err)
+		}
+		return ranWith([]schema.RecordOutcome{{Key: key, Outcome: schema.OutcomeSucceeded}}, result)
+	}}, nil
+}
+
+func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind.Action, input jsontext.Value) (readyRun, error) {
+	if err := pg.offers(r, action, nil); err != nil {
+		return readyRun{}, err
+	}
+	request, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
+	if err != nil {
+		return readyRun{}, err
+	}
+	prepared, err := pg.prepare(request, action)
+	if err != nil {
+		return readyRun{}, under("input", err)
+	}
+
+	return readyRun{run: func() (ranAction, error) {
+		if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
+			return ranAction{}, err
+		}
+		input, stored, err := pg.storeModalFiles(request, action, prepared)
+		if err != nil {
+			return ranAction{}, under("input", err)
+		}
+		// The action may write the stored files before it fails.
+		stored.Hold(request)
+		result, err := action.Handle(request, nil, input)
+		stored.Settle(request, err)
+		if err != nil {
+			return ranAction{}, under("input", err)
+		}
+		return ranWith(nil, result)
+	}}, nil
+}
+
+// A program's run checks every version that it sent before any record runs, where the panel's skips each record that
+// changed. One that changes between the check and its lock is still skipped.
+func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
+	if err := pg.panel.accounts.CheckAction(r, action.Schema, nil, false); err != nil {
+		return readyRun{}, err
+	}
+	keys, err := e.selectedKeys(r, action, run.selection)
+	if err != nil {
+		return readyRun{}, err
+	}
+	var versions map[string]any
+	if e.requiresVersions(action) && !run.versions.any {
+		if versions, err = e.ownVersions(r, keys, run.versions); err != nil {
+			return readyRun{}, err
+		}
+	}
+	request, err := programRequest(r.Context(), r, http.MethodPost, map[string]jsontext.Value{"input": input}, nil)
+	if err != nil {
+		return readyRun{}, err
+	}
+	prepared, err := pg.prepare(request, action)
+	if err != nil {
+		return readyRun{}, under("input", err)
+	}
+
+	return readyRun{keys: keys, run: func() (ranAction, error) {
+		if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
+			return ranAction{}, err
+		}
+		if isQueued(action) {
+			label, batch, err := pg.enqueue(request, action, queuedBulk, keys, versions)
+			return ranAction{batch: batch, label: label, records: len(keys)}, err
+		}
+		ctx, tell := gather(context.WithValue(request.Context(), batchKey{}, str.ULID()))
+		defer tell()
+		request := request.WithContext(ctx)
+		trace := newTrace(pg.resource, action.Schema.Name)
+		var outcomes []schema.RecordOutcome
+		var result *bind.Result
+		switch {
+		case action.HandleCollection != nil:
+			var err error
+			if outcomes, result, err = pg.collect(request, trace, action, keys, versions, prepared); err != nil {
+				return ranAction{}, under("input", err)
+			}
+		case action.Atomic:
+			outcomes = pg.runAtomic(request, trace, action, keys, versions, prepared)
+		default:
+			outcomes = pg.runEach(request, trace, action, keys, versions, prepared)
+		}
+		if e.exposure().KeptOut != nil {
+			untitle(outcomes)
+		}
+		return ranWith(outcomes, result)
+	}}, nil
+}
+
+// A record that is gone has no version to compare, and its run rejects it.
+func (e exposed) ownVersions(r *web.Request, keys []string, sent sentVersions) (map[string]any, error) {
+	missing := &missingVersions{}
+	asked := map[string]string{}
+	for _, key := range keys {
+		if version, ok := sent.of(key); ok {
+			asked[key] = version
+		} else {
+			missing.keys = append(missing.keys, key)
+		}
+	}
+	if len(missing.keys) > 0 || !sent.sent {
+		return nil, missing
+	}
+	versions := map[string]any{}
+	for _, key := range keys {
+		record, err := e.resource.find(r, key)
+		if web.StatusOf(err) == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if versions[key], err = e.ownVersion(r, record, key, asked[key]); err != nil {
+			return nil, err
+		}
+	}
+
+	return versions, nil
+}
+
+// untitle takes the records' titles out of outcomes, which a title's function may compute from a field that the program
+// doesn't read.
+func untitle(outcomes []schema.RecordOutcome) {
+	for i := range outcomes {
+		outcomes[i].Title = nil
+	}
+}
+
+// selectedKeys resolves a selection to its records' keys, up to the most that a run takes.
+func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected programSelection) ([]string, error) {
+	asked := url.Values{}
+	if selected.read != nil {
+		asked.Set("read", *selected.read)
+	}
+	list, asked := e.listFor(asked)
+	most := int(list.resource.declaration().schema.Table.MaxSelectableRecords)
+	if isQueued(action) {
+		most = maxQueuedRecords
+	}
+	tooMany := invalidAt("selection", fmt.Sprintf("The selection holds more than %d records.", most))
+	if !selected.all {
+		keys := []string{}
+		for _, key := range selected.keys {
+			if !slices.Contains(keys, key) {
+				keys = append(keys, key)
+			}
+		}
+		if len(keys) > most {
+			return nil, tooMany
+		}
+		return keys, nil
+	}
+	if e.requiresVersions(action) {
+		return nil, invalidAt("selection", "This action runs on the records whose versions it sends: select them by their keys.")
+	}
+	// A store's records are selected one at a time, never by a query.
+	if e.resource.isStored() {
+		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	if selected.search != nil {
+		asked.Set("search", *selected.search)
+	}
+	for name, value := range selected.filters {
+		filterParams(asked, "filter["+name+"]", value)
+	}
+	seen, err := list.resource.tableFor(r)
+	if err != nil {
+		return nil, err
+	}
+	query, _, err := list.clientQuery(seen.list, asked)
+	if err != nil {
+		return nil, under("selection", err)
+	}
+	keys, fits, err := list.resource.matchingKeys(r, query, selected.except, most)
+	if err != nil {
+		return nil, err
+	}
+	if !fits {
+		return nil, tooMany
+	}
+
+	return keys, nil
+}
+
+// A filter's JSON is its query string's: a list as key[], and an object as key[field].
+func filterParams(values url.Values, key string, value jsontext.Value) {
+	switch value.Kind() {
+	case '"':
+		var text string
+		if json.Unmarshal(value, &text) == nil {
+			values.Add(key, text)
+		}
+	case '0', 't', 'f':
+		values.Add(key, string(value))
+	case '[':
+		var items []jsontext.Value
+		if json.Unmarshal(value, &items) == nil {
+			for _, item := range items {
+				filterParams(values, key+"[]", item)
+			}
+		}
+	case '{':
+		var fields map[string]jsontext.Value
+		if json.Unmarshal(value, &fields) == nil {
+			for name, field := range fields {
+				filterParams(values, key+"["+name+"]", field)
+			}
+		}
+	}
+}
+
+// panelRun is an action of the panel, or of the page that shows it in its header, which an interface opens.
+type panelRun struct {
+	panel  *panel
+	action *bind.Action
+	page   *schemaPage
+}
+
+// The boot found one place alone for each name that an interface opens.
+func (p *panel) panelRun(name string) (panelRun, bool) {
+	if action, ok := p.ownAction(name); ok {
+		return panelRun{panel: p, action: action}, true
+	}
+	for _, page := range p.pages {
+		if action, ok := findAction(page.boundHeader, name); ok && action.Kind == bind.ActionPage {
+			return panelRun{panel: p, action: action, page: page}, true
+		}
+	}
+
+	return panelRun{}, false
+}
+
+// shows asks whether the user may run the action, whatever password it asks for.
+func (o panelRun) shows(r *web.Request) error {
+	if o.page != nil {
+		if err := o.page.allows(r); err != nil {
+			return err
+		}
+	}
+
+	return (&resourcePages{panel: o.panel}).shows(r, o.action, nil)
+}
+
+// ready checks the run as the page of the action checks its own, and answers what runs it.
+func (o panelRun) ready(r *web.Request, input jsontext.Value) (readyRun, error) {
+	if o.page != nil {
+		if err := o.page.allows(r); err != nil {
+			return readyRun{}, err
+		}
+	}
+	if err := refuseProgramRun(o.action); err != nil {
+		return readyRun{}, err
+	}
+	pages, name := &resourcePages{panel: o.panel}, o.action.Schema.Name
+	if err := pages.offers(r, o.action, nil); err != nil {
+		return readyRun{}, err
+	}
+	request, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
+	if err != nil {
+		return readyRun{}, err
+	}
+	prepared, err := o.action.Prepare(request)
+	if err != nil {
+		return readyRun{}, under("input", err)
+	}
+
+	return readyRun{run: func() (ranAction, error) {
+		throttled, uploads := "panel|"+name, files.Target("")
+		if o.page != nil {
+			throttled, uploads = o.page.path()+"|"+name, files.PageActionTarget(o.page.path(), name)
+		}
+		if err := pages.throttle(request, o.action.RateLimit, throttled); err != nil {
+			return ranAction{}, err
+		}
+		input, stored, err := storeActionFiles(request, uploads, o.action, prepared)
+		if err != nil {
+			return ranAction{}, under("input", err)
+		}
+		var result *bind.Result
+		err = inPanelTransaction(o.panel, request, func(r *web.Request) error {
+			// The action may write the stored files before it fails.
+			stored.Hold(r)
+			result, err = o.action.Handle(r, nil, input)
+			return err
+		})
+		stored.Settle(request, err)
+		if err != nil {
+			return ranAction{}, under("input", err)
+		}
+		return ranWith(nil, result)
+	}}, nil
+}
