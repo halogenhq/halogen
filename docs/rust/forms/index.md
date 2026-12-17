@@ -51,7 +51,7 @@ The column type limits which controls and options you can use. For example, a ch
 [Field basics](field-basics.md) covers the options fields share. Look up constraints in [Validation rules](validation-rules.md) and buttons in [Form actions](form-actions.md).
 
 - Enter text with [TextInput](text-input.md), [Textarea](textarea.md) or [OneTimeCodeInput](one-time-code-input.md). Use [Hidden](hidden.md) for values without a visible control.
-- Offer choices with [Select](select.md), [relationship selects](relationship-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.
+- Offer choices with [Select](select.md), [relationship selects](relationship-select.md), [MorphToSelect](morph-to-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.
 - Pick dates and times with [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md) or [TimePicker](time-picker.md).
 - Choose a colour with [ColorPicker](color-picker.md) or set a numeric value with [Slider](slider.md).
 - Collect files with [FileUpload](file-upload.md). Edit content with [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md) or [CodeEditor](code-editor.md).

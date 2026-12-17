@@ -164,6 +164,7 @@ Fields take pointers into the model's probe, and [Forms](../forms/index.md) cove
 | `->createOptionForm([..])`, `->editOptionForm([..])` | `.CreateOptionForm()`, which opens the related resource's form, or `.CreateOptionFormWith(func(c *models.Customer) *form.Form { .. })` with fields of its own; `.EditOptionForm()` edits the selected record in the related resource's form |
 | `Select::make('status')->options(OrderStatus::class)` | `form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...)` |
 | A tree select over `parent_id` | `form.NewTreeSelect(&p.CategoryID, &p.Category, "name", "parent_id")` |
+| `MorphToSelect::make('target')->types([Type::make(Product::class)->titleAttribute('name')])` | `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"))` |
 | `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `New` |
 | `DatePicker`, `DateTimePicker`, `TimePicker` | `form.NewDatePicker`, `form.NewDateTimePicker`, `form.NewTimePicker`, which draw their own calendar unless `.Native()` |
 | `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names, with `New` |

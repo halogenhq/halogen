@@ -23,6 +23,7 @@
     "one-time-code-input",
     "select",
     "relationship-select",
+    "morph-to-select",
     "checkbox-list",
     "radio",
     "toggle-buttons",
