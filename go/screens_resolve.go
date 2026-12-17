@@ -196,7 +196,7 @@ func (b *toolbox) resolveTable(r *web.Request, part schema.ScreenTable) resolved
 		resolved.faults.Add("per_page", fmt.Sprintf("These records come in pages of %s.", sizes(seen.list.PageSizes)))
 	}
 	for j, name := range part.Columns {
-		if !shows(seen.list, name) {
+		if !shows(seen.settings.Columns, name) {
 			resolved.faults.Add(fmt.Sprintf("columns[%d]", j), unreadColumn(name))
 		}
 	}
@@ -234,9 +234,10 @@ func encodedQuery(query url.Values) string {
 	return "?" + query.Encode()
 }
 
-// shows reports whether list shows a column named name, which no field of the model may hold.
-func shows(list *bind.Table, name string) bool {
-	return slices.ContainsFunc(list.Schema.Columns, func(column schema.Column) bool {
+// shows reports whether columns, a table's as its viewer sees it, hold one named name, which no field of the model may
+// hold.
+func shows(columns []schema.Column, name string) bool {
+	return slices.ContainsFunc(columns, func(column schema.Column) bool {
 		var named string
 		return json.Unmarshal(column.Props["name"], &named) == nil && named == name
 	})

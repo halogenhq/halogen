@@ -73,7 +73,7 @@ func (e exposed) aggregating(r *web.Request, query url.Values, asked aggregation
 	} else if err != nil {
 		return nil, nil, err
 	}
-	a, groups, format := res.aggregationOf(seen.list, asked, &invalid)
+	a, groups, format := res.aggregationOf(seen.settings.Columns, asked, &invalid)
 	var related exposed
 	if groups.relation != nil {
 		related, err = relate(r, groups.relation.Related)
@@ -179,9 +179,9 @@ func (g valueGroups) named(r *web.Request, p *panel) []rows.Named {
 	return named
 }
 
-// aggregationOf resolves asked's names against list's columns, adding to invalid what it can't read: the column, then
-// the date or the column that it groups by. It answers how the column's values read too.
-func (r *resource) aggregationOf(list *bind.Table, asked aggregation, invalid *validation.Errors) (rows.Aggregate, valueGroups, *schema.NumberFormat) {
+// aggregationOf resolves asked's names against columns, a table's as its viewer sees it, adding to invalid what it
+// can't read: the column, then the date or the column that it groups by. It answers how the column's values read too.
+func (r *resource) aggregationOf(columns []schema.Column, asked aggregation, invalid *validation.Errors) (rows.Aggregate, valueGroups, *schema.NumberFormat) {
 	var format *schema.NumberFormat
 	function := functionNames[asked.function]
 	a := rows.Aggregate{Function: asked.function}
@@ -191,7 +191,7 @@ func (r *resource) aggregationOf(list *bind.Table, asked aggregation, invalid *v
 	case asked.function != rows.FunctionCount && asked.column == "":
 		invalid.Add("column", fmt.Sprintf("`%s` takes a number column.", function))
 	case asked.column != "":
-		column, typ, ok := r.shownColumn(list, asked.column)
+		column, typ, ok := r.shownColumn(columns, asked.column)
 		if !ok {
 			invalid.Add("column", unreadColumn(asked.column))
 		} else if kind, ok := rows.KindOf(typ); ok {
@@ -204,17 +204,17 @@ func (r *resource) aggregationOf(list *bind.Table, asked aggregation, invalid *v
 		}
 	}
 	if asked.date != "" {
-		if _, typ, ok := r.shownColumn(list, asked.date); !ok {
+		if _, typ, ok := r.shownColumn(columns, asked.date); !ok {
 			invalid.Add("date", unreadColumn(asked.date))
 		} else if !rows.IsMoment(typ) {
 			invalid.Add("date", fmt.Sprintf("`%s` isn't a date column.", asked.date))
 		}
 	}
 	var groups valueGroups
-	if relation, ok := r.shownRelation(list, asked.by); ok {
+	if relation, ok := r.shownRelation(columns, asked.by); ok {
 		groups.relation = &relation
 	} else if asked.by != "" {
-		column, typ, ok := r.shownColumn(list, asked.by)
+		column, typ, ok := r.shownColumn(columns, asked.by)
 		switch {
 		case !ok:
 			invalid.Add("by", unreadColumn(asked.by))
@@ -235,11 +235,11 @@ func unreadColumn(name string) string {
 	return fmt.Sprintf("These records have no column `%s` that you may read.", name)
 }
 
-// shownColumn returns the column of list named name, as the user sees it, with the Go type of the model's field that
-// holds it, and false for a name that the list doesn't show them or that no field of the model holds.
-func (r *resource) shownColumn(list *bind.Table, name string) (schema.Column, reflect.Type, bool) {
+// shownColumn returns the column named name of columns, a table's as the user sees it, with the Go type of the model's
+// field that holds it, and false for a name that the list doesn't show them or that no field of the model holds.
+func (r *resource) shownColumn(columns []schema.Column, name string) (schema.Column, reflect.Type, bool) {
 	model := r.modelType()
-	for _, column := range list.Schema.Columns {
+	for _, column := range columns {
 		var named string
 		if json.Unmarshal(column.Props["name"], &named) != nil || named != name {
 			continue
@@ -254,9 +254,9 @@ func (r *resource) shownColumn(list *bind.Table, name string) (schema.Column, re
 	return schema.Column{}, nil, false
 }
 
-// shownRelation returns the model's belongs-to relationship named name, when list shows the user its foreign key or a
+// shownRelation returns the model's belongs-to relationship named name, when columns show the user its foreign key or a
 // column of its related record.
-func (r *resource) shownRelation(list *bind.Table, name string) (bind.Relation, bool) {
+func (r *resource) shownRelation(columns []schema.Column, name string) (bind.Relation, bool) {
 	if name == "" {
 		return bind.Relation{}, false
 	}
@@ -264,7 +264,7 @@ func (r *resource) shownRelation(list *bind.Table, name string) (bind.Relation, 
 		if relation.Name != name {
 			continue
 		}
-		for _, column := range list.Schema.Columns {
+		for _, column := range columns {
 			var named string
 			if json.Unmarshal(column.Props["name"], &named) == nil && (named == relation.ForeignKey || strings.HasPrefix(named, name+".")) {
 				return relation, true
