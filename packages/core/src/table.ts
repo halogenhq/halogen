@@ -47,7 +47,6 @@ export {
     type HeldSelection,
     type Selection,
     type SelectionOptions,
-    type SelectionSnapshot,
     createSelection,
     selectionCount,
     isOfferedOnPage,

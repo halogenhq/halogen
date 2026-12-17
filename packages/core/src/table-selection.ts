@@ -2,7 +2,7 @@ import type { BuiltinActionName, BulkActionNames, RecordVersions, TableQuery } f
 import { sameItems } from './json';
 
 // What a list's checkboxes, its rows and its selection's bar show.
-export type SelectionSnapshot = {
+type SelectionSnapshot = {
     // The selected rows of the pages shown since the selection began, in the order that the user selected them.
     keys: ReadonlySet<string>;
     // Those of the page's rows that may be selected.
