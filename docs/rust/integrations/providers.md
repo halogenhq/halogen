@@ -82,7 +82,7 @@ Each wire sends one streamed request for each step, through the framework's [HTT
 - **OpenAI** sends `store: false`, so OpenAI keeps no conversation. The instructions are the first developer message, and a step's reasoning items go back with its tool results. No tool is strict, since the server checks every argument against its JSON Schema.
 - **A compatible endpoint** gets the instructions as the first system message, and asks for the tokens' count in the stream's last chunk.
 
-A request that a `429`, a `5xx` or a lost connection fails before its first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. The log gets the provider's own message, with `[redacted]` in place of the key.
+A request that a `429`, a `5xx` or a lost connection fails before its first event goes again, twice at most, after its `Retry-After` or a growing wait. A `401` and the other refusals don't, and nothing goes again once an event has arrived. A stream that writes nothing for five minutes fails the step, since a model may think for minutes before it answers. The log gets the provider's own message, with `[redacted]` in place of the key.
 
 ## See also
 
