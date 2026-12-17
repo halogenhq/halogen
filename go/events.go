@@ -121,6 +121,26 @@ func (e RecordUpdated) Change(field string) (FieldChange, bool) {
 	return changeOf(e.Changes, field)
 }
 
+// PageSaved is the form of a schema page, such as the application's
+// settings, that a user saved, which changed at least one of its fields.
+type PageSaved struct {
+	Panel string
+	// Page is the page's path under the panel, such as website/settings.
+	Page   string
+	Actor  string
+	Origin Origin
+	// Changes is the form's fields whose values the save changed from what
+	// MountFunc gave, each from null on a page without one, as SubmitFunc
+	// received them. A password is redacted, as is a list whose items hold
+	// one, and the user's current password isn't among them.
+	Changes []FieldChange
+}
+
+// Change returns the change of the field, if the save changed it.
+func (e PageSaved) Change(field string) (FieldChange, bool) {
+	return changeOf(e.Changes, field)
+}
+
 func changeOf(changes []FieldChange, field string) (FieldChange, bool) {
 	for _, change := range changes {
 		if change.Field == field {
@@ -234,6 +254,7 @@ type writeEvent interface{ from(origin Origin) any }
 func (e RecordCreated) from(origin Origin) any { e.Origin = origin; return e }
 func (e RecordUpdated) from(origin Origin) any { e.Origin = origin; return e }
 func (e RecordDeleted) from(origin Origin) any { e.Origin = origin; return e }
+func (e PageSaved) from(origin Origin) any     { e.Origin = origin; return e }
 func (e ActionRan) from(origin Origin) any     { e.Origin = origin; return e }
 func (e BulkActionRan) from(origin Origin) any { e.Origin = origin; return e }
 

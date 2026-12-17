@@ -22,7 +22,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-var events = []string{"created", "updated", "deleted", "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
+// The event of a page's save, whose entry holds the page's path as its resource and no record.
+const pageSaved = "page_saved"
+
+var events = []string{"created", "updated", "deleted", pageSaved, "logged_in", "logged_out", "password_reset", "authorization_denied", "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"}
 
 type timeline struct {
 	schema.ActivityPage
@@ -108,6 +111,16 @@ func project(ctx context.Context, res halogen.ActivityResource) (*projection, er
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
 	pr.labels(declared.Table.HeaderActions)
+	return pr, nil
+}
+
+func projectPage(ctx context.Context, page halogen.ActivityPage) (*projection, error) {
+	form, hide, err := page.Form(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pr := &projection{label: page.Title(ctx), hide: hide}
+	pr.collect(form.Components)
 	return pr, nil
 }
 
@@ -252,7 +265,7 @@ func entryFor[U auth.Authenticatable](ctx context.Context, p halogen.ActivityPan
 		}
 		e.Actor = &actor
 	}
-	if pr != nil && row.RecordKey != nil {
+	if pr != nil && (row.RecordKey != nil || row.Event == pageSaved) {
 		e.ResourceLabel = &pr.label
 		e.Changes = pr.changes(row.Changes.V)
 	}
@@ -260,7 +273,10 @@ func entryFor[U auth.Authenticatable](ctx context.Context, p halogen.ActivityPan
 	case slices.Contains(events[:3], row.Event):
 		e.Kind = schema.ActivityKind(row.Event)
 		e.Label = p.Message(ctx, "activity.event."+row.Event, nil)
-	case row.RecordKey == nil && slices.Contains(events[3:], row.Event):
+	case row.Event == pageSaved:
+		e.Kind = schema.ActivityKindUpdated
+		e.Label = p.Message(ctx, "activity.event."+row.Event, nil)
+	case row.RecordKey == nil && slices.Contains(events[4:], row.Event):
 		e.Kind = schema.ActivityKindSecurity
 		e.Label = p.Message(ctx, "activity.event."+row.Event, nil)
 		for _, d := range row.Changes.V {
