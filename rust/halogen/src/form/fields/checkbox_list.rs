@@ -320,7 +320,7 @@ impl CheckboxListSpec {
             .iter()
             .map(|option| option.value.clone())
             .filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options);
+        let allowed = labelled(values, &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, true);
         self.settle_details();
     }

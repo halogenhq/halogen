@@ -269,7 +269,7 @@ impl RadioSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, &self.options);
+        let allowed = labelled(values, &self.options, &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, false);
         self.settle_details();
     }

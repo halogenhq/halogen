@@ -815,7 +815,7 @@ impl SelectSpec {
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
         let values = self.values().into_iter().filter(|value| !disabled.contains(value));
-        let allowed = labelled(values, self.fixed_options());
+        let allowed = labelled(values, self.fixed_options(), &self.option_labels);
         self.field.rules_mut().one_of_options(allowed, self.multiple);
         self.settle_details();
     }
@@ -1367,15 +1367,16 @@ pub(super) fn unmatched_option<'a>(
 pub(super) fn labelled<'a>(
     values: impl IntoIterator<Item = String>,
     options: impl IntoIterator<Item = &'a SelectOption>,
-) -> Vec<(String, String)> {
-    let labels: BTreeMap<&str, &str> = options
+    catalog: &CatalogLabels<String>,
+) -> Vec<(String, Label)> {
+    let words: BTreeMap<&str, &str> = options
         .into_iter()
         .map(|option| (option.value.as_str(), option.label.as_str()))
         .collect();
     values
         .into_iter()
         .map(|value| {
-            let label = labels.get(value.as_str()).copied().unwrap_or_default().to_owned();
+            let label = catalog.label_or(&value, words.get(value.as_str()).copied().unwrap_or_default());
             (value, label)
         })
         .collect()
@@ -1769,11 +1770,26 @@ mod tests {
             options(&select),
             json!([{ "value": "calendar", "label": "Calendar" }, { "value": "draft", "label": "Draft" }])
         );
+        let titles = |select: &Select<Post, Plan>| {
+            let schema = select.spec.field.json_schema().to_value();
+            schema["oneOf"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|choice| choice["title"].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(&select), [json!("Calendar"), json!("Draft")]);
         crate::i18n::set_locale("vi");
         assert_eq!(
             options(&select),
             json!([{ "value": "calendar", "label": "Lịch" }, { "value": "draft", "label": "Draft" }]),
             "the catalog's label reads in each request's locale, the words as they are"
+        );
+        assert_eq!(
+            titles(&select),
+            [json!("Lịch"), json!("Draft")],
+            "a client that writes without the panel reads the choices in its locale too"
         );
     }
 
