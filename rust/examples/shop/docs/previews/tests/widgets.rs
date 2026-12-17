@@ -37,6 +37,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             widget_scene(widgets::stats::supplied_values::stat()),
         ),
         (
+            "widgets/stats/formatted-values",
+            widget_scene(widgets::stats::formatted_values::stats()),
+        ),
+        (
             "widgets/stats/9",
             widget_scene(widgets::stats::money::stat()),
         ),
