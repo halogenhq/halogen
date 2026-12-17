@@ -316,6 +316,7 @@ impl<U: PanelUser> Working<U> {
             + usage.cache_write_input_tokens.unwrap_or_default();
         self.run.row.input_tokens = add_tokens(self.run.row.input_tokens, read);
         self.run.row.output_tokens = add_tokens(self.run.row.output_tokens, usage.output_tokens);
+        self.run.store.spend(&self.run.user, read + usage.output_tokens).await?;
         let calls = self.name_calls(&response.tool_calls);
         let mut content = Vec::new();
         if !response.text.is_empty() {

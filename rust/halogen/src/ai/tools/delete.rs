@@ -1,10 +1,12 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::{Answer, Approval, Key, Proposal, Refusal, Reply, Toolbox, Writes, links};
+use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, Writes, links};
 use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::Operation;
+use crate::records::ResourceError;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -15,6 +17,8 @@ pub(super) struct Arguments {
     parent: Option<Key>,
     /// The record key from list-records, get-record or search-records.
     key: Key,
+    /// The version from get-record: the record is deleted only while it is at it.
+    version: Option<Value>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -33,12 +37,18 @@ pub(super) async fn call<U: PanelUser>(
         resource: slug,
         parent,
         key,
+        version,
     } = arguments;
     let key = key.into_text();
     let resource = toolbox.resource(&slug, parent, Operation::Delete).await?;
     let records = toolbox.records(&*resource);
     if !approval.is_given().await? {
-        records.check_delete(&key, None).await?;
+        // An approval deletes the record as it was proposed: at the version that the call sent, or else at its own.
+        let version = match version {
+            Some(version) => Some(version),
+            None => records.read(&key).await?.version,
+        };
+        records.check_delete(&key, version.as_ref()).await.map_err(stale)?;
         let title = records.titles(std::slice::from_ref(&key), 1).await?.join("");
         let label = toolbox.panel.trans("actions.delete", &[]);
         let message = toolbox.panel.trans(
@@ -48,6 +58,7 @@ pub(super) async fn call<U: PanelUser>(
         let deep_link = links::of_record(toolbox.panel, &*resource, DeleteAction::NAME, &key);
         let writes = Writes {
             is_destructive: true,
+            version,
             ..toolbox.writes(&*resource, label, vec![key], &[]).await?
         };
         return Ok(Reply::Proposal(Proposal {
@@ -56,7 +67,7 @@ pub(super) async fn call<U: PanelUser>(
             writes,
         }));
     }
-    records.delete(&key, None).await?;
+    records.delete(&key, version.as_ref()).await.map_err(stale)?;
     Ok(Answer {
         about: format!("the record of `{slug}` that was deleted"),
         value: super::payload(Output {
@@ -66,4 +77,16 @@ pub(super) async fn call<U: PanelUser>(
         }),
     }
     .into())
+}
+
+fn stale(error: ResourceError) -> Refusal {
+    match error {
+        ResourceError::Stale(_) => ToolError::new(
+            "stale",
+            "Someone saved the record after the version that you sent, so nothing was deleted. Read it again, then \
+             delete it with its current version if it should still go.",
+        )
+        .into(),
+        error => error.into(),
+    }
 }

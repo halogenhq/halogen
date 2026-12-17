@@ -28,7 +28,7 @@ use crate::events::FieldChange;
 use crate::macro_support::pinned;
 use crate::panel::AnyPanel;
 use crate::records::{Interface, ResourceError, UserRecords};
-use crate::schema::{ActivityChange, ProposalRecord};
+use crate::schema::{ActivityChange, ProposalInput, ProposalRecord};
 use crate::tenancy::{Identified, TenantOwnership};
 use crate::{PanelUser, Resource};
 
@@ -298,6 +298,21 @@ pub(crate) struct Writes {
     pub(crate) records: Vec<ProposalRecord>,
     pub(crate) changes: Vec<ActivityChange>,
     pub(crate) is_destructive: bool,
+    /// The record's version as the proposal found it, at which an approval writes it alone.
+    pub(crate) version: Option<Value>,
+    /// The values that an action runs with, under its modal's fields.
+    pub(crate) input: Vec<ProposalInput>,
+}
+
+impl Writes {
+    // A secret field shows the value that the call writes, which the model wrote, and keeps the one before hidden.
+    pub(crate) fn revealing(mut self, values: &Map<String, Value>) -> Self {
+        for change in self.changes.iter_mut().filter(|change| change.masked) {
+            change.old = Value::Null;
+            change.new = values.get(&change.field).cloned().unwrap_or(Value::Null);
+        }
+        self
+    }
 }
 
 /// The records that a proposal names.
@@ -588,6 +603,8 @@ impl<U: PanelUser> Toolbox<'_, U> {
             records,
             changes,
             is_destructive: false,
+            version: None,
+            input: Vec::new(),
         })
     }
 

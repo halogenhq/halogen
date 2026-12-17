@@ -15,7 +15,7 @@ The assistant answers your team's questions beside any page of the panel, from t
 
 ## Turn the assistant on
 
-`laravel halogen:install --assistant` writes the model that keeps the conversations, its migration, and the screens' model beside it. The conversation's title and messages are encrypted at rest, and only their owner reads them.
+`laravel halogen:install --assistant` writes the model that keeps the conversations, the screens' model beside it, and one migration of four tables: `halogen_conversations`, `halogen_conversation_messages`, `halogen_conversation_tokens`, which counts each user's tokens for the [budget](#set-its-limits), and `halogen_screens`. The conversation's title and messages are encrypted at rest, and only their owner reads them.
 
 ::include[../../../rust/examples/shop/src/models/conversation.rs#integrations/assistant/conversation-model]{meta='title="src/models/conversation.rs"'}
 
@@ -47,9 +47,9 @@ It has three tools of its own. `get-shared-context` reads what the user shared, 
 
 ## Approve its writes
 
-A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. The checks run first, so nobody is asked about what they refuse: a bulk action's card leaves out each record that the action's policy refuses, that the action hides or disables, or that is gone, and a call that leaves none answers the model with the policy's words.
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records, each change from its old value to its new one, and the values that an action runs with under its modal's labels, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several. A secret field, such as a password, shows the value that the model wrote, and keeps the one before hidden. The checks run first, so nobody is asked about what they refuse: a bulk action's card leaves out each record that the action's policy refuses, that the action hides or disables, or that is gone, and a call that leaves none answers the model with the policy's words.
 
-- **Approve** runs the call as the model wrote it, under the policies, the record's version and the action's checks of that moment. A record that changed since fails the call, which changes nothing.
+- **Approve** runs the call as the card shows it, under the policies, the record's version and the action's checks of that moment: a bulk action on the records that the card names, and a delete on the record as the card found it. A record that changed since fails the call, which changes nothing.
 - **Decline** sends the user's reason to the model, and nothing runs.
 - A card lapses after an hour, and a message sent in place of an answer declines it.
 
@@ -76,7 +76,7 @@ The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, 
 | An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
 | `retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
 
-`without_daily_token_budget` lifts the budget, as a host that bills its provider by other means may.
+The budget counts each step's tokens in `halogen_conversation_tokens`, so deleting a conversation leaves its tokens counted for the day. `halogen:prune` deletes the counts older than two days with the conversations past their retention. `without_daily_token_budget` lifts the budget, as a host that bills its provider by other means may.
 
 ## Test it
 

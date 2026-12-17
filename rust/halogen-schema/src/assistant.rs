@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{ActivityChange, KeyBinding, Notification, ScreenView};
+use crate::{ActivityChange, Component, KeyBinding, Notification, ScreenView};
 
 /// The panel's assistant, as every page of a user who may open it shares it.
 #[serde_with::skip_serializing_none]
@@ -226,6 +226,25 @@ pub struct Proposal {
     /// Whether it can't be undone.
     #[serde(default, skip_serializing_if = "crate::components::is_false")]
     pub destructive: bool,
+    /// The values that an action runs with, in its modal's order, under its fields' labels. Empty for
+    /// another write, and for an action without a modal.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub input: Vec<ProposalInput>,
+}
+
+/// A value that an action runs with, as the model wrote it.
+#[serde_with::skip_serializing_none]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProposalInput {
+    /// The field's name.
+    pub field: String,
+    /// The field's label.
+    pub label: String,
+    /// The value.
+    pub value: Value,
+    /// The modal's field, which formats the value as the modal would.
+    pub component: Option<Component>,
 }
 
 /// A record that a proposal writes.
