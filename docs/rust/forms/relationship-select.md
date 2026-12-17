@@ -22,7 +22,7 @@ Register the customer resource beside `OrderResource`, since its customers are t
 
 **Binds to:** a foreign key for `Select::relationship` and `Select::tree`, or a `#[belongs_to_many]` relation for `Select::belongs_to_many`.
 
-**Compiles only on:** a foreign key that holds the related model's key, and a title column of that model. The order number is a `String`, so it can't hold a customer's `i64` key.
+**Compiles only on:** a foreign key that holds the related model's key, and a title column of that model. The order number is a `String`, so it can't hold a customer's `i64` key. `edit_option_form` compiles only on a select of one record.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -191,6 +191,14 @@ The boot refuses a field that the related resource's form lacks, and a form that
 `edit_option_form` opens the chosen record in the related resource's form, for users whom its policy lets update it, with the fields that the form shows them. After the save, the select labels the record again:
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs"'}
+
+A `Select::belongs_to_many` chooses several records and has no one record to edit, so `edit_option_form` doesn't compile on it:
+
+```text
+error[E0277]: `edit_option_form` edits the one record that a select chooses, and a `halogen::macro_support::RelatedKeys` select chooses several
+```
+
+Keep `create_option_form` there to add a record to the choice.
 
 [`edit_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.edit_option_form)
 

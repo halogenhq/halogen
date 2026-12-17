@@ -28,7 +28,7 @@ filament: ToggleButtons
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Sets the choices, in order. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Adds choices, in order. |
 | [Boolean choices](#boolean) | `boolean` | Nothing | Offers Yes and No. |
 | [Initial value](#default) | `default` | A value of the column | Starts a create on a choice. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts a create on the user's choice. |
@@ -48,11 +48,17 @@ filament: ToggleButtons
 
 ## Options and values
 
-Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
+The buttons' options come from `options`, whose calls each add to the list, or from `boolean` alone. Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
+
+Buttons that name no source of options have no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
+
+```text
+ProductResource: `status` names no source of options: give it one with `options` or `boolean`
+```
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, such as an enum's `options()`, here one button per order status, in order. A value serializes to a string, a number or a boolean. A value that the column can't take, a repeated value, booleans mixed with other values and a second call of `options` each stop the boot.
+`options` takes `(value, label)` pairs, such as an enum's `options()`, here one button per order status, in order, after the options of an earlier call. A value serializes to a string, a number or a boolean. A value that the column can't take, a value that two options share, in one call or two, booleans mixed with other values and options beside `boolean` each stop the boot.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
@@ -60,7 +66,7 @@ Each value fits the column's type, or its items' type on a list column, and each
 
 ### Boolean choices [#boolean]
 
-`boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English. For other labels, pass `options([(true, "Open"), (false, "Closed")])`.
+`boolean` offers `true` and `false` on a `bool` column, labelled from the catalog's `values.true` and `values.false`, **Yes** and **No** in English, and takes no other options. For other labels, pass `options([(true, "Open"), (false, "Closed")])`.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
 

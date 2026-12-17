@@ -36,7 +36,7 @@ use crate::url::is_safe_url;
 ///     fn definition(
 ///         definition: ActionDefinition<(), SyncPartnerFeedInput>,
 ///     ) -> ActionDefinition<(), SyncPartnerFeedInput> {
-///         definition.icon(Icon::RefreshCw).schema((Select::new(SyncPartnerFeedInput::partner).required(),))
+///         definition.icon(Icon::RefreshCw).schema((Select::new(SyncPartnerFeedInput::partner).enum_options().required(),))
 ///     }
 ///
 ///     async fn authorize(user: &User) -> laravel::Result<Access> {
