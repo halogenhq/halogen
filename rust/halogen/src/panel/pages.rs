@@ -9,7 +9,7 @@ use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
 use crate::action::AnyPanelAction;
 use crate::boot::short_name;
-use crate::cluster::{ClusterInfo, RegisteredCluster};
+use crate::cluster::{self, ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::form::FormSpec;
@@ -187,11 +187,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///     .page_with::<SettingsPage>(|page| page.slug("preferences").navigation_label("Preferences"))
     /// ```
     pub fn page_with<P: Page<User = U>>(mut self, configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>) -> Self {
-        let options = configure(PageOptions::new());
-        if let Some(problem) = options.problem(short_name::<P>()) {
+        let page = Registered::<P>::new::<I>(configure(PageOptions::new()));
+        if let Some(problem) = cluster::group_problem(&page, "page", short_name::<P>()) {
             self.checks.problem(problem);
         }
-        let page = Registered::<P>::new::<I>(options);
         self.checks.page(&page);
         if let Some(cluster) = page.cluster() {
             self.join_cluster(cluster);
@@ -251,11 +250,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         mut self,
         configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,
     ) -> Self {
-        let options = configure(PageOptions::new());
-        if let Some(problem) = options.problem(short_name::<P>()) {
+        let page = RegisteredPage::<P>::new::<I>(configure(PageOptions::new()));
+        if let Some(problem) = cluster::group_problem(&page, "page", short_name::<P>()) {
             self.checks.problem(problem);
         }
-        let page = RegisteredPage::<P>::new::<I>(options);
         self.checks.custom_page(&page);
         if let Some(cluster) = page.cluster() {
             self.join_cluster(cluster);
@@ -285,6 +283,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// When it lists a widget twice.
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
         let dashboard = Arc::new(RegisteredDashboard::<D>::new::<I>());
+        if let Some(problem) = cluster::group_problem(&*dashboard, "dashboard", short_name::<D>()) {
+            self.checks.problem(problem);
+        }
         self.checks.dashboard(&*dashboard);
         if let Some(cluster) = D::CLUSTER {
             self.join_cluster(cluster);

@@ -120,7 +120,6 @@ mod tests {
             page.path("queues", None),
             ClusterInfo::of::<WebsiteCluster>().path("queues")
         );
-        assert!(page.problem("QueuesPage").is_none());
         assert_eq!(
             ResourceConfiguration::cluster(&clustered).map(|cluster| cluster.slug),
             Some("website")

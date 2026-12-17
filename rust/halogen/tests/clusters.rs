@@ -1,9 +1,9 @@
 //! What the reference app has no place for yet: a custom page and a dashboard that join a cluster.
 //! They live under the cluster's path, start their breadcrumbs with its, show its sub-navigation,
 //! whose badges load after the page, and run their header actions there. The cluster's own item
-//! takes a badge, and the home dashboard stays out of a cluster, as a page that its registration
-//! files in a cluster stays out of a navigation group, and a plugin's placement in a cluster drops its
-//! group.
+//! takes a badge, and the home dashboard stays out of a cluster, as a member of one stays out of a
+//! navigation group, whether it declares one or its registration gives it one. A plugin's placement in
+//! a cluster drops its group.
 
 use std::future::Future;
 
@@ -188,6 +188,31 @@ impl Dashboard for Home {
     }
 }
 
+/// A dashboard of the cluster that names a sidebar group too, which the boot refuses.
+struct Trends;
+
+impl PanelPage for Trends {
+    type User = User;
+    const SLUG: &'static str = "trends";
+    const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<Insights>());
+
+    fn title() -> halogen::i18n::Label {
+        "Trends".into()
+    }
+
+    fn navigation_group() -> Option<halogen::i18n::Label> {
+        Some(Desk::Reading.into())
+    }
+}
+
+impl Dashboard for Trends {
+    type Filters = ();
+
+    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets
+    }
+}
+
 /// A panel whose cluster has a dashboard and a custom page, with a badge on the cluster's item that
 /// counts the user's id.
 fn panel() -> Panel<User> {
@@ -236,7 +261,7 @@ fn the_boot_keeps_the_home_dashboard_out_of_a_cluster() {
 }
 
 #[test]
-fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navigation_group() {
+fn the_boot_keeps_a_clusters_member_out_of_a_navigation_group() {
     assert_panel_boots(&panel().custom_page_with::<ArchivePage>(|page| page.cluster(ClusterInfo::of::<Insights>())));
     let report = boot_report(&panel().custom_page_with::<ArchivePage>(|page| {
         page.cluster(ClusterInfo::of::<Insights>())
@@ -244,6 +269,11 @@ fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navig
     }));
     assert!(
         report.contains("the page `ArchivePage` joins the cluster `Insights` and the navigation group `Reading`"),
+        "{report}"
+    );
+    let report = boot_report(&panel().dashboard::<Trends>());
+    assert!(
+        report.contains("the dashboard `Trends` joins the cluster `Insights` and the navigation group `Reading`"),
         "{report}"
     );
 }

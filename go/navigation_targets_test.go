@@ -330,6 +330,35 @@ func TestAPlacementFilesUnderItsGroupOrInTheApplicationsClusterWithoutTheGroup(t
 	as(1).Get("/admin/queues").AssertNotFound()
 }
 
+func TestTheBootRefusesWhatAClustersSubNavigationHasNoPlaceFor(t *testing.T) {
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	newPanel := func() *halogen.Panel[staffer] { return halogen.NewPanel("admin", allowed) }
+	desk := halogen.NewCluster("Desk")
+	queues := halogen.NewPage[preferences]("Queues", allowed).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	articles, inDesk := lister("articles", anyone), lister("articles", anyone).Cluster(desk)
+	for want, panel := range map[string]*halogen.Panel[staffer]{
+		`halogen: the articles resource joins the admin panel's cluster "Desk" and the navigation group "Reading": a member of a cluster shows in the cluster's sub-navigation`: newPanel().
+			Resources(lister("articles", anyone).Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the desk/queues page joins the admin panel's cluster "Desk" and the navigation group "Reading"`: newPanel().
+			Pages(queues.Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the trends dashboard joins the admin panel's cluster "Desk" and the navigation group "Reading"`: newPanel().
+			Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("trends").Cluster(desk).NavigationGroup("Reading")),
+		`halogen: the tags resource joins the admin panel's cluster "Desk", whose sub-navigation doesn't nest: drop its parent, the articles resource`: newPanel().
+			Resources(articles, lister("tags", anyone).Cluster(desk).NavigationParentItem(articles)),
+		`halogen: the articles resource joins the admin panel's cluster "Desk", whose sub-navigation keeps its items' icons: drop its NavigationActiveIcon`: newPanel().
+			Resources(lister("articles", anyone).Cluster(desk).NavigationActiveIcon("file-text")),
+		`halogen: a navigation item names the articles resource, which joins the cluster "Desk" and shows in its sub-navigation: name the cluster with navigation.NewClusterItem`: newPanel().
+			Resources(inDesk).NavigationItems(navigation.NewResourceItem(inDesk)),
+		`halogen: the tags resource's item is under the articles resource's, which joins the cluster "Desk" and shows in its sub-navigation: nest it under another item`: newPanel().
+			Resources(inDesk, lister("tags", anyone).NavigationParentItem(inDesk)),
+	} {
+		if err := panel.Check(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error %v doesn't say %q", err, want)
+		}
+	}
+}
+
 func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	for want, panel := range map[string]*halogen.Panel[staffer]{
