@@ -356,7 +356,7 @@
     "errors.error": "Lỗi",
     "errors.expired": "Trang đã hết hạn nên chưa có gì được lưu. Hãy thử lại.",
     "errors.session_ended": "Phiên đăng nhập của bạn đã kết thúc",
-    "errors.descriptions.forbidden": "Bạn không có quyền mở trang này.",
+    "errors.descriptions.forbidden": "Bạn không có quyền truy cập trang này. Hãy hỏi quản trị viên nếu bạn cần.",
     "errors.descriptions.not_found": "Trang này không tồn tại, hoặc nội dung của nó đã bị xóa.",
     "errors.descriptions.gone": "Nội dung mà liên kết này dẫn tới đã hết hạn.",
     "errors.descriptions.locked": "Một yêu cầu khác của bạn vẫn đang chạy nên yêu cầu này đã chờ quá lâu. Hãy thử lại sau giây lát.",

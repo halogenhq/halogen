@@ -366,7 +366,7 @@
     "errors.error": "Error",
     "errors.expired": "The page expired, so nothing was saved. Try again.",
     "errors.session_ended": "Your session has ended",
-    "errors.descriptions.forbidden": "You don't have permission to open this page.",
+    "errors.descriptions.forbidden": "You don't have access to this page. Ask an admin if you need it.",
     "errors.descriptions.not_found": "This page doesn't exist, or what it showed was removed.",
     "errors.descriptions.gone": "What this link led to has expired.",
     "errors.descriptions.locked": "Another of your requests is still running, so this one waited too long. Try again in a moment.",
