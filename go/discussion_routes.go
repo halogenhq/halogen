@@ -82,7 +82,7 @@ func (p *panel) discussionChild(r *web.Request, pages *resourcePages, rest strin
 }
 
 func (p *panel) routedDiscussion(r *web.Request, resource *resource) (*discussionContext, error) {
-	discussed, err := p.recordDiscussion(r, resource, DiscussionKey{Route: r.PathValue("record")})
+	discussed, err := p.recordDiscussion(r, resource, discussionKey{Route: r.PathValue("record")})
 	if err == nil && discussed == nil {
 		err = web.Errorf(http.StatusNotFound, "Not Found")
 	}

@@ -1,4 +1,4 @@
-package doctor
+package inspection
 
 import (
 	"slices"
@@ -7,8 +7,8 @@ import (
 	"go.laravel.com/db"
 )
 
-func posts() Inspection {
-	return Inspection{
+func posts() Resource {
+	return Resource{
 		Table:        "posts",
 		ModelColumns: []string{"id", "publication_id", "user_id", "title", "slug", "published_at", "featured"},
 		Pointers:     []string{"published_at", "featured"},
@@ -58,7 +58,7 @@ func TestEachMismatchIsFound(t *testing.T) {
 	inspection.Indexes = slices.DeleteFunc(inspection.Indexes, func(index db.IndexInfo) bool {
 		return index.Columns[0] == "user_id" || slices.Equal(index.Columns, []string{"publication_id", "title"})
 	})
-	inspection.Rows = LargeTable
+	inspection.Rows = Large
 	inspection.OrderIndex = "publication_id, published_at desc, id desc"
 
 	want := []string{

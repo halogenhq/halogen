@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen/lang"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -82,18 +80,18 @@ func TestAGuestGetsTheBrowsersLanguage(t *testing.T) {
 
 // Vietnamese counts with other alone, so a message's one form needs none.
 func TestTheVietnameseCatalogWordsEveryMessageOfHalogens(t *testing.T) {
-	read := func(catalog []byte) map[string]string {
+	read := func(path string) map[string]string {
+		catalog, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var messages map[string]string
 		if err := json.Unmarshal(catalog, &messages); err != nil {
 			t.Fatal(err)
 		}
 		return messages
 	}
-	file, err := os.ReadFile("../../resources/lang/halogen/vi.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	english, vietnamese := read(lang.English()), read(file)
+	english, vietnamese := read("../../../../../packages/core/lang/en.json"), read("../../resources/lang/halogen/vi.json")
 	var missing []string
 	for key := range english {
 		base, plural := strings.CutSuffix(key, ".one")

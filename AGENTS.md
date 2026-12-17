@@ -32,10 +32,10 @@ One root per toolchain, beside the neutral files that they all read where they l
 | `rust/halogen-react` | The React renderer's crate, with its bundle in `dist/` and its generator stubs in `stubs/` |
 | `rust/examples/demo` | The Forge, the reference application, with its Redirects plugin, the [coverage map](rust/examples/demo/README.md#coverage-map) of both editions and the benchmark |
 | `rust/examples/shop` | Shop, the guide's application. `docs/*` are crates of their own that hold the samples of the docs, one for each section |
-| `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console` and `doctor`; `lang`, the embedded catalog; and `views`, the root view |
+| `go` | The module `halogenhq.dev/halogen`, whose root package is the panel and the resource. Beside it: `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`, the builders; `accounts`, `tenancy`, `richcontent` and `i18n`, what a host configures and reads; `activitylog`, `collaboration`, `databasenotifications`, `discussions` and `savedviews`, the stores that keep their rows in the host's database; `console`; `doctor`, the report of a checkup; and `views`, the root view |
 | `go/schema` | The wire's Go types on `encoding/json/v2`, its enums and the generated `schema.Icon` constants |
 | `go/react` | The React renderer's Go package, with its bundle in `dist/` and its generator stubs in `stubs/` |
-| `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
+| `go/internal` | What the packages share: the resolution of field pointers (`bind`), each page's props (`pages`), the account flows (`accountflows`), the naming rule (`names`), SQL by dialect (`dialect`), uploads (`files`, `upload`), the embedded catalog (`lang`), the root view's first paint (`layout`), the policy header (`csp`), the bundles (`bundle`, `assets`), the development server's tools (`devmcp`, behind the `halogen_dev_mcp` build tag) and more, each with a package comment |
 | `go/halogentest` | The test kit: the HTTP case runner, the assertions of a list, a form and an action, and builder parity's declarations in `parity/` |
 | `go/examples/demo` | The Forge in Go, on the Rust Forge's domain and seed, a module of its own. Its plugin, `plugins/redirects`, is another |
 | `go/examples/shop` | Shop in Go, a module of its own, with the Go edition's samples between `//#region` markers |
@@ -74,7 +74,7 @@ A published package carries only its own directory, so each backend holds copies
 | `contract/v1` | `rust/halogen-schema/contract/v1`, `go/schema/contract/v1` | You, in the commit that changes the contract |
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` | CI |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` | CI |
-| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` | CI |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/internal/lang/en.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
 | `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
 | `rust/halogen/src/console/stubs/plugin`, the generators' stubs of a plugin's repository that both editions write | `go/console/stubs/plugin` | You, in the commit that changes them |
