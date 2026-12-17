@@ -39,7 +39,7 @@ A user whom it refuses sees no button, and the assistant's routes answer `404`. 
 
 ## Open what it may read and do
 
-The assistant calls the [MCP server's tools](../../shared/mcp-tools.md) in process, under each resource's `fn ai` and the user's policies: `describe-resources`, `list-records`, `search-records`, `get-record`, `create-record`, `update-record`, `delete-record` and `run-action`. A field that `without_fields` leaves out never reaches the provider, even for an admin who reads it in the panel.
+The assistant calls the [MCP server's tools](../../shared/ai-tools.md) in process, under each resource's `fn ai` and the user's policies: `describe-resources`, `list-records`, `search-records`, `get-record`, `create-record`, `update-record`, `delete-record` and `run-action`. A field that `without_fields` leaves out never reaches the provider, even for an admin who reads it in the panel.
 
 It has three tools of its own. `get-shared-context` reads what the user shared, `suggest-edits` suggests values for a shared form, and `show-screen` answers with a screen of tables, figures and charts, which [Save and share the assistant's screens](screens.md) covers.
 
