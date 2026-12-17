@@ -2,13 +2,15 @@ use std::fmt;
 
 use laravel::db::Builder;
 use laravel::model::{IntoKeys, JoinItem, ManyToMany, Model};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::finders::finds_every_key;
-use super::writes::EditForm;
+use super::related_values::{RelatedValue, Taken};
+use super::writer::Writer;
 use crate::events::FieldChange;
-use crate::form::fields::relation::RelatedKeys;
+use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 use crate::form::input::FormInput;
+use crate::form::spec::FormSpec;
 use crate::resource::writes::linked_change;
 use crate::resource::{BoxFuture, ErasedRecord, parse_key};
 
@@ -33,19 +35,58 @@ impl LinkFact {
             link: Box::new(LinkOf { relation, query }),
         }
     }
+}
 
-    pub(crate) fn name(&self) -> &'static str {
+// The keys of the records that the field links, as text in their order. The records that a save links must exist, so
+// that a bad key is the field's error rather than a foreign key's violation.
+impl RelatedValue for LinkFact {
+    fn name(&self) -> &'static str {
         self.name
     }
 
-    // The keys of the records that the field links to `record`, as text, in their order.
-    pub(crate) async fn linked(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
-        let keys = self.link.linked(record).await?;
-        Ok(Value::Array(keys.into_iter().map(Value::String).collect()))
+    fn load<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Value> {
+        Box::pin(async move {
+            let keys = self.link.linked(record).await?;
+            Ok(Value::Array(keys.into_iter().map(Value::String).collect()))
+        })
     }
 
-    pub(crate) async fn finds_every_key(&self, keys: &[String]) -> laravel::Result<bool> {
-        self.link.finds_every_key(keys).await
+    fn check<'a>(
+        &'a self,
+        form: &'a FormSpec,
+        writer: &'a dyn Writer,
+        input: &'a FormInput,
+        stored: Option<&'a Map<String, Value>>,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if writer.has_related(self.name) {
+                return Ok(());
+            }
+            let keys = input.attached(self.name, stored).unwrap_or_default();
+            if self.link.finds_every_key(&keys).await? {
+                Ok(())
+            } else {
+                Err(invalid_choice(form, self.name))
+            }
+        })
+    }
+
+    fn take(&self, form: &mut FormInput) -> Option<Taken> {
+        form.take::<RelatedKeys>(self.name).map(|keys| Box::new(keys) as Taken)
+    }
+
+    fn write<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        taken: Taken,
+        created: bool,
+    ) -> BoxFuture<'a, Option<FieldChange>> {
+        Box::pin(async move {
+            let keys = *taken
+                .downcast::<Vec<String>>()
+                .map_err(|_| laravel::Error::msg("a link takes the keys of its records"))?;
+            self.link.sync(self.name, record, keys, created).await
+        })
     }
 }
 
@@ -123,45 +164,4 @@ where
     fn finds_every_key<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, bool> {
         Box::pin(finds_every_key((self.query)(), keys))
     }
-}
-
-// The keys that the input links through each `#[belongs_to_many]` field, in the form's order: `None` for a field that
-// it doesn't write.
-pub(crate) fn take_links(edit: &EditForm<'_>, form: &mut FormInput) -> Vec<Option<Vec<String>>> {
-    edit.writes
-        .links
-        .iter()
-        .map(|link| form.take::<RelatedKeys>(link.name))
-        .collect()
-}
-
-// Links `record`, which the save `created` or updated, to exactly the records of `links` through each relation's
-// `sync`, inside the save's transaction. Returns the changes of the fields whose keys changed: their keys before, `null`
-// on a create, and after.
-pub(crate) async fn sync_links(
-    edit: &EditForm<'_>,
-    record: &ErasedRecord<'_>,
-    links: Vec<Option<Vec<String>>>,
-    created: bool,
-) -> laravel::Result<Vec<FieldChange>> {
-    let mut changes = Vec::new();
-    for (link, keys) in edit.writes.links.iter().zip(links) {
-        if let Some(keys) = keys {
-            changes.extend(link.link.sync(link.name, record, keys, created).await?);
-        }
-    }
-    Ok(changes)
-}
-
-// Adds the keys that `record` links through each of the form's `#[belongs_to_many]` fields to `json`, its JSON.
-pub(crate) async fn add_links(edit: &EditForm<'_>, record: &ErasedRecord<'_>, json: &mut Value) -> laravel::Result<()> {
-    if let Value::Object(json) = json {
-        for link in &edit.writes.links {
-            let keys = link.linked(record).await?;
-            if edit.form.fields().any(|field| field.name() == link.name) {
-                json.insert(link.name.to_owned(), keys);
-            }
-        }
-    }
-    Ok(())
 }
