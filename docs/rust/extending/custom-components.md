@@ -70,7 +70,7 @@ npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --un
 
 The panel draws a field's label, helper text and error. Words that the component shows itself, such as a button's caption, belong in its props, as a [`Label`](https://docs.rs/halogen/latest/halogen/i18n/struct.Label.html): a variant of your [`#[derive(halogen::Catalog)]`](../panels/languages.md#label-your-own-fields-from-a-catalog) enum, or words, which read the same in every locale. The panel serializes the props each time it builds a request's schema, and a label serializes as its text in that request's locale. Its schema describes it as a `string`.
 
-A message keeps its `:name` placeholders, such as `:count of :max units`, which the component fills from what it shows. Register the catalog on each panel that shows the component with `Panel::catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `register`, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
+A message keeps its `:name` placeholders, such as `:count of :max units`, which the component fills from what it shows. Register the catalog on each panel that shows the component with `Panel::catalog`, whose boot check refuses a locale of the panel that lacks one of its keys. A plugin registers its own from `register`, and needs `en` alone, as [Build a plugin](../plugins/build.md#give-the-elements-words-in-each-locale) shows.
 
 `Props` is `Serialize + Send + Sync + 'static`, since the panel keeps the value for every request. The constructor serializes it once too, so props that don't serialize keep the panel from booting.
 
