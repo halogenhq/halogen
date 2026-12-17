@@ -87,6 +87,7 @@ export function DataTableBulkBar({
         if (!isShared) return;
         return offerContext({
             type: 'selection',
+            resource: slug,
             label: t('assistant.context.selection', { label: pluralModelLabel }),
             read: () => ({
                 type: 'selection',

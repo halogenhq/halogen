@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenActions } from '@/components/screens/screen-actions';
 import { ScreenOutput } from '@/components/screens/screen-output';
 import { ScreenView } from '@/components/screens/screen-view';
+import Show from '@/pages/Screens/Show';
 import { english } from '@/test/catalog';
 
 const titles = ['Rust in production', 'Lifetimes in practice', 'Async traits'];
@@ -227,6 +228,24 @@ describe("a screen's page", () => {
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
         expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
+    });
+});
+
+describe("another user's screen", () => {
+    it("says in its header that its words are its owner's, as saved, and its figures the viewer's", () => {
+        const header = (shown: SavedScreen) => {
+            const described = { ...view, description: 'What waits' };
+            const [, props] = Show.layout({ view: described, saved: shown } as Parameters<typeof Show.layout>[0]);
+            return render(<p>{props.description}</p>).container.textContent;
+        };
+        const shared = { ...saved, isOwn: false, shared: true };
+        expect(header({ ...shared, owner: { id: 2, name: 'Grace' } })).toBe(
+            'What waitsWritten by Grace, saved Dec 17, 2026. The figures show what you may see.',
+        );
+        cleanup();
+        expect(header(shared)).toContain('Written by a former user, saved Dec 17, 2026.');
+        cleanup();
+        expect(header(saved)).toBe('What waits');
     });
 });
 

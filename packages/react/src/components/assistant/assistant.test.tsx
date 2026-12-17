@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { offerContext, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +67,30 @@ describe('the composer', () => {
             { type: 'selection', resource: 'posts', selection: { keys: ['1', '2'] } },
         ]);
         withdraw.forEach((stop) => stop());
+    });
+
+    it('keeps a form off for the next form that a visit shows, though the first was on', () => {
+        const form = (key: string) => ({
+            type: 'form' as const,
+            resource: 'posts',
+            key,
+            label: 'This form',
+            read: () => ({ type: 'form' as const, resource: 'posts', key, values: { title: key } }),
+        });
+        const withdraw = offerContext(form('12'));
+        const { onSend, box } = composer();
+        fireEvent.click(screen.getByRole('button', { name: 'This form' }));
+        expect(screen.getByRole('button', { name: 'This form' }).getAttribute('aria-pressed')).toBe('true');
+        let next = () => {};
+        act(() => {
+            withdraw();
+            next = offerContext(form('14'));
+        });
+        expect(screen.getByRole('button', { name: 'This form' }).getAttribute('aria-pressed')).toBe('false');
+        fireEvent.change(box, { target: { value: 'Tighten the excerpt' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        expect(onSend.mock.lastCall![1]).toEqual([]);
+        act(next);
     });
 
     it('offers Stop while the answer comes, and says when a refused message may go again', () => {
@@ -178,6 +202,32 @@ describe('a message', () => {
         expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it('shows the text as it comes, and as Markdown once it ends or its reading stops', () => {
+        const message = (state: 'streaming' | 'done'): ConversationMessage => ({
+            id: 'm1',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'running' },
+            parts: [{ type: 'text', text: '**Two** wait', state }],
+        });
+        const drawn = (shown: ConversationMessage, reading: boolean) =>
+            render(
+                <Message
+                    message={shown}
+                    reading={reading}
+                    conversation="c1"
+                    conversationsUrl="/c"
+                    onAnswer={() => {}}
+                />,
+            ).container;
+        const streaming = drawn(message('streaming'), true);
+        expect(streaming.querySelector('strong')).toBeNull();
+        expect(streaming.querySelector('p')?.textContent).toBe('**Two** wait');
+        cleanup();
+        expect(drawn(message('done'), true).querySelector('strong')?.textContent).toBe('Two');
+        cleanup();
+        expect(drawn(message('streaming'), false).querySelector('strong')?.textContent).toBe('Two');
     });
 
     it("offers the Undo of an action that ran in its step, once, and links the step's records", () => {

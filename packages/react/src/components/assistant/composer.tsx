@@ -1,7 +1,9 @@
 import {
     colorClass,
+    contextOfferId,
     contextOffers,
-    isSharedByDefault,
+    isShared,
+    shareContext,
     subscribeToContextOffers,
     type ConversationMessageWrite,
     type MessageStatus,
@@ -35,15 +37,13 @@ export function Composer({ status, reading, error, failure, onSend, onStop, onRe
     const t = useTranslator();
     const [text, setText] = useState('');
     const offers = useSyncExternalStore(subscribeToContextOffers, contextOffers, contextOffers);
-    const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
-    const isOn = (offer: (typeof offers)[number]) => toggled.get(offer.label) ?? isSharedByDefault(offer);
     const working = reading || status === 'running';
     const over = text.length - MESSAGE_LIMIT;
     const canSend = text.trim() !== '' && over <= 0 && !working;
 
     const send = () => {
         if (!canSend) return;
-        const shared = offers.filter(isOn).flatMap((offer) => offer.read() ?? []);
+        const shared = offers.filter(isShared).flatMap((offer) => offer.read() ?? []);
         onSend(text, shared.slice(0, 10) as ConversationMessageWrite['context']);
         setText('');
     };
@@ -71,11 +71,11 @@ export function Composer({ status, reading, error, failure, onSend, onStop, onRe
                 <div role="group" aria-label={t('assistant.sharing')} className="flex flex-wrap gap-1">
                     {offers.map((offer) => (
                         <Toggle
-                            key={offer.label}
+                            key={contextOfferId(offer)}
                             size="sm"
                             variant="outline"
-                            pressed={isOn(offer)}
-                            onPressedChange={(pressed) => setToggled(new Map(toggled).set(offer.label, pressed))}
+                            pressed={isShared(offer)}
+                            onPressedChange={(pressed) => shareContext(offer, pressed)}
                         >
                             {offer.label}
                         </Toggle>
