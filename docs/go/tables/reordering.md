@@ -26,10 +26,10 @@ The list's toolbar shows **Reorder records**. It turns each row's leading cell i
 
 When a row drops, the list shows the order at once and sends the route key of every record, in that order, to `POST /admin/categories/reorderings`. The first record takes position 1, the next 2, and so on. If the server refuses, the list returns to the order it had.
 
-**Binds to:** a field of an integer type, signed or unsigned. Any other type doesn't compile:
+**Binds to:** a field of an integer type, signed or unsigned, or a pointer to one for a nullable column. A nullable column, such as the `order_column` that a package keeps for its own rows, holds no position until the first reorder fills one for every record, and the database sorts its nulls first or last as its engine does. Any other type doesn't compile:
 
 ```text
-string does not satisfy table.Position (string missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64)
+string does not satisfy table.Position (string missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | *int | *int8 | *int16 | *int32 | *int64 | *uint | *uint8 | *uint16 | *uint32 | *uint64)
 ```
 
 ## Decide who may reorder
@@ -77,7 +77,7 @@ The request names every record of the resource's scope once. The server refuses:
 
 ## What the write guarantees
 
-The server locks the listed records and writes their positions in one transaction, so two users who reorder at once can't interleave their positions. It writes only the positions that change.
+The server locks the listed records and writes their positions in one transaction, so two users who reorder at once can't interleave their positions. It writes only the positions that change, a null among them.
 
 Each position is written with an update query on the model, since a list's order isn't an edit of the record, so no model hook runs. Halogen dispatches its [`RecordUpdated` event](../reference/events.md) for each record whose position changed, with the position before and after, so the activity log, the panel's broadcasts and your listeners see the change.
 

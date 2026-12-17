@@ -27,7 +27,12 @@
                 "props": {
                     "widget:venue-activity": {
                         "stats": [
-                            { "label": "Meetups held", "value": 1 },
+                            {
+                                "label": "Meetups held",
+                                "value": 1,
+                                "description": "The last one :last",
+                                "descriptionValues": { "last": { "value": "$any", "format": { "type": "moment", "format": "since" } } }
+                            },
                             { "label": "Seats reserved", "value": 6 }
                         ]
                     }

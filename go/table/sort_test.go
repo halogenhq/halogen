@@ -90,3 +90,28 @@ func TestACursorRefusesASortByAColumnThatHoldsNull(t *testing.T) {
 		t.Errorf("a numbered page refuses a column that holds NULL: %v", err)
 	}
 }
+
+type byline struct {
+	ID       int64   `json:"id"`
+	Title    string  `json:"title"`
+	WriterID int64   `json:"writer_id"`
+	Writer   *writer `json:"writer,omitzero" model:"belongs_to"`
+}
+
+func TestACursorSortsByARelatedColumnOnlyWhereNoneOfItsValuesIsNull(t *testing.T) {
+	probe, b := bind.NewProbe[byline]()
+	bound, err := table.New(table.NewRelationshipTextColumn(&b.Writer, "name").Sortable()).CursorPaginate().BindTable(probe, "")
+	if err != nil {
+		t.Fatalf("a cursor refuses the writer's name over a key that is never null: %v", err)
+	}
+	if related, ok := bound.Related["writer__name"]; !ok || related.Nullable {
+		t.Errorf("the writer's name is %+v", related)
+	}
+
+	stories, s := bind.NewProbe[story]()
+	_, err = table.New(table.NewRelationshipTextColumn(&s.Writer, "name").Sortable()).CursorPaginate().BindTable(stories, "")
+	want := "the table pages by cursor, which can't sort by the writer__name column, which may hold NULL: leave it unsortable, or page by number"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a cursor sorts by the writer's name over a key that may be null: %v", err)
+	}
+}
