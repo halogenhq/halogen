@@ -24,7 +24,7 @@ pub(super) async fn call<U: PanelUser>(toolbox: &Toolbox<'_, U>, arguments: Argu
         values,
     } = arguments;
     let resource = toolbox.resource(&slug, parent, Operation::Create).await?;
-    let saved = toolbox.exposed(&*resource).create(values).await?;
+    let saved = toolbox.records(&*resource).create(values).await?;
     Ok(Answer {
         about: format!("the record that was created in `{slug}`"),
         value: super::payload(super::Saved {

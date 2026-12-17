@@ -11,7 +11,9 @@ use crate::entries::InfolistSpec;
 use crate::form::field::FieldAbility;
 use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::model_column::{HasKey, table_rows};
-use crate::resource::{BoxFuture, ExposedActions, parse_key, without_required};
+use crate::records::ExposedActions;
+use crate::records::schema::without_required;
+use crate::resource::{BoxFuture, parse_key};
 use crate::table::TableSpec;
 use crate::{PolicyAbility, schema};
 

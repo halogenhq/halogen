@@ -10,8 +10,8 @@ use serde_json::{Map, Value};
 use super::capabilities::Sealed;
 use super::writes::database_transactions;
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders,
-    ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
+    BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
+    RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
     ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
     ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
     ResourceWrites, RunsOn, SchemaAnswer, TableActions, TableAnswer, TableQuery, ViewedRecords,
@@ -27,6 +27,7 @@ use crate::events::FieldChange;
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::macro_support::FormActionEntry;
+use crate::records::ExposedSchema;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, props::ColumnSummaries};
 use crate::table::spec::TableSpec;
