@@ -1,22 +1,27 @@
 //! The Health plugin conforms to the panel's plugin contract, and in an application of its own it
-//! shows the checks' results and the runs before them, runs the checks, and keeps both from a user
-//! who can't see them. The tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! shows the checks' results and the runs before them, runs the checks, keeps both from a user who
+//! can't see them, and registers laravel-health beside another Spatie package. The tests run on
+//! SQLite, or on the database that `DATABASE_URL` names.
 
 use std::sync::Arc;
 
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
 use halogen::widgets::Widgets;
-use halogen::{Admin, Dashboard, Panel, PanelPage, Status, any_user};
+use halogen::{Admin, Dashboard, Panel, PanelPage, Plugin, Status, any_user};
 use halogen_health::spatie_health::checks::{DatabaseCheck, DebugModeCheck, LaravelDatabase, UsedDiskSpaceCheck};
+use halogen_health::spatie_health::config::HealthConfig;
 use halogen_health::spatie_health::{Check, CheckResult, Context, RegisteredCheck, Result};
 use halogen_health::{Health, HealthChecks, HealthPage, HealthPolicy, HealthSummary, HealthUser, RunHealthChecks};
 use halogen_react::React;
 use laravel::Application;
 use laravel::auth::Authenticatable;
+use laravel::db;
+use laravel::foundation::Providers;
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
 use serde::Serialize;
+use spatie_package_tools::Package;
 
 /// A check that always finds the same.
 struct Finds(fn() -> CheckResult);
@@ -216,4 +221,49 @@ fn a_user_who_cant_see_the_results_cant_run_the_checks() {
     let staff = Staff { id: 2 };
     assert!(!HealthPolicy::view(&staff).allowed());
     assert!(!HealthPolicy::run(&staff).allowed());
+}
+
+/// The settings of the other package.
+#[derive(Clone, Debug, PartialEq)]
+struct OtherConfig(&'static str);
+
+/// Another plugin whose service provider is a package of Spatie's tools, as laravel-health's is.
+#[derive(Default)]
+struct OtherPackage;
+
+impl Plugin<FixtureUser> for OtherPackage {
+    const ID: &'static str = "other";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+    }
+
+    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+        panel
+    }
+}
+
+/// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
+fn create_beside_another_package() -> Application {
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .dashboard::<Home>()
+            .plugin::<OtherPackage>()
+            .plugin_with(health()),
+    )
+}
+
+#[laravel::test(app = create_beside_another_package)]
+async fn laravel_health_registers_beside_another_spatie_package(app: Application) -> laravel::Result<()> {
+    assert_eq!(app.config().get::<OtherConfig>(), Some(&OtherConfig("other")));
+    assert!(app.config().get::<HealthConfig>().is_some());
+    assert_eq!(db::table("health_history").count().await?, 0);
+    app.command("health:list")
+        .await
+        .assert_successful()
+        .assert_output_contains("No health check results yet");
+    Ok(())
 }
