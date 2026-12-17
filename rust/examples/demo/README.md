@@ -839,6 +839,7 @@ The migrations of both editions write the same indexes, in `database/migrations`
 | Charts above a list, with a filter of their own | Which sections carry the magazine each week, and the audience by month or by year. | `header_widgets`, `on(WidgetPage::Index)`, `chart_filter`; `tests/posts/widgets.rs` | `HeaderWidgets`, `widgets.NewBarChart`, `widgets.NewAreaChart`, `widgets.NewPieChart`; `tests/posts/widgets_test.go`, `tests/audience/widgets_test.go` | [Add widgets to resource pages](../../../docs/rust/resources/widgets.md) |
 | Figures over one parent's records | How much of a meetup's programme is agreed, and when it ends. | `src/admin/widgets/agenda_overview.rs`; `tests/events/agenda_pages.rs` | `admin/widgets/events.go`; `tests/events/agenda_test.go` | [Add widgets to resource pages](../../../docs/rust/resources/widgets.md) |
 | Figures of one record, or an empty state with an action | What a venue has hosted, or an offer to plan its first meetup. | `EmptyState` in `src/admin/widgets/venue_activity.rs`, and `footer_widgets` on `VenueResource`; `tests/events/venues.rs` | `widgets.NewEmptyState` in `admin/widgets/events.go`, and `FooterWidgets`; `tests/events/venue_activity_test.go` | [Add widgets to resource pages](../../../docs/rust/resources/widgets.md) |
+| A moment in a stat's description, in the reader's locale and time zone | How long ago a venue last hosted a meetup, as the community team weighs whether to keep it. | `Formatted::since`, `description_value` in `src/admin/widgets/venue_activity.rs`; `tests/events/venues.rs` | `widgets.Since`, `DescriptionValue` in `admin/widgets/events.go`; `tests/events/venue_activity_test.go` | [Stats widgets](../../../docs/rust/widgets/stats.md) |
 
 ### Notifications and accounts
 
@@ -953,6 +954,7 @@ The magazine has no use for these features, in either edition unless an entry na
 
 - **The entries' other presentation:** `TextEntry::markdown`, `words`, `TextEntry::exists`, `sum` and `avg`, `ColorEntry`, `CodeEntry`, and `ImageEntry`'s `square`, `ring` and `overlap`. [TextEntry](../../../docs/rust/infolists/text-entry.md).
 - **The widgets' other options:** polar area, radar, scatter and bubble charts, `horizontal`, `y_axis`, `max_height`, `collapsible`, hours and minutes in a trend, and a table widget's own query and limit. [Chart widgets](../../../docs/rust/widgets/charts.md).
+- **A stat's size and length of time:** `Formatted::bytes` and `Formatted::duration`, `widgets.Bytes` and `widgets.Duration` in Go. The magazine's figures count records, money and moments; the Backup plugin's archives and runs show them once it joins the Administration group. [Stats widgets](../../../docs/rust/widgets/stats.md).
 - **What a record page loads and uploads:** a relationship select and a file on a record page, and a page's table of a resource. [Add pages under a record](../../../docs/rust/resources/record-pages.md), [Build a page from fields, tables and widgets](../../../docs/rust/pages/schema-pages.md).
 - **A custom page's header actions,** which run the Settings page's code path. [Integrate a custom page](../../../docs/rust/pages/custom-pages.md).
 
