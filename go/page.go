@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -231,7 +232,7 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 		if name == "" || tag.Name.V[locale] == name {
 			continue
 		}
-		if !isLocale(locale) {
+		if !locales.MatchString(locale) {
 			invalid.Add("names", fmt.Sprintf("`%s` isn't a language tag, such as `en` or `pt-BR`.", locale))
 			continue
 		}
@@ -262,8 +263,4 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 
 // A language tag as Spatie keeps one in a JSON path: letters, digits, dashes
 // and underscores.
-func isLocale(locale string) bool {
-	return locale != "" && strings.IndexFunc(locale, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
-	}) == -1
-}
+var locales = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
