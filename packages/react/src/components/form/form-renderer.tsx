@@ -44,7 +44,6 @@ import { ActionsRow, FormActionsProvider } from '@/components/fields/form-action
 import { GridLayout } from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
 import { chunks, entryChunk, preload } from '@/components/form/form-chunks';
-import { FieldSuggestion } from '@/components/form/suggestions';
 import {
     BuiltinField,
     HostField,
@@ -109,6 +108,8 @@ const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
+// The assistant's suggestion for a field, which only a form that got one loads.
+const FieldSuggestion = lazyExport(() => import('@/components/form/suggestions'), 'FieldSuggestion');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what
@@ -311,6 +312,7 @@ function FieldBox({
     context,
     children,
 }: ItemProps<FormField> & { state: FieldState; error?: string; children: ReactNode }) {
+    const suggested = useFormSelector(context.store, () => !!context.store.getField(component.name).suggestion);
     return (
         <div
             hidden={state.hidden}
@@ -320,11 +322,15 @@ function FieldBox({
             style={place.style}
         >
             {children}
-            <FieldSuggestion
-                store={context.store}
-                component={component}
-                id={(context.idPrefix ?? '') + component.name}
-            />
+            {suggested && (
+                <Suspense fallback={null}>
+                    <FieldSuggestion
+                        store={context.store}
+                        component={component}
+                        id={(context.idPrefix ?? '') + component.name}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 }
