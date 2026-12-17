@@ -109,6 +109,65 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	admin.Get("/admin/anvil/subscribers/exports/" + name).AssertNotFound()
 }
 
+// The queue writes the pages of a range to a part, and the part to the workbook.
+func TestTheWorkbookOfManyReadersHoldsTheRowsOfTheirStreamedFile(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// More than two of the export's pages, whose readers joined on one of three days.
+	readers := make([]models.Subscriber, 1_100)
+	for i := range readers {
+		readers[i] = models.Subscriber{
+			PublicationID: forge.ID,
+			Email:         fmt.Sprintf("guild.%d@guild.example", i),
+			FirstName:     []string{"Thảo", `Anh "Ace"`, "Mai,\nVy"}[i%3],
+			Interests:     db.JSON[[]string]{V: []string{}},
+			CreatedAt:     time.Date(2026, 3, 1+i%3, 9, 0, 0, 0, time.UTC),
+		}
+	}
+	if err := model.InsertMany(ctx, readers); err != nil {
+		t.Fatal(err)
+	}
+	admin := tests.As(t, client, models.RoleAdmin)
+	const list = "/admin/forge/subscribers"
+	choice := halogentest.ExportChoice{Columns: []string{"email", "name", "created_at"}, Query: "search=guild.example&sort=-created_at"}
+	choice.Format = "csv"
+	streamed := halogentest.ExportRows(t, admin, list, choice)
+	if len(streamed) != 1+len(readers) {
+		t.Fatalf("the file holds %d rows", len(streamed))
+	}
+
+	fake := queuetest.New(client)
+	choice.Format = "xlsx"
+	halogentest.Export(admin, list, choice).AssertRedirect(list + "?" + choice.Query)
+	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
+	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
+	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	halogentest.RunBatchThen(t, ctx, batch)
+	client.Attempt(halogentest.QueuedExportFinish(t, fake, "subscribers")).AssertSucceeded()
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := client.Disk("local").Get(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		workbook, err := excelize.OpenReader(bytes.NewReader(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rows, err := workbook.GetRows("Sheet1"); err != nil || !reflect.DeepEqual(rows, streamed) {
+			t.Errorf("the workbook holds %d rows, %v, that aren't the streamed file's %d", len(rows), err, len(streamed))
+		}
+		return
+	}
+	t.Error("the queue wrote no workbook")
+}
+
 func TestASecondClickOnExportStartsNoSecondWorkbook(t *testing.T) {
 	client := tests.New(t)
 	fake := queuetest.New(client)
