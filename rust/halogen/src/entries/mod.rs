@@ -144,11 +144,23 @@ macro_rules! entry {
             }
 
             /// Shows the entry only on the records for which `visible_with` is true, as in
-            /// `visible_with(|post: &Post| post.published)`. On any other record, the View page leaves
-            /// the entry out and receives no value of it. It decides what a page draws rather than who
-            /// may read the value: [`visible_for`](Self::visible_for) alone keeps that out of an HTTP
-            /// API's representation and of the record's timeline. It applies in an infolist, as
-            /// `visible_for` does.
+            /// `visible_with(|post: &Post| post.published)`. It applies in an infolist, as
+            /// [`visible_for`](Self::visible_for) does. On any other record, these answers leave the
+            /// entry out with its value:
+            ///
+            /// - the View page, a row's expansion and an action's modal, each for its own infolist
+            /// - the HTTP API's record and the MCP server's `get-record`, as the View page does
+            /// - a `representation`, one record's and each of a list's, as the View page and the
+            ///   rows' expansions do
+            ///
+            /// The table, an export and the record's timeline don't ask it: `visible_for` keeps a value
+            /// from a user wherever the record shows.
+            ///
+            /// The closure may read the relations that the infolist's entries show. For a user who may
+            /// not list the related records, such a relation isn't loaded: read it with
+            /// `try_loaded()`, or the View page fails for them. A representation doesn't ask the closures
+            /// of such a page, nor one of a lens's expansion or of a list whose items the representation
+            /// changed, and leaves each of those values out.
             pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
                 self.spec.entry.set_visible($crate::resource::RecordFn::new(visible));
                 self

@@ -355,6 +355,11 @@ impl ModelFacts {
             .collect()
     }
 
+    /// Of `texts`, those that are route keys of the model's, as its column holds them.
+    pub fn route_keys(&self, texts: &[String]) -> Vec<Expr> {
+        self.parse_route_keys(texts)
+    }
+
     // As `parse_route_key`, for the model's key.
     pub(crate) fn parse_key(&self, text: &str) -> Option<Expr> {
         self.record.parse_key(text)

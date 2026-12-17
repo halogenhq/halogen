@@ -1,0 +1,21 @@
+name: Lint a Go module
+description: Runs the golangci-lint release that go/tools/go.mod names, on one module.
+inputs:
+  module:
+    description: The module's directory.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(go list -m -f '{{.Version}}' github.com/golangci/golangci-lint/v2)" >> "$GITHUB_OUTPUT"
+      working-directory: go/tools
+    - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      with:
+        version: ${{ steps.version.outputs.version }}
+        working-directory: ${{ inputs.module }}
+        # The check of .golangci.yml against its schema downloads the schema.
+        verify: false
+        # Only main saves, so pull requests' caches don't evict main's from the repository's quota.
+        skip-save-cache: ${{ github.ref != 'refs/heads/main' }}

@@ -288,6 +288,19 @@ pub async fn record_form<U: PanelUser>(
     Ok(Some((form.to_schema_for(&access), access)))
 }
 
+/// [`form_access`] on `record`, without the layouts of the related records that the policies of their
+/// resources keep from `user` there.
+pub(crate) async fn record_form_access<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    edit: &EditForm<'_>,
+    user: &U,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<FieldAccess> {
+    let mut access = FieldAccess::clone(&*form_access(resource, edit.form, user).await?);
+    access.withhold(&withheld(resource, edit, user, Some(record)).await?);
+    Ok(access)
+}
+
 async fn withheld<U: PanelUser>(
     resource: &dyn Resource<U>,
     edit: &EditForm<'_>,

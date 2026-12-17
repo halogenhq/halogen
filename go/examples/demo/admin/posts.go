@@ -277,6 +277,7 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				table.NewToggleColumn(&p.Featured).OnIcon(schema.IconPin).OffIcon(schema.IconPinOff).VisibleFor(policies.FeaturePosts),
 			)).Columns(
 				table.NewTextInputColumn(&p.ReadingTime).Suffix("min").VisibleFrom(schema.ContainerSize3XL).ToggleableHiddenByDefault(),
+				table.NewTextColumn(&p.SubmittedAt).Label("Submitted").Since().Sortable().ToggleableHiddenByDefault(),
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).Summarize(table.NewSum().Label("Fees")).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
 				// A post that draws abuse closes its comments from the list.
@@ -304,6 +305,9 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
+				// The desk finds the posts that have waited in review since
+				// before a day.
+				table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
 				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
 				// Two narrow number fields fit side by side at every width, a
 				// filter's column included.
@@ -344,16 +348,18 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				SearchLanguage("english_unaccent").
 				SearchVector().
 				// Editors combine several of the filters at once, in a modal
-				// wide enough for them: the six choices three to a row, and
-				// "Has comments" beside the reading time's two fields on a row
-				// below. A phone stacks them.
+				// wide enough for them: the six choices three to a row, and the
+				// review's date, "Has comments" and the reading time's two
+				// fields on a row below. A phone stacks them.
 				FiltersLayout(schema.FiltersLayoutModal).
 				FiltersFormWidth(schema.Width4XL).
 				FiltersFormSchema(
 					table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
 						schema.ContainerSizeSM: 2, schema.ContainerSize3XL: 3, schema.ContainerSize6XL: 6,
 					}}).Filters("published", "cover", "stage", "user", "category", "mine"),
-					table.NewFiltersGrid(2).Filters("has_comments", "reading_time"),
+					table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
+						schema.ContainerSize3XL: 3,
+					}}).Filters("submitted_at", "has_comments", "reading_time"),
 				).
 				Selectable().
 				ColumnManagerLayout(schema.ColumnManagerLayoutModal).

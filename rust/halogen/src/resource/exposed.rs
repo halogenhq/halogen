@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableAnswer, TableQuery, Update, UserTable,
+    Exposure, Narrowing, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, TableAnswer, TableQuery, Update, UserTable,
     index_attributes, view_attributes,
 };
 use crate::action::{
@@ -21,6 +21,7 @@ use crate::action::{
     Selection, version_text,
 };
 use crate::broadcast::gathered;
+use crate::entries::infolist::InfolistSpec;
 use crate::form::input::save_alone;
 use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
@@ -29,6 +30,7 @@ use crate::resource::pages::refuse_read_only;
 use crate::resource::withheld::Withheld;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
+use crate::table::spec::TableSpec;
 use crate::table::{FilterValue, PaginationMode};
 use crate::{PanelUser, Resource, ResourcePage};
 
@@ -618,11 +620,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                         .iter()
                         .filter_map(|row| row.get(&declared.record_route_key_name).and_then(text))
                         .collect();
-                    let mut represented = self.represented(&keys).await?;
+                    let mut represented = self.represented(&keys, &withheld).await?;
                     // A record that the user may list but not view is left out of the page.
                     keys.iter()
                         .filter_map(|key| represented.remove(key))
-                        .map(|value| Value::Object(shaped(withheld.left_out_of(value), &kept_out, &Map::new())))
+                        .map(|value| Value::Object(shaped(value, &kept_out, &Map::new())))
                         .collect()
                 }
                 None => listed
@@ -653,14 +655,63 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     // The page's records are read in one query, by their keys, rather than one each.
-    async fn represented(&self, keys: &[String]) -> laravel::Result<BTreeMap<String, Value>> {
+    async fn represented(
+        &self,
+        keys: &[String],
+        withheld: &Withheld,
+    ) -> laravel::Result<BTreeMap<String, Map<String, Value>>> {
+        let records = self.resource.authorization().viewable(self.user, keys).await?;
+        // A `visible_with` may read what the View page loads with its record, which the host's type never sees here.
+        let infolist = self.resource.schema().infolist();
+        let viewed = if infolist.is_some_and(InfolistSpec::has_record_checks) {
+            let entries = self.panel.entry_resources(self.resource);
+            let reads = self.resource.reads();
+            let viewed = reads.viewed_records(self.user, keys, &entries).await?;
+            viewed.filter(|viewed| viewed.is_complete)
+        } else {
+            None
+        };
         let mut represented = BTreeMap::new();
-        for (key, record) in self.resource.authorization().viewable(self.user, keys).await? {
-            if let Some(value) = self.exposure().represent(&record).transpose()? {
+        for (key, record) in records {
+            let viewed = viewed.as_ref().and_then(|viewed| viewed.records.get(&key));
+            if let Some(value) = self.representation_of(&record, viewed, withheld)? {
                 represented.insert(key, value);
             }
         }
         Ok(represented)
+    }
+
+    // The host's type serializes the record whole, so what the panel hides of it leaves it here: what a `visible_with`
+    // refuses, and what one may refuse where no record can answer it. `viewed` is the record as the View page reads it.
+    // A row's expansion reads no more than the record, and a lens's, what the lens's query loads.
+    fn representation_of(
+        &self,
+        record: &crate::ErasedRecord<'_>,
+        viewed: Option<&crate::ErasedRecord<'_>>,
+        withheld: &Withheld,
+    ) -> laravel::Result<Option<Map<String, Value>>> {
+        let Some(represented) = self.exposure().represent(record).transpose()? else {
+            return Ok(None);
+        };
+        let Value::Object(mut represented) = represented else {
+            return Ok(Some(Map::new()));
+        };
+        let schema = self.resource.schema();
+        let names: Vec<String> = represented.keys().cloned().collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let attributes = self.resource.reads().record_attributes(record, &names)?;
+        match (schema.infolist(), viewed) {
+            (Some(infolist), Some(viewed)) => infolist.leave_out_rejected(viewed, &attributes, &mut represented)?,
+            (Some(infolist), None) => infolist.leave_out_rejectable(&mut represented),
+            (None, _) => {}
+        }
+        if let Some(expansion) = schema.expansion() {
+            expansion.leave_out_rejected(record, &attributes, &mut represented)?;
+        }
+        for expansion in schema.other_tables().into_iter().filter_map(TableSpec::expansion) {
+            expansion.leave_out_rejectable(&mut represented);
+        }
+        Ok(Some(withheld.left_out_of(Value::Object(represented))))
     }
 
     async fn withheld(&self) -> laravel::Result<Withheld> {
@@ -712,6 +763,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     pub(crate) async fn read(&self, key: &str) -> laravel::Result<ExposedRecord> {
+        if self.exposure().representation.is_some() {
+            return self.read_represented(key).await;
+        }
         let entries = self.panel.entry_resources(self.resource);
         let record = self
             .resource
@@ -719,8 +773,6 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .view_record(Some(self.user), key, &entries)
             .await?;
         let owner = record.model.record();
-        let version = self.resource.reads().page_version(owner).await?;
-        let declared = self.resource.schema().declared();
         let labels = match (self.interface.labels_values(), &record.infolist) {
             (false, _) => Map::new(),
             (true, Some(infolist)) => {
@@ -736,42 +788,66 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        // The policies of the related records that the form's layouts edit narrow the form on this record.
-        let access = match record.locked_form {
-            Some((_, access)) => access,
-            None => FieldAccess::clone(&*self.resource.schema().form_access(self.user).await?),
+        let mut drawn = match record.record {
+            Value::Object(attributes) => attributes,
+            _ => Map::new(),
         };
-        let mut attributes = match self.exposure().represent(owner).transpose()? {
-            Some(represented) => {
-                let mut represented = self.withheld().await?.left_out_of(represented);
-                access.hide_in(&mut represented);
-                represented
+        // The View page shows the form then, whose hidden fields its handler takes out too, with those that the
+        // policies of the related records hide of this record.
+        if record.infolist.is_none() {
+            match &record.locked_form {
+                Some((_, access)) => access.hide_in(&mut drawn),
+                None => self.resource.schema().form_access(self.user).await?.hide_in(&mut drawn),
             }
-            None => {
-                let mut drawn = match record.record {
-                    Value::Object(attributes) => attributes,
-                    _ => Map::new(),
-                };
-                // The View page shows the form then, whose hidden fields its handler takes out too.
-                if record.infolist.is_none() {
-                    access.hide_in(&mut drawn);
-                }
-                self.uncomputed(owner, drawn).await?
+        }
+        let attributes = self.uncomputed(owner, drawn).await?;
+        self.answer(key, owner, attributes, &labels).await
+    }
+
+    // The host's type reads the record with what the View page loads for it. The page itself isn't drawn, since it fails
+    // where a `visible_with` reads a relation whose records the user may not view.
+    async fn read_represented(&self, key: &str) -> laravel::Result<ExposedRecord> {
+        let (reads, authorization) = (self.resource.reads(), self.resource.authorization());
+        let entries = self.panel.entry_resources(self.resource);
+        let viewed = reads.viewed_records(self.user, &[key.to_owned()], &entries).await?;
+        let is_complete = viewed.as_ref().is_some_and(|viewed| viewed.is_complete);
+        let record = match viewed.and_then(|viewed| viewed.records.into_values().next()) {
+            Some(record) => {
+                let access = authorization.access(self.user, &record, RecordAbility::View).await?;
+                access.authorize()?;
+                record
             }
+            None => authorization.owner(self.user, ResourcePage::View(key)).await?,
         };
+        let withheld = self.withheld().await?;
+        let represented = self.representation_of(&record, is_complete.then_some(&record), &withheld)?;
+        let mut attributes = represented.unwrap_or_default();
+        let access = self.resource.schema().record_form_access(self.user, &record).await?;
+        access.hide_in(&mut attributes);
+        self.answer(key, &record, attributes, &Map::new()).await
+    }
+
+    async fn answer(
+        &self,
+        key: &str,
+        record: &crate::ErasedRecord<'_>,
+        mut attributes: Map<String, Value>,
+        labels: &Map<String, Value>,
+    ) -> laravel::Result<ExposedRecord> {
+        let version = self.resource.reads().page_version(record).await?;
         attributes.remove(RECORD_TITLE);
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.title_of(owner).ok();
+        let title = self.title_of(record).ok();
         let key = attributes
-            .get(&declared.record_route_key_name)
+            .get(self.resource.identity().record_route_key_name())
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
-        let attributes = shaped(attributes, &self.kept_out(), &labels);
-        let related = self.related(owner).await?;
+        let attributes = shaped(attributes, &self.kept_out(), labels);
+        let related = self.related(record).await?;
         Ok(ExposedRecord {
             key,
             title,
@@ -797,9 +873,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let names = values.keys().map(String::as_str);
         let names: Vec<&str> = names.filter(|name| schema.attribute_schema(name).is_some()).collect();
         let own = self.resource.reads().record_attributes(record, &names)?;
+        let mut kept = own.clone();
+        if let Some(infolist) = schema.infolist() {
+            infolist.leave_out_rejected(record, &own, &mut kept)?;
+        }
         let mut withheld = self.withheld().await?;
         withheld.add_paths(&schema.computed_entries());
-        let mut own = withheld.left_out_of(Value::Object(own));
+        let mut own = withheld.left_out_of(Value::Object(kept));
         let relations = self.resource.identity().entry_relations();
         for (name, value) in values {
             if relations.iter().any(|(relation, _)| shows_relation(&name, relation)) {

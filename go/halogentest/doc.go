@@ -14,8 +14,8 @@
 // persona's role. A step sends its persona's cookies, so a login or a flash carries over. Expected
 // values match exactly, but "$any", which matches any value, an object's "$etc": true, which allows
 // keys that it doesn't name, {"$contains": [..]}, which matches a list that holds an item for each
-// of its own, and {"$capture": "token"}, which matches any text of a JSON body and gives it to the
-// headers of the steps after it, as {token}. A step's response may accept a difference of Go's on purpose,
+// of its own, and {"$capture": "token"}, which matches any text of a JSON body or of a header and
+// gives it to the path, the headers and the JSON body of the steps after it, as {token}. A step's response may accept a difference of Go's on purpose,
 // its "go" field, which replaces values by JSON pointer and says why.
 //
 // # The development server

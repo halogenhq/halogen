@@ -9,7 +9,7 @@ use app::models::{Meetup, MeetupKind, MeetupPolicy, PostPolicy, Role, Speaker, U
 use halogen::action::Actions;
 use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, RepeatableEntry, TableColumn, TextEntry};
-use halogen::form::{Form, Group, Repeater, TextInput};
+use halogen::form::{Form, Group, Repeater, Section, TextInput};
 use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -18,6 +18,7 @@ use laravel::auth::Access;
 use laravel::db::Builder;
 use laravel::foundation::Providers;
 use laravel::http::Method;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Serialize;
@@ -307,6 +308,46 @@ impl JsonSchema for Gathering {
     }
 }
 
+/// The View page shows the capacity of a meetup with a price, the reserved seats of one with a venue, which it names, and
+/// what a keynote is about, and masks the speakers' emails.
+#[halogen::resource(model = Meetup, policy = MeetupPolicy, without_tenant_scope, user = User, slug = "open-houses")]
+impl halogen::ResourceHooks for OpenHouseResource {
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required(),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title),)).expand(
+            Infolist::new()
+                .components((TextEntry::new(Meetup::keywords).visible_with(|meetup: &Meetup| meetup.price.is_some()),)),
+        )
+    }
+
+    fn infolist(infolist: Infolist<Meetup>) -> Infolist<Meetup> {
+        infolist.components((
+            TextEntry::new(Meetup::title),
+            TextEntry::relationship(Meetup::venue, Venue::name),
+            TextEntry::new(Meetup::reserved_seats).visible_with(|meetup: &Meetup| meetup.venue.is_some()),
+            Section::new("Seats")
+                .visible_with(|meetup: &Meetup| meetup.price.is_some())
+                .schema((TextEntry::new(Meetup::capacity),)),
+            RepeatableEntry::new(Meetup::speakers).schema((
+                TextEntry::new(Speaker::name),
+                TextEntry::new(Speaker::topic).visible_with(|speaker: &Speaker| speaker.keynote),
+                TextEntry::computed("email", |_: &Speaker| "On request"),
+            )),
+        ))
+    }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().representation::<Evening>()
+    }
+
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read().without_fields([Meetup::stream_key])
+    }
+}
+
 fn serving(panel: Panel<User>) -> Application {
     app::testing::configure()
         .with_providers(|providers| {
@@ -341,6 +382,10 @@ async fn attendees(_slug: &str, keys: &[String], _user: Option<&User>) -> larave
 
 fn with_bookings() -> Application {
     serving(app::admin::panel().resource::<BookingResource>())
+}
+
+fn with_open_houses() -> Application {
+    serving(app::admin::panel().resource::<OpenHouseResource>())
 }
 
 fn with_teasers() -> Application {
@@ -775,6 +820,72 @@ async fn every_way_out_hides_a_field_of_the_related_record_that_a_layout_edits(
             is_shown,
             "the timeline of {role:?}"
         );
+    }
+    Ok(())
+}
+
+/// No rule here knows the user, so the admin reads no more than anyone.
+#[laravel::test(app = with_open_houses)]
+async fn a_program_reads_no_more_than_a_visible_with_shows(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let venue = create!(Venue::factory() { name: "Dreamplex" }).await?;
+    let mut house = line_up().await?;
+    house.update().venue_id(Some(venue.id)).await?;
+
+    for (price, venue_id, shown) in [
+        (
+            Some(150_000),
+            Some(venue.id),
+            vec!["capacity", "reserved_seats", "keywords"],
+        ),
+        (None, Some(venue.id), vec!["reserved_seats"]),
+        (Some(150_000), None, vec!["capacity", "keywords"]),
+    ] {
+        house.update().price(price).venue_id(venue_id).await?;
+        let halogen = app.halogen().tenant(&forge);
+        let api = halogen.api(&admin);
+        let read = api.get::<OpenHouseResource>(house.id).await;
+        read.assert_ok();
+        let listed = api.request(Method::GET, "/open-houses").await;
+        listed.assert_ok();
+        let page: Value = listed.json();
+        let houses = page["data"].as_array().expect("the page's open houses");
+        let listed = houses.iter().find(|listed| listed["id"] == house.id);
+        let drawn = halogen
+            .mcp(&admin)
+            .tool(Tool::GetRecord, json!({ "resource": "open-houses", "key": house.id }))
+            .await;
+        drawn.assert_ok();
+
+        // The representation sends the email, which no rule hides, and the record read again leaves out what masks it.
+        for (place, record, has_email) in [
+            ("the record", &read.json(), true),
+            ("the list", listed.expect("the open house is on the page"), true),
+            ("an agent's record", &drawn.structured()["attributes"], false),
+        ] {
+            let fields: Vec<&str> = ["capacity", "reserved_seats", "keywords"]
+                .into_iter()
+                // The View page has no keywords, so an agent reads none.
+                .filter(|field| record.get(field).is_some())
+                .collect();
+            let shown: Vec<&str> = shown
+                .iter()
+                .copied()
+                .filter(|&field| has_email || field != "keywords")
+                .collect();
+            assert_eq!(
+                fields, shown,
+                "{place}, for {price:?} and the venue {venue_id:?}: {record}"
+            );
+            let speakers: Vec<(bool, bool)> = record["speakers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|speaker| (speaker.get("topic").is_some(), speaker.get("email").is_some()))
+                .collect();
+            assert_eq!(speakers, [(true, has_email), (false, has_email)], "{place}: {record}");
+        }
     }
     Ok(())
 }

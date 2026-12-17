@@ -245,6 +245,11 @@
                                     "$etc": true
                                 },
                                 {
+                                    "name": "submitted_at",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
                                     "name": "comments_count",
                                     "component": "TextColumn",
                                     "$etc": true
@@ -302,6 +307,11 @@
                                 {
                                     "name": "mine",
                                     "component": "QueryFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "submitted_at",
+                                    "component": "DateFilter",
                                     "$etc": true
                                 },
                                 {
