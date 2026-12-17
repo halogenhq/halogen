@@ -355,7 +355,8 @@ Expose panel operations to clients and the assistant. Keep server configuration 
 | `access` | † | Issue and revoke scoped tokens, manage profile access and track client events. |
 | `oauth` | † | Configure the authorization server, client metadata, consent and PKCE. |
 | `enterprise` | † | Delegate managed access to an enterprise identity provider. |
-| `mcp-server` |  | Enable MCP tools, control reads and writes, confirm runs and handle tasks and limits. |
+| `resource-access` |  | Declare in one `fn ai` what the assistant and MCP clients read, write and run, and keep fields from both. |
+| `mcp-server` |  | Enable MCP tools, confirm runs and handle tasks and limits. |
 | `http-api` |  | Expose resources and API-only panels, set preconditions and publish OpenAPI. |
 | `assistant` | † | Configure the assistant's provider, context, approvals and budgets. |
 | `screens` |  | Keep, share, pin and copy the assistant's screens, offer widgets, and read what each viewer sees and the limits. |
@@ -510,7 +511,7 @@ Write the contract, frontend, client protocols and project policies once for bot
 | `themes` |  | Style a panel with tokens, Tailwind and a distributable stylesheet. |
 | `write-a-renderer` |  | Build and package a renderer on `@halogenhq/core`. |
 | `frontend-conformance` |  | Run renderer and element suites with accessibility checks. |
-| `mcp-tools` |  | Look up MCP tool inputs, results, errors, confirmation and tasks. |
+| `ai-tools` |  | Look up the tools that MCP clients and the assistant call: inputs, results, errors, confirmation and tasks. |
 | `http-api` |  | Read endpoint conventions, preconditions, problem details and OpenAPI. |
 | `connect-clients` |  | Configure each supported client and verify the connection. |
 | `glossary` |  | Find the meaning of a Halogen term and its Filament counterpart. |

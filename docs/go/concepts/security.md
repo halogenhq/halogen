@@ -23,6 +23,8 @@ On a tenant panel, membership and ownership constrain which records a user can r
 
 Actions repeat their own authorization when they run. A bulk run checks each record. A job or application route that queries the model directly must apply its own access rules.
 
+The assistant and MCP clients act as one of the panel's users, never with an account of their own, so a model reaches what its user may and no more. Every write that the assistant makes waits for its user's approval, which runs the frozen call once, under the policies of that moment. An admin who acts as someone else has no assistant.
+
 ## Data leaving the server
 
 By default, projection limits the record data sent with a page to identifying information and the values the page needs. Review `WithoutProjection` carefully. It can send extra serialized columns, including values absent from the controls.
@@ -33,6 +35,8 @@ Keep passwords out of model serialization. Password controls start empty. Haloge
 
 Use [private storage](../deployment/files.md) for working files. Registration can identify a public local disk but can't read the access policy of every bucket. Protect the underlying files even when the panel issues temporary links.
 
+A model reads only what a tool returns. The assistant sends nothing to a provider until `AI_PROVIDER` names one, and a message carries what its user shares and nothing more. Each resource's [`AI` function](../integrations/resource-access.md) and its `WithoutFields` decide what the tools return, a shared form's values included, and a secret never leaves. A record's text reaches the model as data inside a tool's result: a comment that tells it to delete every post grants nothing, and every write still waits for a person.
+
 ## Submitted values and browser execution [#what-comes-in]
 
 The panel applies the application's CSRF check to browser writes. On the server, Halogen checks the operation and field permissions, decodes typed input and applies validation rules. Changing a disabled control in the browser can't grant the right to write the field.
@@ -41,9 +45,13 @@ An upload needs access to its destination. Halogen validates the file and gives 
 
 Halogen sanitizes rich content according to the editor's rules. Sanitize Markdown where your application renders it. Review custom HTML and the modules that consume your props. The [Content Security Policy](../deployment/csp.md) limits script and style sources. Form expressions use data that the renderer interprets without evaluating JavaScript strings.
 
+The assistant's answers render as text. Core's sanitizer draws no image and no HTML, and links only within the panel, so an answer can't carry the page's data elsewhere.
+
 ## Limits and operational responsibility
 
 The largest default page size is 100. A selection can hold 1,000 records by default. Raising `MaxSelectableRecords` changes how much work a single bulk request can ask the server to do. Check query costs and indexes before increasing it. Search text, uploads and multiple selections have separate limits.
+
+The assistant holds each user to its rate limit and daily token budget, and an answer to its steps, its calls and five minutes. Your provider bills what passes them.
 
 Keep debug output off in production. Configure trusted hosts and proxies, keep the application key consistent across servers and restrict access to workers and logs. Review failed logins, lockouts and authorization denials in the security events.
 

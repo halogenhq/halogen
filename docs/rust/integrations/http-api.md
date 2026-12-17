@@ -49,7 +49,7 @@ Scripts read the orders, update them and run both shipping actions, and none lea
 | `without_fields([..])` | Keeps columns from every script's results, search, filters, sorts, groups and summaries. |
 | `description(..)` | Describes the resource in the OpenAPI document. |
 
-What AI clients reach is declared apart, in [`fn ai`](mcp-server.md#choose-what-each-resource-opens), so opening one interface opens nothing in the other. The boot check refuses an access that opens an action, a delete or a relation manager that the resource lacks. It also refuses a resource whose slug is `actions`, `runs` or `search`, which are the API's own paths.
+What AI clients reach is declared apart, in [`fn ai`](resource-access.md), so opening one interface opens nothing in the other. The boot check refuses an access that opens an action, a delete or a relation manager that the resource lacks. It also refuses a resource whose slug is `actions`, `runs` or `search`, which are the API's own paths.
 
 A token needs `read` to read, `write` to create, update and link, `delete` to delete and `actions` to run an action. A missing scope gets a 403 with `insufficient_scope`. The user's policy then decides on each record.
 

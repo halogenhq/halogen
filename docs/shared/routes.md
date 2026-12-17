@@ -7,7 +7,7 @@ related:
   - shared/flash-and-errors
   - shared/uploads
   - shared/http-api
-  - shared/mcp-tools
+  - shared/ai-tools
 ---
 
 Panel routes start at the panel path, `/admin` in Shop. A feature's routes exist when the panel enables that feature. A tenant or a cluster can add path segments.
