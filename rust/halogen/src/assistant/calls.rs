@@ -390,6 +390,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 changes: writes.changes,
                 count,
                 destructive: writes.is_destructive,
+                input: writes.input,
             },
         }
     }

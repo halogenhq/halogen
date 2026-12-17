@@ -13,6 +13,7 @@ use crate::panel::AnyPanel;
 use crate::records::{
     ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget, UserRecords,
 };
+use crate::schema::{self, ProposalInput};
 use crate::{PanelUser, Resource};
 
 const NAMED_RECORDS: usize = 3;
@@ -144,6 +145,7 @@ async fn resource_action<U: PanelUser>(
     let keys = records.keys(&action, &run).await?;
     require_versions(&action, &run, &keys)?;
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
+        let shown = proposed_input(&action.fields, &input);
         records.check_action(&action, &run, &keys, input).await?;
         let keys = match run {
             RunTarget::Records { .. } if approval.asks_every_write() => proposed(&records, &action, keys).await?,
@@ -154,6 +156,7 @@ async fn resource_action<U: PanelUser>(
         let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
         let writes = Writes {
             is_destructive: action.is_destructive,
+            input: shown,
             ..toolbox.writes(&*resource, action.label.clone(), keys, &[]).await?
         };
         return Ok(Reply::Proposal(Proposal {
@@ -180,6 +183,23 @@ async fn resource_action<U: PanelUser>(
 // The records of a bulk run that the user may run it on, which its proposal names, since a person isn't asked to
 // approve what the checks refuse. One that the action's policy refuses, that the action hides or disables, or that is
 // gone is left out, and a run that leaves none is refused with the first refusal, the policy's words.
+// The values that the action runs with, under its modal's fields, in their order.
+fn proposed_input(fields: &[schema::Component], input: &Map<String, Value>) -> Vec<ProposalInput> {
+    fields
+        .iter()
+        .filter_map(|component| {
+            let name = component.props.get("name")?.as_str()?;
+            let label = component.props.get("label").and_then(Value::as_str).unwrap_or(name);
+            Some(ProposalInput {
+                field: name.to_owned(),
+                label: label.to_owned(),
+                value: input.get(name)?.clone(),
+                component: Some(component.clone()),
+            })
+        })
+        .collect()
+}
+
 async fn proposed<U: PanelUser>(
     records: &UserRecords<'_, U>,
     action: &ExposedAction,
@@ -294,6 +314,7 @@ async fn panel_action<U: PanelUser>(
             writes: Writes {
                 label: action.label.clone(),
                 is_destructive: action.is_destructive,
+                input: proposed_input(&action.fields, &arguments.input),
                 ..Writes::default()
             },
         }));
@@ -550,6 +571,7 @@ mod tests {
             requires_version,
             is_queued: false,
             input: Some(json!({})),
+            fields: Vec::new(),
         }
     }
 
