@@ -1,5 +1,5 @@
-import { isLazyColumn } from './table-columns';
-import type { Column, Records, ResourceRecord, ResourcesIndexProps, TextColumn } from './contract.gen';
+import { isLazyColumn, type LazyColumn } from './table-columns';
+import type { Column, Records, ResourceRecord, ResourcesIndexProps } from './contract.gen';
 
 // The query-string key whose list names the records whose lazy columns' values a page asks for, as `lazy[]=7`.
 export const LAZY = 'lazy';
@@ -8,7 +8,7 @@ export const LAZY = 'lazy';
 export type LazyStates = NonNullable<ResourcesIndexProps['lazyStates']>;
 
 // A lazy column's row leaves its value out until the page has it.
-export function awaitsLazyState(column: Pick<TextColumn, 'name' | 'lazy'>, record: ResourceRecord) {
+export function awaitsLazyState(column: Pick<LazyColumn, 'name' | 'lazy'>, record: ResourceRecord) {
     return column.lazy === true && !Object.hasOwn(record, column.name);
 }
 
@@ -50,7 +50,7 @@ export function withAskedLazyStates(
 }
 
 export function awaitingLazyStates(columns: Column[], records: ResourceRecord[], routeKey: string): string[] {
-    const lazy = columns.filter(isLazyColumn) as TextColumn[];
+    const lazy = columns.filter(isLazyColumn);
     return records
         .filter((record) => lazy.some((column) => awaitsLazyState(column, record)))
         .map((record) => String(record[routeKey]));

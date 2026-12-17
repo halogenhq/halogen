@@ -58,7 +58,7 @@ A field's `upload` is a `FieldUpload`, which sends a file to the panel's upload 
 
 A filter's `value` is the filter's in the list's query string: a string, a list of strings, or an object of its fields, and `undefined` while the filter is off. Its control takes its name from the label whose id is `labelId`, through `aria-labelledby`. A page's header actions stay in the panel's layout, and the element doesn't receive them.
 
-A column's tooltip and description, a filter's chips, and a layout's place in its parent's grid and its visibility belong to the panel, which draws them around the element from the schema.
+A column's tooltip and description, a filter's chips, and a layout's place in its parent's grid and its visibility belong to the panel, which draws them around the element from the schema. So does a lazy column's placeholder: its cell holds no element until the page's `lazyStates` holds the row's value.
 
 ## Events
 

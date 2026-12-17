@@ -5,6 +5,15 @@ import { awaitingLazyStates, awaitsLazyState, withAskedLazyStates, withLazyState
 const base = { sortable: false, searchable: false, toggleable: false };
 const title = { ...base, component: 'TextColumn', name: 'title', label: 'Title' } as Column;
 const views = { ...base, component: 'TextColumn', name: 'views', label: 'Views', lazy: true } as Column;
+const photos = {
+    ...base,
+    component: 'MediaThumbnails',
+    custom: 'column',
+    props: {},
+    name: 'photos',
+    label: 'Photos',
+    lazy: true,
+} as Column;
 
 const page = {
     data: [
@@ -28,6 +37,9 @@ describe('lazy column states', () => {
         ]);
         expect(awaitingLazyStates([title, views], filled.data, 'id')).toEqual(['2']);
         expect(awaitingLazyStates([title], page.data, 'id')).toEqual([]);
+        expect(awaitingLazyStates([title, photos], filled.data, 'id')).toEqual(['1', '2']);
+        const pictured = withLazyStates(page, { '1': { photos: ['front.jpg'] }, '2': { photos: [] } }, 'id');
+        expect(awaitingLazyStates([title, photos], pictured.data, 'id')).toEqual([]);
         expect(withLazyStates(page, null, 'id')).toBe(page);
     });
 

@@ -3182,6 +3182,10 @@
                             "description": "The record's attribute whose value shows below each cell's, smaller and muted.",
                             "type": "string"
                         },
+                        "lazy": {
+                            "description": "Whether the value is one that the server loads apart from the record, which the cell shows a\nplaceholder for until the page's `lazyStates` holds it, and then hands the component.",
+                            "type": "boolean"
+                        },
                         "props": {
                             "description": "The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.",
                             "tsType": "unknown"
