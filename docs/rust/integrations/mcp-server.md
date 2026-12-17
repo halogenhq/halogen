@@ -5,7 +5,7 @@ type: how-to
 related:
   - integrations/resource-access
   - integrations/access
-  - shared/mcp-tools
+  - shared/ai-tools
   - shared/connect-clients
   - testing/mcp
 prerequisites:
@@ -71,6 +71,6 @@ The `halogen.mcp` span names each call's tool and resource, and neither its argu
 ## See also
 
 - How-to | [Connect an MCP client](../../shared/connect-clients.md)
-- Reference | [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Reference | [AI tools, results and confirmation](../../shared/ai-tools.md)
 - Testing | [Test the MCP server](../testing/mcp.md)
 - Explanation | [One panel, three interfaces](../concepts/three-doors.md)

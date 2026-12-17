@@ -48,7 +48,7 @@ Read [One panel, three interfaces](../concepts/three-doors.md) for the boundary 
 
 ## Reference
 
-- [MCP tools](../../shared/mcp-tools.md)
+- [AI tools](../../shared/ai-tools.md)
 - [HTTP API](../../shared/http-api.md)
 
 ## See also
