@@ -25,8 +25,8 @@ func (p *panel) assistantRoutes(route *routing.Router) {
 		route.Get("/{conversation}/run", p.showRun).Name("run.show")
 		route.Delete("/{conversation}/run", p.destroyRun).Name("run.destroy")
 		route.Get("/{conversation}/calls/{call}", p.showCall).Name("calls.show")
-		route.Get("/{conversation}/calls/{call}/screen", missing).Name("calls.screen")
-		route.Get("/{conversation}/calls/{call}/screen/{part}", missing).Name("calls.screen.part")
+		route.Get("/{conversation}/calls/{call}/screen", p.showCallScreen).Name("calls.screen")
+		route.Get("/{conversation}/calls/{call}/screen/{part}", p.showCallScreenPart).Name("calls.screen.part")
 	})
 	if p.ai.screens == nil {
 		return
