@@ -37,6 +37,8 @@ For trigram search, install `pg_trgm` and define the immutable wrapper `immutabl
 
 Use `utf8mb4` for searchable text. Build the `FULLTEXT` index over the searchable columns in their declaration order. InnoDB indexes committed rows alone, so a test that inserts and searches in one transaction can miss its own records.
 
+Laravel for Rust keeps the statements that a connection prepared, and runs them again. MariaDB 11.8 and 12.3 run such a statement again with another plan once a statement of another shape has read the same table, and the plan can leave out the index that covered the first run. At a million posts, the posts list's count scanned the whole table, and the keys of the sort by author read each post's row: the list took 289 ms instead of 93.5 ms at the median, and the sort 1.93 s instead of 627 ms. MySQL 9.7 keeps the first run's plan. Where a list is slower on MariaDB than its queries' plans account for, add `statement_cache_capacity=0` to `DATABASE_URL`, and each statement is prepared again for each run.
+
 ### SQLite
 
 Use write-ahead logging, so reads go on during a write. For [full-text search](../tables/search.md#fulltext), keep an FTS5 table named `{table}_fts`. Give it the `unicode61` tokenizer with diacritic removal, so a search matches across accents.
