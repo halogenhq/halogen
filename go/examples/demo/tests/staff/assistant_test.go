@@ -163,3 +163,40 @@ func TestASharedSelectionReachesTheModelOnlyAsTheUserReadsIt(t *testing.T) {
 	})
 	provider.AssertNotPrompted(theirs.Title)
 }
+
+func TestASharedFormsFeeNeverReachesTheProvider(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("A draft about Zig."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, editor).
+		ShareForm("posts", "", map[string]any{"title": "A draft about Zig", "fee": 777_777}).
+		Send("What is this draft?").
+		AssertToolCalled("get-shared-context")
+
+	provider.AssertSent(func(step assistant.StepRequest) bool { return halogentest.StepContains(step, "A draft about Zig") })
+	provider.AssertNotPrompted("777777")
+}
+
+func TestASharedFormOfAResourceClosedToAINeverReachesTheProvider(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallsReply(
+			halogentest.Call{Tool: "get-shared-context", Input: map[string]any{}},
+			halogentest.Call{Tool: "suggest-edits", Input: map[string]any{"suggestions": []any{map[string]any{"field": "email", "value": "loud.reader@example.org"}}}},
+		),
+		halogentest.TextReply("I can't read that form."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, admin).
+		ShareForm("subscribers", "", map[string]any{"email": "quiet.reader@example.org"}).
+		Send("Check this reader").
+		AssertToolError("suggest-edits", "").
+		AssertText("I can't read that form.")
+
+	provider.AssertNotPrompted("quiet.reader@example.org")
+}
