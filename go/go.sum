@@ -211,6 +211,8 @@ gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8
 gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 halogenhq.dev/halogen v0.0.0-20261217050656-272c231d1ac8 h1:9UPfKsJOPIEVLEI0IE7wr3P6jS9jlG3n5i4UQeNpqq4=
 halogenhq.dev/halogen v0.0.0-20261217050656-272c231d1ac8/go.mod h1:l5FUrQ/VDHIfbr0p53mFYspExKnDkB0OlCZ2QXyVlsw=
+halogenhq.dev/halogen v0.0.0-20261217094322-2ce92945ae7a h1:bKzjfge8k/SpHLXaoUAIn6uugmb6A6CDq7RAE997x8M=
+halogenhq.dev/halogen v0.0.0-20261217094322-2ce92945ae7a/go.mod h1:l5FUrQ/VDHIfbr0p53mFYspExKnDkB0OlCZ2QXyVlsw=
 modernc.org/cc/v4 v4.30.6-0.20261101114202-1b9d1a076f6b h1:WE5SLOURcNd8s6uPR/n4WV4weQxxYKi5OpEZkfNVvdE=
 modernc.org/cc/v4 v4.30.6-0.20261101114202-1b9d1a076f6b/go.mod h1:OnovgIhbbMXMu1aISnJ0wvVD1KnW+cAUJkIrAWh+kVI=
 modernc.org/ccgo/v4 v4.38.1 h1:wdxJVBuFT8JufZnnQyS6Bbz3NOWhViD0xJOGR96Bpd4=

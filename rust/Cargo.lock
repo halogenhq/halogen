@@ -2177,6 +2177,7 @@ dependencies = [
 [[package]]
 name = "halogen"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "aide",
  "ammonia",
@@ -2238,6 +2239,7 @@ dependencies = [
 [[package]]
 name = "halogen-macros"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -2250,6 +2252,7 @@ dependencies = [
 [[package]]
 name = "halogen-react"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -2258,6 +2261,7 @@ dependencies = [
 [[package]]
 name = "halogen-schema"
 version = "0.4.1"
+source = "git+https://github.com/halogenhq/halogen?rev=2ce92945ae7a12c3baac5f90dfaa12933bea1b8a#2ce92945ae7a12c3baac5f90dfaa12933bea1b8a"
 dependencies = [
  "pluralizer",
  "serde",
@@ -4599,7 +4603,6 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "rand",
- "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",
@@ -4613,19 +4616,6 @@ dependencies = [
  "unicode-general-category",
  "unicode-normalization",
  "uuid",
-]
-
-[[package]]
-name = "rmcp-macros"
-version = "3.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2db4246be2b9c4c8bfd529716053cdd6de80d682c3b0a9bd5624d74022d05d7b"
-dependencies = [
- "darling",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 3.0.10",
 ]
 
 [[package]]
