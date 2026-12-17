@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -154,6 +155,16 @@ func Orders() *Resource[models.Order] {
 			action.NewRecordAction(MarkAsShipped{}),
 			action.NewActionGroup(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()),
 		).
+		// AI clients and the assistant read the orders without their notes,
+		// ship them, and delete one once the user confirms it.
+		AI(func(o *models.Order) *ai.Access {
+			return ai.NewReadAccess().
+				Description("Orders awaiting shipment or already with the carrier.").
+				Delete().
+				Action[MarkAsShipped]().
+				BulkAction[MarkSelectedAsShipped]().
+				WithoutFields(&o.Notes)
+		}).
 		//#region actions/bulk-actions/2
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
 	//#endregion actions/bulk-actions/2
