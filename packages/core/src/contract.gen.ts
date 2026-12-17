@@ -13982,7 +13982,7 @@ export type ScreenChartType = 'line' | 'bar' | 'area' | 'pie';
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "ScreenInterval".
  */
-export type ScreenInterval = 'day' | 'week' | 'month' | 'quarter' | 'year';
+export type ScreenInterval = 'day' | 'week' | 'month' | 'year';
 /**
  * A part of a screen, told apart by its `type`.
  *

@@ -205,8 +205,6 @@ pub enum ScreenInterval {
     Week,
     /// A month.
     Month,
-    /// A quarter.
-    Quarter,
     /// A year.
     Year,
 }
