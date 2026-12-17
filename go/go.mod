@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/spatie/laravel-tags-go v0.1.2
 	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261217075203-115a53f0936f
+	halogenhq.dev/halogen v0.0.0-20261217194113-3e6c4de74255
 )
 
 require (

@@ -36,8 +36,10 @@ type user struct {
 func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
 func (user) AuthPassword() string      { return "" }
 func (user) AuthRememberToken() string { return "" }
-func (user) CanManageTags() bool       { return true }
+func (u user) CanManageTags() bool     { return u.ID == ada.ID }
 
+// Ada names new topics and keeps the topics' list, and Bao chooses among the
+// topics that exist.
 var ada, bao = user{ID: 1}, user{ID: 2}
 
 type meetup struct {
@@ -52,7 +54,6 @@ func everyone() auth.Ability[user] {
 	return func(context.Context, *user) error { return nil }
 }
 
-// Ada names new topics, and the others choose among those that exist.
 func createTopics() auth.Ability[user] {
 	return func(_ context.Context, u *user) error {
 		if u.ID == ada.ID {
@@ -142,8 +143,12 @@ func newMeetup(t *testing.T, ctx context.Context, title string, carried ...spati
 func key(id int64) string { return strconv.FormatInt(id, 10) }
 
 func TestThePluginConforms(t *testing.T) {
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "halogen-tags", os.DirFS("dist"))
-	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "halogen-tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(tags.New[user]()), "tags", os.DirFS("dist"))
+	halogentest.AssertPluginConforms(t, halogen.NewPanel("admin", everyone).Renderer(react.New()).Plugins(plugin()), "tags", os.DirFS("dist"))
+	checked := halogen.NewPanel("admin", func() auth.Ability[tags.CheckUser] {
+		return func(context.Context, *tags.CheckUser) error { return nil }
+	}).Renderer(react.New()).Plugins(tags.New[tags.CheckUser]())
+	halogentest.AssertPluginConforms(t, checked, "tags", os.DirFS("dist"))
 }
 
 func TestAFieldWritesItsOwnTypeAndCreatesATagForWhomItLets(t *testing.T) {
@@ -251,7 +256,7 @@ func TestTheTopicsPageRenamesOrdersAndDeletesTheTypesTags(t *testing.T) {
 	client.ActingAs(&ada).PostJSON("/admin/topic-tags/"+key(rust.ID)+"/actions/rename-tag",
 		map[string]any{"names": map[string]string{"en": "Go"}}).AssertInvalid("names")
 
-	halogentest.Reorder(client.ActingAs(&ada).Client, "/admin/topic-tags", golang.ID, rust.ID).AssertRedirectBack()
+	halogentest.Reorder(client.ActingAs(&ada).WithoutRedirects().From("/admin/topic-tags").Client, "/admin/topic-tags", golang.ID, rust.ID).AssertFound()
 	if first, second := find(golang.ID), find(rust.ID); first.OrderColumn == nil || *first.OrderColumn != 1 || second.OrderColumn == nil || *second.OrderColumn != 2 {
 		t.Errorf("the topics are in the order %v, %v", first.OrderColumn, second.OrderColumn)
 	}

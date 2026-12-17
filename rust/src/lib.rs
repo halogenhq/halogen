@@ -37,12 +37,14 @@ mod types;
 
 use std::sync::Arc;
 
-use halogen::testing::FixtureUser;
 use halogen::{AssetModule, CustomElements, Panel, PanelId, PanelUser, Plugin};
+use laravel::auth::Authenticatable;
 use laravel::container::Registrar;
 use laravel::embed::Embedded;
 use laravel::event::Dispatcher;
 use laravel::foundation::{Providers, ServiceProvider};
+use laravel::hash::PasswordHash;
+use serde::{Deserialize, Serialize};
 use spatie_tags::HasTags;
 
 pub use self::page::{RenameTag, RenameTagInput, TagPolicy, TagResource, TagsPage};
@@ -51,7 +53,7 @@ use self::types::SharedTypes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
-/// The element of the field, which the panel serves at `/vendor/halogen-tags/`.
+/// The element of the field, which the panel serves at `/vendor/tags/`.
 const BUNDLE: Embedded = laravel::embed!("dist");
 
 /// What the plugin asks of the application's user, as `impl TagsUser for User`. A field's tags follow the field's own
@@ -61,8 +63,29 @@ pub trait TagsUser: PanelUser {
     fn can_manage_tags(&self) -> bool;
 }
 
-/// The plugin directory's check signs in Halogen's fixture user, and so do the crate's own tests.
-impl TagsUser for FixtureUser {
+/// The user whom the plugin directory's check signs in, who manages the tags.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct CheckUser {
+    pub id: i64,
+}
+
+impl Authenticatable for CheckUser {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl TagsUser for CheckUser {
     fn can_manage_tags(&self) -> bool {
         true
     }
@@ -127,7 +150,7 @@ impl TagsPlugin {
 }
 
 impl<U: TagsUser, P: PanelId> Plugin<U, P> for TagsPlugin {
-    const ID: &'static str = "halogen-tags";
+    const ID: &'static str = "tags";
     const SCHEMA: u32 = 1;
     const VERSION: Option<&'static str> = Some(env!("CARGO_PKG_VERSION"));
     type Config = ();
@@ -142,7 +165,7 @@ impl<U: TagsUser, P: PanelId> Plugin<U, P> for TagsPlugin {
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
         let panel = panel.asset_module(
-            AssetModule::embedded(CustomElements, "halogen-tags", BUNDLE, "halogen-tags.js")
+            AssetModule::embedded(CustomElements, "tags", BUNDLE, "halogen-tags.js")
                 .components([<SpatieTagsInput as halogen::custom::CustomField>::COMPONENT])
                 .stylesheets(["halogen-tags.css"])
                 .schema(1),

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -110,11 +111,10 @@ func resourceOf[U User](p *Page) *halogen.Resource[spatie.Tag, U] {
 			Delete:  func(*spatie.Tag) auth.Ability[U] { return manages[U] },
 			Reorder: func() auth.Ability[U] { return manages[U] },
 		}).
-		QueryFunc(func(query *model.Builder[spatie.Tag], _ *U) *model.Builder[spatie.Tag] {
+		QueryFunc(func(_ context.Context, query *model.Builder[spatie.Tag], _ *U) *model.Builder[spatie.Tag] {
 			return query.WhereNotDistinctFrom("type", tagType)
 		}).
-		// A title reads no request, so a tag goes by its name in its first language.
-		RecordTitleFunc(func(tag *spatie.Tag) string { return nameOf(*tag, "") }).
+		RecordTitleFunc(func(_ context.Context, tag *spatie.Tag) string { return nameOf(*tag, "") }).
 		Table(func(t *spatie.Tag) *table.Table {
 			return table.New(
 				table.NewLoadedTextColumn("name", tagKey, tagNames).Label("Name"),
@@ -232,7 +232,7 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 		if name == "" || tag.Name.V[locale] == name {
 			continue
 		}
-		if !isLocale(locale) {
+		if !locales.MatchString(locale) {
 			invalid.Add("names", fmt.Sprintf("`%s` isn't a language tag, such as `en` or `pt-BR`.", locale))
 			continue
 		}
@@ -263,8 +263,4 @@ func (RenameTag[U]) Handle(ctx context.Context, tag *spatie.Tag, _ *U, input Ren
 
 // A language tag as Spatie keeps one in a JSON path: letters, digits, dashes
 // and underscores.
-func isLocale(locale string) bool {
-	return locale != "" && strings.IndexFunc(locale, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
-	}) == -1
-}
+var locales = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
