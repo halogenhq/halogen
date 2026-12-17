@@ -8,7 +8,7 @@ use app::models::{Post, Role, User};
 use halogen::Status;
 use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
-use halogen_redirects::{CheckLink, CheckLinkInput, Redirect, RedirectStatus};
+use halogen_redirects::{LinksOverview, Redirect, RedirectStatus};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -210,9 +210,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .in_cluster::<WebsiteCluster>()
-        .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
-            link: "/about-us/".to_owned(),
-        })
+        .submit::<CheckLinkPage>(FormData::new().set(LinksOverview::link, "/about-us/"))
         .acting_as_past_challenge(&masthead.editor)
         .follow_redirects()
         .await
@@ -262,7 +260,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         app.halogen()
             .tenant(&forge)
             .in_cluster::<WebsiteCluster>()
-            .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
+            .submit::<CheckLinkPage>(FormData::new().set(LinksOverview::link, link))
             .acting_as_past_challenge(user)
     };
 
@@ -294,7 +292,8 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .await
         .assert_halogen()
         .equals("record.post_links", "/posts/{slug}")
-        .equals("record.kept", 1);
+        .equals("record.kept", 1)
+        .equals("page.submitLabel", "Check");
     for user in [&masthead.author, &masthead.moderator] {
         app.halogen()
             .tenant(&forge)

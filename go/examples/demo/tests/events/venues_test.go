@@ -68,7 +68,7 @@ func TestAModeratorBooksAVenueFromTheMeetupAndFixesItsDetails(t *testing.T) {
 	// choice.
 	modal, record := optionForm(t, organiser, booked)
 	// The moderator reads the panel in Vietnamese.
-	if modal.Heading != "Sửa venue" || !strings.Contains(string(record["name"]), "Toong Hoàn Kiếm") {
+	if modal.Heading != "Sửa địa điểm" || !strings.Contains(string(record["name"]), "Toong Hoàn Kiếm") {
 		t.Errorf("the modal is %q over %v", modal.Heading, record)
 	}
 	organiser.From("/admin/forge/meetups/create").
@@ -89,7 +89,7 @@ func TestAVenueBookedFromAMeetupTakesWhatTheNightNeeds(t *testing.T) {
 		t.Error(err)
 	}
 	modal := answer.JSON[schema.OptionForm]()
-	if modal.Heading != "Tạo venue" || modal.Resource != "venues" {
+	if modal.Heading != "Tạo địa điểm" || modal.Resource != "venues" {
 		t.Errorf("the modal is %q of %s", modal.Heading, modal.Resource)
 	}
 	var fields []string

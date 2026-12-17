@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An organiser opens the Calendar, a custom page that the host's component renders with its own props, and moves the first meetup by posting to the page's move-meetup handler, which answers the handler's JSON; a writer is refused by the handler's own authorization with its message, and a day that isn't a date is refused with the field's error.",
+    "description": "An organiser opens the Calendar, a custom page that the host's component renders with its own props, and moves the first meetup by posting to the page's move-meetup handler, which answers the handler's JSON; a writer is refused by the handler's own authorization with its message, and a day that isn't a date is refused with the field's error. The organiser reads the page's title in Vietnamese.",
     "persona": "moderator",
     "steps": [
         {
@@ -8,7 +8,7 @@
             "response": {
                 "status": 200,
                 "component": "Calendar",
-                "props": { "title": "Calendar", "props": "$any", "headerActions": [], "$etc": true }
+                "props": { "title": "Lịch", "props": "$any", "headerActions": [], "$etc": true }
             }
         },
         {

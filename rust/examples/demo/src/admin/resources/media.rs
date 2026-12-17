@@ -4,6 +4,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{SortDirection, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::policies::MediaPolicy;
 use crate::stores::{MediaFile, MediaStore};
 
@@ -16,9 +17,9 @@ use crate::stores::{MediaFile, MediaStore};
     store = MediaStore,
     policy = MediaPolicy,
     slug = "media",
-    model_label = "image",
-    plural_model_label = "images",
-    navigation_label = "Media",
+    model_label = Newsroom::MediaModel,
+    plural_model_label = Newsroom::MediaPlural,
+    navigation_label = Newsroom::MediaNavigation,
     navigation_icon = Icon::Images,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,

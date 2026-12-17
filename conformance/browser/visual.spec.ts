@@ -90,7 +90,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
             // The queue's cards can still be loading after the widget's request finishes. Measure all ten rows.
             if (name === 'dashboard') {
                 const queue = widget(page, 'Pending comments');
-                await expect(queue.getByRole('combobox', { name: 'Status' })).toHaveCount(10);
+                await expect(queue.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(10);
             }
             const full = await page.evaluate(() => document.documentElement.scrollHeight);
             await page.setViewportSize({ width, height: Math.max(height, full) });

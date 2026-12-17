@@ -298,7 +298,7 @@ type IconColumn struct {
 	Boolean *bool `json:"boolean,omitzero"`
 	// Colors is the colors of the cells by their value, unless the column is `boolean`.
 	Colors []ValueColor `json:"colors,omitzero"`
-	// FalseColor is the color of `false`. It defaults to danger.
+	// FalseColor is the color of `false`. It defaults to gray.
 	FalseColor Color `json:"falseColor,omitzero"`
 	// FalseIcon is the icon of `false`. It defaults to a cross.
 	FalseIcon Icon `json:"falseIcon,omitzero"`

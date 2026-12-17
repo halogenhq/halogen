@@ -106,7 +106,7 @@ Pair `IconOnly` with `Labels` when space is tight. Hovering or focusing the icon
 
 ### Boolean display [#boolean]
 
-On the products table, `Boolean` draws a success check for featured products and a danger cross for the rest. The shapes and accessible names distinguish the states without color.
+On the products table, `Boolean` draws a success check for featured products and a gray cross for the rest. The shapes and accessible names distinguish the states without color.
 
 ::include[../../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/6]{meta='title="admin/products.go"'}
 

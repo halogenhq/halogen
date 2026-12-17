@@ -22,9 +22,9 @@ import (
 func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
 		Slug("media").
-		ModelLabel("image").
-		PluralModelLabel("images").
-		NavigationLabel("Media").
+		ModelLabel(newsroomCatalog.Label("media.model")).
+		PluralModelLabel(newsroomCatalog.Label("media.plural")).
+		NavigationLabel(newsroomCatalog.Label("media.navigation")).
 		NavigationIcon(schema.IconImages).
 		NavigationGroup(deskNewsroom).
 		NavigationSort(3).
