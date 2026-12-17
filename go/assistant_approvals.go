@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/assistant"
+	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -80,13 +81,12 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, history: history, steps: steps}
 	x.spent = assistant.Usage{InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}
 	x.begin()
-	for _, event := range steps.Events {
+	// The answer goes on from its last step, as one message whose start says that it runs.
+	x.steps.Events = slices.DeleteFunc(x.steps.Events, func(event runEvent) bool { return event.Event == "end" })
+	for _, event := range x.steps.Events {
 		_ = x.built.apply(event)
 		x.live.publish(event, false)
 	}
-	metadata := x.built.message.Metadata
-	metadata.Status = schema.MessageStatusRunning
-	x.emit(runEvent{Event: "status", Metadata: &metadata})
 	r.Background(func(ctx context.Context) error { return x.work(r.WithContext(ctx), written.Answers) })
 
 	return p.streamAnswer(r, conversation.ID, stored.ID)
@@ -105,20 +105,17 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 			}
 		}
 		approved := given != nil && given.Approved
-		reason := ""
-		if given != nil && given.Reason != nil {
-			reason = *given.Reason
+		var reason *string
+		if given != nil {
+			reason = given.Reason
 		}
-		x.emit(runEvent{Event: "answer", ApprovalID: proposal.ID, Approved: approved, Reason: reason})
+		x.emit(runEvent{Event: "answer", ApprovalID: proposal.ID, Approved: approved, Reason: optional.Value(reason)})
 		call := assistant.ToolCall{ID: proposal.ToolCallID, Name: proposal.Tool, Arguments: proposal.Arguments}
 		tool, found := assistantTool(proposal.Tool)
 		if !approved || !found {
 			x.emit(runEvent{Event: "denied", ToolCallID: proposal.ToolCallID})
-			output := "The user declined this call."
-			if reason != "" {
-				output += " They said: " + reason
-			}
-			results[proposal.ToolCallID] = assistant.ToolResult{ID: call.ID, Name: call.Name, Output: output, Denied: true}
+			output, _ := json.Marshal(declined{Error: "declined", Message: "The user declined this call, so nothing ran.", Reason: reason})
+			results[proposal.ToolCallID] = assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(output), Denied: true}
 			continue
 		}
 		if !date.Now(x.r).Before(proposal.ExpiresAt) {
@@ -149,4 +146,11 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 
 		break
 	}
+}
+
+// declined is what the model reads of a call that the user declined, with what they said.
+type declined struct {
+	Error   string  `json:"error"`
+	Message string  `json:"message"`
+	Reason  *string `json:"reason"`
 }
