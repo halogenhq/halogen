@@ -46,27 +46,26 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 
 ## What to run
 
-An agent runs the targeted check of the files it changed: a formatter, a linter, one test. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job, is the only required check, and a pull request runs the jobs of the areas that it changes (D73).
+Before a push, run the format, the lint and the types of what you changed, as `AGENTS.md` lists them, and the targeted check of the table above. CI runs the suites and the builds (D72). Its `ci` job, which needs every other job, is the only required check, and a pull request runs the jobs of the areas that it changes (D73).
 
 | Job | Its commands |
 |---|---|
-| `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, `npm run size --workspace @halogenhq/react` |
-| `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, `cargo doc` with `-D warnings` and `cargo package` |
+| `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, the Redirects plugin's element cases on the packages that npm gets, `npm run size --workspace @halogenhq/react` and React's library build |
+| `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, and `cargo doc` with `-D warnings` |
 | `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; `halogen`'s unit tests again with `--features dev-mcp`, since the compile-fail cases expect the default features' errors; the crates' doctests with `cargo test --doc` |
-| `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
-| `go-test` | `go test ./...` in each module, `go test -tags halogen_dev_mcp ./console`, the applications on SQLite and PostgreSQL 19 |
+| `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck. Shop's golangci-lint runs in `go-test`, after the tests whose build it reads |
+| `go-test` | `go test ./...`, a leg each for the module with The Forge on SQLite, Shop with its docs samples on SQLite, and The Forge with Shop's smoke cases on PostgreSQL 19; `go test -tags halogen_dev_mcp ./console` |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
 | `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
 
 Read `ci.yml` for the exact flags. The other workflows:
 
-- **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest patch, the browser suite on every engine with WebKit, the MSRV, the plugin that each edition generates, whose shared files it compares, each edition's skeleton with Halogen installed, `npm audit` and the links on the web.
-- **`laravel-next.yml`**, daily: both editions on the frameworks' `0.x` branches, through `laravel.yml`, which `full.yml` calls for the latest patch. No release waits for it.
-- **`bench.yml`**, weekly and by hand: the Rust edition's bench on every engine and the Go edition's, with the same cases and rows, on PostgreSQL and SQLite. Each report is compared with the previous passing one of its edition and engine, and the run fails when queries or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. Its `profile` jobs put the functions behind the list's and the bell's CPU time and allocations in the summary. A case added to one edition's bench goes into the other's under the same name.
-- **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
-- **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.
+- **`full.yml`**, which `ci.yml` calls each night on `main`, on a release branch and for a dispatch with `full`: the engines of D41 that `ci.yml` leaves out, each framework's latest patch, the browser suite with WebKit, the published crates on their `rust-version` and as `cargo package` verifies them, the plugin that each edition generates, whose shared files it compares, each edition's skeleton with Halogen installed, `npm audit` and the links on the web.
+- **`laravel.yml`**, weekly and by hand: both editions on the frameworks' `0.x` branches. No release waits for it. `full.yml` calls it with the latest patch.
+- **`bench.yml`**, weekly and by hand: each edition's bench on PostgreSQL, with the same cases and rows. Each report is compared with the previous passing one of its edition, and the run fails when queries, policy calls or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. A case added to one edition's bench goes into the other's under the same name. The Forges' READMEs have the commands that profile a case.
+- **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ, and `update-snapshots.yml` commits them to the branch.
 
-`rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`.
+`rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`, from which CI takes golangci-lint's version.
 
 ### Before a test that reads the bundle
 

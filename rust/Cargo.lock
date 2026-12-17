@@ -2102,7 +2102,7 @@ dependencies = [
 [[package]]
 name = "halogen-health"
 version = "0.1.0"
-source = "git+https://github.com/halogenhq/halogen-health?branch=main#7b5552ea4853dd109a20b124bd4e0a61c6ac4143"
+source = "git+https://github.com/halogenhq/halogen-health?branch=main#ede829c9e94dc98b56345614e96dd5e06a6086ca"
 dependencies = [
  "halogen",
  "laravel-rust",

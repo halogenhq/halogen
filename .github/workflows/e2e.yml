@@ -1,10 +1,9 @@
 name: e2e
 
-# The browser suite, conformance/browser, against each Forge: ci.yml calls it for a pull request labelled `e2e`,
-# full.yml on every engine with WebKit, snapshots.yml to retake the screenshot baselines, and trace.yml for the trace
-# alone. It runs in Playwright's Linux image on arm64, whose build rendered the baselines, as an Apple silicon Mac does.
-# The screenshots, the layout and accessibility scenarios, WebKit's projects and the trace run on the first engine
-# alone, since they don't depend on it.
+# The browser suite, conformance/browser, against each Forge on PostgreSQL: ci.yml calls it for a pull request labelled
+# `e2e`, full.yml with WebKit, and snapshots.yml to retake the screenshot baselines. It runs in Playwright's Linux image
+# on arm64, whose build rendered the baselines, as an Apple silicon Mac does. The feature tests hold the other engines
+# (full.yml): nothing that a browser adds depends on one.
 
 on:
   workflow_call:
@@ -13,10 +12,6 @@ on:
         description: The name of this run's artifact of the copies.
         type: string
         required: true
-      engines:
-        description: The engines, as a JSON array of postgres, mysql, mariadb and sqlite.
-        type: string
-        default: '["postgres"]'
       webkit:
         description: Run the WebKit projects too.
         type: boolean
@@ -25,15 +20,11 @@ on:
         description: Retake the screenshots that differ, on the Rust Forge, and upload the baselines.
         type: boolean
         default: false
-      trace-only:
-        description: Run the trace without the scenarios.
-        type: boolean
-        default: false
 
 permissions: {}
 
 jobs:
-  # Each Forge's console, built once: the Rust Forge for every engine, and the Go Forge, whose build serves them all.
+  # Each Forge's console, built once for its shards and its trace.
   forge:
     name: forge (${{ matrix.backend }})
     runs-on: ubuntu-24.04-arm
@@ -60,10 +51,12 @@ jobs:
         with:
           cache: e2e
       - if: matrix.backend == 'rust'
-        run: cargo build -p halogen-demo --profile ci --no-default-features --features postgres,mysql,sqlite --locked
+        run: cargo build -p halogen-demo --profile ci --locked
         working-directory: rust
       - if: matrix.backend == 'go'
         uses: ./.github/actions/setup-go
+        with:
+          cache: ''
       - if: matrix.backend == 'go'
         run: go build
         working-directory: go/examples/demo
@@ -75,9 +68,8 @@ jobs:
           retention-days: 1
 
   scenarios:
-    name: ${{ matrix.backend }} on ${{ matrix.engine }} (shard ${{ matrix.shard }})
+    name: ${{ matrix.backend }} (shard ${{ matrix.shard }})
     needs: forge
-    if: ${{ !inputs.trace-only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     permissions:
@@ -89,39 +81,23 @@ jobs:
       fail-fast: false
       matrix:
         backend: ${{ fromJSON(inputs.update-snapshots && '["rust"]' || '["rust", "go"]') }}
-        engine: ${{ fromJSON(inputs.engines) }}
         shard: ${{ fromJSON(inputs.update-snapshots && '[1]' || '[1, 2, 3, 4]') }}
-    services:
-      # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
-      # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
+    # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
+    # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
+    services: &services
       postgres:
-        image: ${{ matrix.engine == 'postgres' && 'public.ecr.aws/docker/library/postgres:19' || '' }}
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-      # MySQL or MariaDB, whose image reads the MYSQL_ variables too.
-      mysql:
-        image: ${{ matrix.engine == 'mysql' && 'public.ecr.aws/docker/library/mysql:9.7' || matrix.engine == 'mariadb' && 'public.ecr.aws/docker/library/mariadb:12.3' || '' }}
-        env:
-          MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: halogen_demo
-        options: >-
-          --health-cmd "${{ matrix.engine == 'mariadb' && 'healthcheck.sh --connect --innodb_initialized' || 'mysqladmin ping -h 127.0.0.1 -ppassword' }}"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       HALOGEN_BACKEND: ${{ matrix.backend }}
-      # Laravel for Go's driver creates the SQLite file and turns WAL on itself, so its URL takes no options.
-      DATABASE_URL: >-
-        ${{ matrix.engine == 'postgres' && 'postgres://postgres:password@postgres:5432/halogen_demo'
-        || matrix.engine == 'mysql' && 'mysql://root:password@mysql:3306/halogen_demo'
-        || matrix.engine == 'mariadb' && 'mariadb://root:password@mysql:3306/halogen_demo'
-        || matrix.backend == 'go' && 'sqlite:///tmp/halogen_e2e.sqlite'
-        || 'sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal' }}
-      E2E_TAG: '@${{ matrix.backend }}-${{ matrix.engine }}'
-      # The legs' shards share their numbers, and the report job gathers their blob reports in one directory.
-      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.backend }}-${{ matrix.engine }}-${{ matrix.shard }}.zip
+      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
+      E2E_TAG: '@${{ matrix.backend }}'
+      # Both backends' shards share their numbers, and the report job gathers their blob reports in one directory.
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.backend }}-${{ matrix.shard }}.zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,25 +111,22 @@ jobs:
       - working-directory: conformance/browser
         env:
           SHARD: ${{ matrix.shard }}/${{ inputs.update-snapshots && 1 || 4 }}
-          PROJECTS: >-
-            ${{ inputs.update-snapshots && '--project=*-visual-*'
-            || matrix.engine != fromJSON(inputs.engines)[0] && '--project=react-chromium'
-            || !inputs.webkit && '--project=*-chromium'
-            || '' }}
-          # Playwright matches the pattern against each test's project, file and title.
-          SKIP: ${{ matrix.engine != fromJSON(inputs.engines)[0] && 'reflow\.spec|accessibility\.spec' || '' }}
+          PROJECTS: ${{ inputs.update-snapshots && '--project=*-visual-*' || !inputs.webkit && '--project=*-chromium' || '' }}
+          # Both Forges share the baselines. Chromium's show a page that the Go edition describes otherwise, and WebKit's
+          # would show it again.
+          SKIP: ${{ matrix.backend == 'go' && 'visual-webkit' || '' }}
           UPDATE: ${{ inputs.update-snapshots && '--update-snapshots=changed' || '' }}
         run: npx playwright test --shard="$SHARD" ${PROJECTS:+"$PROJECTS"} ${SKIP:+--grep-invert="$SKIP"} ${UPDATE:+"$UPDATE"}
       - if: ${{ !cancelled() && !inputs.update-snapshots }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: blob-${{ matrix.backend }}-${{ matrix.engine }}-${{ matrix.shard }}
+          name: blob-${{ matrix.backend }}-${{ matrix.shard }}
           path: conformance/browser/blob-report
           retention-days: 1
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: traces-${{ matrix.backend }}-${{ matrix.engine }}-${{ matrix.shard }}
+          name: traces-${{ matrix.backend }}-${{ matrix.shard }}
           path: conformance/browser/test-results
           if-no-files-found: ignore
       - if: inputs.update-snapshots
@@ -183,14 +156,7 @@ jobs:
       fail-fast: false
       matrix:
         backend: [rust, go]
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:19
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen_demo
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    services: *services
     env:
       HALOGEN_BACKEND: ${{ matrix.backend }}
       DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
@@ -211,10 +177,10 @@ jobs:
           name: trace-${{ matrix.backend }}
           path: conformance/browser/test-results/trace-*.json
 
-  # One HTML report of every shard, each test tagged with its backend and engine.
+  # One HTML report of every shard, each test tagged with its backend.
   report:
     needs: scenarios
-    if: ${{ !cancelled() && !inputs.update-snapshots && !inputs.trace-only }}
+    if: ${{ !cancelled() && !inputs.update-snapshots }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
