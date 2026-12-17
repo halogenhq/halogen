@@ -126,3 +126,21 @@ func TestARunThatNeverEndsStopsAtItsStepsLimit(t *testing.T) {
 		t.Errorf("a run past its steps ends %q, not failed", answer.Message.Metadata.Status)
 	}
 }
+
+func TestTheAssistantsWritesRefuseARequestFromAnotherSite(t *testing.T) {
+	client := tests.New(t)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	halogentest.FakeAssistant(t, client).Script(halogentest.TextReply("Noted."))
+	id := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Remember the deadline.").Message.Metadata.ConversationID
+	conversation := forgeAssistant + "/assistant/conversations/" + id
+	foreign := client.ActingAs(editor).WithHeader("Sec-Fetch-Site", "cross-site")
+
+	const expired = 419
+	foreign.PostJSON(forgeAssistant+"/assistant/conversations", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
+	foreign.PostJSON(conversation+"/messages", map[string]any{"text": "From elsewhere"}).AssertStatus(expired)
+	foreign.PostJSON(conversation+"/approvals", map[string]any{"answers": []map[string]any{{"id": "x", "approved": true}}}).AssertStatus(expired)
+	foreign.PatchJSON(conversation, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(expired)
+	foreign.DeleteJSON(conversation+"/run", nil).AssertStatus(expired)
+	foreign.DeleteJSON(conversation, nil).AssertStatus(expired)
+	client.ActingAs(editor).Get(conversation).AssertOK().AssertJSONPath("conversation.title", "Remember the deadline.")
+}
