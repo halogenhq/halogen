@@ -153,3 +153,13 @@ export function splitList(text: string, separator: string): string[] {
         .map(trim)
         .filter((item) => item !== '');
 }
+
+// A size that a field sets in kilobytes, as the locale writes it: 512 kB, or 2 MB from 1024 up.
+export function formatKilobytes(kilobytes: number, locale: string): string {
+    const megabytes = kilobytes >= 1024;
+    return new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: megabytes ? 'megabyte' : 'kilobyte',
+        maximumFractionDigits: 1,
+    }).format(megabytes ? kilobytes / 1024 : kilobytes);
+}

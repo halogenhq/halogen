@@ -98,6 +98,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Dark mode draws a chart's first series in a light neutral, as light mode draws it in ink, where it took the primary.
+- A file's size limits read in kB or MB as the locale writes them, as "Up to 2 MB.", which read "Up to 2048 KB."; `formatKilobytes` in `@halogenhq/core` writes them. The notifications' empty state says what shows there, and the Activity page's search names the record's ID.
+- A list's pagination says its range as "1 to 10 of 60", as "1 to 10" without a total, and as "10 on this page" for a cursor's page, which said "Showing 10 results" as if that were all.
 - A field that the user can't change, read-only or disabled, has one look: its value in the foreground behind a dashed edge. A disabled field's value was muted on a hairline, which read as an empty placeholder.
 - Between two releases, `main`'s crates and npm packages carry the next release's development version, `0.5.0-dev.0`, which crates.io and npm never have, and a release writes the next one's (D81). A plugin that builds on `main` requires it and patches Halogen's crates from a commit of the repository.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes checks its dependencies with cargo-machete and with cargo-deny over its own `deny.toml` (advisories, licenses, sources, and no database driver outside its tests), in place of `rustsec/audit-check`, and runs Cargo on its committed `Cargo.lock`. Its `package` and `semver` jobs and the directory's Rust check wait while its manifest patches crates.io, and its release refuses a patched manifest. On a Halogen between two releases, the generator writes the renderer of its tests and a `[patch.crates-io]` from the commit that the application's lock holds. A Go module's `lint` job runs `go mod tidy -diff`.
@@ -165,6 +168,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On a phone the top bar's search is an icon without a field's box, as the bell beside it is.
+- The tenant menu leads with the current tenant, checked, above the others to switch to.
+- The command palette hints Escape as "Esc", where Apple's platforms drew the ⎋ glyph.
 - The command palette matches the panel's pages and actions by the starts of their words, folded as the global search folds them, and lists what a search finds before what it creates. Letters scattered across a label matched before, so "react" put Create comment ahead of the posts about React. `startsWords` in `@halogenhq/core` holds the rule.
 - A list draws its rows of summaries only while a column that summarizes shows. With that column hidden, the rows held their headings alone, which also widened the first column.
 - A select that searches the options of another field says which field to fill first while that field is empty, as "Choose Lead type first", where it showed an empty box.

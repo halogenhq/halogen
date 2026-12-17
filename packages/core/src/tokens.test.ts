@@ -75,6 +75,17 @@ describe.each(themes)('the %s %s theme', (mode, _, theme) => {
     );
 });
 
+describe('charts', () => {
+    it("draw their first series in the text's own tone, never the primary, which marks only what is current", () => {
+        for (const theme of [light, dark]) {
+            expect(resolve(theme, 'chart-1')).not.toBe(resolve(theme, 'primary'));
+            expect(wcagContrast(parse(resolve(theme, 'chart-1'))!, parse(resolve(theme, 'foreground'))!)).toBeLessThan(
+                1.5,
+            );
+        }
+    });
+});
+
 describe('density', () => {
     it('overrides sizes, gaps and paddings alone, the same tokens in both densities', () => {
         const sizes = [
