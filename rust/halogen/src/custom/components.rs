@@ -12,12 +12,12 @@ use crate::entries::{EntryBase, EntrySpec, entry, entry_component, form_entry};
 use crate::form::related::offer_options;
 use crate::form::{Field, FileRules, FormValue, HostLayout, LayoutChild, RelatedValue, field};
 use crate::i18n::Label;
-use crate::model_column::{HoldsValue, ModelColumn, Searchable};
+use crate::model_column::{HoldsValue, Marker, ModelColumn, Searchable};
 use crate::resource::engine::plugin_values::PluginValue;
-use crate::resource::{ErasedRecord, RecordFn};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, Custom};
-use crate::table::columns::CellStates;
-use crate::table::{Column, ColumnSpec, HostFilter, TableColumn, column};
+use crate::table::columns::{CellStates, Loader, related_loader};
+use crate::table::{Column, ColumnSpec, HostFilter, Loaded, Stored, TableColumn, column};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives the field's props with `Props` as `component.props`, and
@@ -144,17 +144,41 @@ pub trait CustomColumn: 'static {
         C: ModelColumn<M>,
         C::Value: HoldsValue<Self::Value>,
     {
-        HostColumn {
-            spec: HostColumnSpec {
-                column: Column::new(column.name()),
-                component: component_name(Self::COMPONENT),
-                props: props_value(props),
-                tooltip: None,
-                description: None,
-                cells: CellStates::default(),
-            },
-            model: PhantomData,
-        }
+        HostColumn::of(
+            Column::new(column.name()),
+            component_name(Self::COMPONENT),
+            props_value(props),
+            None,
+        )
+    }
+
+    /// The column of what the related value `value` loads for the records of a page, under `name`,
+    /// with `props` for its component, as a plugin shows a media collection's thumbnails or a type of
+    /// tags. The component gets the JSON of [`RelatedValue::Value`](crate::form::RelatedValue::Value),
+    /// its `Value` or an `Option` of it.
+    ///
+    /// The column is lazy, as [`TextColumn::related`](crate::table::TextColumn::related)'s is: the
+    /// cell shows a placeholder until the table shows and asks for its page's values, which one
+    /// [`load`](crate::form::RelatedValue::load) reads. A relation manager's and a table widget's rows,
+    /// which carry their lazy values with them, show none. The column loads the values itself, so give
+    /// it the field's `visible_for`.
+    ///
+    /// # Panics
+    ///
+    /// When `props` doesn't serialize to JSON, so that the panel fails to boot.
+    #[track_caller]
+    fn related<M, R>(name: &'static str, props: Self::Props, value: R) -> HostColumn<M, R::Value, Loaded>
+    where
+        M: Any + Clone + Send + Sync,
+        R: RelatedValue<M>,
+        R::Value: HoldsValue<Self::Value>,
+    {
+        HostColumn::of(
+            Column::computed(name),
+            component_name(Self::COMPONENT),
+            props_value(props),
+            Some(related_loader(value)),
+        )
     }
 }
 
@@ -353,10 +377,13 @@ impl HostFieldSpec {
 
 field!(HostField<V>, HostFieldSpec);
 
-/// The column that [`CustomColumn::new`] makes, of a column of `M` whose type is `V`.
-pub struct HostColumn<M, V> {
+/// The column that a [`CustomColumn`] makes, of a value of type `V` of the model `M`. `S` is where
+/// the value comes from: [`Stored`], a model column, as in [`new`](CustomColumn::new), which the
+/// table can sort and search, or [`Loaded`], a related value, as in
+/// [`related`](CustomColumn::related), which it can do neither.
+pub struct HostColumn<M, V, S = Stored> {
     spec: HostColumnSpec,
-    model: PhantomData<fn() -> (M, V)>,
+    model: Marker<(M, V, S)>,
 }
 
 struct HostColumnSpec {
@@ -366,14 +393,32 @@ struct HostColumnSpec {
     tooltip: Option<Label>,
     description: Option<&'static str>,
     cells: CellStates,
+    loader: Option<Loader>,
 }
 
-impl<M, V> std::fmt::Debug for HostColumn<M, V> {
+impl<M, V, S> std::fmt::Debug for HostColumn<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("HostColumn")
             .field("component", &self.spec.component)
             .finish_non_exhaustive()
+    }
+}
+
+impl<M, V, S> HostColumn<M, V, S> {
+    fn of(column: Column, component: &'static str, props: Value, loader: Option<Loader>) -> Self {
+        Self {
+            spec: HostColumnSpec {
+                column,
+                component,
+                props,
+                tooltip: None,
+                description: None,
+                cells: CellStates::default(),
+                loader,
+            },
+            model: PhantomData,
+        }
     }
 }
 
@@ -422,7 +467,9 @@ impl<M, V> HostColumn<M, V> {
         self.spec.column.set_without_global_search();
         self
     }
+}
 
+impl<M, V, S> HostColumn<M, V, S> {
     /// Shows `tooltip` on hover or focus of each cell, around the component.
     pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
         self.spec.tooltip = Some(tooltip.into());
@@ -461,7 +508,7 @@ impl<M, V> HostColumn<M, V> {
     }
 }
 
-column!(HostColumn<V>);
+column!(HostColumn<V, S>);
 
 impl ColumnSpec for HostColumnSpec {
     fn to_schema(&self) -> schema::Column {
@@ -472,6 +519,7 @@ impl ColumnSpec for HostColumnSpec {
             description: self.description.map(Into::into),
             custom: Custom::Column,
             props: self.props.clone(),
+            lazy: self.loader.is_some(),
         }
         .into()
     }
@@ -487,9 +535,17 @@ impl ColumnSpec for HostColumnSpec {
     fn cell_state(&self, record: &ErasedRecord<'_>) -> Option<schema::CellState> {
         self.cells.of(record)
     }
+
+    fn is_lazy(&self) -> bool {
+        self.loader.is_some()
+    }
+
+    fn load(&self, records: &[ErasedRecord<'_>]) -> Option<BoxFuture<'static, Vec<Value>>> {
+        self.loader.as_ref().map(|load| load(records))
+    }
 }
 
-impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
+impl<M: 'static, V: 'static, S: 'static> TableColumn<M> for HostColumn<M, V, S> {
     fn into_spec(self: Box<Self>) -> Box<dyn ColumnSpec> {
         Box::new(self.spec)
     }
