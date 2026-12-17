@@ -154,6 +154,8 @@ type programRun struct {
 	key       string
 	selection programSelection
 	versions  sentVersions
+	// Whether it is checked alone, for the user to confirm it, which counts no run.
+	asks bool
 }
 
 func runOn(bulk bool, selected programSelection) (programRun, error) {
@@ -206,8 +208,8 @@ func (e *changedVersion) Unwrap() error {
 	return e.cause
 }
 
-// readyRun is a run that the policies, the records' versions and the input let through. Nothing has run yet, nor
-// counted against the action's rate limit.
+// readyRun is a run that the policies, the records' versions, the action's rate limit and the input let through. Nothing
+// has run yet.
 type readyRun struct {
 	keys []string
 	run  func() (ranAction, error)
@@ -298,7 +300,7 @@ func (e exposed) ready(r *web.Request, action *bind.Action, run programRun, inpu
 		if err := pg.refuseReadOnly(r, name, runNoRecord); err != nil {
 			return readyRun{}, err
 		}
-		return e.readyOnResource(r, pg, action, input)
+		return e.readyOnResource(r, pg, action, run, input)
 	}
 	if err := pg.refuseReadOnly(r, name, runSelection); err != nil {
 		return readyRun{}, err
@@ -363,6 +365,11 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 	if err != nil {
 		return readyRun{}, err
 	}
+	if !run.asks {
+		if err := pg.throttleRun(request, action, key); err != nil {
+			return readyRun{}, err
+		}
+	}
 	prepared, err := pg.prepare(request, action)
 	if err != nil {
 		return readyRun{}, under("input", err)
@@ -370,9 +377,6 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 
 	return readyRun{keys: []string{key}, run: func() (ranAction, error) {
 		if isQueued(action) {
-			if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name+"|"+key); err != nil {
-				return ranAction{}, err
-			}
 			label, batch, err := pg.enqueue(request, action, queuedRecord, []string{key}, nil)
 			return ranAction{batch: batch, label: label, records: 1}, err
 		}
@@ -399,7 +403,7 @@ func (e exposed) readyOnRecord(r *web.Request, pg *resourcePages, action *bind.A
 	}}, nil
 }
 
-func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind.Action, input jsontext.Value) (readyRun, error) {
+func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind.Action, run programRun, input jsontext.Value) (readyRun, error) {
 	if err := pg.offers(r, action, nil); err != nil {
 		return readyRun{}, err
 	}
@@ -407,15 +411,17 @@ func (e exposed) readyOnResource(r *web.Request, pg *resourcePages, action *bind
 	if err != nil {
 		return readyRun{}, err
 	}
+	if !run.asks {
+		if err := pg.throttleRun(request, action, ""); err != nil {
+			return readyRun{}, err
+		}
+	}
 	prepared, err := pg.prepare(request, action)
 	if err != nil {
 		return readyRun{}, under("input", err)
 	}
 
 	return readyRun{run: func() (ranAction, error) {
-		if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
-			return ranAction{}, err
-		}
 		input, stored, err := pg.storeModalFiles(request, action, prepared)
 		if err != nil {
 			return ranAction{}, under("input", err)
@@ -451,15 +457,17 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 	if err != nil {
 		return readyRun{}, err
 	}
+	if !run.asks {
+		if err := pg.throttleRun(request, action, ""); err != nil {
+			return readyRun{}, err
+		}
+	}
 	prepared, err := pg.prepare(request, action)
 	if err != nil {
 		return readyRun{}, under("input", err)
 	}
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
-		if err := pg.throttle(request, action.RateLimit, e.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
-			return ranAction{}, err
-		}
 		if isQueued(action) {
 			label, batch, err := pg.enqueue(request, action, queuedBulk, keys, versions)
 			return ranAction{batch: batch, label: label, records: len(keys)}, err
@@ -642,8 +650,9 @@ func (o panelRun) shows(r *web.Request) error {
 	return (&resourcePages{panel: o.panel}).shows(r, o.action, nil)
 }
 
-// ready checks the run as the page of the action checks its own, and answers what runs it.
-func (o panelRun) ready(r *web.Request, input jsontext.Value) (readyRun, error) {
+// ready checks the run as the page of the action checks its own, and answers what runs it. One that asks is checked
+// alone, for the user to confirm it.
+func (o panelRun) ready(r *web.Request, input jsontext.Value, asks bool) (readyRun, error) {
 	if o.page != nil {
 		if err := o.page.allows(r); err != nil {
 			return readyRun{}, err
@@ -660,19 +669,21 @@ func (o panelRun) ready(r *web.Request, input jsontext.Value) (readyRun, error) 
 	if err != nil {
 		return readyRun{}, err
 	}
+	scope, uploads := "panel|"+name, files.Target("")
+	if o.page != nil {
+		scope, uploads = o.page.path()+"|"+name, files.PageActionTarget(o.page.path(), name)
+	}
+	if !asks {
+		if err := pages.throttle(request, o.action.RateLimit, scope); err != nil {
+			return readyRun{}, err
+		}
+	}
 	prepared, err := o.action.Prepare(request)
 	if err != nil {
 		return readyRun{}, under("input", err)
 	}
 
 	return readyRun{run: func() (ranAction, error) {
-		throttled, uploads := "panel|"+name, files.Target("")
-		if o.page != nil {
-			throttled, uploads = o.page.path()+"|"+name, files.PageActionTarget(o.page.path(), name)
-		}
-		if err := pages.throttle(request, o.action.RateLimit, throttled); err != nil {
-			return ranAction{}, err
-		}
 		input, stored, err := storeActionFiles(request, uploads, o.action, prepared)
 		if err != nil {
 			return ranAction{}, under("input", err)

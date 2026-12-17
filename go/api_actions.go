@@ -206,7 +206,7 @@ func (p *panel) apiPanelAction(r *web.Request, name string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ready, err := opened.ready(r, input)
+	ready, err := opened.ready(r, input, false)
 	if err != nil {
 		return web.Fail(err)
 	}
