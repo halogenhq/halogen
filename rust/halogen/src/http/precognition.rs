@@ -91,9 +91,9 @@ impl Precognition {
                 .is_some_and(|only| only.iter().any(|name| is_at_or_under(name, field)))
     }
 
-    // `result` with the errors that the current request, if it is a Precognition request, asks about.
-    pub(crate) fn asked(result: laravel::Result<()>) -> laravel::Result<()> {
-        match Self::current() {
+    // `result` with the errors that `check`, if a Precognition request sends one, asks about.
+    pub(crate) fn asked(check: Option<&Self>, result: laravel::Result<()>) -> laravel::Result<()> {
+        match check {
             Some(precognition) => precognition.only_errors(result),
             None => result,
         }
@@ -118,12 +118,12 @@ impl Precognition {
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 
-    pub(crate) fn stop() -> laravel::Result<()> {
-        Self::stop_with(None)
+    pub(crate) fn stop(check: Option<&Self>) -> laravel::Result<()> {
+        Self::stop_with(check, None)
     }
 
-    pub(crate) fn stop_with(patch: Option<FormStatePatch>) -> laravel::Result<()> {
-        match Self::current() {
+    pub(crate) fn stop_with(check: Option<&Self>, patch: Option<FormStatePatch>) -> laravel::Result<()> {
+        match check {
             Some(_) => Err(laravel::Error::new(StatusCode::NO_CONTENT, Valid(patch))),
             None => Ok(()),
         }

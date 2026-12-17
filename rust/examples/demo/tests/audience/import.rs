@@ -81,6 +81,10 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
     assert_eq!(bob.source, "import");
     assert_eq!(bob.status, SubscriberStatus::Pending);
     assert_eq!(
+        bob.locale, "en",
+        "a column that the sheet leaves out takes its field's default"
+    );
+    assert_eq!(
         Subscriber::query().count().await?,
         2,
         "the invalid address is not added"

@@ -14,6 +14,7 @@ use crate::form::{
     Operation, TextInput,
 };
 use crate::panel::AnyPanel;
+use crate::resource::{Write, WriteKind};
 
 /// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces
 /// with a type of the host's, as Filament's `login(Login::class)` takes a subclass:
@@ -300,10 +301,9 @@ pub(crate) async fn validate<D: Input>(
         form,
         Operation::Create,
         &(),
-        input,
+        Write::sent(WriteKind::Form, input),
         None,
         Rules::new(),
-        &[],
         &[],
         unique,
     )

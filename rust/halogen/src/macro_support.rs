@@ -246,7 +246,7 @@ pub fn is_precognitive() -> bool {
 /// Stops a Precognition request before its write, with the `204` that its endpoint answers. Any
 /// other request goes on.
 pub fn stop_precognition() -> laravel::Result<()> {
-    Precognition::stop()
+    Precognition::stop(Precognition::current().as_ref())
 }
 
 /// The edit page's form as `user` may see it when the record's form is locked: by the resource's

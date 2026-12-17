@@ -13,6 +13,7 @@ pub(crate) mod pages;
 mod record;
 pub(crate) mod select_table;
 pub(crate) mod withheld;
+mod write;
 pub(crate) mod writes;
 
 use std::any::{TypeId, type_name};
@@ -62,6 +63,8 @@ pub(crate) use self::exposure::{InputMapping, Representation};
 pub(crate) use self::lens::{LENSES, lens_items, lens_path};
 pub use self::lens::{Lens, LensSpec, build_lenses};
 pub use self::record::{ErasedRecord, RecordFn};
+pub use self::write::Write;
+pub(crate) use self::write::WriteKind;
 use crate::Notification;
 use crate::ResourcePage;
 use crate::action::ActionBadges;
@@ -1117,7 +1120,7 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
 
 /// A table's search, sort, group, filters, tab and page, read from a query string such as
 /// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.
