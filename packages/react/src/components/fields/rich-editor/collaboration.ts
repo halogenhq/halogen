@@ -14,7 +14,7 @@ import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
-import { connectRealtime } from '@/lib/realtime';
+import { realtime } from '@/lib/realtime';
 import type { Collaborating, CollaborationTarget } from './use-collaboration';
 
 // The server's code of a client event that it refuses, as where the app doesn't accept client messages.
@@ -62,7 +62,7 @@ export function collaborate(
 
     let leave = () => {};
     // A user whom the server refuses to let join the document doesn't listen on its channel, which it refuses too.
-    void Promise.all([connectRealtime(target.broadcasting), provider.ready]).then(([client]) => {
+    void Promise.all([realtime.connect(target.broadcasting), provider.ready]).then(([client]) => {
         if (left || provider.refused) return;
         const name = `private-${collaborationChannel(target.record.presence, target.name)}`;
         const channel = client.subscribe(name);

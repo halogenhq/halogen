@@ -21,6 +21,19 @@ Put framework-free behavior in `@halogenhq/core`. The renderer binds that behavi
 
 Keep framework-specific controls, page resolution and rendering in the renderer's package. Use public package entries rather than another renderer's internal paths.
 
+## Bind the sessions
+
+Core keeps the state that outlives a render in sessions, plain objects with one shape: `subscribe(listener)` returns the function that stops it, and `getSnapshot()` returns the same object until something changes. Bind both to your framework's external store, as `useSyncExternalStore` takes them in React, and call the session's methods from your event handlers.
+
+| Session | Create it | What it runs |
+|---|---|---|
+| `createFormSession` | For each form | Values, validation, live updates, drafts, autosave, conflicts and the save |
+| `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted |
+| `createRecordPresence` | For each record's form | Who else has the record open, and the field each of them is in |
+| `createLiveRecord` | For each record's form | The saves and the deletes of others |
+
+The [feature entries](javascript-core.md#feature-entries) name the entry of each. Import `@halogenhq/core/realtime` dynamically in the layout, so that a panel that doesn't broadcast never loads it there.
+
 ## Resolve every page
 
 Create a typed map for every generated `PageComponent`. Each page takes its generated core props type. Honor Inertia's retained, deferred, optional and partial props as [Page components](pages.md) describes.

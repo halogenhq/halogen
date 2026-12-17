@@ -32,12 +32,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::testing::HttpCases` and `halogentest.HTTPCases` keep a response's header with `$capture`, and send a captured text in a step's path and JSON body too.
 - `MorphToSelect` picks the record of a polymorphic relation: its type, then a search of that type's records, each within its own resource's scope and policy. `MorphToSelect::new(Banner::target_type, Banner::target_id, (MorphToSelectType::new(Product::name), ..))` in Rust, `form.NewMorphToSelect(&b.Target, form.NewMorphToSelectType[models.Product]("name"), ..)` in Go. The MCP server's `describe-resources` gives the resource of each type under `relatedResources`.
 - A `Select` in the contract takes `searchResults` with `optionsFrom`: each search carries those fields' values as `parent`, and `@halogenhq/core`'s `changeField` clears the choice as one of them changes.
+- `@halogenhq/core/realtime`, what a renderer runs in a panel that broadcasts: `createRealtime` opens the connection, `createRecordPresence` tells who else has a record open and in which field, and `createLiveRecord` merges what they save into the form.
 
 ### Changed
 
 - **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
 - **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
+- **Breaking:** `@halogenhq/core` exports no `NOTIFICATION`, `FIELD_FOCUS` or `fieldFocus`. `createRealtime` and `createRecordPresence` of `@halogenhq/core/realtime` read what they named.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
 - Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
 - Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.

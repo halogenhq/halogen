@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import type { Broadcasting } from '@halogenhq/core';
-import { http } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectRealtime } from '@/lib/realtime';
+import { http, router } from '@inertiajs/core';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NOTIFICATION } from './broadcast-events';
+import type { Broadcasting } from './contract.gen';
+import { createRealtime } from './realtime';
+import { trackVisits } from './writes';
 
 type Authorize = (
     params: { socketId: string; channelName: string },
@@ -33,6 +34,11 @@ vi.mock('@inertiajs/core', async (original) => ({
     configureLive: () => {},
 }));
 
+// One connection, as a renderer keeps it.
+const notify = vi.fn();
+const realtime = createRealtime({ notify });
+let stopTracking = () => {};
+
 const broadcasting = (authEndpoint: string): Broadcasting => ({
     key: 'key',
     wsHost: 'localhost',
@@ -60,13 +66,19 @@ function broadcast(props: string[]) {
     return document.dispatchEvent(new CustomEvent('inertia:live', { cancelable: true, detail }));
 }
 
+beforeAll(() => {
+    stopTracking = trackVisits();
+});
+
 afterEach(() => vi.restoreAllMocks());
 
-describe('connectRealtime', () => {
+afterAll(() => stopTracking());
+
+describe('createRealtime', () => {
     it("authorizes each channel at the route of the page shown, which follows a visit to another tenant's page", async () => {
         const request = vi.fn().mockResolvedValue({ data: '{"auth":"key:signature"}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
+        await realtime.connect(broadcasting('/admin/forge/broadcasting/auth'));
         const authorize = async (channelName: string) => {
             await new Promise((resolve) => settings.authorize?.({ socketId: '1.2', channelName }, resolve));
             return request.mock.lastCall?.[0].url;
@@ -84,11 +96,19 @@ describe('connectRealtime', () => {
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
     });
 
+    it("opens one connection, and shows the notifications that the user's channel brings", async () => {
+        const client = await realtime.connect(broadcasting('/auth'));
+        expect(await realtime.connect(broadcasting('/auth'))).toBe(client);
+        const detail = { props: [], event: NOTIFICATION, payload: { status: 'success', title: 'Exported' } };
+        document.dispatchEvent(new CustomEvent('inertia:live', { cancelable: true, detail }));
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'success', title: 'Exported' });
+    });
+
     it("authorizes a page's channels side by side, beside a save in flight", async () => {
         const answers: ((response: { data: string }) => void)[] = [];
         const request = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
+        await realtime.connect(broadcasting('/admin/forge/broadcasting/auth'));
         visit('start', 'post');
         const authorized = ['private-posts', 'private-comments'].map(
             (channelName) => new Promise((resolve) => settings.authorize?.({ socketId: '1.2', channelName }, resolve)),
@@ -107,7 +127,7 @@ describe('connectRealtime', () => {
         const request = vi.fn().mockResolvedValue({ data: '{}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const panel = { broadcasting: broadcasting('/admin/forge/broadcasting/auth') };
-        await connectRealtime(panel.broadcasting);
+        await realtime.connect(panel.broadcasting);
         const subscribe = () => settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, vi.fn());
         subscribe();
         await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
@@ -128,7 +148,7 @@ describe('connectRealtime', () => {
     });
 
     it('reloads what events feed during a write once the write lands, together', async () => {
-        await connectRealtime(broadcasting('/auth'));
+        await realtime.connect(broadcasting('/auth'));
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
 
         expect(broadcast(['queuedRuns']), 'with no write in flight, Inertia reloads the props').toBe(true);
@@ -148,7 +168,7 @@ describe('connectRealtime', () => {
     });
 
     it('reloads nothing that the page a write lands on brought back', async () => {
-        await connectRealtime(broadcasting('/auth'));
+        await realtime.connect(broadcasting('/auth'));
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
 
         visit('start', 'patch');
