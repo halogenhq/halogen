@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
@@ -44,7 +45,7 @@ type Cluster struct {
 // gives the title's words.
 func NewCluster[T i18n.Words](title T) *Cluster {
 	c := &Cluster{}
-	c.title, c.titleKey = i18n.WordsOf(title)
+	c.title, c.titleKey = messages.WordsOf(title)
 	c.slug = names.Kebab(c.title)
 
 	return c
@@ -61,7 +62,7 @@ func (c *Cluster) Slug(slug string) *Cluster {
 // NavigationLabel sets the text of the cluster's item in the sidebar, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) NavigationLabel[T i18n.Words](label T) *Cluster {
-	c.label, c.labelKey = i18n.WordsOf(label)
+	c.label, c.labelKey = messages.WordsOf(label)
 
 	return c
 }
@@ -99,7 +100,7 @@ func (c *Cluster) NavigationSort(sort int) *Cluster {
 // Breadcrumb sets the breadcrumb that its members' pages start with, in
 // place of its title: words, or a catalog's label.
 func (c *Cluster) Breadcrumb[T i18n.Words](label T) *Cluster {
-	c.breadcrumb, c.breadcrumbKey = i18n.WordsOf(label)
+	c.breadcrumb, c.breadcrumbKey = messages.WordsOf(label)
 
 	return c
 }

@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -54,7 +55,7 @@ func (f *DateFilter) AlwaysVisible() *DateFilter {
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }

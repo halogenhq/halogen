@@ -184,7 +184,7 @@ func (j exportPlan[U]) Resource() string { return j.Export.Origin.Resource }
 func (exportPlan[U]) JobName() string { return jobName[U]("halogen.exports.plan") }
 
 // JobOptions gives the plan its timeout.
-func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: ExportPlanTimeout} }
+func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: exportPlanTimeout} }
 
 // Handle plans the export and queues its batch.
 func (j exportPlan[U]) Handle(ctx context.Context) error {
@@ -257,7 +257,7 @@ func (exportFinish[U]) JobName() string { return jobName[U]("halogen.exports.fin
 // JobOptions retries the job, and gives it the plan's timeout, since it
 // writes the whole file.
 func (exportFinish[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}, Timeout: ExportPlanTimeout}
+	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}, Timeout: exportPlanTimeout}
 }
 
 // Handle writes the file and sends its link, or deletes what a failed

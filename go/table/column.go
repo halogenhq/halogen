@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -107,7 +108,7 @@ func newColumn[C any](self C, ptr any) column[C] {
 //
 //	table.NewTextColumn(&p.Stock).Label(shop.Label(ShopStock))
 func (c *column[C]) Label[T i18n.Words](label T) C {
-	c.label, c.labelKey = i18n.WordsOf(label)
+	c.label, c.labelKey = messages.WordsOf(label)
 
 	return c.self
 }
@@ -164,7 +165,7 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 // locale.
 func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	c.headerTooltip, key = i18n.WordsOf(tooltip)
+	c.headerTooltip, key = messages.WordsOf(tooltip)
 	c.texts.set("headerTooltip", key)
 
 	return c.self

@@ -32,39 +32,23 @@ func (p *Panel[U]) SSR() *Panel[U] {
 	return p
 }
 
-// ServerRendering is what Inertia's SSR server renders a panel's pages with,
-// which halogen:ssr writes for each panel with [Panel.SSR].
-type ServerRendering struct {
-	// Bundle is the ssr.js of the panel's renderer.
-	Bundle []byte
-	// Messages are the messages of each of the panel's locales, by the URL
-	// that its pages load them from.
-	Messages map[string]map[string]string
-	// Version is the panel's asset version.
-	Version string
-}
-
 // ServerRendering returns what the SSR server renders the panel's pages with,
-// and false for a panel without [Panel.SSR]. The application has registered
-// the panel.
-func (p *Panel[U]) ServerRendering() (ServerRendering, bool, error) {
-	return p.engine.ServerRendering()
-}
-
-func (p *panel) ServerRendering() (ServerRendering, bool, error) {
+// which halogen:ssr writes, and false for a panel without SSR. The application
+// has registered the panel.
+func (p *panel) ServerRendering() (ssr.Rendering, bool, error) {
 	if !p.ssr {
-		return ServerRendering{}, false, nil
+		return ssr.Rendering{}, false, nil
 	}
 	content, err := fs.ReadFile(p.rendererBundle.Assets, ssr.File)
 	if err != nil {
-		return ServerRendering{}, false, err
+		return ssr.Rendering{}, false, err
 	}
 	messages := map[string]map[string]string{}
 	for _, locale := range p.languages.translator.Locales() {
 		messages[p.catalogURLOf(locale)] = p.languages.translator.Catalog(locale)
 	}
 
-	return ServerRendering{Bundle: content, Messages: messages, Version: p.version}, true, nil
+	return ssr.Rendering{Bundle: content, Messages: messages, Version: p.version}, true, nil
 }
 
 func (p *panel) ssrProblems() []error {

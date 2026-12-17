@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -65,7 +66,7 @@ func NewRelationshipGroup[R any](relation **R, column string) *Group {
 // name in sentence case without one, or a group by a related record's, its
 // relationship's name.
 func (g *Group) Label[T i18n.Words](label T) *Group {
-	g.label, g.labelKey = i18n.WordsOf(label)
+	g.label, g.labelKey = messages.WordsOf(label)
 
 	return g
 }

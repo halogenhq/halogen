@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -63,7 +64,7 @@ func (m *MorphToSelect) selects() []*Select {
 // gives, "Lead" for a Lead: words, or a catalog's label, which reads in the
 // request's locale.
 func (m *MorphToSelect) Label[T i18n.Words](label T) *MorphToSelect {
-	m.label, m.labelKey = i18n.WordsOf(label)
+	m.label, m.labelKey = messages.WordsOf(label)
 
 	return m
 }

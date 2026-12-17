@@ -16,25 +16,25 @@ import (
 )
 
 func developmentCommands() []laravel.Command {
-	return []laravel.Command{MCP{}}
+	return []laravel.Command{mcpCommand{}}
 }
 
-// MCP is halogen:mcp, which serves Halogen's docs and the panels'
+// mcpCommand is halogen:mcp, which serves Halogen's docs and the panels'
 // declarations to a coding agent over the standard input and output. It
 // reads and never writes, and answers only where APP_ENV is local or
 // testing. Only a build with the tag halogen_dev_mcp has it.
-type MCP struct{}
+type mcpCommand struct{}
 
 // Name returns the command's name.
-func (MCP) Name() string { return "halogen:mcp" }
+func (mcpCommand) Name() string { return "halogen:mcp" }
 
 // Description returns the command's summary.
-func (MCP) Description() string {
+func (mcpCommand) Description() string {
 	return "Serve Halogen's docs and the panels' declarations to a coding agent"
 }
 
 // Run answers the agent until it closes the standard input.
-func (MCP) Run(ctx context.Context, _ *console.Console) error {
+func (mcpCommand) Run(ctx context.Context, _ *console.Console) error {
 	if slices.ContainsFunc(config.From(ctx).Log.Channels, func(channel config.LogChannel) bool { return channel.Name == "stdout" }) {
 		return errors.New("`halogen:mcp` answers on the standard output, where the application writes its log: start it with `LOG_CHANNEL=stderr`")
 	}

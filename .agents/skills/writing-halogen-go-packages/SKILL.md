@@ -48,7 +48,7 @@ The setter grammar is `.agents/skills/halogen-components/references/vocabulary.m
 - Go has no overloading, so the setter owns the concept's name (`Slug(string)`), and what reads it back is named for what it returns (`Labels()`) or is a predicate. Nothing starts with `Get`.
 - A wire enum is declared in `schema` alone, with its type's name in each constant: `schema.OperationEdit`, `schema.StatusSuccess`. `schema.Icon` constants are generated from the contract's Lucide names by `go generate ./schema`.
 - A method takes type parameters where the caller names a model, a field or a label's kind: `Panel.Tenant[T]()`, `Resource.Version[V](func(p *M) *V)`, `ModelLabel[T i18n.Words](label T)`. A host writes `func(p *models.Product) *form.Form` with no interface of ours in its signature.
-- Text that a user reads is `i18n.Words`, plain words or a catalog's `i18n.Label`. Take it with `i18n.WordsOf`, which gives the words as they read at boot and the label that each request reads in its own locale. Keep both.
+- Text that a user reads is `i18n.Words`, plain words or a catalog's `i18n.Label`. Take it with `messages.WordsOf` of `internal/messages`, which gives the words as they read at boot and the label that each request reads in its own locale. Keep both.
 
 ## The engine and its shells
 
@@ -203,7 +203,7 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 - **A guest page and a custom page** render with `pages.RenderInBrowser`, whatever the panel asks.
 - **`views/app.html`** paints its shell only where `.SSR` is false, which a failed render leaves it.
 
-`internal/ssr` writes and compares the files of `bootstrap/ssr`, for `halogen:ssr` and for the doctor. `Panel.ServerRendering` gives both what one panel needs: the bundle's `ssr.js`, each locale's messages and the version.
+`internal/ssr` writes and compares the files of `bootstrap/ssr`, for `halogen:ssr` and for the doctor. The engine's `ServerRendering` gives both what one panel needs, an `ssr.Rendering`: the bundle's `ssr.js`, each locale's messages and the version.
 
 ### The development server
 

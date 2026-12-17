@@ -7,6 +7,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -163,7 +164,7 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 // which reads in the request's locale.
 func (t *Tab) Badge[T i18n.Words](badge T) *Tab {
 	var key *i18n.Label
-	t.badge, key = i18n.WordsOf(badge)
+	t.badge, key = messages.WordsOf(badge)
 	t.texts.set("badge", key)
 
 	return t

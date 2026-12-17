@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
 
@@ -75,7 +76,7 @@ func (l *Log[U]) Entries(ctx context.Context, panel, resource string, key any) (
 }
 
 func (l *Log[U]) record(panel, resource, key string) *db.Query {
-	return db.Table(l.table).WhereEq("panel", panel).WhereEq("resource", halogen.ActivityResourceSlug(resource)).WhereEq("record_key", key).OrderByDesc("id")
+	return db.Table(l.table).WhereEq("panel", panel).WhereEq("resource", names.RegisteredSlug(resource)).WhereEq("record_key", key).OrderByDesc("id")
 }
 
 func tenant(ctx context.Context) *string {
@@ -104,7 +105,7 @@ func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
 		}
 	}
 	save := func(ctx context.Context, panel, slug, actor, event string, key any, batch *string, changes []halogen.FieldChange) error {
-		slug = halogen.ActivityResourceSlug(slug)
+		slug = names.RegisteredSlug(slug)
 		if panel != p.Path || !p.IsCurrent(ctx) || excluded[slug] || actor == "" && key == nil {
 			return nil
 		}

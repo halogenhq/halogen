@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -73,7 +74,7 @@ func (w *Wizard) StartOnStep(position int) *Wizard {
 // step, rather than the page's own: words, or a catalog's label.
 func (w *Wizard) SubmitLabel[T i18n.Words](label T) *Wizard {
 	var key *i18n.Label
-	w.submitLabel, key = i18n.WordsOf(label)
+	w.submitLabel, key = messages.WordsOf(label)
 	w.texts.set("submitLabel", key)
 
 	return w
@@ -157,7 +158,7 @@ func (s *Step) Schema(components ...Component) *Step {
 // label.
 func (s *Step) Description[T i18n.Words](description T) *Step {
 	var key *i18n.Label
-	s.description, key = i18n.WordsOf(description)
+	s.description, key = messages.WordsOf(description)
 	s.texts.set("description", key)
 
 	return s

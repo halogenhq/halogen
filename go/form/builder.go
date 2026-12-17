@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -98,7 +99,7 @@ func (b *Builder) WithoutMaxItemsForProcessing() *Builder {
 // a catalog's label.
 func (b *Builder) AddActionLabel[T i18n.Words](label T) *Builder {
 	var key *i18n.Label
-	b.addActionLabel, key = i18n.WordsOf(label)
+	b.addActionLabel, key = messages.WordsOf(label)
 	b.set("addActionLabel", key)
 
 	return b
@@ -403,7 +404,7 @@ func NewBuilderBlock[B any](name string, build func(block *B) []Component) *Buil
 // Label names the block label in the picker and on its blocks: words, or a
 // catalog's label, which reads in the request's locale.
 func (b *BuilderBlock) Label[T i18n.Words](label T) *BuilderBlock {
-	b.label, b.labelKey = i18n.WordsOf(label)
+	b.label, b.labelKey = messages.WordsOf(label)
 
 	return b
 }
@@ -420,7 +421,7 @@ func (b *BuilderBlock) Icon(icon schema.Icon) *BuilderBlock {
 // label, in the picker, after the blocks of no group, with the other blocks
 // of that group.
 func (b *BuilderBlock) Group[T i18n.Words](group T) *BuilderBlock {
-	b.group, b.groupKey = i18n.WordsOf(group)
+	b.group, b.groupKey = messages.WordsOf(group)
 
 	return b
 }

@@ -36,6 +36,17 @@ type PanelResource struct {
 	RouteKey func(record any) (string, error)
 }
 
+// TypeOf returns the type of action, a value or a pointer to one, which an
+// entry's SuffixAction[A] names as A.
+func TypeOf(action any) reflect.Type {
+	t := reflect.TypeOf(action)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t
+}
+
 // ActionItem is an action or a group of actions, one of its fields set.
 type ActionItem struct {
 	Action *Action

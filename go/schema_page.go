@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/rows"
@@ -114,7 +115,7 @@ type pageNavigation struct {
 // which reads in the request's locale, at the slug that the naming rule
 // gives the title's words, which the users whom access allows open.
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
-	words, label := i18n.WordsOf(title)
+	words, label := messages.WordsOf(title)
 
 	engine := &schemaPage{
 		user: reflect.TypeFor[U](), title: words, titleLabel: label, slug: names.Kebab(words),
@@ -167,7 +168,7 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 // Subheading sets the line under the page's heading: words, or a catalog's
 // label, which reads in the request's locale.
 func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
-	pg.engine.subheading, pg.engine.subheadingKey = i18n.WordsOf(subheading)
+	pg.engine.subheading, pg.engine.subheadingKey = messages.WordsOf(subheading)
 
 	return pg
 }
@@ -176,7 +177,7 @@ func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
 // submitting does: "Save changes" unless set. It takes words, or a
 // catalog's label, which reads in the request's locale.
 func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
-	pg.engine.submitLabel, pg.engine.submitLabelKey = i18n.WordsOf(label)
+	pg.engine.submitLabel, pg.engine.submitLabelKey = messages.WordsOf(label)
 
 	return pg
 }

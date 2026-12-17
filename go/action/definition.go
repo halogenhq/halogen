@@ -430,18 +430,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 }
 
 func nameOf(action any) string {
-	return names.Kebab(bind.TypeName(TypeOf(action)))
-}
-
-// TypeOf returns the type of action, a value or a pointer to one, which an
-// entry's SuffixAction[A] names as A.
-func TypeOf(action any) reflect.Type {
-	t := reflect.TypeOf(action)
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-
-	return t
+	return names.Kebab(bind.TypeName(bind.TypeOf(action)))
 }
 
 func checkTarget[M, U any](target bind.ActionTarget, name string) error {

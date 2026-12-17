@@ -60,9 +60,9 @@ const exportStartLock = 10 * time.Second
 // the plan freezes the list's keys in ranges of at most this many.
 const ExportRangeRows = 10_000
 
-// ExportPlanTimeout is how long the plan of a queued export may read the
+// exportPlanTimeout is how long the plan of a queued export may read the
 // list's keys for.
-const ExportPlanTimeout = 30 * time.Minute
+const exportPlanTimeout = 30 * time.Minute
 
 const exportChunk = 500
 
@@ -640,7 +640,7 @@ func (r *resource) planExport(ctx context.Context, p *panel, export *queuedExpor
 	if _, err := r.frozenSheet(ctx, export); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, ExportPlanTimeout)
+	ctx, cancel := context.WithTimeout(ctx, exportPlanTimeout)
 	defer cancel()
 	keys, err := r.exportKeys(ctx, export.Request, 0)
 	if err != nil {

@@ -12,8 +12,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
-
-	"halogenhq.dev/halogen/richcontent"
+	"halogenhq.dev/halogen/internal/richtext"
 )
 
 var renderer = goldmark.New(
@@ -63,5 +62,5 @@ func HTML(source string) string {
 // Sanitize returns html with only what the rich editor's default allow-list
 // keeps, each link with rel="noopener noreferrer nofollow".
 func Sanitize(html string) string {
-	return richcontent.SanitizeHTML(html, nil)
+	return richtext.SanitizeHTML(html, nil)
 }

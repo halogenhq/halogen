@@ -10,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -57,7 +58,7 @@ func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
 // which reads in the request's locale.
 func (t *Table) Heading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
-	t.heading, key = i18n.WordsOf(heading)
+	t.heading, key = messages.WordsOf(heading)
 	t.texts.set("heading", key)
 
 	return t
@@ -67,7 +68,7 @@ func (t *Table) Heading[T i18n.Words](heading T) *Table {
 // catalog's label.
 func (t *Table) Description[T i18n.Words](description T) *Table {
 	var key *i18n.Label
-	t.description, key = i18n.WordsOf(description)
+	t.description, key = messages.WordsOf(description)
 	t.texts.set("description", key)
 
 	return t

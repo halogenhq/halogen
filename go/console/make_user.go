@@ -16,11 +16,11 @@ import (
 	"go.laravel.com/model"
 )
 
-// MakeUser is make:halogen-user, which creates a user of type U who logs in
+// makeUserCommand is make:halogen-user, which creates a user of type U who logs in
 // to the panels: it fills the user's name, email and password columns from
 // its flags, or asks for them, and hashes the password as the application
 // hashes them.
-type MakeUser[U auth.Authenticatable] struct {
+type makeUserCommand[U auth.Authenticatable] struct {
 	user newUser
 }
 
@@ -30,13 +30,15 @@ type newUser struct {
 }
 
 // Name returns the command's name.
-func (*MakeUser[U]) Name() string { return "make:halogen-user" }
+func (*makeUserCommand[U]) Name() string { return "make:halogen-user" }
 
 // Description returns the command's summary.
-func (*MakeUser[U]) Description() string { return "Create a user who logs in to the admin panel" }
+func (*makeUserCommand[U]) Description() string {
+	return "Create a user who logs in to the admin panel"
+}
 
 // Flags declares --name, --email, --password and --verified.
-func (m *MakeUser[U]) Flags(flags *flag.FlagSet) {
+func (m *makeUserCommand[U]) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.user.name, "name", "", "The user's name")
 	flags.StringVar(&m.user.email, "email", "", "The email address that the user logs in with")
 	flags.StringVar(&m.user.password, "password", "", "The user's password; without it, the command asks for it and hides what you type")
@@ -44,7 +46,7 @@ func (m *MakeUser[U]) Flags(flags *flag.FlagSet) {
 }
 
 // Run creates the user.
-func (m *MakeUser[U]) Run(ctx context.Context, c *console.Console) error {
+func (m *makeUserCommand[U]) Run(ctx context.Context, c *console.Console) error {
 	user := new(U)
 	values, err := m.user.values(ctx, c, reflect.ValueOf(user).Elem())
 	if err != nil {

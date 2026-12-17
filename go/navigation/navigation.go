@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
@@ -93,7 +94,7 @@ type Item struct {
 //	navigation.NewItem(portal.Label(PortalMeetups))
 func NewItem[T i18n.Words](label T) *Item {
 	item := &Item{}
-	item.bound.Label, item.bound.CatalogLabel = i18n.WordsOf(label)
+	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
 
 	return item
 }
@@ -301,7 +302,7 @@ type PanelAction interface {
 // catalog's label, which leads nowhere until URL or URLFunc sets where.
 func NewMenuItem[T i18n.Words](label T) *MenuItem {
 	item := &MenuItem{}
-	item.bound.Label, item.bound.CatalogLabel = i18n.WordsOf(label)
+	item.bound.Label, item.bound.CatalogLabel = messages.WordsOf(label)
 
 	return item
 }
