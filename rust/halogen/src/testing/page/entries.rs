@@ -63,10 +63,12 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
     }
 }
 
-fn is_entry(component: &Value) -> bool {
+// A built-in entry's component ends in `Entry`, and a custom entry's is the host's own, which says it's one.
+pub(super) fn is_entry(component: &Value) -> bool {
     component["component"]
         .as_str()
         .is_some_and(|name| name.ends_with("Entry"))
+        || component["custom"] == "entry"
 }
 
 pub(super) fn find_entry<'a>(

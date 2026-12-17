@@ -207,7 +207,7 @@ impl RelatedValue<Customer> for PhoneCards {
     }
 }
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, user = User)]
+#[halogen::resource(model = Customer, policy = CustomerPolicy, user = User, slug = "cardholders")]
 impl halogen::ResourceHooks for ContactResource {
     fn form(form: Form<Customer>) -> Form<Customer> {
         form.components((
@@ -251,13 +251,18 @@ fn customers() -> Application {
             .resource::<CustomerResource>()
             .resource::<ContactResource>()
             .asset_module(
-                AssetModule::new(CustomElements, "/build/fixtures/elements.js")
-                    .components([
-                        "OrderPicker",
-                        "ReceiptsInput",
-                        "PinnedOrderCard",
-                        "PhoneCard",
-                    ]),
+                AssetModule::embedded(
+                    CustomElements,
+                    "fixtures",
+                    laravel::embed!("tests/fixtures/elements"),
+                    "elements.js",
+                )
+                .components([
+                    "OrderPicker",
+                    "ReceiptsInput",
+                    "PinnedOrderCard",
+                    "PhoneCard",
+                ]),
             ),
     )
 }
