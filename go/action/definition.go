@@ -61,6 +61,9 @@ type Definition[M, I any] struct {
 	selected             func(*I) any
 	undoable             bool
 	queued               bool
+	queue                string
+	timeout              time.Duration
+	withoutOverlapping   bool
 	style                recordStyle[M]
 	countBadge           *countBadge
 	deniedMessage        string
