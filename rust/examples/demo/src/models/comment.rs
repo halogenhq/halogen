@@ -30,6 +30,10 @@ pub struct Comment {
     pub status: CommentStatus,
     /// Where the website received the comment from, which moderators read to spot spam.
     pub ip_address: Option<String>,
+    /// Counts the saves and the moderators' decisions, so that an edit opened before a colleague's
+    /// decision is a conflict.
+    #[default]
+    pub lock_version: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     /// When a moderator deleted the comment, which keeps it in the trash until an admin deletes it for good.
