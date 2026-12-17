@@ -99,6 +99,11 @@ const groups = [
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),
     },
+    // What the form shares with the composers of the assistant and of a discussion, which load on use without it.
+    {
+        name: 'shared',
+        test: modules('/core/src/(color-map|format|user-storage)\\.ts$', '/react/src/components/ui/textarea\\.tsx$'),
+    },
     // The form, and the layout of the guest pages. Login takes nothing from the groups below.
     {
         name: 'form',
