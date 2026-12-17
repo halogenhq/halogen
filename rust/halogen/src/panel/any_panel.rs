@@ -541,8 +541,8 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 }
 
-// The panel of `shared` for its builder to change, copied when others hold it too, as `Arc::make_mut` copies a `Clone`.
-// The panel is none, so that a request shares it and never copies it.
+// The panel of `shared` for its builder to change, copied when others hold it too, as `Arc::make_mut` does. The panel
+// isn't `Clone`, so that a request can only share it.
 pub(super) fn changed<U>(shared: &mut Arc<AnyPanel<U>>) -> &mut AnyPanel<U> {
     if Arc::get_mut(shared).is_none() {
         *shared = Arc::new(shared.copied());
