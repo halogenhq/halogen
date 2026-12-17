@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261217050656-272c231d1ac8
+	halogenhq.dev/halogen v0.0.0-20261217061716-89270031898f
 )
 
 require (
@@ -52,7 +52,6 @@ require (
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
-	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
