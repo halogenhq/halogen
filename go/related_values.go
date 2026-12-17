@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -358,8 +359,37 @@ func (r *resource) replicateRelated(ctx context.Context, source, replica any) er
 	return nil
 }
 
-// relatedSave is the save on ctx as the plugin's value of input writes in it, which created its record when created, and
-// which takes the uploads that session made for the field.
+// checkRelatedValues runs the Check of each plugin's value that checked writes, beside its field's rules, with the
+// uploads that session made for the field. A Precognition request, asked, gets the errors of the fields that it asks
+// about alone.
+func (r *resource) checkRelatedValues(ctx context.Context, form validate.Form, checked validate.Checked, session string, asked *validate.Precognition) error {
+	for _, i := range checked.Written {
+		input := form.Inputs[i]
+		if input.RelatedValue == nil {
+			continue
+		}
+		check := bind.RelatedCheck{
+			Field:   input.Field.Column,
+			Creates: form.Operation == schema.OperationCreate,
+			Upload: func(ctx context.Context, token string) (files.Token, bool, error) {
+				found, problem, err := r.findUpload(ctx, input, session, token)
+				return found, problem == "", err
+			},
+		}
+		err := input.RelatedValue.Check(ctx, checked.Wire.Elem().Field(i).Interface(), check)
+		if asked != nil {
+			err = asked.FailuresOf(err)
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// relatedSave is the save on ctx as the plugin's value of input writes in it, which created its record when created,
+// and which takes the uploads that session made for the field.
 func (r *resource) relatedSave(ctx context.Context, input bind.Input, session string, created bool) bind.RelatedSave {
 	return bind.RelatedSave{
 		Field:      input.Field.Column,
@@ -375,15 +405,13 @@ func (r *resource) relatedSave(ctx context.Context, input bind.Input, session st
 // as a file field's save takes one. The upload goes once the transaction of the save on ctx commits, and stays when it
 // rolls back, for the user to save again.
 func (r *resource) takeUpload(ctx context.Context, input bind.Input, session, token string) (files.Token, error) {
-	rules, _ := input.UploadRules()
-	column := input.Field.Column
-	found, problem, err := upload.Waiting(ctx, session, files.ResourceTarget(r.labels.Slug), column, token, rules, input.AttributeIn(ctx))
+	found, problem, err := r.findUpload(ctx, input, session, token)
 	if err != nil {
 		return files.Token{}, err
 	}
 	if problem != "" {
 		var invalid validation.Errors
-		invalid.Add(column, problem)
+		invalid.Add(input.Field.Column, problem)
 		return files.Token{}, &web.InputError{Fields: invalid}
 	}
 	afterTransaction(ctx, db.TransactionCommitted, func(ctx context.Context) {
@@ -391,6 +419,14 @@ func (r *resource) takeUpload(ctx context.Context, input bind.Input, session, to
 	})
 
 	return found, nil
+}
+
+// findUpload returns the upload that token names, which session made for input, a plugin's value's field of r's form,
+// as a file field's save finds one, or the message that refuses it.
+func (r *resource) findUpload(ctx context.Context, input bind.Input, session, token string) (files.Token, string, error) {
+	rules, _ := input.UploadRules()
+
+	return upload.Waiting(ctx, session, files.ResourceTarget(r.labels.Slug), input.Field.Column, token, rules, input.AttributeIn(ctx))
 }
 
 // afterTransaction runs run once the transaction of the save on ctx has ended with outcome, when ctx's unit of work

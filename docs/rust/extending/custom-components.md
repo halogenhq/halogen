@@ -149,7 +149,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `Value` | `Serialize + DeserializeOwned + JsonSchema` | The value's type. The form's state, the input and the record's attributes hold its JSON under the field's name, and the HTTP API and the MCP server describe it with its JSON Schema. |
 | `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
 | `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
-| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request. Every value passes by default. |
+| `check` | `async fn(&self, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value before the save's transaction, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
 | `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
@@ -166,9 +166,10 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 |---|---|---|
 | `CustomField::related` | The field's name, the component's props and the related value | A field of the component that loads, checks and saves through the value. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `TextColumn::related` | The column's name and the related value | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `load` |
+| `CustomColumn::related` | The column's name, the component's props and the related value | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `load`. `RelatedValue::Value` is the component's `Value` or an `Option` of it. |
 | `TextEntry::related::<R>` | The form field's name | An entry of the value that the View page loads through the field, for a user who sees the field |
 
-The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. The column loads the values itself, so give it the field's `visible_for`.
+The field's rules, visibility and conditions decide what reaches `check` and `save`, and the form and the View page never `load` the value for a user who doesn't see the field. A column loads the values itself, so give it the field's `visible_for`. Its cells show a placeholder until the page holds their values, and the list can't sort or search it, since a column of type `TextColumn<M, V, Loaded>` or `HostColumn<M, V, Loaded>` has no `sortable` or `searchable`. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
 
 ### Offer options to search
 
@@ -187,7 +188,7 @@ The server doesn't hold a saved key to the search's results, since the value may
 
 The value's code takes the file at the save:
 
-- `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
+- `Check::upload(token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still within the field's rules, which the save checks again in case they changed since the upload. A token that names none is the field's error, which `check` adds at the item's place, such as `photos.1`.
 - `Save::upload(token)` takes it. `Upload::name()` is the file's name on the user's device, and `Upload::read()` opens it as a stream, with its size and MIME type, never read into memory whole.
 
 The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `Save::on_rollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.

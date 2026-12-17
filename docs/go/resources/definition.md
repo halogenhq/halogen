@@ -25,7 +25,7 @@ filament: Resource
 
 **Binds to** a Laravel for Go model, a struct whose `ID` field holds its key, or a record store's row.
 
-**Checked at boot:** each pointer is a field of the probe that the function receives. Each component fits its column, and the policy has every ability that the pages need. A pointer into another value gives:
+**Checked at boot:** each pointer is a field of the probe that the function receives, each component fits its column, and the policy has every ability that the pages need. A pointer into another value gives:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its form: the form's component 1: a field of type string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name
@@ -38,7 +38,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Source](#record-source) | `panels.NewResource[M]`, `halogen.NewStoreResource` | Choose one |
 | [Access](#policy-and-user) | `Policy`, the user type of `halogen.For[U]` | Policy required |
 | [Names](#names) | `Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel` | Derived from the model or row |
-| [Navigation](#navigation) | `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationParentItem`, `NavigationSort`, `WithoutNavigation` | Shown, in registration order |
+| [Navigation](#navigation) | `NavigationIcon`, `NavigationActiveIcon`, `NavigationGroup`, `NavigationParentItem`, `NavigationSort`, `WithoutNavigation`, `Placement` | Shown, in registration order |
 | [Pages](#page-shape) | `Simple`, `MaxContentWidth`, `WithoutStickyFormActions`, `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | Full pages, the panel's width, sticky actions |
 | [Identity](#record-identity) | `RecordTitleAttribute`, `RecordTitleFunc`, `Version`, `WithoutVersionCheck` | Route key, and `updated_at` or a hash |
 | [Registrations](#registrations) | `Clone` | One registration |
@@ -51,11 +51,13 @@ A setter that takes nothing, such as `Simple`, turns its feature on, and one who
 
 ### Record source
 
-`panels.NewResource[M]()` reads `M`'s columns through Laravel for Go's `db.Fields`, and its relationships through their `model` tags. For data that no table holds, `halogen.NewStoreResource` takes a [record store](record-stores.md) and a pointer to the row's key, and returns a `*halogen.StoreResource[R, U]` with the same setters.
+`panels.NewResource[M]()` reads `M`'s columns through Laravel for Go's `db.Fields`, and its relationships through their `model` tags. For data that no table holds, `halogen.NewStoreResource` takes a [record store](record-stores.md) and a function that returns a pointer to the row's key. It returns a `*halogen.StoreResource[R, U]`, whose setters are the ones that read no model's table: `QueryFunc`, `Version`, `SoftDeletes`, `Lenses`, `ParentResource` and the global search's, among others, don't compile on one.
 
 ### Policy and user
 
-`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. `ViewAny`, `Create`, `Update` and `Delete` are required, and `View` falls back to `Update`. The others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize users and records](authorization.md) has the rest. `U` is the type that `halogen.For[U]()` names: every function that a setter takes reads the same user, and a resource of another user type doesn't compile on the panel.
+`Policy` takes a `halogen.Policy[M, U]`, whose fields are the application's abilities. A model's resource needs `ViewAny`, `Create`, `Update` and `Delete`, and a store's `ViewAny` alone. `GuestViewAny` stands in for `ViewAny` on a panel with guests. `View` falls back to `Update`, and the others decide the features that read them, such as `Restore` and `ForceDelete` for the trash and `Reorder` for a reorderable table. [Authorize a resource](authorization.md) has the rest.
+
+`U` is the type that `halogen.For[U]()` names. Every function that a setter takes reads the same user, and a resource of another user type doesn't compile on the panel.
 
 ### Names
 
@@ -65,15 +67,15 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Navigation
 
-`NavigationIcon` and `NavigationActiveIcon` take a `schema.Icon`, such as `schema.IconShoppingCart`. The active icon is the resting one unless set. `NavigationGroup` takes the group's label, and `NavigationParentItem` another resource that the panel registers. Lower sorts come first, and items without one follow in registration order. `WithoutNavigation` hides the item and keeps the routes. [Set labels, URLs and navigation](labels-and-urls.md) has the details.
+`NavigationIcon` and `NavigationActiveIcon` take a `schema.Icon`, such as `schema.IconShoppingCart`, and the active icon is the resting one unless set. `NavigationGroup` takes the group's label, and `NavigationParentItem` another resource of the panel in the same group. Lower sorts come first, and items without one follow in registration order. `WithoutNavigation` hides the item and keeps the routes. A plugin passes its `*halogen.Placement` to `Placement`, which files the resource in the cluster or the group that the application chose. [Set labels, URLs and navigation](labels-and-urls.md) has the details.
 
 ### Page shape
 
-[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. The [View](view-page.md) page shows unless `WithoutViewPage` leaves it out. The policy's `View` authorizes it, or `Update` without one. `WithoutCreatePage` and `WithoutEditPage` leave out the others. `MaxContentWidth` takes a `schema.Width` for the pages. `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window.
+[`Simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `WithoutCreatePage` stops the resource creating records. `WithoutEditPage` leaves out the edit page and `WithoutViewPage` the [View](view-page.md) page, whose routes answer `404`. The policy's `View` still decides who reads a record. `MaxContentWidth` takes a `schema.Width` for the pages, and `WithoutStickyFormActions` leaves the form's buttons at the end of the create and edit pages, out of the bar at the bottom of the window.
 
 ### Record identity
 
-`RecordTitleAttribute` returns a pointer to the column that names each record in titles and messages, and on its card. [`RecordTitleFunc`](labels-and-urls.md#name-individual-records) composes the title it shows. The model's `RouteKeyName` method names the column in its URLs, as Laravel for Go's `model.RouteKey` reads it. `Version` takes an integer counter that guards [concurrent edits](stale-saves.md), and can't be combined with `WithoutVersionCheck`.
+`RecordTitleAttribute` returns a pointer to the column that names each record in titles and messages, and on its card. [`RecordTitleFunc`](labels-and-urls.md#name-individual-records) composes the title it shows. The model's `RouteKeyName` method names the column in its URLs, as Laravel for Go's `model.RouteKey` reads it. `Version` returns a pointer to an integer counter that guards [concurrent edits](stale-saves.md), and can't be combined with `WithoutVersionCheck`. Without `Version`, a record's version is its `updated_at`, or a hash of the edit page's fields.
 
 ### Registrations
 
@@ -81,19 +83,19 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 ### Write behaviour
 
-`WithoutDatabaseTransactions` runs the resource's writes outside the transaction that the panel's `DatabaseTransactions` wraps them in. A write that needs one still runs in one: a save that sends its record's version, a create or a save that links records through a belongs-to-many field, and a save of a form that `FormLockedFunc` locks. `Autosave` takes the pause after which the edit page saves its form, such as `5 * time.Second`, under the checks and hooks of a save by hand. `FormWithExtra` adds fields that no column stores, which the hooks read with [`form.Extra[I](ctx)`](../forms/extra-inputs.md). [`SoftDeletes`](soft-deletes.md) returns a pointer to the nullable `DeletedAt` field, and needs `Restore` and `ForceDelete` in the policy.
+`WithoutDatabaseTransactions` runs the resource's writes outside the transaction that the panel's `DatabaseTransactions` wraps them in. A write that needs one still runs in one: a save that sends its record's version, a create or a save that links records through a belongs-to-many field, and a save of a form that `FormLockedFunc` locks. `Autosave` takes the pause after which the edit page [saves its form](../forms/drafts-and-autosave.md) on its own, such as `5 * time.Second`, under the checks and hooks of a save by hand. `FormWithExtra` adds fields that no column stores, which the hooks read with [`form.Extra[I](ctx)`](../forms/extra-inputs.md). [`SoftDeletes`](soft-deletes.md) returns a pointer to the nullable `DeletedAt` field, and needs `Restore` and `ForceDelete` in the policy.
 
 ### Data exposure
 
-`WithoutProjection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `WithoutActivityLog` leaves the resource out of the [activity log](activity-log.md) and its timeline. `Discussions` gives each record a discussion on its View and edit pages, which the panel's `Discussions` store keeps.
+`WithoutProjection` sends whole records to the pages, so read [data exposure](../concepts/security.md) before you set it. `WithoutActivityLog` leaves the resource out of the [activity log](activity-log.md) and its timeline. `Discussions` gives each record a [discussion](../realtime/discussions.md) on its View and edit pages, which the panel's `Discussions` store keeps.
 
 ### Search
 
-`GloballySearchableAttributes` returns pointers to the columns that [global search](global-search.md) matches, and `halogen.GlobalSearchRelationship` reaches a related model's column. Every other search setter needs it first, and `GlobalSearchResultsLimit` needs a limit above zero.
+`GloballySearchableAttributes` takes a function that returns pointers to the columns that [global search](global-search.md) matches, and `halogen.GlobalSearchRelationship` reaches a column of a belongs-to relationship's model. Every other search setter needs it, and `GlobalSearchResultsLimit` needs a limit above zero.
 
 ### Hierarchy and tenancy
 
-`Cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a pointer to the child's belongs-to relationship. A nested resource can't be simple, trash its records or join a cluster.
+`Cluster` adds a [cluster's](../panels/clusters.md) prefix and sub-navigation. [`ParentResource`](nested-resources.md) takes the parent resource and a function that returns the child's belongs-to field. A nested resource can't be simple, trash its records, join a cluster or take lenses.
 
 `TenantOwnershipRelationship` names what holds a record's tenant, and `WithoutTenantScope` shares the records between every tenant: a resource in a [panel with tenants](../tenancy/index.md) takes one of the two. `RequiresTenantSubscription` and `WithoutTenantSubscription` override the panel's [billing](../tenancy/billing.md) check.
 
@@ -110,17 +112,17 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `Form` | `func(p *M) *form.Form`, for Create and Edit |
 | `FormWithExtra` | `func(p *M, in *I) *form.Form`, with the extra input `I` |
 | `Table` | `func(p *M) *table.Table`, for the list |
-| `Infolist` | `func(p *M) *entries.Infolist`, for View |
+| `Infolist` | `func(p *M) *entries.Infolist`, for View, which shows the form read-only without it |
 | `Lenses` | `*halogen.Lens[M, U]` values, the resource's [other lists](lenses.md) |
-| `QueryFunc` | `func(query *model.Builder[M], user *U) *model.Builder[M]`, the scope |
-| `RulesFunc` | A field, and `func(ctx, record *M) ([]validation.Rule, error)` |
+| `QueryFunc` | `func(ctx, query *model.Builder[M], user *U) *model.Builder[M]`, the [scope](scoping.md) |
+| `RulesFunc` | A function that returns a field, and `func(ctx, record *M) ([]validation.Rule, error)` |
 | `FormLockedFunc` | `func(ctx, record *M) (string, error)`, with the refusal's reason |
-| `RelationManagers` | `halogen.RelationManagerItem` values |
+| `RelationManagers` | `halogen.RelationManagerItem` values, and `CombineRelationManagersWithFormTabs` puts the form first among their tabs |
 | `RecordSubNavigation` | `*halogen.SubNavigation[M, U]` |
 | `HeaderWidgets`, `FooterWidgets` | `halogen.WidgetItem` values |
 | `NavigationBadgeFunc` | `func(ctx, user *U) (*schema.NavigationBadge, error)` |
 | `ParentNavigationBadgeFunc` | `func(ctx, user *U, parent *P) (*schema.NavigationBadge, error)`, for a nested resource |
-| `RecordTitleFunc` | `func(ctx context.Context, record *M) string` |
+| `RecordTitleFunc` | `func(ctx, record *M) string` |
 | `PageHeadingFunc` | `func(ctx, halogen.RecordLessPage, *U) (schema.PageHeading, error)` |
 | `RecordHeadingFunc` | `func(ctx, schema.Operation, *U, record *M) (schema.PageHeading, error)` |
 
@@ -143,7 +145,7 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `CreatedNotificationFunc`, `SavedNotificationFunc` | Saved record | `(*halogen.Notification, error)` |
 | `CreatePageRedirectFunc`, `EditPageRedirectFunc` | Saved record, with no `ctx` | `halogen.RedirectPage` |
 
-An error from a [hook](lifecycle-hooks.md) or a [replaced write](replacing-writes.md) stops the write at its stage. Under the panel's `DatabaseTransactions`, an after hook's error rolls the write back too.
+An error from a [hook](lifecycle-hooks.md) or a [replaced write](replacing-writes.md) stops the write at its stage. Under the panel's `DatabaseTransactions`, an after hook's error rolls the write back too. The hooks read the extra input of `FormWithExtra` with `form.Extra[I](ctx)`.
 
 ### Action placement
 
@@ -158,21 +160,21 @@ Each setter takes the place's `action.Item` values, and a list that you set repl
 | `EditHeaderActions` | View and Delete |
 | `ViewHeaderActions` | Edit |
 | `Export` | Off: a function that returns an `*export.Exporter` turns it on |
-| `Import` | Off: a function that returns an `*imports.Importer` turns it on |
+| `Import` | Off: a function that returns an `*imports.Importer` turns it on, and `ImportWithExtra` hands it the extra input's probe too |
 
 ### Search results and client access
 
 | Setter | Takes |
 |---|---|
-| `ModifyGlobalSearchQueryFunc` | `func(*model.Builder[M], string) *model.Builder[M]`, over the scoped query |
-| `GlobalSearchResultTitleFunc` | `func(context.Context, *M) string` |
+| `ModifyGlobalSearchQueryFunc` | `func(*model.Builder[M], string) *model.Builder[M]`, over the scoped query and the search's text |
+| `GlobalSearchResultTitleFunc` | `func(ctx, *M) string` |
 | `GlobalSearchResultDetailsFunc` | `func(ctx, *M) []halogen.GlobalSearchDetail` |
-| `GlobalSearchResultURLFunc` | `func(*M) string` |
+| `GlobalSearchResultURLFunc` | `func(*M) string`, in place of the edit or View page |
 | `GlobalSearchResultActionsFunc` | `func(ctx, *M) ([]halogen.GlobalSearchAction, error)` |
 | `AI` | `func(p *M) *ai.Access`, what AI clients reach |
-| `API` | `func(p *M) *api.Access`, what scripts reach |
+| `API` | `func(p *M) *api.Access`, what the HTTP API opens |
 
-Without `AI`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
+Without `AI`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records under the policy and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
 
 ::include[../../../go/examples/shop/docs/resources/definition/clients/orders.go#resources/definition/3]{meta='title="admin/orders.go"'}
 
@@ -236,7 +238,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: its ParentResource: OrderItem.Order isn't a relationship: tag it model:"belongs_to" or another relationship's kind
 ```
 
-Point `ParentResource` at the child's belongs-to field, tagged `model:"belongs_to"`. A relationship of another kind names it and its kind.
+Point `ParentResource` at the child's belongs-to field, tagged `model:"belongs_to"`. A relationship of another kind fails too, with its name and its kind.
 
 ### Nested trash
 
@@ -300,7 +302,7 @@ Return a pointer into the function's own argument, such as `&o.Number`.
 
 ## Testing
 
-`halogentest.AssertPanelBoots` runs these boot checks in a test, without a request. Then start with [smoke tests](../testing/smoke-tests.md), which cover the pages and writes the resource offers, and assert what each role may do, that keys out of scope are refused and that a stale version is caught.
+`halogentest.AssertPanelBoots` runs the panel's boot checks in a test, without a request, and `halogentest.AssertResourceBoots` one resource's. Then start with [smoke tests](../testing/smoke-tests.md), which cover the pages and writes that the resource offers, and assert what each role may do, that keys out of scope are refused and that a stale version is caught.
 
 ## See also
 

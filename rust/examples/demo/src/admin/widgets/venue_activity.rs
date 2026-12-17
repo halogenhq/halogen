@@ -1,12 +1,12 @@
-use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget};
+use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget, Widget};
 use halogen::{Icon, ModelResource, ResourcePage};
 use laravel::time::Timestamp;
 
 use crate::admin::resources::MeetupResource;
 use crate::models::{Meetup, User};
 
-/// The meetups a venue has held and the seats they reserved, under the venue's page, or until it
-/// has held one, a link to plan its first for those who may.
+/// The meetups a venue has held, how long ago the last one was, and the seats they reserved, under
+/// the venue's page, or until it has held one, a link to plan its first for those who may.
 #[derive(Widget)]
 pub struct VenueActivity;
 
@@ -24,7 +24,7 @@ impl Widget for VenueActivity {
                 .filter(Meetup::venue_id.eq(venue))
                 .filter(Meetup::starts_at.lt(Timestamp::now()))
         };
-        if !held().exists().await? {
+        let Some(last) = held().order_by(Meetup::starts_at.desc()).first().await? else {
             let empty = EmptyState::new("No meetups held yet")
                 .description("The meetups that the venue hosts show here once they have taken place.")
                 .icon(Icon::CalendarDays);
@@ -34,9 +34,14 @@ impl Widget for VenueActivity {
                 empty
             };
             return Ok(StatsOverviewWidget::new([]).empty_state(empty));
-        }
+        };
         Ok(StatsOverviewWidget::new([
-            Stat::of(held()).label("Meetups held").count().await?,
+            Stat::of(held())
+                .label("Meetups held")
+                .count()
+                .await?
+                .description("The last one :last")
+                .description_value("last", Formatted::since(last.starts_at)),
             Stat::of(held())
                 .label("Seats reserved")
                 .sum(Meetup::reserved_seats)

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{.Title}} · {{.Publication}}</title>
     {{with .Excerpt}}<meta name="description" content="{{.}}">{{end}}
+    {{with .StructuredData}}<script type="application/ld+json">{{.}}</script>{{end}}
 </head>
 <body>
     <article>

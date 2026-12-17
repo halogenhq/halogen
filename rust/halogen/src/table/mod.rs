@@ -52,7 +52,7 @@ pub use filters::query_builder::{
 };
 pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
-pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
+pub use filters::select_filter::{ByQuery, EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
 pub use filters::trashed_filter::{Trashed, TrashedFilter};
 pub use filters::untranslated_filter::UntranslatedFilter;

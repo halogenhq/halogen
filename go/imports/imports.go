@@ -1,8 +1,9 @@
-// Package imports reads a CSV file or the first sheet of an Excel workbook
-// into a resource's records: each row creates a record, or updates the one
-// that its ResolveRecord column finds, through the resource's form, its
-// policy, its validation and its hooks, in chunks on a queue. The dialog
-// maps the file's columns to the import's.
+// Package imports reads a CSV file into a resource's records, or the first
+// sheet of an Excel workbook in a panel whose WorkbookImports takes package
+// imports/xlsx's reader: each row creates a record, or updates the one that
+// its ResolveRecord column finds, through the resource's form, its policy,
+// its validation and its hooks, in chunks on a queue. The dialog maps the
+// file's columns to the import's.
 //
 //	resource.Import(func(p *models.Subscriber) *imports.Importer {
 //		return imports.New(
@@ -21,11 +22,21 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialogoptions"
+	"halogenhq.dev/halogen/internal/importrun"
 )
 
 // MaxRows is how many rows a file holds at most, unless the import sets its
 // own.
 const MaxRows = 10_000
+
+// IsRun reports whether the workflow run whose labels are attributes, as
+// workflow.Runs and workflow.Find return them, is a panel's import. Its
+// retry is the import's "Try again", which checks whose import it is and
+// that its files are kept, so a plugin that lists the application's runs
+// offers neither a retry nor a cancel of one.
+func IsRun(attributes map[string]string) bool {
+	return importrun.Is(attributes)
+}
 
 // chunkSize is how many rows each queued job of an import writes, unless
 // the import sets its own.
@@ -181,8 +192,10 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 		FillOptions:      map[string]func(options any) any{},
 		Disk:             i.disk,
 	}
-	bound.Read = func(data []byte) ([][]string, error) {
-		return read(data, bound.HeaderOffset, caps{rows: bound.HeaderOffset + 1 + bound.MaxRows, columns: maxColumns, cellBytes: maxCellBytes}, bound.MaxBytes)
+	bound.Read = func(data []byte, workbooks bind.WorkbookReader) ([][]string, error) {
+		limits := bind.ImportLimits{Rows: bound.HeaderOffset + 1 + bound.MaxRows, Columns: maxColumns, CellBytes: maxCellBytes, Unpacked: bound.MaxUnpackedBytes}
+
+		return read(data, bound.HeaderOffset, limits, bound.MaxBytes, workbooks)
 	}
 	var problems []error
 	if len(i.columns) == 0 {
