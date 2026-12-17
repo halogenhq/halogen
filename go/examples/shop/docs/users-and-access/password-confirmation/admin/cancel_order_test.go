@@ -11,6 +11,6 @@ import (
 
 func TestTheCancellationBoots(t *testing.T) {
 	orders := admin.Orders().RecordActions(action.NewRecordAction(CancelOrder{}))
-	halogentest.AssertPanelBoots(t, Panel().DatabaseNotifications(admin.Notifications).
+	halogentest.AssertPanelBoots(t, admin.ContentLocales(Panel()).DatabaseNotifications(admin.Notifications).
 		Resources(orders, admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 }

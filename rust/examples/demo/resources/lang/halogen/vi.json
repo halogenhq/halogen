@@ -536,7 +536,7 @@
     "forms.unsettled": "Điều kiện của trường này không bao giờ ổn định.",
     "forms.locales.label": "Ngôn ngữ nội dung",
     "forms.locales.has_errors": ":locale, có lỗi",
-    "forms.locales.missing": ":locale, còn trường để trống",
+    "forms.locales.missing": ":locale, còn trường bỏ trống",
     "forms.unknown_component": "Thành phần không xác định",
     "forms.actions.copied": "Đã sao chép vào bộ nhớ tạm",
     "forms.actions.copy_failed": "Không sao chép được giá trị.",

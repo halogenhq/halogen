@@ -35,8 +35,8 @@ func searchableProducts() *Resource[models.Product] {
 
 func TestThePanelRefusesAPaletteThatNothingOpens(t *testing.T) {
 	for _, panel := range []*halogen.Panel[models.User]{
-		halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).GlobalSearchKeyBindings(),
-		halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).GlobalSearchDebounce(6 * time.Second),
+		shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchKeyBindings(),
+		shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).GlobalSearchDebounce(6 * time.Second),
 	} {
 		err := panel.Check()
 		if err == nil {
