@@ -358,7 +358,9 @@ jobs:
         with:
           module: go/examples/shop
       - if: ${{ !cancelled() && matrix.forge }}
-        run: go list ./... | grep -vx "$RACED" | xargs go test
+        run: |
+          set -o pipefail
+          go list ./... | grep -vx "$RACED" | xargs go test
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.url }}
