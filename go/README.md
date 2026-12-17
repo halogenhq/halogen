@@ -68,7 +68,7 @@ The plugin's texts are in its English catalog, `lang/en.json`.
 
 | github.com/halogenhq/halogen-health/go | halogenhq.dev/halogen |
 |---|---|
-| unreleased | v0.0.0-20261217111741-1a2534d7a4bc |
+| unreleased | v0.0.0-20261217161603-64d887f04b23 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires. The check signs in `CheckUser`, which sees the results and runs the checks.
 
