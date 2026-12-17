@@ -545,6 +545,9 @@
     "infolists.loading": "Loading :label…",
 
     "forms.unsettled": "This field's conditions never settle.",
+    "forms.locales.label": "Content language",
+    "forms.locales.has_errors": ":locale, with errors",
+    "forms.locales.missing": ":locale, with a field left blank",
     "forms.unknown_component": "Unknown component",
     "forms.actions.copied": "Copied to the clipboard",
     "forms.actions.copy_failed": "The value couldn't be copied.",

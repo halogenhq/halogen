@@ -137,7 +137,10 @@ func validateRelated(ctx context.Context, field bind.Input, value reflect.Value,
 	if err != nil {
 		return nil, err
 	}
-	item.Key = field.Children.KeyOf(values)
+	// A join row has no key of its own: the owner and the related record name it.
+	if field.Children != nil {
+		item.Key = field.Children.KeyOf(values)
+	}
 	value.Set(reflect.ValueOf(item))
 	for _, failure := range failed {
 		for _, message := range failure.Messages {
@@ -237,11 +240,14 @@ func ItemsPath(ctx context.Context) string {
 
 // A JSON list with an item's field that the user may not write is read-only whole, so only related records have any left.
 func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
-	if field.Children == nil {
-		return bind.Access{}, nil
+	switch {
+	case field.Children != nil:
+		return bind.ResolveAccess(ctx, field.Children.Inputs)
+	case field.JoinRow:
+		return bind.ResolveAccess(ctx, field.Items.Kinds[0].Inputs)
 	}
 
-	return bind.ResolveAccess(ctx, field.Children.Inputs)
+	return bind.Access{}, nil
 }
 
 // Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).

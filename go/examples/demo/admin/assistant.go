@@ -159,6 +159,25 @@ func (s *Scripted) read(messages []assistant.Message) asked {
 	return read
 }
 
+// Screen is the screen that the script shows under title, as show-screen
+// takes it.
+func Screen(title string) (jsontext.Value, bool) {
+	for _, question := range NewScripted().script.Questions {
+		for _, step := range question.Steps {
+			for _, call := range step.Calls {
+				var shown struct {
+					Title string `json:"title"`
+				}
+				if call.Tool == "show-screen" && json.Unmarshal(call.Input, &shown) == nil && shown.Title == title {
+					return call.Input, true
+				}
+			}
+		}
+	}
+
+	return nil, false
+}
+
 func (s *Scripted) otherwise() string {
 	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(s.Questions(), ", "))
 }

@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
-import { resolveFields } from './expr';
+import { inLocale, resolveFields } from './expr';
+import { translatableNames } from './form-locales';
 import { initialValue, isLocked, type FormValues } from './form-values';
 import { keepIconNodes } from './icon-nodes';
 import { isObject } from './json';
@@ -9,21 +10,28 @@ import type { Component, FieldPatch, FormStatePatch, Operation } from './contrac
 // A field that is locked on the page, or that conditions or the live fields' `patches` hide or disable, submits
 // nothing, as the server ignores it, and neither does an item's field that a patch hides or disables by its path, as
 // `speakers.1.role`. A patch hides, requires or disables a field on top of what its conditions make of it.
+// `firstLocale` is the form's first content locale, whose value of a translatable field the expressions read.
 export function resolveForm(
     fields: FormField[],
     values: FormValues,
     operation: Operation,
     patches: Record<string, FieldPatch> = {},
+    firstLocale = '',
 ) {
     const locked = fields
         .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
         .map(({ name }) => name);
     const shown = withoutPatchedItemFields(fields, values, operation, patches);
-    const resolved = resolveFields(fields, (excluded) => {
-        const submitted = { ...shown };
-        for (const name of [...locked, ...excluded]) delete submitted[name];
-        return submitted;
-    });
+    const translatable = translatableNames(fields);
+    const resolved = resolveFields(
+        fields,
+        (excluded) => {
+            const submitted = { ...shown };
+            for (const name of [...locked, ...excluded]) delete submitted[name];
+            return submitted;
+        },
+        translatable.length === 0 ? undefined : (submitted) => inLocale(submitted, translatable, firstLocale),
+    );
     for (const [name, patch] of Object.entries(patches)) {
         const state = resolved.states.get(name);
         if (!state) continue;

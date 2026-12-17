@@ -105,6 +105,7 @@ mod snapshot;
 mod store;
 mod tenancy;
 mod theme;
+mod translations;
 mod widgets;
 
 use crate::PanelUser;
@@ -162,6 +163,7 @@ pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
 pub use self::theme::assert_theme_conforms;
+pub use self::translations::FakeTranslations;
 pub use self::widgets::{WidgetData, dashboard_schema};
 pub use crate::form::{FormData, IntoInput};
 

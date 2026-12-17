@@ -237,7 +237,7 @@ pub(super) async fn navigation<U: PanelUser>(
     if !panel.navigation.items.iter().any(NavigationItem::is_activity) {
         entries.extend(activity_entry(panel, user).await?);
     }
-    entries.extend(pinned_screens(panel, user).await?);
+    entries.extend(screens_entry(panel, user).await?);
     Ok(group(&panel.navigation.groups, entries))
 }
 
@@ -280,38 +280,45 @@ pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: O
     Ok(ability.check(user).await?.allowed())
 }
 
-// The saved screens that their owner pinned, which the team sees too once shared, under Screens.
-async fn pinned_screens<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Vec<Entry>> {
+// Screens, for a user who may open the saved screens, after the panel's own items, with the pinned ones under it: their
+// own, and those that others pinned and shared.
+async fn screens_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
     let (Some(store), Some(assistant), Some(user)) = (&panel.ai.screens, &panel.ai.assistant, user) else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     if !assistant.admits(user).await? {
-        return Ok(Vec::new());
+        return Ok(None);
     }
-    let (base, group) = (
-        crate::screens::base_url(panel),
-        Label::from(panel.trans("screens.title", &[])),
-    );
-    let screens = store.screens(user, &crate::screens::place(panel)).await?;
-    Ok(screens
+    let base = crate::screens::base_url(panel);
+    let url = format!("{base}/screens");
+    let children = store
+        .screens(user, &crate::screens::place(panel))
+        .await?
         .into_iter()
         .filter(|screen| screen.pinned)
         .map(|screen| {
             let url = format!("{base}/screens/{}", screen.id);
-            Entry {
-                group: Some(group.clone()),
-                target: None,
-                parent: None,
-                item: schema::NavigationItem {
-                    label: screen.title,
-                    active_pattern: url.clone(),
-                    url,
-                    icon: Some(Icon::LayoutDashboard),
-                    ..schema::NavigationItem::default()
-                },
+            schema::NavigationItem {
+                label: screen.title,
+                active_pattern: format!("{url}*"),
+                url,
+                ..schema::NavigationItem::default()
             }
         })
-        .collect())
+        .collect();
+    Ok(Some(Entry {
+        group: None,
+        target: None,
+        parent: None,
+        item: schema::NavigationItem {
+            label: panel.trans("screens.title", &[]),
+            active_pattern: format!("{url}*"),
+            url,
+            icon: Some(Icon::LayoutDashboard),
+            children,
+            ..schema::NavigationItem::default()
+        },
+    }))
 }
 
 async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {

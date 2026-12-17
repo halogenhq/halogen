@@ -6,7 +6,9 @@ use laravel::http::Request;
 
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
-use crate::i18n::{self, Translator};
+use crate::form::TranslationDriver;
+use crate::form::translatable::{self, ContentLocaleSpec};
+use crate::i18n::{self, Label, Translator};
 use crate::panel_id::PanelId;
 use crate::resource::BoxFuture;
 
@@ -24,6 +26,8 @@ pub(crate) struct Localization<U> {
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
     pub(crate) formatting_locale: Option<Cow<'static, str>>,
     pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
+    pub(crate) content_locales: Vec<ContentLocaleSpec>,
+    pub(crate) translation_driver: Option<Arc<dyn TranslationDriver>>,
 }
 
 impl<U> Default for Localization<U> {
@@ -38,6 +42,8 @@ impl<U> Default for Localization<U> {
             timezone_resolver: None,
             formatting_locale: None,
             formatting_locale_resolver: None,
+            content_locales: Vec::new(),
+            translation_driver: None,
         }
     }
 }
@@ -54,6 +60,8 @@ impl<U> Clone for Localization<U> {
             timezone_resolver: self.timezone_resolver.clone(),
             formatting_locale: self.formatting_locale.clone(),
             formatting_locale_resolver: self.formatting_locale_resolver.clone(),
+            content_locales: self.content_locales.clone(),
+            translation_driver: self.translation_driver.clone(),
         }
     }
 }
@@ -243,6 +251,51 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.localization.formatting_locale_resolver = Some(Arc::new(resolve));
         self
     }
+
+    /// Adds `locale`, a BCP 47 tag such as `vi`, to the content locales that a
+    /// [`translatable`](crate::form::TextInput::translatable) field keeps a value in, after those
+    /// that came before it, labelled for the switcher at the top of the form as words or a key of
+    /// the application's catalog, read in the reader's language: an editor may write Vietnamese in
+    /// an English panel. The first is the one whose value an expression reads, and the one that a
+    /// required field needs unless it names others. A form starts in the reader's own locale when
+    /// the panel lists it, else in the first.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .content_locale("en", Forge::English)
+    ///     .content_locale("vi", Forge::Vietnamese)
+    /// ```
+    ///
+    /// The panel fails to boot when a locale isn't a BCP 47 tag, is named twice or has no label, and
+    /// when a form has a translatable field and the panel names no content locale.
+    pub fn content_locale(mut self, locale: impl Into<String>, label: impl Into<Label>) -> Self {
+        self.localization.content_locales.push(ContentLocaleSpec {
+            code: locale.into(),
+            label: label.into(),
+        });
+        self
+    }
+
+    /// Reads and writes the values of the panel's translatable fields through `driver`, which a
+    /// translations plugin gives over its package (see
+    /// [`TranslationDriver`](crate::form::TranslationDriver)).
+    ///
+    /// The panel fails to boot when a form has a translatable field and the panel has no driver, and
+    /// when the driver doesn't translate a translatable field's column.
+    pub fn translation_driver(mut self, driver: impl TranslationDriver) -> Self {
+        self.checks.sets("translation_driver");
+        self.localization.translation_driver = Some(Arc::new(driver));
+        self
+    }
+}
+
+impl<U> AnyPanel<U> {
+    /// Shares what the panel sets for every form with the request: its form defaults, and its
+    /// content locales in the request's locale.
+    pub(crate) fn share_forms(&self) {
+        self.layout.form_defaults.share();
+        translatable::share(&self.localization.content_locales);
+    }
 }
 
 pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
@@ -261,6 +314,25 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
             .iter()
             .flat_map(|(_, check)| check(&locales)),
     );
+    let fields: Vec<_> = panel
+        .resources
+        .iter()
+        .flat_map(|resource| {
+            let owner = format!("`{}`'s form", resource.identity().slug());
+            let model = resource.identity().model();
+            resource
+                .schema()
+                .form_fields()
+                .into_iter()
+                .filter(|field| field.is_translatable())
+                .map(move |field| (owner.clone(), model, field))
+        })
+        .collect();
+    problems.extend(translatable::problems(
+        &panel.localization.content_locales,
+        panel.localization.translation_driver.as_deref(),
+        &fields,
+    ));
     problems
 }
 

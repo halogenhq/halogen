@@ -98,10 +98,13 @@ impl Projection {
                     parts.unread_columns(::core::stringify!(#resource), ::core::stringify!(#model), Self::INDEX_KEYS);
                 parts.problems.extend(unread);
                 let mut edit_attributes = ::halogen::macro_support::edit_attributes(&parts.declared_schema());
-                // No column holds an extra input, so the record has none to show.
+                // No column holds an extra input or a manager's join row, so the record has neither to show.
                 let form = &parts.form;
-                edit_attributes
-                    .retain(|name| !form.fields().any(|field| field.name() == name && field.is_extra_input()));
+                edit_attributes.retain(|name| {
+                    !form
+                        .fields()
+                        .any(|field| field.name() == name && (field.is_extra_input() || field.is_join_row()))
+                });
                 for name in &edit_attributes {
                     if !Self::EDIT_KEYS.contains(&name.as_str()) {
                         parts.problems.push(::std::format!(

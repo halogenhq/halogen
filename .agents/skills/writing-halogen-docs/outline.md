@@ -146,6 +146,7 @@ Follow input through the form and look up each field's own options. Keep common 
 | `extra-inputs` | † | Collect typed input outside stored columns for confirmations, actions and pages. |
 | `drafts-and-autosave` |  | Recover drafts and handle autosave conflicts. |
 | `tree-selects` |  | Pick parents and related records in a tree while keeping the list flat. |
+| `translatable-fields` |  | Keep a text field's value in each content locale, validate every locale and keep those the panel doesn't list. |
 | `field-basics` |  | Look up labels, hints, states, spans, adjacent actions and accessibility requirements. |
 | `validation-rules` |  | Find each validation rule's name, arguments and message. |
 | `form-actions` |  | Place actions in the form and choose client behaviour. |
@@ -357,6 +358,7 @@ Expose panel operations to clients and the assistant. Keep server configuration 
 | `mcp-server` |  | Enable MCP tools, control reads and writes, confirm runs and handle tasks and limits. |
 | `http-api` |  | Expose resources and API-only panels, set preconditions and publish OpenAPI. |
 | `assistant` | † | Configure the assistant's provider, context, approvals and budgets. |
+| `screens` |  | Keep, share, pin and copy the assistant's screens, offer widgets, and read what each viewer sees and the limits. |
 | `providers` |  | Name the assistant's provider, its model and key, a compatible endpoint, a provider per user, or one of your own. |
 
 ## Extend

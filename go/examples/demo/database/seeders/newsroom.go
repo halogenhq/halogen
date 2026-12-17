@@ -13,8 +13,10 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin"
 	"demo/models"
 	"redirects"
 )
@@ -330,8 +332,29 @@ func newsroom(ctx context.Context) error {
 	if err := reviewThread(ctx, &editor, &admin); err != nil {
 		return err
 	}
+	if err := quarterScreen(ctx, panel, &admin); err != nil {
+		return err
+	}
 
 	return anvil(ctx, &editor, &admin)
+}
+
+// quarterScreen saves Linh's screen of the quarter's publishing, which the
+// assistant showed her, shared with the newsroom and pinned to its sidebar.
+func quarterScreen(ctx context.Context, place string, owner *models.User) error {
+	const name = "Publishing this quarter"
+	screen, ok := admin.Screen(name)
+	if !ok {
+		return fmt.Errorf("the script shows no screen %q", name)
+	}
+	user := strconv.FormatInt(owner.ID, 10)
+	saved, err := admin.Screens.Save(ctx, user, place, name, screen)
+	if err != nil {
+		return err
+	}
+	_, err = admin.Screens.Change(ctx, user, place, saved.ID, assistant.ScreenChanges{Shared: new(true), Pinned: new(true)})
+
+	return err
 }
 
 // Parents first.

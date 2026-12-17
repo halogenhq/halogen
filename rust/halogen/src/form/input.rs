@@ -460,6 +460,23 @@ impl FormValue for Json<BTreeMap<String, String>> {
     }
 }
 
+/// A JSON column of any JSON, such as a translatable field's map of content locales, sent as it is.
+impl FormValue for Json<Value> {
+    type Input = Json<Value>;
+
+    fn decode(value: Value) -> Option<Self::Input> {
+        Some(Json(value))
+    }
+
+    fn encode(input: Self::Input) -> Value {
+        input.0
+    }
+
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "object" }))
+    }
+}
+
 /// A JSON column of any JSON, such as a rich editor's TipTap document.
 impl FormValue for Value {
     type Input = Value;
@@ -714,8 +731,13 @@ impl FormInput {
         }
         let imported = write.imported();
         let Write {
-            values: input, check, ..
+            values: mut input,
+            check,
+            ..
         } = write;
+        if operation == Operation::Edit {
+            form.fill_translations(&mut input, record);
+        }
         if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
             access.lock_others(form, &[]);
         }
@@ -743,6 +765,13 @@ impl FormInput {
         // Each check spends one of the user's guesses, which typing mustn't.
         if check.is_none() {
             check_current_passwords(form, user, &input).await?;
+        }
+        if form.has_translatable() {
+            let panel = crate::panel::current::<U>().await?;
+            let driver = panel.localization.translation_driver.as_deref().ok_or_else(|| {
+                laravel::abort_with(500, "a translatable field needs the panel's `translation_driver`")
+            })?;
+            form.write_translations(&mut input, record, driver, &super::translatable::codes())?;
         }
         let mut writable: Vec<&str> = form.writable(operation);
         for name in &imported {
