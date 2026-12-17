@@ -67,7 +67,7 @@ Without labels and a slug of its own, Halogen derives them from the row's type. 
 
 ## Match exposed pages to storage
 
-The list always exists. The three `without_*_page` flags remove the Create, Edit and View routes and their default links. The boot check compares the enabled operations and the table's controls with the store's capabilities.
+The list always exists. The three `without_*_page` flags remove the Create, Edit and View routes and their default links. The boot check compares the enabled operations and the table's controls with the store's capabilities. `fn table` is the one hook that every resource has: a resource whose store only lists and finds its records, `without_create_page` and `without_edit_page`, leaves `fn form` out, and the boot refuses a Create or an Edit page whose form has no field.
 
 A store's writes share no database transaction. An error from a hook that runs before the write stops it. One from a hook that runs after leaves the record as the store wrote it. `form_locked` refuses a save with its reason, but the store has no row to lock, so `update` refuses a record that another process closes in the meantime. Bulk actions process each record on its own, and atomic runs fail before writing.
 

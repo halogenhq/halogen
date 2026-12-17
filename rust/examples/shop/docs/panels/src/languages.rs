@@ -126,8 +126,16 @@ pub mod label_own_fields_catalog {
     /// The words that Shop's pages show beside Halogen's messages.
     #[derive(Clone, Copy, Catalog)]
     #[catalog(
-        en = r#"{ "in_stock": "In stock", "low_stock": ":count left" }"#,
-        es = r#"{ "in_stock": "En existencias", "low_stock": "Quedan :count" }"#
+        en = r#"{
+            "in_stock": "In stock",
+            "low_stock.one": ":count unit left",
+            "low_stock.other": ":count units left"
+        }"#,
+        es = r#"{
+            "in_stock": "En existencias",
+            "low_stock.one": "Queda :count unidad",
+            "low_stock.other": "Quedan :count unidades"
+        }"#
     )]
     pub enum ShopText {
         #[key("in_stock")]
@@ -145,16 +153,17 @@ pub mod label_own_fields_catalog_2 {
     use halogen::i18n::Catalog;
     #[derive(Clone, Copy, Catalog)]
     #[catalog(
-        en = r#"{ "low_stock": ":count left" }"#,
-        es = r#"{ "low_stock": "Quedan :count" }"#
+        en = r#"{ "low_stock.one": ":count unit left", "low_stock.other": ":count units left" }"#,
+        es = r#"{ "low_stock.one": "Queda :count unidad", "low_stock.other": "Quedan :count unidades" }"#
     )]
     pub enum ShopText {
         LowStock,
     }
     //#region panels/languages/10
-    /// "3 left" in English, "Quedan 3" in Spanish.
-    pub fn low_stock(units: i32) -> String {
-        ShopText::LowStock.message_with(&[("count", &units)])
+    /// "1 unit left" or "3 units left" in English, "Queda 1 unidad" or "Quedan 3 unidades" in
+    /// Spanish.
+    pub fn low_stock(units: u64) -> String {
+        ShopText::LowStock.message_count(units, &[])
     }
     //#endregion panels/languages/10
 }

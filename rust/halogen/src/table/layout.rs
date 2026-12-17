@@ -249,7 +249,7 @@ macro_rules! column_parts {
 }
 
 column_parts!(TextColumn<V, S>, IconColumn<V, S>, ColorColumn<V>);
-column_parts!(HostColumn<V>);
+column_parts!(HostColumn<V, S>);
 
 impl<M: 'static, V: 'static> LayoutComponent<M> for ImageColumn<M, V, Described> {
     fn into_part(self) -> Part<M> {
