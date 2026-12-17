@@ -306,8 +306,9 @@ func (pg *Page[D, U]) VersionFunc(version func(ctx context.Context, user *U) (st
 	return pg
 }
 
-// WithoutActivityLog leaves the page's saves out of the panel's activity log,
-// which otherwise records each with the fields that it changed.
+// WithoutActivityLog leaves the page out of the panel's activity log, which
+// otherwise records each save with the fields that it changed, and each run
+// of a header action.
 func (pg *Page[D, U]) WithoutActivityLog() *Page[D, U] {
 	pg.engine.unlogged = true
 
@@ -412,8 +413,8 @@ func (pg *schemaPage) boot() error {
 	if pg.submit == nil && pg.version != nil {
 		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
 	}
-	if pg.submit == nil && pg.unlogged {
-		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog", pg.place(pg.slug)))
+	if pg.submit == nil && len(pg.headerActions) == 0 && pg.unlogged {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc and no HeaderActions, so the activity log records nothing of it: remove its WithoutActivityLog", pg.place(pg.slug)))
 	}
 	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))

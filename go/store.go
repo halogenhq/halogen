@@ -24,8 +24,9 @@ import (
 // order from page to page. What else it does is the method set of its type:
 // a store that finds its records is a [StoreFinder], one that creates them a
 // [StoreCreator], one that saves them a [StoreUpdater], one that deletes them
-// a [StoreDeleter], and one whose records carry a version a
-// [StoreVersioner]. The panel refuses to boot a resource with a page or an
+// a [StoreDeleter], one whose records carry a version a [StoreVersioner],
+// and one that tells a record that is gone from one that a user may not see
+// a [StoreExister]. The panel refuses to boot a resource with a page or an
 // action that its store can't serve, such as an edit page over a store that
 // doesn't save.
 //
@@ -77,6 +78,17 @@ type StoreVersioner[R any] interface {
 	Version(record *R) string
 }
 
+// StoreExister is a record store that tells a record that is gone from one
+// that the user may not see, which Find answers alike. The activity log asks
+// it about each record that Find doesn't give: the entries of one that is
+// gone, its deletion among them, show to those who may list the resource.
+// Without it, they show to nobody, since the record may be another user's.
+type StoreExister interface {
+	// Exists reports whether the store holds a record whose key is key,
+	// whoever may see it.
+	Exists(ctx context.Context, key string) (bool, error)
+}
+
 // Stored is what a store's Update wrote: the record as it is now, and
 // whether the save was stale, from a version that another save overtook, so
 // that it wrote nothing and Record is the current record.
@@ -97,6 +109,7 @@ type recordStore struct {
 	create  func(ctx context.Context, data any, values *bind.FormValues) (any, error)
 	update  func(ctx context.Context, key, version string, data any, values *bind.FormValues) (record any, stale bool, err error)
 	delete  func(ctx context.Context, key string) error
+	exists  func(ctx context.Context, key string) (bool, error)
 	version func(record any) string
 
 	// What boot makes.
@@ -131,6 +144,9 @@ func storeOf[R any, U auth.Authenticatable](source TableSource[R, U], key func(p
 	}
 	if deleter, ok := source.(StoreDeleter[U]); ok {
 		store.delete = func(ctx context.Context, key string) error { return deleter.Delete(ctx, key, auth.User[U](ctx)) }
+	}
+	if exister, ok := source.(StoreExister); ok {
+		store.exists = exister.Exists
 	}
 	if versioner, ok := source.(StoreVersioner[R]); ok {
 		store.version = valueOver(versioner.Version)

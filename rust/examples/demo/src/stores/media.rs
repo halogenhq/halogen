@@ -188,7 +188,12 @@ impl TableSource<User> for MediaStore {
 }
 
 impl RecordStore<User> for MediaStore {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update, Capability::Delete];
+    const CAPABILITIES: &'static [Capability] = &[
+        Capability::Find,
+        Capability::Update,
+        Capability::Delete,
+        Capability::Exists,
+    ];
 
     /// When the file was last written, to the nanosecond, with its size: a save of the image's name
     /// from an edit page opened before someone replaced the image writes nothing.
@@ -239,6 +244,11 @@ impl RecordStore<User> for MediaStore {
         }
         let renamed = image(&disk, &name).await?.ok_or_else(|| laravel::abort(404))?;
         Ok(Stored::Saved(renamed))
+    }
+
+    /// Every editor finds every image, so one that `find` doesn't give is gone.
+    async fn exists(&self, key: &str) -> laravel::Result<bool> {
+        Ok(image(&storage::disk(DISK)?, key).await?.is_some())
     }
 
     async fn delete(&self, key: &str, _user: &User) -> laravel::Result<()> {

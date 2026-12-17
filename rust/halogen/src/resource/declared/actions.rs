@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
+use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{ActionResult, QueuedRun, RecordLessAction};
 use crate::form::{FormSpec, Operation, UploadTarget};
 use crate::macro_support::{
@@ -162,6 +163,24 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn added_action_ran<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match record {
+                Some(record) => {
+                    let key = self.parts.model.key_of(record)?;
+                    ran_on_record(user, self.slug(), action, key, is_bulk).await
+                }
+                None => ran_on_resource(user, self.slug(), action).await,
+            }
+        })
+    }
+
     fn run_record_less_action<'a>(
         &'a self,
         user: &'a U,
@@ -174,7 +193,9 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
             trace.authorize(action.authorize(user)).await?;
             action.throttle(user, &self.parts.labels.slug).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
-            trace.write(action.run(user, input, Some(&uploads))).await
+            let result = trace.write(action.run(user, input, Some(&uploads))).await?;
+            ran_on_resource(user, self.slug(), action.name()).await?;
+            Ok(result)
         })
     }
 

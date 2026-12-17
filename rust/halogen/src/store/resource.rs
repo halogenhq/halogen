@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use super::hooks::{StoreAdditions, StoreRegistration, WrittenHooks};
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
 use crate::action::queued::TimeBudget;
+use crate::action::run::{ran_on_record, ran_on_resource};
 use crate::action::{
     ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
     DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordLessAction, RecordOutcome, ViewAction,
@@ -1974,6 +1975,24 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         forms
     }
 
+    fn added_action_ran<'a>(
+        &'a self,
+        user: &'a R::User,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match record {
+                Some(record) => {
+                    let key = key_value(record.downcast_ref::<R::Model>()?)?;
+                    ran_on_record(user, self.slug(), action, key, is_bulk).await
+                }
+                None => ran_on_resource(user, self.slug(), action).await,
+            }
+        })
+    }
+
     fn run_record_less_action<'a>(
         &'a self,
         user: &'a R::User,
@@ -1986,7 +2005,9 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             trace.authorize(action.authorize(user)).await?;
             action.throttle(user, self.slug()).await?;
             let uploads = UploadTarget::ResourceAction(self.slug().to_owned(), action.name().to_owned());
-            trace.write(action.run(user, input, Some(&uploads))).await
+            let result = trace.write(action.run(user, input, Some(&uploads))).await?;
+            ran_on_resource(user, self.slug(), action.name()).await?;
+            Ok(result)
         })
     }
 
@@ -2116,6 +2137,7 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
         Box::pin(async move {
             let store = laravel::resolve::<R::Store>().await?;
             let has_view_page = self.parts().declaration.pages.view;
+            let tells_gone = <R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&Capability::Exists);
             let mut reach = Vec::with_capacity(keys.len());
             for key in keys {
                 reach.push(match store.find(key, user).await? {
@@ -2124,6 +2146,7 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
                             route_key: has_view_page.then(|| record_key(&record)).transpose()?,
                         }
                     }
+                    None if tells_gone && !store.exists(key).await? => ActivityReach::Gone,
                     _ => ActivityReach::Hidden,
                 });
             }

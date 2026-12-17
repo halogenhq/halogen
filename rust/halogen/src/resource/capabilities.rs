@@ -1018,6 +1018,18 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         true
     }
 
+    /// Dispatches the event of a run of `action`, an action that the panel added to the resource: an
+    /// [`ActionRan`](crate::events::ActionRan) on `record`, a
+    /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
+    /// [`ResourceActionRan`](crate::events::ResourceActionRan) on none.
+    fn added_action_ran<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()>;
+
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
