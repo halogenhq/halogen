@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "`tab` opens a list's tab, which narrows it by its constraints and which the page's query carries as its `tab`, apart from the filters: \"Needs review\" keeps the posts in review that no editor took on, which the seed has none of, as each of its seven has a reviewer. The counts of the tabs that show one come in a deferred prop, each counted under its own tab's constraints alone. A reload after a write names `actionBadges` beside them, which a list whose actions count nothing leaves out.",
+    "description": "`tab` opens a list's tab, which narrows it by its constraints and which the page's query carries as its `tab`, apart from the filters: \"Needs a reviewer\" keeps the posts in review that no editor took on, which the seed has none of, as each of its seven has a reviewer. The counts of the tabs that show one come in a deferred prop, each counted under its own tab's constraints alone. A reload after a write names `actionBadges` beside them, which a list whose actions count nothing leaves out.",
     "persona": "editor",
     "steps": [
         {

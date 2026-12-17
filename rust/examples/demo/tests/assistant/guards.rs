@@ -61,6 +61,30 @@ async fn another_user_s_conversation_is_not_found_on_any_route(app: Application)
 }
 
 #[laravel::test]
+async fn each_role_is_offered_the_questions_that_it_may_do(app: Application) -> laravel::Result<()> {
+    forge().await?;
+    let _provider = app.fake_assistant();
+    app.get("/admin/forge")
+        .acting_as_past_challenge(&staff(Role::Moderator).await?)
+        .await
+        .assert_halogen()
+        .equals(
+            "panel.assistant.suggestions",
+            [
+                "Approve the pending comments that aren't spam",
+                "Delete the spam comments",
+            ],
+        );
+    app.get("/admin/forge")
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
+        .await
+        .assert_halogen()
+        .has("panel.assistant")
+        .missing("panel.assistant.suggestions");
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_admin_acting_as_someone_else_has_no_assistant(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let (admin, editor) = (staff(Role::Admin).await?, staff(Role::Editor).await?);

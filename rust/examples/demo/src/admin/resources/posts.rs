@@ -745,7 +745,7 @@ impl halogen::ResourceHooks for PostResource {
                 Tab::new("all").icon(Icon::List),
                 // The editors' queue: posts in review that no editor took on yet.
                 Tab::new("needs_review")
-                    .label("Needs review")
+                    .label("Needs a reviewer")
                     .icon(Icon::ScanEye)
                     .filter(Post::stage, Stage::InReview)
                     .constraint(Post::reviewer_id, Is::Null)
