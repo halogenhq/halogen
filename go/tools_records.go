@@ -231,12 +231,12 @@ func (e exposed) rowTitle(row schema.ResourceRecord) *string {
 
 // title names the record from no field that the exposure keeps out, or by its key. The resource's own title may be
 // computed from one of them.
-func (e exposed) title(record any) (string, error) {
+func (e exposed) title(ctx context.Context, record any) (string, error) {
 	kept := e.exposure().KeptOut
 	var title string
 	var err error
 	if kept == nil {
-		title, err = e.resource.recordTitle(record)
+		title, err = e.resource.recordTitle(ctx, record)
 	} else if !kept.Holds(e.resource.titleColumn) {
 		title, err = e.resource.columnTitle(record)
 	}
@@ -386,7 +386,7 @@ func (b *toolbox) getRecord(r *web.Request, asked getArguments) (toolReply, erro
 	if !e.resource.withoutVersionCheck {
 		answer.Version = &read.version
 	}
-	if answer.Title, err = e.title(read.record); err != nil {
+	if answer.Title, err = e.title(r, read.record); err != nil {
 		return toolReply{}, err
 	}
 	if answer.Related, err = b.related(r, e, read.record); err != nil {
@@ -568,8 +568,8 @@ func (e exposed) search(ctx context.Context, text string) ([]searchHit, error) {
 			return nil, err
 		}
 		if whole && shown.title != nil {
-			hit.Title = shown.title(one.record)
-		} else if hit.Title, err = e.title(one.record); err != nil {
+			hit.Title = shown.title(ctx, one.record)
+		} else if hit.Title, err = e.title(ctx, one.record); err != nil {
 			return nil, err
 		}
 		if whole && shown.details != nil {
@@ -595,12 +595,12 @@ type savedOutput struct {
 	Title    string `json:"title"`
 }
 
-func (e exposed) saved(about, slug string, record any) (toolReply, error) {
+func (e exposed) saved(ctx context.Context, about, slug string, record any) (toolReply, error) {
 	key, err := e.resource.routeKeyOf(record)
 	if err != nil {
 		return toolReply{}, err
 	}
-	title, err := e.title(record)
+	title, err := e.title(ctx, record)
 	if err != nil {
 		return toolReply{}, err
 	}
@@ -622,7 +622,7 @@ func (b *toolbox) createRecord(r *web.Request, asked createArguments) (toolReply
 		return toolReply{}, refusesWhole("values", err)
 	}
 
-	return e.saved(fmt.Sprintf("the record that was created in `%s`", asked.Resource), asked.Resource, record)
+	return e.saved(r, fmt.Sprintf("the record that was created in `%s`", asked.Resource), asked.Resource, record)
 }
 
 type updateArguments struct {
@@ -675,7 +675,7 @@ func (b *toolbox) updateRecord(r *web.Request, asked updateArguments) (toolReply
 		return toolReply{}, refusesWhole("values", err)
 	}
 
-	return e.saved(fmt.Sprintf("the record of `%s` that was saved", asked.Resource), asked.Resource, record)
+	return e.saved(r, fmt.Sprintf("the record of `%s` that was saved", asked.Resource), asked.Resource, record)
 }
 
 // staleRecord refuses a save over a version that the record no longer has, with the record as the user reads it.
@@ -728,7 +728,7 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		return toolReply{}, err
 	}
 	if !confirmed {
-		title, err := e.title(record)
+		title, err := e.title(r, record)
 		if err != nil {
 			return toolReply{}, err
 		}

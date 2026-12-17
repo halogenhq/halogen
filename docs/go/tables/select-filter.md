@@ -42,7 +42,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Default value](#default) | `Default` | A value, or a list of values | Opens the list filtered. |
 | [Relationship choices](#selectfilterrelationship) | `table.NewRelationshipSelectFilter` | A relationship field and a title column | Offers the related records. |
 | [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
-| [Related choice scope](#query_with) | `QueryFunc` | `func(*model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
+| [Related choice scope](#query_with) | `QueryFunc` | `func(context.Context, *model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
 | [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
 
 Also use the shared [filter options](filter-basics.md).

@@ -82,6 +82,21 @@ func Key[K any](ctx context.Context) (K, bool) {
 	return tenant.Key[K](ctx)
 }
 
+// ID returns the identity of the tenant that ctx's request is under, or of
+// the request that dispatched ctx's job or workflow, whatever its model: the
+// model's name and the tenant's key, as Publication:3, by which a
+// credential's grant names it. A plugin that doesn't know the application's
+// tenant model keeps its own rows apart by it, such as a type of tags for
+// each tenant. It reports false outside a panel's request under a tenant.
+func ID(ctx context.Context) (string, bool) {
+	current, ok := tenant.Of(ctx)
+	if !ok {
+		return "", false
+	}
+
+	return current.ID(), true
+}
+
 // URL returns the absolute URL of tenant's home in the panel of ctx's
 // request, or of the request that dispatched ctx's job: {panel}/{tenant}
 // after the panel's tenant route prefix, or on the tenant's host with a
