@@ -48,6 +48,11 @@ func (p *panel) screenURL(r *web.Request, id string) string {
 	return p.base(r) + "/screens/" + id
 }
 
+// screenToast flashes the toast of a write to a saved screen, which the page that the write redirects to shows.
+func (p *panel) screenToast(r *web.Request, key string) error {
+	return NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).Send(r)
+}
+
 // savedScreenOf is saved as its viewer, the user on r, sees it, with its owner's name when it is another's.
 func (p *panel) savedScreenOf(r *web.Request, saved assistant.SavedScreen) schema.SavedScreen {
 	shown := schema.SavedScreen{
@@ -250,6 +255,9 @@ func (p *panel) storeScreen(r *web.Request) *web.Response {
 	if err == nil && (asked.Shared != nil || asked.Pinned != nil) {
 		_, err = p.ai.screens.Change(r, auth.ID(r), place, saved.ID, assistant.ScreenChanges{Shared: asked.Shared, Pinned: asked.Pinned})
 	}
+	if err == nil {
+		err = p.screenToast(r, "screens.saved")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -304,6 +312,13 @@ func (p *panel) updateScreen(r *web.Request) *web.Response {
 	if _, err := p.ai.screens.Change(r, auth.ID(r), p.conversationPlace(r), saved.ID, changes); err != nil {
 		return web.Fail(err)
 	}
+	key := "screens.saved"
+	if asked.Source != nil {
+		key = "screens.replaced"
+	}
+	if err := p.screenToast(r, key); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Redirect(p.screenURL(r, saved.ID)).WithStatus(http.StatusSeeOther)
 }
@@ -314,6 +329,9 @@ func (p *panel) destroyScreen(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := p.ai.screens.Delete(r, auth.ID(r), p.conversationPlace(r), saved.ID); err != nil {
+		return web.Fail(err)
+	}
+	if err := p.screenToast(r, "screens.deleted"); err != nil {
 		return web.Fail(err)
 	}
 

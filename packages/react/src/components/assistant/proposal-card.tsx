@@ -33,7 +33,8 @@ export function ProposalCard({
                             {proposal.label}
                         </p>
                         {proposal.records.length > 0 && (
-                            <ul className="list-disc ps-5">
+                            // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.
+                            <ul className="flex list-disc flex-col gap-2 ps-5">
                                 {proposal.records.map((record, index) => (
                                     <li key={index}>
                                         {record.url ? (
