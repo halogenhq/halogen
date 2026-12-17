@@ -85,7 +85,7 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     await save(mine);
     const dialog = mine.getByRole('alertdialog');
     await expect(
-        dialog.getByText('Someone else saved this record'),
+        dialog.getByText('Someone else saved changes first'),
         'overlapping changes open the dialog',
     ).toBeVisible();
     await expect(dialog.getByText('Their Second Name'), 'the dialog shows their value').toBeVisible();

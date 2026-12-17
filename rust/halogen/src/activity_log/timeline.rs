@@ -8,10 +8,11 @@ use laravel::inertia::{self, Props, ProvidesScrollMetadata, ScrollMetadata};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::PAGE_SAVED;
 use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
 use crate::events::{FieldChange, MASKED, Origin};
-use crate::form::FieldAccess;
+use crate::form::{FieldAccess, FormSpec};
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
@@ -19,10 +20,11 @@ use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
-pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
+pub(crate) const WRITES: [(&str, ActivityKind, &str); 4] = [
     ("created", ActivityKind::Created, "activity.event.created"),
     ("updated", ActivityKind::Updated, "activity.event.updated"),
     ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
+    (PAGE_SAVED, ActivityKind::Updated, "activity.event.page_saved"),
 ];
 
 pub(crate) const SECURITY: [(&str, &str); 9] = [
@@ -164,6 +166,21 @@ impl Narrowing {
             access,
             withheld: Withheld::of(panel, resource, user).await?,
             actions,
+        })
+    }
+
+    pub(crate) async fn of_page<U: PanelUser>(title: String, form: &FormSpec, user: &U) -> laravel::Result<Self> {
+        let (shown, access) = form.schema_for(user).await?;
+        let mut fields = Vec::new();
+        for component in &shown.components {
+            shown_fields(component, &mut fields);
+        }
+        Ok(Self {
+            model_label: title,
+            fields,
+            withheld: Withheld::between(&form.to_schema(), &shown)?,
+            access: Arc::new(access),
+            actions: BTreeMap::new(),
         })
     }
 
