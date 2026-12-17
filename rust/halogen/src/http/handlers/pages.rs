@@ -166,7 +166,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     let sent = if page.has_version_field() {
         None
     } else {
-        input.remove(VERSION)
+        input.remove(VERSION).filter(|version| !version.is_null())
     };
     let transactions = panel.writes.database_transactions || sent.is_some();
     let mut stored = StoredFiles::default();

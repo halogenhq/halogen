@@ -14,8 +14,8 @@ pub(crate) fn changes(
         .filter(|field| !field.is_current_password())
         .filter_map(|field| {
             let name = field.name();
-            let old = before.and_then(|before| before.get(name)).unwrap_or(&Value::Null);
-            let new = after.get(name).unwrap_or(&Value::Null);
+            let old = filled(field, before.and_then(|before| before.get(name)));
+            let new = filled(field, after.get(name));
             (old != new).then(|| FieldChange {
                 field: name.into(),
                 old: shown(field, old),
@@ -23,6 +23,13 @@ pub(crate) fn changes(
             })
         })
         .collect()
+}
+
+// A password left blank is none.
+fn filled<'a>(field: &Field, value: Option<&'a Value>) -> &'a Value {
+    value
+        .filter(|value| !(field.is_password() && value.as_str() == Some("")))
+        .unwrap_or(&Value::Null)
 }
 
 fn shown(field: &Field, value: &Value) -> Value {
@@ -139,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_form_that_starts_empty_changes_each_field_that_it_fills() {
-        let after = object(json!({ "name": "The Forge", "key": null, "password": null, "gateways": null }));
+        let after = object(json!({ "name": "The Forge", "key": "", "password": null, "gateways": null }));
         assert_eq!(
             changes(&form(), None, &after),
             [change("name", Value::Null, json!("The Forge"))]

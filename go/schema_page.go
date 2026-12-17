@@ -408,12 +408,11 @@ func (pg *schemaPage) boot() error {
 	if pg.table != nil && pg.table.problem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.table.problem))
 	}
-	if pg.submit == nil {
-		for setter, set := range map[string]bool{"VersionFunc": pg.version != nil, "WithoutActivityLog": pg.unlogged} {
-			if set {
-				problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it saves nothing: remove its %s", pg.place(pg.slug), setter))
-			}
-		}
+	if pg.submit == nil && pg.version != nil {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so it has no save to check: remove its VersionFunc", pg.place(pg.slug)))
+	}
+	if pg.submit == nil && pg.unlogged {
+		problems = append(problems, fmt.Errorf("%s has no SubmitFunc, so the activity log records none of its saves: remove its WithoutActivityLog", pg.place(pg.slug)))
 	}
 	if pg.version != nil && slices.ContainsFunc(pg.inputs, func(input bind.Input) bool { return input.Field.Column == versionKey }) {
 		problems = append(problems, fmt.Errorf("%s has a VersionFunc, whose version its form sends under the name of its field version: rename the field", pg.place(pg.slug)))
@@ -503,9 +502,16 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
+	var denial *string
+	if pg.submit != nil {
+		var err error
+		if denial, err = pg.submitDenial(r); err != nil {
+			return web.Fail(err)
+		}
+	}
 	// Before the mount, so that a save between the two is a conflict rather than lost.
 	var version string
-	if pg.version != nil {
+	if pg.version != nil && denial == nil {
 		var err error
 		if version, err = pg.version(r); err != nil {
 			return web.Fail(err)
@@ -514,12 +520,6 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	data, err := pg.mounted(r)
 	if err != nil {
 		return web.Fail(err)
-	}
-	var denial *string
-	if pg.submit != nil {
-		if denial, err = pg.submitDenial(r); err != nil {
-			return web.Fail(err)
-		}
 	}
 	access, err := bind.ResolveAccess(r, pg.inputs)
 	if err != nil {
@@ -829,20 +829,23 @@ func (pg *schemaPage) changes(stored schema.ResourceRecord, input any) ([]FieldC
 		if field.CurrentPassword {
 			continue
 		}
-		name, shown := field.Field.Column, plainValue
+		name := field.Field.Column
+		old, next := filledValue(stored[name], field.Password), filledValue(submitted[name], field.Password)
+		if sameJSON(old, next) {
+			continue
+		}
 		if holdsPassword(field) {
-			shown = redactedValue
+			old, next = redactedValue(old), redactedValue(next)
 		}
-		if old, next := plainValue(stored[name]), plainValue(submitted[name]); !sameJSON(old, next) {
-			changes = append(changes, FieldChange{Field: name, Old: shown(old), New: shown(next)})
-		}
+		changes = append(changes, FieldChange{Field: name, Old: old, New: next})
 	}
 
 	return changes, nil
 }
 
-func plainValue(value jsontext.Value) jsontext.Value {
-	if value == nil {
+// A password left blank is none.
+func filledValue(value jsontext.Value, isPassword bool) jsontext.Value {
+	if value == nil || isPassword && string(value) == `""` {
 		return jsontext.Value("null")
 	}
 
@@ -850,8 +853,8 @@ func plainValue(value jsontext.Value) jsontext.Value {
 }
 
 func redactedValue(value jsontext.Value) jsontext.Value {
-	if text := string(value); text == "null" || text == `""` {
-		return jsontext.Value("null")
+	if string(value) == "null" {
+		return value
 	}
 
 	return masked
