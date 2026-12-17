@@ -86,11 +86,13 @@ A `Label` is words or a [catalog's key](../panels/languages.md#label-your-own-fi
 
 A select takes its options from one kind of source: fixed options from `options`, `enum_options` and `option_groups`, or else `boolean`, `options_with` or `search_results_with`. Each call that gives fixed options adds them after those of the calls before it, and the groups of `option_groups` follow the options without a group. A value that two options share panics as the panel boots, and so does a source of another kind beside the first. A save accepts only the values of the options.
 
-A select without any options fails the boot, since no save could choose a value:
+A select that names no source of options fails the boot, since no save could choose a value:
 
 ```text
-CustomerResource: `country` has no options to choose from: give it some with `options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`
+CustomerResource: `country` names no source of options: give it one with `options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`
 ```
+
+A source that gives no option boots, such as a query of the meetups to come that finds none on that day, and a save then chooses no value.
 
 ### Declared choices [#options-1]
 

@@ -33,6 +33,8 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
 struct ToggleButtonsSpec {
     field: Field,
     options: Vec<SelectOption>,
+    // Whether `options` gave the options, which a query may leave empty.
+    fixed: bool,
     colors: BTreeMap<String, Color>,
     icons: BTreeMap<String, Icon>,
     boolean: bool,
@@ -75,6 +77,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         let mut spec = ToggleButtonsSpec {
             field,
             options: Vec::new(),
+            fixed: false,
             colors: BTreeMap::new(),
             icons: BTreeMap::new(),
             boolean: false,
@@ -182,6 +185,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
             );
             self.spec.options.push(SelectOption::new(value, label));
         }
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
@@ -200,7 +204,7 @@ impl<M, V: FormValue, Tip> ToggleButtons<M, V, Tip> {
     {
         let name = self.spec.field.name();
         assert!(
-            self.spec.options.is_empty() && !self.spec.boolean,
+            !self.spec.fixed && !self.spec.boolean,
             "the options of the `{name}` toggle buttons are already set"
         );
         self.spec.boolean = true;
@@ -364,7 +368,8 @@ impl ToggleButtonsSpec {
             ("an icon", self.icons.keys().collect()),
             ("a tooltip", self.tooltips.keys().collect()),
         ];
-        let problem = options_problem(&self.field, &values, "`options` or `boolean`", details).or_else(|| {
+        let given = self.fixed || self.boolean;
+        let problem = options_problem(&self.field, given, "`options` or `boolean`", &values, details).or_else(|| {
             let bare = values
                 .iter()
                 .find(|value| !self.icons.contains_key(*value) || !self.tooltips.contains_key(*value))?;
@@ -378,7 +383,7 @@ impl ToggleButtonsSpec {
 
     // Whether `boolean` gave the buttons their two choices, rather than options of booleans.
     fn is_yes_or_no(&self) -> bool {
-        self.boolean && self.options.is_empty()
+        self.boolean && !self.fixed
     }
 
     fn values(&self) -> Vec<String> {

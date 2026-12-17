@@ -66,10 +66,10 @@ error[E0277]: a list modifier can't take a column of type `String`
 
 A checkbox list's options come from `options` and `enum_options`, which each add to the list, or from its [relationship](#checkboxlistbelongs_to_many). An option's label is what the user reads, and its value is the text that the column's items decode from.
 
-A list with no options has no value that a save could check, so the panel fails to boot:
+A list that names no source of options has no value that a save could check, so the panel fails to boot. An `options` call over an empty list boots, and a save then checks no value.
 
 ```text
-CustomerResource: `newsletters` has no options to choose from: give it some with `options` or `enum_options`
+CustomerResource: `newsletters` names no source of options: give it one with `options` or `enum_options`
 ```
 
 ### Declared choices [#options-1]

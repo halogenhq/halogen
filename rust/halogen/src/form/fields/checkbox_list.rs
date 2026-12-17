@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::{as_text, labelled, options_problem, unmatched_option};
+use super::select::{as_text, labelled, options_problem};
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
@@ -39,6 +39,8 @@ pub struct CheckboxList<M, V> {
 struct CheckboxListSpec {
     field: Field,
     options: Vec<SelectOption>,
+    // Whether `options` or `enum_options` gave the options, which a query may leave empty.
+    fixed: bool,
     columns: Responsive<u8>,
     bulk_toggleable: bool,
     grid_direction: Option<GridDirection>,
@@ -85,6 +87,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         let mut spec = CheckboxListSpec {
             field,
             options: Vec::new(),
+            fixed: false,
             columns: Responsive::default(),
             bulk_toggleable: false,
             grid_direction: None,
@@ -131,6 +134,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
             );
             self.spec.options.push(SelectOption::new(value, label));
         }
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
@@ -319,10 +323,8 @@ impl CheckboxListSpec {
     fn settle_details(&mut self) {
         let values: Vec<String> = self.options.iter().map(|option| option.value.clone()).collect();
         let details = [("a description", self.descriptions.keys().collect())];
-        let problem = match self.field.relationship() {
-            Some(_) => unmatched_option(&self.field, &values, details),
-            None => options_problem(&self.field, &values, "`options` or `enum_options`", details),
-        };
+        let given = self.fixed || self.field.relationship().is_some();
+        let problem = options_problem(&self.field, given, "`options` or `enum_options`", &values, details);
         self.field.set_option_problem(problem);
     }
 

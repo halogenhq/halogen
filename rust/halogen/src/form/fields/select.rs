@@ -48,6 +48,8 @@ pub(super) struct SelectSpec {
     pub(super) field: Field,
     options: Vec<SelectOption>,
     option_groups: Vec<OptionGroup>,
+    // Whether `options`, `enum_options` or `option_groups` gave the options, which a query may leave empty.
+    fixed: bool,
     descriptions: BTreeMap<String, String>,
     icons: BTreeMap<String, Icon>,
     disabled: Option<Arc<DisabledFn>>,
@@ -125,6 +127,7 @@ impl<M, V: FormValue> Select<M, V> {
         self.spec.assert_fixed_options();
         let options = self.choices(options);
         self.spec.options.extend(options);
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
@@ -160,6 +163,7 @@ impl<M, V: FormValue> Select<M, V> {
         L: Into<String>,
     {
         self.spec.assert_fixed_options();
+        self.spec.fixed = true;
         for (label, options) in groups {
             let options = self.choices(options);
             self.spec.option_groups.push(OptionGroup {
@@ -496,6 +500,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             field,
             options: Vec::new(),
             option_groups: Vec::new(),
+            fixed: false,
             descriptions: BTreeMap::new(),
             icons: BTreeMap::new(),
             disabled: None,
@@ -724,11 +729,8 @@ impl SelectSpec {
             ("a description", self.descriptions.keys().collect()),
             ("an icon", self.icons.keys().collect()),
         ];
-        let problem = if self.loads_options() {
-            unmatched_option(&self.field, &values, details)
-        } else {
-            options_problem(&self.field, &values, SELECT_SOURCES, details)
-        };
+        let given = self.fixed || self.loads_options();
+        let problem = options_problem(&self.field, given, SELECT_SOURCES, &values, details);
         self.field.set_option_problem(problem);
     }
 
@@ -772,7 +774,7 @@ impl SelectSpec {
     #[track_caller]
     fn assert_no_options(&self) {
         assert!(
-            self.options.is_empty() && self.option_groups.is_empty() && !self.loads_options(),
+            !self.fixed && !self.loads_options(),
             "the options of the `{}` select are already set",
             self.field.name()
         );
@@ -1319,14 +1321,16 @@ pub(super) fn as_text(value: Value) -> Option<String> {
 const SELECT_SOURCES: &str =
     "`options`, `enum_options`, `option_groups`, `boolean`, `options_with` or `search_results_with`";
 
-// What keeps a choice field of fixed options from booting: having none, or a detail for a value that none holds.
+// What keeps a choice field from booting: no setter of `sources` was `given`, or a detail is for a value that none of
+// its `values` holds. A source that gives no option, such as a query that finds no record, is the data's, not a problem.
 pub(super) fn options_problem<'a>(
     field: &Field,
-    values: &[String],
+    given: bool,
     sources: &'static str,
+    values: &[String],
     details: impl IntoIterator<Item = (&'static str, Vec<&'a String>)>,
 ) -> Option<SchemaError> {
-    if values.is_empty() {
+    if !given {
         return Some(SchemaError::NoOptions {
             field: [field.name()],
             sources,
@@ -1529,15 +1533,29 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the options of the `published` select are already set")]
-    fn a_boolean_select_has_no_other_options() {
-        let _ = Select::<Post, _>::new(Post::PUBLISHED)
-            .options([(true, "Open")])
-            .boolean();
+    #[should_panic(expected = "the `published` select has options of another source, which fixed options can't join")]
+    fn a_boolean_select_takes_no_fixed_options() {
+        let _ = Select::<Post, _>::new(Post::PUBLISHED).boolean().options([(1, "Open")]);
     }
 
     #[test]
-    fn a_select_without_options_fails_the_boot() {
+    #[should_panic(expected = "the options of the `priority` select are already set")]
+    fn fixed_options_leave_no_room_for_another_source() {
+        let _ = Select::new(PRIORITY)
+            .options(Vec::<(i64, &str)>::new())
+            .options_with(COUNTRY, |_: i64| async { Ok([(1, "Low")]) });
+    }
+
+    #[test]
+    fn a_select_whose_options_are_empty_allows_no_value() {
+        let none = || Select::new(STATUS).options(Vec::<(Status, &str)>::new());
+        assert_eq!(Form::<Post>::new().components((none(),)).spec.check(&[]), Ok(()));
+        assert!(errors(none(), Value::Null).is_empty());
+        assert_eq!(errors(none(), json!("draft")).len(), 1);
+    }
+
+    #[test]
+    fn a_select_without_a_source_of_options_fails_the_boot() {
         let form = Form::<Post>::new()
             .components((Select::<Post, _>::new(STATUS).descriptions([(Status::Draft, "Not live yet")]),));
         assert_eq!(

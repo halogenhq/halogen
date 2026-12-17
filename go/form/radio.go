@@ -39,6 +39,7 @@ func NewRadio[V any](field *V) *Radio {
 // the radio shows them.
 func (r *Radio) Options(options ...schema.SelectOption) *Radio {
 	r.options = append(r.options, options...)
+	r.fixed = true
 
 	return r
 }
@@ -49,6 +50,7 @@ func (r *Radio) EnumOptions[E Labeled](values ...E) *Radio {
 	for _, value := range values {
 		r.options = append(r.options, Option(fmt.Sprint(value), value.Label()))
 	}
+	r.fixed = true
 
 	return r
 }
@@ -124,11 +126,11 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	if bind.IsList(column.Type) {
 		problems = append(problems, fmt.Errorf("the %s radio chooses one value, but its column, of type %s, holds a list: use a CheckboxList", column.Column, column.Type))
 	}
-	if r.boolean && (valueType(column.Type).Kind() != reflect.Bool || len(r.options) > 0) {
+	if r.boolean && (valueType(column.Type).Kind() != reflect.Bool || r.fixed) {
 		problems = append(problems, fmt.Errorf("the %s radio chooses Yes or No, which needs a bool column and no options", column.Column))
 	}
-	if !r.boolean && len(r.options) == 0 {
-		problems = append(problems, fmt.Errorf("the %s radio has no options: call Options, EnumOptions or Boolean", column.Column))
+	if !r.boolean && !r.fixed {
+		problems = append(problems, fmt.Errorf("the %s radio names no source of options: call Options, EnumOptions or Boolean", column.Column))
 	}
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions)})...)
 	own := []validation.Rule{r.rule()}

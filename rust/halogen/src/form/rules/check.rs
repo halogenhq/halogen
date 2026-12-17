@@ -11,8 +11,9 @@ impl FormSpec {
     ///   `TextInput::new(Post::title).disabled_when(field(Post::title).filled())`: they could never
     ///   settle which fields the form submits.
     /// - Each field's `regex` pattern compiles.
-    /// - A choice field has options, what it gives them, such as a description or an icon, is for one
-    ///   of them, and toggle buttons that hide their labels give each option an icon and a tooltip.
+    /// - A choice field names a source of options, what it gives them, such as a description or an
+    ///   icon, is for one of them, and toggle buttons that hide their labels give each option an icon
+    ///   and a tooltip.
     /// - A create can't leave out a column in `required`, the columns that the model requires a
     ///   create to set, such as those its `META` marks `required`: not an `Option`, not `#[default]`,
     ///   and neither the key nor a timestamp. Each field of such a column must be required on create,
@@ -167,7 +168,7 @@ pub enum SchemaError {
         /// The option's value.
         value: String,
     },
-    /// The choice field has no options, so no value of it can be saved.
+    /// The choice field names no source of options, so no value of it can be saved.
     NoOptions {
         /// The field.
         field: [&'static str; 1],
@@ -275,7 +276,7 @@ impl fmt::Display for SchemaError {
             Self::NoOptions { field, sources } => {
                 write!(
                     f,
-                    "`{}` has no options to choose from: give it some with {sources}",
+                    "`{}` names no source of options: give it one with {sources}",
                     field[0]
                 )
             }

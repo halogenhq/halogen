@@ -61,10 +61,10 @@ error[E0277]: a boolean component can't show a column of type `OrderStatus`
 
 A radio's options come from `options` and `enum_options`, which each add to the list, or from `boolean` alone. An option's label is what the user reads, and its value is what the column decodes. The server refuses a value outside the options.
 
-A radio with no options has no value that a save could choose, so the panel fails to boot:
+A radio that names no source of options has no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
 
 ```text
-OrderResource: `shipping_method` has no options to choose from: give it some with `options`, `enum_options` or `boolean`
+OrderResource: `shipping_method` names no source of options: give it one with `options`, `enum_options` or `boolean`
 ```
 
 ### Declared choices [#options-1]

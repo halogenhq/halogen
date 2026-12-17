@@ -50,10 +50,10 @@ filament: ToggleButtons
 
 The buttons' options come from `options`, whose calls each add to the list, or from `boolean` alone. Each value fits the column's type, or its items' type on a list column, and each button sends its value when chosen. The server accepts only the values of the options, less the disabled ones.
 
-Buttons with no options have no value that a save could choose, so the panel fails to boot:
+Buttons that name no source of options have no value that a save could choose, so the panel fails to boot. An `options` call over an empty list boots, and a save then chooses no value.
 
 ```text
-ProductResource: `status` has no options to choose from: give it some with `options` or `boolean`
+ProductResource: `status` names no source of options: give it one with `options` or `boolean`
 ```
 
 ### Declared choices [#options-1]

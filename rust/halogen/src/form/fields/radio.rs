@@ -32,6 +32,8 @@ pub struct Radio<M, V> {
 struct RadioSpec {
     field: Field,
     options: Vec<SelectOption>,
+    // Whether `options` or `enum_options` gave the options, which a query may leave empty.
+    fixed: bool,
     descriptions: BTreeMap<String, String>,
     boolean: bool,
     inline: bool,
@@ -70,6 +72,7 @@ impl<M, V: FormValue> Radio<M, V> {
         let mut spec = RadioSpec {
             field,
             options: Vec::new(),
+            fixed: false,
             descriptions: BTreeMap::new(),
             boolean: false,
             inline: false,
@@ -120,6 +123,7 @@ impl<M, V: FormValue> Radio<M, V> {
             );
             self.spec.options.push(SelectOption::new(value, label));
         }
+        self.spec.fixed = true;
         self.spec.allow_options();
         self
     }
@@ -152,7 +156,7 @@ impl<M, V: FormValue> Radio<M, V> {
     {
         let name = self.spec.field.name();
         assert!(
-            self.spec.options.is_empty() && !self.spec.boolean,
+            !self.spec.fixed && !self.spec.boolean,
             "the options of the `{name}` radio are already set"
         );
         self.spec.boolean = true;
@@ -268,13 +272,14 @@ impl RadioSpec {
     fn settle_details(&mut self) {
         let details = [("a description", self.descriptions.keys().collect())];
         let sources = "`options`, `enum_options` or `boolean`";
-        let problem = options_problem(&self.field, &self.values(), sources, details);
+        let given = self.fixed || self.boolean;
+        let problem = options_problem(&self.field, given, sources, &self.values(), details);
         self.field.set_option_problem(problem);
     }
 
     // Whether `boolean` gave the radio its two choices, rather than options of booleans.
     fn is_yes_or_no(&self) -> bool {
-        self.boolean && self.options.is_empty()
+        self.boolean && !self.fixed
     }
 
     fn values(&self) -> Vec<String> {
