@@ -6,15 +6,18 @@
 //! which its calls carry as their origin, and the budget that each of a client's users has.
 
 use app::admin::profile::ProfilePage;
+use app::admin::resources::PostResource;
 use std::time::Duration;
 
 use app::models::{OauthClient, OauthToken, Publication, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth, Scope, Tool};
-use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
+use halogen::events::{
+    AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin, RecordUpdated,
+};
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
-use halogen::testing::{McpResponse, assert_security_event};
+use halogen::testing::{McpResponse, assert_security_event, assert_write_event};
 use laravel::event;
 use laravel::http::client;
 use laravel::testing::TestResponse;
@@ -22,7 +25,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::support::{Queries, anvil, forge, names, staff};
+use crate::support::{Queries, anvil, draft, forge, names, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
 const FORGE_MCP: &str = "http://localhost/admin/forge/mcp";
@@ -1054,6 +1057,45 @@ async fn a_connected_client_s_calls_carry_its_registered_name(app: Application) 
         .assert_tool_error("forbidden");
     assert_security_event::<AuthorizationDenied>(&events, |event| {
         event.actor == json!(moderator.id) && matches!(&event.origin, Origin::Mcp { client, .. } if client == "Claude")
+    });
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_connected_client_s_writes_through_the_api_carry_its_registered_name(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let linh = staff(Role::Admin).await?;
+    let post = draft(&linh, "Rust 1.92 lands").await?;
+    let client_id = register(&app).await;
+    let page = app
+        .get(authorize_at(&client_id, "read write", FORGE_API))
+        .acting_as_past_challenge(&linh)
+        .await;
+    let code = code_of(&allow(&app, &linh, &page, &["read", "write"]).await);
+    let tokens = exchange_at(&app, &client_id, &code, VERIFIER, FORGE_API).await;
+    tokens.assert_ok();
+    let api = app
+        .halogen()
+        .tenant(&forge)
+        .api(&linh)
+        .token(text(&tokens.json(), "access_token"));
+    let etag = api
+        .get::<PostResource>(post.id)
+        .await
+        .header("etag")
+        .expect("the post's ETag")
+        .to_owned();
+
+    let events = event::fake();
+    api.patch::<PostResource>(post.id, json!({ "seo_title": "Rust 1.92: what changes" }))
+        .header("if-match", &etag)
+        .await
+        .assert_ok();
+    // The activity log and the events name the client as the user saw it on the consent page.
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.key == json!(post.id) && matches!(&event.origin, Origin::Api { client, .. } if client == "Claude")
     });
     Ok(())
 }

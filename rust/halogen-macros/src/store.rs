@@ -134,7 +134,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     let record_sub_navigation = optional(built("record_sub_navigation", quote!(::halogen::SubNavigation), false)?);
     let header_widgets = optional(built("header_widgets", quote!(::halogen::widgets::Widgets), false)?);
     let footer_widgets = optional(built("footer_widgets", quote!(::halogen::widgets::Widgets), false)?);
-    let hooks = written_hooks(&function)?;
+    let hooks = written_hooks(&function);
     let simple = args.simple;
 
     // Spanned at the policy, so that a policy that lacks a method is one error there.
@@ -293,6 +293,8 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
 
             const SIMPLE: bool = #simple;
 
+            // A block that writes every hook leaves the default nothing to fill.
+            #[allow(clippy::needless_update)]
             fn hooks() -> ::halogen::macro_support::WrittenHooks<Self> {
                 ::halogen::macro_support::WrittenHooks {
                     #(#hooks)*
@@ -462,10 +464,7 @@ fn registration(args: &StoreArgs, cluster: &TokenStream) -> Registration {
 }
 
 // The hooks that the block writes, each as the field of `WrittenHooks` that it's named after.
-fn written_hooks<'a>(function: &impl Fn(&str) -> Option<&'a ImplItemFn>) -> syn::Result<Vec<TokenStream>> {
-    if let (Some(_), Some(hook)) = (function("page_heading"), function("record_heading")) {
-        return Err(crate::resource::two_headings(hook));
-    }
+fn written_hooks<'a>(function: &impl Fn(&str) -> Option<&'a ImplItemFn>) -> Vec<TokenStream> {
     let hook = |name: &str, parameters: &[&str], call: &dyn Fn(TokenStream) -> TokenStream| {
         let name = &function(name)?.sig.ident;
         let parameters: Vec<_> = parameters
@@ -477,10 +476,10 @@ fn written_hooks<'a>(function: &impl Fn(&str) -> Option<&'a ImplItemFn>) -> syn:
     };
     let runs = |name: &str, parameters: &[&str]| hook(name, parameters, &|call| quote!(::std::boxed::Box::pin(#call)));
     let gives = |name: &str| hook(name, &["record"], &|call| call);
-    Ok([
+    [
         runs("navigation_badge", &["user"]),
         runs("page_heading", &["page", "user"]),
-        runs("record_heading", &["page", "user"]),
+        runs("record_heading", &["operation", "record", "user"]),
         gives("record_title"),
         hook(
             "form_locked",
@@ -503,7 +502,7 @@ fn written_hooks<'a>(function: &impl Fn(&str) -> Option<&'a ImplItemFn>) -> syn:
     ]
     .into_iter()
     .flatten()
-    .collect())
+    .collect()
 }
 
 fn labels(args: &StoreArgs, cluster: Option<&syn::Path>) -> TokenStream {
@@ -545,20 +544,39 @@ mod tests {
     }
 
     #[test]
-    fn a_store_resource_words_its_pages_with_one_heading_hook() {
-        let headings = error(
-            TokenStream::new(),
+    fn a_store_resource_words_its_record_less_pages_and_its_records_pages_with_a_hook_each() {
+        let expanded = crate::resource::expand(
+            quote!(store = MediaStore, policy = MediaPolicy),
             quote!(
-                async fn page_heading(page: RecordLessPage, user: &User) -> laravel::Result<PageHeading> {
-                    Ok(PageHeading::default())
-                }
+                impl halogen::StoreHooks for MediaResource {
+                    fn form(form: Form<Media>) -> Form<Media> {
+                        form
+                    }
 
-                async fn record_heading(page: ResourcePage<'_, Media>, user: &User) -> laravel::Result<PageHeading> {
-                    Ok(PageHeading::default())
+                    fn table(table: Table<Media>) -> Table<Media> {
+                        table
+                    }
+
+                    async fn page_heading(page: RecordLessPage, user: &User) -> laravel::Result<PageHeading> {
+                        Ok(PageHeading::default())
+                    }
+
+                    async fn record_heading(
+                        operation: Operation,
+                        media: &Media,
+                        user: &User,
+                    ) -> laravel::Result<PageHeading> {
+                        Ok(PageHeading::default())
+                    }
                 }
             ),
-        );
-        assert!(headings.starts_with("`record_heading` words every page"), "{headings}");
+        )
+        .expect("both hooks")
+        .to_string()
+        .replace(' ', "");
+        for hook in ["page_heading:", "record_heading:"] {
+            assert!(expanded.contains(hook), "{hook}");
+        }
     }
 
     #[test]

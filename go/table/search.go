@@ -130,10 +130,10 @@ type RelatedSearch struct {
 }
 
 // NewRelatedSearch returns the column named column of the records that
-// relation, a pointer to the probe's field of a belongs_to, has_one,
-// has_many or belongs_to_many relationship, relates, for Table.Searchable,
-// as staff find an order by its customer's email while the list shows the
-// customer's name:
+// relation, a pointer to the probe's field of a relationship to one model,
+// relates, for Table.Searchable, as staff find an order by its customer's
+// email while the list shows the customer's name. A morph_to relationship
+// relates records of several models and fails the boot:
 //
 //	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Customer, "email"))
 func NewRelatedSearch[F any](relation *F, column string) *RelatedSearch {
@@ -145,11 +145,11 @@ func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
 	if err != nil {
 		return bind.RelatedColumn{}, err
 	}
-	related, err := bind.ColumnOf(relation.Related, s.column)
+	column, err := probe.RelatedColumnOf(relation, s.column)
 	if err != nil {
 		return bind.RelatedColumn{}, err
 	}
-	column, err := probe.RelatedColumnOf(relation, s.column)
+	related, err := bind.ColumnOf(relation.Related, s.column)
 	column.Text = isText(related.Type)
 
 	return column, err

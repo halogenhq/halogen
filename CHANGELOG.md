@@ -120,6 +120,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core` exports `keepPageOnRefusal` in place of `refusedWriteToasts`.
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
+- **Breaking:** Rust: `record_heading` words the Edit and View pages, and takes the page's `Operation` and its record in place of a `ResourcePage`, as Go's `RecordHeadingFunc` does. A resource may write it beside `page_heading`, which the attribute refused.
+- **Breaking:** Rust: the boot refuses a schema page with a `version` whose form has a field named `version`, which failed the page's requests, and `#[halogen::page]` refuses a `version` without a `submit`, as Go's boot does.
+- **Breaking:** Rust: `Credential::Oauth` takes the client's registered `name`. A write through the HTTP API with an OAuth token names the client by it in `Origin::Api`, as Go and the MCP server do, where it held the client's row ID.
+- **Breaking:** Rust: no record page takes the slug `create` or `action-downloads`, and no nested resource `action-downloads`, as in Go.
+- **Breaking:** Go: a panel with a home dashboard refuses a resource or a page at `actions` or `fields`, whose routes the dashboard takes, as in Rust. `new`, `manifest.webmanifest` and the account pages' default paths refuse a tenant's slug alone, and `activity` refuses a slug while the panel shows the Activity page.
+- Go: the sidebar puts a panel's pages in the order that the panel registered them, whatever their kind, and a cluster where its first member came, a resource or a page, as Rust does. It put the dashboards, then the schema pages, then the custom pages, and a cluster among the resources.
 - A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
@@ -149,7 +155,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: a repeatable entry's second `Schema` adds its components after the first's, and a second `Table` replaces the first's columns, as in Rust.
 - **Breaking:** Rust: a `TernaryFilter`'s `query_with` takes the choice as a `bool`, and runs only once the user chooses yes or no, as Go's `QueryFunc` does. A blank filter keeps every record, a guest's list included. `query_with` on a ternary filter of a column fails the boot, as in Go: name a filter of a query with `TernaryFilter::query`.
 - **Breaking:** Rust: a default page size outside the table's sizes, and two tabs of one name, fail the boot, as in Go. The list opened at the first size, and the second tab hid behind the first.
-- Go: a list's search looks in a column of a `has_one`, `has_many` or `belongs_to_many` relationship's records, through `table.NewRelatedSearch` or a relationship column's `Searchable`, as in Rust. Through a `belongs_to`, every search mode reads up to 1,000 matching keys first, where the full-text mode alone did.
+- Go: a list's search looks in a column of the records of any relationship to one model, polymorphic and through ones included, through `table.NewRelatedSearch` or a relationship column's `Searchable`, as in Rust. A `morph_to` fails the boot, as it fails to compile in Rust. Through a `belongs_to`, every search mode reads up to 1,000 matching keys first, where the full-text mode alone did.
 
 ### Fixed
 

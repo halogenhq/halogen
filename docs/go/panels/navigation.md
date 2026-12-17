@@ -23,7 +23,7 @@ Name each group by its label, which a resource's `NavigationGroup` and a page's 
 
 A group's name is a label: words such as `"Catalog"`, or a label of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog). An item joins the group whose label has the same key, a catalog's key or the words themselves, so it finds its group in every language.
 
-Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items with a `NavigationSort` come first, lowest first, and registration order breaks ties.
+Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items with a `NavigationSort` come first, lowest first. Ties and unsorted items keep the panel's order: its resources, then its dashboards, schema pages, custom pages and clusters as it registered them, each cluster where its first member came, then its links.
 
 A resource's `ViewAny` or a page's policy decides whether its link shows, and an empty group disappears. A resource's, a page's or a dashboard's `WithoutNavigation` leaves out its link, and its routes stay open. Account and tenant pages have menus of their own.
 

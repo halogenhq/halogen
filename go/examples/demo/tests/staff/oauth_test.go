@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -792,6 +793,28 @@ func TestAConnectedClientsCallsCarryItsRegisteredName(t *testing.T) {
 	clientOf(t, client, claude.user).Token(tokens.AccessToken).Tool("list-records", map[string]any{"resource": "staff"}).AssertToolError("forbidden")
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
 		return e.Actor == fmt.Sprint(claude.user.ID) && e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "Claude"
+	})
+}
+
+func TestAConnectedClientsWritesThroughTheAPICarryItsRegisteredName(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	script := connects(t, client, models.RoleAdmin)
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: script.user.ID, Title: "Zephyr 1.92 lands", Slug: "zephyr-1-92-lands"}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	page := script.ask("read write", "resource", forgeAPI).AssertOK()
+	tokens := script.exchange(script.answer(script.allow(page, "read", "write")).Get("code"), "resource", forgeAPI).AssertOK().JSON[issued]()
+	api := halogentest.NewAPI(t, client, "admin", "/admin/forge/api", nil).Token(tokens.AccessToken)
+	etag := api.Get("posts", post.ID).AssertOK().Header.Get("ETag")
+	events := eventtest.New(client)
+
+	api.WithHeader("If-Match", etag).Patch("posts", post.ID, map[string]any{"seo_title": "Zephyr 1.92: what changes"}).AssertOK()
+	// The activity log and the events name the client as the user saw it on
+	// the consent page.
+	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool {
+		return e.Resource == "posts" && e.Origin.Kind == schema.ActivityOriginKindAPI && e.Origin.Client == "Claude"
 	})
 }
 
