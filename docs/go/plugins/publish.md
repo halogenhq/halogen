@@ -15,6 +15,8 @@ filament: Plugins
 
 Package a [working plugin](build.md) so another application can install it with `go get` and one registration per panel. The module carries its browser files, settings and migrations. What it needs from an application's user or resources, it asks for with interfaces.
 
+A plugin's module is released by its own tags. The Halogen module that it builds on [carries no release tag](../getting-started/compatibility.md#one-version-for-every-piece) until the Go edition reaches the Rust edition's features, so a plugin requires [a commit of it](#build-the-crate-on-its-own).
+
 ## Generate the module [#generate-the-crate]
 
 Generate a maintenance banner with a custom element. `--repository` is required, since the module path is the repository's `go/` directory.
@@ -27,7 +29,7 @@ The package and its release files are in `packages/halogen-maintenance-banner`.
 
 | File | Purpose |
 |---|---|
-| `go/go.mod` | Module path, Go version and the Halogen release that generated it |
+| `go/go.mod` | Module path, Go version and the version of Halogen that generated it |
 | `go/plugin.go` | Plugin, settings, installation and embedded module |
 | `go/dist/` | Files embedded by the module |
 | `go/resources/js/halogen/` | JSON Schema for the notice props with `--element` |
@@ -95,12 +97,12 @@ the maintenance-banner plugin (*maintenancebanner.Plugin[shop/models.User]) was 
 
 Rebuilding Go alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version.
 
-Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor. Require it in `go.mod`, and show which plugin releases go with which Halogen minor in the README.
+Stay below `v1.0.0` while your module requires an untagged Halogen, whose public API may change in any commit. Say in the README which Halogen version each release of yours was tested on, as `go list -m halogenhq.dev/halogen` prints it, and which Laravel minor that version runs on.
 
 ```md {title="README.md"}
-| halogenhq.dev/halogen | github.com/acme/halogen-maintenance-banner/go |
-|---|---|
-| 0.4 | 0.1 |
+| github.com/acme/halogen-maintenance-banner/go | halogenhq.dev/halogen | go.laravel.com |
+|---|---|---|
+| v0.1.0 | v0.0.0-20261216213021-4bf327af4907 | 0.4 |
 ```
 
 ## Make it a plugin of any panel
@@ -193,26 +195,36 @@ git ls-files go
 
 ## Build the module on its own [#build-the-crate-on-its-own]
 
-The module imports no database driver, which the application normally supplies in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database.
+Require Halogen by the commit that you build on. In `go/`, take the latest one of its `main` branch:
 
 ```shell
 cd go
+go get halogenhq.dev/halogen@main
 go mod tidy
-go vet ./...
-go test ./...
 ```
 
-The generated `go.mod` requires the Halogen release that generated it. `go mod tidy` adds Laravel for Go at the version that release requires.
+Go writes the commit as a pseudo-version, with its time and its hash, and adds Laravel for Go at the version that Halogen requires.
 
 ```text {title="go/go.mod"}
 module github.com/acme/halogen-maintenance-banner/go
 
 go 1.27
 
-require halogenhq.dev/halogen v0.4.0
+require halogenhq.dev/halogen v0.0.0-20261216213021-4bf327af4907
 ```
 
-Commit `go.sum` with it. A `replace` directive in your `go.mod` applies to your own builds alone, so an application never sees it.
+An application builds one Halogen, the highest version that it or any of its plugins requires. One on a later commit builds your plugin against that commit. One on an earlier commit moves up to yours when it installs the plugin. So keep the requirement at the oldest commit that has what you use, and raise it with a release of your own, tested on the commit that you raise it to.
+
+Every release of the Halogen module is higher than a `v0.0.0` pseudo-version. When the first one appears, require it, and follow its tags from there.
+
+Commit `go.sum` with `go.mod`. A `replace` directive applies to your own builds alone, so an application never sees it.
+
+The module imports no database driver, which the application normally supplies in `laravel.Options.Drivers`. The generated tests list SQLite's and PostgreSQL's drivers, and MySQL's with `--migration`. They run on SQLite in memory unless `DATABASE_URL` names another database.
+
+```shell
+go vet ./...
+go test ./...
+```
 
 ## Test the module [#test-the-crate]
 
@@ -245,7 +257,7 @@ The matrix runs SQLite in memory and a service container for PostgreSQL 19. With
 
 For compiled CSS, add the stylesheet build to `bundle` before its check, which then fails on a stylesheet that isn't committed as the build writes it. The workflows pin actions by commit and Dependabot proposes updates.
 
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes the Halogen version that `go.mod` requires, then each tagged release after it that is compatible and not retracted. Before Halogen's first tag, the required version is the only one. On each version the check boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that is compatible and not retracted. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. While Halogen has no release, that is the required version alone, so a change on its `main` branch shows once you raise the requirement.
 
 The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
 
@@ -270,7 +282,7 @@ The check's database has no table but the plugin's, so let that resource answer 
 
 ## Publish
 
-Document installation, panel setters, environment variables and supported releases in the README. List editions and renderers. Include any required user interface and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
+Document installation, panel setters, environment variables and the versions that you tested in the README. List editions and renderers. Include any required user interface and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
 
 A Go module has no registry to upload to. The module lives in `go/`, so its version is a tag with that prefix.
 
@@ -279,7 +291,7 @@ git tag go/v0.1.0
 git push origin go/v0.1.0
 ```
 
-The tag runs the generated `release.yml`, which asks the Go module proxy for the version and needs no token. pkg.go.dev then lists it. The proxy keeps a version once it has served it, so fix a bad release with a higher version and a `retract` directive in its `go.mod`, and never move a tag.
+The tag runs the generated `release.yml`, which asks the Go module proxy for the version and needs no token. pkg.go.dev then lists it. The release can require Halogen's pseudo-version, and an application installs it with `go get github.com/acme/halogen-maintenance-banner/go`. The proxy keeps a version once it has served it, so fix a bad release with a higher version and a `retract` directive in its `go.mod`, and never move a tag.
 
 From v2, Go wants the major version in the module path, such as `github.com/acme/halogen-maintenance-banner/go/v2`.
 

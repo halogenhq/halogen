@@ -69,7 +69,7 @@ The row action uses View access. Its handler receives the slug and route key thr
 
 The column callback receives the slug, the current page's route keys and an optional user. It looks up [activity entries](activity-log.md) by primary key. This comparison works directly for customers, whose route key is their ID. For orders and products, translate numbers or slugs to IDs before counting and return the counts under the original route keys.
 
-Missing values leave empty cells. Added columns support neither sorting nor search.
+A record without a value shows an empty cell, or the column's `placeholder`. Added columns support neither sorting nor search, and exports leave them out.
 
 | Addition | Type | Required access |
 |---|---|---|

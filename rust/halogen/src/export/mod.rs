@@ -45,7 +45,7 @@ pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
 pub use format::Xlsx;
 pub use format::{Csv, ExportFormat, ExportedColumn, IntoExportFormats};
 pub(crate) use queued::{
-    DIRECTORY, batch_name, file_path, owner, owner_key, panel_url, place, work_directory, workplace_owner,
+    DIRECTORY, batch_name, file_path, owner, owner_id, owner_key, panel_url, place, work_directory, workplace_owner,
 };
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 

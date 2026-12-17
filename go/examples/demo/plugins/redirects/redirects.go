@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -86,6 +87,10 @@ type PostLinks interface {
 	// Slugs returns the slugs of the posts that the website serves, which
 	// the redirects that lead nowhere miss.
 	Slugs(ctx context.Context) ([]string, error)
+	// Titles returns the titles of the posts whose keys are ids, by key,
+	// which the list of the redirects shows beside the links that each post
+	// kept.
+	Titles(ctx context.Context, ids []int64) (map[int64]string, error)
 }
 
 // Config is the plugin's settings, which the deploy sets.
@@ -194,6 +199,14 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	}
 	panel.
 		Resources(resource).
+		// Only the application reads its posts' titles, so the list gets
+		// their column here.
+		ResourcesFunc(func(added halogen.PanelResource[U], additions *halogen.ResourceAdditions[U]) *halogen.ResourceAdditions[U] {
+			if added != halogen.PanelResource[U](resource) {
+				return additions
+			}
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor"))
+		}).
 		Pages(page).
 		NavigationItems(searchConsole).
 		RenderHooks(
@@ -216,6 +229,36 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			Components("RedirectsNotice", "BrokenLinksNotice").
 			Stylesheets("redirects.css").
 			Schema(1))
+}
+
+// The title of the post that kept each of the redirects whose keys are keys.
+func (p *Plugin[U]) postTitles(ctx context.Context, _ string, keys []string, _ *U) (map[string]any, error) {
+	var ids []int64
+	for _, key := range keys {
+		if id, err := strconv.ParseInt(key, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	kept, err := model.Query[Redirect]().WhereIn("id", ids).WhereNotNull("post_id").Get(ctx)
+	if err != nil || len(kept) == 0 {
+		return nil, err
+	}
+	posts := make([]int64, len(kept))
+	for i, redirect := range kept {
+		posts[i] = *redirect.PostID
+	}
+	titles, err := p.links.Titles(ctx, posts)
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]any{}
+	for _, redirect := range kept {
+		if title, ok := titles[*redirect.PostID]; ok {
+			values[strconv.FormatInt(redirect.ID, 10)] = title
+		}
+	}
+
+	return values, nil
 }
 
 // Boot refuses to start with a post path under the path of a panel that

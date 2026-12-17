@@ -37,7 +37,7 @@ A create and a delete each write an entry, and an update writes one only when it
 
 Inside a [write transaction](../concepts/writes.md), the entry rolls back with the record. Otherwise Halogen records it when it dispatches the event after the write.
 
-The log also keeps the logins, logouts, password resets, refused authorizations, export downloads and import starts that have an actor. A failed login has none and goes to the security log alone.
+The log also keeps the logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor. An import's end gives the rows written and refused. A failed login has none and goes to the security log alone.
 
 The [origin](../reference/events.md#write-events) tells readers how the actor made the change: an [MCP](../integrations/mcp-server.md) entry reads “Olivia Martin via Claude”, and [API](../integrations/http-api.md) and [assistant](../integrations/assistant.md) entries read “via the API” and “via the assistant”. Client tokens stay private.
 

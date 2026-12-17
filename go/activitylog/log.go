@@ -148,5 +148,8 @@ func (l *Log[U]) Listen(app *laravel.Registrar, p halogen.ActivityPanel[U]) {
 		laravel.Listen(func(ctx context.Context, e halogen.ImportStarted) error {
 			return save(ctx, e.Panel, e.Resource, e.Actor, "import_started", nil, nil, []halogen.FieldChange{detail("rows", e.Rows)})
 		}),
+		laravel.Listen(func(ctx context.Context, e halogen.ImportEnded) error {
+			return save(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), nil, nil, []halogen.FieldChange{detail("written", e.Written), detail("refused", e.Refused)})
+		}),
 	)
 }

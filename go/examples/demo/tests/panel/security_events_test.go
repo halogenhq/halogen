@@ -64,7 +64,7 @@ func TestADeniedRequestIsASecurityEvent(t *testing.T) {
 	}
 }
 
-func TestAnExportsDownloadAndAnImportsStartAreOnTheTrail(t *testing.T) {
+func TestAnExportsDownloadAndAnImportAreOnTheTrail(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	events := eventtest.New(client)
@@ -85,6 +85,9 @@ func TestAnExportsDownloadAndAnImportsStartAreOnTheTrail(t *testing.T) {
 		AssertRedirect("/admin/forge/posts")
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.ImportStarted) bool {
 		return e.Panel == "/admin" && e.Resource == "posts" && e.Actor == actor && e.Rows == 2
+	})
+	halogentest.AssertSecurityEvent(t, events, func(e halogen.ImportEnded) bool {
+		return e.Panel == "/admin" && e.Resource == "posts" && e.Actor == actor && e.End == halogen.ImportEndFinished && e.Written+e.Refused == 2
 	})
 }
 
