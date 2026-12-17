@@ -65,7 +65,7 @@ mod approval {
                 json!({
                     "resource": "orders",
                     "action": "mark-as-shipped",
-                    "key": "87202",
+                    "keys": ["87202"],
                 }),
             ),
             Reply::text("Order #87202 is with the carrier."),

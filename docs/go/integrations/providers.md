@@ -11,7 +11,7 @@ prerequisites:
   - integrations
 ---
 
-The in-panel assistant answers through a provider: a model behind an API that your application chooses and pays for. Halogen speaks three wires itself, Anthropic's Messages API, OpenAI's Responses API and the Chat Completions that other endpoints share, and runs the tools, the approvals and the conversation on your server whichever answers.
+The [in-panel assistant](assistant.md) answers through a provider: a model behind an API that your application chooses and pays for. Halogen speaks three wires itself, Anthropic's Messages API, OpenAI's Responses API and the Chat Completions that other endpoints share. Whichever answers, the tools, the approvals and the conversation run on your server.
 
 ## Name the provider in the environment
 
@@ -28,9 +28,17 @@ ANTHROPIC_API_KEY=sk-ant-...
 | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
 | `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: set `OLLAMA_MODEL` |
 
-Without `AI_PROVIDER`, the assistant is off, even where a key is set: an application that holds a key for its own features never sends the panel's records by accident. `OLLAMA_URL` is `http://localhost:11434/v1` unless set. These are the names that Laravel's AI SDK reads.
+These are the names that Laravel's AI SDK reads. `OLLAMA_URL` is `http://localhost:11434/v1` unless set.
 
-A value that names none of the three, or a provider without its key or model, fails each answer with that problem in the log, and `halogen:doctor` reports it. The user reads that the assistant isn't available.
+Without `AI_PROVIDER`, the assistant is off, even where a key is set, so an application that holds a key for its own features never sends the panel's records by accident. A saved screen still opens while it is off.
+
+A value that names none of the three, or a provider without its key or model, stops the boot. `laravel.New` returns the problem:
+
+```text
+halogen: the admin panel's assistant: AI_PROVIDER is anthropic, and ANTHROPIC_API_KEY isn't set
+```
+
+A panel whose assistant sets `Provider` or `ProviderFunc` in code reads none of these.
 
 ## Choose the model
 
@@ -69,7 +77,7 @@ This one wraps the Anthropic provider and logs each step's tokens:
 
 ::include[../../../go/examples/shop/docs/integrations/providers/metered/provider.go#integrations/providers/metered-provider]{meta='title="admin/assistant.go"'}
 
-A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It yields an error before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors must never show the key.
+A provider keeps no state between steps: the assistant holds the conversation and runs the tools. It yields an error before its first event when the provider refuses the request, and an error in the stream ends the step. Its errors never show the key.
 
 ## How the requests go
 
@@ -83,7 +91,7 @@ A request that a `429`, a `5xx` or a lost connection fails before its first even
 
 ## See also
 
-- How-to: [Serve an MCP server](mcp-server.md)
+- How-to: [Add the in-panel assistant](assistant.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)
-- Explanation: [One panel, three interfaces](../concepts/three-doors.md)
+- Testing: [Test the assistant](../testing/assistant.md)
 - Reference: [Commands](../reference/commands.md)

@@ -27,7 +27,7 @@ Register the store with `Conversations`, then the assistant. `Register` returns 
 - `Suggestions` are the questions that it offers to start with, six at most.
 - `Instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 
-The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and `halogen:doctor` says why a panel has none. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
+The assistant is off until the environment names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and a provider that it names without its key or model stops the boot. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
 
 ## Choose who opens it
 
