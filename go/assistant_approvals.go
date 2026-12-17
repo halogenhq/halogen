@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
 	"net/http"
@@ -28,9 +29,15 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var written schema.ApprovalsWrite
-	if err := json.Unmarshal(body, &written, json.RejectUnknownMembers(true)); err != nil || len(written.Answers) == 0 {
-		return web.Fail(web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity"))
+	written, err := readBody[schema.ApprovalsWrite](body, "answers")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !eachAnswers(body) {
+		return web.Invalid("body", "Each answer takes its proposal's `id` and `approved`.")
+	}
+	if len(written.Answers) == 0 {
+		return web.Invalid("answers", p.trans(r, "assistant.errors.answers", nil))
 	}
 	messages, err := p.ai.conversations.Messages(r, conversation.ID)
 	if err != nil {
@@ -153,4 +160,18 @@ type declined struct {
 	Error   string  `json:"error"`
 	Message string  `json:"message"`
 	Reason  *string `json:"reason"`
+}
+
+// eachAnswers is whether each of the body's answers names its proposal and says whether the user approved it.
+func eachAnswers(body []byte) bool {
+	var named struct {
+		Answers []map[string]jsontext.Value `json:"answers"`
+	}
+	if json.Unmarshal(body, &named) != nil {
+		return false
+	}
+
+	return !slices.ContainsFunc(named.Answers, func(answer map[string]jsontext.Value) bool {
+		return answer["id"] == nil || answer["approved"] == nil
+	})
 }

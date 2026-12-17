@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -188,9 +189,13 @@ func (p *panel) budgetDay(ctx context.Context) (time.Time, time.Time) {
 
 // The user's message, as the contract writes it.
 func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, error) {
-	message, err := r.JSON[schema.ConversationMessageWrite]()
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return message, web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity")
+		return schema.ConversationMessageWrite{}, err
+	}
+	message, err := readBody[schema.ConversationMessageWrite](body, "text")
+	if err != nil {
+		return message, err
 	}
 	switch {
 	case strings.TrimSpace(message.Text) == "":
@@ -202,6 +207,30 @@ func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, er
 	}
 
 	return message, nil
+}
+
+// readBody reads a body as the contract's type T, with each of the members that it requires, and refuses another
+// shape at body.
+func readBody[T any](body []byte, required ...string) (T, error) {
+	var read T
+	var members map[string]jsontext.Value
+	if json.Unmarshal(body, &members) != nil {
+		return read, refusedInput("body", "The body must be a JSON object.")
+	}
+	for _, name := range required {
+		if members[name] == nil {
+			return read, refusedInput("body", fmt.Sprintf("The body takes `%s`.", name))
+		}
+	}
+	if err := json.Unmarshal(body, &read, json.RejectUnknownMembers(true)); err != nil {
+		message := "The body isn't what the contract takes."
+		if semantic, ok := errors.AsType[*json.SemanticError](err); ok && semantic.JSONPointer != "" {
+			message = fmt.Sprintf("The body's `%s` isn't what the contract takes.", semantic.JSONPointer)
+		}
+		return read, refusedInput("body", message)
+	}
+
+	return read, nil
 }
 
 // The most characters of a message, and the most that it shares.
