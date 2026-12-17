@@ -1,6 +1,6 @@
-use super::related::related;
+use super::related::{Related, related};
 use super::{Frame, LayoutChild, LayoutSpec, layout};
-use crate::form::{Field, IntoComponents};
+use crate::form::{Field, FormComponent, FormSpec, IntoComponents};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Holds components without any chrome, to lay them out in its own columns, place them in its
@@ -116,6 +116,22 @@ impl<C: LayoutChild + ?Sized> Group<C> {
 }
 
 layout!(Group, "group", infolist);
+
+impl FormSpec {
+    /// Adds a group of `form`'s fields, a relation manager's `join_row_form`, which edits the join row of the
+    /// manager's record under [`JOIN_ROW`](crate::macro_support::JOIN_ROW), on its edit and View modals. `J` is the join
+    /// row's type.
+    pub fn add_join_row<J: 'static>(&mut self, form: FormSpec, label: String) {
+        let mut layout = Group::<dyn FormComponent<()>>::new().hidden_on(schema::Operation::Create);
+        layout.spec.frame.columns = form.columns;
+        // A join row has no key of its own: the owner and the related record name it.
+        let related = Related::new::<J>(crate::macro_support::JOIN_ROW, "", Some(label), form);
+        layout.spec.frame.name(&related.field);
+        layout.spec.related = Some(related);
+        self.add(IntoComponents::<dyn FormComponent<()>>::into_components((layout,)));
+    }
+}
+
 related!(Group, "group", Group::new());
 
 impl Frame for GroupFrame {

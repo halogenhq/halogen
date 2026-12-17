@@ -20,8 +20,8 @@ use crate::resource::{Exposure, ModelResource};
 /// ```
 ///
 /// The credential's scopes and the user's policies narrow what it opens, and never the other way
-/// round (see [`ai::can`](crate::ai::can)). An action or a bulk action that the resource doesn't
-/// run fails the panel's boot, naming both.
+/// round. An action or a bulk action that the resource doesn't run fails the panel's boot, naming
+/// both.
 pub struct AiAccess<R> {
     exposure: Exposure,
     resource: PhantomData<fn() -> R>,

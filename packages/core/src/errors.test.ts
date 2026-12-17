@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { errorDescription, errorsUnder, refusedWriteToasts } from './errors';
+import { errorDescription, errorsUnder, keepPageOnRefusal, refusedWriteToasts } from './errors';
 
 describe('refusedWriteToasts', () => {
     const t = wordsOf({
@@ -52,5 +52,21 @@ describe('errorDescription', () => {
         expect(errorDescription(t, { status: 410, message: 'The link expired.' })).toBe('The link expired.');
         expect(errorDescription(t, { status: 403, message: '' })).toBe('You may not open this page.');
         expect(errorDescription(t, { status: 404, message: 'Not Found' })).toBe('It is gone.');
+    });
+});
+
+describe('keepPageOnRefusal', () => {
+    const t = wordsOf({ 'errors.forbidden': 'Forbidden' });
+
+    it('hands each toast of a refusal to `notify` alone, and lets an ended session through', () => {
+        const notify = vi.fn();
+        const refused = keepPageOnRefusal(t, notify)!;
+        const data = { props: { error: { message: 'Only moderators approve.' } } };
+        expect(refused({ status: 403, data } as never)).toBe(false);
+        expect(notify.mock.calls).toEqual([
+            [expect.objectContaining({ status: 'danger', body: 'Only moderators approve.' })],
+        ]);
+        expect(refused({ status: 401, data: {} } as never)).toBeUndefined();
+        expect(notify).toHaveBeenCalledOnce();
     });
 });

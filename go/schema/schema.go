@@ -733,6 +733,9 @@ type FieldBase struct {
 	ReadOnly *bool `json:"readOnly,omitzero"`
 	// Required is whether both the create and the edit page require a value.
 	Required bool `json:"required"`
+	// RequiredLocales is the content locales that a translatable field requires a value in, by default
+	// the form's first.
+	RequiredLocales []string `json:"requiredLocales,omitzero"`
 	// RequiredOn is the one page that requires a value, when only one does, such as a password
 	// required on create.
 	RequiredOn []Operation `json:"requiredOn,omitzero"`
@@ -740,6 +743,11 @@ type FieldBase struct {
 	RequiredWhen *Expr `json:"requiredWhen,omitzero"`
 	// SuffixActions is the actions after the input, inside its box.
 	SuffixActions []FormAction `json:"suffixActions,omitzero"`
+	// Translatable is whether the field's value is a map of the form's content locales to a value each,
+	// as `{"en": "Hello", "vi": "Xin chào"}`. The form shows the active locale's, keeps every locale's
+	// unsaved input as the user switches, and submits the whole map. Its errors name the locale, as
+	// `title.vi`.
+	Translatable *bool `json:"translatable,omitzero"`
 	// VisibleTo is whether a policy decides who sees the field (`visible_for`): the page then tells no
 	// other user about it, such as by the focus that a user shows on it.
 	VisibleTo *bool `json:"visibleTo,omitzero"`
@@ -900,6 +908,9 @@ type Form struct {
 	Columns Responsive[int] `json:"columns"`
 	// Components is the form's fields, entries and layouts, in order.
 	Components []Component `json:"components"`
+	// Locales is the content locales that the form's translatable fields hold a value in, and the one
+	// that it shows first. Absent from a form without a translatable field.
+	Locales *FormLocales `json:"locales,omitzero"`
 	// Locked is whether the record can't be saved as it stands, as a resource's `form_locked` or the
 	// form's `disabled_when` decides. The renderer then offers no Save and no save shortcut, since the
 	// server refuses the save with a `409`.
@@ -920,6 +931,26 @@ type FormAction struct {
 
 	// Transform is what the action does in the browser alone.
 	Transform *FormTransform `json:"transform,omitzero"`
+}
+
+// FormLocales is the content locales of a form with translatable fields: each that the switcher offers,
+// in the panel's order, and the one that the form shows first. The content locale is apart from the
+// interface's language: an editor may write Vietnamese in an English panel.
+type FormLocales struct {
+	// Active is the locale that the form shows first, one of `available`.
+	Active string `json:"active"`
+	// Available is the locales that the switcher offers, in the panel's order. The first is the one
+	// whose value an expression over a translatable field reads, in the browser and on the server
+	// alike.
+	Available []ContentLocale `json:"available"`
+}
+
+// ContentLocale is a content locale that a form's switcher offers.
+type ContentLocale struct {
+	// Code is its BCP 47 tag, such as `vi`, under which a translatable field's value holds it.
+	Code string `json:"code"`
+	// Label is its name in the interface's language, such as "Vietnamese".
+	Label string `json:"label"`
 }
 
 // FormStatePatch is what a live field's `after_state_updated` changed in its form, which the form

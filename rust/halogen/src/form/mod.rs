@@ -48,7 +48,9 @@ pub(crate) use fields::relation::relation_name;
 pub use fields::repeater::{ItemList, MAX_ITEMS_FOR_PROCESSING, Repeater, TableColumn};
 pub(crate) use fields::repeater::{format_items, item_fields, item_form_fields, located};
 pub use fields::repeater_relationship::{Child, ChildHook, ChildMoment, HasMany, ItemKeys};
-pub(crate) use fields::repeater_relationship::{ChildPolicy, ChildWrite, ChildWrites, Children, kept_children_error};
+pub(crate) use fields::repeater_relationship::{
+    ChildPolicy, ChildWrite, ChildWrites, Children, RecordValues, kept_children_error,
+};
 pub(crate) use fields::rich_editor::sanitize_html;
 pub use fields::rich_editor::{
     RichEditor, RichEditorExtension, RichEditorNode, TextColor, ToolbarButtonGroup, ToolbarItem,

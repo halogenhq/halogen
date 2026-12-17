@@ -841,7 +841,7 @@ async fn resolve<U: PanelUser, F>(
 
 // A widget that the user may not see has neither schema nor prop, so that no reload can reach its content.
 pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     widgets: &[WidgetConfiguration<U, F>],
     filters: Arc<F>,
@@ -853,7 +853,6 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     if widgets.is_empty() {
         return Ok((schemas, props));
     }
-    let shared = Arc::new(panel.clone());
     for widget in widgets {
         if !widget.shows_on(&location) || !widget.can_view(panel, user).await? {
             continue;
@@ -868,7 +867,7 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             query_string,
             !listeners.is_empty(),
         ));
-        let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
+        let (widget_, panel, user) = (widget.clone(), Arc::clone(panel), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
         let resource = resource.cloned();
         let prop = inertia::lazy(async move || {
@@ -918,7 +917,7 @@ pub(crate) fn placement_problems<U>(
 }
 
 pub(crate) async fn resource_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &PageResource<U>,
     location: Location,

@@ -97,6 +97,10 @@ func createPostsTable(ctx context.Context) error {
 		table.Index("publication_id", "published_at")
 		table.Index("publication_id", "submitted_at")
 		table.Index("publication_id", "updated_at")
+		// The Author column's sort reads a title's posts with their writers'
+		// keys from the index alone. The key comes last, since only InnoDB and
+		// SQLite add it themselves.
+		table.Index("publication_id", "user_id", "id")
 		// A writer's posts and drafts.
 		table.Index("user_id", "published")
 		// The other keys: a reviewer's posts, and a section's and a

@@ -15,6 +15,7 @@ pub(super) mod fixtures;
 mod full_text;
 pub(crate) mod global_search;
 pub(crate) mod imports;
+pub(crate) mod join_rows;
 pub(crate) mod links;
 pub(crate) mod list;
 pub(crate) mod managers;

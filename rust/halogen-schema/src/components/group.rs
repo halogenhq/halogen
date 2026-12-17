@@ -48,7 +48,8 @@ pub struct LayoutRelationship {
     /// The relationship's name, such as `customer`.
     pub name: String,
     /// The name of the related record's key, such as `id`, under which the values of a record that
-    /// exists hold it. A save writes no other record than the one that the values name.
+    /// exists hold it. A save writes no other record than the one that the values name. Empty for a
+    /// relation manager's join row, which the owner record and the related record name.
     pub key: String,
     /// What the panel calls the record where it names the form's fields, as in a conflict of two
     /// saves.
