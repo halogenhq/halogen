@@ -38,6 +38,7 @@ impl Action<IssueResource> for SendIssue {
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;
+        issue.load((Issue::lead, Issue::publication)).await?;
         for reader in &readers {
             let message = email(issue, |tag| reader.merge_tag(tag)).await?;
             mail::to(reader.email.as_str()).queue(message).await?;

@@ -141,6 +141,8 @@ type Issue struct {
 	Subject string `json:"subject"`
 	// Preheader is the line that email clients show after the subject.
 	Preheader *string `json:"preheader"`
+	LeadType  *string `json:"lead_type"`
+	LeadID    *int64  `json:"lead_id"`
 	// Intro is the editor's note that opens the issue, in HTML, which greets
 	// each reader through its merge tags.
 	Intro    *string                 `json:"intro"`
@@ -156,7 +158,15 @@ type Issue struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 
 	Publication *Publication `json:"publication,omitzero" model:"belongs_to"`
+	// Lead is what the issue leads with, nil once it's deleted.
+	Lead Leadable `json:"lead,omitzero" model:"morph_to"`
 }
+
+// Leadable is what an issue leads with: a *Post, or a *Meetup that comes up.
+type Leadable interface{ leadable() }
+
+func (*Post) leadable()   {}
+func (*Meetup) leadable() {}
 
 // Setting is the publication's settings: the one row that the Settings page
 // edits.
