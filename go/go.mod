@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/spatie/laravel-backup-go v0.1.3
 	go.laravel.com v0.4.0
-	halogenhq.dev/halogen v0.0.0-20261217163243-26d13de015d5
+	halogenhq.dev/halogen v0.0.0-20261217194012-5af5960d3a8b
 )
 
 require (
