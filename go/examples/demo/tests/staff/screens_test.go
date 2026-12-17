@@ -130,7 +130,7 @@ func TestAScreenThatAsksForWhatTheEditorCantReadIsRefusedWithEachFaultsPath(t *t
 	)
 
 	halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Show me everything").
-		AssertToolError("show-screen").
+		AssertToolError("show-screen", "").
 		AssertText("That screen can't be shown.")
 
 	provider.AssertSent(func(step assistant.StepRequest) bool {
@@ -192,7 +192,7 @@ func TestAChartByARelationNamesItsGroupsByTheSectionsThatTheViewerMaySee(t *test
 		halogentest.TextReply("That screen can't be shown."),
 	)
 	halogentest.NewAssistant(t, client, forgeAssistant, contributor).Send("Posts by section?").
-		AssertToolError("show-screen")
+		AssertToolError("show-screen", "")
 	provider.AssertSent(func(step assistant.StepRequest) bool {
 		return halogentest.StepContains(step, "parts[0].by")
 	})
@@ -353,7 +353,7 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 		t.Errorf("the widget's data is %+v", data)
 	}
 
-	staff.Send("Fees and mine").AssertToolError("show-screen").AssertText("Not those.")
+	staff.Send("Fees and mine").AssertToolError("show-screen", "").AssertText("Not those.")
 	provider.AssertSent(func(step assistant.StepRequest) bool {
 		return halogentest.StepContains(step, "parts[0].widget") && halogentest.StepContains(step, "parts[1].filters")
 	})
