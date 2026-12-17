@@ -28,6 +28,7 @@ export {
 export { type ListParams, RECORD_PROPS, LIST_PROPS, ROW_PROPS, LIST_SEARCH, listsTableOrder } from './table-query';
 export { searchPlaceholder, searchDebounce } from './table-search';
 export { summarizers, summaryTexts } from './table-summary';
+export { type AllSummariesOptions, createAllSummaries } from './all-summaries';
 export { bulkActionUrl, bulkSelection, isInSelection } from './bulk-actions';
 export {
     type HeldSelection,
