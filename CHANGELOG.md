@@ -39,6 +39,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The undo of an action puts back a field whose form holds another value than its column, such as tags in one column or a price in cents. The save refused the column's own value, so the toast said that nothing was undone.
+- In Go, the Replicate action copies such a field too, and leaves a belongs-to-many field's links with the record, as in Rust. Each answered a `422`.
+- In Rust, a cached widget that two panels show to one user is cached for each panel, as in Go. The second panel showed the first one's data, with the links into it.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
 - A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.

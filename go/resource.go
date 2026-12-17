@@ -1696,22 +1696,28 @@ func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 		columns = append(columns, input.Field.Column)
 	}
 	projected := project(all, columns)
+
+	return projected, formatStates(inputs, projected)
+}
+
+// formatStates turns the values of inputs in attributes from what the record stores into what the form starts with.
+func formatStates(inputs []bind.Input, attributes schema.ResourceRecord) error {
 	for _, input := range inputs {
 		if input.Format == nil {
 			continue
 		}
-		formatted, err := input.Format(projected[input.Field.Column])
+		formatted, err := input.Format(attributes[input.Field.Column])
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if formatted == nil {
-			delete(projected, input.Field.Column)
+			delete(attributes, input.Field.Column)
 		} else {
-			projected[input.Field.Column] = formatted
+			attributes[input.Field.Column] = formatted
 		}
 	}
 
-	return projected, nil
+	return nil
 }
 
 func (r *resource) authorizeViewAny(ctx context.Context) error {
