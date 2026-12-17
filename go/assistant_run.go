@@ -637,16 +637,44 @@ func (x *run) toolbox() *toolbox {
 }
 
 // callTools calls each tool: the reads four at a time, and each write as a
-// proposal that waits for the user.
+// proposal that waits for the user. The reads alone run apart, and the stream
+// and the row hear of each call in its order once they're done.
 func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assistant.ContentPart, bool) {
-	results := make([]assistant.ContentPart, len(calls))
-	proposed := false
-	reads := make(chan struct{}, readsAtOnce)
+	for _, call := range calls {
+		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
+	}
+	type read struct {
+		reply toolReply
+		err   error
+	}
+	reads := make([]*read, len(calls))
+	reading := make(chan struct{}, readsAtOnce)
 	var wg sync.WaitGroup
-	var mu sync.Mutex
 	for i, call := range calls {
 		tool, found := assistantTool(call.Name)
-		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
+		if !found || tool.writes() {
+			continue
+		}
+		reads[i] = &read{}
+		wg.Add(1)
+		reading <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-reading }()
+			r, span := x.callSpan(call)
+			defer span.End()
+			reads[i].reply, reads[i].err = x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
+		}()
+	}
+	wg.Wait()
+	results := make([]assistant.ContentPart, len(calls))
+	proposed := false
+	for i, call := range calls {
+		tool, found := assistantTool(call.Name)
+		if reads[i] != nil {
+			results[i] = x.replied(call, reads[i].reply, reads[i].err)
+			continue
+		}
 		if result, own := x.callOwn(call); own {
 			results[i] = result
 			continue
@@ -655,27 +683,11 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 			results[i] = x.refused(call, newToolError("unknown_tool", "No tool is named %s.", call.Name))
 			continue
 		}
-		if tool.writes() {
-			r, span := x.callSpan(call)
-			result, asked := x.propose(r, tool, call)
-			span.End()
-			results[i], proposed = result, proposed || asked
-			continue
-		}
-		wg.Add(1)
-		reads <- struct{}{}
-		go func() {
-			defer wg.Done()
-			defer func() { <-reads }()
-			r, span := x.callSpan(call)
-			defer span.End()
-			reply, err := x.toolbox().call(r, tool, call.Arguments, func(*web.Request) (bool, error) { return false, nil })
-			mu.Lock()
-			defer mu.Unlock()
-			results[i] = x.replied(call, reply, err)
-		}()
+		r, span := x.callSpan(call)
+		result, asked := x.propose(r, tool, call)
+		span.End()
+		results[i], proposed = result, proposed || asked
 	}
-	wg.Wait()
 
 	return results, proposed
 }
