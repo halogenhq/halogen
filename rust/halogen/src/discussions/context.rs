@@ -170,7 +170,7 @@ pub(crate) async fn stored<U: PanelUser>(
 }
 
 pub(crate) async fn record_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &dyn Resource<U>,
     owner: &ReadRecord,
@@ -184,13 +184,13 @@ pub(crate) async fn record_props<U: PanelUser>(
         return Ok(props);
     };
     let context = of_record(panel, resource, record);
-    let (shown, opened) = (panel.clone(), context.clone());
+    let (shown, opened) = (Arc::clone(panel), context.clone());
     let prop = inertia::lazy(async move || discussion(&shown, Some(opened)).await);
     Ok(props.with("discussion", live(panel, &context, prop)))
 }
 
 pub(crate) async fn page_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     page_type: TypeId,
     props: Props,
@@ -206,7 +206,7 @@ pub(crate) async fn page_props<U: PanelUser>(
     let Some(context) = page(panel, user, &*shown).await? else {
         return Ok(props);
     };
-    let (panel_for_prop, user) = (panel.clone(), user.clone());
+    let (panel_for_prop, user) = (Arc::clone(panel), user.clone());
     let prop = inertia::lazy(async move || {
         let context = page(&panel_for_prop, &user, &*shown).await?;
         discussion(&panel_for_prop, context).await

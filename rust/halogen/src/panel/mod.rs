@@ -195,7 +195,7 @@ impl<U, P: PanelId> Deref for Panel<U, P> {
 
 impl<U, P: PanelId> DerefMut for Panel<U, P> {
     fn deref_mut(&mut self) -> &mut AnyPanel<U> {
-        Arc::make_mut(&mut self.any)
+        any_panel::changed(&mut self.any)
     }
 }
 
