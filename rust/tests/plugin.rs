@@ -1,12 +1,13 @@
 //! The Operations plugin conforms to the panel's plugin contract, and in an application of its own it shows the
-//! queues, the failed jobs, the batches and the workflows' runs, changes them for a user who may, and never shows a
-//! job's payload. The tests run on SQLite, or on the database that `DATABASE_URL` names.
+//! queues, the failed jobs, the batches and the workflows' runs, changes them for a user who may, never shows a job's
+//! payload, and registers the schedule monitor beside another Spatie package. The tests run on SQLite, or on the
+//! database that `DATABASE_URL` names.
 
 use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use halogen::testing::{FixtureUser, assert_plugin_conforms, plugin_app};
-use halogen::{Cluster, Panel, Status, any_user};
-use halogen_operations::spatie_schedule_monitor::{MonitoredTask, ScheduleMonitor};
+use halogen::{Cluster, Panel, Plugin, Status, any_user};
+use halogen_operations::spatie_schedule_monitor::{Config, MonitoredTask, ScheduleMonitor};
 use halogen_operations::{
     BatchResource, CancelBatch, CancelRun, FailedJobResource, Operations, OperationsPolicy, OperationsUser,
     QueueSizesWidget, RetryRun, WorkflowRunResource,
@@ -15,6 +16,7 @@ use halogen_react::React;
 use laravel::Application;
 use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
+use laravel::foundation::Providers;
 use laravel::hash::PasswordHash;
 use laravel::queue::Queueable;
 use laravel::testing::prelude::*;
@@ -22,6 +24,7 @@ use laravel::time::Timestamp;
 use laravel::workflow::{Run, RunId, workflow};
 use serde::Serialize;
 use serde_json::json;
+use spatie_package_tools::Package;
 
 laravel::db::migrations!(fn migrations = "tests/database/migrations");
 
@@ -54,11 +57,16 @@ fn monitor() -> ScheduleMonitor {
 }
 
 fn create() -> Application {
-    let panel = Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
-        Operations::default()
-            .queues([("database", "mail")])
-            .schedule_monitor(monitor()),
-    );
+    application(
+        Panel::new(any_user::<FixtureUser>).renderer::<React>().plugin_with(
+            Operations::default()
+                .queues([("database", "mail")])
+                .schedule_monitor(monitor()),
+        ),
+    )
+}
+
+fn application(panel: Panel<FixtureUser>) -> Application {
     let app = plugin_app(env!("CARGO_MANIFEST_DIR"), panel).with_migrations(migrations());
     match std::env::var("DATABASE_URL") {
         Ok(url) => app.with_env("DATABASE_URL", url),
@@ -344,5 +352,50 @@ async fn the_schedule_says_which_task_is_not_synced(app: Application) -> laravel
     health("not_synced").await;
     monitor.sync(false).await?;
     health("healthy").await;
+    Ok(())
+}
+
+/// The settings of the other package.
+#[derive(Clone, Debug, PartialEq)]
+struct OtherConfig(&'static str);
+
+/// Another plugin whose service provider is a package of Spatie's tools, as the schedule monitor's is.
+#[derive(Default)]
+struct OtherPackage;
+
+impl Plugin<FixtureUser> for OtherPackage {
+    const ID: &'static str = "other";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn providers(&self, providers: &mut Providers) {
+        providers.add(Package::new("other").config_defaults(OtherConfig("other")));
+    }
+
+    fn register(&self, panel: Panel<FixtureUser>, _config: &()) -> Panel<FixtureUser> {
+        panel
+    }
+}
+
+/// The application whose panel adds the other plugin first, since Laravel keeps the first provider of a type.
+fn create_beside_another_package() -> Application {
+    application(
+        Panel::new(any_user::<FixtureUser>)
+            .renderer::<React>()
+            .plugin::<OtherPackage>()
+            .plugin_with(Operations::default().schedule_monitor(monitor())),
+    )
+}
+
+#[laravel::test(app = create_beside_another_package)]
+async fn the_schedule_monitor_registers_beside_another_spatie_package(app: Application) -> laravel::Result<()> {
+    assert_eq!(app.config().get::<OtherConfig>(), Some(&OtherConfig("other")));
+    assert!(app.config().get::<Config>().is_some());
+    let monitor = app.resolve::<ScheduleMonitor>().await;
+    monitor.migrate().await?;
+    app.command("schedule-monitor:sync")
+        .await
+        .assert_successful()
+        .assert_output_contains("Schedule synchronized.");
     Ok(())
 }
