@@ -20,7 +20,7 @@ Return the supplied `ExportAction<Product>` unchanged to offer the product table
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs"'}
 
-**Export** opens a dialog with the matching count, and with the visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through, while icons and display truncation stay on screen.
+**Export** opens a dialog with the matching count, and with the visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through, while icons and display truncation stay on screen, and a Markdown or HTML column writes its source.
 
 Generate the method with `make:halogen-exporter Product`. Add `--generate` for the model's other columns, secrets left out, or `--xlsx` for a workbook.
 

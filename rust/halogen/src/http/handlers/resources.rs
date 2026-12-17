@@ -46,14 +46,14 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
-        Some(user) => list(&panel, user, resource, &request, Props::new(), IconNodes::new()).await,
+        Some(user) => list(panel.shared(), user, resource, &request, Props::new(), IconNodes::new()).await,
         None if panel.auth.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
 }
 
 pub(super) async fn list<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
@@ -535,7 +535,7 @@ async fn action_badges<U: PanelUser>(
 
 // `nodes`, and the drawings of the header's actions and of the cluster's sub-navigation.
 fn icon_nodes_prop<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     page: RecordLessPage,
@@ -571,7 +571,7 @@ fn heading_prop<U: PanelUser>(
 }
 
 async fn cluster_navigation_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
@@ -585,7 +585,7 @@ async fn cluster_navigation_props<U: PanelUser>(
 }
 
 fn record_modal_prop<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     query: &str,
@@ -599,7 +599,7 @@ fn record_modal_prop<U: PanelUser>(
         }
     }
     let opens = opens || key.is_some();
-    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
     let modal = async move || {
         let Some(key) = key else {
             if !resource.authorization().can_create(&user).await? {
@@ -645,11 +645,11 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.resource_at(&user, &slug).await?;
-    create_page(&panel, user, resource, &request).await
+    create_page(panel.shared(), user, resource, &request).await
 }
 
 async fn create_page<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
@@ -682,7 +682,7 @@ async fn create_page<U: PanelUser>(
         true,
         icon_nodes::of(&form_actions),
     );
-    let panel = panel.clone();
+    let panel = Arc::clone(panel);
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &access).await);
     let mut props = props! {
         resource => schema_prop,
@@ -767,7 +767,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let user = match request.user::<U>().await? {
         Some(user) => user,
-        None if panel.auth.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
+        None if panel.auth.guest_access => {
+            return guest_record_page(panel.shared(), panel.find(&slug)?, &key, &request).await;
+        }
         None => return Err(laravel::abort(401)),
     };
     let resource = &panel.resource_at(&user, &slug).await?;
@@ -778,12 +780,12 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
         .await?;
-    let page = boxed(|| record_page(&panel, &user, resource, &key, &request, record, Operation::View)).await?;
+    let page = boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::View)).await?;
     Ok(page.into_response())
 }
 
 async fn guest_record_page<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
     request: &Request,
@@ -805,7 +807,7 @@ async fn guest_record_page<U: PanelUser>(
     let schema_prop = schema_prop(resource, answer)?;
     let mut props = Props::new();
     for section in lazy_sections {
-        let (panel, resource, key) = (panel.clone(), Arc::clone(resource), key.to_owned());
+        let (panel, resource, key) = (Arc::clone(panel), Arc::clone(resource), key.to_owned());
         let prop = format!("lazyEntries.{section}");
         let entries = inertia::optional(async move || {
             let related = panel.entry_resources(&*resource);
@@ -940,11 +942,11 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Page> {
     let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource.reads().edit_record(&user, &key).await?;
-    boxed(|| record_page(&panel, &user, resource, &key, &request, record, Operation::Edit)).await
+    boxed(|| record_page(panel.shared(), &user, resource, &key, &request, record, Operation::Edit)).await
 }
 
 async fn record_page<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -1060,7 +1062,7 @@ async fn record_page<U: PanelUser>(
 }
 
 fn lazy_entries<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -1069,7 +1071,7 @@ fn lazy_entries<U: PanelUser>(
     let mut props = Props::new();
     for section in sections {
         let prop = format!("lazyEntries.{section}");
-        let (panel, resource, user, key) = (panel.clone(), Arc::clone(resource), user.clone(), key.to_owned());
+        let (panel, resource, user, key) = (Arc::clone(panel), Arc::clone(resource), user.clone(), key.to_owned());
         let entries = inertia::optional(async move || {
             let related = panel.entry_resources(&*resource);
             resource
@@ -1083,14 +1085,14 @@ fn lazy_entries<U: PanelUser>(
 }
 
 fn form_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     record: &Value,
     operation: Operation,
     can_view: bool,
 ) -> Props {
-    let (panel, user, labelled, shown) = (panel.clone(), user.clone(), Arc::clone(resource), record.clone());
+    let (panel, user, labelled, shown) = (Arc::clone(panel), user.clone(), Arc::clone(resource), record.clone());
     let labels = inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &shown, operation).await);
     let (shown_by, shown) = (Arc::clone(resource), record.clone());
     let files = inertia::lazy(async move || file_urls(shown_by.schema().form_fields(), &shown, can_view).await);
@@ -1103,7 +1105,7 @@ fn form_props<U: PanelUser>(
 }
 
 fn sub_navigation_props<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &ReadRecord,
@@ -1131,7 +1133,7 @@ fn heading<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, owner: &Read
 
 // Read once a request, however many of the page's props ask for it.
 fn record_sub_navigation<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     owner: &ReadRecord,
@@ -1141,7 +1143,7 @@ fn record_sub_navigation<U: PanelUser>(
     memo::once(
         (resource.identity().slug().to_owned(), key.to_owned()),
         (
-            panel.clone(),
+            Arc::clone(panel),
             user.clone(),
             Arc::clone(resource),
             owner.clone(),
@@ -1201,7 +1203,7 @@ fn drawn_schema<U: PanelUser>(resource: &dyn Resource<U>, answer: &PageAnswer) -
 
 // Read on each visit, so that a related record created, renamed or deleted since shows.
 fn filters_prop<U: PanelUser>(
-    panel: &AnyPanel<U>,
+    panel: &Arc<AnyPanel<U>>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     table: &schema::Table,
@@ -1213,7 +1215,7 @@ fn filters_prop<U: PanelUser>(
     if !has_relationships {
         return inertia::null();
     }
-    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let (panel, user, resource) = (Arc::clone(panel), user.clone(), Arc::clone(resource));
     let mut table = schema::Table {
         filters: table.filters.clone(),
         ..schema::Table::default()

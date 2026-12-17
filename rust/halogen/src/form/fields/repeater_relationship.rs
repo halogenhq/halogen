@@ -801,7 +801,7 @@ pub(crate) fn entries_mut(value: &mut Value, one: bool) -> &mut [Value] {
     value.as_array_mut().map_or(&mut [], Vec::as_mut_slice)
 }
 
-struct RecordValues;
+pub(crate) struct RecordValues;
 
 impl FormValue for RecordValues {
     type Input = Map<String, Value>;
