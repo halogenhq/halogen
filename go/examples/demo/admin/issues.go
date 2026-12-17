@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/action"
@@ -227,11 +228,11 @@ func (SendIssue) Authorize(ctx context.Context, user *models.User, issue *models
 	return policies.SendIssue(issue)(ctx, user)
 }
 
-// Handle claims the issue by marking it sent, then queues its email to each
-// subscribed reader. Of two sends that run at once, both of which read the
-// issue unsent, only the one whose update finds it unsent mails anyone. The
-// panel runs the send in a transaction, whose commit the emails wait for,
-// and which a failure rolls back with the claim.
+// Handle claims the issue by marking it sent, then queues a job for each
+// subscribed reader, which emails them. Of two sends that run at once, both
+// of which read the issue unsent, only the one whose update finds it unsent
+// mails anyone. The panel runs the send in a transaction, whose commit the
+// jobs wait for, and which a failure rolls back with the claim.
 func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User, _ struct{}) (*action.Result, error) {
 	claimed, err := model.Query[models.Issue]().
 		WhereEq("id", issue.ID).
@@ -254,11 +255,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	for _, reader := range readers {
-		email, err := issueEmail(ctx, issue, reader.MergeTag)
-		if err != nil {
-			return nil, err
-		}
-		if err := mail.To(mail.Addr(reader.Email)).Queue(ctx, email); err != nil {
+		if _, err := queue.Dispatch(ctx, SendIssueEmail{Issue: issue.ID, Reader: reader.ID}); err != nil {
 			return nil, err
 		}
 	}
@@ -267,6 +264,40 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 	}
 
 	return action.Success(fmt.Sprintf("Sent to %d readers.", len(readers))), nil
+}
+
+// SendIssueEmail is one reader's copy of a sent issue. Each reader's is a
+// job of its own, so that an address that the mail server refuses fails that
+// reader's alone, which an admin retries from the Failed Jobs of the
+// Operations plugin.
+type SendIssueEmail struct {
+	Issue  int64 `json:"issue"`
+	Reader int64 `json:"reader"`
+}
+
+// JobName names the job as The Forge's Rust edition does.
+func (SendIssueEmail) JobName() string { return "issues.send-email" }
+
+// Handle emails the issue to the reader. An issue that isn't sent, a draft or
+// one whose send rolled back, goes to no reader, and the job fails for good.
+func (j SendIssueEmail) Handle(ctx context.Context) error {
+	issue, err := model.Query[models.Issue]().Find(ctx, j.Issue)
+	if err != nil {
+		return err
+	}
+	if issue.Status != models.IssueStatusSent {
+		return queue.Fail(fmt.Errorf("issue #%d hasn't been sent, so it goes to no reader", issue.Number))
+	}
+	reader, err := model.Query[models.Subscriber]().Find(ctx, j.Reader)
+	if err != nil {
+		return err
+	}
+	email, err := issueEmail(ctx, &issue, reader.MergeTag)
+	if err != nil {
+		return err
+	}
+
+	return mail.To(mail.Addr(reader.Email)).Send(ctx, email)
 }
 
 // IssueEmail is an issue as a reader receives it: the editor's note, its

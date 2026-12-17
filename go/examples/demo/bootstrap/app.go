@@ -49,7 +49,7 @@ func Options() laravel.Options {
 		Packages:   []laravel.Package{console.New[models.User](), admin.Panel(), write.Panel()},
 		Schedule:   tasks,
 		Listeners:  append(admin.Listeners(), laravel.Listen(login.WatchForGuesses)),
-		Jobs:       []any{admin.ReindexPost{}, login.WarnOfGuesses{}},
+		Jobs:       []any{admin.ReindexPost{}, admin.SendIssueEmail{}, login.WarnOfGuesses{}},
 	}
 }
 
