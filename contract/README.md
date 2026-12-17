@@ -105,6 +105,7 @@ Query keys are snake_case and nest in brackets. The table of a widget or of a re
 | `page`, `per_page`, `cursor` | Set the page number, page size or cursor |
 | `total` | Reuse the record count on another page |
 | `tab` | Open a list tab. The page’s `TableQuery` carries the open tab as its `tab`, apart from the filters, and a filter may take the name `tab`. |
+| `locale` | Show a table’s translatable columns in one of its content locales. The key is the page’s, never a relation manager’s, so every table and infolist of a page shows one locale. |
 | `filter[name]`, `filter[name][]`, `filter[name][key]` | Pass a single value, a list or named fields. Each filter accepts up to 1,000 values nested at most 16 levels deep. |
 | `filter[]=` | Clear all filters. Omit the filter keys to use the defaults. |
 | `filter[builder][i][constraint]` | Set `constraint`, `operator` and `value` under rule `i`. Use `filter[builder][or][g][i]` for group `g`. A builder accepts up to 100 rules nested at most five levels deep. |

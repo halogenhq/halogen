@@ -3928,7 +3928,7 @@
                 },
                 "values": {
                     "additionalProperties": true,
-                    "description": "The entries' values, by entry name.",
+                    "description": "The entries' values, by entry name, and under `$locales` the content locale that gave each\ntranslatable entry's value where the shown locale had none, as a record's `$locales`.",
                     "type": "object"
                 }
             },
@@ -5959,6 +5959,10 @@
                         "$ref": "#/$defs/Component"
                     },
                     "type": "array"
+                },
+                "locales": {
+                    "$ref": "#/$defs/FormLocales",
+                    "description": "The content locales of an infolist with translatable entries, which a switcher above it offers.\nThe page's `?locale=` names the one that the entries show, or else `active`."
                 }
             },
             "required": [
@@ -9354,6 +9358,10 @@
                 "live": {
                     "$ref": "#/$defs/Live",
                     "description": "Refreshes the records as they change."
+                },
+                "locales": {
+                    "$ref": "#/$defs/FormLocales",
+                    "description": "The content locales of a table with translatable columns, which a switcher above it offers.\nThe query's `locale` names the one that the columns show."
                 },
                 "maxSelectableRecords": {
                     "description": "The most records that a bulk action runs on. The list offers to select every matching\nrecord only when they are no more.",

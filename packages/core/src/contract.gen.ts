@@ -5391,6 +5391,11 @@ export interface TableQuery {
      */
     group: SortLevel | null;
     /**
+     * The content locale that the table's translatable columns show, `?locale=..`: one of the
+     * table's `locales`, or else their `active`. A table without translatable columns has none.
+     */
+    locale?: string;
+    /**
      * The page, `?page=..`.
      */
     page: number | null;
@@ -5459,6 +5464,10 @@ export interface TableQueryString {
      * The open tab.
      */
     tab?: string;
+    /**
+     * The content locale that the table's translatable columns show.
+     */
+    locale?: string;
     /**
      * The filters' values, by filter name, and a query builder's rules under its name, `builder` unless it sets another.
      */
@@ -5708,6 +5717,12 @@ export interface ResourceRecord {
      */
     $cells?: {
         [k: string]: CellState;
+    };
+    /**
+     * The content locale that gave each translatable column's or entry's value, by name, where the shown locale had none and the translation driver fell back to another.
+     */
+    $locales?: {
+        [k: string]: string;
     };
     /**
      * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
@@ -9968,6 +9983,11 @@ export interface Infolist {
      * The infolist's entries and layouts, in order.
      */
     components: Component[];
+    /**
+     * The content locales of an infolist with translatable entries, which a switcher above it offers.
+     * The page's `?locale=` names the one that the entries show, or else `active`.
+     */
+    locales?: FormLocales;
 }
 /**
  * Each value applies from its container size up to the next specified size. The base value applies below the first size.
@@ -11171,7 +11191,8 @@ export interface EntryStates {
         [k: string]: string;
     };
     /**
-     * The entries' values, by entry name.
+     * The entries' values, by entry name, and under `$locales` the content locale that gave each
+     * translatable entry's value where the shown locale had none, as a record's `$locales`.
      */
     values: {
         [k: string]: unknown;
@@ -12712,6 +12733,11 @@ export interface Table {
      * Refreshes the records as they change.
      */
     live?: Live;
+    /**
+     * The content locales of a table with translatable columns, which a switcher above it offers.
+     * The query's `locale` names the one that the columns show.
+     */
+    locales?: FormLocales;
     /**
      * The most records that a bulk action runs on. The list offers to select every matching
      * record only when they are no more.
