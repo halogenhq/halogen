@@ -1,7 +1,8 @@
-// Package icons holds the drawings of Lucide's icons, which a response sends
-// for the icons that it names. icon-nodes.json is CI's copy of lucide-static's
-// file at the release that the contract names, or an empty object until CI
-// writes it.
+// Package icons holds the drawings of Lucide's icons and of the icon sets
+// that the application's panels register, which a response sends for the
+// icons that it names, and the rules of an icon set. icon-nodes.json is CI's
+// copy of lucide-static's file at the release that the contract names, or an
+// empty object until CI writes it.
 package icons
 
 import (
@@ -30,9 +31,10 @@ var drawings = sync.OnceValue(func() schema.IconNodes {
 	return nodes
 })
 
-// Of returns the drawings of the Lucide icons that values name, by the
-// contract's naming rule: an icon is a property named icon or ..Icon, or a
-// value of a map named icons. It returns nil when they name none.
+// Of returns the drawings of the icons that values name, Lucide's and those
+// of a registered icon set, by the contract's naming rule: an icon is a
+// property named icon or ..Icon, or a value of a map named icons. It returns
+// nil when they name none.
 func Of(values ...any) schema.IconNodes {
 	var nodes schema.IconNodes
 	var tree any
@@ -45,7 +47,8 @@ func Of(values ...any) schema.IconNodes {
 	return nodes
 }
 
-// Named returns the drawings of icons, or nil when none is Lucide's.
+// Named returns the drawings of icons, or nil when neither Lucide nor a
+// registered icon set draws any.
 func Named(icons ...schema.Icon) schema.IconNodes {
 	var nodes schema.IconNodes
 	for _, icon := range icons {
@@ -88,6 +91,9 @@ func collect(nodes *schema.IconNodes, value any) {
 
 func add(nodes *schema.IconNodes, icon schema.Icon) {
 	drawing, ok := drawings()[icon]
+	if !ok {
+		drawing, ok = registeredDrawing(icon)
+	}
 	if !ok {
 		return
 	}

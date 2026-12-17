@@ -37,6 +37,7 @@ type panelLook struct {
 	userAvatar      func(user auth.Authenticatable) *string
 	withoutUserMenu bool
 	modules         []*AssetModule
+	iconSets        []*IconSet
 }
 
 // Favicon sets the icon of the panel's pages in the browser's tab, at url,

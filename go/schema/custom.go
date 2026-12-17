@@ -6,9 +6,10 @@ import "encoding/json/jsontext"
 // LucideIcon lists, and that every renderer draws.
 const LucideVersion = "1.89.0"
 
-// IconNodes is the drawings of Lucide icons, by name, which a response carries beside the names: each
-// icon's SVG elements, a tag and its attributes each, in a view box of 24 by 24, as lucide-static's
-// icon-nodes.json holds them.
+// IconNodes is the drawings of the icons that a response names, by icon, which it carries beside the
+// names: each icon's SVG elements, a tag and its attributes each, in a view box of 24 by 24, as
+// lucide-static's icon-nodes.json holds them. A Lucide icon's comes from that file, and a custom
+// icon's from the icon set that draws it.
 type IconNodes map[Icon]jsontext.Value
 
 // CustomColor returns the color that the panel registers as name, in kebab
@@ -19,10 +20,12 @@ func CustomColor(name string) Color {
 	return Color("custom:" + name)
 }
 
-// CustomIcon returns the icon that the host's asset module registers as
-// name, in kebab case, as registerHalogenIcon("shop-mark", ...) does:
-// "custom:shop-mark". The panel refuses at boot a schema that names an icon
-// that isn't Lucide's, or a custom one whose name isn't in kebab case.
+// CustomIcon returns the custom icon name, in kebab case: one that an icon
+// set draws, whose name starts with the set's ID, as
+// "custom:shop-icons-mark", or one that the host's asset module registers,
+// as registerHalogenIcon("shop-mark", ...) does. The panel refuses at boot a
+// schema that names an icon that isn't Lucide's, or a custom one whose name
+// isn't in kebab case.
 func CustomIcon(name string) Icon {
 	return Icon("custom:" + name)
 }

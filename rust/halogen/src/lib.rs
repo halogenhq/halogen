@@ -43,6 +43,7 @@ mod hooks;
 mod http;
 pub mod i18n;
 mod icon_nodes;
+mod icon_set;
 pub mod import;
 #[doc(hidden)]
 pub mod macro_support;
@@ -99,6 +100,7 @@ pub use halogen_schema::{
 };
 pub use hooks::{RelationManagerHooks, ResourceHooks, StoreHooks};
 pub use http::middleware::is_session_read_only;
+pub use icon_set::IconSet;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, MorphColumn,
     Numeric, Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
