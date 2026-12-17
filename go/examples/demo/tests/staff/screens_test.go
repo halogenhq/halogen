@@ -241,7 +241,7 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 	tests.AsUser(client, contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
 		AssertStatus(http.StatusNotFound)
 	saved := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": true}).
-		AssertStatus(http.StatusSeeOther)
+		AssertStatus(http.StatusFound)
 	screen := saved.Header.Get("Location")
 	count := func(user *models.User) string {
 		t.Helper()
@@ -273,7 +273,7 @@ func TestAContributorCountsHisOwnPostsInAnEditorsSharedScreen(t *testing.T) {
 	tests.AsUser(client, contributor).PatchJSON(screen, map[string]any{"title": "Mine"}).AssertStatus(http.StatusForbidden)
 	tests.AsUser(client, contributor).PatchJSON(screen, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
 	tests.AsUser(client, contributor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"copy": path.Base(screen)}).
-		AssertStatus(http.StatusSeeOther)
+		AssertStatus(http.StatusFound)
 }
 
 func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T) {
@@ -293,7 +293,7 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 			if part.Tool != nil && part.Tool.ToolName == "show-screen" {
 				source := map[string]any{"conversationId": answer.Message.Metadata.ConversationID, "toolCallId": part.Tool.ToolCallID}
 				tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source, "shared": shared, "pinned": true}).
-					AssertStatus(http.StatusSeeOther)
+					AssertStatus(http.StatusFound)
 			}
 		}
 	}
@@ -412,7 +412,7 @@ func TestTheScreensRoutesRefuseARequestFromAnotherSiteAndKeepToTheirTenant(t *te
 
 	foreign.PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).AssertStatus(http.StatusForbidden)
 	screen := tests.AsUser(client, editor).WithoutRedirects().PostJSON(forgeAssistant+"/screens", map[string]any{"source": source}).
-		AssertStatus(http.StatusSeeOther).Header.Get("Location")
+		AssertStatus(http.StatusFound).Header.Get("Location")
 	id := path.Base(screen)
 	foreign.PatchJSON(forgeAssistant+"/screens/"+id, map[string]any{"title": "Renamed elsewhere"}).AssertStatus(http.StatusForbidden)
 	foreign.DeleteJSON(forgeAssistant+"/screens/"+id, nil).AssertStatus(http.StatusForbidden)
