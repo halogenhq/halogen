@@ -52,7 +52,10 @@ type runSteps struct {
 	Messages  []assistant.Message       `json:"messages"`
 	Proposals []frozenProposal          `json:"proposals,omitzero"`
 	Calls     map[string]jsontext.Value `json:"calls,omitzero"`
-	Events    []runEvent                `json:"events"`
+	// Shared is what the message shares, which the run reads again as the
+	// user.
+	Shared []schema.SharedContext `json:"shared,omitzero"`
+	Events []runEvent             `json:"events"`
 }
 
 // frozenProposal is a write that waits for the user, as the run asked it.
@@ -233,7 +236,7 @@ func (p *panel) storeConversation(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return p.startRun(r, opened)
+	return p.startRun(r, opened, message.Context)
 }
 
 func (p *panel) storeMessage(r *web.Request) *web.Response {
@@ -260,7 +263,7 @@ func (p *panel) storeMessage(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
 
-	return p.startRun(r, opened)
+	return p.startRun(r, opened, message.Context)
 }
 
 func userParts(message schema.ConversationMessageWrite) jsontext.Value {
@@ -270,7 +273,7 @@ func userParts(message schema.ConversationMessageWrite) jsontext.Value {
 }
 
 // startRun answers the message that opened starts, and streams the answer.
-func (p *panel) startRun(r *web.Request, opened assistant.Opened) *web.Response {
+func (p *panel) startRun(r *web.Request, opened assistant.Opened, shared []schema.SharedContext) *web.Response {
 	provider, err := p.providerFor(r)
 	if err != nil {
 		return web.Fail(err)
@@ -279,7 +282,7 @@ func (p *panel) startRun(r *web.Request, opened assistant.Opened) *web.Response 
 	if err != nil {
 		return web.Fail(err)
 	}
-	x := &run{panel: p, provider: provider, conversation: opened.ConversationID, answerID: opened.AnswerID, history: history}
+	x := &run{panel: p, provider: provider, conversation: opened.ConversationID, answerID: opened.AnswerID, history: history, steps: runSteps{Shared: shared}}
 	x.begin()
 	metadata := schema.ConversationMessageMetadata{ConversationID: opened.ConversationID, CreatedAt: opened.CreatedAt.UTC().Format(time.RFC3339), Status: schema.MessageStatusRunning}
 	x.emit(runEvent{Event: "start", MessageID: opened.AnswerID, Metadata: &metadata})
@@ -448,6 +451,7 @@ func (x *run) work(r *web.Request, answers []schema.ApprovalAnswer) error {
 		}
 		definitions[i] = assistant.ToolDefinition{Name: tool.Name, Description: tool.Description, Parameters: parameters}
 	}
+	definitions = append(definitions, x.ownTools()...)
 	for range x.panel.ai.assistant.MaxSteps {
 		if err := x.panel.withinBudget(x.r); err != nil {
 			return x.failWith(ctx, x.panel.trans(x.r, "assistant.errors.budget", nil))
@@ -576,6 +580,10 @@ func (x *run) callTools(ctx context.Context, calls []assistant.ToolCall) ([]assi
 	for i, call := range calls {
 		tool, found := assistantTool(call.Name)
 		x.emit(runEvent{Event: "call", ToolCallID: call.ID, ToolName: call.Name, Title: x.panel.callTitle(x.r, call.Name, call.Arguments), Input: call.Arguments})
+		if result, own := x.callOwn(call); own {
+			results[i] = result
+			continue
+		}
 		if !found {
 			results[i] = x.refused(call, newToolError("unknown_tool", "No tool is named %s.", call.Name))
 			continue
