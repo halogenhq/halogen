@@ -265,6 +265,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 | Messages, tokens | `rate_limit`, `daily_token_budget`, checked before each step |
 
 - **A run's 5 minutes hold within a step,** whose stream may keep writing: the step ends at the limit, and the answer fails saying so.
+- **A step that ends before its response,** stopped, failed or out of time, counts the tokens that its provider last counted, on the row and the user's day, so that stopping each answer spares nothing.
 - **A step's calls past the limits** don't run and don't show. The model reads `too_many_calls` for each, which tells it to call again in the next step, or to answer with what it read.
 - **The panel names each call** `call-{p}-{n}`: `p` is the answer's position in the conversation, and `n` the call's place among the answer's calls, from 0. The rows, the stream, the frozen proposals and the URLs use that name. The provider's own ID, which may be empty or repeat, goes back to it alone, in the messages of later steps, and the row's steps keep it beside the name.
 - **A call that can't run answers the model and the run goes on.** Arguments that aren't a JSON object answer `invalid`, with the first 1,000 characters that the model sent under `arguments`, and go back to the provider as `{}`, which every wire takes. A tool that the user doesn't reach answers `not_found`. Either counts within the step's calls, and the user sees the call with its error.
