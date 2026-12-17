@@ -20,6 +20,7 @@ import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
+import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -52,11 +53,22 @@ type Props = {
     nested?: boolean;
     // Whether the entry sits among the fields of a form that isn't a View page, whose labels its own matches.
     inForm?: boolean;
+    // The locale that a translatable entry's value came from, where the page's content locale has none.
+    fallback?: string;
 };
 
 // An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
 // values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around it.
-export function EntryView({ component, value, url, renderSchema, renderSuffixAction, nested, inForm }: Props) {
+export function EntryView({
+    component,
+    value,
+    url,
+    renderSchema,
+    renderSuffixAction,
+    nested,
+    inForm,
+    fallback,
+}: Props) {
     const panel = usePanel();
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
@@ -81,10 +93,11 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
     const copyable = !isCustomEntry(component) && 'copyable' in component && !!component.copyable;
     const suffix =
         !isCustomEntry(component) && component.suffixAction?.state && renderSuffixAction?.(component.suffixAction);
-    if (copyable || suffix) {
+    if (copyable || suffix || fallback) {
         content = (
             <div className="flex min-w-0 items-start gap-1">
                 <div className="min-w-0">{content}</div>
+                {fallback && <FallbackLocale locale={fallback} />}
                 {copyable && <CopyButton label={label} value={value} />}
                 {suffix}
             </div>

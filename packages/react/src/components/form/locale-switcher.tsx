@@ -1,25 +1,44 @@
-import { localeMarks, type FormStore } from '@halogenhq/core';
+import { localeMarks, type ContentLocale, type FormStore } from '@halogenhq/core';
 import { CircleAlertIcon } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
 
+type Mark = 'errors' | 'missing' | 'none';
+
 // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a field
 // without a value. A switch keeps every locale's unsaved input and sends nothing.
 export function LocaleSwitcher({ store }: { store: FormStore }) {
-    const t = useTranslator();
     const locales = useFormSelector(store, (form) => form.locales);
     const locale = useFormSelector(store, (form) => form.locale);
     // One word a locale, in the switcher's order, so that a list of the same marks is the same.
     const marks = useFormSelector(store, (form) => {
         if (!form.locales) return [];
         const marked = localeMarks(form.fields, form.values, form.errors, form.states, form.locales);
-        return form.locales.available.map(({ code }) => {
+        return form.locales.available.map(({ code }): Mark => {
             const mark = marked.get(code);
             return mark?.errors ? 'errors' : mark?.missing ? 'missing' : 'none';
         });
     });
     if (!locales || locale === null) return null;
+    return (
+        <ContentLocaleSwitcher locales={locales.available} value={locale} onChange={store.setLocale} marks={marks} />
+    );
+}
+
+// The content locale that a list's or an infolist's translatable values show, which the server reads them in.
+export function ContentLocaleSwitcher({
+    locales,
+    value,
+    onChange,
+    marks = [],
+}: {
+    locales: readonly ContentLocale[];
+    value: string;
+    onChange: (locale: string) => void;
+    marks?: readonly Mark[];
+}) {
+    const t = useTranslator();
     return (
         <div data-halogen-locale-switcher="" className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{t('forms.locales.label')}</span>
@@ -29,12 +48,12 @@ export function LocaleSwitcher({ store }: { store: FormStore }) {
                 size="sm"
                 spacing={0}
                 deselectable={false}
-                value={[locale]}
+                value={[value]}
                 onValueChange={([next]) => {
-                    if (next !== undefined) store.setLocale(next);
+                    if (next !== undefined && next !== value) onChange(next);
                 }}
             >
-                {locales.available.map(({ code, label }, index) => {
+                {locales.map(({ code, label }, index) => {
                     const mark = marks[index];
                     const status =
                         mark === 'errors'

@@ -1,4 +1,5 @@
 import {
+    fallbackLocale,
     isBuiltin,
     isCustomEntry,
     isCustomLayout,
@@ -191,6 +192,7 @@ function Items({
                         component={component}
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
+                        fallback={fallbackLocale(context.values, component.name)}
                         renderSuffixAction={context.renderSuffixAction}
                         nested={context.nested}
                         renderSchema={(children, columns, states) => (
