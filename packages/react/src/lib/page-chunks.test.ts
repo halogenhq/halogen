@@ -84,6 +84,23 @@ describe("a page's chunks", () => {
         ]);
     });
 
+    it("start with the content locales' switcher of a form, a list or an infolist that names them", () => {
+        const locales = { active: 'en', available: [{ code: 'en', label: 'English' }] };
+        const translated = form(field('TextInput'));
+        expect(start('Halogen/Resources/Create', { resource: { form: { ...translated, locales } } })).toEqual([
+            'localeSwitcher',
+        ]);
+        expect(start('Halogen/Resources/Create', { resource: { form: translated } })).toEqual([]);
+        const props = { ...frame, relationManagers: [] };
+        expect(
+            start('Halogen/Resources/Index', { ...props, resource: { form: translated, table: { locales } } }),
+        ).toEqual(['localeSwitcher']);
+        const infolist = { components: [], locales };
+        expect(start('Halogen/Resources/View', { ...props, resource: { form: translated, infolist } })).toEqual([
+            'localeSwitcher',
+        ]);
+    });
+
     it("start nothing for a host's page", () => {
         expect(start('CalendarPage', { form: form(field('Select')) })).toEqual([]);
     });

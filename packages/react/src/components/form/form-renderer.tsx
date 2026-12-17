@@ -72,6 +72,7 @@ import { useItemContext } from '@/hooks/use-item-context';
 import { useKept } from '@/hooks/use-kept';
 import { cn } from '@/lib/cn';
 import { lazyExport } from '@/lib/lazy';
+import { chunks as pageChunks } from '@/lib/page-chunks';
 
 type Props = {
     store: FormStore;
@@ -109,7 +110,7 @@ const TabsLayout = lazyExport(chunks.Tabs, 'TabsLayout');
 const WizardLayout = lazyExport(chunks.Wizard, 'WizardLayout');
 const EntryView = lazyExport(entryChunk, 'EntryView');
 // Only a form with translatable fields shows it.
-const LocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'LocaleSwitcher');
+const LocaleSwitcher = lazyExport(pageChunks.localeSwitcher, 'LocaleSwitcher');
 
 // A conditionally hidden field stays mounted, and is disabled, so that it keeps its value and the browser doesn't
 // validate it. A layout hides while its conditions hide it or every one of its components hides. Each part follows what

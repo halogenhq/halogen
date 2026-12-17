@@ -19,10 +19,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/hooks/use-form-store';
 import { useLocaleInAddress } from '@/hooks/use-locale-in-address';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { usePanel } from '@/lib/panel-context';
 
 // Only an infolist with translatable entries shows it.
-const ContentLocaleSwitcher = lazyExport(() => import('@/components/form/locale-switcher'), 'ContentLocaleSwitcher');
+const ContentLocaleSwitcher = lazyExport(chunks.localeSwitcher, 'ContentLocaleSwitcher');
 
 // The record's page holds every entry in a card, and a modal holds them itself.
 type Place = { fillsPage?: boolean };
