@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/discussions"
+	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
@@ -137,7 +138,7 @@ func (r *resource) existingKeys(ctx context.Context, keys []string) ([]string, e
 	}
 	existing := make([]string, len(found))
 	for i, key := range found {
-		existing[i] = plainKey(key)
+		existing[i] = tenant.KeyText(key)
 	}
 
 	return existing, nil
@@ -245,8 +246,8 @@ func (p *panel) currentPageDiscussion(ctx context.Context, page *schemaPage) (*d
 }
 
 func discussionTenant(ctx context.Context) string {
-	if tenant, ok := tenantOf(ctx); ok {
-		return plainKey(tenant.Key)
+	if current, ok := tenantOf(ctx); ok {
+		return tenant.KeyText(current.Key)
 	}
 
 	return ""
@@ -406,17 +407,6 @@ func parsedKeys(t reflect.Type, keys []string) []any {
 	}
 
 	return parsed
-}
-
-func plainKey(key any) string {
-	switch key := key.(type) {
-	case string:
-		return key
-	case []byte:
-		return string(key)
-	}
-
-	return fmt.Sprint(key)
 }
 
 // Discussions gives the page a discussion, which the panel's Discussions

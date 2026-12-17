@@ -9,7 +9,7 @@ use super::{AssertsQueuedActions, TestAccessToken, TestPanel};
 use crate::action::ActionName;
 use crate::ai::Scope;
 use crate::ai::Tool;
-use crate::{PanelUser, Resource};
+use crate::{PanelUser, Resource, Tenant};
 
 // The newest that the server's SDK knows.
 const PROTOCOL_VERSION: &str = "2026-07-28";
@@ -87,6 +87,12 @@ impl<'a, U: PanelUser, T> TestMcp<'a, U, T> {
     /// names (see [`TestAccessToken::only`]).
     pub fn only<R: Resource<U> + Default>(self) -> Self {
         self.pending_token(TestAccessToken::only::<R>)
+    }
+
+    /// Limits the client's personal access token to `tenants` (see
+    /// [`TestAccessToken::only_tenants`]).
+    pub fn only_tenants<'t, M: Tenant>(self, tenants: impl IntoIterator<Item = &'t M>) -> Self {
+        self.pending_token(|token| token.only_tenants(tenants))
     }
 
     fn pending_token(mut self, change: impl FnOnce(TestAccessToken<'a, U, T>) -> TestAccessToken<'a, U, T>) -> Self {
