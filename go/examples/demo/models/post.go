@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"go.laravel.com/auth"
@@ -139,10 +140,12 @@ type Post struct {
 	Cover *string `json:"cover"`
 	// CoverLicensed is whether the magazine holds the rights to the cover,
 	// which nobody uploads without.
-	CoverLicensed bool       `json:"cover_licensed" db:",default"`
-	Stage         Stage      `json:"stage" db:",default"`
-	Published     bool       `json:"published" db:",default"`
-	PublishedAt   *time.Time `json:"published_at"`
+	CoverLicensed bool  `json:"cover_licensed" db:",default"`
+	Stage         Stage `json:"stage" db:",default"`
+	// SubmittedAt is when the post last entered review.
+	SubmittedAt *time.Time `json:"submitted_at"`
+	Published   bool       `json:"published" db:",default"`
+	PublishedAt *time.Time `json:"published_at"`
 	// ExpiresOn is the last day the website shows the post, such as a
 	// time-limited offer's.
 	ExpiresOn  *date.Date `json:"expires_on"`
@@ -179,10 +182,13 @@ type Post struct {
 	CommentsCount *int64 `json:"comments_count,omitzero" model:"count"`
 }
 
-// Creating keeps the new post's slug to its title, and lets only an editor
-// give it a reviewer.
+// Creating keeps the new post's slug to its title, dates the review that it
+// is in, and lets only an editor give it a reviewer.
 func (p *Post) Creating(ctx context.Context) error {
 	p.Slug = Slug(p.Title)
+	if p.Stage == StageInReview && p.SubmittedAt == nil {
+		p.SubmittedAt = new(date.Now(ctx).UTC())
+	}
 	if p.ReviewerID != nil {
 		return assignsReviewer(ctx)
 	}
@@ -190,11 +196,15 @@ func (p *Post) Creating(ctx context.Context) error {
 	return nil
 }
 
-// Updating keeps the post's slug to a new title, and lets only an editor
-// choose or release its reviewer.
+// Updating keeps the post's slug to a new title, dates the review that it
+// enters, and lets only an editor choose or release its reviewer.
 func (p *Post) Updating(ctx context.Context, values db.Values) error {
 	if title, ok := values["title"].(string); ok {
 		values["slug"] = Slug(title)
+	}
+	enters := p.Stage != StageInReview || p.SubmittedAt == nil
+	if stage, ok := values["stage"]; ok && enters && fmt.Sprint(stage) == string(StageInReview) {
+		values["submitted_at"] = date.Now(ctx).UTC()
 	}
 	if _, ok := values["reviewer_id"]; ok {
 		return assignsReviewer(ctx)

@@ -6,7 +6,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -92,6 +95,51 @@ func TestNeedsReviewListsOnlyPostsInReviewWithoutAReviewer(t *testing.T) {
 	}
 	if found != 1 {
 		t.Errorf("the queue lists %+v", after.Records)
+	}
+}
+
+func TestAnEditorsAgentListsThePostsThatHaveWaitedInReviewForAWeek(t *testing.T) {
+	client := tests.New(t)
+	submit := func(title string) models.Post {
+		t.Helper()
+		post := drafted(t, client.Context(), title)
+		if err := model.Update(client.Context(), &post, db.Values{"stage": models.StageInReview}); err != nil {
+			t.Fatal(err)
+		}
+		return post
+	}
+	waiting := submit("Pinning, a year on")
+	client.Travel(8 * 24 * time.Hour)
+	submit("Async traits in practice")
+
+	weekAgo := date.TodayIn(client.Context(), time.UTC).AddDays(-7)
+	listed := agentOf(t, client, models.RoleEditor).Tool("list-records", map[string]any{
+		"resource": "posts", "read": "needs_review", "filters": map[string]any{"submitted_at": ".." + weekAgo.String()},
+	}).AssertOK().Structured[struct {
+		Records []struct {
+			Title string `json:"title"`
+		} `json:"records"`
+	}]().Records
+	if len(listed) != 1 || listed[0].Title != waiting.Title {
+		t.Errorf("the desk's old posts are %+v", listed)
+	}
+
+	// A save of a post in review leaves its date, and one sent back to its
+	// writer is dated again.
+	submitted := waiting.SubmittedAt
+	change := func(values db.Values) time.Time {
+		t.Helper()
+		if err := model.Update(client.Context(), &waiting, values); err != nil {
+			t.Fatal(err)
+		}
+		return *client.Find[models.Post](waiting.ID).SubmittedAt
+	}
+	if kept := change(db.Values{"title": "Pinning, two years on"}); !kept.Equal(*submitted) {
+		t.Errorf("a save dates the review %s again, after %s", kept, submitted)
+	}
+	change(db.Values{"stage": models.StageDraft})
+	if again := change(db.Values{"stage": models.StageInReview}); !again.After(*submitted) {
+		t.Errorf("a second review is of %s, and the first of %s", again, submitted)
 	}
 }
 

@@ -13,6 +13,7 @@ use laravel::foundation::Providers;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
+use laravel::time::{Dates, ToSpan, today};
 use serde_json::{Value, json};
 
 use crate::support::{draft, forge, staff};
@@ -56,6 +57,42 @@ async fn needs_review_lists_only_posts_in_review_without_a_reviewer(app: Applica
         "count": 1,
         "records": [{ "key": post.id.to_string(), "title": post.title }],
     }));
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_s_agent_lists_the_posts_that_have_waited_in_review_for_a_week(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let mcp = app.halogen().tenant(&forge).mcp(&editor);
+    let mut waiting = draft(&writer, "Pinning, a year on").await?;
+    waiting.update().stage(Stage::InReview).await?;
+    app.travel(8.days());
+    let mut fresh = draft(&writer, "Async traits in practice").await?;
+    fresh.update().stage(Stage::InReview).await?;
+
+    let week_ago = today().minus(7.days());
+    let listed = mcp
+        .tool(
+            Tool::ListRecords,
+            json!({ "resource": "posts", "read": "needs_review", "filters": { "submitted_at": format!("..{week_ago}") } }),
+        )
+        .await;
+    listed.assert_ok().assert_structured(json!({
+        "count": 1,
+        "records": [{ "key": waiting.id.to_string(), "title": waiting.title }],
+    }));
+
+    // A save of a post in review leaves its date, and one sent back to its writer is dated again.
+    let submitted = waiting.submitted_at;
+    waiting.update().title("Pinning, two years on").await?;
+    assert_eq!(Post::find_or_fail(waiting.id).await?.submitted_at, submitted);
+    waiting.update().stage(Stage::Draft).await?;
+    waiting.update().stage(Stage::InReview).await?;
+    assert!(Post::find_or_fail(waiting.id).await?.submitted_at > submitted);
     Ok(())
 }
 
