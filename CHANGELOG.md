@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
 - `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors. In Rust, `halogen::export::ExportRequest` has an `options` field: end a literal of it with `..Default::default()`.
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
+- Go: a wizard step's `AfterValidation` runs in an action's modal and on the form of a schema page that submits, as in Rust.
+- Go: an action over a record store's records can be `Undoable`, as in Rust. Its undo puts the record back through the store's `Update`.
 
 ### Changed
 
@@ -31,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the HTTP API counts a call against an action's rate limit once its input is valid, answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
 - `make:halogen-plugin --crate` and `--module` write one repository layout: the edition in `rust/` or `go/`, the frontend once in `ui/`, whose build copies it into the edition, and one tag, `vX.Y.Z`, that releases every edition. `make:halogen-theme` writes it for a theme, with its npm package in `ui/`.
 - A crate that `make:halogen-plugin --crate` or `make:halogen-theme --crate` writes is under the MIT license, as a Go module is.
+- In Rust, the breadcrumbs, a record's and a cluster's sub-navigation link by path, as the sidebar does and as in Go. They held the request's origin.
 
 ### Fixed
 
@@ -47,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
+- In Go, with `APP_DEBUG` on, an open page reloads at its next visit once a build has rewritten the host's theme, stylesheet or asset module, as in Rust.
 
 ### Security
 
