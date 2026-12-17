@@ -6,13 +6,13 @@ use super::model::ModelFacts;
 use super::relations::RelationFact;
 
 #[model]
-pub(super) struct Author {
+pub(in crate::resource) struct Author {
     pub id: i64,
     pub name: String,
 }
 
 #[model]
-pub(super) struct Article {
+pub(in crate::resource) struct Article {
     pub id: i64,
     pub author_id: i64,
     pub title: Option<String>,
@@ -24,7 +24,7 @@ pub(super) struct Article {
 }
 
 // Of an article, whose `body` no declaration names.
-pub(super) fn articles() -> ModelFacts {
+pub(in crate::resource) fn articles() -> ModelFacts {
     let votes = {
         use super::columns::{TypedColumn as _, ValueColumnType as _};
         let of = &ColumnType::of(&Article::votes);

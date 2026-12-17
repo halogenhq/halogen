@@ -104,6 +104,14 @@ func (r *resource) insert(req *web.Request) (_ any, err error) {
 	}
 	// A replaced create may write before it fails.
 	stored.Hold(req)
+	keys, err := r.writePreceding(req, record, written)
+	if err != nil {
+		return nil, err
+	}
+	for column, key := range keys {
+		field, _ := bind.ColumnField(r.model.Type(), column)
+		reflect.ValueOf(record).Elem().FieldByIndex(field.Index).Set(reflect.ValueOf(key))
+	}
 	if r.createRecord == nil {
 		if err := r.model.Create(req, record); err != nil {
 			return nil, err
@@ -234,16 +242,7 @@ func (r *resource) update(req *web.Request, record any) error {
 				return err
 			}
 			if !same {
-				theirs, err := r.editAttributes(current)
-				if err != nil {
-					return err
-				}
-				access, err := bind.ResolveAccess(req, r.inputs)
-				if err != nil {
-					return err
-				}
-				access.Hide(theirs)
-				return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
+				return r.conflict(req, current, version)
 			}
 		}
 		r.model.Set(record, current)
@@ -267,6 +266,9 @@ func (r *resource) checkFormLock(ctx context.Context, record any) error {
 func (r *resource) saveForm(req *web.Request, record any) (err error) {
 	written, err := r.validate(req, schema.OperationEdit, record)
 	if err != nil {
+		return err
+	}
+	if err := r.checkRelated(req, record, written); err != nil {
 		return err
 	}
 	stored, err := r.storeFiles(req, &written, record)
@@ -315,6 +317,11 @@ func (r *resource) saveForm(req *web.Request, record any) (err error) {
 		values[r.updatedAt.Column] = date.Now(req).UTC().Truncate(db.From(req).TimePrecision())
 	}
 	stored.Hold(req)
+	keys, err := r.writePreceding(req, record, written)
+	if err != nil {
+		return err
+	}
+	maps.Copy(values, keys)
 	if err := r.save(req, record, before, values); err != nil {
 		return err
 	}
@@ -564,6 +571,9 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 	if err != nil {
 		return written{}, err
 	}
+	if access, err = r.onRecord(req, access, record); err != nil {
+		return written{}, err
+	}
 	var stored schema.ResourceRecord
 	if record != nil {
 		if stored, err = wire.Record(record); err != nil {
@@ -650,7 +660,7 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 			inputs = append(inputs, i)
 		}
 	}
-	if err := validate.Items(r.withHeldItems(req, record), fields, listed, target, operation, validate.Into(req, target.Interface(), rules...)); err != nil {
+	if err := validate.Items(r.withUnique(r.withHeldItems(req, record), record), fields, listed, target, operation, validate.Into(req, target.Interface(), rules...)); err != nil {
 		// The binder reports a value of the wrong type whatever the rules,
 		// and binds every field, which the rules of the named fields may
 		// read.
@@ -707,6 +717,9 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 		}
 		if field.Children != nil {
 			items, _ := value.Interface().([]any)
+			if field.Items.One {
+				items = []any{value.Interface()}
+			}
 			result.children = append(result.children, childList{input: field, items: items})
 			continue
 		}

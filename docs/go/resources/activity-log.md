@@ -47,7 +47,7 @@ The log writes each entry as Halogen dispatches the [write event](../reference/e
 
 The log also keeps logins, logouts, password resets, refused authorizations, export downloads, and the starts and ends of imports that have an actor, after the request commits. Their details are the IP address, the request's method and path, the file, or the number of rows, which an import's end splits into written and refused. A failed login has no actor and leaves no entry.
 
-The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An entry from a script's call to the [HTTP API](../integrations/http-api.md) reads “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
+The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An AI client's call to the [MCP server](../integrations/mcp-server.md) reads “Olivia Martin via Claude”, and a script's to the [HTTP API](../integrations/http-api.md) “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
 
 `WithoutActivityLog` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
 

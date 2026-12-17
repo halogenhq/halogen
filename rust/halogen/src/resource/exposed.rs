@@ -1,7 +1,8 @@
 // The entry points of both the MCP server and the HTTP API, so that neither has a second implementation of the
 // policies, the projection or the hooks (D47).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laravel::queue::BatchId;
@@ -12,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable, index_attributes,
-    view_attributes,
+    Exposure, Narrowing, RunsOn, SavedRecord, SchemaAnswer, TableAnswer, TableQuery, Update, UserTable,
+    index_attributes, view_attributes,
 };
 use crate::action::{
     ActionName, ActionResult, ActionsSpec, BulkActionsSpec, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
@@ -25,6 +26,7 @@ use crate::form::{FieldAccess, FormSpec, Operation, json_schema};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::refuse_read_only;
+use crate::resource::withheld::Withheld;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::{FilterValue, PaginationMode};
@@ -438,6 +440,7 @@ struct Cursor {
     panel: String,
     user: Value,
     resource: String,
+    lens: Option<String>,
     query: TableQuery,
     expires: i64,
 }
@@ -465,26 +468,50 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.resource.schema().exposed_schema(self.user, self.exposure()).await
     }
 
-    pub(crate) async fn list(&self, request: ListRequest) -> laravel::Result<ExposedPage> {
-        let schema = self.schema().await?;
-        let summaries = request.summaries;
-        let query = match request.cursor.as_deref() {
-            Some(cursor) => {
-                let asks = request.search.is_some()
-                    || request.read.is_some()
-                    || !request.filters.is_empty()
-                    || request.sort.is_some()
-                    || request.group.is_some()
-                    || request.per_page.is_some();
-                if asks {
-                    return Err(InvalidInput::new()
-                        .with("cursor", "A cursor reads on the list it came from: send it alone.")
-                        .into());
-                }
-                self.read_cursor(cursor)?
-            }
-            None => client_query(&schema, &self.resource.schema().declared().table, request)?,
+    // Takes the name of a lens out of `read`, since none of the resource's tabs are the lens's.
+    fn lens(&self, read: &mut Option<String>) -> Option<Arc<dyn Resource<U>>> {
+        let lens = read.as_deref().and_then(|name| self.resource.lens(name))?;
+        *read = None;
+        Some(lens)
+    }
+
+    fn over<'b>(&'b self, lens: Option<&'b Arc<dyn Resource<U>>>) -> Exposed<'b, U> {
+        let resource = lens.map_or(self.resource, |lens| &**lens);
+        Exposed::new(self.panel, self.user, resource, self.interface)
+    }
+
+    pub(crate) async fn list(&self, mut request: ListRequest) -> laravel::Result<ExposedPage> {
+        let Some(cursor) = request.cursor.take() else {
+            let lens = self.lens(&mut request.read);
+            let list = self.over(lens.as_ref());
+            let (schema, summaries) = (list.schema().await?, request.summaries);
+            let query = client_query(&schema, &list.resource.schema().declared().table, request)?;
+            return list.read_page(schema, query, summaries).await;
         };
+        let asks = request.search.is_some()
+            || request.read.is_some()
+            || !request.filters.is_empty()
+            || request.sort.is_some()
+            || request.group.is_some()
+            || request.per_page.is_some();
+        if asks {
+            return Err(InvalidInput::new()
+                .with("cursor", "A cursor reads on the list it came from: send it alone.")
+                .into());
+        }
+        let mut cursor = self.read_cursor(&cursor)?;
+        let lens = self.lens(&mut cursor.lens);
+        let list = self.over(lens.as_ref());
+        list.read_page(list.schema().await?, cursor.query, request.summaries)
+            .await
+    }
+
+    async fn read_page(
+        &self,
+        schema: ExposedSchema,
+        query: TableQuery,
+        summaries: bool,
+    ) -> laravel::Result<ExposedPage> {
         let kept_out = self.kept_out();
         let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
@@ -498,7 +525,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         } else {
             None
         };
-        let declared = self.resource.schema().declared();
+        let declared = with_every_column(self.resource);
         let labels = column_labels(&declared.table);
         let rows = index
             .records
@@ -544,22 +571,24 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    pub(crate) async fn page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
-        let schema = self.schema().await?;
+    pub(crate) async fn page(&self, mut request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.schema().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
-        let declared = self.resource.schema().declared();
+        let declared = list.resource.schema().declared();
         let mut query = client_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
         let kept_out = self.kept_out();
         let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
-        let index = self
+        let index = list
             .resource
             .reads()
             .index(Some(self.user), query.clone(), narrowing)
             .await?;
         let summaries = if summaries {
-            self.summaries(query, index.page_summaries).await?
+            list.summaries(query, index.page_summaries).await?
         } else {
             None
         };
@@ -583,7 +612,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     // A record that the user may list but not view is left out of the page.
                     keys.iter()
                         .filter_map(|key| represented.remove(key))
-                        .map(|value| Value::Object(shaped(without(value, &withheld), &kept_out, &Map::new())))
+                        .map(|value| Value::Object(shaped(withheld.left_out_of(value), &kept_out, &Map::new())))
                         .collect()
                 }
                 None => listed
@@ -624,21 +653,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(represented)
     }
 
-    // The host's type serializes the record whole, so its hidden attributes are taken out by name.
-    async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
-        let schema = self.resource.schema();
-        let declared = schema.declared();
-        let access = schema.form_access(self.user).await?;
-        let form = schema.form_schema_for(&access);
-        let shown = schema.schema_for(&schema.schema_answer(Some(self.user)).await?);
-        let mut withheld = names(&serde_json::to_value((
-            &declared.form,
-            &declared.table.columns,
-            &declared.infolist,
-        ))?);
-        let visible = names(&serde_json::to_value((&form, &shown.table.columns, &shown.infolist))?);
-        withheld.retain(|name| !visible.contains(name));
-        Ok(withheld)
+    async fn withheld(&self) -> laravel::Result<Withheld> {
+        Withheld::of(self.panel, self.resource, self.user).await
     }
 
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
@@ -657,12 +673,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             panel: self.panel.path.to_string(),
             user: serde_json::to_value(self.user.auth_id())?,
             resource: self.resource.identity().slug().to_owned(),
+            lens: self.resource.identity().lens().map(|lens| lens.name().to_owned()),
             query,
             expires: now() + CURSOR_LIFETIME_SECONDS,
         })
     }
 
-    fn read_cursor(&self, cursor: &str) -> laravel::Result<TableQuery> {
+    fn read_cursor(&self, cursor: &str) -> laravel::Result<Cursor> {
         let user = serde_json::to_value(self.user.auth_id())?;
         laravel::crypt::decrypt::<Cursor>(cursor)
             .ok()
@@ -670,9 +687,12 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 cursor.panel == self.panel.path
                     && cursor.user == user
                     && cursor.resource == self.resource.identity().slug()
+                    && cursor
+                        .lens
+                        .as_deref()
+                        .is_none_or(|lens| self.resource.lens(lens).is_some())
                     && cursor.expires >= now()
             })
-            .map(|cursor| cursor.query)
             .ok_or_else(|| {
                 laravel::abort_with(
                     410,
@@ -706,18 +726,30 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let projected = match self.exposure().represent(owner).transpose()? {
-            Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
-            None => record.record,
+        // The policies of the related records that the form's layouts edit narrow the form on this record.
+        let access = match record.locked_form {
+            Some((_, access)) => access,
+            None => FieldAccess::clone(&*self.resource.schema().form_access(self.user).await?),
         };
-        let mut attributes = match projected {
-            Value::Object(attributes) => attributes,
-            _ => Map::new(),
+        let mut attributes = match self.exposure().represent(owner).transpose()? {
+            Some(represented) => {
+                let mut represented = self.withheld().await?.left_out_of(represented);
+                access.hide_in(&mut represented);
+                represented
+            }
+            None => {
+                let mut drawn = match record.record {
+                    Value::Object(attributes) => attributes,
+                    _ => Map::new(),
+                };
+                // The View page shows the form then, whose hidden fields its handler takes out too.
+                if record.infolist.is_none() {
+                    access.hide_in(&mut drawn);
+                }
+                self.uncomputed(owner, drawn).await?
+            }
         };
         attributes.remove(RECORD_TITLE);
-        if self.exposure().representation.is_none() {
-            attributes = self.uncomputed(owner, attributes)?;
-        }
         // The edit page's record, which the View page shows without an infolist, carries the version,
         // which the client reads beside the attributes.
         if version.is_some() {
@@ -742,7 +774,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     // A closure or a hook may read a field that the exposure keeps out, which Halogen can't see, so a
     // client kept from some fields reads the record's own attributes, as the model serializes them,
     // and what the infolist shows of its relations.
-    fn uncomputed(
+    async fn uncomputed(
         &self,
         record: &crate::ErasedRecord<'_>,
         values: Map<String, Value>,
@@ -750,8 +782,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         if self.exposure().excluded_fields().is_empty() {
             return Ok(values);
         }
-        let names: Vec<&str> = values.keys().map(String::as_str).collect();
-        let mut own = self.resource.reads().record_attributes(record, &names)?;
+        // A name that an entry or a column computes may mask the attribute of that name, an item's too.
+        let schema = self.resource.schema();
+        let names = values.keys().map(String::as_str);
+        let names: Vec<&str> = names.filter(|name| schema.attribute_schema(name).is_some()).collect();
+        let own = self.resource.reads().record_attributes(record, &names)?;
+        let mut withheld = self.withheld().await?;
+        withheld.add_paths(&schema.computed_entries());
+        let mut own = withheld.left_out_of(Value::Object(own));
         let relations = self.resource.identity().entry_relations();
         for (name, value) in values {
             if relations.iter().any(|(relation, _)| shows_relation(&name, relation)) {
@@ -775,6 +813,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
         let kept_out = self.kept_out();
         let resources = self.panel.related_resources(self.resource);
+        if resources.is_empty() {
+            return Ok(Vec::new());
+        }
+        let withheld = self.withheld().await?;
         let columns: Vec<&str> = resources.iter().map(|(column, _)| *column).collect();
         let values = self.resource.reads().record_attributes(record, &columns)?;
         let mut related = Vec::new();
@@ -783,6 +825,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 continue;
             };
             let reachable = !kept_out.holds(column)
+                && !withheld.holds(column)
                 && resource.identity().parent_model().is_none()
                 && self.interface.exposure(resource).reads
                 && resource.authorization().can_view_any(Some(self.user)).await?;
@@ -883,6 +926,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             RunOn::Resource => return Ok(Vec::new()),
             RunOn::Records { selection, .. } => selection,
         };
+        let mut lens = None;
         let (selection, query) = match selection {
             ClientSelection::Keys(keys) => (Selection::Keys(keys.clone()), TableQuery::default()),
             ClientSelection::All { .. } if action.requires_version => {
@@ -899,23 +943,27 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 filters,
                 except,
             } => {
+                let mut read = read.clone();
+                lens = self.lens(&mut read);
                 let request = ListRequest {
-                    read: read.clone(),
+                    read,
                     search: search.clone(),
                     filters: filters.clone(),
                     ..ListRequest::default()
                 };
-                let query = client_query(&self.schema().await?, &self.resource.schema().declared().table, request)?;
+                let list = self.over(lens.as_ref());
+                let query = client_query(&list.schema().await?, &list.resource.schema().declared().table, request)?;
                 (Selection::All { except: except.clone() }, query)
             }
         };
+        let list = self.over(lens.as_ref()).resource;
         let max = if action.is_queued {
             MAX_QUEUED_RECORDS
         } else {
-            self.resource.schema().declared().table.max_selectable_records
+            list.schema().declared().table.max_selectable_records
         };
         selection
-            .resolve_up_to(self.resource, self.user, query, max)
+            .resolve_up_to(list, self.user, query, max)
             .await?
             .ok_or_else(|| {
                 InvalidInput::new()
@@ -1174,7 +1222,10 @@ fn client_query(
         if table.tabs.iter().any(|tab| tab.name == read) {
             query.tab = Some(read);
         } else {
-            invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
+            invalid.add(
+                "read",
+                format!("`{read}` is neither a tab nor a lens of these records' list."),
+            );
         }
     }
     if let Some(group) = request.group {
@@ -1233,6 +1284,18 @@ fn page_size(schema: &ExposedSchema, requested: Option<u64>) -> u64 {
         .max()
         .or_else(|| schema.page_sizes.iter().copied().min())
         .unwrap_or(wanted)
+}
+
+// What the resource declares leaves out the columns that its table shows to some users alone.
+fn with_every_column<U>(resource: &dyn Resource<U>) -> crate::schema::Resource {
+    let mut declared = resource.schema().declared();
+    let columns = &mut declared.table.columns;
+    for column in resource.schema().table_schema_for(&TableAnswer::default()).columns {
+        if !columns.iter().any(|declared| declared.name == column.name) {
+            columns.push(column);
+        }
+    }
+    declared
 }
 
 fn column_labels(table: &crate::schema::Table) -> Map<String, Value> {
@@ -1314,7 +1377,7 @@ pub(crate) struct DescribedRecords {
 
 impl DescribedRecords {
     pub(crate) fn of<U>(resource: &dyn Resource<U>, exposure: &Exposure) -> Self {
-        let declared = resource.schema().declared();
+        let declared = with_every_column(resource);
         let kept_out = KeptOut::of(resource, exposure.excluded_fields());
         let relations = resource.identity().entry_relations();
         let is_related = |name: &str| relations.iter().any(|(relation, _)| shows_relation(name, relation));
@@ -1337,38 +1400,17 @@ impl DescribedRecords {
                 .collect();
             json_schema::object(properties, Vec::new(), false)
         };
+        // A lens's rows hold the attributes of its own columns.
+        let mut row = index_attributes(&declared);
+        for lens in resource.navigation().lenses() {
+            if let Some(shown) = resource.lens(lens.name()) {
+                row.extend(index_attributes(&with_every_column(&*shown)));
+            }
+        }
         Self {
-            row: described(index_attributes(&declared), false),
+            row: described(row, false),
             record: described(view_attributes(&declared), declared.infolist.is_none()),
         }
-    }
-}
-
-fn names(schema: &Value) -> BTreeSet<String> {
-    fn collect(value: &Value, names: &mut BTreeSet<String>) {
-        match value {
-            Value::Object(component) => match component.get("name").and_then(Value::as_str) {
-                Some(name) => {
-                    names.insert(name.to_owned());
-                }
-                None => component.values().for_each(|value| collect(value, names)),
-            },
-            Value::Array(items) => items.iter().for_each(|item| collect(item, names)),
-            _ => {}
-        }
-    }
-    let mut names = BTreeSet::new();
-    collect(schema, &mut names);
-    names
-}
-
-fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value> {
-    match represented {
-        Value::Object(mut attributes) => {
-            attributes.retain(|name, _| !withheld.contains(name));
-            attributes
-        }
-        _ => Map::new(),
     }
 }
 
@@ -1583,35 +1625,6 @@ mod tests {
             Value::Object(field_labels(&[role, bio])),
             json!({ "role": { "admin": "Admin", "viewer": "Viewer" } })
         );
-    }
-
-    #[test]
-    fn a_representation_leaves_out_what_the_user_may_not_see_and_the_interface_keeps_out() {
-        let declared = json!([
-            { "components": [{ "component": "Section", "children": [
-                { "component": "TextInput", "name": "title" },
-                { "component": "TextInput", "name": "fee" },
-                { "component": "Repeater", "name": "speakers", "children": [{ "component": "TextInput", "name": "bio" }] },
-            ] }] },
-            [{ "name": "title" }, { "name": "reviewer_notes" }],
-        ]);
-        let shown = json!([
-            { "components": [{ "component": "TextInput", "name": "title" }, { "component": "TextInput", "name": "fee" }] },
-            [{ "name": "title" }],
-        ]);
-        let mut withheld = names(&declared);
-        assert_eq!(
-            withheld,
-            BTreeSet::from(["title", "fee", "speakers", "reviewer_notes"].map(String::from))
-        );
-        let visible = names(&shown);
-        withheld.retain(|name| !visible.contains(name));
-        let represented = json!({ "title": "Rust", "fee": 300, "reviewer_notes": "Too long", "bio": "Kept" });
-        assert_eq!(
-            Value::Object(shaped(without(represented, &withheld), &without_fee(), &Map::new())),
-            json!({ "title": "Rust", "bio": "Kept" })
-        );
-        assert!(without(json!("a title"), &withheld).is_empty());
     }
 
     #[test]

@@ -74,7 +74,9 @@ impl TableSpec {
     /// not visible to the user, and no other column shows it. The page receives no value of a
     /// withheld column, and can't search, sort, filter or group by it.
     pub fn is_withheld(&self, name: &str) -> bool {
-        self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
+        let is_unchecked =
+            || !self.visibility_checked && self.unshown.iter().any(|column| column.column().name() == name);
+        (self.withheld.contains(&name) || is_unchecked()) && !self.iter_columns().any(|column| column.name() == name)
     }
 
     // A relation tells what its foreign key holds.
@@ -533,13 +535,16 @@ impl TableSpec {
 
     /// The constraints that the `filter[..]` values of a query string ask for, and those of `tab`,
     /// the tab that its `tab` names, or else of the default or the first tab. Unknown filters, tabs
-    /// and values are ignored.
+    /// and values are ignored. A lens's table starts with the lens's own.
     pub fn constraints<K: AsRef<str>, V: Borrow<FilterValue>>(
         &self,
         tab: Option<&str>,
         values: impl IntoIterator<Item = (K, V)>,
     ) -> Vec<Constraint> {
-        let mut constraints = Vec::new();
+        let lens = self.lens_query.iter();
+        let mut constraints: Vec<Constraint> = lens
+            .map(|(name, query)| Constraint::Query(query.bind(name, Argument::None)))
+            .collect();
         let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {
             let (name, value) = (name.as_ref(), value.borrow());
@@ -581,9 +586,10 @@ impl TableSpec {
             .collect()
     }
 
-    /// Whether a filter or a tab of the table narrows a model's query through its `query_with`.
+    /// Whether a filter, a tab or the lens of the table narrows a model's query through its `query_with`.
     pub fn has_query_callbacks(&self) -> bool {
-        self.filters.iter().any(|filter| filter.filter().closure().is_some())
+        self.lens_query.is_some()
+            || self.filters.iter().any(|filter| filter.filter().closure().is_some())
             || self.tabs.iter().any(|tab| tab.closure().is_some())
     }
 
@@ -614,7 +620,7 @@ impl TableSpec {
     }
 
     /// Why the table's closures can't run for the panel's user `U`, for `owner`'s boot check: a
-    /// filter's, a tab's or the search's closure that takes a user of another type.
+    /// filter's, a tab's, the search's or the lens's closure that takes a user of another type.
     pub fn callback_problems<U: 'static>(&self, owner: &str) -> Vec<String> {
         let filters = self.filters.iter().filter_map(|filter| {
             let closure = filter.filter().closure()?;
@@ -628,7 +634,11 @@ impl TableSpec {
             .search_callback
             .as_ref()
             .and_then(|closure| closure.user_problem::<U>(&format!("{owner}'s `search_with`")));
-        filters.chain(tabs).chain(search).collect()
+        let lens = self
+            .lens_query
+            .as_ref()
+            .and_then(|(_, closure)| closure.user_problem::<U>(&format!("{owner}'s `query_with`")));
+        filters.chain(tabs).chain(search).chain(lens).collect()
     }
 
     pub(crate) async fn validate_filters(

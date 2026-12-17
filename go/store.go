@@ -189,7 +189,9 @@ func (r *resource) storeProblems() []error {
 		}
 	}
 	for _, input := range r.inputs {
-		if input.Children != nil {
+		if editsRelated(input) {
+			problems = append(problems, fmt.Errorf("its store writes the record alone, not the record of its form's %s relationship: edit that record in its own resource", input.Field.Column))
+		} else if input.Children != nil {
 			problems = append(problems, fmt.Errorf("its store writes the record alone, not the related records of its %s repeater: repeat a list of the record's own with NewRepeater, whose items the store saves", input.Field.Column))
 		}
 	}

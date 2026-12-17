@@ -2798,7 +2798,7 @@
                             "type": "boolean"
                         },
                         "subNavigation": {
-                            "description": "The sub-navigation of the page: a nested resource's parent record's, whose page the list is,\nor the cluster's that the resource joins.",
+                            "description": "The sub-navigation of the page: a nested resource's parent record's, whose page the list is,\nthe cluster's that the resource joins, with its members' lenses, or else the list itself and the\nresource's lenses, when it has any.",
                             "items": {
                                 "$ref": "./shared.schema.json#/$defs/SubNavigationItem"
                             },

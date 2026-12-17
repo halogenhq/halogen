@@ -42,7 +42,21 @@ Export both types from `crate::stores`. `#[halogen::resource(store = ProductPhot
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
-`StoreHooks` takes the form, the table, an infolist, rules, the action lists (`record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`), and `mcp` and `api`, which open the resource to the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md) as a model resource's do. The MCP server reads a store's records by default, and the HTTP API opens nothing until `api` says so. The store filters, searches and sorts the records itself, so a model resource's other hooks, `query` among them, aren't the trait's and fail to compile.
+`StoreHooks` has the hooks of a model's resource that a store serves:
+
+- the form, the table, an infolist and rules
+- `record_actions`, `toolbar_actions` and the header actions of each page
+- `navigation_badge`, `page_heading` or `record_heading`, `record_title` and `record_sub_navigation`
+- `header_widgets` and `footer_widgets`, whose [`table_query`](widgets.md) is the list's search and filters
+- the [write hooks](lifecycle-hooks.md), from `mutate_before_fill` to `after_delete`, with `form_locked`
+- the redirects and the toasts of a create and a save
+- `mcp` and `api`, which open the resource to the [MCP server](../integrations/mcp-server.md) and the [HTTP API](../integrations/http-api.md)
+
+A write hook takes no extra input, and `page_heading` and `record_heading` no configuration. A redirect names its page by the record, as `ResourcePage::View(photo)`. The MCP server reads a store's records by default, and the HTTP API opens nothing until `api` says so.
+
+A [configuration](labels-and-urls.md#register-a-configured-resource) gives a registration its slug, labels, cluster, navigation group, icon and sort. Each registration lists the same records, since the store narrows them itself. [`simple`](simple-resources.md) creates and edits them in the list's modals.
+
+The store filters, searches and sorts the records itself, so what reads a model's table has no hook and fails to compile. That covers `query`, soft deletes, global search, relation managers, exports and imports, reordering and a parent resource. A store's records have no discussions.
 
 `ProductPhotoPolicy` lets the team browse. Only admins delete, and only after the photo leaves every product. Users add and change images through the product's form.
 
@@ -52,7 +66,9 @@ Without labels and a slug of its own, Halogen derives them from the row's type. 
 
 The list always exists. The three `without_*_page` flags remove the Create, Edit and View routes and their default links. The boot check compares the enabled operations and the table's controls with the store's capabilities.
 
-A store's writes share no database transaction. Bulk actions process each record on its own, and atomic runs fail before writing. A store resource has no relationship management, replacement writes, resource widgets or soft deletes.
+A store's writes share no database transaction. An error from a hook that runs before the write stops it. One from a hook that runs after leaves the record as the store wrote it. `form_locked` refuses a save with its reason, but the store has no row to lock, so `update` refuses a record that another process closes in the meantime. Bulk actions process each record on its own, and atomic runs fail before writing.
+
+The arguments that need a model fail to compile with the reason.
 
 ```text
 `soft_deletes` needs a model's deletion time, which a store-backed resource has none of: remove it

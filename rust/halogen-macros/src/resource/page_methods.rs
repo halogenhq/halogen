@@ -41,11 +41,7 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
     );
     let (hook, words_records) = match (page_heading, record_heading) {
         (Some(_), Some(hook)) => {
-            return Err(syn::Error::new_spanned(
-                &hook.sig.ident,
-                "`record_heading` words every page of the resource, the list and the create page too: remove \
-                 `page_heading`",
-            ));
+            return Err(two_headings(hook));
         }
         (None, None) => return Ok((TokenStream::new(), false)),
         (Some(hook), None) => (hook, false),
@@ -82,6 +78,13 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
         }
     };
     Ok((method, words_records))
+}
+
+pub(crate) fn two_headings(record_heading: &syn::ImplItemFn) -> syn::Error {
+    syn::Error::new_spanned(
+        &record_heading.sig.ident,
+        "`record_heading` words every page of the resource, the list and the create page too: remove `page_heading`",
+    )
 }
 
 #[cfg(test)]

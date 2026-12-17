@@ -90,7 +90,7 @@ pub enum RecordClick {
 
 /// A host's component in the place of a table's empty state, by the name that its asset module
 /// registers it under, as a render hook's component.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmptyStateComponent {
     /// The name that the asset module registers the component under.

@@ -1,0 +1,727 @@
+//! The hooks of a resource over a record store, which The Forge's Media library has no use for: the actions of its
+//! page headers, its widgets, badge, headings and titles, the pages under a record, what runs around the store's writes and
+//! where they lead, a registration in the application's own structure, and a resource in its list's modals. The store
+//! is a help desk's, in memory.
+
+use std::sync::Mutex;
+
+use halogen::action::{Actions, DeleteAction, ResourceAction};
+use halogen::cluster::ClusterInfo;
+use halogen::entries::{Infolist, TextEntry};
+use halogen::form::{Form, FormData, TextInput};
+use halogen::i18n::Label;
+use halogen::store::{Capability, RecordStore, Stored};
+use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::assert_panel_boots;
+use halogen::testing::prelude::*;
+use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, Widgets};
+use halogen::{
+    Action, ActionDefinition, ActionResult, Badge, Cluster, Icon, Notification, Panel, RecordLessPage, Resource,
+    ResourceConfiguration, ResourcePage, Row, Status, SubNavigation, any_user, schema,
+};
+use laravel::auth::Access;
+use laravel::testing::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+pub mod support;
+
+use support::renderer::Fixture;
+use support::{EDITOR, User, WRITER, boot_report};
+
+/// The tag that the help desk keeps before each subject, which no form shows.
+const TAG: &str = "[magazine] ";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Row)]
+pub struct Ticket {
+    #[row(key)]
+    reference: String,
+    subject: String,
+    is_closed: bool,
+}
+
+#[derive(Default)]
+pub struct Desk {
+    tickets: Mutex<Vec<Ticket>>,
+    /// The hooks that ran, with the store's writes between them.
+    log: Mutex<Vec<String>>,
+}
+
+impl Desk {
+    fn note(&self, line: impl Into<String>) {
+        self.log.lock().unwrap().push(line.into());
+    }
+
+    fn ticket(&self, reference: &str) -> Option<Ticket> {
+        let tickets = self.tickets.lock().unwrap();
+        tickets.iter().find(|ticket| ticket.reference == reference).cloned()
+    }
+}
+
+async fn note(line: impl Into<String>) -> laravel::Result<()> {
+    laravel::resolve::<Desk>().await?.note(line);
+    Ok(())
+}
+
+impl TableSource<User> for Desk {
+    type Row = Ticket;
+
+    const SORTABLE: &'static [&'static str] = &["reference"];
+    const SEARCHABLE: bool = true;
+
+    async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Ticket>> {
+        let rows = self.tickets.lock().unwrap().clone();
+        Ok(SourcePage {
+            total: Some(rows.len() as u64),
+            rows,
+        })
+    }
+}
+
+impl RecordStore<User> for Desk {
+    const CAPABILITIES: &'static [Capability] = &[
+        Capability::Find,
+        Capability::Create,
+        Capability::Update,
+        Capability::Delete,
+    ];
+
+    async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<Ticket>> {
+        Ok(self.ticket(key))
+    }
+
+    async fn create(&self, data: FormData<Ticket>, _user: &User) -> laravel::Result<Ticket> {
+        let mut tickets = self.tickets.lock().unwrap();
+        let ticket = Ticket {
+            reference: format!("T-{}", tickets.len() + 1),
+            subject: data.get(Ticket::subject).unwrap_or_default(),
+            is_closed: false,
+        };
+        tickets.push(ticket.clone());
+        self.note("created");
+        Ok(ticket)
+    }
+
+    async fn update(
+        &self,
+        key: &str,
+        _version: Option<&str>,
+        data: FormData<Ticket>,
+        _user: &User,
+    ) -> laravel::Result<Stored<Ticket>> {
+        let mut tickets = self.tickets.lock().unwrap();
+        let ticket = tickets
+            .iter_mut()
+            .find(|ticket| ticket.reference == key)
+            .ok_or_else(|| laravel::abort(404))?;
+        if let Some(subject) = data.get(Ticket::subject) {
+            ticket.subject = subject;
+        }
+        self.note("saved");
+        Ok(Stored::Saved(ticket.clone()))
+    }
+
+    async fn delete(&self, key: &str, _user: &User) -> laravel::Result<()> {
+        self.tickets.lock().unwrap().retain(|ticket| ticket.reference != key);
+        self.note("deleted");
+        Ok(())
+    }
+}
+
+pub struct TicketPolicy;
+
+impl TicketPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _ticket: &Ticket) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _ticket: &Ticket) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _ticket: &Ticket) -> bool {
+        true
+    }
+}
+
+/// Reads the help desk again, from the list's header.
+#[derive(Action)]
+pub struct Refresh;
+
+impl ResourceAction<TicketResource> for Refresh {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.label("Refresh")
+    }
+
+    async fn authorize(user: &User) -> laravel::Result<Access> {
+        Ok(Access::from(user.is_editor))
+    }
+
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        note("refreshed").await?;
+        Ok(ActionResult::success("The tickets are up to date."))
+    }
+}
+
+/// How many tickets the list's search leaves, above the list.
+#[derive(Widget)]
+pub struct Found;
+
+impl Widget for Found {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        let search = context.table_query().and_then(|query| query.search.clone());
+        let desk = laravel::resolve::<Desk>().await?;
+        let tickets = desk.tickets.lock().unwrap();
+        let found = tickets
+            .iter()
+            .filter(|ticket| search.as_ref().is_none_or(|search| ticket.subject.contains(search)))
+            .count();
+        Ok(StatsOverviewWidget::new([Stat::new("Tickets", found)]))
+    }
+}
+
+/// The help desk's last reply to the reader.
+#[derive(Clone, Serialize, Deserialize, halogen::Input)]
+pub struct Reply {
+    text: String,
+}
+
+/// What the help desk wrote to the reader, on a page of the ticket.
+#[halogen::page(resource = TicketResource, slug = "replies", title = "Replies", policy = TicketPolicy::view)]
+impl halogen::RecordPage for RepliesPage {
+    fn components(form: Form<Reply>) -> Form<Reply> {
+        form.components((TextEntry::new(Reply::text),))
+    }
+
+    async fn mount(_user: &User, ticket: &Ticket) -> laravel::Result<Reply> {
+        Ok(Reply {
+            text: format!("We look into {}.", ticket.reference),
+        })
+    }
+}
+
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, without_version_check)]
+impl halogen::StoreHooks for TicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject).required(),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((
+            TextColumn::new(Ticket::reference),
+            TextColumn::new(Ticket::subject).searchable(),
+        ))
+    }
+
+    fn infolist(infolist: Infolist<Ticket>) -> Infolist<Ticket> {
+        infolist.components((TextEntry::new(Ticket::subject),))
+    }
+
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<Refresh>()
+    }
+
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<Found>()
+    }
+
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().page::<RepliesPage>()
+    }
+
+    /// The tickets that wait for an answer.
+    async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
+        let desk = laravel::resolve::<Desk>().await?;
+        let open = desk
+            .tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|ticket| !ticket.is_closed)
+            .count();
+        Ok((open > 0).then(|| Badge::new(open)))
+    }
+
+    async fn page_heading(page: RecordLessPage, _user: &User) -> laravel::Result<schema::PageHeading> {
+        Ok(schema::PageHeading {
+            heading: (page == RecordLessPage::Index).then(|| "The help desk".to_owned()),
+            ..schema::PageHeading::default()
+        })
+    }
+
+    fn record_title(ticket: &Ticket) -> String {
+        format!("Ticket {}", ticket.reference)
+    }
+
+    async fn form_locked(ticket: &Ticket, _user: &User) -> Option<String> {
+        ticket.is_closed.then(|| "The help desk closed this ticket.".to_owned())
+    }
+
+    async fn mutate_before_fill(data: &mut FormData<Ticket>, ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        let subject = ticket.subject.strip_prefix(TAG).unwrap_or(&ticket.subject);
+        data.insert(Ticket::subject, subject.to_owned());
+        Ok(())
+    }
+
+    async fn mutate_before_create(data: &mut FormData<Ticket>, _user: &User) -> laravel::Result<()> {
+        tag(data);
+        Ok(())
+    }
+
+    async fn mutate_before_save(data: &mut FormData<Ticket>, _ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        tag(data);
+        Ok(())
+    }
+
+    async fn before_create(user: &User) -> laravel::Result<()> {
+        if user.is_editor {
+            note("before create").await
+        } else {
+            Err(laravel::abort_with(409, "The help desk is closed to you."))
+        }
+    }
+
+    async fn after_create(ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        note(format!("after create {}", ticket.reference)).await
+    }
+
+    async fn before_save(ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        note(format!("before save {}", ticket.subject)).await
+    }
+
+    async fn after_save(ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        note(format!("after save {}", ticket.subject)).await
+    }
+
+    async fn before_delete(ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        if ticket.is_closed {
+            note("before delete").await
+        } else {
+            Err(laravel::abort_with(409, "Close the ticket first."))
+        }
+    }
+
+    async fn after_delete(ticket: &Ticket, _user: &User) -> laravel::Result<()> {
+        note(format!("after delete {}", ticket.reference)).await
+    }
+
+    fn create_page_redirect(ticket: &Ticket) -> ResourcePage<'_, Ticket> {
+        ResourcePage::View(ticket)
+    }
+
+    fn edit_page_redirect(_ticket: &Ticket) -> ResourcePage<'_, Ticket> {
+        ResourcePage::Index
+    }
+
+    fn created_notification(ticket: &Ticket) -> Option<Notification> {
+        Some(Notification::new(format!("{} is open.", ticket.reference)).status(Status::Success))
+    }
+
+    fn saved_notification(_ticket: &Ticket) -> Option<Notification> {
+        None
+    }
+}
+
+fn tag(data: &mut FormData<Ticket>) {
+    if let Some(subject) = data.get(Ticket::subject) {
+        data.insert(Ticket::subject, format!("{TAG}{subject}"));
+    }
+}
+
+/// The application's section for what its readers ask.
+struct Support;
+
+impl Cluster for Support {
+    const SLUG: &'static str = "support";
+
+    fn title() -> Label {
+        "Support".into()
+    }
+}
+
+/// Where an application files a plugin's tickets.
+#[derive(Default)]
+enum Place {
+    #[default]
+    OnItsOwn,
+    UnderReaders,
+    InSupport,
+}
+
+impl ResourceConfiguration for Place {
+    fn slug(&self) -> Option<&str> {
+        matches!(self, Self::UnderReaders).then_some("reader-tickets")
+    }
+
+    fn navigation_label(&self) -> Option<Label> {
+        matches!(self, Self::UnderReaders).then(|| "Questions".into())
+    }
+
+    fn cluster(&self) -> Option<ClusterInfo> {
+        matches!(self, Self::InSupport).then(ClusterInfo::of::<Support>)
+    }
+
+    fn navigation_group(&self) -> Option<Label> {
+        matches!(self, Self::UnderReaders).then(|| "Readers".into())
+    }
+
+    fn navigation_icon(&self) -> Option<Icon> {
+        matches!(self, Self::UnderReaders).then_some(Icon::CircleCheck)
+    }
+
+    fn navigation_sort(&self) -> Option<i32> {
+        matches!(self, Self::UnderReaders).then_some(3)
+    }
+
+    fn has_create_page(&self) -> bool {
+        !matches!(self, Self::UnderReaders)
+    }
+}
+
+#[halogen::resource(
+    store = Desk,
+    policy = TicketPolicy,
+    user = User,
+    slug = "filed-tickets",
+    navigation_sort = 7,
+    configuration = Place
+)]
+impl halogen::StoreHooks for FiledTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+}
+
+/// The tickets in the modals of their list.
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User, slug = "quick-tickets", simple, without_view_page)]
+impl halogen::StoreHooks for QuickTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject).required(),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+}
+
+/// Closes a ticket, which only its row or its pages can.
+#[derive(Action)]
+pub struct Close;
+
+impl Action<MisplacedTicketResource> for Close {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Ticket, ()>) -> ActionDefinition<Ticket, ()> {
+        definition.label("Close")
+    }
+
+    async fn authorize(_user: &User, _ticket: &Ticket) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_ticket: &mut Ticket, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Closed."))
+    }
+}
+
+#[halogen::resource(store = Desk, policy = TicketPolicy, user = User)]
+impl halogen::StoreHooks for MisplacedTicketResource {
+    fn form(form: Form<Ticket>) -> Form<Ticket> {
+        form.components((TextInput::new(Ticket::subject),))
+    }
+
+    fn table(table: Table<Ticket>) -> Table<Ticket> {
+        table.columns((TextColumn::new(Ticket::reference),))
+    }
+
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Close>()
+    }
+}
+
+fn ticket(reference: &str, subject: &str, is_closed: bool) -> Ticket {
+    Ticket {
+        reference: reference.to_owned(),
+        subject: format!("{TAG}{subject}"),
+        is_closed,
+    }
+}
+
+fn create() -> Application {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<TicketResource>()
+        .configured_resource(FiledTicketResource::with_configuration(Place::InSupport))
+        .resource::<QuickTicketResource>();
+    support::configure(panel)
+        .with_services(|app| {
+            app.instance(Desk {
+                tickets: Mutex::new(vec![
+                    ticket("T-1", "A missing issue", false),
+                    ticket("T-2", "An old address", true),
+                ]),
+                log: Mutex::default(),
+            });
+        })
+        .create()
+}
+
+async fn log(app: &Application) -> Vec<String> {
+    app.resolve::<Desk>().await.log.lock().unwrap().clone()
+}
+
+fn subject(subject: &str) -> FormData<Ticket> {
+    FormData::new().set(Ticket::subject, subject)
+}
+
+#[laravel::test(app = create)]
+async fn the_list_has_its_heading_its_titles_its_badge_and_its_header_action(app: Application) {
+    let page = app
+        .halogen()
+        .index::<TicketResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.equals("heading.heading", "The help desk")
+        .equals("records.data.0.$title", "Ticket T-1")
+        .equals("headerActions.0.name", "refresh")
+        .has("actionStates.refresh");
+    page.reload_only(&["navigationBadges"])
+        .await
+        .equals("navigationBadges", json!({ "/admin/tickets": { "label": "1" } }));
+
+    let refresh = || {
+        app.halogen::<User>()
+            .call_resource_action::<TicketResource, Refresh>(())
+    };
+    refresh().acting_as(&WRITER).await.assert_forbidden();
+    refresh()
+        .acting_as(&EDITOR)
+        .from("/admin/tickets")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "The tickets are up to date.");
+    assert_eq!(log(&app).await, ["refreshed"]);
+}
+
+#[laravel::test(app = create)]
+async fn a_widget_above_the_list_reads_the_lists_query(app: Application) {
+    for (url, found) in [("/admin/tickets", 2), ("/admin/tickets?search=address", 1)] {
+        let page = app.get(url).acting_as(&EDITOR).await.assert_ok().assert_halogen();
+        assert_eq!(page.widget_data::<Found>().await.stats[0].value, found, "{url}");
+    }
+}
+
+#[laravel::test(app = create)]
+async fn a_record_has_its_title_and_the_pages_of_its_sub_navigation(app: Application) {
+    let view = app
+        .halogen()
+        .show::<TicketResource>("T-1")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    view.equals("record.$title", "Ticket T-1")
+        .equals("subNavigation.1.label", "Replies");
+    app.halogen()
+        .record_page::<RepliesPage>("T-1")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_see("We look into T-1.");
+}
+
+#[laravel::test(app = create)]
+async fn a_create_runs_its_hooks_around_the_store_and_leads_where_the_resource_says(app: Application) {
+    let store = || app.halogen().store::<TicketResource>(subject("A late issue"));
+    store().acting_as(&WRITER).await.assert_redirect();
+    assert!(log(&app).await.is_empty(), "the store created nothing");
+
+    let created = store().acting_as(&EDITOR).await;
+    created.assert_redirect_to("/admin/tickets/T-3");
+    assert_eq!(log(&app).await, ["before create", "created", "after create T-3"]);
+    let desk = app.resolve::<Desk>().await;
+    assert_eq!(desk.ticket("T-3"), Some(ticket("T-3", "A late issue", false)));
+
+    store()
+        .acting_as(&EDITOR)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "T-4 is open.");
+}
+
+#[laravel::test(app = create)]
+async fn an_edit_shows_and_saves_what_its_hooks_make_of_the_values(app: Application) {
+    app.halogen()
+        .edit::<TicketResource>("T-1")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("record.subject", "A missing issue")
+        .missing("resource.form.locked");
+
+    let save = || {
+        app.halogen()
+            .update::<TicketResource>("T-1", subject("Two missing issues"))
+    };
+    save().acting_as(&EDITOR).await.assert_redirect_to("/admin/tickets");
+    let tagged = format!("{TAG}Two missing issues");
+    assert_eq!(
+        log(&app).await,
+        [
+            format!("before save {TAG}A missing issue"),
+            "saved".to_owned(),
+            format!("after save {tagged}"),
+        ]
+    );
+    save()
+        .acting_as(&EDITOR)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_not_notified();
+}
+
+#[laravel::test(app = create)]
+async fn a_locked_form_is_read_only_and_refuses_a_save(app: Application) {
+    app.halogen()
+        .edit::<TicketResource>("T-2")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("resource.form.locked", true)
+        .equals(
+            "resource.form.components.0.heading",
+            "The help desk closed this ticket.",
+        );
+    app.halogen()
+        .update::<TicketResource>("T-2", subject("A new address"))
+        .acting_as(&EDITOR)
+        .from("/admin/tickets/T-2/edit")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The help desk closed this ticket.");
+    assert!(log(&app).await.is_empty(), "the store saved nothing");
+}
+
+#[laravel::test(app = create)]
+async fn a_delete_runs_its_hooks_around_the_store(app: Application) {
+    let delete = |reference: &str| {
+        app.halogen::<User>()
+            .call_action::<TicketResource, DeleteAction>(reference, ())
+            .acting_as(&EDITOR)
+    };
+    delete("T-1").await.assert_redirect();
+    assert!(log(&app).await.is_empty(), "the store deleted nothing");
+    delete("T-2").await.assert_redirect();
+    assert_eq!(log(&app).await, ["before delete", "deleted", "after delete T-2"]);
+}
+
+#[test]
+fn a_registration_takes_its_place_in_the_applications_structure() {
+    let own = FiledTicketResource::new();
+    assert_eq!(own.identity().slug(), "filed-tickets");
+    assert!(own.navigation().navigation_group().is_none());
+    assert_eq!(own.navigation().navigation_sort(), Some(7));
+    assert!(own.authorization().has_create_page());
+
+    let readers = FiledTicketResource::with_configuration(Place::UnderReaders);
+    assert_eq!(readers.identity().slug(), "reader-tickets");
+    assert_eq!(
+        readers.identity().default_registration_slug().as_deref(),
+        Some("filed-tickets")
+    );
+    assert_eq!(readers.navigation().navigation_label(), "Questions");
+    let group = readers.navigation().navigation_group();
+    assert_eq!(group.map(|group| group.text()).as_deref(), Some("Readers"));
+    assert_eq!(readers.navigation().navigation_icon(), Some(Icon::CircleCheck));
+    assert_eq!(readers.navigation().navigation_sort(), Some(3));
+    assert!(!readers.authorization().has_create_page());
+
+    let support = FiledTicketResource::with_configuration(Place::InSupport);
+    assert_eq!(support.identity().slug(), "support/filed-tickets");
+    assert!(support.identity().cluster().is_some());
+}
+
+#[laravel::test(app = create)]
+async fn a_registration_in_a_cluster_serves_its_pages_under_the_clusters_path(app: Application) {
+    app.get("/admin/support/filed-tickets")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Resources/Index");
+    let delete = app
+        .post("/admin/support/filed-tickets/T-2/actions/delete")
+        .json(json!({}))
+        .acting_as(&EDITOR)
+        .await;
+    delete.assert_redirect_to("/admin/support/filed-tickets");
+}
+
+#[laravel::test(app = create)]
+async fn a_simple_resource_writes_in_its_lists_modals(app: Application) {
+    let create_url = QuickTicketResource::url(ResourcePage::Create);
+    assert!(create_url.is_ok_and(|url| url.ends_with("/admin/quick-tickets?create=1")));
+    for page in ["create", "T-1/edit"] {
+        app.get(format!("/admin/quick-tickets/{page}"))
+            .acting_as(&EDITOR)
+            .await
+            .assert_not_found();
+    }
+    app.get("/admin/quick-tickets")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("simple", true);
+    app.halogen()
+        .update::<QuickTicketResource>("T-1", subject("Found it"))
+        .acting_as(&EDITOR)
+        .from("/admin/quick-tickets")
+        .await
+        .assert_redirect_to("/admin/quick-tickets");
+    let desk = app.resolve::<Desk>().await;
+    assert_eq!(
+        desk.ticket("T-1").map(|ticket| ticket.subject).as_deref(),
+        Some("Found it")
+    );
+}
+
+#[test]
+fn a_record_action_in_the_lists_header_fails_the_boot_naming_both() {
+    let panel = || Panel::new(any_user::<User>).renderer::<Fixture>();
+    let report = boot_report(&panel().resource::<MisplacedTicketResource>());
+    assert!(
+        report.contains(
+            "MisplacedTicketResource's `index_header_actions` shows `close`, which runs on a record, and the page has \
+             none"
+        ),
+        "{report}"
+    );
+    assert_panel_boots(&panel().resource::<TicketResource>());
+}

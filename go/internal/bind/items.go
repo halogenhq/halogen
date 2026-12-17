@@ -3,7 +3,9 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"iter"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/db"
@@ -14,11 +16,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Items are the items of a list field, a repeater's or a builder's: the
-// forms that they fill, which a write validates each item with, by its own
-// values, and reports its errors under its path, such as speakers.1.name or
-// sections.2.data.title.
+// Items are the items of a list field, a repeater's or a builder's, or the
+// one item of a layout over a related record: the forms that they fill, which
+// a write validates each item with, by its own values, and reports its errors
+// under its path, such as speakers.1.name, sections.2.data.title or
+// customer.email.
 type Items struct {
+	// One is whether the field holds one item, an object, in place of a list.
+	One bool
 	// Kinds are the kinds of item: a repeater's one, which names no block,
 	// or a builder's types of block, in order.
 	Kinds []ItemKind
@@ -42,6 +47,26 @@ type ItemKind struct {
 	MaxItems int
 	// Inputs are the fields of the kind's form.
 	Inputs []Input
+}
+
+// In returns the items that value, the decoded JSON of the field column,
+// holds, each by its path: column.0 in a list, and column itself where it
+// holds one.
+func (i *Items) In(column string, value any) iter.Seq2[string, any] {
+	return func(yield func(path string, item any) bool) {
+		if i.One {
+			if value != nil {
+				yield(column, value)
+			}
+			return
+		}
+		list, _ := value.([]any)
+		for index, item := range list {
+			if !yield(column+"."+strconv.Itoa(index), item) {
+				return
+			}
+		}
+	}
 }
 
 // Kind returns the kind of item that block names, "" for a repeater's.

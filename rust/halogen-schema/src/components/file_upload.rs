@@ -92,7 +92,7 @@ pub struct FileUpload {
 builtin!(FileUpload);
 
 /// A shape, as its width over its height, such as 16:9.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AspectRatio {
     /// The width's share.
     pub width: u32,

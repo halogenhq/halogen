@@ -1,5 +1,6 @@
+use super::related::related;
 use super::{Frame, LayoutChild, LayoutSpec, layout};
-use crate::form::IntoComponents;
+use crate::form::{Field, IntoComponents};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// A [`Group`](crate::form::Group) with a legend, in a border: it lays out its components in as many of two columns as
@@ -110,9 +111,35 @@ impl<C: LayoutChild + ?Sized> Fieldset<C> {
 }
 
 layout!(Fieldset, "fieldset", infolist);
+related!(Fieldset, "fieldset", Fieldset::new(""));
 
 impl Frame for FieldsetFrame {
     fn draw(&self, visibility: Visibility, children: Vec<schema::Component>) -> schema::Component {
+        self.to_builtin(visibility, children, None).into()
+    }
+
+    fn draw_related(
+        &self,
+        visibility: Visibility,
+        children: Vec<schema::Component>,
+        relationship: schema::LayoutRelationship,
+    ) -> schema::Component {
+        self.to_builtin(visibility, children, Some(relationship)).into()
+    }
+}
+
+impl FieldsetFrame {
+    // The legend is the related record's label.
+    fn name(&mut self, related: &Field) {
+        self.label = related.label();
+    }
+
+    fn to_builtin(
+        &self,
+        visibility: Visibility,
+        children: Vec<schema::Component>,
+        relationship: Option<schema::LayoutRelationship>,
+    ) -> schema::Fieldset {
         schema::Fieldset {
             label: self.label.clone(),
             columns: self.columns,
@@ -123,8 +150,8 @@ impl Frame for FieldsetFrame {
             inline_label: self.inline_label,
             visibility,
             children,
+            relationship,
         }
-        .into()
     }
 }
 

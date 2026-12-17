@@ -67,7 +67,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         shared: input.shared,
         is_default: input.is_default,
     };
-    store.create(&user, &scope(&panel), &view_slug(&slug), view).await?;
+    store
+        .create(&user, &scope(&panel), &view_slug(&*resource), view)
+        .await?;
     notify(&panel, "saved_views.saved")?;
     Ok(Redirect::back())
 }
@@ -97,7 +99,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         is_default: input.is_default.present().copied(),
     };
     store
-        .update(&user, &scope(&panel), &view_slug(&slug), &id, changes)
+        .update(&user, &scope(&panel), &view_slug(&*resource), &id, changes)
         .await?;
     notify(&panel, "saved_views.updated")?;
     Ok(Redirect::back())
@@ -108,8 +110,8 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Redirect> {
-    let (store, _, _) = list(&panel, &user, &slug).await?;
-    store.delete(&user, &scope(&panel), &view_slug(&slug), &id).await?;
+    let (store, resource, _) = list(&panel, &user, &slug).await?;
+    store.delete(&user, &scope(&panel), &view_slug(&*resource), &id).await?;
     notify(&panel, "saved_views.deleted")?;
     Ok(Redirect::back())
 }
@@ -130,9 +132,7 @@ pub(crate) fn prop<U: PanelUser>(
     };
     let (scope, user, resource, table) = (scope(panel), user.clone(), Arc::clone(resource), table.clone());
     inertia::lazy(async move || -> laravel::Result<SavedViews> {
-        let views = store
-            .views(&user, &scope, &view_slug(resource.identity().slug()))
-            .await?;
+        let views = store.views(&user, &scope, &view_slug(&*resource)).await?;
         Ok(SavedViews {
             views: views.into_iter().map(|view| applied_view(view, &table)).collect(),
             can_share: resource.authorization().can_share_views(&user).await?,
@@ -159,15 +159,17 @@ pub(crate) async fn default_view<U: PanelUser>(
     if request.uri().query().is_some_and(|query| !query.is_empty()) || request.header(PARTIAL_COMPONENT).is_some() {
         return Ok(None);
     }
-    let Some(view) = store
-        .default_view(user, &scope(panel), &view_slug(resource.identity().slug()))
-        .await?
-    else {
+    let Some(view) = store.default_view(user, &scope(panel), &view_slug(resource)).await? else {
         return Ok(None);
     };
     let query = applied_view(view, table).state.query;
-    Ok((!query.is_empty())
-        .then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.identity().slug()))))
+    Ok((!query.is_empty()).then(|| {
+        Redirect::to(format!(
+            "{}/{}?{query}",
+            panel.base_path(),
+            resource.identity().list_path()
+        ))
+    }))
 }
 
 fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
@@ -177,8 +179,16 @@ fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     }
 }
 
-// The declared path, such as `meetups/agenda-items`, so that a view of a meetup's agenda applies to every meetup's.
-fn view_slug(slug: &str) -> String {
+fn view_slug<U>(resource: &dyn Resource<U>) -> String {
+    let identity = resource.identity();
+    match identity.lens() {
+        Some(_) => identity.list_path().into_owned(),
+        None => declared_path(identity.slug()),
+    }
+}
+
+// Such as `meetups/agenda-items`, so that a view of a meetup's agenda applies to every meetup's.
+fn declared_path(slug: &str) -> String {
     match crate::page::parse_record_page_path(slug) {
         Some((parent, _, nested)) => format!("{parent}/{nested}"),
         None => slug.to_owned(),
@@ -195,7 +205,7 @@ async fn list<'a, U: PanelUser>(
         .saved_views
         .as_deref()
         .ok_or_else(|| laravel::abort(404))?;
-    let resource = panel.resource_at(user, slug).await?;
+    let resource = panel.list_at(user, slug).await?;
     if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
@@ -273,10 +283,10 @@ mod tests {
 
     #[test]
     fn a_nested_lists_views_are_kept_by_its_declared_path_under_every_parent_record() {
-        assert_eq!(view_slug("posts"), "posts");
-        assert_eq!(view_slug("website/redirects"), "website/redirects");
-        assert_eq!(view_slug("meetups/12/agenda-items"), "meetups/agenda-items");
-        assert_eq!(view_slug("meetups/a%2Fb/agenda-items"), "meetups/agenda-items");
-        assert_eq!(view_slug("website/redirects/3/checks"), "website/redirects/checks");
+        assert_eq!(declared_path("posts"), "posts");
+        assert_eq!(declared_path("website/redirects"), "website/redirects");
+        assert_eq!(declared_path("meetups/12/agenda-items"), "meetups/agenda-items");
+        assert_eq!(declared_path("meetups/a%2Fb/agenda-items"), "meetups/agenda-items");
+        assert_eq!(declared_path("website/redirects/3/checks"), "website/redirects/checks");
     }
 }

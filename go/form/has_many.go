@@ -76,6 +76,9 @@ func NewHasManyRepeater[R any](relation *[]R) *Repeater {
 		if err != nil {
 			return nil, err
 		}
+		if found.Kind != "has_many" {
+			return nil, fmt.Errorf("the %s relationship is a %s: a repeater of related records takes a has_many", found.Name, found.Kind)
+		}
 		children, err := bind.NewChildren(probe.Type(), found)
 		if err != nil {
 			return nil, err
@@ -177,6 +180,18 @@ func (r *Repeater) relate(children *bind.Children, item *bind.Probe, form boundI
 		}
 		children.Position = &position
 	}
+	showIn(children, form)
+	for _, hook := range r.recordHooks {
+		if hook.record != children.Relation.Related {
+			return fmt.Errorf("its %s takes a *%s, but its records are %s", hook.setter, hook.record, children.Relation.Related)
+		}
+		hook.set(children)
+	}
+
+	return nil
+}
+
+func showIn(children *bind.Children, form boundItems) {
 	children.Inputs = form.inputs
 	show := func(column string) {
 		if column != "" && !slices.Contains(children.Shown, column) {
@@ -195,14 +210,6 @@ func (r *Repeater) relate(children *bind.Children, item *bind.Probe, form boundI
 	for _, entry := range form.entries {
 		show(entry.Name)
 	}
-	for _, hook := range r.recordHooks {
-		if hook.record != children.Relation.Related {
-			return fmt.Errorf("its %s takes a *%s, but its records are %s", hook.setter, hook.record, children.Relation.Related)
-		}
-		hook.set(children)
-	}
-
-	return nil
 }
 
 // The save pairs the related records with the items, and writes of each the fields that its item wrote.

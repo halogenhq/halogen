@@ -23,6 +23,7 @@
     "soft-deletes",
     "exports",
     "imports",
+    "lenses",
     "record-stores",
     "linking",
     "activity-log",

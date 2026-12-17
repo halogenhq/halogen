@@ -61,14 +61,14 @@ impl Default for Api {
 }
 
 impl Api {
-    /// The default settings: 120 calls a minute per credential and per user, of which 30 may write
+    /// The default settings: 120 calls a minute per user, across their tokens, of which 30 may write
     /// or run actions, with no search and no action of a page.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The calls that one credential, and one user across their credentials, make within `limit`,
-    /// such as `Limit::per_minute(300)`. A call over it is a `429` with `Retry-After`.
+    /// The calls that one user makes across their tokens within `limit`, such as
+    /// `Limit::per_minute(300)`. A call over it is a `429` with `Retry-After`.
     #[must_use]
     pub fn rate_limit(mut self, limit: Limit) -> Self {
         self.rate_limit = limit;

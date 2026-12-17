@@ -21,6 +21,15 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 		for _, filter := range filters {
 			targets.Options = append(targets.Options, "/"+slug+"/filters/"+filter+"/options")
 		}
+		for _, list := range other.lensLists {
+			_, filters := list.relationshipsTo(model)
+			for _, filter := range filters {
+				targets.Options = append(targets.Options, "/"+list.listPath()+"/filters/"+filter+"/options")
+			}
+		}
+	}
+	for _, list := range resource.lensLists {
+		targets.Lenses = append(targets.Lenses, list.lens.name)
 	}
 	targets.Upload = resource.firstUpload()
 	for _, entry := range resource.relationManagers() {

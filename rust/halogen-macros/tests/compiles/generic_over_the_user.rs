@@ -11,10 +11,12 @@ mod board {
     use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
     use halogen::entries::{Infolist, TextEntry};
     use halogen::form::{Form, FormData, Rule, Rules, TextInput};
+    use halogen::i18n::Label;
     use halogen::relation_manager::RelationManagers;
+    use halogen::schema::PageHeading;
     use halogen::store::{Capability, RecordStore, Stored};
     use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
-    use halogen::{Panel, PanelId, Plugin};
+    use halogen::{Badge, Panel, PanelId, Plugin, ResourcePage};
     use laravel::auth::Authenticatable;
     use laravel::db::Builder;
     use laravel::model::{BelongsTo, HasMany, model};
@@ -231,6 +233,7 @@ mod board {
         store = Pictures,
         policy = PicturePolicy,
         record_title_attribute = Picture::caption,
+        configuration = PicturePlace,
         without_create_page
     )]
     impl<U: BoardUser> halogen::StoreHooks for PictureResource<U> {
@@ -257,10 +260,51 @@ mod board {
         fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
             actions.add::<DeleteBulkAction>()
         }
+
+        async fn navigation_badge(user: &U) -> laravel::Result<Option<Badge>> {
+            Ok(user.is_board_editor().then(|| Badge::new("New")))
+        }
+
+        async fn record_heading(page: ResourcePage<'_, Picture>, _user: &U) -> laravel::Result<PageHeading> {
+            Ok(PageHeading {
+                heading: page.record().map(|picture| picture.caption.clone()),
+                ..PageHeading::default()
+            })
+        }
+
+        async fn form_locked(_picture: &Picture, user: &U) -> Option<String> {
+            (!user.is_board_editor()).then(|| "Only the editors caption a picture.".to_owned())
+        }
+
+        async fn mutate_before_save(data: &mut FormData<Picture>, _: &Picture, _user: &U) -> laravel::Result<()> {
+            data.insert(Picture::caption, "Untitled".to_owned());
+            Ok(())
+        }
+
+        async fn after_save(_picture: &Picture, _user: &U) -> laravel::Result<()> {
+            Ok(())
+        }
+
+        fn edit_page_redirect(picture: &Picture) -> ResourcePage<'_, Picture> {
+            ResourcePage::View(picture)
+        }
     }
 
-    /// The pictures again, for a user whose bound the block states in its `where` clause.
-    #[halogen::resource(store = Pictures, policy = PicturePolicy, slug = "gallery", without_create_page)]
+    /// Where the host files the board's pictures.
+    #[derive(Default)]
+    pub struct PicturePlace {
+        pub navigation_group: Option<String>,
+    }
+
+    impl halogen::ResourceConfiguration for PicturePlace {
+        fn navigation_group(&self) -> Option<Label> {
+            self.navigation_group.clone().map(Label::from)
+        }
+    }
+
+    /// The pictures again, in their list's modals, for a user whose bound the block states in its `where`
+    /// clause.
+    #[halogen::resource(store = Pictures, policy = PicturePolicy, slug = "gallery", simple, without_create_page)]
     impl<U> halogen::StoreHooks for GalleryResource<U>
     where
         U: BoardUser,
@@ -317,7 +361,9 @@ mod board {
             panel
                 .resource::<BoardResource<U>>()
                 .resource::<NoticeResource<U>>()
-                .resource::<PictureResource<U>>()
+                .configured_resource(PictureResource::<U>::with_configuration(PicturePlace {
+                    navigation_group: Some("Pictures".to_owned()),
+                }))
                 .resource::<GalleryResource<U>>()
                 .page::<BoardSettingsPage<U>>()
         }

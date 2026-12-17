@@ -226,6 +226,60 @@ describe('a form session', () => {
     });
 });
 
+describe("a related record's store", () => {
+    const customer = {
+        component: 'Group',
+        relationship: { name: 'customer', key: 'id', label: 'Customer' },
+        visibleWhen: { op: 'isTrue', field: 'known' },
+        children: [
+            text('name', { live: {} }),
+            { component: 'Section', heading: 'Contact', children: [text('email'), text('phone', { nullable: true })] },
+        ],
+    };
+    const order = {
+        components: [
+            text('email'),
+            { component: 'Toggle', name: 'known', label: 'Known', required: false },
+            customer,
+        ] as unknown as Component[],
+        operation: 'edit',
+        record: { email: 'shop@example.com', known: true, customer: { id: 7, name: 'Ada', email: 'ada@example.com' } },
+    } as const;
+
+    it('shows the record as a form of its own, whose names are not those of the form around it', () => {
+        const { session, form } = open(order);
+        expect(form().fields.map(({ name }) => name)).toEqual(['email', 'known', 'customer']);
+        const record = session.related('customer');
+        expect(session.related('customer')).toBe(record);
+        expect(record.getSnapshot().values).toEqual({ id: 7, name: 'Ada', email: 'ada@example.com', phone: null });
+        record.setValue('email', 'ada@lovelace.dev');
+        expect(form().values).toMatchObject({
+            email: 'shop@example.com',
+            customer: { id: 7, email: 'ada@lovelace.dev' },
+        });
+    });
+
+    it('submits nothing while the conditions of its layout hide it', () => {
+        const { session, form } = open(order);
+        session.setValue('known', false);
+        expect(form().submitted).toEqual({ email: 'shop@example.com', known: false });
+    });
+
+    it('starts blank without a record, and names its fields to the server by their paths', async () => {
+        const { session } = open({ ...order, operation: 'create', record: undefined, live });
+        const record = session.related('customer');
+        expect(record.getSnapshot().values).toEqual({ name: '', email: '', phone: null });
+        session.setErrors({ 'customer.email': 'Taken' });
+        expect(record.getField('email').error).toBe('Taken');
+        expect(session.getField('email').error).toBeUndefined();
+        record.updateState('name');
+        expect(asked[0].config.data).toMatchObject({ field: 'customer.name' });
+        await asked[0].answer({ state: { 'customer.phone': '1' }, fields: { 'customer.email': { disabled: true } } });
+        expect(record.getSnapshot().values.phone).toBe('1');
+        expect(record.getField('email').state.disabled).toBe(true);
+    });
+});
+
 describe("an item's store", () => {
     const person = [
         text('name', { live: {} }),

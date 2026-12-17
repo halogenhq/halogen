@@ -43,7 +43,7 @@ The [renderer](../concepts/schema-and-renderers.md) draws each resource from the
 - [Configure global search](global-search.md) and [add widgets](widgets.md) that summarize the records in scope.
 - [Run hooks](lifecycle-hooks.md), [replace a write](replacing-writes.md) or [handle concurrent edits](stale-saves.md).
 - [Restore or permanently delete records](soft-deletes.md).
-- [Connect a record store](record-stores.md) for records outside the database.
+- [Add a lens](lenses.md), another list with its own table, or [connect a record store](record-stores.md) for records outside the database.
 - [Link to actions and pages](linking.md) and [log changes](activity-log.md).
 
 ## Reference

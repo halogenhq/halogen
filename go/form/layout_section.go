@@ -291,6 +291,7 @@ type Fieldset struct {
 	withoutBorder bool
 	inlineLabel   bool
 	components    []Component
+	related       *relatedRecord
 }
 
 // NewFieldset returns a fieldset whose legend is label:
@@ -306,6 +307,34 @@ func NewFieldset(label string) *Fieldset {
 // Schema adds components to the fieldset.
 func (f *Fieldset) Schema(components ...Component) *Fieldset {
 	f.components = append(f.components, components...)
+
+	return f
+}
+
+// Relationship makes the fieldset edit the one record of relation, a pointer to
+// the field of a has_one or a belongs_to relationship of the probe that the
+// resource's form function receives, in place of holding components of the
+// form's own. build receives a probe of the related model, and returns its
+// fields:
+//
+//	form.NewFieldset("Profile").Relationship(&u.Profile, func(p *models.Profile) []form.Component {
+//		return []form.Component{form.NewTextInput(&p.Website).URL()}
+//	})
+//
+// The form takes the fieldset as one field, named for the relationship, so an
+// error of the record's is at customer.email. The edit page starts with the
+// record that the relationship relates. A save validates its fields and writes
+// them in the same transaction, through the related model's own hooks and
+// events, and creates the record when there is none: a belongs_to's before the
+// form's record, whose foreign key takes its key, and a has_one's after it.
+// It deletes none.
+//
+// The policy of the related model's resource decides, and the panel refuses to
+// boot without that resource. A user who may not update the record sees its
+// fields read-only, and one who may not view it either, or who may not create
+// the one that is missing, doesn't see the fieldset.
+func (f *Fieldset) Relationship[R any](relation **R, build func(related *R) []Component) *Fieldset {
+	f.related = relatedRecordOf(relation, build)
 
 	return f
 }
@@ -345,22 +374,25 @@ func (f *Fieldset) InlineLabel() *Fieldset {
 func (f *Fieldset) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	what := fmt.Sprintf("the %q fieldset", f.label)
 	shown, err := f.visibility(probe, outer, what)
-	children, inputs, childErr := bindChildren(probe, shown, what, f.components)
+	content, contentErr := f.related.bindIn(probe, shown, what, f.label, f.components)
 	fieldset := &schema.Fieldset{
-		Visibility:  shown.schema(),
-		Children:    children,
-		ColumnOrder: f.columnOrder,
-		ColumnSpan:  f.columnSpan,
-		ColumnStart: f.columnStart,
-		Columns:     f.columns,
-		InlineLabel: optional.Of(f.inlineLabel),
-		Label:       f.label,
+		Visibility:   shown.schema(),
+		Children:     content.children,
+		ColumnOrder:  f.columnOrder,
+		ColumnSpan:   f.columnSpan,
+		ColumnStart:  f.columnStart,
+		Columns:      f.columns,
+		InlineLabel:  optional.Of(f.inlineLabel),
+		Label:        f.label,
+		Relationship: content.relationship,
 	}
 	if f.withoutBorder {
 		fieldset.Contained = new(false)
 	}
+	component, inputs, err := builtin(schema.BuiltinComponent{Fieldset: fieldset}, content.inputs, err, contentErr)
+	content.adjust(&component, shown)
 
-	return builtin(schema.BuiltinComponent{Fieldset: fieldset}, inputs, err, childErr)
+	return component, inputs, err
 }
 
 // False without grow, and absent otherwise, as a component in a Flex row grows by default.

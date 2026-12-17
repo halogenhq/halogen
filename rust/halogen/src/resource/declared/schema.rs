@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::{iter, ptr};
 
 use schemars::Schema;
 use serde_json::{Map, Value};
@@ -8,12 +9,15 @@ use crate::action::run::{modal_access, modal_with};
 use crate::broadcast::LiveEvent;
 use crate::entries::infolist::InfolistSpec;
 use crate::form::{Field, FieldAccess, FormSpec};
-use crate::macro_support::{FormActionEntry, fill_access, form_access, form_for, resource_table, table_for};
+use crate::macro_support::{
+    FormActionEntry, create_access, fill_access, form_access, form_for, resource_table, table_for,
+};
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::options::offer_related;
 use crate::resource::{
-    BoxFuture, ExposedActions, ExposedSchema, Exposure, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
-    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, exposed_schema,
+    BoxFuture, ExposedActions, ExposedSchema, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage,
+    ResourceAbility, ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer,
+    exposed_schema, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::spec::TableSpec;
@@ -21,18 +25,56 @@ use crate::widgets::WidgetConfiguration;
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> ResourceParts<U> {
+    // The resource's own, then its lenses'.
+    fn tables(&self) -> impl Iterator<Item = &TableSpec> {
+        iter::once(&self.table).chain(self.lenses.iter().map(LensSpec::table))
+    }
+
     /// The resource's schema with every field, column and action, which its revision hashes.
     pub fn declared_schema(&self) -> schema::Resource {
+        self.declared_schema_of(&self.table)
+    }
+
+    // With `table`, the resource's own or a lens's, as its list's.
+    fn declared_schema_of(&self, table: &TableSpec) -> schema::Resource {
         schema::Resource {
             form: self.form.to_schema(),
             infolist: self.infolist.as_ref().map(InfolistSpec::to_schema),
             table: schema::Table {
                 record_actions: self.record_actions.to_schema(),
                 toolbar_actions: self.toolbar_actions.to_schema(),
-                ..self.table_schema(&self.table)
+                ..self.table_schema(table)
             },
             ..self.settings()
         }
+    }
+
+    /// What keeps `resource` from showing a column of its list or of a lens: an attribute of the model
+    /// `model` that isn't one of `keys`, those that it reads of a row.
+    pub fn unread_columns(&self, resource: &str, model: &str, keys: &[&str]) -> Vec<String> {
+        let unread = |table: &TableSpec| {
+            // A computed column's value, and a relation manager's join row's, isn't an attribute.
+            let is_attribute = |name: &str| {
+                !table
+                    .iter_columns()
+                    .any(|column| (column.is_computed() || column.join_row_type().is_some()) && column.name() == name)
+            };
+            let mut names = index_attributes(&self.declared_schema_of(table));
+            names.retain(|name| !keys.contains(&name.as_str()) && is_attribute(name));
+            names
+        };
+        let own = unread(&self.table).into_iter().map(|name| {
+            format!(
+                "{resource} can't show `{name}` on the list page: write its column as `{model}::{name}` in `table()`"
+            )
+        });
+        let lenses = self.lenses.iter().flat_map(|lens| {
+            let owner = lens.owner(resource);
+            unread(lens.table()).into_iter().map(move |name| {
+                format!("{owner} can't show `{name}`: write its column as `{model}::{name}` in `lenses()`")
+            })
+        });
+        own.chain(lenses).collect()
     }
 
     async fn transfer_access(&self, action: BuiltinActionName, user: Option<&U>) -> laravel::Result<FieldAccess> {
@@ -71,13 +113,14 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     fn declared(&self) -> schema::Resource {
         schema::Resource {
             slug: self.slug().to_owned(),
+            lens: self.shown_lens().map(|lens| lens.name().to_owned()),
             breadcrumbs: self.breadcrumbs(),
-            ..self.parts.declared_schema()
+            ..self.parts.declared_schema_of(self.table())
         }
     }
 
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
-        let mut columns = self.parts.table.iter_columns();
+        let mut columns = self.table().iter_columns();
         let entries = self.parts.infolist.iter().flat_map(InfolistSpec::all_entries);
         let is_computed = columns.any(|column| column.name() == name && column.is_computed())
             || entries.into_iter().any(|shown| shown.entry.computes(name));
@@ -92,16 +135,30 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         fields.any(|field| field.name() == name && field.formats_state())
     }
 
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        let expansions = self.parts.tables().filter_map(TableSpec::expansion);
+        let infolists = self.parts.infolist.iter().chain(expansions);
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    }
+
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        let tables = self.parts.tables();
+        tables.filter(|table| !ptr::eq(*table, self.table())).collect()
+    }
+
     fn revision(&self) -> laravel::Result<Arc<str>> {
-        self.parts.revisions.current(|| {
-            let every_column = self.parts.table.for_access(&Default::default());
-            (self.parts.declared_schema(), self.parts.table_schema(&every_column))
+        self.revisions().current(|| {
+            let every_column = self.table().for_access(&Default::default());
+            (
+                self.parts.declared_schema_of(self.table()),
+                self.parts.table_schema(&every_column),
+            )
         })
     }
 
     fn table_answer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, TableAnswer> {
         Box::pin(async move {
-            let table = table_for(&self.parts.table, user).await?;
+            let table = table_for(self.table(), user).await?;
             let reorderable = match user {
                 Some(user) if table.is_reorderable() && !table.is_read_only() => self.can_reorder(user).await?,
                 _ => false,
@@ -127,6 +184,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
             };
             Ok(SchemaAnswer {
                 slug: self.slug().to_owned(),
+                lens: self.shown_lens().map(|lens| lens.name().to_owned()),
                 breadcrumbs: self.breadcrumbs(),
                 table: self.table_answer(user).await?,
                 actions,
@@ -140,7 +198,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table {
-        let seen = self.parts.table.for_access(&answer.access);
+        let seen = self.table().for_access(&answer.access);
         let mut table = self.parts.table_schema(&seen);
         table.reorderable &= answer.reorderable;
         let options = |action, access| modal_with(self.parts.options_form(action), access);
@@ -164,6 +222,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
         schema::Resource {
             slug: answer.slug.clone(),
+            lens: answer.lens.clone(),
             breadcrumbs: answer.breadcrumbs.clone(),
             infolist: self
                 .parts
@@ -185,7 +244,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         if filters.is_empty() {
             return Box::pin(async { Ok(()) });
         }
-        offer_related(&self.parts.table, filters, user, related, table)
+        offer_related(self.table(), filters, user, related, table)
     }
 
     fn form_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Arc<FieldAccess>> {
@@ -193,7 +252,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn create_form_access<'a>(&'a self, user: &'a U, fill: Map<String, Value>) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode))
+        Box::pin(async move {
+            let access = fill_access(self, &self.parts.form, user, fill, self.parts.facts.decode).await?;
+            create_access(self, &self.edit_form(), user, access).await
+        })
     }
 
     fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
@@ -205,7 +267,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         user: &'a U,
         form: &'a FormSpec,
     ) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        Box::pin(form_for(self, form, user))
+        Box::pin(async move {
+            let (_, access) = form_for(self, form, user).await?;
+            let access = create_access(self, &self.edit_form(), user, access).await?;
+            Ok((form.to_schema_for(&access), access))
+        })
     }
 
     fn create_option_form_problems(&self, form: &FormSpec) -> Vec<String> {
@@ -244,7 +310,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(table_for(&self.parts.table, Some(user)).await?.is_read_only()) })
+        Box::pin(async move { Ok(table_for(self.table(), Some(user)).await?.is_read_only()) })
     }
 
     fn page_header_for<'a>(&'a self, user: &'a U, page: RecordLessPage) -> BoxFuture<'a, PageHeader> {
@@ -316,15 +382,21 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
     }
 
     fn header_widgets(&self) -> &[WidgetConfiguration<U>] {
-        &self.parts.header_widgets
+        match self.shown_lens() {
+            Some(_) => &[],
+            None => &self.parts.header_widgets,
+        }
     }
 
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
-        &self.parts.footer_widgets
+        match self.shown_lens() {
+            Some(_) => &[],
+            None => &self.parts.footer_widgets,
+        }
     }
 
     fn live_events(&self) -> &[LiveEvent] {
-        self.parts.table.live_events()
+        self.table().live_events()
     }
 
     fn mcp_access(&self) -> &Exposure {
@@ -353,7 +425,7 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
                 toolbar: &parts.toolbar_actions,
             };
             let access = form_access(self, &parts.form, user).await?;
-            let table = table_for(&parts.table, Some(user)).await?;
+            let table = table_for(self.table(), Some(user)).await?;
             exposed_schema(&parts.form, &access, &table, actions, user, exposure).await
         })
     }

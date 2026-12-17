@@ -43,6 +43,17 @@ type Entry struct {
 	// Aggregate, when set, is the aggregate of related records that it
 	// shows, which the page computes with the record.
 	Aggregate *Aggregate
+	// Items are the entries of each item of the list that it repeats, which
+	// Repeated returns from record, whose attributes, as the browser receives
+	// them, are attributes.
+	Items    []Entry
+	Repeated func(record any, attributes schema.ResourceRecord) ([]any, error)
+}
+
+// IsComputed reports whether a function computes the entry's state, whatever
+// column has its name.
+func (e Entry) IsComputed() bool {
+	return e.Type == nil && len(e.Relations) == 0 && e.Aggregate == nil
 }
 
 // IsHiddenOn reports whether the page of operation leaves the entry out.
@@ -89,6 +100,71 @@ func (p *Probe) TakeEntries() []Entry {
 	p.entries = nil
 
 	return entries
+}
+
+// Masks returns the access that hides the names that entries compute, and
+// those of the items that they repeat. The record's own value of such a name
+// may be what its function masks.
+func Masks(entries []Entry) Access {
+	return namesOf(entries, Entry.IsComputed)
+}
+
+func namesOf(entries []Entry, picks func(entry Entry) bool) Access {
+	names := Access{hidden: map[string]bool{}, items: map[string]Access{}}
+	for _, entry := range entries {
+		if picks(entry) {
+			names.hidden[entry.Name] = true
+		}
+		if items := namesOf(entry.Items, picks); items.isRestricted() {
+			names.items[entry.Name] = names.items[entry.Name].Hiding(items)
+		}
+	}
+
+	return names
+}
+
+// HideRefused removes from values, what a program reads of record, each name
+// whose entry's VisibleFunc refuses the record, and from each item of a list
+// that entries repeat, those whose own refuses the item. whole is the record's
+// attributes. Unless values are the record's own, a list that differs from
+// the record's may hold other items or another order, so each of its items
+// loses every name that a VisibleFunc might refuse.
+func HideRefused(entries []Entry, record any, whole, values schema.ResourceRecord, own bool) error {
+	for _, entry := range entries {
+		if entry.VisibleOn != nil && !entry.VisibleOn(record) {
+			delete(values, entry.Name)
+			continue
+		}
+		refusable := namesOf(entry.Items, func(entry Entry) bool { return entry.VisibleOn != nil })
+		var list []schema.ResourceRecord
+		if !refusable.isRestricted() || json.Unmarshal(values[entry.Name], &list) != nil || len(list) == 0 {
+			continue
+		}
+		var items []any
+		var wholes []schema.ResourceRecord
+		if (own || sameJSON(values[entry.Name], whole[entry.Name])) && json.Unmarshal(whole[entry.Name], &wholes) == nil {
+			var err error
+			if items, err = entry.Repeated(record, whole); err != nil {
+				return err
+			}
+		}
+		for i, item := range list {
+			if len(items) != len(list) || len(wholes) != len(list) {
+				refusable.Hide(item)
+				continue
+			}
+			if err := HideRefused(entry.Items, items[i], wholes[i], item, own); err != nil {
+				return err
+			}
+		}
+		encoded, err := json.Marshal(list, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		values[entry.Name] = encoded
+	}
+
+	return nil
 }
 
 // InfolistAccess is what one user may see of an infolist on every record, as

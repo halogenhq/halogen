@@ -5,7 +5,9 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,9 +21,11 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 
 	"demo/admin"
 	"demo/bootstrap"
@@ -192,7 +196,7 @@ func TestAnAPITokenOpensNoPanelThatDeniesItsUser(t *testing.T) {
 	halogentest.NewAPI(t, client, "desk", "/desk/api", tests.Staff(t, ctx, models.RoleEditor)).OpenAPI().AssertOK()
 }
 
-// The limits count each token's calls, and its writes apart, before any
+// The limits count each user's calls, and their writes apart, before any
 // handler, with Retry-After on the call over them.
 func TestTheAPIsLimitsCountCallsAndWritesApart(t *testing.T) {
 	client := tests.NewOf(t, withDesk())
@@ -281,4 +285,78 @@ func TestAPanelWithoutUIRunsItsOwnActionForWhomItsPolicyAllows(t *testing.T) {
 	halogentest.AssertProblemStatus(t, admin.Action[EraseDrafts](map[string]any{}), http.StatusLocked)
 	halogentest.AssertProblemStatus(t, of(models.RoleEditor).Scopes(ai.ScopeActions).Action[CountDrafts](most(1)), http.StatusForbidden)
 	halogentest.AssertProblemStatus(t, of(models.RoleAdmin).Scopes(ai.ScopeRead).Action[CountDrafts](most(1)), http.StatusForbidden)
+}
+
+// feedPost is a post as a feed reads it, with fields that the panel shows to
+// the admins alone, each in another place.
+type feedPost struct {
+	ID         int64   `json:"id"`
+	Title      string  `json:"title"`
+	Slug       string  `json:"slug"`
+	Stage      string  `json:"stage"`
+	Fee        *int64  `json:"fee"`
+	ReviewerID *int64  `json:"reviewer_id"`
+	SEOTitle   *string `json:"seo_title"`
+}
+
+func TestARepresentationLeavesOutWhatEachPartOfThePanelHidesFromItsUser(t *testing.T) {
+	admins := policies.ViewFee
+	posts := halogen.For[models.User]().NewResource[models.Post]().WithoutCreatePage().
+		Policy(halogen.Policy[models.Post, models.User]{
+			ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, View: policies.ViewPost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+		}).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title),
+				form.NewTextInput(&p.Slug).VisibleFor(admins),
+				form.NewSection("Planning").VisibleFor(admins).Schema(entries.NewTextEntry(&p.Stage)),
+			)
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Fee).VisibleFor(admins)).
+				Expand(entries.New(entries.NewTextEntry(&p.SEOTitle).VisibleFor(admins)))
+		}).
+		Infolist(func(p *models.Post) *entries.Infolist {
+			return entries.New(entries.NewTextEntry(&p.Title), entries.NewTextEntry(&p.ReviewerID).VisibleFor(admins))
+		}).
+		API(func(*models.Post) *api.Access {
+			return api.NewReadAccess().Representation(func(p *models.Post) feedPost {
+				return feedPost{p.ID, p.Title, p.Slug, string(p.Stage), p.Fee, p.ReviewerID, p.SEOTitle}
+			})
+		})
+	options := bootstrap.Options()
+	options.Packages = append(options.Packages, halogen.NewPanel("feed", policies.ViewPanel).
+		Renderer(halogentest.NewFixtureRenderer()).
+		AccessTokens(admin.AccessTokens).
+		Resources(posts).
+		API(api.New()))
+	client := tests.NewOf(t, options)
+	ctx := client.Context()
+	post, err := model.Query[models.Post]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attributes := func(role models.Role) [][]string {
+		feed := halogentest.NewAPI(t, client, "feed", "/feed/api", tests.Staff(t, ctx, role))
+		read := feed.Get("posts", post.ID).AssertOK().JSON[map[string]any]()
+		listed := feed.Index("posts").AssertOK().JSON[struct {
+			Data []map[string]any `json:"data"`
+		}]()
+		if len(listed.Data) == 0 {
+			t.Fatal("the list is empty")
+		}
+
+		return [][]string{slices.Sorted(maps.Keys(read)), slices.Sorted(maps.Keys(listed.Data[0]))}
+	}
+
+	for _, read := range attributes(models.RoleEditor) {
+		if !slices.Equal(read, []string{"id", "title"}) {
+			t.Errorf("an editor's script reads %v", read)
+		}
+	}
+	for _, read := range attributes(models.RoleAdmin) {
+		if !slices.Equal(read, []string{"fee", "id", "reviewer_id", "seo_title", "slug", "stage", "title"}) {
+			t.Errorf("an admin's script reads %v", read)
+		}
+	}
 }

@@ -382,6 +382,16 @@ func (r *resource) liveEvents() []bind.LiveEvent {
 	return r.list.LiveEvents
 }
 
+// What the resource's list and its lenses follow, which the same users open.
+func (r *resource) followedEvents() []bind.LiveEvent {
+	events := r.liveEvents()
+	for _, list := range r.lensLists {
+		events = slices.Concat(events, list.liveEvents())
+	}
+
+	return events
+}
+
 func (p *panel) resourceListeners(ctx context.Context, resource *resource) []liveListener {
 	return p.listenersAt(ctx, resource, resource.Labels().Slug)
 }
@@ -637,7 +647,7 @@ func (r *resource) findByKey(ctx context.Context, key string) (any, error) {
 func (p *panel) followedChannels() []string {
 	var channels []string
 	for _, resource := range p.resources {
-		for _, followed := range resource.liveEvents() {
+		for _, followed := range resource.followedEvents() {
 			if !slices.Contains(channels, followed.Channel) {
 				channels = append(channels, followed.Channel)
 			}
@@ -652,7 +662,7 @@ func (p *panel) mayFollow(r *web.Request, channel string) (bool, error) {
 		return false, nil
 	}
 	for _, resource := range p.resources {
-		if !slices.ContainsFunc(resource.liveEvents(), func(followed bind.LiveEvent) bool { return followed.Channel == channel }) {
+		if !slices.ContainsFunc(resource.followedEvents(), func(followed bind.LiveEvent) bool { return followed.Channel == channel }) {
 			continue
 		}
 		if allowed, err := isAllowed(resource.authorizeViewAny(r)); allowed || err != nil {

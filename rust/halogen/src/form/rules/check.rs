@@ -28,6 +28,11 @@ impl FormSpec {
         self.check_fields(required)
     }
 
+    // As `check`, of the related record that a layout edits, whose fields no `distinct` compares.
+    pub(crate) fn check_record(&self, required: &[&str]) -> Result<(), SchemaError> {
+        self.check_fields(required)
+    }
+
     pub(crate) fn check_item_form(&self) -> Result<(), SchemaError> {
         self.check_fields(&[])
     }

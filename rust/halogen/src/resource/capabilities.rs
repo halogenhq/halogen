@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
@@ -11,9 +12,9 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, ModelQuery,
-    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
-    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, LensSpec,
+    ModelQuery, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions,
+    Reordering, ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, lens_path,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -37,6 +38,7 @@ use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::RelationManager;
 use crate::schema::{self, Icon, props::ColumnSummaries};
+use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
 
@@ -65,7 +67,9 @@ use crate::widgets::WidgetConfiguration;
 ///
 /// The pages receive a projection of each record rather than the whole model: the list its route
 /// key, its title and its columns, and the edit and View pages its route key, its title and the
-/// form's fields, or the infolist's entries.
+/// form's fields, or the infolist's entries. `#[halogen::resource(.., without_projection)]` sends
+/// them whole records, and the clients of the HTTP API and the MCP server whole rows, without what
+/// their access keeps out.
 ///
 /// A relation manager bound to its owner record is a resource of the related records too (see
 /// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
@@ -130,6 +134,13 @@ pub trait Resource<U>: Send + Sync {
         None
     }
 
+    /// The resource with its lens `name` in place of its list: the same records, pages and policy, read
+    /// through the lens's table. None for a name that no lens of it has.
+    fn lens(&self, name: &str) -> Option<Arc<dyn Resource<U>>> {
+        let _ = name;
+        None
+    }
+
     /// The nested resource bound to `parent`, whose records it reads and writes alone: its slug is
     /// its path under the panel, below the parent record's. A resource that isn't nested is a `404`.
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
@@ -143,6 +154,20 @@ pub trait Resource<U>: Send + Sync {
 pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The resource's URL segment, as in `/admin/blog-posts`.
     fn slug(&self) -> &str;
+
+    /// The lens that the resource shows in place of its list (see [`Resource::lens`]), if any.
+    fn lens(&self) -> Option<&LensSpec> {
+        None
+    }
+
+    /// The path of the list under the panel: the [`slug`](Self::slug), or
+    /// `{slug}/lenses/{name}` for a lens, which what the list asks for goes under.
+    fn list_path(&self) -> Cow<'_, str> {
+        match self.lens() {
+            Some(lens) => Cow::Owned(lens_path(self.slug(), lens.name())),
+            None => Cow::Borrowed(self.slug()),
+        }
+    }
 
     /// The names the resource shows for its model.
     fn labels(&self) -> &Labels;
@@ -282,6 +307,11 @@ pub trait ResourceNavigation<U>: Send + Sync + Sealed {
         None
     }
 
+    /// The resource's lenses, which its list's sub-navigation links to, in order. None by default.
+    fn lenses(&self) -> &[LensSpec] {
+        &[]
+    }
+
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &[]
@@ -323,6 +353,19 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     fn formats_state(&self, name: &str) -> bool {
         let _ = name;
         false
+    }
+
+    /// The names that the entries of the View page and of a row's expansion compute, which may mask the
+    /// attributes of those names: each behind the repeatable entries that hold it, as in
+    /// `["speakers", "email"]`.
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        Vec::new()
+    }
+
+    /// The tables that list the resource's records beside the one that it shows: its lenses', and for a
+    /// lens its resource's own. None by default.
+    fn other_tables(&self) -> Vec<&TableSpec> {
+        Vec::new()
     }
 
     /// The revision of what the resource declares, in the request's panel and locale: a hash of its

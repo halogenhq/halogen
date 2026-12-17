@@ -11,6 +11,44 @@ import (
 
 func init() {
 	declarations["v1/form-layouts.json"] = formLayouts
+	declarations["v1/related-records.json"] = relatedRecords
+}
+
+type gala struct {
+	ID    int64    `json:"id"`
+	Title string   `json:"title"`
+	Talk  *opening `json:"talk,omitzero" model:"has_one"`
+}
+
+type opening struct {
+	ID      int64  `json:"id"`
+	GalaID  int64  `json:"gala_id"`
+	Speaker string `json:"speaker"`
+}
+
+func relatedRecords(t testing.TB) []halogentest.Parts {
+	return []halogentest.Parts{
+		{Form: new(formOf(t, func(p *post) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Title),
+				form.NewGroup().Columns(2).Relationship(&p.Author, func(s *staff) []form.Component {
+					return []form.Component{
+						form.NewTextInput(&s.Name).Required(),
+						form.NewTextInput(&s.Email).Email(),
+						form.NewTextInput(&s.Phone).Tel(),
+					}
+				}),
+			)
+		}))},
+		{Form: new(formOf(t, func(e *gala) *form.Form {
+			return form.New(
+				form.NewTextInput(&e.Title).Required(),
+				form.NewFieldset("Opening talk").Relationship(&e.Talk, func(o *opening) []form.Component {
+					return []form.Component{form.NewTextInput(&o.Speaker).Required()}
+				}),
+			)
+		}))},
+	}
 }
 
 func formLayouts(t testing.TB) []halogentest.Parts {

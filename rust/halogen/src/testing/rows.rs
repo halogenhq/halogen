@@ -415,7 +415,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         self.scope(async move || {
             let panel = crate::panel::current::<U>().await?;
             panel.access.rule.check(user).await?.authorize()?;
-            let resource = panel.resource_at(user, &self.slug::<R>()).await?;
+            let resource = panel.list_at(user, &self.list_path::<R>()).await?;
             if !resource.authorization().can(user, ResourceAbility::Export).await? {
                 return Err(laravel::abort(403));
             }

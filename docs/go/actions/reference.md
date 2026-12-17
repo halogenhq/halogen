@@ -99,6 +99,7 @@ the import-stock action's CountBadgeFunc takes a models.Customer, but its user i
 |---|---|
 | `RequiresConfirmation` | Ask the user to review the decision. |
 | `RequiresPasswordConfirmation` | Check for recent identity confirmation. |
+| `Destructive` | Identify destructive work for MCP clients. |
 | `AuthorizationTooltip` | Explain denial on a disabled trigger. |
 | `AuthorizationNotification` | Toast the denial when chosen. |
 | `AuthorizationMessage` | Supply a reason when the policy gives none. |

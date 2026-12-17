@@ -60,7 +60,7 @@ Clients take the authorization code flow with PKCE `S256`. A code lasts five min
 
 The `resource` parameter binds the opaque access token to the MCP server. An access token lasts an hour, and a refresh token 30 days, rotating on each use: a reused one revokes the user's tokens of that client. The panel has no `offline_access` scope.
 
-The MCP server's [rate limits](mcp-server.md) count a client's calls by the client, so a refresh starts no budget of its own.
+The MCP server's [rate limits](mcp-server.md) count a client's calls by the user who connected it, so each of its users has a budget, and a refresh starts no other.
 
 ## Revoke a client
 

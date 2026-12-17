@@ -1,4 +1,5 @@
 import {
+    listUrl,
     recordUrl,
     type Action,
     type ActionGroup,
@@ -312,8 +313,9 @@ export type ResourceActionRunner = {
 };
 
 // The export is a write, so that no cross-site page can start one: the server sends the browser to a one-time link that
-// downloads the file and leaves the page as it is, or back with a toast when the export is queued or refused. A
-// relation manager's export and import run under its own `url`.
+// downloads the file and leaves the page as it is, or back with a toast when the export is queued or refused. It holds
+// what the list shows, so it starts at the list's own address. A relation manager's export and import run under its own
+// `url`.
 export function useResourceActions(resource: Resource, runner: ActionRunner, url?: string): ResourceActionRunner {
     const panel = usePanel();
     const base = url ?? `${panel.path}/${resource.slug}`;
@@ -355,7 +357,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner, url
                 <Suspense>
                     <ExportDialog
                         exporter={exporter}
-                        url={`${base}/exports`}
+                        url={`${url ?? listUrl(panel.path, resource)}/exports`}
                         resourceUrl={base}
                         label={resource.pluralModelLabel}
                         keys={exporting.keys}

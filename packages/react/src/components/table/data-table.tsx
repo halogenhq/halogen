@@ -1,19 +1,20 @@
-import type {
-    ActionGroup,
-    ActionItem,
-    BulkActionNames,
-    FilterIndicator,
-    RecordAbilities,
-    RecordActionState,
-    RecordActionStates,
-    RecordGroup,
-    Records,
-    RecordUrls,
-    RecordVersions,
-    Resource,
-    ResourceRecord,
-    SavedViews,
-    TableQuery,
+import {
+    listUrl,
+    type ActionGroup,
+    type ActionItem,
+    type BulkActionNames,
+    type FilterIndicator,
+    type RecordAbilities,
+    type RecordActionState,
+    type RecordActionStates,
+    type RecordGroup,
+    type Records,
+    type RecordUrls,
+    type RecordVersions,
+    type Resource,
+    type ResourceRecord,
+    type SavedViews,
+    type TableQuery,
 } from '@halogenhq/core';
 import {
     GROUP,
@@ -216,11 +217,12 @@ export function ListTable({
     // An embedded table's reload brings its schema anew with its records.
     const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
+    const listBase = listUrl(panel.path, resource);
     const narrow = useIsBelow('sm');
     const cards = showsCards(resource, narrow);
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = !!resource.table.infiniteScroll && !embedded;
-    const expansion = useRowExpansion({ resource, base, embedded: !!embedded, renderExpansion });
+    const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
     const rules = useRowTarget({
         resource,
@@ -237,7 +239,7 @@ export function ListTable({
     });
     const { key, selectable } = rules;
     const { layout, setLayout, schemaColumns, shownColumns, linkColumns, title, columnPinning, ...elements } =
-        useTableLayout({ resource, base, namespace: embedded?.namespace, narrow, expands });
+        useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
     // has anything to put in it.
     const hasRowHooks =
@@ -250,7 +252,7 @@ export function ListTable({
     const filters = query.filters;
     const tabs = resource.table.tabs ?? [];
     const tab = query.tab ?? resource.table.defaultTab ?? tabs[0]?.name;
-    const labels = useFilterLabels(resource.table.filters, filters, base);
+    const labels = useFilterLabels(resource.table.filters, filters, listBase);
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -269,7 +271,7 @@ export function ListTable({
     const { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch } =
         useListQuery({
             resource,
-            base,
+            base: listBase,
             query,
             records,
             searchCapped,
@@ -307,6 +309,7 @@ export function ListTable({
         recordActions,
         recordVersions,
         base,
+        listBase,
         panelPath: panel.path,
         embedded,
         runner: listRunner,
@@ -341,7 +344,7 @@ export function ListTable({
         layout: filtersLayout,
         values: filters,
         labels,
-        optionsUrl: base,
+        optionsUrl: listBase,
         onApply: applyFilters,
         onReset: reset,
     };
@@ -408,7 +411,7 @@ export function ListTable({
         <>
             <ListToolbar
                 resource={resource}
-                base={base}
+                base={listBase}
                 embedded={embedded}
                 infinite={infinite}
                 scrolledOn={infinite && records.data.length > records.per_page}

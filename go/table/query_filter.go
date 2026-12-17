@@ -235,6 +235,7 @@ func (f *FormQueryFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, erro
 	scope, indicators := f.scope, f.indicators
 	result := bind.Filter{
 		Name:         f.name,
+		Inputs:       bound.Inputs,
 		Query:        f.query,
 		WithoutQuery: scope == nil,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {

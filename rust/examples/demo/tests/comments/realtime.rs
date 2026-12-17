@@ -3,27 +3,50 @@
 //! moderation feeds, and on the title's channel of the website's comments, which the website feeds. Without
 //! Reverb, the dashboard's queue table and the queue poll.
 
-use app::models::Role;
+use std::collections::BTreeMap;
+
+use app::models::{Role, User};
+use halogen::PanelColumn;
 use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::Application;
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
+use serde_json::{Value, json};
 
 use crate::support::staff;
 
+const REVERB: [(&str, &str); 7] = [
+    ("BROADCAST_CONNECTION", "reverb"),
+    ("REVERB_APP_ID", "forge"),
+    ("REVERB_APP_KEY", "forge-key"),
+    ("REVERB_APP_SECRET", "forge-secret"),
+    ("REVERB_HOST", "ws.theforge.test"),
+    ("REVERB_PORT", "443"),
+    ("REVERB_SCHEME", "https"),
+];
+
 /// The application as it runs with Reverb.
 fn with_reverb() -> Application {
+    app::testing::configure().with_envs(REVERB).create()
+}
+
+/// The same, with a plugin's column on each resource.
+fn with_reverb_and_a_plugins_column() -> Application {
     app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "forge"),
-            ("REVERB_APP_KEY", "forge-key"),
-            ("REVERB_APP_SECRET", "forge-secret"),
-            ("REVERB_HOST", "ws.theforge.test"),
-            ("REVERB_PORT", "443"),
-            ("REVERB_SCHEME", "https"),
-        ])
+        .with_envs(REVERB)
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resources_with(|_, additions| {
+                additions.add_column(PanelColumn::new("audits", audits).label("Audits"))
+            }));
+            providers.add(app::write::panel());
+        })
         .create()
+}
+
+async fn audits(_slug: &str, keys: &[String], _user: Option<&User>) -> laravel::Result<BTreeMap<String, Value>> {
+    Ok(keys.iter().map(|key| (key.clone(), json!(0))).collect())
 }
 
 /// Assert that the prop `prop` of `page` reloads on the channel `channel` for the event `event`.
@@ -78,6 +101,19 @@ async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Applica
     // A live list reloads on its channels rather than on a timer, as a live widget does.
     page.missing("resource.table.pollingInterval")
         .missing("resource.table.pollingToggle");
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb_and_a_plugins_column)]
+async fn the_queue_still_follows_the_website_once_a_plugin_adds_a_column(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    let page = app
+        .get("/admin/forge/comments")
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen();
+    assert_follows_comments(&page, "tabCounts");
     Ok(())
 }
 

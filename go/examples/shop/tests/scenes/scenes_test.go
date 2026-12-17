@@ -80,6 +80,7 @@ import (
 	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	sectionandfieldset "shop/docs/layouts/section-and-fieldset/admin"
 	layouttabs "shop/docs/layouts/tabs/admin"
 	wizard "shop/docs/layouts/wizard/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
@@ -163,6 +164,19 @@ var scenes = map[string]func() resource{
 	"layouts/content/9":     customer(content.AddressesForm),
 	"layouts/content/10":    order(content.RefundPolicyForm),
 	"layouts/content/12":    order(content.PackingStepsForm),
+
+	"layouts/section-and-fieldset/1":  func() resource { return sectionandfieldset.Orders() },
+	"layouts/section-and-fieldset/2":  customer(sectionandfieldset.DescriptionForm),
+	"layouts/section-and-fieldset/3":  customer(sectionandfieldset.IconForm),
+	"layouts/section-and-fieldset/5":  customer(sectionandfieldset.CompactForm),
+	"layouts/section-and-fieldset/6":  customer(sectionandfieldset.SecondaryForm),
+	"layouts/section-and-fieldset/7":  customer(sectionandfieldset.CollapsibleForm),
+	"layouts/section-and-fieldset/8":  customer(sectionandfieldset.CollapsedForm),
+	"layouts/section-and-fieldset/9":  customer(sectionandfieldset.FieldsetForm),
+	"layouts/section-and-fieldset/10": customer(sectionandfieldset.BorderlessForm),
+	"layouts/section-and-fieldset/11": order(sectionandfieldset.ShipmentForm),
+	"layouts/section-and-fieldset/12": customer(sectionandfieldset.ColumnsForm),
+	"layouts/section-and-fieldset/13": customer(sectionandfieldset.InlineLabelsForm),
 
 	"forms/radio/1":           func() resource { return radio.Orders() },
 	"forms/radio/3":           order(radio.Rates),

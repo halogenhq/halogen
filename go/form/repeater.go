@@ -20,8 +20,11 @@ import (
 
 type itemForm struct {
 	item reflect.Type
-	// Whether item is a model, whose records the items are.
-	ofModel    bool
+	// Whether item is a model, whose records the items are, and whether they may repeat related records of their own.
+	ofModel bool
+	nests   bool
+	// Whether the form is a layout's, over the one record, whose columns may be unique.
+	one        bool
 	components func(probe *bind.Probe) []Component
 	columns    schema.Responsive[int]
 }
@@ -41,7 +44,9 @@ func (f itemForm) probe() *bind.Probe {
 		return bind.ItemProbeOf(f.item)
 	}
 	probe := bind.ProbeOf(reflect.New(f.item).Interface())
-	probe.AllowChildren()
+	if f.nests {
+		probe.AllowChildren()
+	}
 
 	return probe
 }
@@ -74,7 +79,7 @@ func (f itemForm) bind(what string) (boundItems, error) {
 	}
 	for _, input := range inputs {
 		switch {
-		case input.Unique:
+		case input.Unique && !f.one:
 			problems = append(problems, fmt.Errorf("the %s field of %s can't be unique, which only a model's column can be", input.Field.Column, what))
 		case input.FillOnCreate != nil:
 			problems = append(problems, fmt.Errorf("the %s field of %s can't fill on create, which only a form's own fields do", input.Field.Column, what))
@@ -407,7 +412,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return schema.Component{}, nil, err
 	}
 	items := *r.items
-	items.ofModel = r.related != nil
+	items.ofModel, items.nests = r.related != nil, r.related != nil
 	if r.columnsSet {
 		items.columns = r.columnsOfItem
 	}

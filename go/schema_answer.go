@@ -220,9 +220,39 @@ var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (b
 	return bind.ResolveAccess(ctx, view.resource.formInputs())
 })
 
+// What the form, the View page or a row's expansion hides from the viewer, asked once per request. Each of them hides a
+// name that it declares and shows none of.
+var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (bind.Access, error) {
+	fields, err := view.resource.fieldAccess(ctx)
+	if err != nil {
+		return bind.Access{}, err
+	}
+	// The form shows a name that an entry has beside a field as the field's own ability has it.
+	form := slices.DeleteFunc(slices.Clone(view.resource.entries.form), func(entry bind.Entry) bool {
+		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
+	})
+	parts := [][]bind.Entry{form}
+	for _, infolist := range view.resource.infolists() {
+		if infolist != nil {
+			parts = append(parts, infolist.Entries)
+		}
+	}
+	for _, entries := range parts {
+		hidden, err := bind.ResolveEntryAccess(ctx, entries)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		fields = fields.Hiding(hidden)
+	}
+
+	return fields, nil
+})
+
 type schemaView struct {
 	viewer
 	resource *resource
+	// What a program's access keeps out, or nil.
+	without *bind.KeptOut
 }
 
 var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (*schemaAnswer, error) {
@@ -454,12 +484,12 @@ func (l formLock) form(declared schema.Form) (schema.Form, error) {
 
 // What a page changes of the resource's schema, each part under the key with the answer.
 type schemaChanges struct {
-	// The cluster's, before the resource's own.
-	Crumb *schema.Breadcrumb `json:"crumb,omitzero"`
+	// The pages above the resource's own.
+	Crumbs []schema.Breadcrumb `json:"crumbs,omitempty"`
 	// What the create page's URL fills its fields with.
 	Fill map[string]jsontext.Value `json:"fill,omitempty"`
 	Lock *formLock                 `json:"lock,omitzero"`
-	// The form that a guest reads on the View page.
+	// The form that a guest reads on the View page, or one whose related records' layouts follow the page's record.
 	Form     *formAnswer      `json:"form,omitzero"`
 	Infolist *schema.Infolist `json:"infolist,omitzero"`
 }
@@ -469,10 +499,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	if changes.Crumb != nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{*changes.Crumb}, declared.Breadcrumbs...)
-	}
-	declared.Form = bind.Fill(declared.Form, changes.Fill)
+	declared.Breadcrumbs = slices.Concat(changes.Crumbs, declared.Breadcrumbs)
 	if changes.Infolist != nil {
 		declared.Infolist = changes.Infolist
 	}
@@ -482,6 +509,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 	case changes.Form != nil:
 		declared.Form, err = changes.Form.form(a.declaration.schema.Form)
 	}
+	declared.Form = bind.Fill(declared.Form, changes.Fill)
 
 	return declared, err
 }
@@ -556,8 +584,26 @@ func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {
 	return formAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
 }
 
+// hidingAccess hides from a record what any part of the panel hides from the viewer, its lists' tables among them: a program
+// and the timeline read more of a record than the part that shows it.
+func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
+	access, err := hidingAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
+	if err != nil {
+		return bind.Access{}, err
+	}
+	for _, list := range r.everyList() {
+		seen, err := list.tableFor(ctx)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		access = access.Hiding(bind.HidingNames(seen.hidden))
+	}
+
+	return access, nil
+}
+
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
-	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r})
+	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r, r.keptOut(ctx)})
 }
 
 // The request's readers share what it returns, so they replace its slices and maps rather than write to them.

@@ -22,6 +22,7 @@ use super::{Field, FormData, FormSpec, Operation};
 use crate::Resource;
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
+use crate::resource::ErasedRecord;
 use crate::schema::FormStatePatch;
 use crate::table::option_text;
 
@@ -608,6 +609,10 @@ pub struct FormInput {
     values: Map<String, Value>,
     inputs: Map<String, Value>,
     errors: InvalidInput,
+    // The records that the save created for the form's `#[belongs_to]` layouts, by relation, and the foreign keys
+    // that take theirs.
+    related: Vec<(&'static str, ErasedRecord<'static>)>,
+    foreign_keys: Map<String, Value>,
 }
 
 impl FormInput {
@@ -619,9 +624,18 @@ impl FormInput {
             .collect();
         values.retain(|field, _| writable.contains(&field.as_str()));
         Self {
-            values,
             inputs: extra,
+            ..Self::of(values)
+        }
+    }
+
+    fn of(values: Map<String, Value>) -> Self {
+        Self {
+            values,
+            inputs: Map::new(),
             errors: InvalidInput::new(),
+            related: Vec::new(),
+            foreign_keys: Map::new(),
         }
     }
 
@@ -783,11 +797,7 @@ impl FormInput {
         let Some(precognition) = Precognition::current() else {
             return Ok(());
         };
-        let mut copy = Self {
-            values: self.values.clone(),
-            inputs: Map::new(),
-            errors: InvalidInput::new(),
-        };
+        let mut copy = Self::of(self.values.clone());
         decode(&mut copy);
         Precognition::asked(copy.finish())?;
         let patch = match precognition.only() {
@@ -880,10 +890,46 @@ impl FormInput {
         self.values
     }
 
+    pub(crate) fn value(&self, field: &str) -> Option<&Value> {
+        self.values.get(field)
+    }
+
+    pub(crate) fn writes(&self, field: &str) -> bool {
+        self.values.contains_key(field)
+    }
+
+    /// Keeps `record`, which the save created for the form's layout over `relation`, for the write of
+    /// the form's record, with the column that holds its key.
+    pub(crate) fn relate(
+        &mut self,
+        relation: &'static str,
+        foreign_key: Option<(&'static str, Value)>,
+        record: ErasedRecord<'static>,
+    ) {
+        self.foreign_keys
+            .extend(foreign_key.map(|(column, key)| (column.to_owned(), key)));
+        self.related.push((relation, record));
+    }
+
+    /// The record that the save created for the form's layout over `relation`, if it created one.
+    ///
+    /// # Errors
+    ///
+    /// When the record isn't an `N`.
+    pub fn take_related<N: Send + Sync + 'static>(&mut self, relation: &str) -> laravel::Result<Option<N>> {
+        match self.related.iter().position(|(name, _)| *name == relation) {
+            Some(position) => Ok(Some(self.related.swap_remove(position).1.downcast::<N>()?)),
+            None => Ok(None),
+        }
+    }
+
     /// Moves the values out, typed by the model `M`, for a hook to change before the write takes them
-    /// back through [`put_data`](Self::put_data).
+    /// back through [`put_data`](Self::put_data), with the keys of the related records that the save
+    /// created for the form's `#[belongs_to]` layouts.
     pub fn take_data<M>(&mut self) -> FormData<M> {
-        FormData::from_values(std::mem::take(&mut self.values))
+        let mut values = std::mem::take(&mut self.values);
+        values.append(&mut self.foreign_keys);
+        FormData::from_values(values)
     }
 
     /// Puts back the values that [`take_data`](Self::take_data) moved out.

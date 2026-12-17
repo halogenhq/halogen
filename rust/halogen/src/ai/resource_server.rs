@@ -37,6 +37,7 @@ pub struct AiCaller<U> {
 }
 
 impl<U> AiCaller<U> {
+    // What a confirmation and a task are bound to. A client keeps its own across the tokens that it refreshes.
     pub(crate) fn credential_key(&self) -> String {
         match &self.credential {
             Credential::AccessToken { id, .. } => format!("token:{id}"),
@@ -207,5 +208,32 @@ mod tests {
         assert_eq!(origin_of("https://forge.test/admin/mcp"), "https://forge.test");
         assert_eq!(origin_of("http://127.0.0.1:8401/admin/mcp"), "http://127.0.0.1:8401");
         assert_eq!(origin_of("https://forge.test"), "https://forge.test");
+    }
+
+    #[test]
+    fn a_client_keeps_its_key_across_its_refreshed_tokens() {
+        let key = |credential| {
+            AiCaller {
+                user: (),
+                grant: Grant::default(),
+                credential,
+            }
+            .credential_key()
+        };
+        let refreshed = |token: &str| {
+            key(Credential::Oauth {
+                token: token.to_owned(),
+                client: "claude".to_owned(),
+            })
+        };
+        assert_eq!(refreshed("1"), "oauth:claude");
+        assert_eq!(refreshed("1"), refreshed("2"));
+        assert_eq!(
+            key(Credential::AccessToken {
+                id: "7".to_owned(),
+                name: "Claude Code".to_owned(),
+            }),
+            "token:7"
+        );
     }
 }

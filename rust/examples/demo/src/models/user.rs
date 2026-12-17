@@ -113,6 +113,9 @@ pub struct User {
 
     #[has_many]
     pub posts: HasMany<Post>,
+    /// Those of their posts that readers got this quarter.
+    #[has_many(filter = Post::was_published_this_quarter())]
+    pub posts_this_quarter: HasMany<Post>,
     /// The posts the staff member reviews.
     #[has_many(foreign_key = "reviewer_id")]
     pub reviewed_posts: HasMany<Post>,

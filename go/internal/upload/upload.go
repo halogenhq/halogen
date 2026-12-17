@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -446,15 +445,23 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 
 // A model's JSON leaves out the columns that it hides, such as a password, so only the files come from it.
 func keepValues(children *bind.Children, submitted, stored reflect.Value) {
+	if children.One() {
+		keepRecord(children, submitted.Elem(), stored.Elem())
+		return
+	}
 	for i := range submitted.Len() {
-		for _, input := range children.Inputs {
-			from, into := submitted.Index(i).FieldByIndex(input.Field.Index), stored.Index(i).FieldByIndex(input.Field.Index)
-			switch {
-			case input.Children != nil:
-				keepValues(input.Children, from, into)
-			case !TakesUploads(input):
-				into.Set(from)
-			}
+		keepRecord(children, submitted.Index(i), stored.Index(i))
+	}
+}
+
+func keepRecord(children *bind.Children, submitted, stored reflect.Value) {
+	for _, input := range children.Inputs {
+		from, into := submitted.FieldByIndex(input.Field.Index), stored.FieldByIndex(input.Field.Index)
+		switch {
+		case input.Children != nil:
+			keepValues(input.Children, from, into)
+		case !TakesUploads(input):
+			into.Set(from)
 		}
 	}
 }
@@ -617,9 +624,8 @@ func (s *settling) replace(upload *files.Upload, held []string, kept map[string]
 
 func (s *settling) items(lists []bind.Input, values map[string]any, path, key string, held map[string]*heldFiles, kept map[string]map[string]bool) error {
 	for _, list := range lists {
-		entries, _ := values[list.Field.Column].([]any)
-		for index, entry := range entries {
-			kind, item, kindPath, itemKey, ok := itemOf(list, entry, path, key, index)
+		for at, entry := range list.Items.In(list.Field.Column, values[list.Field.Column]) {
+			kind, item, kindPath, itemKey, ok := itemOf(list, entry, path, key+at)
 			if !ok {
 				continue
 			}
@@ -683,12 +689,11 @@ func (s *settling) copy() (*Stored, error) {
 	return settled, nil
 }
 
-func itemOf(list bind.Input, entry any, path, key string, index int) (*bind.ItemKind, map[string]any, string, string, bool) {
+func itemOf(list bind.Input, entry any, path, itemKey string) (*bind.ItemKind, map[string]any, string, string, bool) {
 	values, ok := entry.(map[string]any)
 	if !ok {
 		return nil, nil, "", "", false
 	}
-	itemKey := key + list.Field.Column + "." + strconv.Itoa(index)
 	kindPath := path + list.Field.Column + "."
 	block := ""
 	if list.Items.Blocks {
@@ -733,9 +738,8 @@ func hold(ctx context.Context, held map[string]*heldFiles, input bind.Input, pat
 
 func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Input, values map[string]any, path string) error {
 	for _, list := range lists {
-		entries, _ := values[list.Field.Column].([]any)
-		for index, entry := range entries {
-			kind, item, kindPath, _, ok := itemOf(list, entry, path, "", index)
+		for at, entry := range list.Items.In(list.Field.Column, values[list.Field.Column]) {
+			kind, item, kindPath, _, ok := itemOf(list, entry, path, at)
 			if !ok {
 				continue
 			}
@@ -764,21 +768,22 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 	return nil
 }
 
-// A related record that no item carries goes, unless the repeater keeps it.
+// A related record that no item carries goes, unless the repeater keeps it. A layout's values are its one record's.
 func keepUnwritten(ctx context.Context, kept map[string]map[string]bool, lists []bind.Input, stored map[string]any, items map[string][]any, path string) error {
 	for _, list := range lists {
 		column, children := list.Field.Column, list.Children
-		records, _ := stored[column].([]any)
 		if children == nil {
 			continue
 		}
-		for _, entry := range records {
+		for _, entry := range list.Items.In(column, stored[column]) {
 			record, ok := entry.(map[string]any)
 			if !ok {
 				continue
 			}
 			key := children.KeyOf(record)
-			at := slices.IndexFunc(items[column], func(item any) bool { return key != "" && item.(bind.Item).Key == key })
+			at := slices.IndexFunc(items[column], func(item any) bool {
+				return list.Items.One || key != "" && item.(bind.Item).Key == key
+			})
 			if at < 0 && !children.Keeps {
 				continue
 			}
@@ -800,7 +805,11 @@ func keepUnwritten(ctx context.Context, kept map[string]map[string]bool, lists [
 				}
 			}
 			held := map[string]*heldFiles{}
-			if err := holdItems(ctx, held, []bind.Input{list}, map[string]any{column: []any{unwritten}}, path); err != nil {
+			var left any = []any{unwritten}
+			if list.Items.One {
+				left = unwritten
+			}
+			if err := holdItems(ctx, held, []bind.Input{list}, map[string]any{column: left}, path); err != nil {
 				return err
 			}
 			for fieldPath, files := range held {

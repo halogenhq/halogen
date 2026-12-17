@@ -1,0 +1,303 @@
+package halogen
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+	"go.laravel.com/routing"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/schema"
+)
+
+// The segment under a resource's path that its lenses' paths go through.
+const lensesSegment = "lenses"
+
+// Lens is another list of a resource's records at {resource}/lenses/{name},
+// with a table and a query of its own, as Nova's lenses are. The resource's
+// Lenses takes it, and its list's sub-navigation links to it:
+//
+//	panels.NewLens[models.Product]("low-stock").
+//		Table(func(p *models.Product) *table.Table {
+//			return table.New(table.NewTextColumn(&p.Name), table.NewTextColumn(&p.Stock)).
+//				DefaultSort(&p.Stock, table.SortDirectionAsc)
+//		}).
+//		QueryFunc(func(query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+//			return query.Where("stock", "<", 10)
+//		})
+//
+// Everything but the table and its query stays the resource's: whoever may
+// list its records opens its lenses, a lens reads the records that the
+// resource's QueryFunc and the tenant let its user reach, and each record's
+// actions and pages are the resource's, under its policy. A lens shows none
+// of the list's widgets.
+type Lens[M any, U auth.Authenticatable] struct {
+	engine *lens
+}
+
+type lens struct {
+	name     string
+	label    string
+	labelKey *i18n.Label
+	icon     schema.Icon
+	table    func(probe *bind.Probe, title string) (bind.Table, error)
+	query    func(ctx context.Context, query rows.Rows) rows.Rows
+}
+
+// NewLens returns the lens at {resource}/lenses/{name} of a resource of the
+// model M, whose name is in kebab case and gives its label, as in "Low
+// stock".
+func (Typed[U]) NewLens[M any](name string) *Lens[M, U] {
+	label := bind.Field{Column: strings.ReplaceAll(name, "-", "_")}.Label()
+
+	return &Lens[M, U]{&lens{name: name, label: label}}
+}
+
+// Label sets the lens's name in the sub-navigation and over its table:
+// words, or a catalog's label, which reads in the request's locale.
+func (l *Lens[M, U]) Label[T i18n.Words](label T) *Lens[M, U] {
+	l.engine.label, l.engine.labelKey = i18n.WordsOf(label)
+
+	return l
+}
+
+// Icon sets the icon of the lens's item in the sub-navigation.
+func (l *Lens[M, U]) Icon(icon schema.Icon) *Lens[M, U] {
+	l.engine.icon = icon
+
+	return l
+}
+
+// Table sets the lens's table, which build returns over p, a probe of the
+// model, as for the resource's own. It takes everything that a resource's
+// table takes but Reorderable, and the resource's form writes its editable
+// columns.
+func (l *Lens[M, U]) Table[T TableSchema](build func(p *M) T) *Lens[M, U] {
+	l.engine.table = tableOver(build)
+
+	return l
+}
+
+// QueryFunc keeps the records that narrow keeps of those that the panel's
+// user reaches through the resource. Everything that the list reads starts
+// from it: its rows, tabs, summaries, selections and exports. Give the order
+// to the table's DefaultSort or DefaultSortBy.
+func (l *Lens[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Lens[M, U] {
+	l.engine.query = bind.NarrowedFor(narrow)
+
+	return l
+}
+
+// Lenses sets the other lists of the resource's records, which its list's
+// sub-navigation links to after the list itself, in order. In a cluster they
+// follow the resource in the cluster's:
+//
+//	resource.Lenses(panels.NewLens[models.Product]("low-stock").Table(lowStock))
+func (r *Resource[M, U]) Lenses(lenses ...*Lens[M, U]) *Resource[M, U] {
+	r.engine.lenses = nil
+	for _, lens := range lenses {
+		r.engine.lenses = append(r.engine.lenses, lens.engine)
+	}
+
+	return r
+}
+
+func lensPath(slug, name string) string {
+	return slug + "/" + lensesSegment + "/" + name
+}
+
+// The list's path under the panel's, which what the list asks for goes under. The pages of a lens's records stay under
+// the resource's slug.
+func (r *resource) listPath() string {
+	if r.lens == nil {
+		return r.labels.Slug
+	}
+
+	return lensPath(r.labels.Slug, r.lens.name)
+}
+
+// Each list of the resource's records: its own, then its lenses'.
+func (r *resource) everyList() []*resource {
+	own := cmp.Or(r.lensOf, r)
+
+	return append([]*resource{own}, own.lensLists...)
+}
+
+// What shows a record's entries: the View page, and a row's expansion in each of the lists. One that the resource lacks
+// is nil.
+func (r *resource) infolists() []*bind.Infolist {
+	shown := []*bind.Infolist{r.entries.infolist}
+	for _, list := range r.everyList() {
+		shown = append(shown, list.list.Expansion)
+	}
+
+	return shown
+}
+
+// The resource with its lens name in place of its list, or nil for a name that no lens of it has.
+func (r *resource) lensNamed(name string) *resource {
+	for _, list := range r.lensLists {
+		if list.lens.name == name {
+			return list
+		}
+	}
+
+	return nil
+}
+
+func (p *panel) listAt(path string) *resource {
+	if resource := p.resourceBySlug(path); resource != nil {
+		return resource
+	}
+	slug, name, ok := strings.Cut(path, "/"+lensesSegment+"/")
+	if !ok {
+		return nil
+	}
+	resource := p.resourceBySlug(slug)
+	if resource == nil {
+		return nil
+	}
+
+	return resource.lensNamed(name)
+}
+
+// declared is the resource as its boot found it, of which each lens boots a copy with its own table.
+func (r *resource) bootLenses(declared resource) []error {
+	if r.lens != nil || len(r.lenses) == 0 {
+		return nil
+	}
+	if r.isNested() {
+		return []error{errors.New("a nested resource has no Lenses, since its list is a page of its parent record: give its table a tab instead")}
+	}
+	var problems []error
+	for i, lens := range r.lenses {
+		refuse := func(problem error) { problems = append(problems, fmt.Errorf("its %s lens: %w", lens.name, problem)) }
+		named := r.lensNameProblem(i)
+		if named != nil {
+			refuse(named)
+		}
+		if lens.labelKey == nil && strings.TrimSpace(lens.label) == "" {
+			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
+		}
+		list := declared
+		list.lens, list.lensOf, list.table = lens, r, lens.table
+		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}
+		list.search, list.reorderHooks = globalSearch{}, reorderHooks{}
+		if err := list.boot(); err != nil {
+			refuse(err)
+			continue
+		}
+		if len(list.list.Schema.Columns) == 0 {
+			refuse(errors.New("it has no columns: give it some in its Table"))
+		}
+		if list.list.Reorder != nil {
+			refuse(errors.New("it can't reorder its records, which are some of those that the order holds: reorder them in the resource's own Table, and drop the lens's Reorderable"))
+		}
+		list.list.WithholdAs(&r.list)
+		if named == nil {
+			r.lensLists = append(r.lensLists, &list)
+		}
+	}
+
+	return problems
+}
+
+func (r *resource) lensNameProblem(index int) error {
+	name := r.lenses[index].name
+	switch {
+	case !names.IsKebab(name):
+		return fmt.Errorf("its name isn't in kebab case: give NewLens one that is, such as %q", names.Kebab(name))
+	case names.IsRecordSegment(name):
+		return errors.New("it has the name of one of a record's own routes, which would shadow it: give NewLens another")
+	case slices.ContainsFunc(r.lenses[:index], func(other *lens) bool { return other.name == name }):
+		return errors.New("it is declared twice: give each its own name")
+	case slices.ContainsFunc(r.list.Tabs, func(tab bind.Tab) bool { return tab.Name == name }):
+		return errors.New("it has the name of one of the list's tabs, and a program reads both by name: give NewLens another")
+	}
+
+	return nil
+}
+
+func (r *resource) lensOwner(owner string) string {
+	return owner + "'s " + r.lens.name + " lens"
+}
+
+func (p *panel) lensProblems(resource *resource, owner string) []error {
+	var problems []error
+	children := p.nestedUnder(resource)
+	for _, list := range resource.lensLists {
+		owner := list.lensOwner(owner)
+		problems = append(problems, p.liveChannelProblems(list, owner)...)
+		if p.tenancy != nil {
+			for _, problem := range list.ownershipFieldProblems(p.tenancy.model()) {
+				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
+			}
+		}
+		for _, child := range children {
+			if child.Labels().Slug == list.lens.name {
+				problems = append(problems, fmt.Errorf("halogen: %s has the name of the %s resource nested under its records, whose routes its own would clash with: give NewLens another", owner, list.lens.name))
+			}
+		}
+	}
+
+	return problems
+}
+
+func (r *resource) lensItems(ctx context.Context, base, active string) []schema.SubNavigationItem {
+	items := make([]schema.SubNavigationItem, len(r.lenses))
+	for i, lens := range r.lenses {
+		path := lensPath(r.labels.Slug, lens.name)
+		items[i] = schema.SubNavigationItem{Label: message(ctx, lens.label, lens.labelKey), Icon: lens.icon, URL: base + "/" + path}
+		if path == active {
+			items[i].IsActive = new(true)
+		}
+	}
+
+	return items
+}
+
+// The list and its lenses, which a cluster's sub-navigation has among its own items.
+func (r *resource) listItems(ctx context.Context, base string) []schema.SubNavigationItem {
+	if len(r.lenses) == 0 {
+		return nil
+	}
+	own := r.navigationItem(ctx, base)
+	list := schema.SubNavigationItem{Label: own.Label, Icon: own.Icon, URL: own.URL}
+	if r.lens == nil {
+		list.IsActive = new(true)
+	}
+
+	return append([]schema.SubNavigationItem{list}, r.lensItems(ctx, base, r.listPath())...)
+}
+
+func (l *lens) heading(ctx context.Context) *schema.PageHeading {
+	label := message(ctx, l.label, l.labelKey)
+
+	return &schema.PageHeading{Title: &label, Breadcrumb: &label}
+}
+
+// Each lens has its own routes: its name as a parameter would be as specific as a record's fixed segments.
+func (p *panel) lensRoutes(route *routing.Router, listed *resource) {
+	for _, list := range listed.lensLists {
+		name := list.lens.name
+		pages := &resourcePages{panel: p, resource: list}
+		route.Prefix("/" + lensesSegment + "/" + name).Name(lensesSegment + "." + name + ".").Group(func(route *routing.Router) {
+			p.listRoutes(route, pages)
+			part, bulk := reading(route), pages.resolving((*resourcePages).bulkAction)
+			part.Post("/bulk-actions/{action}/"+formStateSegment, modalState(bulk)).Name("bulk-actions.form-state")
+			part.Get("/bulk-actions/{action}/fields/{field}/options", modalOptions(bulk)).Name("bulk-actions.fields.options")
+			// A fixed segment would be as specific as /{record}/expansion.
+			route.Where("exports", routing.In(exportsRoute)).
+				Get("/{exports}/{file}", pages.transferHandler(false)((*resource).downloadExport)).Name(exportsRoute + ".show")
+		})
+	}
+}

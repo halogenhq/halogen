@@ -102,7 +102,7 @@ A [cluster](../panels/clusters.md) adds its prefix and its sub-navigation. A [ne
 
 Each hook is a method of `ResourceHooks` with a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
 
-`form` and `table` are required. The attribute reads `form`, `table`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
+`form` and `table` are required. The attribute reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` for the columns and relations they name. The [table's queries](../tables/index.md) that no column holds are closures in `table` itself: a query filter's, a tab's, a search's and a named sort's `query_with`. Any other function of the resource goes in an `impl` of its own.
 
 ### Page content and access
 
@@ -111,6 +111,7 @@ Each hook is a method of `ResourceHooks` with a default. The attribute declares 
 | `form` | `Form<M> -> Form<M>` for Create and Edit |
 | `table` | `Table<M> -> Table<M>` for List |
 | `infolist` | `Infolist<M> -> Infolist<M>` for View |
+| `lenses` | `Vec<Lens<M>>`, the resource's [other lists](lenses.md) |
 | `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the scoped builder |
 | `rules` | `&U, Option<&M> -> Rules<M>` |
 | `form_locked` | `async`, `&M, &U -> Option<String>` with the refusal reason |
@@ -168,7 +169,6 @@ Each method takes and returns the builder it names, and a placement you write re
 | `global_search_result_details` | `Vec<(Label, String)>` |
 | `global_search_result_url` | Optional destination |
 | `global_search_result_actions` | URL actions |
-| `lenses`, `#[lens]` | Alternate tables and their queries |
 | `mcp`, `api` | Client access declarations |
 
 The global search's hooks build a query or read the record already loaded, so they aren't `async`. Client access takes `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's hooks, which register the action.
@@ -183,7 +183,7 @@ Both clients read orders without their notes, and only the [MCP client](../integ
 
 The macro generates [typed links](linking.md): `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. A configured resource adds `with_configuration`, `configured_url` and `configured_url_in::<P>`. An application's own queries start from `scoped_query`.
 
-`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource's [`StoreHooks`](record-stores.md) take a form, a table, an infolist, rules and actions, and the boot check makes sure its store offers every operation its pages expose.
+`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource's [`StoreHooks`](record-stores.md#register-the-resource) have the hooks above that read no model's table, and the boot check makes sure its store offers every operation its pages expose.
 
 ## Compile errors
 

@@ -39,14 +39,15 @@ type API struct {
 	user   auth.Authenticatable
 	grant  ai.Grant
 	header http.Header
-	// The token, which the first request creates unless Token set it.
+	// The token, which the first request creates under name unless Token set it.
 	token *string
+	name  string
 }
 
 // NewAPI returns a client of the HTTP API at root, such as /admin/forge/api
 // for a tenant's, of the panel whose ID is panel, which acts as user.
 func NewAPI(t testing.TB, client *laraveltest.Client, panel, root string, user auth.Authenticatable) *API {
-	return &API{t: t, client: client, panel: panel, root: strings.TrimRight(root, "/"), user: user, grant: ai.NewGrant(ai.ScopeRead), header: http.Header{}, token: new(string)}
+	return &API{t: t, client: client, panel: panel, root: strings.TrimRight(root, "/"), user: user, grant: ai.NewGrant(ai.ScopeRead), header: http.Header{}, token: new(string), name: "API client"}
 }
 
 // Scopes grants the client's token scopes, such as ai.ScopeRead and
@@ -225,7 +226,7 @@ func (a *API) send(method, target string, body any) *webtest.Response {
 func (a *API) credential() string {
 	a.t.Helper()
 	if *a.token == "" {
-		*a.token = CreateAccessToken(a.t, a.client, a.panel, a.user, ai.NewAccessToken{Name: "API client", Grant: a.grant})
+		*a.token = CreateAccessToken(a.t, a.client, a.panel, a.user, ai.NewAccessToken{Name: a.name, Grant: a.grant})
 	}
 
 	return *a.token

@@ -6,6 +6,7 @@ use super::Declaration;
 use super::export::Exchange;
 use super::has_many::HasManyCode;
 use super::infolist::Infolist;
+use super::lenses::Lenses;
 use super::links::Links;
 use super::navigation::{Navigation, autosave, cluster, max_content_width};
 use super::relation_filters::RelationFilters;
@@ -36,6 +37,7 @@ pub(super) struct Constructor<'a> {
     pub(super) children: &'a HasManyCode,
     pub(super) relations: &'a Relations,
     pub(super) filters: &'a RelationFilters,
+    pub(super) lenses: &'a Lenses<'a>,
     pub(super) exchange: &'a Exchange,
     pub(super) infolist: &'a Infolist,
     pub(super) saving: &'a Saving,
@@ -57,6 +59,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
         children,
         relations,
         filters,
+        lenses,
         exchange,
         infolist,
         saving,
@@ -90,12 +93,13 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let link_names = &links.names;
     let relation_keys = &relations.keys;
     let relation_filter_names = &filters.names;
+    let lenses = lenses.build(declaration, relation_keys, relation_filter_names);
     let export_action = exchange.export_action(relation_keys);
     let import_action = exchange.import_action();
     let infolist = &infolist.build;
     let hooks = declaration.hooks();
     let write_checks = &saving.write_checks;
-    let is_manager = declaration.manager.is_some();
+    let (is_manager, is_simple) = (declaration.manager.is_some(), args.simple);
     // A configurable resource builds each registration with its configuration, and `new` the one of
     // the configuration's `Default`.
     let (new, build) = match &args.configuration {
@@ -179,6 +183,14 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 }
                 #check_version_field
                 #child_checks
+                problems.extend(::halogen::macro_support::related_problems(
+                    ::core::stringify!(#resource),
+                    &form,
+                    model_facts(),
+                    &write_facts().children,
+                    &required(),
+                    #is_simple,
+                ));
                 if let ::core::result::Result::Err(error) = form.check(&required()) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
                 }
@@ -186,6 +198,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                     <Self as #hooks>::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*])),
                 );
                 ::halogen::macro_support::read_model(&mut table, model_facts());
+                let lenses = #lenses;
                 #tenancy_boot
                 problems.extend(table.callback_problems::<#user>(::core::stringify!(#resource)));
                 problems.extend(::halogen::macro_support::table_problems(

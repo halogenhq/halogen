@@ -19,6 +19,9 @@
 //! Halogen 1.0. Its corpus in `conformance/corpus/v1` pins the wire across both editions.
 //! After 1.0, optional additions keep the schema version. Breaking changes increment it,
 //! and renderers must still accept the preceding version.
+//!
+//! A patch may add an optional field to a public struct that has [`Default`], so end a literal of one
+//! with `..Default::default()`. It adds no field to a struct without it, such as [`Notification`].
 
 #![warn(missing_docs, missing_debug_implementations)]
 
@@ -34,6 +37,8 @@ pub mod contract;
 #[cfg(test)]
 mod corpus;
 mod custom;
+#[cfg(test)]
+mod defaults;
 mod discussion;
 mod expr;
 mod filter;

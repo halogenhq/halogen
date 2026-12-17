@@ -186,7 +186,7 @@ func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (develop
 	if err != nil {
 		return development.PageSchema{}, err
 	}
-	if shown.Schema, err = answer.changed(schemaChanges{Crumb: pg.clusterCrumb(req)}); err != nil {
+	if shown.Schema, err = answer.changed(schemaChanges{Crumbs: pg.crumbs(req)}); err != nil {
 		return development.PageSchema{}, err
 	}
 	p.broadcasting.liveTable(&shown.Schema.Table)

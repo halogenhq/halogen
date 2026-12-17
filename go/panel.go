@@ -468,6 +468,7 @@ func (p *panel) problems() []error {
 			owned = append(owned, [2]string{slug, owner})
 		}
 		problems = append(problems, p.ownershipProblems(resource, owner)...)
+		problems = append(problems, p.lensProblems(resource, owner)...)
 	}
 	problems = append(problems, p.wireParentOwners(booted)...)
 	problems = append(problems, p.bindAdditions(booted)...)

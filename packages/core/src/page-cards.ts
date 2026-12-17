@@ -1,4 +1,4 @@
-import { isBuiltin, isLayout, shownComponents } from './components';
+import { isBuiltin, isLayout, isRelated, shownComponents } from './components';
 import type { Component, Operation } from './contract.gen';
 
 // `framed` marks a component that draws its own card; the others share one.
@@ -6,7 +6,7 @@ export type PageCard = { framed: boolean; components: Component[] };
 
 // So that nothing stands loose on the page: each component that draws its own card stands alone, and each run of the
 // components between them shares one. A flex or a group stands alone when every component in it does, as a main column
-// of sections beside an aside.
+// of sections beside an aside, but not a related record's, whose sections are drawn flat.
 export function pageCards(components: Component[], operation: Operation): PageCard[] {
     const cards: PageCard[] = [];
     for (const component of shownComponents(components, operation)) {
@@ -28,6 +28,7 @@ function isFramed(component: Component, operation: Operation): boolean {
             return component.contained ?? true;
         case 'Flex':
         case 'Group': {
+            if (isRelated(component)) return false;
             const children = shownComponents(component.children, operation);
             return children.length > 0 && children.every((child) => isFramed(child, operation));
         }

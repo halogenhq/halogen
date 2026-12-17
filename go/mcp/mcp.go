@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/mcpserver"
 )
 
 // MCP is the settings of a panel's MCP server, which Panel.MCP serves at the
@@ -22,11 +23,12 @@ type MCP struct {
 }
 
 // New returns a server that takes requests from the panel's own origin and
-// from clients outside a browser, 120 calls a minute, of which 30 write:
+// from clients outside a browser, 120 calls a minute from a user, of which 30
+// write:
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
 func New() *MCP {
-	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30), Serve: mcpserver.Serve}}
 }
 
 // AllowedOrigins lets pages of origins, such as "https://claude.ai", call the
@@ -41,8 +43,8 @@ func (m *MCP) AllowedOrigins(origins ...string) *MCP {
 	return m
 }
 
-// RateLimit sets how many tools a credential calls, and a user with all of
-// theirs, 120 a minute unless set. A call over it is an error that says when
+// RateLimit sets how many tools a user calls, across their tokens and
+// clients, 120 a minute unless set. A call over it is an error that says when
 // to try again.
 func (m *MCP) RateLimit(limit rate.Limit) *MCP {
 	m.settings.RateLimit = limit

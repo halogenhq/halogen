@@ -305,11 +305,11 @@ impl<U: PanelUser> McpServer<U> {
     }
 
     #[tool(name = "list-records", title = "List records",
-        description = "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs, searched, \
-         filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title \
-         and its attributes, and with `summaries`, its columns' summaries of the page and of every record that \
-         matches. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` \
-         back as `cursor`, alone, for the next page.",
+        description = "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs or \
+         lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with \
+         its key, its title and its attributes, and with `summaries`, its columns' summaries of the page and of \
+         every record that matches. Long texts come cut, with their length: get-record with `field` reads one \
+         whole. Pass `next` back as `cursor`, alone, for the next page.",
         output_schema = schema_for_output::<Payload<list::Output>>()
     )]
     async fn list_records(

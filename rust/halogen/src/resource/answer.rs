@@ -137,6 +137,9 @@ pub struct TableAnswer {
 pub struct SchemaAnswer {
     /// The resource's path in its panel, under its parent's record when it nests.
     pub slug: String,
+    /// The lens whose table the schema has in place of the resource's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lens: Option<String>,
     /// The links of the pages above the resource's: its cluster's, its parent's list and record.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<schema::Breadcrumb>,
@@ -181,11 +184,12 @@ impl Revisions {
     }
 }
 
-/// The form that a page shows: as the user may see it, or the locked form of one record, as it is.
+/// The form that a page shows: as the user may see it, or that of one record, as it is, which the record locks or
+/// whose related records a policy withholds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) enum PageForm {
     Seen(FieldAccess),
-    Locked(schema::Form),
+    OfRecord(schema::Form),
 }
 
 /// What one request shows of a page's schema. The schema is built from the resource's declaration and this alone, with
@@ -230,6 +234,12 @@ impl PageAnswer {
         if let Some(cluster) = resource.identity().cluster() {
             self.resource.breadcrumbs.insert(0, cluster.breadcrumb(panel));
         }
+        if resource.identity().lens().is_some() {
+            self.resource.breadcrumbs.push(schema::Breadcrumb {
+                title: resource.navigation().navigation_label(),
+                url: Some(panel.url(&format!("/{}", resource.identity().slug()))),
+            });
+        }
         self.live = Some(PageLive {
             broadcasting: panel.http.broadcasting,
             connected: crate::broadcast::is_connected(panel),
@@ -257,7 +267,7 @@ impl PageAnswer {
         let mut schema = declaration.schema_for(&self.resource);
         schema.form = match &self.form {
             Some(PageForm::Seen(access)) => declaration.form_schema_for(access),
-            Some(PageForm::Locked(form)) => form.clone(),
+            Some(PageForm::OfRecord(form)) => form.clone(),
             None => schema::Form::default(),
         };
         let table = &mut schema.table;

@@ -10,7 +10,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use schemars::Schema;
 use serde_json::{Map, Value, json};
 
-use super::repeater_relationship::{HasMany, Relation};
+use super::repeater_relationship::{HasMany, Relation, entries, entries_mut};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
 #[cfg(feature = "dev-mcp")]
@@ -213,7 +213,11 @@ impl<M, I: 'static> Repeater<M, I> {
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = FormSpec::from(build(Form::new().columns(1)));
         let items = format!("`{}` repeater's items", self.spec.field.name());
-        check_item_form(&form, &items, self.spec.relation.is_some());
+        let are = match self.spec.relation {
+            Some(_) => ItemsAre::Records,
+            None => ItemsAre::Values,
+        };
+        check_item_form(&form, &items, are);
         self.spec.form = Arc::new(form);
         self.spec.check_table();
         self.spec.check_item_actions();
@@ -442,22 +446,10 @@ impl<M, I: 'static> Repeater<M, I> {
 
 impl RepeaterSpec {
     pub(super) fn settle_items(&mut self) {
-        let columns = || self.form.fields().filter(|field| !is_has_many(field));
         let has_many = self.relation.clone().map(|relation| HasMany {
-            relation,
-            fields: columns().map(Field::name).collect(),
-            shown: columns()
-                .filter(|field| !field.is_password())
-                .map(Field::name)
-                .chain(self.form.entry_names())
-                .collect(),
             is_deletable: !self.without_deleting,
             max_items_for_processing: self.max_items_for_processing,
-            nested: self
-                .form
-                .fields()
-                .filter_map(|field| Some((field.name(), field.items()?.has_many()?.clone())))
-                .collect(),
+            ..HasMany::of(relation, &self.form)
         });
         self.field.set_items(Items {
             form: Arc::new(ItemsOf(self.form.clone())),
@@ -612,14 +604,57 @@ fn is_has_many(field: &Field) -> bool {
     field.items().is_some_and(|items| items.has_many.is_some())
 }
 
-// Only a form's own fields can be `unique` or have option forms, a table to choose from, form actions or an
-// `after_validation`, which run on the form's own state.
+impl HasMany {
+    // The records of `relation`, whose fields `form` holds.
+    fn of(relation: Relation, form: &FormSpec) -> Self {
+        let columns = || form.fields().filter(|field| !is_has_many(field));
+        Self {
+            relation,
+            is_one: false,
+            fields: columns().map(Field::name).collect(),
+            shown: columns()
+                .filter(|field| !field.is_password())
+                .map(Field::name)
+                .chain(form.entry_names())
+                .collect(),
+            is_deletable: false,
+            max_items_for_processing: None,
+            nested: form
+                .fields()
+                .filter_map(|field| Some((field.name(), field.items()?.has_many()?.clone())))
+                .collect(),
+        }
+    }
+}
+
+/// What the items of a form's field are, which says what their form can hold.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ItemsAre {
+    /// Values in a JSON column.
+    Values,
+    /// The related records of a has-many repeater.
+    Records,
+    /// The one related record of a layout.
+    Record,
+}
+
+// Only a form's own fields can have option forms, a table to choose from, form actions or an `after_validation`, which
+// run on the form's own state, and edit a related record in a layout. Only those and a related record's can be `unique`.
 #[track_caller]
-pub(super) fn check_item_form(form: &FormSpec, items: &str, has_many_items: bool) {
+pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
     for item in form.fields() {
-        let unsupported = if item.is_unique() {
+        if item.edits_related_record() {
+            panic!(
+                "the {items} can't edit the `{}` relation's record in a layout, which only the form of a resource's own \
+                 create and edit pages can: edit that record there, or in its own resource",
+                item.name()
+            );
+        }
+        let unsupported = if item.is_unique() && are != ItemsAre::Record {
             Some("`unique`, which only a model's column can be")
-        } else if is_has_many(item) && !has_many_items {
+        } else if item.is_distinct() && are == ItemsAre::Record {
+            Some("`distinct`, which compares the items of a list")
+        } else if is_has_many(item) && are == ItemsAre::Values {
             Some("a has-many repeater: only a form's own fields or a has-many repeater's items can")
         } else if item.relationship().is_some_and(|options| options.opens_modals()) {
             Some("a select with option forms or a table, which only a form's own fields open")
@@ -703,8 +738,33 @@ impl Items {
         }
     }
 
+    // The one record of `relation`, whose fields `form` holds.
+    pub(crate) fn one(form: Arc<FormSpec>, relation: Relation) -> Self {
+        Self {
+            has_many: Some(HasMany {
+                is_one: true,
+                ..HasMany::of(relation, &form)
+            }),
+            form: Arc::new(ItemsOf(form)),
+            max_items_for_processing: None,
+        }
+    }
+
     pub(crate) fn has_many(&self) -> Option<&HasMany> {
         self.has_many.as_ref()
+    }
+
+    // Whether the value is the one record of a related record's layout, rather than a list of items.
+    pub(crate) fn is_one(&self) -> bool {
+        self.has_many.as_ref().is_some_and(HasMany::is_one)
+    }
+
+    pub(crate) fn entries<'v>(&self, value: &'v Value) -> &'v [Value] {
+        entries(value, self.is_one())
+    }
+
+    pub(crate) fn entries_mut<'v>(&self, value: &'v mut Value) -> &'v mut [Value] {
+        entries_mut(value, self.is_one())
     }
 
     pub(crate) fn json_schema(&self, list: &str, operation: Operation, access: &FieldAccess) -> Schema {
@@ -731,7 +791,7 @@ impl Items {
             Err(kinds) if kinds.is_empty() => Schema::from(false),
             Err(kinds) => schema(json!({ "oneOf": kinds })),
         };
-        array_of(item)
+        if self.is_one() { item } else { array_of(item) }
     }
 
     pub(crate) fn kinds(&self) -> Vec<ItemKind<'_>> {
@@ -762,6 +822,9 @@ impl Items {
     }
 
     pub(crate) fn item_path(&self, list: &str, index: usize) -> String {
+        if self.is_one() {
+            return list.to_owned();
+        }
         match self.form.values_key() {
             Some(key) => format!("{list}.{index}.{key}"),
             None => format!("{list}.{index}"),
@@ -775,13 +838,17 @@ impl Items {
         path: &'p str,
         access: &'a FieldAccess,
     ) -> Option<(ItemAt<'a>, &'p str)> {
-        let (index, rest) = path.split_once('.')?;
-        let index: usize = index.parse().ok()?;
+        let (index, rest) = if self.is_one() {
+            (0, path)
+        } else {
+            let (index, rest) = path.split_once('.')?;
+            (index.parse().ok()?, rest)
+        };
         let rest = match self.form.values_key() {
             Some(key) => rest.strip_prefix(key)?.strip_prefix('.')?,
             None => rest,
         };
-        let (kind, values) = self.kind_of(list.as_array()?.get(index)?)?;
+        let (kind, values) = self.kind_of(self.entries(list).get(index)?)?;
         let item = ItemAt {
             form: kind.form,
             values,
@@ -884,12 +951,15 @@ impl Items {
         access: &FieldAccess,
         errors: &mut InvalidInput,
     ) -> laravel::Result<()> {
-        let Value::Array(items) = value else {
-            return Ok(());
-        };
+        let one = self.is_one();
+        let items = self.entries_mut(value);
         self.form.check_list(items, field, errors);
         for (index, item) in items.iter_mut().enumerate() {
-            let path = format!("{}.{index}", field.name());
+            let path = if one {
+                field.name().to_owned()
+            } else {
+                format!("{}.{index}", field.name())
+            };
             let values = match item.take() {
                 Value::Object(values) => {
                     let access = self.item_access(field.name(), &values, access);
@@ -951,6 +1021,7 @@ impl Items {
                     .map(|item| self.form.format(item))
                     .collect::<laravel::Result<_>>()?,
             )),
+            value if self.is_one() && value.is_object() => self.form.format(value),
             value => Ok(value),
         }
     }
@@ -1119,7 +1190,7 @@ fn check_counts<'a>(
         let list = format!("{path}{}", field.name());
         let value = values.get(field.name());
         items.check_count(&list, value)?;
-        for (index, item) in value.and_then(Value::as_array).into_iter().flatten().enumerate() {
+        for (index, item) in value.map_or(&[][..], |value| items.entries(value)).iter().enumerate() {
             if let Some((kind, item)) = items.kind_of(item) {
                 check_counts(kind.form.fields(), item, &format!("{}.", items.item_path(&list, index)))?;
             }
@@ -1128,11 +1199,9 @@ fn check_counts<'a>(
     Ok(())
 }
 
-// `Repeater::schema` rejects a `unique` field, whose rule only a model's column has.
+// Only the fields of a layout's related record can be `unique`, which the save checks once the form is valid.
 fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates) -> Rules {
-    form.extend_rules(Rules::new(), operation, states, |name| -> Rule {
-        unreachable!("the item field `{name}` can't be unique")
-    })
+    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>)
 }
 
 pub(crate) fn format_items(field: &Field, value: Value) -> laravel::Result<Value> {
@@ -1189,11 +1258,11 @@ fn collect_item_fields<'a>(
     found: &mut Vec<ItemField<'a>>,
 ) {
     for field in fields {
-        let (Some(items), Some(Value::Array(list))) = (field.items(), values.get(field.name())) else {
+        let (Some(items), Some(list)) = (field.items(), values.get(field.name())) else {
             continue;
         };
         let list_path = format!("{path}{}", field.name());
-        for (index, value) in list.iter().enumerate() {
+        for (index, value) in items.entries(list).iter().enumerate() {
             let Some((kind, item_values)) = items.kind_of(value) else {
                 continue;
             };

@@ -58,9 +58,9 @@ This body goes with the headers `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method:
 
 ## Describe and read
 
-`describe-resources` comes first. Its `resources` hold each open resource's fields, record key, parent, tabs, filters, sorts, groups, search options and actions, with the JSON Schemas of what its writes and actions take. Where a required field needs an upload, the resource says why it takes no creation. `panelActions` holds the actions that belong to no resource and that the user may run: those of a page's header, and those that the panel adds itself.
+`describe-resources` comes first. Its `resources` hold each open resource's fields, record key, parent, filters, sorts, groups, search options and actions, with the JSON Schemas of what its writes and actions take. `reads` names the list's tabs and the resource's lenses, each lens with filters, sorts, groups and search options of its own. Where a required field needs an upload, the resource says why it takes no creation. `panelActions` holds the actions that belong to no resource and that the user may run: those of a page's header, and those that the panel adds itself.
 
-`list-records` returns the table's columns, 50 records a page at most. `read` names a tab and `group` a group, and a leading `-` turns a sort or a group around. `summaries: true` adds the summaries of the page and of every match. An empty list's `structuredContent` can be:
+`list-records` returns the table's columns, 50 records a page at most. `read` names a tab or a lens, `group` a group, and a leading `-` turns a sort or a group around. `summaries: true` adds the summaries of the page and of every match. An empty list's `structuredContent` can be:
 
 ```json
 {

@@ -101,7 +101,7 @@ The naming rule splits the model's type name into words: `OrderItem` gives **ord
 
 A hook is a setter that takes a function, and an unset hook does nothing. `M` is the model and `U` the user. A hook that reads the request or does I/O takes `ctx context.Context` first, and reads the user with `auth.User[U](ctx)`.
 
-`Table` is required, and `Form` gives the create and edit pages their fields. The panel resolves the pointers in what `Form`, `Table`, `Infolist`, `Export` and `Import` return, and the field that `RulesFunc` names, over a probe of the model.
+`Table` is required, and `Form` gives the create and edit pages their fields. The panel resolves the pointers in what `Form`, `Table`, a lens's `Table`, `Infolist`, `Export` and `Import` return, and the field that `RulesFunc` names, over a probe of the model.
 
 ### Page content and access
 
@@ -111,6 +111,7 @@ A hook is a setter that takes a function, and an unset hook does nothing. `M` is
 | `FormWithExtra` | `func(p *M, in *I) *form.Form`, with the extra input `I` |
 | `Table` | `func(p *M) *table.Table`, for the list |
 | `Infolist` | `func(p *M) *entries.Infolist`, for View |
+| `Lenses` | `*halogen.Lens[M, U]` values, the resource's [other lists](lenses.md) |
 | `QueryFunc` | `func(query *model.Builder[M], user *U) *model.Builder[M]`, the scope |
 | `RulesFunc` | A field, and `func(ctx, record *M) ([]validation.Rule, error)` |
 | `FormLockedFunc` | `func(ctx, record *M) (string, error)`, with the refusal's reason |
@@ -171,7 +172,7 @@ Each setter takes the place's `action.Item` values, and a list that you set repl
 | `MCP` | `func(p *M) *mcp.Access`, what AI clients reach |
 | `API` | `func(p *M) *api.Access`, what scripts reach |
 
-Without `MCP`, the AI clients of a panel with an MCP server read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
+Without `MCP`, the AI clients of a panel with an [MCP server](../integrations/mcp-server.md) read the resource's records and change none. Without `API`, the [HTTP API](../integrations/http-api.md) opens nothing. An action that an access opens must be one that the resource runs, such as `MarkAsShipped` among Shop's record actions:
 
 ::include[../../../go/examples/shop/docs/resources/definition/clients/orders.go#resources/definition/3]{meta='title="admin/orders.go"'}
 

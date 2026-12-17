@@ -4620,6 +4620,10 @@
                         "label": {
                             "description": "The legend, on the border.",
                             "type": "string"
+                        },
+                        "relationship": {
+                            "$ref": "#/$defs/LayoutRelationship",
+                            "description": "The related record that the fieldset edits, whose fields its children are. The form holds their\nvalues under the relationship's name, as an object."
                         }
                     },
                     "required": [
@@ -5369,6 +5373,10 @@
                         "inlineLabel": {
                             "description": "Whether the fields inside put their labels beside their inputs, unless a nested layout says\notherwise, from the `sm` container size up.",
                             "type": "boolean"
+                        },
+                        "relationship": {
+                            "$ref": "#/$defs/LayoutRelationship",
+                            "description": "The related record that the group edits, whose fields its children are. The form holds their\nvalues under the relationship's name, as an object."
                         }
                     },
                     "required": [
@@ -6046,6 +6054,30 @@
                     "description": "JSON, which the server also requires the text to be."
                 }
             ]
+        },
+        "LayoutRelationship": {
+            "description": "The one related record that a layout of a form edits, of a has-one or a belongs-to relationship.\nThe form takes the layout as one field, named for the relationship, which the layout's conditions\nhide or show whole. Its children are named within it, so an error of one is at `customer.email`.",
+            "type": "object",
+            "properties": {
+                "key": {
+                    "description": "The name of the related record's key, such as `id`, under which the values of a record that exists hold it.\nA save writes no other record than the one that the values name.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "What the panel calls the record where it names the form's fields, as in a conflict of two saves.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "The relationship's name, such as `customer`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "key",
+                "label"
+            ],
+            "additionalProperties": false
         },
         "Live": {
             "description": "How a page refreshes what it shows when records change: by default it offers a refresh, and\nwith `auto` it refreshes at once.",
@@ -7532,7 +7564,7 @@
                     "type": "integer"
                 },
                 "breadcrumbs": {
-                    "description": "The pages above a nested resource's own, which its breadcrumbs start with: its parent's list\nand its parent record. A nested resource's `slug` is then its path under the panel, below its\nparent record's, such as `meetups/12/agenda-items`.",
+                    "description": "The pages above the resource's own, which its breadcrumbs start with: the cluster that it\njoins, the list and the record of a nested resource's parent, and for a lens the resource's\nlist. A nested resource's `slug` is its path under the panel, below its parent record's, such\nas `meetups/12/agenda-items`.",
                     "items": {
                         "$ref": "#/$defs/Breadcrumb"
                     },
@@ -7553,6 +7585,10 @@
                 "infolist": {
                     "$ref": "#/$defs/Infolist",
                     "description": "What the View page shows of a record, when the resource has an infolist, rather than its\nform read-only."
+                },
+                "lens": {
+                    "description": "The name of the lens whose table the list shows in place of the resource's own, such as\n`top-writers`: present on the lens's page alone. What the list asks for goes under\n`{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.",
+                    "type": "string"
                 },
                 "maxContentWidth": {
                     "$ref": "#/$defs/Width",

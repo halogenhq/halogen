@@ -15,6 +15,7 @@ use crate::form::FieldAccess;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
 use crate::resource::decisions::ReadRecord;
+use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
 use crate::{PanelUser, Resource};
 
@@ -99,7 +100,7 @@ pub(crate) async fn record_props<U: PanelUser>(
             key: &key,
         };
         let page = store.timeline(record, PER_PAGE, CURSOR).await?;
-        let narrowing = Narrowing::of(&*resource, &user).await?;
+        let narrowing = Narrowing::of(&panel, &*resource, &user).await?;
         let data = page
             .entries
             .into_iter()
@@ -122,6 +123,7 @@ pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
+    withheld: Withheld,
     actions: BTreeMap<String, String>,
 }
 
@@ -129,10 +131,16 @@ struct Shown {
     name: String,
     label: String,
     component: schema::Component,
+    // The fields of the related record that a layout edits.
+    related: Option<Vec<Shown>>,
 }
 
 impl Narrowing {
-    pub(crate) async fn of<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<Self> {
+    pub(crate) async fn of<U: PanelUser>(
+        panel: &AnyPanel<U>,
+        resource: &dyn Resource<U>,
+        user: &U,
+    ) -> laravel::Result<Self> {
         let access = resource.schema().form_access(user).await?;
         let form = resource.schema().form_schema_for(&access);
         let mut fields = Vec::new();
@@ -154,6 +162,7 @@ impl Narrowing {
             model_label: schema.model_label,
             fields,
             access,
+            withheld: Withheld::of(panel, resource, user).await?,
             actions,
         })
     }
@@ -161,28 +170,66 @@ impl Narrowing {
     fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
         self.fields
             .iter()
-            .filter_map(|shown| {
-                let change = changes.iter().find(|change| change.field == shown.name)?;
-                let masked = [&change.old, &change.new]
-                    .into_iter()
-                    .any(|value| value.as_str() == Some(MASKED));
-                let value = |value: &Value| {
-                    if masked {
-                        Value::Null
-                    } else {
-                        self.access.shown_value(&shown.name, value.clone())
-                    }
-                };
-                Some(schema::ActivityChange {
-                    field: shown.name.clone(),
-                    label: shown.label.clone(),
-                    old: value(&change.old),
-                    new: value(&change.new),
-                    masked,
-                    component: (!masked).then(|| shown.component.clone()),
-                })
+            .filter(|shown| !self.withheld.holds(&shown.name))
+            .flat_map(|shown| match &shown.related {
+                Some(fields) => self.related_changes(shown, fields, changes),
+                None => self.change(shown, changes).into_iter().collect(),
             })
             .collect()
+    }
+
+    // The fields of a related record that a save of the form changed, each named after the relation.
+    fn related_changes(
+        &self,
+        layout: &Shown,
+        fields: &[Shown],
+        changes: &[FieldChange],
+    ) -> Vec<schema::ActivityChange> {
+        let Some(change) = changes.iter().find(|change| change.field == layout.name) else {
+            return Vec::new();
+        };
+        let shown = |value: &Value| self.shown_value(&layout.name, value);
+        let (old, new) = (shown(&change.old), shown(&change.new));
+        let value = |record: &Value, name: &str| record.get(name).cloned().unwrap_or_default();
+        fields
+            .iter()
+            .map(|field| schema::ActivityChange {
+                field: format!("{}.{}", layout.name, field.name),
+                label: format!("{}: {}", layout.label, field.label),
+                old: value(&old, &field.name),
+                new: value(&new, &field.name),
+                masked: false,
+                component: Some(field.component.clone()),
+            })
+            .filter(|change| change.old != change.new)
+            .collect()
+    }
+
+    fn shown_value(&self, field: &str, value: &Value) -> Value {
+        let value = self.access.shown_value(field, value.clone());
+        self.withheld.left_out_of_field(field, value)
+    }
+
+    fn change(&self, shown: &Shown, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
+        let change = changes.iter().find(|change| change.field == shown.name)?;
+        let masked = [&change.old, &change.new]
+            .into_iter()
+            .any(|value| value.as_str() == Some(MASKED));
+        let value = |value: &Value| {
+            if masked {
+                Value::Null
+            } else {
+                self.shown_value(&shown.name, value)
+            }
+        };
+        Some(schema::ActivityChange {
+            field: shown.name.clone(),
+            label: shown.label.clone(),
+            old: value(&change.old),
+            new: value(&change.new),
+            masked,
+            component: (!masked).then(|| shown.component.clone()),
+        })
     }
 }
 
@@ -195,14 +242,27 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
             name: name.clone(),
             label: label.to_owned(),
             component: component.clone(),
+            related: None,
         });
         return;
     }
+    let mut children = Vec::new();
     for child in props.get("children").and_then(Value::as_array).into_iter().flatten() {
         if let Ok(child) = serde_json::from_value::<schema::Component>(child.clone()) {
-            shown_fields(&child, fields);
+            shown_fields(&child, &mut children);
         }
     }
+    let relationship = props.get("relationship").cloned().map(serde_json::from_value);
+    let Some(Ok(schema::LayoutRelationship { name, label, .. })) = relationship else {
+        fields.append(&mut children);
+        return;
+    };
+    fields.push(Shown {
+        name,
+        label,
+        component: component.clone(),
+        related: Some(children),
+    });
 }
 
 pub(crate) fn entry<U: PanelUser>(
@@ -324,6 +384,7 @@ mod tests {
             model_label: "post".into(),
             fields,
             access: Arc::default(),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         }
     }
@@ -348,6 +409,50 @@ mod tests {
         assert_eq!(changes[0].label, "Title");
         assert_eq!((&changes[0].old, &changes[0].new), (&json!("Draft"), &json!("Final")));
         assert_eq!(changes[0].component.as_ref().unwrap().component, "TextInput");
+    }
+
+    #[test]
+    fn a_related_records_changes_are_its_fields_named_after_the_relation() {
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "Group",
+            "relationship": { "name": "venue", "key": "id", "label": "Venue" },
+            "children": [
+                { "component": "TextInput", "name": "name", "label": "Name" },
+                { "component": "TextInput", "name": "city", "label": "City" },
+            ],
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing { fields, ..narrowing() };
+        let venue = |name: &str| json!({ "id": 4, "name": name, "city": "Hanoi", "door_code": name });
+        let changes = narrowing.changes(&[change("venue", venue("Hall"), venue("Barn"))]);
+        let [name] = &changes[..] else {
+            panic!("{} changes show", changes.len());
+        };
+        assert_eq!(
+            (name.field.as_str(), name.label.as_str()),
+            ("venue.name", "Venue: Name")
+        );
+        assert_eq!((&name.old, &name.new), (&json!("Hall"), &json!("Barn")));
+        let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))]);
+        assert_eq!(created.len(), 2);
+        assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
+    }
+
+    #[test]
+    fn a_change_to_a_field_that_another_part_of_the_panel_hides_stays_out() {
+        let entries = |names: &[&str]| -> Value { names.iter().map(|name| json!({ "name": name })).collect() };
+        let narrowing = Narrowing {
+            withheld: Withheld::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
+            ..narrowing()
+        };
+        let changes = narrowing.changes(&[
+            change("title", json!("Draft"), json!("Final")),
+            change("password", json!(MASKED), json!(MASKED)),
+        ]);
+        let fields: Vec<_> = changes.iter().map(|change| change.field.as_str()).collect();
+        assert_eq!(fields, ["password"]);
     }
 
     #[test]
@@ -377,6 +482,7 @@ mod tests {
                 &["members", "sections.sponsor"],
                 &["email", "fee"],
             )),
+            withheld: Withheld::default(),
             actions: BTreeMap::new(),
         };
         let changes = narrowing.changes(&[

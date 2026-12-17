@@ -21,17 +21,17 @@ type API struct {
 	settings bind.API
 }
 
-// New returns an API that takes 120 calls a minute from a token, and from a
-// user across their tokens, of which 30 may write or run actions, with no
-// search and no action of a page:
+// New returns an API that takes 120 calls a minute from a user across their
+// tokens, of which 30 may write or run actions, with no search and no action
+// of a page:
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).API(api.New())
 func New() *API {
 	return &API{bind.API{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
 }
 
-// RateLimit sets how many calls a token makes, and a user with all of theirs,
-// such as rate.PerMinute(300). A call over it is a 429 with Retry-After.
+// RateLimit sets how many calls a user makes across their tokens, such as
+// rate.PerMinute(300). A call over it is a 429 with Retry-After.
 func (a *API) RateLimit(limit rate.Limit) *API {
 	a.settings.RateLimit = limit
 

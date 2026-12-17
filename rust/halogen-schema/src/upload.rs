@@ -44,7 +44,7 @@ pub struct UploadRequest {
 
 /// What an upload answers: the token that the form submits in the file's place, opaque to the
 /// browser.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UploadToken {
     /// The token.

@@ -145,7 +145,7 @@ Each docs group is a crate of its own, `halogen-shop-docs-<group>`, because one 
 | `docs/tables-filters` | Filter layout and the filters |
 | `docs/resources` | The index, creating a resource, the definition, the list, create, edit and view pages, authorization and scoping |
 | `docs/resources-structure` | Labels and URLs, simple and nested resources, relation managers, record pages, linking and widgets |
-| `docs/resources-data` | Global search, lifecycle hooks, replacing writes, stale saves, soft deletes, exports, imports, record stores and the activity log |
+| `docs/resources-data` | Global search, lifecycle hooks, replacing writes, stale saves, soft deletes, exports, imports, lenses, record stores and the activity log |
 | `docs/<section>` | All of another section's pages, as `docs/users-and-access` |
 
 **Names in a sample.** A library takes its group's name, such as `forms_fields`, and depends on Shop's library as `app`. A library's sample says `crate::models`, `crate::admin` and the like, which its `src/lib.rs` imports from `app`, as the reader's app has them. A test says `app::` and imports its page's variant by the library's name, as `forms_fields::select::usage::CustomerResource`. A declaration in a `samples` target that the reader writes in their own app keeps `crate::`, which the target's `main.rs` imports. Each root imports only what its samples name, and allows dead code, since the reader's private items stay private.

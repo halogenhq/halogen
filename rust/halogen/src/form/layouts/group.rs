@@ -1,5 +1,6 @@
+use super::related::related;
 use super::{Frame, LayoutChild, LayoutSpec, layout};
-use crate::form::IntoComponents;
+use crate::form::{Field, IntoComponents};
 use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Holds components without any chrome, to lay them out in its own columns, place them in its
@@ -115,9 +116,32 @@ impl<C: LayoutChild + ?Sized> Group<C> {
 }
 
 layout!(Group, "group", infolist);
+related!(Group, "group", Group::new());
 
 impl Frame for GroupFrame {
     fn draw(&self, visibility: Visibility, children: Vec<schema::Component>) -> schema::Component {
+        self.to_builtin(visibility, children, None).into()
+    }
+
+    fn draw_related(
+        &self,
+        visibility: Visibility,
+        children: Vec<schema::Component>,
+        relationship: schema::LayoutRelationship,
+    ) -> schema::Component {
+        self.to_builtin(visibility, children, Some(relationship)).into()
+    }
+}
+
+impl GroupFrame {
+    fn name(&mut self, _related: &Field) {}
+
+    fn to_builtin(
+        &self,
+        visibility: Visibility,
+        children: Vec<schema::Component>,
+        relationship: Option<schema::LayoutRelationship>,
+    ) -> schema::Group {
         schema::Group {
             columns: self.columns,
             column_span: self.column_span,
@@ -127,8 +151,8 @@ impl Frame for GroupFrame {
             visibility,
             grow: self.grow,
             children,
+            relationship,
         }
-        .into()
     }
 }
 

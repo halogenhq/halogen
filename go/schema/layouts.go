@@ -223,6 +223,9 @@ type Group struct {
 	// InlineLabel is whether the fields inside put their labels beside their inputs, unless a nested
 	// layout says otherwise, from the `sm` container size up.
 	InlineLabel *bool `json:"inlineLabel,omitzero"`
+	// Relationship is the related record that the group edits, whose fields its children are. The
+	// form holds their values under the relationship's name, as an object.
+	Relationship *LayoutRelationship `json:"relationship,omitzero"`
 }
 
 // Fieldset is a labelled group of components in a border, laid out in its own columns.
@@ -249,6 +252,24 @@ type Fieldset struct {
 	InlineLabel *bool `json:"inlineLabel,omitzero"`
 	// Label is the legend, on the border.
 	Label string `json:"label"`
+	// Relationship is the related record that the fieldset edits, whose fields its children are. The
+	// form holds their values under the relationship's name, as an object.
+	Relationship *LayoutRelationship `json:"relationship,omitzero"`
+}
+
+// LayoutRelationship is the one related record that a layout of a form edits, of a has-one or a
+// belongs-to relationship. The form takes the layout as one field, named for the relationship, which
+// the layout's conditions hide or show whole. Its children are named within it, so an error of one
+// is at `customer.email`.
+type LayoutRelationship struct {
+	// Key is the name of the related record's key, such as `id`, under which the values of a record
+	// that exists hold it. A save writes no other record than the one that the values name.
+	Key string `json:"key"`
+	// Label is what the panel calls the record where it names the form's fields, as in a conflict
+	// of two saves.
+	Label string `json:"label"`
+	// Name is the relationship's name, such as `customer`.
+	Name string `json:"name"`
 }
 
 // Flex lays out its components in a row once its container is `from` wide, and under one another

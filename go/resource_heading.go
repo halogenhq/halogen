@@ -48,6 +48,9 @@ func (r *Resource[M, U]) RecordHeadingFunc(heading func(ctx context.Context, ope
 }
 
 func (r *resource) pageHeading(ctx context.Context, page RecordLessPage) (*schema.PageHeading, error) {
+	if r.lens != nil && page == RecordLessPageIndex {
+		return r.lens.heading(ctx), nil
+	}
 	if r.heading == nil {
 		return nil, nil
 	}

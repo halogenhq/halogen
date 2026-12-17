@@ -33,6 +33,10 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		declared = append(declared, declaredSchema{owner, resource.declaredSchema()}, navigationIcons(owner, resource.navigation.icon, resource.navigation.active))
+		for _, list := range resource.lensLists {
+			owner := list.lensOwner(owner)
+			declared = append(declared, declaredSchema{owner, list.declared.Table}, navigationIcons(owner, list.lens.icon, ""))
+		}
 		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
 			if !ok || !booted[related] {
@@ -289,6 +293,10 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		add(owner, resource)
+		// Its actions and its form are the resource's, which are checked there.
+		for _, list := range resource.lensLists {
+			parts = append(parts, labeledParts{owner: list.lensOwner(owner), links: list.list.RelatedLinks})
+		}
 		for _, entry := range resource.relationManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
 				add(owner+"'s "+entry.manager.name()+" relation manager", entry.manager.unbound(related))
@@ -329,7 +337,11 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
 		}
 		for _, children := range unrelatedChildren(part.inputs, p.hasResourceOf) {
-			problems = append(problems, fmt.Errorf("halogen: %s: its %s repeater writes the records of %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, children.Relation.Related))
+			what := "repeater writes the records of"
+			if children.One() {
+				what = "relationship's layout writes a record of"
+			}
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s %s %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, what, children.Relation.Related))
 		}
 		for _, field := range unrelatedSelects(part.inputs, p.hasResourceOf) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))

@@ -1,5 +1,5 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { isBuiltin, shownFields } from './components';
+import { isBuiltin, isRelatedRecord, shownFields, type FormField } from './components';
 import type { FieldState } from './expr';
 import { itemPatches, resolveForm } from './form-patches';
 import { changeField, fieldReader, type FormSnapshot, type FormStore } from './form-store';
@@ -19,22 +19,35 @@ import type { Component, Notification } from './contract.gen';
 
 type Tools = { t: Translator; notify: (notification: Notification) => void };
 
-export function itemReader(form: () => FormStore, tools: () => Tools): FormStore['item'] {
-    const items = new Map<string, FormStore>();
-    return (list, index) => {
-        const path = `${list}.${index}`;
-        let item = items.get(path);
-        if (!item) {
-            item = createItem(form(), list, index, tools);
-            items.set(path, item);
+export function nestedForms(form: () => FormStore, tools: () => Tools): Pick<FormStore, 'item' | 'related'> {
+    const nested = new Map<string, FormStore>();
+    const kept = (path: string, create: () => Place) => {
+        let store = nested.get(path);
+        if (!store) {
+            store = createNested(form(), create(), tools);
+            nested.set(path, store);
         }
-        return item;
+        return store;
+    };
+    return {
+        item: (list, index) => kept(`${list}.${index}`, () => itemPlace(list, index)),
+        related: (relationship) => kept(relationship, () => relatedPlace(relationship)),
     };
 }
 
-// A list field's item as a form of its own, whose names are the item's. What it writes goes through the list, as what
-// the user gave the list itself, and what it asks of the server names its fields by their paths.
-function createItem(form: FormStore, list: string, index: number, tools: () => Tools): FormStore {
+// Where a nested form's values are in the form around it: in the value of its field `name`.
+type Place = {
+    name: string;
+    at: (whole: FormSnapshot) => Nested;
+    // The field's value with `next` in the place of the nested form's, or `undefined` once that is gone.
+    put: (field: FormField, whole: FormValues, next: FormValues) => FormDataConvertible | undefined;
+};
+
+type Nested = { path: string; children: Component[]; values: FormValues; siblings: FormValues[] };
+
+// A list field's item, or a related record, as a form of its own, whose names are its own. What it writes goes through
+// the field, as what the user gave the field itself, and what it asks of the server names its fields by their paths.
+function createNested(form: FormStore, place: Place, tools: () => Tools): FormStore {
     const fieldsOf = keepLast(shownFields);
     const patchesOf = keepLast(itemPatches);
     const errorsOf = keepLast(errorsUnder);
@@ -45,7 +58,7 @@ function createItem(form: FormStore, list: string, index: number, tools: () => T
     );
 
     const snapshotOf = keepLast((whole: FormSnapshot): FormSnapshot => {
-        const { path, children, values, siblings } = itemAt(whole, list, index);
+        const { path, children, values, siblings } = place.at(whole);
         const fields = fieldsOf(children, whole.operation);
         const patches = patchesOf(whole.patches, path);
         const { states, unsettled, values: submitted } = resolve(fields, values, whole.operation, patches);
@@ -57,7 +70,7 @@ function createItem(form: FormStore, list: string, index: number, tools: () => T
             siblings,
             fields,
             values,
-            states: isListDisabled(whole, list) ? disable(states) : states,
+            states: isFieldDisabled(whole, place.name) ? disable(states) : states,
             patches,
             submitted,
             errors:
@@ -72,45 +85,40 @@ function createItem(form: FormStore, list: string, index: number, tools: () => T
         };
     });
     const getSnapshot = () => snapshotOf(form.getSnapshot());
-    const pathOf = (name: string) => `${itemAt(form.getSnapshot(), list, index).path}.${name}`;
+    const pathOf = (name: string) => `${place.at(form.getSnapshot()).path}.${name}`;
 
     const setValue = (name: string, value: FormDataConvertible) => {
         const whole = form.getSnapshot();
         const { fields, values } = getSnapshot();
-        const field = whole.fields.find((candidate) => candidate.name === list);
-        const items = whole.values[list];
-        if (!field || !Array.isArray(items) || index >= items.length) return;
-        const next: FormValues = {
-            ...values,
-            ...derivedValues(fields, followers(fields, values), name, { ...values, [name]: value }),
-            [name]: value,
-        };
-        const isBlock = field.component === 'Builder';
-        changeField(
-            form,
-            field,
-            items.map((item, at) => (at !== index ? item : isBlock ? { ...(item as FormValues), data: next } : next)),
-        );
+        const field = whole.fields.find((candidate) => candidate.name === place.name);
+        const written =
+            field &&
+            place.put(field, whole.values, {
+                ...values,
+                ...derivedValues(fields, followers(fields, values), name, { ...values, [name]: value }),
+                [name]: value,
+            });
+        if (written !== undefined) changeField(form, field as FormField, written);
     };
 
     const isFieldLocked = (name: string) => {
         const state = getSnapshot().states.get(name);
-        return isListDisabled(form.getSnapshot(), list) || !!state?.hidden || !!state?.disabled;
+        return isFieldDisabled(form.getSnapshot(), place.name) || !!state?.hidden || !!state?.disabled;
     };
 
-    const item: FormStore = {
+    const nested: FormStore = {
         ...form,
         getSnapshot,
         getField: fieldReader(getSnapshot),
-        item: itemReader(() => item, tools),
+        ...nestedForms(() => nested, tools),
         setValue,
         updateState: (name, wait) => form.updateState(pathOf(name), wait),
         flushState: (name) => form.flushState(pathOf(name)),
         moveItems: (name, from) => form.moveItems(pathOf(name), from),
         validate: (only, onValid) => form.validate(only.map(pathOf), onValid),
-        // An item's fields validate with the save: a server may match a Precognition request's names to columns alone.
+        // Its fields validate with the save: a server may match a Precognition request's names to columns alone.
         validateField: () => {},
-        // The server runs no action on an item.
+        // The server runs no action on it.
         actionState: ({ transform }) =>
             transform ? transformState(transform, getSnapshot().operation, isFieldLocked) : undefined,
         runAction: ({ transform }) => {
@@ -126,16 +134,46 @@ function createItem(form: FormStore, list: string, index: number, tools: () => T
             });
         },
     };
-    return item;
+    return nested;
 }
-
-type ItemAt = { path: string; children: Component[]; values: FormValues; siblings: FormValues[] };
 
 const NONE: Component[] = [];
 const EMPTY: FormValues = {};
 
+function itemPlace(list: string, index: number): Place {
+    return {
+        name: list,
+        at: (whole) => itemAt(whole, list, index),
+        put: (field, values, next) => {
+            const items = values[list];
+            if (!Array.isArray(items) || index >= items.length) return undefined;
+            const isBlock = field.component === 'Builder';
+            return items.map((item, at) =>
+                at !== index ? item : isBlock ? { ...(item as FormValues), data: next } : next,
+            );
+        },
+    };
+}
+
+function relatedPlace(relationship: string): Place {
+    return {
+        name: relationship,
+        at: ({ fields, values }) => {
+            const field = fields.find(({ name }) => name === relationship);
+            const record = values[relationship];
+            return {
+                path: relationship,
+                children: field && isRelatedRecord(field) ? field.children : NONE,
+                values: isObject(record) ? (record as FormValues) : EMPTY,
+                siblings: [],
+            };
+        },
+        put: (_, __, next) => next,
+    };
+}
+
 // An item that is gone, or isn't what its list holds, such as a block of no declared type, has no fields.
-function itemAt({ fields, values }: FormSnapshot, list: string, index: number): ItemAt {
+function itemAt({ fields, values }: FormSnapshot, list: string, index: number): Nested {
     const field = fields.find(({ name }) => name === list);
     const items = values[list];
     const all: unknown[] = Array.isArray(items) ? items : [];
@@ -161,9 +199,9 @@ function itemAt({ fields, values }: FormSnapshot, list: string, index: number): 
     };
 }
 
-function isListDisabled({ operation, fields, states }: FormSnapshot, list: string): boolean {
-    const field = fields.find(({ name }) => name === list);
-    const state = states.get(list);
+function isFieldDisabled({ operation, fields, states }: FormSnapshot, name: string): boolean {
+    const field = fields.find((candidate) => candidate.name === name);
+    const state = states.get(name);
     return !field || operation === 'view' || isLocked(field, operation) || !!state?.hidden || !!state?.disabled;
 }
 

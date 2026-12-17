@@ -141,6 +141,24 @@ the `products` resource's `category_id` creates a record through a form that the
 
 A create option form, from `create_option_form_with`, saves through the related resource's create. Give that form only fields of the related resource's own form, and every field that a create of its model needs. The message names each field it lacks or can't save.
 
+### A layout that can't edit its related record
+
+```text
+OrderResource's form edits the `customer` relation's record and writes its foreign key `customer_id` too, which would relate another record: keep the layout or the field
+```
+
+A [layout over a related record](../layouts/section-and-fieldset.md#groupbelongs_to) is the one field of its form that relates the record. Remove the select or the hidden field of the foreign key, or choose an existing record with that select and drop the layout. Two layouts over one relation fail too:
+
+```text
+OrderResource's form edits the `customer` relation's record in two layouts: put its fields in one
+```
+
+```text
+CouponResource's form edits the `customer` relation's record, but the one modal of a simple resource can't follow each record's policy: give the resource its own create and edit pages, or edit the record in its own resource
+```
+
+Drop `simple` from the resource, or edit the customers in theirs. The items of a repeater and the fields of another related record hold no such layout either.
+
 ### An action's select of a model without a resource
 
 ```text

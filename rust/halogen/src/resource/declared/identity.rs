@@ -12,7 +12,7 @@ use crate::i18n::Label;
 use crate::model_database::transaction_on;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
-use crate::resource::{BoxFuture, ErasedRecord, Labels};
+use crate::resource::{BoxFuture, ErasedRecord, Labels, LensSpec};
 use crate::schema::{self, Icon};
 use crate::table::option_text;
 use crate::tenancy::TenantOwnership;
@@ -21,6 +21,10 @@ use crate::{PanelUser, ResourcePage};
 impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     fn slug(&self) -> &str {
         DeclaredResource::slug(self)
+    }
+
+    fn lens(&self) -> Option<&LensSpec> {
+        self.shown_lens()
     }
 
     fn labels(&self) -> &Labels {
@@ -60,7 +64,7 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     }
 
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {
-        crate::resource::engine::relations::related_links(&self.parts.table, self.parts.model)
+        crate::resource::engine::relations::related_links(self.table(), self.parts.model)
     }
 
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
@@ -146,6 +150,10 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
         self.parts.facts.navigation.active_icon
     }
 
+    fn lenses(&self) -> &[LensSpec] {
+        &self.parts.lenses
+    }
+
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &self.parts.sub_navigation
     }
@@ -155,6 +163,16 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
         user: &'a U,
         page: ResourcePage<'a, ErasedRecord<'a>>,
     ) -> BoxFuture<'a, schema::PageHeading> {
+        if let (Some(lens), ResourcePage::Index) = (self.shown_lens(), page) {
+            let label = lens.label();
+            return Box::pin(async {
+                Ok(schema::PageHeading {
+                    title: Some(label.clone()),
+                    breadcrumb: Some(label),
+                    ..schema::PageHeading::default()
+                })
+            });
+        }
         self.typed
             .page_heading(user, page)
             .unwrap_or_else(|| Box::pin(async { Ok(schema::PageHeading::default()) }))

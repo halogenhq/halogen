@@ -183,8 +183,27 @@ func fieldRules(ctx context.Context, field bind.Input, value reflect.Value, oper
 	if chosen != nil {
 		own = append(own[:len(own):len(own)], chosen)
 	}
+	if unique, ok := ctx.Value(uniqueKey{}).(Unique); ok && field.Unique {
+		rule, err := unique(ctx, field)
+		if err != nil {
+			return Field{}, err
+		}
+		own = append(own[:len(own):len(own)], rule)
+	}
 
 	return Field{Ptr: value.Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)}, nil
+}
+
+type uniqueKey struct{}
+
+// Unique gives the rule that no other record of the model of a related
+// record's layout, which [ItemsPath] names, holds the value of its field.
+type Unique func(ctx context.Context, field bind.Input) (validation.Rule, error)
+
+// WithUnique returns ctx, under which [Items] checks the unique fields of the
+// related records' layouts with the rule that unique gives.
+func WithUnique(ctx context.Context, unique Unique) context.Context {
+	return context.WithValue(ctx, uniqueKey{}, unique)
 }
 
 type chosenKey struct{}

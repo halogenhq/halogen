@@ -277,7 +277,11 @@ impl Described<'_> {
                 "`true` for the summaries of the columns that the list sums up.",
                 json!({ "type": "boolean" }),
             ),
-            ("read", "One of the list's tabs, by name.", json!({ "type": "string" })),
+            (
+                "read",
+                "One of the list's tabs or lenses, by name.",
+                json!({ "type": "string" }),
+            ),
         ] {
             operation
                 .parameters
@@ -386,7 +390,7 @@ impl Described<'_> {
                             "all": { "const": true },
                             "filters": { "type": "object" },
                             "search": { "type": "string" },
-                            "read": { "type": "string", "description": "One of the list's tabs, by name." },
+                            "read": { "type": "string", "description": "One of the list's tabs or lenses, by name." },
                             "except": { "type": "array", "items": { "type": "string" } },
                         },
                         "required": ["all"],

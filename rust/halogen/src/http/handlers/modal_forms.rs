@@ -106,7 +106,7 @@ pub(crate) mod bulk_actions {
         Params(Segments((slug, action, field))): Params<Segments<(String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = resource_form(&*resource, &user, RunsOn::Selection, &action).await?;
         options(&panel, &user, form, &field, &request).await
     }
@@ -117,7 +117,7 @@ pub(crate) mod bulk_actions {
         Params(Segments((slug, action))): Params<Segments<(String, String)>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = resource_form(&*resource, &user, RunsOn::Selection, &action).await?;
         state(&user, form, input).await
     }
@@ -213,7 +213,11 @@ pub(crate) mod transfer_options {
     impl Transfer for Imports {
         const ABILITY: ResourceAbility = ResourceAbility::Import;
 
+        // The resource's own list imports, and no lens of it does.
         fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
+            if resource.identity().lens().is_some() {
+                return None;
+            }
             resource.imports()?.importer()?.options_form().map(OptionsForm::form)
         }
     }
@@ -234,7 +238,7 @@ pub(crate) mod transfer_options {
         Params(Segments((slug, field))): Params<Segments<(String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = offered::<U, T>(&*resource, &user).await?;
         options(&panel, &user, form, &field, &request).await
     }
@@ -245,7 +249,7 @@ pub(crate) mod transfer_options {
         Params(Segments(slug)): Params<Segments<String>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = offered::<U, T>(&*resource, &user).await?;
         state(&user, form, input).await
     }
