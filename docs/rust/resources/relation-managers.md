@@ -82,7 +82,7 @@ The boot check refuses picker settings on Create and duplicate links outside Att
 
 `IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager loads each page's join rows with one more query.
 
-The manager's `join_row_form` over `Form<Supply>` collects the link's values as the user attaches. The attribute reads its join row and makes it the `JoinRow` of the manager's hooks. Without it, the link takes the columns' defaults.
+The manager's `join_row_form` over `Form<Supply>` lays out the link's values. The attach modal shows its fields below the picker. The Edit and View modals show them in a group below the product's own fields, which the form holds under `join_row`, so one save writes the product and its join row in one transaction. Each field's rules and visibility decide what reaches the join row, as they do for the product's fields, and the product's version covers it, so two saves of one link ask which to keep. The attribute reads the join row and makes it the `JoinRow` of the manager's hooks. Without the form, the link takes the columns' defaults, and the boot refuses a field of the manager's own form named `join_row`.
 
 Join columns don't sort or search. The boot check refuses a join type that doesn't match, a name that the product has too and a join column in a resource's table.
 
