@@ -23,11 +23,12 @@ Keep framework-specific controls, page resolution and rendering in the renderer'
 
 ## Bind the sessions
 
-Core keeps the state that outlives a render in sessions, plain objects with one shape: `subscribe(listener)` returns the function that stops it, and `getSnapshot()` returns the same object until something changes. Bind both to your framework's external store, as `useSyncExternalStore` takes them in React, and call the session's methods from your event handlers.
+Core keeps the state that outlives a render in sessions, plain objects with one shape: `subscribe(listener)` returns the function that stops it, and `getSnapshot()` returns the same object until something changes. Bind both to your framework's external store, as `useSyncExternalStore` takes them in React, and call the session's methods from your event handlers. A session that takes options has `setOptions`, which you call after each render.
 
 | Session | Create it | What it runs |
 |---|---|---|
 | `createFormSession` | For each form | Values, validation, live updates, drafts, autosave, conflicts and the save |
+| `createSelection` | For each list | The selected rows across pages, a range, every matching record but those left out, and the versions that the rows showed |
 | `createRealtime` | Once for the document | The connection of a panel that broadcasts. It has no snapshot: call `connect(broadcasting)` once the first page has painted |
 | `createRecordPresence` | For each record's form | Who else has the record open, and the field each of them is in |
 | `createLiveRecord` | For each record's form | The saves and the deletes of others |
