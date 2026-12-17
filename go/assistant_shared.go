@@ -123,11 +123,50 @@ func (x *run) readShared() jsontext.Value {
 		case shared.Screen != nil:
 			answer, _ = newToolError("unsupported", "A shared screen can't be read in this conversation.").json()
 		}
-		read = append(read, map[string]any{"shared": shared, "read": answer})
+		read = append(read, map[string]any{"shared": sharedIdentity(shared), "read": answer})
 	}
 	encoded, _ := json.Marshal(map[string]any{"shared": read})
 
 	return encoded
+}
+
+// sharedIdentity names what a message shared: its type, its resource and its record, list or selection, or its
+// screen. A form's values never travel in it, since only the read of the form's fields that the user fills does.
+func sharedIdentity(shared schema.SharedContext) map[string]any {
+	identity := map[string]any{}
+	place := func(kind, resource string, parent *schema.RecordKey) {
+		identity["type"], identity["resource"] = kind, resource
+		if parent != nil {
+			identity["parent"] = parent
+		}
+	}
+	switch {
+	case shared.Record != nil:
+		place("record", shared.Record.Resource, shared.Record.Parent)
+		identity["key"] = shared.Record.Key
+	case shared.List != nil:
+		place("list", shared.List.Resource, shared.List.Parent)
+		identity["query"] = shared.List.Query
+	case shared.Selection != nil:
+		place("selection", shared.Selection.Resource, shared.Selection.Parent)
+		if shared.Selection.Selection.All {
+			identity["all"], identity["except"] = true, shared.Selection.Selection.Except
+			if shared.Selection.Query != nil {
+				identity["query"] = *shared.Selection.Query
+			}
+		} else {
+			identity["keys"] = shared.Selection.Selection.Keys
+		}
+	case shared.Form != nil:
+		place("form", shared.Form.Resource, shared.Form.Parent)
+		if shared.Form.Key != nil {
+			identity["key"] = shared.Form.Key
+		}
+	case shared.Screen != nil:
+		identity["type"], identity["id"] = "screen", shared.Screen.ID
+	}
+
+	return identity
 }
 
 // read is a read of the toolbox's for the shared context: its answer, or its error, as the model reads either.
@@ -282,6 +321,9 @@ func (x *run) suggest(arguments jsontext.Value) (schema.EditSuggestions, error) 
 		return schema.EditSuggestions{}, newToolError("invalid_arguments", "Name each field and its value in suggestions.")
 	}
 	form := x.sharedForm()
+	if form == nil {
+		return schema.EditSuggestions{}, newToolError("invalid", "The message shares no form to suggest values for.")
+	}
 	e, err := x.formTarget(form)
 	if err != nil {
 		return schema.EditSuggestions{}, err

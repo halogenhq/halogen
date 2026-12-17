@@ -49,10 +49,11 @@ export function Assistant() {
                     <Empty onAsk={(text) => void session.send(text)} />
                 ) : (
                     <ol className="flex flex-col gap-6">
-                        {messages.map((message) => (
+                        {messages.map((message, index) => (
                             <li key={message.id}>
                                 <Message
                                     message={message}
+                                    reading={reading && index === messages.length - 1}
                                     conversation={conversation.conversation?.id}
                                     conversationsUrl={assistant!.conversationsUrl}
                                     onAnswer={(answers) => void session.answer(answers)}

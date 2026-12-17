@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { valueChunk } from '@/components/form/form-chunks';
 import { Banner } from '@/components/patterns/banner';
-import { Suspense } from '@/components/suspense';
+import { BrowserSuspense, Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
@@ -22,6 +22,7 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
 const FieldValue = lazyExport(valueChunk, 'FieldValue');
+const AnswerText = lazyExport(() => import('@/components/entries/rich-text'), 'AnswerText');
 
 // The form offers its values to a message, and takes the assistant's suggestions for its record while it shows. A locked
 // record's form saves nothing, so it offers nothing.
@@ -35,6 +36,8 @@ export function useFormOffer(store: FormStore, resource: Resource, record: Resou
         if (isLocked) return;
         return offerContext({
             type: 'form',
+            resource: slug,
+            key,
             label,
             read: () => {
                 const { fields, values } = store.getSnapshot();
@@ -98,13 +101,7 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
             className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
         >
             <p className="text-muted-foreground">{t('forms.suggestion.label')}</p>
-            {isBuiltin(component) && isPresented(component) ? (
-                <Suspense fallback={null}>
-                    <FieldValue component={{ ...component, hiddenLabel: true }} value={value} />
-                </Suspense>
-            ) : (
-                <p>{typeof value === 'string' ? value : JSON.stringify(value)}</p>
-            )}
+            <SuggestedValue component={component} value={value} />
             <div className="flex gap-2">
                 <Button
                     type="button"
@@ -125,5 +122,24 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
                 </Button>
             </div>
         </div>
+    );
+}
+
+// The model wrote the value, and a record that it read may have told it what to write, so Markdown and rich text draw as
+// its answers do, which loads nothing from another site, rather than as the field's own value.
+function SuggestedValue({ component, value }: { component: FormField; value: unknown }) {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    if (!isBuiltin(component) || !isPresented(component)) return <p>{text}</p>;
+    if (component.component === 'MarkdownEditor' || component.component === 'RichEditor') {
+        return (
+            <BrowserSuspense fallback={null}>
+                <AnswerText source={text} />
+            </BrowserSuspense>
+        );
+    }
+    return (
+        <Suspense fallback={null}>
+            <FieldValue component={{ ...component, hiddenLabel: true }} value={value} />
+        </Suspense>
     );
 }

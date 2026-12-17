@@ -30,9 +30,11 @@ export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, COLLABORATION_UPDATED } from './broadcast-events';
 export {
     type ContextOffer,
+    contextOfferId,
     contextOffers,
-    isSharedByDefault,
+    isShared,
     offerContext,
+    shareContext,
     sharedFormValues,
     subscribeToContextOffers,
 } from './assistant-context';
