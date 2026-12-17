@@ -56,7 +56,11 @@ Every save validates each content locale, never the shown one alone:
 | The map holds a locale that the panel doesn't list, such as `fr` | The save keeps the stored `fr` and ignores the one sent |
 | An edit's map leaves a locale out | The record keeps that locale's stored value |
 
-The version that a save checks covers the whole map, as it covers any column. The activity log, a draft, the HTTP API and the MCP server see the whole map too. A client of the HTTP API or the MCP server sends the map.
+As the user leaves the field, a Precognition request checks the locale that they typed in alone. It names the locale's value in `Precognition-Validate-Only`, as `summary.vi`, so a locale that they haven't reached yet shows no error until the save.
+
+The version that a save checks covers the whole map, as it covers any column. A draft, the HTTP API and the MCP server see the whole map too. A client of the HTTP API or the MCP server sends the map.
+
+The activity log keeps the whole map, and shows a change for each locale that a write changed: `summary.vi`, labelled "Summary (Vietnamese)", with that locale's values before and after. A reader who may not see the field sees none of its locales.
 
 ## Read a translatable field in an expression
 
