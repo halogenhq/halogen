@@ -51,7 +51,7 @@ A bulk run has an outcome for each record. One order can ship while the policy r
 
 An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater or a layout over a relationship covers the related records too.
 
-The next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
+The next save compares that version with the stored record's. On a mismatch it writes nothing, and the panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
 
 A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version.
 

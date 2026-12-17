@@ -795,7 +795,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.update(r, record) })
 	})
-	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+	if conflict, ok := errors.AsType[*conflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
 	}
