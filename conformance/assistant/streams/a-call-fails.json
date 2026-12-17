@@ -1,0 +1,132 @@
+{
+    "$schema": "./case.schema.json",
+    "description": "A call that the panel refuses, which the model reads, then a failure of the provider.",
+    "events": [
+        {
+            "event": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "event": "step-start"
+        },
+        {
+            "event": "call",
+            "toolCallId": "call-3",
+            "toolName": "delete-record",
+            "input": {
+                "resource": "comments",
+                "key": 7
+            }
+        },
+        {
+            "event": "failure",
+            "toolCallId": "call-3",
+            "errorText": "You may not delete this comment."
+        },
+        {
+            "event": "step-end"
+        },
+        {
+            "event": "status",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "failed"
+            }
+        },
+        {
+            "event": "error",
+            "errorText": "The assistant isn't available right now. Try again in a moment."
+        },
+        {
+            "event": "end",
+            "metadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "failed"
+            }
+        }
+    ],
+    "chunks": [
+        {
+            "type": "start",
+            "messageId": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "running"
+            }
+        },
+        {
+            "type": "start-step"
+        },
+        {
+            "type": "tool-input-available",
+            "toolCallId": "call-3",
+            "toolName": "delete-record",
+            "input": {
+                "resource": "comments",
+                "key": 7
+            },
+            "dynamic": true
+        },
+        {
+            "type": "tool-output-error",
+            "toolCallId": "call-3",
+            "errorText": "You may not delete this comment."
+        },
+        {
+            "type": "finish-step"
+        },
+        {
+            "type": "message-metadata",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "failed"
+            }
+        },
+        {
+            "type": "error",
+            "errorText": "The assistant isn't available right now. Try again in a moment."
+        },
+        {
+            "type": "finish",
+            "messageMetadata": {
+                "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+                "createdAt": "2026-12-17T09:30:00Z",
+                "status": "failed"
+            }
+        }
+    ],
+    "message": {
+        "id": "01KCV8Y41B7H2C9D3E5F6G8H0J",
+        "role": "assistant",
+        "metadata": {
+            "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PA",
+            "createdAt": "2026-12-17T09:30:00Z",
+            "status": "failed"
+        },
+        "parts": [
+            {
+                "type": "step-start"
+            },
+            {
+                "type": "dynamic-tool",
+                "toolName": "delete-record",
+                "toolCallId": "call-3",
+                "state": "output-error",
+                "input": {
+                    "resource": "comments",
+                    "key": 7
+                },
+                "errorText": "You may not delete this comment."
+            }
+        ]
+    }
+}

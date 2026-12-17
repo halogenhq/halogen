@@ -1,0 +1,115 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The Forge's assistant script",
+    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. In the words, {n/pointer} is the value at the JSON pointer of the result of the run's n-th call, counted from 0, and {questions} the questions that the script knows.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "questions",
+        "otherwise"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "questions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/Question"
+            }
+        },
+        "otherwise": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer to any other message, which says that the assistant runs a script."
+        }
+    },
+    "$defs": {
+        "Question": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "ask",
+                "steps"
+            ],
+            "properties": {
+                "ask": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The question, as a suggestion offers it."
+                },
+                "persona": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z_]*$",
+                    "description": "The role whose access the steps are written for, as the HTTP cases name it."
+                },
+                "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/Step"
+                    }
+                }
+            }
+        },
+        "Step": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "calls"
+                    ],
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "description": "Words before the calls."
+                        },
+                        "calls": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "items": {
+                                "$ref": "#/$defs/Call"
+                            }
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "text"
+                    ],
+                    "properties": {
+                        "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The closing words."
+                        }
+                    }
+                }
+            ]
+        },
+        "Call": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "tool",
+                "input"
+            ],
+            "properties": {
+                "tool": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]*$",
+                    "description": "The tool's wire name."
+                },
+                "input": {
+                    "type": "object",
+                    "description": "Its arguments, as the model would send them."
+                }
+            }
+        }
+    }
+}
