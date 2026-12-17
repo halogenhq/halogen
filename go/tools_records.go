@@ -93,11 +93,7 @@ func (s *mcpServer) listRecords(r *web.Request, asked listArguments, _ mcpwire.C
 	if asked.Summaries {
 		reads.Set("summaries", "true")
 	}
-	request, err := programRequest(r.Context(), r, http.MethodGet, nil, reads)
-	if err != nil {
-		return mcpwire.Result{}, err
-	}
-	request = e.within(request)
+	request := e.within(listRequest(r, reads))
 	listed, err := e.list(request)
 	if err != nil {
 		return mcpwire.Result{}, err

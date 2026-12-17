@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/http"
 	"net/url"
@@ -522,24 +521,13 @@ func requestJSON(r *web.Request) (jsontext.Value, error) {
 	return body, nil
 }
 
-// programRequest is the request that the panel's own write or run reads, with body as its JSON and query as its query
-// string, under the program's context and path values.
-func programRequest(ctx context.Context, r *web.Request, method string, body any, query url.Values) (*web.Request, error) {
-	if body == nil {
-		body = map[string]any{}
-	}
-	encoded, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	request := r.Clone(ctx)
-	request.Method = method
-	request.Body, request.ContentLength = io.NopCloser(bytes.NewReader(encoded)), int64(len(encoded))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json")
+// listRequest is the request of the list's page whose query string is query, under the program's context and path values.
+func listRequest(r *web.Request, query url.Values) *web.Request {
+	request := r.Clone(r.Context())
+	request.Method, request.Body, request.ContentLength = http.MethodGet, http.NoBody, 0
 	request.URL.RawQuery = query.Encode()
 
-	return builtRequest(request), nil
+	return builtRequest(request)
 }
 
 // uncreatable says why a program can't create a record.

@@ -3,6 +3,7 @@
 package dialogoptions
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -59,8 +60,8 @@ func Bind[I any](transfer, label string, build func(in *I) []form.Component) (*b
 			return *chosen, err
 		},
 	}
-	options.Prepare = func(r *web.Request) (any, error) {
-		chosen, err := validate.Input[I](r, Member, bound.Inputs)
+	options.Prepare = func(ctx context.Context, values map[string]jsontext.Value) (any, error) {
+		chosen, err := validate.Input[I](ctx, values, bound.Inputs)
 		return chosen, underMember(err)
 	}
 

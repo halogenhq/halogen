@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"slices"
@@ -95,16 +96,16 @@ func (p *panel) headerActionPage(path string) headerActionUploads {
 }
 
 // The run settles the files: committed once it succeeds, and deleted when it fails.
-func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, input any) (any, *upload.Stored, error) {
-	if !slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
-		return input, nil, nil
+func storeActionFiles(ctx context.Context, run actionRun, target files.Target) (any, *upload.Stored, error) {
+	if !slices.ContainsFunc(run.action.Inputs, upload.TakesUploads) {
+		return run.input, nil, nil
 	}
-	value := reflect.New(reflect.TypeOf(input))
-	value.Elem().Set(reflect.ValueOf(input))
+	value := reflect.New(reflect.TypeOf(run.input))
+	value.Elem().Set(reflect.ValueOf(run.input))
 	names := func(column string) (bind.Input, bool) {
-		return upload.InputAt(action.Inputs, column, schema.OperationCreate)
+		return upload.InputAt(run.action.Inputs, column, schema.OperationCreate)
 	}
-	settled, _, err := upload.StoreForm(r, upload.SessionOf(r), target, action.Inputs, names, value, nil, nil)
+	settled, _, err := upload.StoreForm(ctx, run.session, target, run.action.Inputs, names, value, nil, nil)
 	if err != nil {
 		return nil, nil, err
 	}
