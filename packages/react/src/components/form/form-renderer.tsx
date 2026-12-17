@@ -168,7 +168,7 @@ export function FormRenderer({
     const form = translates ? (
         <div className="flex flex-col gap-field">
             <Suspense fallback={<Skeleton className="h-control w-48" />}>
-                <LocaleSwitcher store={store} />
+                <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
         </div>

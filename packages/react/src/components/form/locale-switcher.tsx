@@ -1,5 +1,8 @@
-import { localeMarks, type ContentLocale, type FormStore } from '@halogenhq/core';
+import { localeMarks, type ContentLocale, type FormLocales, type FormStore } from '@halogenhq/core';
+import { addressInLocale, startingLocale } from '@halogenhq/core/form-locales';
+import { router, usePage } from '@inertiajs/react';
 import { CircleAlertIcon } from 'lucide-react';
+import { useEffect } from 'react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useFormSelector } from '@/hooks/use-form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -7,10 +10,17 @@ import { useTranslator } from '@/lib/i18n';
 type Mark = 'errors' | 'missing' | 'none';
 
 // The content locale that the form's translatable fields show, with a mark on each locale that has an error or a field
-// without a value. A switch keeps every locale's unsaved input and sends nothing.
-export function LocaleSwitcher({ store }: { store: FormStore }) {
+// without a value. A switch keeps every locale's unsaved input and sends nothing. A page's own form, `inAddress`, keeps
+// the locale in the page's `?locale=`, as a View page's entries do, so that a reload, the relation managers' tables and
+// their modals show the same one.
+export function LocaleSwitcher({ store, inAddress = false }: { store: FormStore; inAddress?: boolean }) {
     const locales = useFormSelector(store, (form) => form.locales);
     const locale = useFormSelector(store, (form) => form.locale);
+    const { url } = usePage();
+    useEffect(() => {
+        if (!inAddress || !locales || locale === null || locale === startingLocale(locales, url)) return;
+        router.replace({ url: addressInLocale(url, locale), preserveScroll: true, preserveState: true });
+    }, [inAddress, locale, locales, url]);
     // One word a locale, in the switcher's order, so that a list of the same marks is the same.
     const marks = useFormSelector(store, (form) => {
         if (!form.locales) return [];
@@ -23,6 +33,20 @@ export function LocaleSwitcher({ store }: { store: FormStore }) {
     if (!locales || locale === null) return null;
     return (
         <ContentLocaleSwitcher locales={locales.available} value={locale} onChange={store.setLocale} marks={marks} />
+    );
+}
+
+// The server reads a View page's translatable entries in the page's `?locale=`, so a switch visits the page in another.
+export function InfolistLocaleSwitcher({ locales }: { locales: FormLocales }) {
+    const { url } = usePage();
+    return (
+        <ContentLocaleSwitcher
+            locales={locales.available}
+            value={startingLocale(locales, url) ?? locales.active}
+            onChange={(locale) =>
+                router.visit(addressInLocale(url, locale), { preserveScroll: true, preserveState: true, replace: true })
+            }
+        />
     );
 }
 

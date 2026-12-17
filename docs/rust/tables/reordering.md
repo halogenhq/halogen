@@ -20,7 +20,7 @@ In `CategoryResource`, call `Table::without_pagination` so the list can show the
 
 ::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/1]{meta='title="src/admin/resources/categories.rs"'}
 
-**Binds to:** `i16`, `i32` or `i64`. Shop uses `i32`. A text position fails compilation with “can't keep an order in a column of type `String`”.
+**Binds to:** `i16`, `i32` or `i64`, or an `Option` of one. Shop uses `i32`. A nullable column, such as the `order_column` that a package keeps for its own rows, holds no position until the first reorder fills one for every record, and the database sorts its nulls first or last as its engine does. A text position fails compilation with “can't keep an order in a column of type `String`”.
 
 Choose **Reorder records** to replace selection and row links with handles. Drag a handle or press `Space` or `Enter` to pick up a row. Move it with the arrow keys. Press `Space` or `Enter` to drop it, or `Escape` to cancel. A screen reader announces each step. **Finish reordering** restores the usual controls.
 
@@ -63,7 +63,7 @@ If someone added or removed a record since the list loaded, Halogen writes nothi
 
 ## What the write guarantees
 
-The server locks the records in one transaction so concurrent requests can't interleave positions. It updates only changed positions and sets `updated_at`. Query updates skip the model's `updating` hook and model events.
+The server locks the records in one transaction so concurrent requests can't interleave positions. It updates only changed positions, a null among them, and sets `updated_at`. Query updates skip the model's `updating` hook and model events.
 
 Halogen dispatches [`RecordUpdated`](../reference/events.md) with the old and saved position for each change. Listeners, activity logs and broadcasts can use those values.
 

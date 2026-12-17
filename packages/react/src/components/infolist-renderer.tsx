@@ -1,5 +1,4 @@
 import {
-    fallbackLocale,
     isBuiltin,
     isCustomEntry,
     isCustomLayout,
@@ -16,6 +15,7 @@ import {
     type LayoutComponent,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { fallbackLocale } from '@halogenhq/core/form-locales';
 import { pageCards } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { WhenVisible } from '@inertiajs/react';

@@ -3,6 +3,8 @@
 package admin
 
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
@@ -31,7 +33,7 @@ func ActiveProductsForm(b *models.Banner) *form.Form {
 		//#region forms/morph-to-select/active-products
 		form.NewMorphToSelectType[models.Product]("name").
 			Label("Catalog product").
-			QueryFunc(func(query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
+			QueryFunc(func(_ context.Context, query *model.Builder[models.Product], _ *models.User) *model.Builder[models.Product] {
 				return query.WhereEq("status", models.ProductStatusActive)
 			}).
 			SearchableColumns("name", "sku").

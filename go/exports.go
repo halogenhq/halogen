@@ -368,7 +368,7 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body export
 				matching = matching.With(relation)
 			}
 		}
-		reader := sheet.Reader(list, aggregates, i18n.Timezone(ctx))
+		reader := sheet.Reader(ctx, list, aggregates, i18n.Timezone(ctx))
 		for chunk := range slices.Chunk(keys, exportChunk) {
 			records, err := matching.WhereIn(r.keyColumn, chunk).Get(ctx)
 			if err != nil {

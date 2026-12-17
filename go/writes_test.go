@@ -709,3 +709,13 @@ func nameOf(component schema.Component) string {
 
 	return name
 }
+
+func TestAnItemsPositionFillsANullableOrderColumn(t *testing.T) {
+	position, fits := positionOf(reflect.TypeFor[*int32](), 2)
+	if !fits || position.Kind() != reflect.Pointer || position.Elem().Int() != 2 {
+		t.Errorf("the position is %v, %v", position, fits)
+	}
+	if _, fits := positionOf(reflect.TypeFor[*int8](), 300); fits {
+		t.Error("a position past the column's integer fits")
+	}
+}

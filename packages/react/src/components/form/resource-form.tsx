@@ -38,7 +38,6 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
-import { useLocaleInAddress } from '@/hooks/use-locale-in-address';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
 import { formWidth } from '@/lib/form-width';
@@ -150,7 +149,6 @@ function DraftedForm({
         locales: resource.form.locales,
         address: page.url,
     });
-    useLocaleInAddress(store, resource.form.locales);
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const fields = useFormSelector(store, (form) => form.fields);
     const processing = useFormSelector(store, (form) => form.processing);

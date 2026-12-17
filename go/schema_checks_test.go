@@ -194,7 +194,7 @@ func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
 func TestAPanelRefusesASelectNarrowedForAnotherUserType(t *testing.T) {
 	hung := func(p *plaque) *form.Form {
 		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").
-			QueryFunc(func(query *model.Builder[shelf], _ *staffer) *model.Builder[shelf] { return query }))
+			QueryFunc(func(_ context.Context, query *model.Builder[shelf], _ *staffer) *model.Builder[shelf] { return query }))
 	}
 	plaques := panels.NewResource[plaque]().
 		Policy(open[plaque]()).
