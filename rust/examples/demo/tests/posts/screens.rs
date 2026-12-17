@@ -221,6 +221,29 @@ async fn a_screen_that_asks_too_much_is_refused_at_its_path(app: Application) ->
 }
 
 #[laravel::test]
+async fn a_screen_resolves_without_a_conversation_for_its_rules(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let fees = json!({ "title": "Fees", "parts": [{ "type": "stats", "stats": [
+        { "label": "Fees", "resource": "posts", "aggregate": "sum", "column": "fee" }
+    ] }] });
+    app.halogen()
+        .tenant(&forge)
+        .resolve_screen(&editor, fees)
+        .await
+        .assert_fault(
+            "parts[0].stats[0].column",
+            "These records have no column `fee` that you may read.",
+        );
+    app.halogen()
+        .tenant(&forge)
+        .resolve_screen(&editor, json!({ "title": "Desk", "parts": desk() }))
+        .await
+        .assert_resolved();
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_table_offers_the_page_sizes_of_its_list(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let table = json!([{ "type": "table", "resource": "posts", "columns": ["title", "stage"], "per_page": 7 }]);

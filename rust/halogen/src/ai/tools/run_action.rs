@@ -10,7 +10,9 @@ use crate::ai::{Operation, ResourceScope, Scope};
 use crate::http::handlers::bulk_action_runs;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
-use crate::records::{ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget};
+use crate::records::{
+    ActionTarget, ExposedAction, Interface, RecordSelection, ResourceError, RunResult, RunTarget, UserRecords,
+};
 use crate::{PanelUser, Resource};
 
 const NAMED_RECORDS: usize = 3;
@@ -143,6 +145,10 @@ async fn resource_action<U: PanelUser>(
     require_versions(&action, &run, &keys)?;
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         records.check_action(&action, &run, &keys, input).await?;
+        let keys = match run {
+            RunTarget::Records { .. } if approval.asks_every_write() => proposed(&records, &action, keys).await?,
+            _ => keys,
+        };
         let titles = records.titles(&keys, NAMED_RECORDS).await?;
         let message = message(toolbox.panel, &*resource, &action, &keys, &titles);
         let deep_link = links::of_run(toolbox.panel, &*resource, &action, &run, &keys);
@@ -169,6 +175,28 @@ async fn resource_action<U: PanelUser>(
         (Reply::Answer(answer), Some(toast)) => Ok(Reply::Ran { answer, toast }),
         (reply, _) => Ok(reply),
     }
+}
+
+// The records of a bulk run that the user may run it on, which its proposal names, since a person isn't asked to
+// approve what the checks refuse. One that the action's policy refuses, that the action hides or disables, or that is
+// gone is left out, and a run that leaves none is refused with the first refusal, the policy's words.
+async fn proposed<U: PanelUser>(
+    records: &UserRecords<'_, U>,
+    action: &ExposedAction,
+    keys: Vec<String>,
+) -> Result<Vec<String>, Refusal> {
+    let check = records.check_bulk(action, &keys).await?;
+    if !check.keys.is_empty() {
+        return Ok(check.keys);
+    }
+    Err(match check.refusal {
+        Some(refusal) => refusal.into(),
+        None => ToolError::new(
+            "not_found",
+            format!("None of the records that the call names can run `{}`.", action.name),
+        )
+        .into(),
+    })
 }
 
 // The run's toast with its Undo, as the panel's pages offer it: the writes of an undoable action put back, or the

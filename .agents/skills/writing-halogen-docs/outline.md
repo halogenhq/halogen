@@ -513,6 +513,7 @@ Write the contract, frontend, client protocols and project policies once for bot
 | `frontend-conformance` |  | Run renderer and element suites with accessibility checks. |
 | `ai-tools` |  | Look up the tools that MCP clients and the assistant call: inputs, results, errors, confirmation and tasks. |
 | `http-api` |  | Read endpoint conventions, preconditions, problem details and OpenAPI. |
+| `assistant-protocol` |  | Talk to the assistant: its routes, its stream of chunks, a stored message and its limits. |
 | `connect-clients` |  | Configure each supported client and verify the connection. |
 | `glossary` |  | Find the meaning of a Halogen term and its Filament counterpart. |
 | `support-policy` |  | Check release support, tags, package coordination and extension compatibility. |
