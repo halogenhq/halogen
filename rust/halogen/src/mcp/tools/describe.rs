@@ -1,6 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
 use crate::ai::Operation;
@@ -83,20 +83,37 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
     let exposure = Interface::Mcp.exposure(resource);
     let declared = resource.schema().declared();
     let related = call.panel.related_resources(resource);
+    let form = resource.schema().form_fields();
     let fields: Vec<Value> = schema
         .fields
         .iter()
         .map(|field| {
+            let morph = form
+                .iter()
+                .filter(|declared| declared.name() == field.name)
+                .find_map(|declared| declared.morph());
             let related = related
                 .iter()
-                .find(|(column, _)| *column == field.name)
+                .find(|(column, _)| *column == field.name && morph.is_none())
                 .map(|(_, related)| related.identity().slug());
-            json!({
+            let mut described = json!({
                 "name": field.name,
                 "label": field.label,
                 "schema": field.schema,
                 "relatedResource": related,
-            })
+            });
+            if let Some(morph) = morph {
+                described["relatedResources"] = morph
+                    .types
+                    .iter()
+                    .filter_map(|(kind, options)| {
+                        let related = call.panel.resource_of(options.model()?)?;
+                        Some(((*kind).to_owned(), Value::from(related.identity().slug())))
+                    })
+                    .collect::<Map<String, Value>>()
+                    .into();
+            }
+            described
         })
         .collect();
     let mut tools = Vec::new();

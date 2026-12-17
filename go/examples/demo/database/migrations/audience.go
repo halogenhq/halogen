@@ -52,6 +52,8 @@ func createIssuesTable(ctx context.Context) error {
 		table.Integer("number")
 		table.String("subject")
 		table.String("preheader").Nullable()
+		// The post or the meetup that the issue leads with.
+		table.NullableMorphs("lead")
 		table.Text("intro").Nullable()
 		table.JSON("sections").Default("[]")
 		table.Boolean("track_opens").Default(true)

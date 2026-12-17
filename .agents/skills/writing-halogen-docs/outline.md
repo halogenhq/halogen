@@ -154,6 +154,7 @@ Follow input through the form and look up each field's own options. Keep common 
 | `one-time-code-input` |  | Collect a fixed number of digits and submit on completion. |
 | `select` |  | Offer static or enum choices with search and multiple selection. |
 | `relationship-select` |  | Choose related records, edit options in place and use a tree. |
+| `morph-to-select` |  | Choose the type of a polymorphic relation's record, then the record. |
 | `checkbox-list` |  | Collect several choices, including many-to-many relationships. |
 | `radio` |  | Choose one visible option from a group. |
 | `toggle-buttons` |  | Display choices as buttons with labels, icons and colours. |

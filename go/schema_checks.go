@@ -399,8 +399,10 @@ func unrelatedChildren(inputs []bind.Input, hasResource func(reflect.Type) bool)
 func unrelatedSelects(inputs []bind.Input, hasResource func(reflect.Type) bool) []bind.Input {
 	var found []bind.Input
 	for _, input := range inputs {
-		if input.Related != nil && !hasResource(input.Related) {
-			found = append(found, input)
+		for _, input := range input.Selects() {
+			if !hasResource(input.Related) {
+				found = append(found, input)
+			}
 		}
 		if input.Items != nil {
 			for _, kind := range input.Items.Kinds {

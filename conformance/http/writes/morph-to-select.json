@@ -1,0 +1,135 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An issue leads with a post or a meetup, which one field picks by its type and then by a search of that type's records: the search answers the records that the type's resource offers, none without a type or for one that the field doesn't offer, and no post of another title. A save refuses a record that the type doesn't offer, a type alone and a type that the field doesn't offer, and the edit page labels the meetup that the issue leads with once it's saved.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "lead_type": null, "lead_id": null, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/options",
+                "query": { "parent": "meetup", "search": "WebAssembly" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": [{ "value": "6", "label": "WebAssembly beyond the browser", "description": "$any" }]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/options",
+                "query": { "parent": "venue" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/fields/lead_id/options",
+                "query": { "parent": "post", "search": "Embassy" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [] }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "json": {
+                    "subject": "The year in review",
+                    "status": "draft",
+                    "track_opens": true,
+                    "lead_type": "post",
+                    "lead_id": "65"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "lead_id": ["The selected lead is invalid."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "json": {
+                    "subject": "The year in review",
+                    "status": "draft",
+                    "track_opens": true,
+                    "lead_type": "post",
+                    "lead_id": null
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "lead_id": ["The lead field is required when lead type is present."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "json": {
+                    "subject": "The year in review",
+                    "status": "draft",
+                    "track_opens": true,
+                    "lead_type": "venue",
+                    "lead_id": "6"
+                }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "lead_type": ["The selected lead type is invalid."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/issues/6",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit",
+                "json": {
+                    "subject": "The year in review",
+                    "status": "draft",
+                    "track_opens": true,
+                    "lead_type": "meetup",
+                    "lead_id": "6"
+                }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/issues/6/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/issues/6/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "lead_type": "meetup", "lead_id": 6, "$etc": true },
+                    "optionLabels": { "lead_id": "WebAssembly beyond the browser", "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

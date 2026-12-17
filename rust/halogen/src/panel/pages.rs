@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
+use super::any_panel::morph_models;
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
 use crate::action::AnyPanelAction;
@@ -540,7 +541,12 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 problems.extend(unlinked(panel, &lens.owner(&owner), shown.identity().related_links()));
             }
         }
-        for (field, model) in resource.identity().relationships() {
+        for (field, model) in resource
+            .identity()
+            .relationships()
+            .into_iter()
+            .chain(morph_models(&**resource))
+        {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
                     "the `{}` resource's `{field}` relates to a model that the panel has no resource for: add \

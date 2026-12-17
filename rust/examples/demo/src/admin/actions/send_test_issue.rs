@@ -3,8 +3,11 @@ use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use laravel::view::{data, view};
 
-use crate::admin::resources::IssueResource;
-use crate::models::{Issue, IssuePolicy, SubscriberTag, User};
+use serde::Serialize;
+
+use crate::admin::resources::{IssueResource, meetup_time};
+use crate::http::handlers::posts;
+use crate::models::{Issue, IssuePolicy, Leadable, SubscriberTag, User};
 
 /// Sends an issue to the editor's own address, to read it as the subscribers will, its note greeting
 /// the editor. An issue without a section has nothing to read yet.
@@ -28,6 +31,7 @@ impl Action<IssueResource> for SendTestIssue {
     }
 
     async fn handle(issue: &mut Issue, user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        issue.load((Issue::lead, Issue::publication)).await?;
         let first_name = user.name.split_whitespace().next().unwrap_or_default();
         let message = email(issue, |tag| match tag {
             SubscriberTag::FirstName => first_name,
@@ -41,8 +45,37 @@ impl Action<IssueResource> for SendTestIssue {
     }
 }
 
+/// What the issue leads with, as its email shows it.
+#[derive(Serialize)]
+struct Lead<'a> {
+    title: &'a str,
+    /// A post's page on the website, once it's public.
+    url: Option<String>,
+    /// A post's excerpt, or when a meetup starts.
+    summary: Option<String>,
+}
+
+fn lead(issue: &Issue) -> laravel::Result<Option<Lead<'_>>> {
+    Ok(match &*issue.lead {
+        Some(Leadable::Post(post)) => Some(Lead {
+            title: &post.title,
+            url: match post.is_public() {
+                true => Some(posts::url(&issue.publication, post)?),
+                false => None,
+            },
+            summary: post.excerpt.clone(),
+        }),
+        Some(Leadable::Meetup(meetup)) => Some(Lead {
+            title: &meetup.title,
+            url: None,
+            summary: meetup_time(meetup),
+        }),
+        None => None,
+    })
+}
+
 /// The issue's email: the editor's note, whose merge tags read `tag`'s value for its reader, then
-/// each section.
+/// what `issue` leads with, which is loaded, and each section.
 pub(super) async fn email<'a>(
     issue: &Issue,
     tag: impl Fn(SubscriberTag) -> &'a str + Send + Sync,
@@ -51,8 +84,8 @@ pub(super) async fn email<'a>(
         .merge_tags_with(|name| tag(name).to_owned())
         .to_html()
         .await?;
-    let sections = &issue.sections.0;
+    let (lead, sections) = (lead(issue)?, &issue.sections.0);
     Ok(Message::new()
         .subject(issue.subject.clone())
-        .view(view("mail.issue", data! { sections }).with_html("intro", intro)))
+        .view(view("mail.issue", data! { lead, sections }).with_html("intro", intro)))
 }
