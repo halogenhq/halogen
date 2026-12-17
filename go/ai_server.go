@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
-	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/oauth"
 )
 
@@ -225,7 +224,7 @@ func (p *panel) actingAs(r *web.Request, caller *caller) (*web.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx = asksOnce(p.serves(bind.WithFormDefaults(p.users.With(ctx, caller.user), p.formDefaults)), r)
+	ctx = asksOnce(p.serves(p.forms(p.users.With(ctx, caller.user))), r)
 	tenants, limited := caller.grant.Tenants()
 	if p.tenancy == nil || r.PathValue("tenant") == "" {
 		if limited {

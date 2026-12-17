@@ -2,6 +2,7 @@ package form
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -54,6 +55,7 @@ type MarkdownEditor struct {
 func NewMarkdownEditor[V Textual](field *V) *MarkdownEditor {
 	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, upload: attachments(files.Storage{Disk: "public", Visibility: schema.FileVisibilityPublic})}
 	e.field = newField(e, field)
+	e.localeMap = isLocaleMap(reflect.TypeFor[V]())
 	e.textRules = textRules[*MarkdownEditor]{self: e}
 
 	return e

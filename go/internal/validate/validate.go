@@ -181,7 +181,7 @@ func Check(ctx context.Context, form Form) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
-	states, unsettled, settled := bind.ResolveStates(form.Inputs, values, form.Operation, access)
+	states, unsettled, settled := bind.ResolveStates(form.Inputs, bind.InLocale(form.Inputs, values, bind.FirstContentLocale(ctx)), form.Operation, access)
 	if !settled {
 		return Checked{}, form.unsettled(ctx, unsettled, asked)
 	}
@@ -260,6 +260,7 @@ func (f Form) sent(ctx context.Context) (map[string]jsontext.Value, map[string]a
 func (f Form) bound(ctx context.Context, body any, sent map[string]any, states bind.States, defaults map[int]jsontext.Value, asked Precognition) (Checked, error) {
 	checked := Checked{Sent: sent, Wire: Wire(f.Inputs, f.Operation)}
 	var rules []validation.FieldRules
+	var translations []translated
 	for i, field := range f.Inputs {
 		column := field.Field.Column
 		value, isSent := sent[column]
@@ -270,22 +271,100 @@ func (f Form) bound(ctx context.Context, body any, sent map[string]any, states b
 		if _, ok := defaults[i]; ok {
 			continue
 		}
+		if (isSent || f.Whole && f.Operation == schema.OperationCreate) && field.Dehydrates(value) {
+			checked.Written = append(checked.Written, i)
+		}
+		required := states.IsRequired(column) || slices.Contains(field.RequiredOn, f.Operation)
+		if field.Translatable {
+			translations = append(translations, translated{input: field, value: value, required: required})
+			continue
+		}
 		own, err := f.rules(ctx, field, states.IsRequired(column))
 		if err != nil {
 			return Checked{}, err
 		}
 		rules = append(rules, Field{Ptr: checked.Wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
-		if (isSent || f.Whole && f.Operation == schema.OperationCreate) && field.Dehydrates(value) {
-			checked.Written = append(checked.Written, i)
-		}
 	}
 
 	r, err := requestOf(ctx, body)
 	if err != nil {
 		return Checked{}, err
 	}
+	failed := items(ctx, f.Inputs, checked.Validated, checked.Wire, f.Operation, r.ValidateInto(checked.Wire.Interface(), rules...))
 
-	return checked, items(ctx, f.Inputs, checked.Validated, checked.Wire, f.Operation, r.ValidateInto(checked.Wire.Interface(), rules...))
+	return checked, validateTranslations(ctx, translations, f.Operation, failed)
+}
+
+type translated struct {
+	input    bind.Input
+	value    any
+	required bool
+}
+
+// Each content locale's value takes the field's rules under the field's column and the locale, as title.vi, labelled with
+// the locale's name, and the locales that the field requires take required. A value that isn't a map of locales fails
+// under the field.
+func validateTranslations(ctx context.Context, fields []translated, operation schema.Operation, failed error) error {
+	if len(fields) == 0 {
+		return failed
+	}
+	var invalid validation.Errors
+	bag := ""
+	if failed != nil {
+		input, ok := errors.AsType[*web.InputError](failed)
+		if !ok {
+			return failed
+		}
+		invalid, bag = input.Fields, input.Bag
+	}
+	locales, _ := bind.ContentLocalesOf(ctx)
+	first := bind.FirstContentLocale(ctx)
+	for _, field := range fields {
+		column, attribute := field.input.Field.Column, field.input.AttributeIn(ctx)
+		values, ok := field.value.(map[string]any)
+		if !ok && field.value != nil {
+			invalid.Add(column, fmt.Sprintf("The %s field is invalid.", attribute))
+			continue
+		}
+		var required []string
+		if field.required {
+			required = field.input.LocalesRequired(first)
+		}
+		inputs := make([]bind.Input, len(locales.Available))
+		for i, locale := range locales.Available {
+			inputs[i] = bind.Input{
+				Field:     bind.Field{Column: locale.Code, Type: reflect.TypeFor[*string]()},
+				Attribute: fmt.Sprintf("%s (%s)", attribute, locale.Label),
+				Rules:     field.input.Rules,
+				Messages:  field.input.Messages,
+			}
+			if slices.Contains(required, locale.Code) {
+				inputs[i].RequiredOn = []schema.Operation{operation}
+			}
+		}
+		body := map[string]any{}
+		for _, locale := range locales.Available {
+			body[locale.Code] = values[locale.Code]
+		}
+		_, err := Form{Inputs: inputs, Operation: operation}.bound(ctx, body, body, bind.States{}, nil, Precognition{})
+		if err == nil {
+			continue
+		}
+		failures, ok := errors.AsType[*web.InputError](err)
+		if !ok {
+			return err
+		}
+		for _, failure := range failures.Fields {
+			for _, message := range failure.Messages {
+				invalid.Add(column+"."+failure.Field, message)
+			}
+		}
+	}
+	if len(invalid) == 0 {
+		return nil
+	}
+
+	return &web.InputError{Fields: invalid, Bag: bag}
 }
 
 func (f Form) rules(ctx context.Context, field bind.Input, required bool) ([]validation.Rule, error) {
