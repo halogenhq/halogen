@@ -233,7 +233,11 @@ func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
 }
 
 func TestTheQueuesPageHasACardForTheDefaultQueueAndEachNamedOne(t *testing.T) {
-	page := newQueuedApp(t).ActingAs(&viewer).Get("/admin/queues").AssertOK()
+	client := newQueuedApp(t)
+	if _, err := queue.OnConnection("database").Dispatch(client.Context(), sendReset{Token: "s3cret"}); err != nil {
+		t.Fatal(err)
+	}
+	page := client.ActingAs(&viewer).Get("/admin/queues").AssertOK()
 
 	var labels []string
 	cards := halogentest.StatsOverviewData[operations.QueueSizes[user]](t, page).Stats
@@ -242,6 +246,19 @@ func TestTheQueuesPageHasACardForTheDefaultQueueAndEachNamedOne(t *testing.T) {
 	}
 	if want := []string{"default on database", "mail on database", "mail on redis"}; !slices.Equal(labels, want) {
 		t.Fatalf("the cards are %v, not %v", labels, want)
+	}
+	if got := valueOf(t, cards[0]); got != "1" {
+		t.Errorf("the default queue has %s jobs waiting", got)
+	}
+	description := ""
+	if cards[0].Description != nil {
+		description = *cards[0].Description
+	}
+	if _, ok := cards[0].DescriptionValues["oldest"]; !ok || !strings.HasSuffix(description, "The oldest was queued :oldest.") {
+		t.Errorf("the default queue's card doesn't say when its oldest job was queued: %q", description)
+	}
+	if _, ok := cards[1].DescriptionValues["oldest"]; ok {
+		t.Error("an empty queue has an oldest job")
 	}
 	if got := valueOf(t, cards[2]); got != "No answer" {
 		t.Errorf("the card of an unreadable queue says %s", got)

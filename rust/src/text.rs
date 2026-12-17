@@ -26,6 +26,8 @@ pub(crate) enum OperationsText {
     QueuesSizes,
     #[key("queues.estimated")]
     QueuesEstimated,
+    #[key("queues.oldest")]
+    QueuesOldest,
     #[key("queues.not_counted")]
     QueuesNotCounted,
     #[key("queues.not_counted.description")]

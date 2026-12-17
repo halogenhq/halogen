@@ -24,6 +24,7 @@ const (
 	textQueuesLabel                 text = "queues.label"
 	textQueuesSizes                 text = "queues.sizes"
 	textQueuesEstimated             text = "queues.estimated"
+	textQueuesOldest                text = "queues.oldest"
 	textQueuesNotCounted            text = "queues.not_counted"
 	textQueuesNotCountedDescription text = "queues.not_counted.description"
 	textQueuesNoAnswer              text = "queues.no_answer"
@@ -126,7 +127,8 @@ var english []byte
 var catalog = i18n.NewCatalog("operations",
 	textOperations, textDeniedView, textDeniedManage, textActionsCancel, textActionsRetry, textPlaceholdersNotYet,
 	textPlaceholdersNone, textUnitsPercent, textQueuesTitle, textQueuesLabel, textQueuesSizes, textQueuesEstimated,
-	textQueuesNotCounted, textQueuesNotCountedDescription, textQueuesNoAnswer, textQueuesNoAnswerDescription,
+	textQueuesOldest, textQueuesNotCounted, textQueuesNotCountedDescription, textQueuesNoAnswer,
+	textQueuesNoAnswerDescription,
 	textQueuesEmptyHeading, textQueuesEmptyDescription, textFailedJobsModel, textFailedJobsModels,
 	textFailedJobsNavigation, textFailedJobsJob, textFailedJobsUnknown, textFailedJobsQueue, textFailedJobsConnection,
 	textFailedJobsFailedAt, textFailedJobsError, textFailedJobsSearch, textFailedJobsEmptyHeading,

@@ -99,5 +99,11 @@ func queueCard(ctx context.Context, label string, sizes queue.Sizes, approximate
 		description = catalog.MessageWith(ctx, textQueuesEstimated, counts)
 	}
 
-	return widgets.NewStat(label, sizes.Pending).Description(description).Icon(schema.IconLayers)
+	card := widgets.NewStat(label, sizes.Pending).Icon(schema.IconLayers)
+	if sizes.OldestPending.IsZero() {
+		return card.Description(description)
+	}
+
+	return card.Description(description+" "+catalog.Message(ctx, textQueuesOldest)).
+		DescriptionValue("oldest", widgets.Since(sizes.OldestPending))
 }

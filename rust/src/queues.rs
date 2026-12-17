@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use halogen::form::Form;
 use halogen::i18n::Catalog;
-use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget, Widgets};
+use halogen::widgets::{Context, EmptyState, Formatted, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{Color, Icon};
 use laravel::cache;
 use laravel::queue::{self, QueueSizes};
@@ -105,7 +105,11 @@ fn card(label: String, sizes: &QueueSizes) -> Stat {
     } else {
         OperationsText::QueuesSizes.message_with(replacements)
     };
-    Stat::new(label, sizes.pending)
-        .description(description)
-        .icon(Icon::Layers)
+    let card = Stat::new(label, sizes.pending).icon(Icon::Layers);
+    match sizes.oldest_pending {
+        Some(oldest) => card
+            .description(format!("{description} {}", OperationsText::QueuesOldest.message()))
+            .description_value("oldest", Formatted::since(oldest)),
+        None => card.description(description),
+    }
 }

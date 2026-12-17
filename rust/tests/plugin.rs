@@ -19,7 +19,7 @@ use laravel::auth::Authenticatable;
 use laravel::db::{self, values};
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::hash::PasswordHash;
-use laravel::queue::Queueable;
+use laravel::queue::{Queueable, job};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::workflow::{Run, RunId, workflow};
@@ -51,6 +51,17 @@ impl Charge {
         .await?;
         run.wait_for::<()>(format!("the bank's answer to payment {}", self.payment))
             .await?;
+        Ok(())
+    }
+}
+
+/// A reminder that waits on the queue for a worker.
+#[derive(Debug, Clone, Queueable)]
+struct SendReminder;
+
+#[job(name = "tests.send-reminder")]
+impl SendReminder {
+    async fn handle(self) -> laravel::Result<()> {
         Ok(())
     }
 }
@@ -207,7 +218,8 @@ async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app
 }
 
 #[laravel::test(app = create_on_the_database_queue)]
-async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app: Application) {
+async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app: Application) -> laravel::Result<()> {
+    SendReminder.dispatch().await?;
     let page = app
         .get("/admin/queues")
         .acting_as(&bao())
@@ -217,7 +229,13 @@ async fn the_queues_page_has_a_card_for_the_default_queue_and_each_named_one(app
     let cards = page.widget_data::<QueueSizesWidget<Member>>().await;
     let labels: Vec<_> = cards.stats.iter().map(|stat| stat.label.as_str()).collect();
     assert_eq!(labels, ["default on database", "mail on database", "mail on redis"]);
+    assert_eq!(cards.stats[0].value, 1);
+    let waiting = cards.stats[0].description.as_deref().unwrap_or_default();
+    assert!(waiting.ends_with("The oldest was queued :oldest."), "{waiting}");
+    assert!(cards.stats[0].description_values.contains_key("oldest"));
+    assert!(!cards.stats[1].description_values.contains_key("oldest"));
     assert_eq!(cards.stats[2].value, "No answer");
+    Ok(())
 }
 
 #[laravel::test(app = create)]

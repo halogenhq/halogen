@@ -11,6 +11,7 @@
     "queues.label": ":queue on :connection",
     "queues.sizes": "Delayed: :delayed. Running: :running.",
     "queues.estimated": "Estimated. Delayed: :delayed. Running: :running.",
+    "queues.oldest": "The oldest was queued :oldest.",
     "queues.not_counted": "Not counted",
     "queues.not_counted.description": "The connection's driver counts no jobs.",
     "queues.no_answer": "No answer",

@@ -4,7 +4,7 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 | Page | What it shows |
 |---|---|
-| Queues | How many jobs wait, are delayed and run on the default connection's queue and on each queue that the plugin names, read again every 10 seconds |
+| Queues | How many jobs wait, are delayed and run on the default connection's queue and on each queue that the plugin names, and how long the oldest has waited, read again every 10 seconds |
 | Failed jobs | The jobs that failed for good, with their error on their own page, to forget or to queue again |
 | Batches | Each batch's progress and failed jobs, to cancel |
 | Workflows | The newest runs of the durable workflows with their steps, to retry or cancel |
@@ -31,7 +31,7 @@ In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/
 
 ## The Queues page
 
-A card counts the jobs that wait, those delayed and those running, for the default connection's own queue and for each that the plugin names, as each connection's driver counts them. A connection whose driver keeps no jobs, `sync` or `discard`, has no card of its own. SQS counts its messages approximately, which the card says. A queue that can't be read has a red card that says so, and the log has its error, once an hour while it stays unreadable.
+A card counts the jobs that wait, those delayed and those running, for the default connection's own queue and for each that the plugin names, as each connection's driver counts them. It says when the oldest waiting job was queued, in the reader's locale and time zone, where the driver knows: the database and Redis do, SQS doesn't. A connection whose driver keeps no jobs, `sync` or `discard`, has no card of its own. SQS counts its messages approximately, which the card says. A queue that can't be read has a red card that says so, and the log has its error, once an hour while it stays unreadable.
 
 ## Where the editions differ
 
