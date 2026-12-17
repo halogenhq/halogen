@@ -1,4 +1,5 @@
-// RFC 6749's token endpoint and RFC 7009's revocation. An access token is bound to the panel's MCP URL (RFC 8707).
+// RFC 6749's token endpoint and RFC 7009's revocation. An access token is bound to the URL that its authorization
+// request named (RFC 8707): the panel's MCP server or its HTTP API, at the panel's URL or under a tenant.
 
 use laravel::http::{HeaderValue, StatusCode, header};
 use laravel::prelude::*;
@@ -7,8 +8,8 @@ use laravel::rate_limit::{self, Limit};
 use super::oauth_consents::server;
 use crate::ai::Grant;
 use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
+use crate::ai::oauth::servers::{Server, ServerUrls};
 use crate::ai::oauth::{AuthorizationRequest, MALFORMED, OauthError};
-use crate::ai::resource_server::mcp_url;
 use crate::{Panel, PanelId, PanelUser};
 
 const CLIENT_LIMIT: Limit = Limit::per_minute(60);
@@ -17,7 +18,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
-    let (mcp, oauth) = server(&panel)?;
+    let oauth = server(&panel)?;
+    let has_registration = panel.ai.has_registration;
     let request = match parsed(request, OauthError::invalid_request(MALFORMED))? {
         Ok(request) => request,
         Err(error) => return Ok(error.into_response()),
@@ -33,8 +35,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     // come to the token endpoint first, which then fetches the document as the authorization
     // endpoint does.
     let client = match params.get("grant_type") {
-        Some(JWT_BEARER) => oauth.client(mcp, client_id).await,
-        _ => oauth.known_client(mcp, client_id).await,
+        Some(JWT_BEARER) => oauth.client(has_registration, client_id).await,
+        _ => oauth.known_client(has_registration, client_id).await,
     };
     let client = match client {
         Ok(client) => client,
@@ -49,7 +51,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             .insert(header::RETRY_AFTER, HeaderValue::from(too_many.retry_after().as_secs()));
         return Ok(response);
     }
-    let resource = mcp_url(&panel);
+    let servers = ServerUrls::of(&panel);
     let asked_resource = params.get("resource").map(|asked| asked.trim_end_matches('/'));
     let answer = match params.get("grant_type") {
         Some("authorization_code") => match (
@@ -58,38 +60,36 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             params.get("code_verifier"),
         ) {
             (Some(code), Some(redirect_uri), Some(verifier)) => match asked_resource {
-                Some(asked) if asked == resource => {
+                Some(asked) => {
                     oauth
-                        .exchange_code(&client, code, redirect_uri, verifier, &resource)
+                        .exchange_code(&client, code, redirect_uri, verifier, asked, &servers)
                         .await
                 }
-                Some(_) => Err(OauthError::new(
-                    "invalid_target",
-                    "the `resource` isn't this panel's MCP server",
-                )),
                 None => Err(OauthError::invalid_request("the request has no `resource`")),
             },
             _ => Err(OauthError::invalid_request(
                 "the request needs `code`, `redirect_uri` and `code_verifier`",
             )),
         },
-        Some("refresh_token") => match (params.get("refresh_token"), asked_resource) {
-            (None, _) => Err(OauthError::invalid_request("the request has no `refresh_token`")),
-            (Some(_), Some(asked)) if asked != resource => Err(OauthError::new(
-                "invalid_target",
-                "the `resource` isn't this panel's MCP server",
-            )),
-            (Some(refresh_token), _) => match params.get("scope").map(str::parse::<Grant>).transpose() {
-                Ok(scope) => oauth.refresh(&client, refresh_token, scope, &resource).await,
+        Some("refresh_token") => match params.get("refresh_token") {
+            None => Err(OauthError::invalid_request("the request has no `refresh_token`")),
+            Some(refresh_token) => match params.get("scope").map(str::parse::<Grant>).transpose() {
+                Ok(scope) => {
+                    oauth
+                        .refresh(&client, refresh_token, scope, asked_resource, &servers)
+                        .await
+                }
                 Err(_) => Err(OauthError::new(
                     "invalid_scope",
                     "the `scope` names a scope that the panel doesn't have",
                 )),
             },
         },
-        Some(JWT_BEARER) => match params.get("assertion") {
+        // An identity provider's grant is for the MCP server at the panel's URL alone.
+        Some(JWT_BEARER) if panel.ai.mcp.is_some() => match params.get("assertion") {
             Some(assertion) => {
                 let issuer = panel.root_url("");
+                let resource = Server::Mcp.url(&panel);
                 let asked = AssertionRequest {
                     assertion,
                     client_id: &client.client_id,
@@ -130,7 +130,7 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
-    let (mcp, oauth) = server(&panel)?;
+    let oauth = server(&panel)?;
     let request = match parsed(request, OauthError::invalid_request(MALFORMED))? {
         Ok(request) => request,
         Err(error) => return Ok(error.into_response()),
@@ -140,7 +140,7 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
         Err(error) => return Ok(error.into_response()),
     };
     let client = match params.get("client_id") {
-        Some(client_id) => match oauth.known_client(mcp, client_id).await {
+        Some(client_id) => match oauth.known_client(panel.ai.has_registration, client_id).await {
             Ok(client) => client,
             Err(error) => return Ok(error.into_response()),
         },

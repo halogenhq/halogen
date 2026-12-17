@@ -1,8 +1,9 @@
-//! The newsroom's MCP server, `/admin/mcp`, as a protected resource, and its OAuth 2.1 server: the
-//! challenges and metadata that lead an AI client to the consent page, where Linh Tran (Admin) connects
-//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, the
-//! revocations that stop a client's token at its next call, the client's registered name, which its
-//! calls carry as their origin, and the budget that each of a client's users has.
+//! The newsroom's MCP server, `/admin/mcp`, and its HTTP API, `/admin/{title}/api`, as protected
+//! resources, and their OAuth 2.1 server: the challenges and metadata that lead an AI client to the
+//! consent page, where Linh Tran (Admin) connects Claude to The Forge and later allows its step-up,
+//! the code and refresh token exchanges, a token that works at the server that it was asked for
+//! alone, the revocations that stop a client's token at its next call, the client's registered name,
+//! which its calls carry as their origin, and the budget that each of a client's users has.
 
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
@@ -24,6 +25,9 @@ use tokio::sync::Notify;
 use crate::support::{Queries, anvil, forge, names, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
+const FORGE_MCP: &str = "http://localhost/admin/forge/mcp";
+const FORGE_API: &str = "http://localhost/admin/forge/api";
+const ANVIL_API: &str = "http://localhost/admin/anvil/api";
 const ISSUER: &str = "http://localhost/admin";
 const ENCODED_ISSUER: &str = "iss=http%3A%2F%2Flocalhost%2Fadmin";
 /// Where the MCP host's local helper takes the user back, as Claude Code's does.
@@ -48,11 +52,16 @@ fn encoded(value: &str) -> String {
 
 /// The authorization request of `client_id` for `scope`, as the MCP host sends the browser to it.
 fn authorize_url(client_id: &str, scope: &str) -> String {
+    authorize_at(client_id, scope, MCP)
+}
+
+/// The same request for the server at `resource`.
+fn authorize_at(client_id: &str, scope: &str, resource: &str) -> String {
     format!(
         "/admin/oauth/authorize?response_type=code&client_id={client_id}&redirect_uri={}&code_challenge={CHALLENGE}\
          &code_challenge_method=S256&state=xyz&resource={}&scope={}",
         encoded(CALLBACK),
-        encoded(MCP),
+        encoded(resource),
         encoded(scope),
     )
 }
@@ -119,6 +128,11 @@ async fn read_code(app: &Application, linh: &User, client_id: &str) -> String {
 
 /// Exchanges `code` at the token endpoint.
 async fn exchange(app: &Application, client_id: &str, code: &str, verifier: &str) -> TestResponse {
+    exchange_at(app, client_id, code, verifier, MCP).await
+}
+
+/// Exchanges `code` for a token of the server at `resource`.
+async fn exchange_at(app: &Application, client_id: &str, code: &str, verifier: &str, resource: &str) -> TestResponse {
     app.post("/admin/oauth/token")
         .form(json!({
             "grant_type": "authorization_code",
@@ -126,7 +140,7 @@ async fn exchange(app: &Application, client_id: &str, code: &str, verifier: &str
             "code": code,
             "redirect_uri": CALLBACK,
             "code_verifier": verifier,
-            "resource": MCP,
+            "resource": resource,
         }))
         .await
 }
@@ -302,6 +316,11 @@ async fn status_in(app: &Application, linh: &User, token: &str, tenant: &Publica
         .await
         .status()
         .as_u16()
+}
+
+async fn api_status_in(app: &Application, user: &User, token: &str, tenant: &Publication) -> u16 {
+    let panel = app.halogen().tenant(tenant);
+    panel.api(user).token(token).openapi().await.status().as_u16()
 }
 
 fn text<'a>(tokens: &'a Value, name: &str) -> &'a str {
@@ -818,6 +837,139 @@ async fn a_token_issued_for_another_resource_is_refused(app: Application) -> lar
 }
 
 #[laravel::test]
+async fn a_token_works_at_the_server_that_the_client_asked_for_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    // Linh lets the newsroom's script read through the API of The Forge.
+    let page = app
+        .get(authorize_at(&client_id, "read", FORGE_API))
+        .acting_as_past_challenge(&linh)
+        .await;
+    page.assert_halogen()
+        .equals("server.url", FORGE_API)
+        .equals("server.label", "HTTP API of The Forge")
+        .equals("isStepUp", false);
+    let code = code_of(&allow(&app, &linh, &page, &["read"]).await);
+    exchange_at(&app, &client_id, &code, VERIFIER, MCP)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_target");
+    // Her consent answers the request again at once.
+    let code = code_of(
+        &app.get(authorize_at(&client_id, "read", FORGE_API))
+            .acting_as_past_challenge(&linh)
+            .await,
+    );
+    let api = exchange_at(&app, &client_id, &code, VERIFIER, FORGE_API).await;
+    api.assert_ok();
+    let api = text(&api.json(), "access_token").to_owned();
+    assert_eq!(api_status_in(&app, &linh, &api, &forge).await, 200);
+    call(&app, &linh, &api).await.assert_status(401);
+    assert_eq!(status_in(&app, &linh, &api, &forge).await, 401);
+
+    // Her consent to the API opens nothing at the MCP server, which asks for its own, with Read shown as allowed.
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    page.assert_halogen()
+        .equals("server.label", "MCP server")
+        .equals("isStepUp", true)
+        .equals("scopes.0.isGranted", true);
+    let mcp = exchange(
+        &app,
+        &client_id,
+        &code_of(&allow(&app, &linh, &page, &["read"]).await),
+        VERIFIER,
+    )
+    .await;
+    mcp.assert_ok();
+    let mcp = mcp.json();
+    call(&app, &linh, text(&mcp, "access_token")).await.assert_ok();
+    assert_eq!(status_in(&app, &linh, text(&mcp, "access_token"), &forge).await, 200);
+    assert_eq!(
+        api_status_in(&app, &linh, text(&mcp, "access_token"), &forge).await,
+        401
+    );
+
+    // A refresh token stays with its server.
+    let refresh = |resource: &str| {
+        app.post("/admin/oauth/token").form(json!({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": mcp["refresh_token"],
+            "resource": resource,
+        }))
+    };
+    refresh(FORGE_API)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_target");
+    let refreshed = refresh(MCP).await;
+    refreshed.assert_ok();
+    assert_eq!(
+        api_status_in(&app, &linh, text(&refreshed.json(), "access_token"), &forge).await,
+        401
+    );
+    Ok(())
+}
+
+async fn page_at(app: &Application, linh: &User, client_id: &str, resource: &str) -> TestResponse {
+    let page = app
+        .get(authorize_at(client_id, "read", resource))
+        .acting_as_past_challenge(linh)
+        .await;
+    page.assert_ok();
+    page
+}
+
+#[laravel::test]
+async fn a_token_for_one_title_s_url_works_in_that_title_alone(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    // Linh lets the client into every title, and it asks for The Forge's MCP URL.
+    let page = page_at(&app, &linh, &client_id, FORGE_MCP).await;
+    page.assert_halogen()
+        .equals("server.label", "MCP server of The Forge")
+        .has_count("tenantOptions", 2);
+    let code = code_of(&allow(&app, &linh, &page, &["read"]).await);
+    let tokens = exchange_at(&app, &client_id, &code, VERIFIER, FORGE_MCP).await;
+    tokens.assert_ok();
+    let token = text(&tokens.json(), "access_token").to_owned();
+    assert_eq!(status_in(&app, &linh, &token, &forge).await, 200);
+    assert_eq!(status_in(&app, &linh, &token, &anvil).await, 401);
+    call(&app, &linh, &token).await.assert_status(401);
+
+    // Her consent answers The Anvil's MCP URL at once.
+    let again = app
+        .get(authorize_at(&client_id, "read", "http://localhost/admin/anvil/mcp"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    code_of(&again);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_client_asks_for_no_title_s_url_that_the_user_doesn_t_work_for(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let client_id = register(&app).await;
+
+    // The editor works for The Forge alone.
+    let page = app
+        .get(authorize_at(&client_id, "read", ANVIL_API))
+        .acting_as_past_challenge(&editor)
+        .await;
+    let location = page.header("location").expect("the answer goes back to the client");
+    assert_eq!(param(location, "error").as_deref(), Some("invalid_target"));
+    assert!(param(location, "code").is_none());
+    Ok(())
+}
+
+#[laravel::test]
 async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let events = event::fake();
@@ -840,7 +992,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     let claude = access.clients.first().expect("the profile lists the client");
     assert_eq!(claude.name, "Claude");
     assert_eq!(claude.host.as_deref(), Some("127.0.0.1"));
-    assert_eq!(claude.grant.scopes, ["read"]);
+    assert_eq!(claude.servers[0].grant.scopes, ["read"]);
     app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
         .acting_as_past_challenge(&linh)
         .from("http://localhost/admin/forge/profile")

@@ -20,6 +20,7 @@ pub(crate) struct Ai<U> {
     pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) mcp: Option<Mcp>,
     pub(crate) oauth: Option<Oauth<U>>,
+    pub(crate) has_registration: bool,
     pub(crate) api: Option<Api>,
     pub(crate) openapi: Arc<OnceLock<String>>,
 }
@@ -30,6 +31,7 @@ impl<U> Default for Ai<U> {
             access_tokens: None,
             mcp: None,
             oauth: None,
+            has_registration: false,
             api: None,
             openapi: Arc::default(),
         }
@@ -42,6 +44,7 @@ impl<U> Clone for Ai<U> {
             access_tokens: self.access_tokens.clone(),
             mcp: self.mcp.clone(),
             oauth: self.oauth.clone(),
+            has_registration: self.has_registration,
             api: self.api.clone(),
             openapi: Arc::clone(&self.openapi),
         }
@@ -58,10 +61,11 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Serves the panel's MCP server at `{panel}/mcp`, with `mcp`'s settings, such as
+    /// Serves the panel's MCP server at `{panel}/mcp`, and in a panel with tenants under each tenant
+    /// at `{panel}/{tenant}/mcp` too, with `mcp`'s settings, such as
     /// `Mcp::new().token_prefix("forge_").max_token_lifetime(30.days())`, through which AI clients
     /// act as the panel's users with a [personal access token](Panel::access_tokens) or, with
-    /// [`Mcp::oauth`], an OAuth access token, each within its grant. The route has no session and no
+    /// [`Panel::oauth`], an OAuth access token, each within its grant. The route has no session and no
     /// CSRF token: the resource server authenticates each request, and answers a client without a
     /// credential with MCP's `401` challenge rather than the login page. The protected resource's
     /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`. Each resource opens
@@ -74,13 +78,14 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Serves the panel's HTTP API at `{panel}/api`, or in a panel with tenants under each tenant at
     /// `{panel}/{tenant}/api`, with `api`'s settings, such as `Api::new().search()`, through which
-    /// scripts act as the panel's users with a [personal access token](Panel::access_tokens), within
-    /// its scopes and the user's policies. Its routes have no session, no CSRF token and no Inertia:
-    /// a request without a credential gets a `401` challenge as a problem, never the login page. Each
-    /// resource opens what its [`ApiAccess`](crate::api::ApiAccess) declares, nothing by default, and
+    /// scripts act as the panel's users with a [personal access token](Panel::access_tokens) or, with
+    /// [`Panel::oauth`], an OAuth access token, within its scopes and the user's policies. Its routes
+    /// have no session, no CSRF token and no Inertia: a request without a credential gets a `401`
+    /// challenge as a problem, never the login page. Each resource opens what its
+    /// [`ApiAccess`](crate::api::ApiAccess) declares, nothing by default, and
     /// `GET {panel}/api/openapi.json` describes it.
     ///
-    /// The panel fails to boot when it keeps no personal access tokens, which the API takes.
+    /// The panel fails to boot when it takes neither personal access tokens nor OAuth tokens.
     pub fn api(mut self, api: Api) -> Self {
         self.checks.sets("api");
         self.ai.api = Some(api);
@@ -111,15 +116,30 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
-    /// on, in the host type `S`, which `#[derive(halogen::OauthStore)]` declares over the models that
-    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
-    /// the tokens, and the links between an organization's identity provider's users and the panel's,
-    /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
-    /// or were revoked more than a day ago.
+    /// Turns on the panel's OAuth 2.1 authorization server, with which clients such as Claude and
+    /// ChatGPT connect to its [MCP server](Self::mcp) and its [HTTP API](Self::api) as a user, once
+    /// the user allows them on the panel's consent page. Each token works at the server that it was
+    /// issued for alone. The server's tables are those of the host type `S`, which
+    /// `#[derive(halogen::OauthStore)]` declares over the models that `halogen:install --ai` writes:
+    /// the clients, the users' consents, the authorization codes, the tokens, and the links between an
+    /// organization's identity provider's users and the panel's, which its grant finds a user
+    /// through. `halogen:prune` deletes the codes and tokens that expired or were revoked more than a
+    /// day ago.
+    ///
+    /// The panel fails to boot when it serves neither an MCP server nor an HTTP API.
     pub fn oauth<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
         self.checks.sets("oauth");
         self.ai.oauth = Some(Oauth::of::<S>());
+        self
+    }
+
+    /// Lets clients without a Client ID Metadata Document register themselves (RFC 7591) at
+    /// `{panel}/oauth/register`, as a fallback for those that predate the documents. Off unless set,
+    /// since a registration is a client that nobody vouches for.
+    ///
+    /// The panel fails to boot without [`oauth`](Self::oauth).
+    pub fn dynamic_client_registration(mut self) -> Self {
+        self.ai.has_registration = true;
         self
     }
 }
@@ -205,34 +225,26 @@ fn identity_provider_problem<U>(panel: &AnyPanel<U>, config: Option<&Config>) ->
 
 fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
-    let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
-    if let Some(mcp) = &panel.ai.mcp {
-        if panel.ai.access_tokens.is_none() && !mcp.has_oauth {
+    let ai = &panel.ai;
+    if let Some(mcp) = &ai.mcp {
+        if ai.access_tokens.is_none() && ai.oauth.is_none() {
             problems.push(
                 "its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, \
-                 or turn OAuth on with `Mcp::new().oauth()`"
+                 or let clients ask for access with `.oauth::<S>()`"
                     .to_owned(),
-            );
-        }
-        if mcp.has_dynamic_client_registration && !mcp.has_oauth {
-            problems.push(
-                "it lets clients register without an authorization server: add `.oauth()` to its `Mcp`".to_owned(),
             );
         }
         problems.extend(open_action_problems(panel, "its MCP server opens", &mcp.actions));
     }
-    if has_oauth && panel.ai.oauth.is_none() {
+    if ai.oauth.is_some() && ai.mcp.is_none() && ai.api.is_none() {
         problems.push(
-            "its MCP server turns OAuth on without the server's tables: name them with `.oauth::<S>()`, \
-             which `halogen:install --ai` writes"
+            "its OAuth server issues tokens for an MCP server or an HTTP API, which the panel has neither of: add \
+             `.mcp(Mcp::new())` or `.api(Api::new())`, or drop `.oauth::<S>()`"
                 .to_owned(),
         );
     }
-    if !has_oauth && panel.ai.oauth.is_some() {
-        problems.push(
-            "it names the OAuth server's tables, but no MCP server turns OAuth on: add `.mcp(Mcp::new().oauth())`"
-                .to_owned(),
-        );
+    if ai.has_registration && ai.oauth.is_none() {
+        problems.push("it lets clients register without an authorization server: add `.oauth::<S>()`".to_owned());
     }
     problems
 }
@@ -244,8 +256,8 @@ fn api_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     if !crate::api::auth::takes_credentials(panel) {
         problems.push(
-            "its API takes personal access tokens, which the panel keeps none of: add \
-             `.access_tokens::<S>()`, with the model that `halogen:install --ai` writes"
+            "its API accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or let \
+             clients ask for access with `.oauth::<S>()`"
                 .to_owned(),
         );
     }

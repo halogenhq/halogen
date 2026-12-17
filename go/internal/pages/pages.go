@@ -140,6 +140,7 @@ type OAuthAuthorize struct {
 	Scopes            []schema.ConsentScope    `json:"scopes"`
 	SelectedResources []string                 `json:"selectedResources"`
 	SelectedTenants   []string                 `json:"selectedTenants,omitzero"`
+	Server            schema.OAuthServer       `json:"server"`
 	TenantOptions     []schema.AITenantOption  `json:"tenantOptions,omitzero"`
 	URL               string                   `json:"url"`
 }

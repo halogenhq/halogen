@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/table"
@@ -70,13 +71,13 @@ func TestTheProtectedResourceNamesTheAuthorizationServerThatThePanelHas(t *testi
 	client.PostJSON("/admin/oauth/register", map[string]any{"redirect_uris": []string{"https://client.example.com/callback"}}).AssertNotFound()
 }
 
-func TestAPanelServesMCPOnlyWithACredentialAndOAuthOnlyWithMCP(t *testing.T) {
+func TestAPanelServesMCPOnlyWithACredentialAndOAuthOnlyWithAServer(t *testing.T) {
 	for name, test := range map[string]struct {
 		panel *halogen.Panel[user]
 		want  string
 	}{
 		"no credential": {halogen.NewPanel("admin", everyone).MCP(mcp.New()), "its MCP server accepts no credential: keep personal access tokens with AccessTokens("},
-		"no server":     {halogen.NewPanel("admin", everyone).OAuth(ai.NewOAuthServer("halogen_oauth")), "its OAuth server issues tokens for an MCP server, which the panel has none of: add MCP(mcp.New()), or drop OAuth"},
+		"no server":     {halogen.NewPanel("admin", everyone).OAuth(ai.NewOAuthServer("halogen_oauth")), "its OAuth server issues tokens for an MCP server or an HTTP API, which the panel has neither of: add MCP(mcp.New()) or API(api.New()), or drop OAuth"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if message := boot(t, test.panel.Renderer(halogentest.NewFixtureRenderer())); !strings.Contains(message, "halogen: the admin panel: "+test.want) {
@@ -84,6 +85,22 @@ func TestAPanelServesMCPOnlyWithACredentialAndOAuthOnlyWithMCP(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAnAPIAloneTakesTheTokensOfTheAuthorizationServer(t *testing.T) {
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		OAuth(ai.NewOAuthServer("halogen_oauth")).
+		API(api.New())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+
+	client.GetJSON("/.well-known/oauth-authorization-server/admin").AssertOK().
+		AssertJSONPath("issuer", "http://example.com/admin").
+		AssertJSONPath("grant_types_supported", []any{"authorization_code", "refresh_token"})
+	client.GetJSON("/.well-known/oauth-protected-resource/admin/api").AssertOK().
+		AssertJSONPath("resource", "http://example.com/admin/api").
+		AssertJSONPath("authorization_servers", []any{"http://example.com/admin"})
+	client.GetJSON("/.well-known/oauth-protected-resource/admin/mcp").AssertNotFound()
 }
 
 func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {

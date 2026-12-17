@@ -19,7 +19,7 @@ A staff member can ship an order from a page, ask an assistant to ship it or run
 |---|---|---|---|
 | Client | Panel user | Assistant acting for a user | Script acting for a user |
 | Example path | `/admin/orders` | `POST /admin/mcp` | `/admin/api/orders` |
-| Credential | Browser session | Personal access token or OAuth access token | Personal access token |
+| Credential | Browser session | Personal access token or OAuth access token | Personal access token or OAuth access token |
 | Default resource access once enabled | Registered pages | Reads | None |
 | Response | Pages, field errors and toasts | Structured tool results and errors | JSON, entity tags and problem details |
 

@@ -216,7 +216,7 @@ func TestClaudesFirstIDJAGConnectsItUntilMinhRevokesIt(t *testing.T) {
 	// Minh's profile lists the connection, marked with the identity provider, and Revoke stops it.
 	browser := tests.As(t, newsroom.app, models.RoleEditor).WithoutRedirects()
 	access := halogentest.ReadAIAccess(t, browser.Get("/admin/forge/profile").AssertOK())
-	if len(access.Clients) != 1 || access.Clients[0].Name != "Claude" || access.Clients[0].Issuer == nil || *access.Clients[0].Issuer != idpIssuer {
+	if len(access.Clients) != 1 || access.Clients[0].Name != "Claude" || access.Clients[0].Servers[0].Issuer == nil || *access.Clients[0].Servers[0].Issuer != idpIssuer {
 		t.Fatalf("the profile lists %+v", access.Clients)
 	}
 	browser.From("/admin/forge/profile").Delete(*access.ClientsURL + "/" + access.Clients[0].ID).AssertRedirectBack()

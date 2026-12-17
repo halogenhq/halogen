@@ -64,7 +64,7 @@ The panel refuses to boot an access that opens an action, a bulk action or a del
 - The value of `RecordTitleAttribute` stands in for the title that `RecordTitleFunc` computes, or the route key where that attribute is kept out too. The global search titles its matches the same way, without details.
 - A run's outcomes carry no title, queued or not.
 
-In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 

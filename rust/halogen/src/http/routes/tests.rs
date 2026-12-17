@@ -188,7 +188,7 @@ impl OauthStore<Staff> for Stores {
         unreachable!()
     }
 
-    async fn consent(_staff: &Staff, _client: &str) -> laravel::Result<Option<Consent>> {
+    async fn consent(_staff: &Staff, _client: &str, _resource: &str) -> laravel::Result<Option<Consent>> {
         unreachable!()
     }
 
@@ -306,7 +306,8 @@ fn application() -> Application {
         .database_notifications::<Stores>()
         .access_tokens::<Stores>()
         .oauth::<Stores>()
-        .mcp(Mcp::new().oauth().dynamic_client_registration())
+        .dynamic_client_registration()
+        .mcp(Mcp::new())
         .api(Api::new())
         .global_search_provider(FakeGlobalSearchProvider::new("help", "Help"))
         .locales(["en", "vi"])

@@ -330,15 +330,11 @@
         },
         "AiClientItem": {
             "additionalProperties": false,
-            "description": "An AI client that the user connected through OAuth, or that their organization's identity\nprovider granted access.",
+            "description": "An AI client that the user connected through OAuth, or that their organization's identity\nprovider granted access, with what it may do at each of the panel's servers. Revoke takes it\nfrom all of them.",
             "properties": {
                 "connectedAt": {
                     "description": "When the user, or the identity provider, first granted it access, as an RFC 3339 instant.",
                     "type": "string"
-                },
-                "grant": {
-                    "$ref": "#/$defs/AiGrantSummary",
-                    "description": "What the client may do."
                 },
                 "host": {
                     "description": "The host that the client's metadata names, such as `claude.ai`.",
@@ -346,10 +342,6 @@
                 },
                 "id": {
                     "description": "The client's ID, which Revoke names.",
-                    "type": "string"
-                },
-                "issuer": {
-                    "description": "The identity provider that granted the access, for a connection that the organization\nmanages, or none for the user's own consent.",
                     "type": "string"
                 },
                 "lastUsedAt": {
@@ -363,13 +355,44 @@
                 "name": {
                     "description": "The client's name, from its metadata.",
                     "type": "string"
+                },
+                "servers": {
+                    "description": "What the client may do at each server that it was let in, the MCP server before the API.",
+                    "items": {
+                        "$ref": "#/$defs/AiClientServer"
+                    },
+                    "minItems": 1,
+                    "type": "array"
                 }
             },
             "required": [
                 "id",
                 "name",
-                "grant",
+                "servers",
                 "connectedAt"
+            ],
+            "type": "object"
+        },
+        "AiClientServer": {
+            "additionalProperties": false,
+            "description": "What an AI client may do at one of the panel's servers: its MCP server or its HTTP API.",
+            "properties": {
+                "grant": {
+                    "$ref": "#/$defs/AiGrantSummary",
+                    "description": "What the client may do there."
+                },
+                "issuer": {
+                    "description": "The identity provider that granted the access, for a connection that the organization\nmanages, or none for the user's own consent.",
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The server's name, such as `MCP server` or `HTTP API`.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "label",
+                "grant"
             ],
             "type": "object"
         },
@@ -1916,7 +1939,7 @@
             "type": "object"
         },
         "OauthAuthorizeProps": {
-            "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP\nclient act as them: it names the client and where it sends the user back, lists the scopes it\nasks for, which the user may untick, and the resources and the tenants that the user may narrow\nthem to, before Allow or Deny.",
+            "description": "The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets a client\nact as them at one of the panel's servers, its MCP server or its HTTP API: it names the client,\nthe server and where the client sends the user back, lists the scopes it asks for, which the\nuser may untick, and the resources and the tenants that the user may narrow them to, before\nAllow or Deny.",
             "type": "object",
             "allOf": [
                 {
@@ -1930,7 +1953,7 @@
                             "description": "The client that asks."
                         },
                         "isStepUp": {
-                            "description": "Whether the user let the client in before, so that the page asks only for what the client\nadds: a step-up.",
+                            "description": "Whether the user let the client in before, at this server or another, so that the page asks\nonly for what the client adds: a step-up.",
                             "type": "boolean"
                         },
                         "redirectUri": {
@@ -1949,7 +1972,7 @@
                             "type": "array"
                         },
                         "scopes": {
-                            "description": "The scopes that the client asks for, in their order from the least to the most privileged.",
+                            "description": "The scopes that the client asks for, in their order from the least to the most privileged.\nOne that the client holds at any of the panel's servers shows as granted.",
                             "items": {
                                 "$ref": "#/$defs/ConsentScope"
                             },
@@ -1961,6 +1984,10 @@
                                 "type": "string"
                             },
                             "type": "array"
+                        },
+                        "server": {
+                            "$ref": "#/$defs/OauthServer",
+                            "description": "The server that the client asks to act at."
                         },
                         "selectedTenants": {
                             "description": "The keys of the tenants that the user limited the client to before, which the page starts\nwith, or none for a client that works wherever the user does.",
@@ -1989,7 +2016,8 @@
                         "scopes",
                         "resources",
                         "selectedResources",
-                        "isStepUp"
+                        "isStepUp",
+                        "server"
                     ]
                 }
             ],
@@ -2019,6 +2047,25 @@
             "required": [
                 "name",
                 "host"
+            ],
+            "type": "object"
+        },
+        "OauthServer": {
+            "additionalProperties": false,
+            "description": "A server of the panel that a client asks to act at.",
+            "properties": {
+                "label": {
+                    "description": "Its name, such as `HTTP API` or `MCP server of The Forge`.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "Its URL, which the token is bound to (RFC 8707).",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "label"
             ],
             "type": "object"
         },

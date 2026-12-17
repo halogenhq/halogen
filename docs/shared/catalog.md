@@ -82,25 +82,25 @@ The table counts the keys in the repository's English catalog, including individ
 
 | Group | Keys |
 |---|---|
-| `actions` | 49 |
-| `activity` | 35 |
-| `ai` | 55 |
-| `auth` | 146 |
+| `actions` | 50 |
+| `activity` | 41 |
+| `ai` | 64 |
+| `auth` | 150 |
 | `bulk_actions` | 14 |
 | `command_palette` | 12 |
 | `controls` | 5 |
 | `discussions` | 38 |
 | `errors` | 30 |
 | `exports` | 22 |
-| `forms` | 219 |
+| `forms` | 226 |
 | `global_search` | 4 |
-| `imports` | 40 |
+| `imports` | 46 |
 | `infolists` | 1 |
 | `layout` | 19 |
-| `mcp` | 6 |
+| `mcp` | 2 |
 | `network` | 4 |
 | `notifications` | 14 |
-| `oauth` | 17 |
+| `oauth` | 25 |
 | `pages` | 1 |
 | `realtime` | 8 |
 | `relation_managers` | 7 |

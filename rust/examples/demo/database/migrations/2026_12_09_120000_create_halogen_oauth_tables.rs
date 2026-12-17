@@ -21,11 +21,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign_ulid("oauth_client_id")
                 .references("halogen_oauth_clients")
                 .cascade_on_delete();
+            table.string("resource");
             table.json("scopes");
             table.string("issuer").nullable();
             table.timestamps();
 
-            table.unique(["user_id", "oauth_client_id"]);
+            table.unique(["user_id", "oauth_client_id", "resource"]);
         })
         .await?;
     tx.schema()

@@ -34,7 +34,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Resources/View` | `record`, `entryUrls`, `headerActions`, `actionStates`, `canView`, `relationManagers`, `headerWidgets`, `footerWidgets` |
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
-| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `tenantOptions`, `selectedTenants`, `isStepUp` |
+| `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `server`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `tenantOptions`, `selectedTenants`, `isStepUp` |
 
 ## Shared props
 
@@ -340,13 +340,14 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | Prop | Presence | Meaning |
 |---|---|---|
 | `client` | Required | The client that asks. |
-| `isStepUp` | Required | Whether the user let the client in before, so that the page asks only for what the client adds: a step-up. |
+| `isStepUp` | Required | Whether the user let the client in before, at this server or another, so that the page asks only for what the client adds: a step-up. |
 | `redirectUri` | Required | Where the client sends the user back, exactly as it registered it. |
 | `request` | Required | The pending authorization request that the answer is for, which the server takes once. |
 | `resources` | Required | The resources that the user may narrow the scopes to, by their slugs, all of them unless the user picks some. |
-| `scopes` | Required | The scopes that the client asks for, in their order from the least to the most privileged. |
+| `scopes` | Required | The scopes that the client asks for, in their order from the least to the most privileged. One that the client holds at any of the panel's servers shows as granted. |
 | `selectedResources` | Required | The resources that the request narrowed its scopes to already, which the page starts with, or none for every resource. |
 | `selectedTenants` | Optional | The keys of the tenants that the user limited the client to before, which the page starts with, or none for a client that works wherever the user does. |
+| `server` | Required | The server that the client asks to act at: its `url`, the token's `resource`, and its `label`, such as `MCP server` or `HTTP API of The Forge`. |
 | `tenantOptions` | Optional | The user's tenants, which the client works in all of, and in those that the user joins later, unless the user picks some. None in a panel without tenants. |
 | `url` | Required | Where the answer posts, as `{ request, allow, scopes, resources, tenants }`. |
 
