@@ -65,7 +65,7 @@ The table of runs reads `health_history`, which keeps five days. An application 
 
 | halogen | halogen-health |
 |---|---|
-| 0.4 | 0.1 |
+| 0.4, from 0.4.1 | 0.1 |
 
 The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
 

@@ -1677,9 +1677,9 @@ dependencies = [
 
 [[package]]
 name = "halogen"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8378929e39bf23677c2c6cf777b5d3f3c586010228497c61cfdc265d681fc67"
+checksum = "5aaf3cb441da76a35f59973970a0c0746e8527e7d17b44fc591b6a5373a45ec0"
 dependencies = [
  "aide",
  "ammonia",
@@ -1735,9 +1735,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-macros"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f341bad6286b14563fc572d226fc0cfff35426dea31cbae3e18bd2f9470c7853"
+checksum = "7f52741958be873dacdc35148410c2a52c972c14b2df970ae842d663cf3e6af4"
 dependencies = [
  "darling",
  "halogen-schema",
@@ -1749,9 +1749,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-react"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9b542778412550ce0f1afae9e4f79928ec45556cfb194fc103232fe4a212b42"
+checksum = "ffbf6e7e9ad03f83550415f9f572b717352b46c4495e0a06220b0a6e635e3830"
 dependencies = [
  "halogen",
  "laravel-rust",
@@ -1759,9 +1759,9 @@ dependencies = [
 
 [[package]]
 name = "halogen-schema"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "920e78c2c926213f5d074a5a8d9c02c7ab87635b486bdb2cb5fd88b274b07af0"
+checksum = "1cb0ef49b9b0fcf6a533857f8f0677751859e1be6dc3fb24671a61b44c141a42"
 dependencies = [
  "pluralizer",
  "serde",
