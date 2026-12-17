@@ -86,6 +86,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
 - `without_activity_log` on a schema page leaves its header actions' runs out of the activity log beside its saves, and the boot refuses it only on a page with neither.
 - Under tenants, the Activity page shows an entry without a record, such as an export's download, under the tenant that it ran under alone. An entry written under no tenant, such as a login, shows under each.
+- A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
+- A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
 
 ### Fixed
 
