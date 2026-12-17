@@ -5,6 +5,7 @@ import { Fragment, memo } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
+import { AssistantButton } from '@/components/assistant/assistant-button';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { controlSurface } from '@/components/fields/control-state';
 import { PanelLink } from '@/components/panel-link';
@@ -98,6 +99,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcru
                 <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
                 <RenderHook hook="globalSearchAfter" />
+                <AssistantButton />
                 <DatabaseNotificationsTrigger placement="topbar" />
                 <NavUser placement="topbar" />
                 <RenderHook hook="topbarEnd" />
