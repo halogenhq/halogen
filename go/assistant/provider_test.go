@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"os"
@@ -284,6 +285,19 @@ func TestAWireSendsAgainOnlyWhatMayPassLater(t *testing.T) {
 		}
 		if sent := len(fake.Sent()); sent != want {
 			t.Errorf("a %d was sent %d times, not %d", status, sent, want)
+		}
+	}
+}
+
+func TestAProviderShowsNoKeyInAFormatOrALog(t *testing.T) {
+	const key = "sk-conformance-never-shown"
+	for _, provider := range []TextProvider{NewAnthropic(key), NewOpenAI(key), NewOpenAICompatible("http://localhost:11434/v1").APIKey(key)} {
+		var logged strings.Builder
+		slog.New(slog.NewJSONHandler(&logged, nil)).Info("provider", "provider", provider)
+		for _, text := range []string{fmt.Sprintf("%v", provider), fmt.Sprintf("%+v", provider), fmt.Sprintf("%#v", provider), logged.String()} {
+			if strings.Contains(text, key) {
+				t.Errorf("%T shows its key: %s", provider, text)
+			}
 		}
 	}
 }

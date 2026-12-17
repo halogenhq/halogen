@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"iter"
+	"log/slog"
 	"strings"
 
 	"go.laravel.com/httpclient"
@@ -291,3 +292,12 @@ func anthropicReason(reason string) FinishReason {
 
 	return FinishReasonUnknown
 }
+
+// String shows the provider without its key.
+func (a *Anthropic) String() string { return withoutKey("Anthropic", a.baseURL, a.model) }
+
+// GoString shows the provider without its key, for %#v.
+func (a *Anthropic) GoString() string { return a.String() }
+
+// LogValue logs the provider without its key.
+func (a *Anthropic) LogValue() slog.Value { return slog.StringValue(a.String()) }

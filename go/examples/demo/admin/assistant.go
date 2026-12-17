@@ -90,8 +90,8 @@ func (s *Scripted) StreamStep(_ context.Context, request assistant.StepRequest) 
 }
 
 // read finds the question of the last user message, the steps that its run
-// took, the outputs of the run's calls in order, and the error of a call
-// that failed or was declined in the last step.
+// took, the outputs of the run's calls in order, and the error of the first
+// call since the question that failed or was declined.
 func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Value, string) {
 	last := -1
 	for i, message := range messages {
@@ -117,11 +117,10 @@ func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Valu
 		case assistant.RoleAssistant:
 			taken++
 		case assistant.RoleTool:
-			failure = ""
 			for _, part := range message.Content {
 				if result, ok := part.(assistant.ToolResult); ok {
 					outputs = append(outputs, jsontext.Value(result.Output))
-					if result.Failed || result.Denied {
+					if (result.Failed || result.Denied) && failure == "" {
 						failure = errorOf(result.Output)
 					}
 				}
@@ -135,7 +134,7 @@ func (s *Scripted) read(messages []assistant.Message) (int, int, []jsontext.Valu
 func (s *Scripted) otherwise() string {
 	asks := make([]string, len(s.script.Questions))
 	for i, question := range s.script.Questions {
-		asks[i] = "“" + question.Ask + "”"
+		asks[i] = question.Ask
 	}
 
 	return strings.ReplaceAll(s.script.Otherwise, "{questions}", strings.Join(asks, ", "))
