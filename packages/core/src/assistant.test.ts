@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { http, type HttpRequestConfig } from '@inertiajs/core';
+import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
     conversationUrl,
@@ -82,16 +82,19 @@ describe('createConversation', () => {
         expect(MESSAGE_LIMIT).toBe(10_000);
     });
 
-    it("shows an answer at once, and the stream's replay in place of the message", async () => {
+    it("shows an answer at once, the stream's replay in place of the message, and what the write changed", async () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
         const { conversation } = session();
+        const input = { resource: 'posts', action: 'publish-selected' };
         const waiting: MessageChunk[] = [
             { type: 'start', messageId: 'm1', messageMetadata: metadata('running') },
-            { type: 'tool-input-available', toolCallId: 't1', toolName: 'run-action', input: {}, dynamic: true },
+            { type: 'tool-input-available', toolCallId: 't1', toolName: 'run-action', input, dynamic: true },
             { type: 'tool-approval-request', toolCallId: 't1', approvalId: 'a1', approvalDescriptor: proposal },
             { type: 'finish', messageMetadata: metadata('awaitingApproval') },
         ];
         fetch.mockResolvedValueOnce(stream(...waiting));
         await conversation.send('Publish the ready ones');
+        expect(reload).not.toHaveBeenCalled();
         let answer: (response: Response) => void = () => {};
         fetch.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
         const answering = conversation.answer([{ id: 'a1', approved: true }]);
@@ -109,6 +112,24 @@ describe('createConversation', () => {
         expect(asked().at(-1)).toBe('POST /admin/assistant/conversations/c1/approvals');
         expect(conversation.getSnapshot().messages).toHaveLength(2);
         expect(shown()).toMatchObject({ state: 'output-available', output: { summary: 'Published 2 posts' } });
+        await vi.waitFor(() =>
+            expect(reload).toHaveBeenCalledExactlyOnceWith({
+                except: ['record'],
+                invalidateCacheTags: ['halogen:posts'],
+                preserveErrors: true,
+            }),
+        );
+
+        // The run's replay repeats an output that the page shows already.
+        fetch.mockResolvedValueOnce(
+            stream(...waiting.slice(0, 2), {
+                type: 'tool-output-available',
+                toolCallId: 't1',
+                output: { summary: 'Published 2 posts' },
+            }),
+        );
+        await conversation.follow();
+        expect(reload).toHaveBeenCalledOnce();
     });
 
     it('opens a conversation and follows the run that goes on, again as the network comes back', async () => {
