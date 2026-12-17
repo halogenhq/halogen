@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::form::relation_name;
+use crate::form::{Secret, relation_name};
 use crate::resource::BoxFuture;
 use crate::tenancy::ownership::owner_of;
 
@@ -361,7 +361,7 @@ impl RelationSource {
 #[diagnostic::on_unimplemented(
     message = "a text input can't edit a column of type `{Self}`",
     label = "this column isn't text, a number or an IP address",
-    note = "`TextInput` takes a `String`, `PasswordHash`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
+    note = "`TextInput` takes a `String`, `PasswordHash`, `Secret`, integer, `f32`, `f64`, `Decimal` or `IpAddr` column, or an `Option` of one but a `PasswordHash`; use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`"
 )]
 pub trait TextInputValue: sealed::Sealed {
     /// Whether the column takes `null`, which an empty input then writes.
@@ -373,7 +373,8 @@ pub trait TextInputValue: sealed::Sealed {
     /// Whether the column holds whole numbers only.
     const INTEGER: bool;
 
-    /// Whether the column holds a password hash, which the input masks and never fills.
+    /// Whether the column holds a password hash or a [`Secret`](crate::form::Secret), which the input
+    /// masks and never fills.
     const PASSWORD: bool;
 
     /// Whether the column holds a `Decimal`, which the input asks for as text that reads as a
@@ -408,6 +409,8 @@ text_input_value! {
     String => false, false, false, false;
     Option<String> => true, false, false, false;
     PasswordHash => false, false, false, true;
+    Secret => false, false, false, true;
+    Option<Secret> => true, false, false, true;
     f32 => false, true, false, false;
     f64 => false, true, false, false;
     Option<f32> => true, true, false, false;
@@ -483,6 +486,14 @@ impl Text for Option<String> {
 
 impl Text for PasswordHash {
     const NULLABLE: bool = false;
+}
+
+impl Text for Secret {
+    const NULLABLE: bool = false;
+}
+
+impl Text for Option<Secret> {
+    const NULLABLE: bool = true;
 }
 
 /// A column type that a search can look in: a table's searchable column, or the title of a

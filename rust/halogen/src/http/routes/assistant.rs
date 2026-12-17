@@ -1,8 +1,7 @@
-use laravel::prelude::*;
 use laravel::routing::Router;
 
 use super::WriteSession;
-use crate::http::handlers::conversations;
+use crate::http::handlers::{conversations, screen_calls};
 use crate::{PanelId, PanelUser};
 
 // The assistant's routes, under the panel's path or its tenant's. A running answer holds no lock on the session.
@@ -20,11 +19,13 @@ pub(super) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         route.get(&format!("{conversation}/run"), conversations::run::<U, I>);
         route.delete(&format!("{conversation}/run"), conversations::stop::<U, I>);
         route.get(&format!("{conversation}/calls/{{call}}"), conversations::call::<U, I>);
-        route.get(&format!("{conversation}/calls/{{call}}/screen"), missing);
-        route.get(&format!("{conversation}/calls/{{call}}/screen/{{part}}"), missing);
+        route.get(
+            &format!("{conversation}/calls/{{call}}/screen"),
+            screen_calls::show::<U, I>,
+        );
+        route.get(
+            &format!("{conversation}/calls/{{call}}/screen/{{part}}"),
+            screen_calls::part::<U, I>,
+        );
     });
-}
-
-pub(super) async fn missing() -> laravel::Result<Response> {
-    Err(laravel::abort(404))
 }

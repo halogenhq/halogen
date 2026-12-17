@@ -130,6 +130,25 @@ pub mod current_password {
     //#endregion forms/text-input/8
 }
 
+pub mod secret {
+    //#region forms/text-input/payment-gateway-key
+    use halogen::form::{Form, Secret, TextInput};
+    use serde::{Deserialize, Serialize};
+
+    /// The payment gateway's settings, whose key no page shows back.
+    #[derive(halogen::Input, Serialize, Deserialize)]
+    pub struct GatewaySettings {
+        payment_gateway_key: Option<Secret>,
+    }
+
+    pub fn form(form: Form<GatewaySettings>) -> Form<GatewaySettings> {
+        form.components((TextInput::new(GatewaySettings::payment_gateway_key)
+            .label("Payment gateway key")
+            .helper_text("Leave it blank to keep the current key."),))
+    }
+    //#endregion forms/text-input/payment-gateway-key
+}
+
 pub mod numeric {
     //#region forms/text-input/9
     use halogen::form::{Form, TextInput};

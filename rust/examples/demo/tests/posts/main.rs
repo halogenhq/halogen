@@ -22,6 +22,7 @@ mod fields;
 mod form;
 mod import;
 mod infolist;
+mod joined_sort;
 mod mcp;
 mod notifications;
 mod option_forms;

@@ -3,6 +3,7 @@ package bind
 import (
 	"cmp"
 	"context"
+	"encoding"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -159,7 +160,7 @@ func NewRecords(choices Choices) (Records, error) {
 		Parse: func(keys []string) ([]any, error) {
 			parsed := make([]any, len(keys))
 			for i, text := range keys {
-				key, err := parsedKey(text, t.FieldByIndex(key.Index).Type)
+				key, err := ParseKey(text, t.FieldByIndex(key.Index).Type)
 				if err != nil {
 					return nil, fmt.Errorf("%q isn't a key of %s: %w", text, t, err)
 				}
@@ -204,7 +205,7 @@ func NewRecords(choices Choices) (Records, error) {
 				offered = offered.WhereIn(keyColumn, choices.Narrow(ctx, query.Base).Select(keyColumn))
 			}
 			if choices.IgnoreRecord && query.Record != "" {
-				if key, err := parsedKey(query.Record, t.FieldByIndex(routed).Type); err == nil {
+				if key, err := ParseKey(query.Record, t.FieldByIndex(routed).Type); err == nil {
 					offered = offered.Where(routeColumn, "!=", key)
 				}
 			}
@@ -222,12 +223,23 @@ func NewRecords(choices Choices) (Records, error) {
 	return records, nil
 }
 
-func parsedKey(text string, of reflect.Type) (any, error) {
+// ParseKey returns text, a key as a request or a route sends it, as a key of
+// the type of: as it is for a string, through UnmarshalText for a type that
+// reads text, such as a UUID, and as JSON otherwise, such as a number.
+func ParseKey(text string, of reflect.Type) (any, error) {
 	value := reflect.New(of)
-	if of.Kind() == reflect.String {
+	decoder, decodes := value.Interface().(encoding.TextUnmarshaler)
+	switch {
+	case of.Kind() == reflect.String:
 		value.Elem().SetString(text)
-	} else if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
-		return nil, err
+	case decodes:
+		if err := decoder.UnmarshalText([]byte(text)); err != nil {
+			return nil, err
+		}
+	default:
+		if err := json.Unmarshal([]byte(text), value.Interface()); err != nil {
+			return nil, err
+		}
 	}
 
 	return value.Elem().Interface(), nil
