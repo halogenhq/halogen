@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { chartColor } from '@halogenhq/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -206,6 +207,20 @@ describe('StatsOverviewWidget', () => {
         expect(published.textContent).toContain('+12% vs the previous 30 days');
         expect(screen.getByText('Pending comments').closest('a')).toBeNull();
         expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
+    });
+
+    it("draws a compared figure's line in its comparison's colour, unless the stat names one", () => {
+        const stroke = (stat: object) => {
+            render(<StatsOverviewWidget data={{ stats: [{ label: 'Readers', value: 29, chart: [3, 1], ...stat }] }} />);
+            const line = document.querySelector('polyline')?.getAttribute('stroke');
+            cleanup();
+            return line;
+        };
+        expect(stroke({ color: 'success', comparison: { change: -0.065, days: 30 } })).toBe(chartColor('danger', 0));
+        expect(stroke({ comparison: { change: 0.1, days: 30 } })).toBe(chartColor('success', 0));
+        expect(stroke({ comparison: { change: 0, days: 30 } })).toBe(chartColor('gray', 0));
+        expect(stroke({ chartColor: 'info', comparison: { change: -0.5, days: 30 } })).toBe(chartColor('info', 0));
+        expect(stroke({ color: 'warning' })).toBe(chartColor('warning', 0));
     });
 
     it('lays out every tile alike, with a sparkline at the end of the value row rather than under the tile', () => {
