@@ -1100,6 +1100,7 @@
     "assistant.send": "Send",
     "assistant.stop": "Stop",
     "assistant.sharing": "Shared with the message",
+    "assistant.context.selection": "Selected :label",
     "assistant.too_long.one": ":count character too many",
     "assistant.too_long.other": ":count characters too many",
     "assistant.try_again": "Try again",
