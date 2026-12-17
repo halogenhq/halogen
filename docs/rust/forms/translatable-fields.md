@@ -27,7 +27,7 @@ A translatable field writes a JSON object from locale to value, such as `{"en": 
 
 ::include[../../../rust/examples/shop/samples/roadmap/forms/translatable-fields.rs#forms/translatable-fields/panel]{meta='title="src/admin/mod.rs"'}
 
-The first locale matters twice. An expression reads its value, and `required` asks for it. A form starts in the reader's own locale when the panel lists it, then in its language's, as `vi` for `vi-VN`, and else in the first.
+The first locale matters twice. An expression reads its value, and `required` asks for it. A form starts in the locale that its address names with `?locale=vi`, then in the reader's own locale when the panel lists it, then in its language's, as `vi` for `vi-VN`, and else in the first.
 
 ## Mark a field translatable
 
@@ -35,7 +35,7 @@ The first locale matters twice. An expression reads its value, and `required` as
 
 ::include[../../../rust/examples/shop/samples/roadmap/forms/translatable-fields.rs#forms/translatable-fields/fields]{meta='title="src/admin/resources/products.rs"'}
 
-The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The browser keeps every locale's unsaved input as the user switches, and submits the whole map.
+The form's schema carries `locales`, the content locales with their labels and the one that it shows first, and each field `translatable`. The edit page, the create page and the View page show a **Content language** switcher above the fields. A switch sends no request: the browser keeps every locale's unsaved input and submits the whole map. The switcher marks a locale in which a field has an error, and one in which a field that the form shows has no value.
 
 ## Require more than one locale
 
