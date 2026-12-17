@@ -45,8 +45,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let page = dashboard.assert_halogen();
 
     // The Website cluster groups Redirects and Check a link under one sidebar item, and the Operations cluster the
-    // queue's pages. A resource's item leads the desk's pages, as Backups does, and a cluster's item takes its place
-    // among them where its first member registers.
+    // queue's pages.
     assert_eq!(
         sidebar(&page),
         json!([

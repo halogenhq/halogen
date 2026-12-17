@@ -66,10 +66,9 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if archive := newsroom.Items[1]; archive.Icon != schema.IconArchive {
 		t.Errorf("the archive's item is %+v", archive)
 	}
-	// A cluster takes the place of its first resource among the resources:
-	// Website, which holds the settings and the Redirects plugin's pages, and
-	// Operations, which holds the queue's. The pages follow them, and the
-	// panel's own items and the plugin's link to Search Console follow those.
+	// The Website cluster holds the settings and the Redirects plugin's pages,
+	// and the Operations cluster the queue's. The panel's own items and the
+	// plugin's link to Search Console close the desk.
 	administration := admin["Administration"]
 	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "/admin/forge/backups", "/admin/forge/operations", "/admin/forge/health", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
 		t.Errorf("Administration is %+v", administration)
