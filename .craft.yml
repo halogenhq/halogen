@@ -1,5 +1,5 @@
-# One product version for the npm packages, the crates and, once Go parity lands, the Go module (D8). The release
-# workflow (.github/workflows/release.yml) runs `craft prepare` and `craft publish`; Craft's docs are at
+# One product version for the npm packages, the crates and the Go module (D8). The release workflow
+# (.github/workflows/release.yml) runs `craft prepare` and `craft publish`; Craft's docs are at
 # https://craft.sentry.dev.
 minVersion: '3.17.0'
 github:
@@ -47,6 +47,9 @@ targets:
   - name: github
     id: product
     tagPrefix: v
-  # The release that completes Go parity adds a second github target, with `id: go`, `tagPrefix: go/v` and
-  # `tagOnly: true`: Go requires a module in a subdirectory to prefix its tags with the directory, so that release
-  # and every one after it tags go/vX.Y.Z on the same commit as vX.Y.Z.
+  # Go requires a module in a subdirectory to prefix its tags with the directory, so go/vX.Y.Z is on vX.Y.Z's commit.
+  # It stays last: the module proxy keeps a version for good.
+  - name: github
+    id: go
+    tagPrefix: go/v
+    tagOnly: true
