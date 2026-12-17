@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -310,7 +311,7 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 	if err != nil {
 		return err
 	}
-	_, precognitive := precognitionOf(req)
+	_, precognitive := validate.PrecognitionOf(req)
 	if carries && r.records.version == nil && !r.withoutVersionCheck && !precognitive {
 		if err := r.checkStoredVersion(req, stored, sent); err != nil {
 			return err

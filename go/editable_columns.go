@@ -13,14 +13,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func choicesToCheck(ctx context.Context, fields, validated []bind.Input) []bind.Input {
-	// A cell can invalidate an unchanged choice that depends on it.
-	if savesSection(ctx) {
-		return fields
-	}
-	return validated
-}
-
 func writesChoice(column bind.Editable, input bind.Input) bool {
 	return column.Relationship == nil || column.Relationship.Model == input.Related
 }

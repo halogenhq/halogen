@@ -47,7 +47,7 @@ func (r *resource) store(req *web.Request) (any, error) {
 	if r.records != nil {
 		return r.createStored(req)
 	}
-	if _, precognitive := precognitionOf(req); precognitive || !r.links() && !hasChildren(r.inputs) && !r.takesFiles(req) && !r.undoesReplaced(req, r.createRecord != nil) {
+	if _, precognitive := validate.PrecognitionOf(req); precognitive || !r.links() && !hasChildren(r.inputs) && !r.takesFiles(req) && !r.undoesReplaced(req, r.createRecord != nil) {
 		return r.insert(req)
 	}
 
@@ -199,7 +199,7 @@ func (r *resource) update(req *web.Request, record any) error {
 	}
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
-	_, precognitive := precognitionOf(req)
+	_, precognitive := validate.PrecognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
 	replaced, _ := req.Context().Value(replacedWriteKey{}).(replacedWrite)
 	opens := checked || r.formLocked != nil || r.links() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(req) || r.undoesReplaced(req, r.replacedSave != nil || replaced.save != nil)
@@ -559,145 +559,90 @@ func (r *resource) validate(req *web.Request, operation schema.Operation, record
 	}
 	req, span := newTrace(r, action).start(req, "validate")
 	defer span.End()
-	fields := imported(req, r.inputs)
-	validate.Clean(req, fields, operation, "")
-	input, err := req.Bind[map[string]any]()
-	if err != nil {
-		return written{}, err
-	}
-	if err := validate.ItemsForProcessing(fields, input); err != nil {
-		return written{}, err
-	}
-	access, err := bind.ResolveAccess(req, fields)
-	if err != nil {
-		return written{}, err
-	}
-	if access, err = r.onRecord(req, access, record); err != nil {
-		return written{}, err
-	}
 	var stored schema.ResourceRecord
 	if record != nil {
+		var err error
 		if stored, err = wire.Record(record); err != nil {
 			return written{}, err
 		}
 	}
-	if operation == schema.OperationEdit {
+	form := validate.Form{
+		Inputs:    imported(req, r.inputs),
+		Operation: operation,
+		Stored:    stored,
+		Rules:     func(field bind.Input) ([]validation.Rule, error) { return r.recordRules(req, field, record) },
+		Whole:     true,
+		Formless:  formless(req),
+		// A cell can invalidate an unchanged choice that depends on it.
+		EveryChoice: savesSection(req),
+	}
+	form.Access = func(access bind.Access, sent map[string]any) (bind.Access, error) {
+		access, err := r.onRecord(req, access, record)
+		if err != nil || operation != schema.OperationEdit {
+			return access, err
+		}
 		locked, err := r.isDisabledFor(stored)
 		if err != nil {
-			return written{}, err
+			return bind.Access{}, err
 		}
 		if locked {
-			access = access.LockAll(fields)
+			access = access.LockAll(form.Inputs)
 		}
 		// A section's save writes the fields it sends alone.
 		if savesSection(req) {
-			access = access.LockAll(slices.DeleteFunc(slices.Clone(fields), func(field bind.Input) bool {
-				_, sent := input[field.Field.Column]
-				return sent
+			access = access.LockAll(slices.DeleteFunc(slices.Clone(form.Inputs), func(field bind.Input) bool {
+				_, isSent := sent[field.Field.Column]
+				return isSent
 			}))
 		}
+		return access, nil
 	}
-	var defaults map[int]jsontext.Value
-	if operation == schema.OperationCreate {
-		if defaults, err = r.defaults(req, input); err != nil {
-			return written{}, err
-		}
-	}
-	values, err := r.startValues(input, operation, stored, defaults)
+	checked, err := validate.Check(r.withUnique(r.withHeldItems(req, record), record), form)
 	if err != nil {
 		return written{}, err
 	}
-	precognition, precognitive := precognitionOf(req)
-	states, unsettled, settled := bind.ResolveStates(fields, values, operation, access)
-	if !settled {
-		var invalid validation.Errors
-		for _, column := range unsettled {
-			if field, ok := r.input(column, operation); ok && (!precognitive || precognition.validates(column)) {
-				invalid.Add(column, fmt.Sprintf("The %s field's expressions never settle.", field.AttributeIn(req)))
-			}
-		}
-		return written{}, &web.InputError{Fields: invalid}
+	if asked, ok := validate.PrecognitionOf(req); ok {
+		return written{}, stepValidation(req, r.inputs, r.stepHooks, operation, asked, checked.Sent)
+	}
+	if err := checkCurrentPasswords(req, form.Fields(checked.Validated), checked.Sent); err != nil {
+		return written{}, err
 	}
 
-	target := validate.Wire(fields, operation)
-	var rules []validation.FieldRules
-	var inputs, defaulted, listed []int
-	var validated []bind.Input
-	for i, field := range fields {
-		column := field.Field.Column
-		value, sent := input[column]
-		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) || field.Field.Extra && !sent && formless(req) {
-			continue
-		}
-		if precognitive && !precognition.validates(column) {
-			continue
-		}
-		validated = append(validated, field)
-		listed = append(listed, i)
-		if _, ok := defaults[i]; ok {
-			defaulted = append(defaulted, i)
-			continue
-		}
-		own := slices.Clone(field.RulesOn(operation, states.IsRequired(column)))
-		if field.Unique {
-			own = append(own, r.unique(req, field, record))
-		}
-		rule, err := r.chosen(req, field, record)
-		if err != nil {
-			return written{}, err
-		}
-		if rule != nil {
-			own = append(own, rule)
-		}
-		for _, extra := range r.columnRules[column] {
-			rules, err := extra(req, record)
-			if err != nil {
-				return written{}, err
-			}
-			own = append(own, rules...)
-		}
-		rules = append(rules, validate.Field{Ptr: target.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.MessagesIn(req)), Label: field.AttributeIn(req)})
-		if (sent || operation == schema.OperationCreate) && field.Dehydrates(value) {
-			inputs = append(inputs, i)
-		}
+	return r.take(form, checked)
+}
+
+// The rules that a field has over the record beside its own.
+func (r *resource) recordRules(ctx context.Context, field bind.Input, record any) ([]validation.Rule, error) {
+	var rules []validation.Rule
+	if field.Unique {
+		rules = append(rules, r.unique(ctx, field, record))
 	}
-	if err := validate.Items(r.withUnique(r.withHeldItems(req, record), record), fields, listed, target, operation, validate.Into(req, target.Interface(), rules...)); err != nil {
-		// The binder reports a value of the wrong type whatever the rules,
-		// and binds every field, which the rules of the named fields may
-		// read.
-		if err = precognition.failuresOf(err); err != nil {
-			return written{}, err
-		}
-	}
-	chosen := input
-	if operation == schema.OperationCreate {
-		chosen = values
-	}
-	submitted, err := validate.Submitted(req, fields, chosen, states, operation)
+	chosen, err := r.chosen(ctx, field, record)
 	if err != nil {
-		return written{}, err
+		return nil, err
 	}
-	if err := precognition.failuresOf(validate.Choices(req, choicesToCheck(req, fields, validated), submitted, stored)); err != nil {
-		return written{}, err
+	if chosen != nil {
+		rules = append(rules, chosen)
 	}
-	if precognitive {
-		return written{}, stepValidation(req, r.inputs, r.stepHooks, operation, precognition, input)
-	}
-	if err := checkCurrentPasswords(req, validated, input); err != nil {
-		return written{}, err
-	}
-	for _, i := range defaulted {
-		if err := json.Unmarshal(defaults[i], target.Elem().Field(i).Addr().Interface()); err != nil {
-			return written{}, fmt.Errorf("halogen: the default of the %s resource's %s field: %w", r.labels.Slug, fields[i].Field.Column, err)
+	for _, extra := range r.columnRules[field.Field.Column] {
+		more, err := extra(ctx, record)
+		if err != nil {
+			return nil, err
 		}
-		inputs = append(inputs, i)
+		rules = append(rules, more...)
 	}
+
+	return rules, nil
+}
+
+// take puts each value that the write takes where it is written: the record's column, its links or its related records.
+func (r *resource) take(form validate.Form, checked validate.Checked) (written, error) {
 	result := written{scratch: reflect.ValueOf(r.model.New())}
 	if r.newExtra != nil {
 		result.extra = r.newExtra()
 	}
-	for _, i := range inputs {
-		field, value := fields[i], target.Elem().Field(i)
+	for _, i := range checked.Written {
+		field, value := form.Inputs[i], checked.Wire.Elem().Field(i)
 		column := result.of(field.Field)
 		switch {
 		case field.CurrentPassword:
@@ -955,58 +900,6 @@ func keyText(value reflect.Value) string {
 	}
 
 	return fmt.Sprint(value.Interface())
-}
-
-func (r *resource) defaults(ctx context.Context, input map[string]any) (map[int]jsontext.Value, error) {
-	defaults := map[int]jsontext.Value{}
-	for i, field := range r.inputs {
-		if _, sent := input[field.Field.Column]; sent {
-			continue
-		}
-		switch {
-		case field.DefaultFunc != nil:
-			value, err := field.DefaultFunc(ctx)
-			if err != nil {
-				return nil, err
-			}
-			defaults[i] = value
-		case field.Default != nil:
-			defaults[i] = field.Default
-		}
-	}
-
-	return defaults, nil
-}
-
-func (r *resource) startValues(input map[string]any, operation schema.Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
-	values := maps.Clone(input)
-	for i, field := range r.inputs {
-		column := field.Field.Column
-		if _, sent := values[column]; sent {
-			continue
-		}
-		start := defaults[i]
-		if operation != schema.OperationCreate && !field.Field.Extra {
-			start = stored[column]
-			if field.Format != nil {
-				formatted, err := field.Format(start)
-				if err != nil {
-					return nil, err
-				}
-				start = formatted
-			}
-		}
-		if start == nil {
-			continue
-		}
-		var value any
-		if err := json.Unmarshal(start, &value); err != nil {
-			return nil, err
-		}
-		values[column] = value
-	}
-
-	return values, nil
 }
 
 // What the request sends for them is ignored.
