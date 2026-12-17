@@ -82,7 +82,7 @@ A renderer reads its own schema version and the one before it, whose frozen corp
 
 ## What plugins and themes rely on
 
-Plugins and themes can rely on these surfaces across releases:
+Plugins, themes and icon sets can rely on these surfaces across releases:
 
 | Surface | What it holds |
 |---|---|
@@ -96,6 +96,7 @@ Plugins and themes can rely on these surfaces across releases:
 | The theme contract | [Its version](#the-theme-contracts-version), with the design tokens and the CSS hooks that the version freezes |
 | The tokens | [Design tokens](design-tokens.md): the CSS custom properties a theme sets, with the sidebar's and the content's widths, the corner radius and the density among them |
 | The CSS hooks | [The `data-halogen-*` attributes](css-hooks.md) that name the panel's parts and their states |
+| Icon aliases and drawings | [The places](icons.md#panel-aliases) where a panel shows an icon of its own, which an icon set gives icons, and [what a drawing holds](icons.md#what-a-drawing-holds): SVG's basic shapes and their geometry and paint attributes |
 
 From 1.0, each surface follows the same rules:
 

@@ -25,6 +25,8 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | renderer | The frontend that draws a panel's schema | theme, UI |
 | theme | What a panel's renderer looks like: a package's stylesheet that `theme_preset` or `ThemePreset` layers over the renderer's, or the application's compiled stylesheet that `theme` or `Theme` loads in its place. It has no component, script or markup | skin, template, style, renderer |
 | theme contract | The design tokens that a packaged theme may set and the CSS hooks that its rules may select, under one version, which the theme declares | theme API, theme schema |
+| icon set | A package's or the application's drawings of custom icons, whose names start with its ID, with the icon that it gives each icon alias: an `IconSet` that `icon_set` adds in Rust, and the `IconSet` that Go's `NewIconSet` returns and `Panel.IconSet` adds. It has no component, script or markup | icon pack, icon library, icon theme |
+| icon alias | A place where the panel shows an icon of its own, which a panel's `icons` and its icon sets give an icon | icon key, icon slot |
 | form defaults | Panel choices for trimming, picker seconds and live validation that fields can override | form config, field defaults |
 
 ### What the builders declare

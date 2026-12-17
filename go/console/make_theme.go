@@ -117,14 +117,14 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 	root := path.Join("packages", module)
 	at := func(file string) string { return path.Join(root, file) }
 	goFiles := [][2]string{{at("go/theme.go"), "theme.module.go.stub"}, {at("go/theme_test.go"), "theme.module_test.go.stub"}}
-	files := append(repositoryFiles(root),
+	files := append(append(repositoryFiles(root), uiFiles(root)...),
 		[2]string{at("go/go.mod"), "plugin.module.go.mod.stub"},
 		[2]string{at("go/README.md"), "theme.module.readme.md.stub"},
 		[2]string{at("go/dist/theme.css"), "plugin/theme.css.stub"},
 		[2]string{at("ui/package.json"), "plugin/theme.package.json.stub"},
 		[2]string{at("ui/README.md"), "plugin/theme.package.readme.md.stub"},
 		[2]string{at("ui/src/theme.css"), "plugin/theme.css.stub"},
-		[2]string{at(".github/workflows/go.yml"), "theme.module.ci.yml.stub"},
+		[2]string{at(".github/workflows/go.yml"), "module.ci.yml.stub"},
 		[2]string{at(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"})
 	var paths []string
 	for _, file := range append(goFiles, files...) {
@@ -160,10 +160,11 @@ func (m *makeThemeCommand) makeModule(c *console.Console, base, name string, ren
 	}
 	addRequirement(values)
 	if err := addParts(base, values, map[string][]string{
-		"frontend":       {"plugin/readme.theme.md.stub"},
-		"copies":         {"plugin/theme.package.copy.json.stub"},
-		"release_checks": {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
-		"release_jobs":   {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
+		"frontend":            {"plugin/readme.theme.md.stub"},
+		"copies":              {"plugin/theme.package.copy.json.stub"},
+		"dependabot_editions": uiDependabot,
+		"release_checks":      {"plugin.module.release.check.yml.stub", "plugin/theme.release.check.yml.stub"},
+		"release_jobs":        {"plugin.module.release.yml.stub", "plugin/theme.release.yml.stub"},
 	}); err != nil {
 		return err
 	}

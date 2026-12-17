@@ -5,7 +5,10 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
-use super::make_plugin::{CrateOptions, HALOGEN_MINOR, copies, copy_rustfmt, last_segment, part, repository_files};
+use super::make_plugin::{
+    CrateOptions, HALOGEN_MINOR, copies, copy_rustfmt, dependabot_with_ui, last_segment, part, repository_files,
+    ui_files,
+};
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use super::unreleased::Unreleased;
 use crate::renderer::PanelRenderer;
@@ -121,6 +124,7 @@ fn make_crate(
     let path = |file: &str| format!("{root}/{file}");
 
     let mut files = repository_files(&root);
+    files.extend(ui_files(&root));
     files.extend([
         (path("rust/Cargo.toml"), "theme.crate.toml.stub"),
         (path("rust/src/lib.rs"), "theme.crate.rs.stub"),
@@ -181,10 +185,7 @@ fn make_crate(
             part(&project, "plugin.crate.readme.edition.md.stub", &values),
         ),
         ("frontend", part(&project, "plugin/readme.theme.md.stub", &values)),
-        (
-            "dependabot_editions",
-            part(&project, "plugin.crate.dependabot.yml.stub", &values),
-        ),
+        ("dependabot_editions", dependabot_with_ui(&project, &values)),
         (
             "release_checks",
             both(
