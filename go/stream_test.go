@@ -9,6 +9,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/storage"
 )
@@ -35,7 +37,7 @@ func TestADownloadSendsItsFirstBytesWithoutReadingTheArchive(t *testing.T) {
 	if err := os.Truncate(archive, 1<<40); err != nil {
 		t.Fatal(err)
 	}
-	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	ctx := laraveltest.New(t, laravel.Options{Drivers: []db.Driver{sqlite.Driver}}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"})).Context()
 	disk, err := storage.Build(ctx, config.LocalDisk{Root: root})
 	if err != nil {
 		t.Fatal(err)
