@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
@@ -256,7 +257,7 @@ func (f *Formatter[S]) Numeric(decimalPlaces int) S {
 // Money shows a number as an amount of currency, an ISO 4217 code such as
 // "USD", in any case, in the viewer's locale.
 func (f *Formatter[S]) Money(currency string) S {
-	code, err := i18n.CheckCurrency(currency)
+	code, err := localize.CheckCurrency(currency)
 	if err != nil {
 		f.problems = append(f.problems, fmt.Errorf("currency: %w", err))
 	}
@@ -270,7 +271,7 @@ func (f *Formatter[S]) Money(currency string) S {
 // one country's form. The panel fails to boot when locale isn't a BCP 47
 // language tag.
 func (f *Formatter[S]) Locale(locale string) S {
-	if err := i18n.CheckTag(locale); err != nil {
+	if err := localize.CheckTag(locale); err != nil {
 		f.problems = append(f.problems, fmt.Errorf("locale: %w", err))
 	}
 	Number(f).Locale = new(locale)

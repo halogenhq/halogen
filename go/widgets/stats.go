@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/localize"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -152,7 +153,7 @@ func (s *Stat) DescriptionIcon(icon schema.Icon) *Stat {
 // Money formats the value as an amount of currency, an ISO 4217 code such
 // as "EUR", in the page's formatting locale.
 func (s *Stat) Money(currency string) *Stat {
-	code, err := i18n.CheckCurrency(currency)
+	code, err := localize.CheckCurrency(currency)
 	if err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the currency of the %s stat: %w", s.stat.Label, err))
 	}
@@ -164,7 +165,7 @@ func (s *Stat) Money(currency string) *Stat {
 // Locale formats the value in locale, a BCP 47 tag such as "vi-VN", rather
 // than in the page's formatting locale.
 func (s *Stat) Locale(locale string) *Stat {
-	if err := i18n.CheckTag(locale); err != nil {
+	if err := localize.CheckTag(locale); err != nil {
 		s.problems = append(s.problems, fmt.Errorf("the locale of the %s stat: %w", s.stat.Label, err))
 	}
 	s.numeric().Locale = &locale

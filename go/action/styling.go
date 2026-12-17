@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -103,7 +104,7 @@ func (d *Definition[M, I]) CountBadgeFunc[U any](badge func(ctx context.Context,
 // AuthorizationNotification show of a denial that gives no message of its
 // own, such as auth.Allow(false), which otherwise hides the action.
 func (d *Definition[M, I]) AuthorizationMessage[L i18n.Words](message L) *Definition[M, I] {
-	d.deniedMessage, d.deniedMessageKey = i18n.WordsOf(message)
+	d.deniedMessage, d.deniedMessageKey = messages.WordsOf(message)
 
 	return d
 }
@@ -111,7 +112,7 @@ func (d *Definition[M, I]) AuthorizationMessage[L i18n.Words](message L) *Defini
 // SuccessNotificationTitle sets the title of a bulk run's toast when it ran
 // on every selected record, in place of the panel's count of them.
 func (d *Definition[M, I]) SuccessNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
-	d.successTitle, d.successTitleKey = i18n.WordsOf(title)
+	d.successTitle, d.successTitleKey = messages.WordsOf(title)
 
 	return d
 }
@@ -120,7 +121,7 @@ func (d *Definition[M, I]) SuccessNotificationTitle[L i18n.Words](title L) *Defi
 // skipped or failed on some of the selected records, in place of the
 // panel's count of them. The toast's body still counts them by reason.
 func (d *Definition[M, I]) FailureNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
-	d.failureTitle, d.failureTitleKey = i18n.WordsOf(title)
+	d.failureTitle, d.failureTitleKey = messages.WordsOf(title)
 
 	return d
 }

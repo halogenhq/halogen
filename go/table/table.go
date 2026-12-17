@@ -21,6 +21,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
@@ -410,7 +411,7 @@ func (t *Table) SearchDebounce(delay time.Duration) *Table {
 // catalog's label, which needs PluralModelLabel too. A resource's own table
 // takes the resource's ModelLabel.
 func (t *Table) ModelLabel[T i18n.Words](label T) *Table {
-	t.modelLabel, t.modelLabelKey = i18n.WordsOf(label)
+	t.modelLabel, t.modelLabelKey = messages.WordsOf(label)
 
 	return t
 }
@@ -419,7 +420,7 @@ func (t *Table) ModelLabel[T i18n.Words](label T) *Table {
 // place of the related resource's plural model label: words, or a catalog's
 // label.
 func (t *Table) PluralModelLabel[T i18n.Words](label T) *Table {
-	t.pluralLabel, t.pluralLabelKey = i18n.WordsOf(label)
+	t.pluralLabel, t.pluralLabelKey = messages.WordsOf(label)
 
 	return t
 }
@@ -429,7 +430,7 @@ func (t *Table) PluralModelLabel[T i18n.Words](label T) *Table {
 // or a catalog's label, which reads in the request's locale.
 func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 	var key *i18n.Label
-	t.searchPlaceholder, key = i18n.WordsOf(placeholder)
+	t.searchPlaceholder, key = messages.WordsOf(placeholder)
 	t.texts.set("searchPlaceholder", key)
 
 	return t
@@ -439,7 +440,7 @@ func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
 // catalog's label.
 func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 	var key *i18n.Label
-	t.emptyHeading, key = i18n.WordsOf(heading)
+	t.emptyHeading, key = messages.WordsOf(heading)
 	t.texts.set("emptyStateHeading", key)
 
 	return t
@@ -449,7 +450,7 @@ func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
 // words, or a catalog's label.
 func (t *Table) EmptyStateDescription[T i18n.Words](description T) *Table {
 	var key *i18n.Label
-	t.emptyDescription, key = i18n.WordsOf(description)
+	t.emptyDescription, key = messages.WordsOf(description)
 	t.texts.set("emptyStateDescription", key)
 
 	return t

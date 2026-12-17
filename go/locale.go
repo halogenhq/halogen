@@ -17,6 +17,8 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/assets"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -33,7 +35,7 @@ type languages struct {
 	onLocaleChanged      func(ctx context.Context, user auth.Authenticatable, locale string) error
 
 	// What Register sets up.
-	translator  *i18n.Translator
+	translator  *messages.Translator
 	panelLocale string
 	zone        *time.Location
 	modules     map[string]assets.Generated
@@ -206,7 +208,7 @@ func (p *Panel[U]) FormattingLocaleFunc(locale func(r *web.Request, user *U) (st
 
 func (l *languages) boot() []error {
 	var problems []error
-	translator, err := i18n.NewTranslator()
+	translator, err := messages.New()
 	if err != nil {
 		return []error{err}
 	}
@@ -234,7 +236,7 @@ func (l *languages) boot() []error {
 		}
 	}
 	if l.formattingLocale != "" {
-		if err := i18n.CheckTag(l.formattingLocale); err != nil {
+		if err := localize.CheckTag(l.formattingLocale); err != nil {
 			problems = append(problems, fmt.Errorf("the panel's formatting locale: %w", err))
 		}
 	}
@@ -255,11 +257,11 @@ func (l *languages) boot() []error {
 	return problems
 }
 
-func offeredLocales(translator *i18n.Translator, locales []string, locale, own string) ([]string, []error) {
+func offeredLocales(translator *messages.Translator, locales []string, locale, own string) ([]string, []error) {
 	var problems []error
 	var offered []string
 	for _, requested := range locales {
-		if err := i18n.CheckTag(requested); err != nil {
+		if err := localize.CheckTag(requested); err != nil {
 			problems = append(problems, fmt.Errorf("the panel's locales: %w", err))
 			continue
 		}
@@ -326,7 +328,7 @@ func (l *languages) resolve(r *web.Request, user auth.Authenticatable) (context.
 		if err != nil {
 			return nil, err
 		}
-		if requested != "" && i18n.CheckTag(requested) == nil {
+		if requested != "" && localize.CheckTag(requested) == nil {
 			formatting = requested
 		}
 	}
@@ -355,7 +357,7 @@ func (p *panel) updateLocale(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	chosen := cookie.Forever(i18n.LocaleCookie, locale)
+	chosen := cookie.Forever(localize.Cookie, locale)
 	chosen.Path = p.path
 
 	return web.Back().WithCookie(chosen)
@@ -383,9 +385,9 @@ func (p *panel) catalogPath(locale string) string {
 }
 
 func (p *panel) trans(ctx context.Context, key string, replace map[string]string) string {
-	return i18n.Replace(p.languages.translator.Message(i18n.Locale(ctx), key), replace)
+	return localize.Replace(p.languages.translator.Message(i18n.Locale(ctx), key), replace)
 }
 
 func (p *panel) transChoice(ctx context.Context, key string, count int) string {
-	return i18n.Replace(p.languages.translator.Choice(i18n.Locale(ctx), key, count), map[string]string{"count": strconv.Itoa(count)})
+	return localize.Replace(p.languages.translator.Choice(i18n.Locale(ctx), key, count), map[string]string{"count": strconv.Itoa(count)})
 }

@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -79,7 +80,7 @@ func NewTab(name string) *Tab {
 // Label sets the tab's label: words, or a catalog's label, which reads in
 // the request's locale.
 func (t *Tab) Label[T i18n.Words](label T) *Tab {
-	t.label, t.labelKey = i18n.WordsOf(label)
+	t.label, t.labelKey = messages.WordsOf(label)
 
 	return t
 }

@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -108,7 +109,7 @@ func ofComputed[M, V, C any](e *entry[C], self C, binder form.EntryBinder, name 
 // Label sets the label, words or a catalog's key, which defaults to the
 // entry's name in words.
 func (e *entry[C]) Label[T i18n.Words](label T) C {
-	e.label, e.labelKey = i18n.WordsOf(label)
+	e.label, e.labelKey = messages.WordsOf(label)
 
 	return e.self
 }
@@ -175,7 +176,7 @@ func (e *entry[C]) VisibleFunc[M any](visible func(record *M) bool) C {
 // catalog's label, which reads in the request's locale.
 func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 	var key *i18n.Label
-	e.placeholder, key = i18n.WordsOf(placeholder)
+	e.placeholder, key = messages.WordsOf(placeholder)
 	e.setText("placeholder", key)
 
 	return e.self
@@ -185,7 +186,7 @@ func (e *entry[C]) Placeholder[T i18n.Words](placeholder T) C {
 // label.
 func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 	var key *i18n.Label
-	e.helperText, key = i18n.WordsOf(text)
+	e.helperText, key = messages.WordsOf(text)
 	e.setText("helperText", key)
 
 	return e.self
@@ -195,7 +196,7 @@ func (e *entry[C]) HelperText[T i18n.Words](text T) C {
 // catalog's label.
 func (e *entry[C]) Tooltip[T i18n.Words](tooltip T) C {
 	var key *i18n.Label
-	e.tooltip, key = i18n.WordsOf(tooltip)
+	e.tooltip, key = messages.WordsOf(tooltip)
 	e.setText("tooltip", key)
 
 	return e.self

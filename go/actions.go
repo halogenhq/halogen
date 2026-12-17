@@ -14,6 +14,8 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/localize"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
@@ -535,10 +537,10 @@ func translate(ctx context.Context, key string, replace map[string]string) strin
 		return key
 	}
 
-	return i18n.Replace(translator.Message(i18n.English, key), replace)
+	return localize.Replace(translator.Message(i18n.English, key), replace)
 }
 
-var english = sync.OnceValues(i18n.NewTranslator)
+var english = sync.OnceValues(messages.New)
 
 // A footer action is found under its parent's name, as publish.schedule-post.
 func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {

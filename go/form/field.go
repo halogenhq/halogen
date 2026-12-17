@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -102,7 +103,7 @@ func newField[F any](self F, ptr any) field[F] {
 //
 //	form.NewTextInput(&p.Title).Label(portal.Label(PortalTitle))
 func (f *field[F]) Label[T i18n.Words](label T) F {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f.self
 }
@@ -241,7 +242,7 @@ func (f *field[F]) EditableFor[U any](ability func() auth.Ability[U]) F {
 // Placeholder sets the text that the empty field shows: words, or a
 // catalog's label, which reads in the request's locale.
 func (f *field[F]) Placeholder[T i18n.Words](placeholder T) F {
-	f.placeholder, f.placeholderKey = i18n.WordsOf(placeholder)
+	f.placeholder, f.placeholderKey = messages.WordsOf(placeholder)
 
 	return f.self
 }
@@ -275,7 +276,7 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
 // button that the keyboard reaches: words, or a catalog's label.
 func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
-	f.hintIconTooltip, f.hintIconTooltipKey = i18n.WordsOf(tooltip)
+	f.hintIconTooltip, f.hintIconTooltipKey = messages.WordsOf(tooltip)
 
 	return f.self
 }
