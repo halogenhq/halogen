@@ -3,11 +3,13 @@ package staff_test
 import (
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -132,4 +134,32 @@ func TestARunsSpansNameItsToolsAndCountsAndHoldNoneOfItsText(t *testing.T) {
 			t.Errorf("the run has no %s span", name)
 		}
 	}
+}
+
+func TestASharedSelectionReachesTheModelOnlyAsTheUserReadsIt(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	author, admin := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleAdmin)
+	firstBy := func(writer *models.User) models.Post {
+		post, err := model.Query[models.Post]().WhereEq("user_id", writer.ID).WhereEq("publication_id", tests.Forge(t, ctx).ID).OrderBy("id").First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return post
+	}
+	mine, theirs := firstBy(author), firstBy(admin)
+	provider := halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("get-shared-context", map[string]any{}),
+		halogentest.TextReply("One of them is yours."),
+	)
+
+	halogentest.NewAssistant(t, client, forgeAssistant, author).
+		ShareSelection("posts", strconv.FormatInt(mine.ID, 10), strconv.FormatInt(theirs.ID, 10)).
+		Send("What do these say?").
+		AssertToolCalled("get-shared-context")
+
+	provider.AssertSent(func(step assistant.StepRequest) bool {
+		return halogentest.StepContains(step, mine.Title) && halogentest.StepContains(step, `\"count\":2`)
+	})
+	provider.AssertNotPrompted(theirs.Title)
 }
