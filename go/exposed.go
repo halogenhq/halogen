@@ -87,8 +87,10 @@ func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
 
 // uncomputed is values, what the View page shows of record, as a program kept from some fields reads it. A function or
 // a hook of the host's may read one of them, which Halogen can't see, so each value is the record's own, as its edit
-// page starts with it before any hook, or what an entry shows of the record's relationships.
-func (e exposed) uncomputed(record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
+// page starts with it before any hook, or what an entry shows of the record's relationships. The record's own value may
+// be more than the page shows: a computed entry may mask the column that has its name, and another part of the panel
+// may hide the name, so it leaves both out, of a list's items too.
+func (e exposed) uncomputed(ctx context.Context, record any, values schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if e.exposure().KeptOut == nil {
 		return values, nil
 	}
@@ -100,19 +102,26 @@ func (e exposed) uncomputed(record any, values schema.ResourceRecord) (schema.Re
 	if err != nil {
 		return nil, err
 	}
-	related := e.resource.entries.form
-	if infolist := e.resource.entries.infolist; infolist != nil {
-		related = infolist.Entries
+	access, err := e.resource.hidingAccess(ctx)
+	if err != nil {
+		return nil, err
 	}
-	related = slices.DeleteFunc(slices.Clone(related), func(entry bind.Entry) bool { return len(entry.Relations) == 0 && entry.Aggregate == nil })
+	shown := e.resource.entries.form
+	if infolist := e.resource.entries.infolist; infolist != nil {
+		shown = infolist.Entries
+	}
 	kept := schema.ResourceRecord{}
-	for name, value := range values {
-		if slices.ContainsFunc(related, func(entry bind.Entry) bool { return entry.Name == name }) {
-			kept[name] = value
-		} else if value, ok := own[name]; ok {
+	for name := range values {
+		if value, ok := own[name]; ok {
 			kept[name] = value
 		} else if value, ok := whole[name]; ok {
 			kept[name] = value
+		}
+	}
+	access.Hiding(bind.Masks(shown)).Hide(kept)
+	for _, entry := range shown {
+		if value, ok := values[entry.Name]; ok && (len(entry.Relations) > 0 || entry.Aggregate != nil) {
+			kept[entry.Name] = value
 		}
 	}
 
@@ -341,7 +350,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	} else {
 		var view schema.RecordView
 		if view, err = e.pages().recordViewOf(r, record); err == nil {
-			attributes, err = e.uncomputed(record, view.Record)
+			attributes, err = e.uncomputed(r, record, view.Record)
 		}
 	}
 	if err != nil {
@@ -372,20 +381,14 @@ func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord,
 	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
 		return nil, err
 	}
-	access, err := e.resource.fieldAccess(r)
+	access, err := e.resource.hidingAccess(r)
 	if err != nil {
 		return nil, err
 	}
 	if access, err = e.resource.onRecord(r, access, record); err != nil {
 		return nil, err
 	}
-	seen, err := e.resource.tableFor(r)
-	if err != nil {
-		return nil, err
-	}
-	maps.DeleteFunc(represented, func(name string, _ jsontext.Value) bool {
-		return access.IsHidden(name) || slices.Contains(seen.hidden, name)
-	})
+	access.Hide(represented)
 
 	return represented, nil
 }

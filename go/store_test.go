@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
 )
 
 // The stores of these tests are fixtures: a list of clippings kept in
@@ -398,6 +400,32 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
 		AssertProp("heading.subheading", "Seen in Old Quarter").
 		AssertProp("heading.breadcrumb", "Seen")
+}
+
+// The columns that the list sorts by, above the list.
+type clippingOrder struct{}
+
+func (clippingOrder) Content(_ context.Context, c *widgets.Context[staffer, struct{}]) (*widgets.StatsOverview, error) {
+	query, ok := c.TableQuery()
+	if !ok {
+		return widgets.NewStatsOverview(), nil
+	}
+
+	return widgets.NewStatsOverview(widgets.NewStat("Sorted by", len(query.Sort))), nil
+}
+
+func TestAWidgetAboveAStoresListReadsTheListsQuery(t *testing.T) {
+	store := clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().WithoutViewPage().RecordActions().
+			HeaderWidgets(widgets.New(clippingOrder{})))
+	editor := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	sorted := halogentest.StatsOverviewData[clippingOrder](t, editor.Get("/admin/clippings?sort=-name").AssertOK())
+	if len(sorted.Stats) != 1 || sorted.Stats[0].Label != "Sorted by" || fmt.Sprint(sorted.Stats[0].Value) != "1" {
+		t.Errorf("the widget above the list has %+v", sorted.Stats)
+	}
 }
 
 type clippingNote struct {

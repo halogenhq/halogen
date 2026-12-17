@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
 - Go: `table.NewLoadedTextColumn` shows a lazy column whose values one call reads for a page's records, as Rust's `TextColumn::loaded` does.
 - `#[halogen::resource(store = ..)]` takes a resource generic over the application's user, as one over a model is, so a plugin crate can ship a resource over a record store.
+- `StoreHooks` has the hooks of a model's resource that read no model's table, as Go's `StoreResource` does: the header actions of the list and the create page, `record_sub_navigation`, `navigation_badge`, `page_heading`, `record_heading`, `record_title`, `form_locked`, the write hooks, the redirects and the toasts.
+- A resource over a record store has widgets: `header_widgets` and `footer_widgets` in Rust, `HeaderWidgets` and `FooterWidgets` in Go.
+- `#[halogen::resource(store = ..)]` takes `configuration`, so a plugin can file its resource in the application's cluster or navigation group, and `simple`.
 - An export's and an import's dialog can ask for options, typed as an action's input. In Rust: `ExportAction::options` with a column's `state_with_options` and `format_with_options`, and `ImportAction::options` with `fill_on_create_with` and a column's `cast_with_options`. In Go: `Options` on both, `StateOptionsFunc`, `FormatOptionsFunc`, `FillOnCreateFunc` and `CastOptionsFunc`, and `ImportWithExtra`, whose import fills the form's extra input.
 - `Exporter` and `Importer` in the contract take `options`, the fields of those options, and `@halogenhq/core` exports `errorsUnder`, which reads their errors. In Rust, `halogen::export::ExportRequest` has an `options` field: end a literal of it with `..Default::default()`.
 - `ExportChoice::options` and `ImportMapping::options` in `halogen::testing`, and `ExportChoice.Options`, `ImportWith` and `ImportRowWith` in `halogentest`, choose them in a test.
@@ -30,14 +33,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a select's table and a table widget show each cell as the list does: the label of a relationship select column, which showed its key, the link of `URLToRelated` and the values of a plugin's columns.
 - Rust: a `TextColumn::loaded` column shows nothing in a select's table, a relation manager and a table widget, as documented. It showed a placeholder that never ended.
 - On MySQL and MariaDB, a full-text search finds the words that InnoDB's index leaves out, such as `go` and `1.92`, by the text of the indexed columns. `1.92` emptied the list, alone or beside other words, and `go` found nothing alone.
-- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
-- `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
 - Go: a resource with `WithoutViewPage` serves its records' own pages, their relation pages and the resources nested under them to whom the policy's `View` allows. Each answered a `404`. Its list and edit page show the private images and files of those records too.
 - An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
 - A generated crate's `semver` job has the base commit that it compares a pull request with.
 - The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 - In Go, an export above its row cap, on a panel without database notifications, asks the user to narrow the list, as in Rust. It queued a file whose link nobody got.
+
+## [0.4.1] - 2026-12-17
+
+### Security
+
+An answer can lose a field that it had in 0.4.0, its key included, for a user from whom some part of the panel hides it. A script or an AI client that counts on the key has to allow for its absence.
+
+- In Rust, the `visible_for` and `visible_with` of an entry in a `RepeatableEntry`, and of a layout there, apply, and a hidden entry takes its table's column along. The View page, a row's expansion, an action's modal, the HTTP API and the MCP server sent such an entry to everyone who may view the record.
+- In Rust, the HTTP API's record and the MCP server's `get-record` leave out the fields that the form hides from the user, on a resource without an infolist.
+- In Rust, a resource's `representation` for the HTTP API leaves out a field that a table's column or an entry of a row's expansion hides from the user.
+- In Rust, a `representation`, and a record read through an access with `without_fields`, leave out the fields of a list's items that a repeater, a builder or a `RepeatableEntry` hides from the user.
+- In Rust, what one part of the panel hides from the user, the form, the table, a row's expansion or the View page, leaves a `representation` and a record's timeline though another part shows it. That is stricter than 0.4.0, which kept such a field.
+- In Rust, a record read through an access with `without_fields` leaves out a column whose name an entry or a table's column computes, such as a masked value, for every user, and so do the items of a list whose `RepeatableEntry` computes a field's name. It sent the column's and the item's own.
+- In Rust, the MCP server's `get-record` leaves out of `related` the record of a relationship field that the panel hides from the user.
+- In Rust, a schema page's table over a source sanitizes the HTML and the Markdown of its `html()` and `markdown()` columns, as every other table does. It sent both as the source returned them, and the page drew them as HTML.
+- In Rust, a schema page's table over a source sends a row's key and what the columns that the user may see need. It sent every field of the row to everyone who opens the page: those that no column shows, and that of a column with `visible_for`, which it hid from everyone. Such a column shows to the users whom it allows.
+- In Rust, an image column of such a table shows no image of a private disk, whose path it sent.
+- In Go, a resource's `Representation` for the HTTP API leaves out a field that only an entry's `VisibleFor` hides from the user, in the form, on the View page or in a row's expansion. It answered the field, where a field or a column's `VisibleFor` took it out.
+- In Go, the HTTP API leaves out a field that `VisibleFor` hides from the user in the items of a repeater, a builder or a repeatable entry, from a `Representation` and from a record of a resource `WithoutFields`. It answered the items whole, where the panel's pages leave the field out.
+- In Go, a record that the HTTP API reads from a resource `WithoutFields` leaves out a column that a computed entry of its name masks or that another part of the panel hides, in the items of a list too. It answered the column's own value.
+- In Go, an action's modal starts without the item fields that `VisibleFor` hides from the user in a repeater.
+- In Go, the activity timeline leaves out the old and new values of a name that the table, the form, the View page or a row's expansion hides from its reader. It went by the form's fields alone.
+
+### Fixed
+
+- In Rust, a schema page's table over a source, `PageTable::source`, shows its computed columns, what `icon_with`, `tooltip_with` and the like give its cells, and the images of a public disk. It left the first two empty, and sent an image's path where its URL goes.
+- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
+- `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
 
 ## [0.4.0] - 2026-12-17
 
@@ -1176,7 +1205,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/halogenhq/halogen/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0

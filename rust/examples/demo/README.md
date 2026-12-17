@@ -38,7 +38,7 @@ The sidebar follows the magazine's desks:
 - **Newsroom:** Posts with Categories under it, Archived posts, New post, Comments and Media. Tags are curated from a post.
 - **Events:** Meetups, Venues and the Calendar.
 - **Audience:** Overview, which is the community team's dashboard, Subscribers and Issues.
-- **Administration,** folded until someone opens it: Staff, Website, Analytics, Activity and Search Console. Website is a cluster that gathers Settings with the Redirects plugin's Redirects and Check a link.
+- **Administration,** folded until someone opens it: Staff, Website, Health, Analytics, Activity and Search Console. Website is a cluster that gathers Settings with the Redirects plugin's Redirects and Check a link. Health is the Health plugin's page, for the admins.
 
 A post, a staff member and a meetup have several pages each, such as a post's Comments, Tags and SEO preview, with a sub-navigation that shows each user the ones they may open.
 
@@ -85,7 +85,7 @@ cargo run -- serve --port 8001
 
 Open `http://localhost:8001/admin`, or `/write` as a writer. Use `localhost` rather than an IP address, which WebAuthn refuses for passkeys.
 
-Run `cargo run -- queue:work` beside the server for queued exports, imports, actions and mail. To tell the other open panels about each write, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting#configuration), and run `cargo run -- reverb:start`. Without Reverb the lists poll.
+Run `cargo run -- queue:work` beside the server for queued exports, imports, actions and mail, and `cargo run -- schedule:work` for the health checks each minute and the hourly sweep of stale files. To tell the other open panels about each write, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting#configuration), and run `cargo run -- reverb:start`. Without Reverb the lists poll.
 
 ### The public deployment
 
@@ -130,7 +130,7 @@ npm run copies:restore
 | `src/admin/mod.rs` | The staff's panel |
 | `src/admin/resources`, `relation_managers`, `actions`, `pages`, `widgets`, `dashboard.rs` | Its resources, their related tables, the actions, the pages beside the resources, the dashboards and their figures |
 | `src/admin/components`, `blocks.rs` | The Rust half of the application's own field, column, entry and editor block |
-| `src/admin/auth`, `profile.rs`, `navigation.rs`, `newsroom.rs`, `redirects.rs` | The login page, the profile, the desks and the Website cluster, the staff's catalog, and the magazine's side of the Redirects plugin |
+| `src/admin/auth`, `profile.rs`, `navigation.rs`, `newsroom.rs`, `redirects.rs`, `health.rs` | The login page, the profile, the desks and the Website cluster, the staff's catalog, and the magazine's side of the Redirects and Health plugins |
 | `src/write` | The contributors' portal, its sign-up and its catalog |
 | `src/stores` | Media, a record store over the articles' images |
 | `src/routes`, `src/http`, `resources/views` | The website's own pages, its login page, the preview of a post and the mails |
@@ -800,6 +800,7 @@ The migrations of both editions write the same indexes, in `database/migrations`
 | A column that a panel adds to a list, whose values it reads for the page's records | The Redirects list names the post that kept each link, whose title only the magazine can read, and says which links an editor added. | `resources_with`, `PanelColumn::new("post", ..).placeholder(..)` in `plugins/redirects/src/lib.rs`, `PostLinks::titles` in `src/admin/redirects.rs`; `plugins/redirects/src/tests/mod.rs` | `ResourcesFunc`, `halogen.NewPanelColumn("post", ..)` in `plugins/redirects/redirects.go`, `Titles` in `admin/redirects.go`; `plugins/redirects/redirects_test.go` | [Customize the List page](../../../docs/rust/resources/list-page.md) |
 | Render hooks with the page's record | A banner under a post's heading says that a better headline breaks no link, and a notice in the sidebar tells the editors how many lead to a 404. `extension-points.spec.ts`. | `render_hook_with::<RedirectsNotice>(..)`, `props_with`; `tests/panel/extension_points.rs` | `halogen.For[U]().NewRenderHook`, `PropsFunc` in `plugins/redirects/redirects.go`; `tests/panel/plugins_test.go` | [Insert content with render hooks](../../../docs/rust/extending/render-hooks.md) |
 | A route behind the panel's login | The notice links an editor to a CSV of the links to fix. | `authenticated_routes`; `tests/panel/extension_points.rs` | `AuthenticatedRoutes`; `tests/panel/plugins_test.go` | [Build a plugin](../../../docs/rust/plugins/build.md) |
+| A published plugin, from a repository of its own | Health tells the admins when the database, the cache or the disk fails, with the last mornings' checks, before a writer calls. It has an item of its own at the desk, so that the sidebar counts what fails, and the home page, the editor-in-chief's morning, leaves its summary out. | `halogen-health` in `src/admin/health.rs`, `Widgets::without` in `src/admin/dashboard.rs`; `tests/panel/health.rs` | `github.com/halogenhq/halogen-health/go` in `admin/health.go`, `WithoutPanelWidgets` in `admin/dashboard.go`; `tests/panel/health_test.go` | [Install and configure a plugin](../../../docs/rust/plugins/install.md) |
 | Custom elements and a stylesheet, embedded with no build | The plugin runs on whichever renderer a magazine chooses. | `AssetModule::embedded(CustomElements, ..)`, `stylesheets`; `plugins/redirects/tests/elements.test.ts` | `halogen.NewEmbeddedAssetModule`, the same files in `plugins/redirects/dist`; `tests/panel/plugins_test.go` | [Integrate custom elements](../../../docs/rust/extending/custom-elements.md) |
 | Checks of its own at boot | A post path under the panel's would lead every old link into the panel, in every panel that adds the plugin. | `Plugin::boot`; `plugins/redirects/src/tests/mod.rs` | `halogen.PluginBooter`, whose `Boot` reads `REDIRECTS_POST_PATH`; `plugins/redirects/redirects_test.go` | [Build a plugin](../../../docs/rust/plugins/build.md) |
 | A conformance test, in the plugin and in the application | A prop renamed on the server alone fails before a deploy boots it. | `assert_plugin_conforms`; `tests/panel/plugins.rs`, `plugins/redirects/src/tests/mod.rs` | `halogentest.AssertPluginConforms`; `tests/panel/plugins_test.go`, `plugins/redirects/redirects_test.go` | [Test server extensions and stores](../../../docs/rust/testing/extensions.md) |

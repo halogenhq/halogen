@@ -144,9 +144,11 @@ macro_rules! entry {
             }
 
             /// Shows the entry only on the records for which `visible_with` is true, as in
-            /// `visible(|post: &Post| post.published)`. On any other record, the View page leaves the
-            /// entry out, and the server never sends its value. It applies in an infolist, as
-            /// [`visible_for`](Self::visible_for) does.
+            /// `visible_with(|post: &Post| post.published)`. On any other record, the View page leaves
+            /// the entry out and receives no value of it. It decides what a page draws rather than who
+            /// may read the value: [`visible_for`](Self::visible_for) alone keeps that out of an HTTP
+            /// API's representation and of the record's timeline. It applies in an infolist, as
+            /// `visible_for` does.
             pub fn visible_with(mut self, visible: impl Fn(&M) -> bool + Send + Sync + 'static) -> Self {
                 self.spec.entry.set_visible($crate::resource::RecordFn::new(visible));
                 self

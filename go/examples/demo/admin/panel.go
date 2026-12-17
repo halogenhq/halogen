@@ -167,7 +167,7 @@ func Panel() *halogen.Panel[models.User] {
 		// hourly sweep, call /admin/{publication}/api with a staff member's
 		// personal access token.
 		API(api.New()).
-		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
+		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).
 		Dashboards(dashboards(comments, meetups)...).
@@ -188,7 +188,7 @@ func Panel() *halogen.Panel[models.User] {
 		// its Check a link page in the Website cluster, beside the
 		// publication's settings, and its link to Search Console under the
 		// cluster's desk.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth())
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.
