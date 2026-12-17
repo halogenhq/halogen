@@ -118,7 +118,10 @@ export function createListSession(initial: ListSessionOptions): ListSession {
 
     const params = (changes: ListParams, filters = options.query.filters, defaults = false) => {
         const { table } = options.resource;
-        return listParams(table, options.query, shownTab(table, options.query), filters, changes, defaults);
+        const next = listParams(table, options.query, shownTab(table, options.query), filters, changes, defaults);
+        // An embedded table shows its page's content locale, which the page's own `?locale=` names.
+        if (options.embedded) delete next.locale;
+        return next;
     };
 
     const visit = (changes: ListParams, filters?: Record<string, FilterValue>, defaults?: boolean) => {
