@@ -86,3 +86,7 @@ debug = false
 [workspace.metadata.cargo-machete.renamed]
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
+
+# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does.
+[patch.crates-io]
+halogen = { path = "halogen" }

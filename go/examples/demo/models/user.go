@@ -197,6 +197,17 @@ func (u User) CanReadLinks() bool {
 	return u.Role.CanEdit() || u.Role == RoleViewer
 }
 
+// CanViewHealth reports whether the staff member sees the Health plugin's
+// checks: the admins, who call the host when one fails.
+func (u User) CanViewHealth() bool {
+	return u.IsAdmin()
+}
+
+// CanRunHealthChecks reports whether the staff member runs the checks.
+func (u User) CanRunHealthChecks() bool {
+	return u.IsAdmin()
+}
+
 // HasVerifiedEmail reports whether the staff member opened the link that
 // verifies their email address, which the panel asks of them before it
 // lets them in.
