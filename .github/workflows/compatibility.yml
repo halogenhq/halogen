@@ -42,7 +42,7 @@ jobs:
     with:
       edition: rust
       package: halogen-health
-      plugin: halogen_health::Health
+      plugin: halogen_health::Health[halogen_health::CheckUser]
 
   go:
     uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 # zizmor: ignore[unpinned-uses] v1 follows Halogen's releases

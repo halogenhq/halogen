@@ -37,6 +37,8 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
+      - name: Check that both editions say the same
+        run: cmp lang/en.json ../go/lang/en.json
       - run: cargo clippy --all-targets --locked --features database-sqlite -- -D warnings
       - if: ${{ !cancelled() }}
         run: cargo machete
