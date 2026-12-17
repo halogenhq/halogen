@@ -266,11 +266,7 @@ impl FormSpec {
     /// `after_state_hydrated` hook can't read its field's value.
     pub fn format_states(&self, mut record: Value) -> laravel::Result<Value> {
         if let Value::Object(attributes) = &mut record {
-            for field in self.fields() {
-                if let Some(value) = attributes.get_mut(field.name()) {
-                    *value = field.hydrate_state(format_items(field, value.take())?)?;
-                }
-            }
+            format_states(self.fields(), attributes)?;
         }
         Ok(record)
     }
@@ -300,6 +296,19 @@ impl FormSpec {
         let access = self.access(user).await?;
         Ok((self.to_schema_for(&access), access))
     }
+}
+
+// Turns the values of `fields` in `attributes` from what the record stores into what the form starts with.
+pub(crate) fn format_states<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    attributes: &mut Map<String, Value>,
+) -> laravel::Result<()> {
+    for field in fields {
+        if let Some(value) = attributes.get_mut(field.name()) {
+            *value = field.hydrate_state(format_items(field, value.take())?)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn fields_json_schema<'a>(
