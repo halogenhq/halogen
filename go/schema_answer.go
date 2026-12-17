@@ -232,7 +232,11 @@ var hidingAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) 
 		return slices.ContainsFunc(view.resource.formInputs(), func(input bind.Input) bool { return input.Field.Column == entry.Name })
 	})
 	parts := [][]bind.Entry{form}
-	for _, infolist := range []*bind.Infolist{view.resource.entries.infolist, view.resource.list.Expansion} {
+	infolists := []*bind.Infolist{view.resource.entries.infolist}
+	for _, list := range view.resource.everyList() {
+		infolists = append(infolists, list.list.Expansion)
+	}
+	for _, infolist := range infolists {
 		if infolist != nil {
 			parts = append(parts, infolist.Entries)
 		}
@@ -584,19 +588,22 @@ func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {
 	return formAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
 }
 
-// hidingAccess hides from a record what any part of the panel hides from the viewer, the table among them: a program
+// hidingAccess hides from a record what any part of the panel hides from the viewer, its lists' tables among them: a program
 // and the timeline read more of a record than the part that shows it.
 func (r *resource) hidingAccess(ctx context.Context) (bind.Access, error) {
 	access, err := hidingAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
 	if err != nil {
 		return bind.Access{}, err
 	}
-	seen, err := r.tableFor(ctx)
-	if err != nil {
-		return bind.Access{}, err
+	for _, list := range r.everyList() {
+		seen, err := list.tableFor(ctx)
+		if err != nil {
+			return bind.Access{}, err
+		}
+		access = access.Hiding(bind.HidingNames(seen.hidden))
 	}
 
-	return access.Hiding(bind.HidingNames(seen.hidden)), nil
+	return access, nil
 }
 
 func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -124,6 +125,13 @@ func (r *resource) listPath() string {
 	return lensPath(r.labels.Slug, r.lens.name)
 }
 
+// Each list of the resource's records: its own, then its lenses'.
+func (r *resource) everyList() []*resource {
+	own := cmp.Or(r.lensOf, r)
+
+	return append([]*resource{own}, own.lensLists...)
+}
+
 // The resource with its lens name in place of its list, or nil for a name that no lens of it has.
 func (r *resource) lensNamed(name string) *resource {
 	for _, list := range r.lensLists {
@@ -170,7 +178,7 @@ func (r *resource) bootLenses(declared resource) []error {
 			refuse(errors.New("it has an empty label: give it one with Label, or drop Label to keep its name's"))
 		}
 		list := declared
-		list.lens, list.table = lens, lens.table
+		list.lens, list.lensOf, list.table = lens, r, lens.table
 		list.managers, list.subNavigation, list.widgets = nil, nil, resourceWidgets{}
 		list.search, list.reorderHooks = globalSearch{}, reorderHooks{}
 		if err := list.boot(); err != nil {

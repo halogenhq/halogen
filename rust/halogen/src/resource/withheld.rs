@@ -6,9 +6,11 @@ use serde_json::{Map, Value};
 
 use super::{Resource, TableAnswer};
 use crate::PanelUser;
+use crate::macro_support::table_for;
+use crate::table::spec::TableAccess;
 
-/// What a `visible_for` hides from a user in any part of the panel: the form, the table, a row's
-/// expansion or the View page. A value that no page drew for the user, such as a record that a host's
+/// What a `visible_for` hides from a user in any part of the panel: the form, the table, a lens's
+/// table, a row's expansion or the View page. A value that no page drew for the user, such as a record that a host's
 /// type serializes whole, leaves it out by name. A part that shows the name all the same may show
 /// something else under it, such as a masked value, so it changes nothing.
 #[derive(Debug, Default, PartialEq)]
@@ -32,6 +34,12 @@ impl Withheld {
         withheld.add(Self::between(&table.columns, &shown.table.columns)?);
         withheld.add(Self::between(&table.expansion, &shown.table.expansion)?);
         withheld.add(Self::between(&declared.infolist, &shown.infolist)?);
+        for table in schema.other_tables() {
+            let every = table.for_access(&TableAccess::default()).to_schema();
+            let shown = table_for(table, Some(user)).await?.to_schema();
+            withheld.add(Self::between(&every.columns, &shown.columns)?);
+            withheld.add(Self::between(&every.expansion, &shown.expansion)?);
+        }
         Ok(withheld)
     }
 

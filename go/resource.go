@@ -207,6 +207,8 @@ type resource struct {
 	// create its records through the select's CreateOptionFormWith.
 	createForms map[string]*resource
 	lensLists   []*resource
+	// lensOf is the resource that a lens lists, whose own list has none.
+	lensOf *resource
 }
 
 type columnRules struct {
