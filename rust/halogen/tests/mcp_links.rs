@@ -33,6 +33,8 @@ pub struct Shelf;
 impl TableSource<User> for Shelf {
     type Row = Note;
 
+    const SORTABLE: &'static [&'static str] = &["path"];
+
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
         Ok(SourcePage {
             rows: Vec::new(),
