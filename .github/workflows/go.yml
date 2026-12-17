@@ -19,7 +19,7 @@ defaults:
     working-directory: go
 
 jobs:
-  # The Go module's formatting, a go.mod that names what the code uses and nothing else, vet, golangci-lint and the Go
+  # The Go module's formatting, its go.mod and go.sum as `go mod tidy` writes them, vet, golangci-lint and the Go
   # vulnerability database's advisories against its dependencies, on each change and each week, at the linters'
   # versions that Halogen's own CI runs.
   lint:
