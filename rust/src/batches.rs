@@ -9,7 +9,7 @@ use halogen::{Action, ActionDefinition, ActionResult, Color, HasColor, HasOption
 use laravel::auth::Access;
 use laravel::db::{self, Builder, FromRow, col};
 use laravel::queue::{self, BatchId};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::{OperationsPolicy, OperationsUser, Placement};
@@ -112,7 +112,7 @@ impl<U: OperationsUser> TableSource<U> for Batches {
 
     async fn records(&self, query: &SourceQuery, _user: &U) -> laravel::Result<SourcePage<Batch>> {
         let batches = match &query.search {
-            Some(search) => batches()?.filter(col("name").like(format!("%{search}%"))),
+            Some(search) => batches()?.filter(col("name").contains(search)),
             None => batches()?,
         };
         let total = batches.clone().count().await?;
@@ -146,7 +146,6 @@ impl<U: OperationsUser> RecordStore<U> for Batches {
     record_title_attribute = Batch::name,
     navigation_icon = Icon::Boxes,
     navigation_sort = 3,
-    without_activity_log,
     without_create_page,
     without_edit_page
 )]
@@ -172,6 +171,7 @@ impl<U: OperationsUser> halogen::StoreHooks for BatchResource<U> {
                     .sortable(),
             ))
             .default_sort(Batch::created_at, SortDirection::Desc)
+            .poll(10.seconds())
             .empty_state_heading("No batches")
             .empty_state_icon(Icon::Boxes)
             .paginated([25, 50, 100])

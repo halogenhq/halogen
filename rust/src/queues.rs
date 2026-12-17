@@ -4,7 +4,7 @@ use halogen::form::Form;
 use halogen::widgets::{Context, EmptyState, Stat, StatsOverviewWidget, Widget, Widgets};
 use halogen::{Color, Icon};
 use laravel::queue::{self, QueueSizes};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 
 use crate::{Operations, OperationsPolicy, OperationsUser};
 
@@ -22,7 +22,7 @@ impl<U: OperationsUser> halogen::Page for QueuesPage<U> {
     }
 
     fn header_widgets(widgets: Widgets<U>) -> Widgets<U> {
-        widgets.add::<QueueSizesWidget<U>>()
+        widgets.add_with::<QueueSizesWidget<U>>(|widget| widget.poll(10.seconds()))
     }
 }
 

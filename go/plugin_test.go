@@ -220,6 +220,27 @@ func TestAJobThatCantBeQueuedAgainStays(t *testing.T) {
 	}
 }
 
+func TestASelectionOfFailedJobsIsQueuedAgainButForTheOneThatCantBe(t *testing.T) {
+	client := newApp(t)
+	ctx := client.Context()
+	for _, id := range []string{"job-1", "job-2", "job-3"} {
+		failJob(t, ctx, id, "default", time.Minute)
+	}
+	if _, err := db.Table("failed_jobs").Where("job_id", "=", "job-2").Update(ctx, db.Values{"connection": "gone"}); err != nil {
+		t.Fatal(err)
+	}
+	keys := []any{"job-1", "job-2", "job-3"}
+
+	halogentest.CallBulkAction(client.ActingAs(&viewer).Client, "/admin/failed-jobs", "retry-jobs", keys, nil)
+	if left := count(t, ctx, "failed_jobs"); left != 3 {
+		t.Fatalf("%d failed jobs are left after a viewer's run", left)
+	}
+	halogentest.CallBulkAction(client.ActingAs(&manager).From("/admin/failed-jobs").Client, "/admin/failed-jobs", "retry-jobs", keys, nil)
+	if left := count(t, ctx, "failed_jobs"); left != 1 {
+		t.Errorf("%d failed jobs are left", left)
+	}
+}
+
 func TestABatchShowsItsProgressAndIsCancelled(t *testing.T) {
 	const id = "0199f3c2-5b8d-7f3e-9a16-2d4b8e0c7f53"
 	client := newApp(t)

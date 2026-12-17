@@ -153,6 +153,7 @@ func (CancelBatch[U]) Definition(d *action.Definition[Batch, struct{}]) *action.
 	return d.Label("Cancel").
 		Icon(schema.IconBan).
 		Color(schema.ColorDanger).
+		Destructive().
 		RequiresConfirmation().
 		ModalDescription("The jobs that haven't run are skipped. Those already running finish.").
 		VisibleFunc(func(b *Batch) bool { return b.State == BatchStateRunning || b.State == BatchStateFailing })
@@ -214,7 +215,6 @@ func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
 		NavigationIcon(schema.IconBoxes).
 		NavigationSort(3).
 		RecordTitleAttribute(func(b *Batch) *string { return &b.Name }).
-		WithoutActivityLog().
 		WithoutCreatePage().
 		WithoutEditPage().
 		Form(func(*Batch) *form.Form { return form.New() }).
@@ -228,6 +228,7 @@ func batchesResource[U User]() *halogen.StoreResource[Batch, U] {
 				table.NewTextColumn(&b.CreatedAt).Label("Dispatched").Since().Sortable(),
 			).
 				DefaultSort(&b.CreatedAt, table.SortDirectionDesc).
+				Poll(10*time.Second).
 				EmptyStateHeading("No batches").
 				EmptyStateIcon(schema.IconBoxes).
 				Paginated(25, 50, 100)

@@ -24,7 +24,7 @@ func queuesPage[U User](queues []Queue) *halogen.Page[struct{}, U] {
 		Slug("queues").
 		NavigationIcon(schema.IconLayers).
 		NavigationSort(1).
-		HeaderWidgets(widgets.New(QueueSizes[U]{queues: queues}))
+		HeaderWidgets(widgets.New(QueueSizes[U]{queues: queues}).Poll(10 * time.Second))
 }
 
 // Queue is one of a connection's queues.

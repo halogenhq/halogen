@@ -9,7 +9,7 @@ use halogen::table::{SelectFilter, SortDirection, SourcePage, SourceQuery, Table
 use halogen::{Action, ActionDefinition, ActionResult, Color, HasColor, HasOptions, Icon};
 use laravel::auth::Access;
 use laravel::db::Json;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use laravel::workflow::{self, RunId, RunInfo, RunSummary, Status, StepInfo};
 use serde::{Deserialize, Serialize};
 
@@ -213,7 +213,6 @@ impl<U: OperationsUser> RecordStore<U> for WorkflowRuns {
     record_title_attribute = WorkflowRun::workflow,
     navigation_icon = Icon::Workflow,
     navigation_sort = 4,
-    without_activity_log,
     without_create_page,
     without_edit_page
 )]
@@ -239,6 +238,7 @@ impl<U: OperationsUser> halogen::StoreHooks for WorkflowRunResource<U> {
             ))
             .filters((SelectFilter::new(WorkflowRun::status).enum_options(),))
             .default_sort(WorkflowRun::id, SortDirection::Desc)
+            .poll(10.seconds())
             .empty_state_heading("No workflow runs")
             .empty_state_icon(Icon::Workflow)
             .paginated([25, 50, 100])

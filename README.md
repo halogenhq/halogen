@@ -4,7 +4,7 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 | Page | What it shows |
 |---|---|
-| Queues | How many jobs wait, are delayed and run on each queue, and how long the oldest has waited |
+| Queues | How many jobs wait, are delayed and run on each queue, and how long the oldest has waited, read again every 10 seconds |
 | Failed jobs | The jobs that failed for good, with their error, to forget or to queue again |
 | Batches | Each batch's progress and failed jobs, with a cancel |
 | Workflows | The runs of the durable workflows with their steps, to retry or cancel |
@@ -27,11 +27,13 @@ A queue and its workflows serve every tenant of an application, so the pages sho
 
 A job's payload, a workflow's input and what either returns show nowhere, since they may hold a reset link, a token or a customer's data. An error may quote them, so it shows on the page of its job or its run alone.
 
+In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), it shows who cancelled a batch or a run, and who retried one.
+
 ## What an edition can retry
 
 | | Rust | Go |
 |---|---|---|
-| A failed job | Shows its `queue:retry` command, until Laravel for Rust has [a public retry](https://github.com/laravel/rust-framework/issues/1235) | Retry |
+| A failed job | Shows its `queue:retry` command, until Laravel for Rust has [a public retry](https://github.com/laravel/rust-framework/issues/1235) | Retry, one or a selection |
 | A batch's failed jobs | Shows the batch's `queue:retry-batch` command | Retry failed jobs |
 | A workflow's run | Retry | Retry |
 

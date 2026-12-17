@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"time"
@@ -80,9 +81,9 @@ func (FailedJobs[U]) Records(ctx context.Context, query halogen.SourceQuery, _ *
 	}
 	if query.Search != "" {
 		jobs = jobs.WhereGroup(func(q *db.Query) *db.Query {
-			pattern := "%" + query.Search + "%"
-
-			return q.WhereLike("queue", pattern, false).OrWhereLike("error", pattern, false)
+			return q.WhereContains("queue", query.Search).OrWhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereContains("error", query.Search)
+			})
 		})
 	}
 	total, err := jobs.Count(ctx)
@@ -153,20 +154,68 @@ func (RetryJob[U]) Authorize(ctx context.Context, user *U, _ *FailedJob) error {
 
 // Handle queues the job, unless another dispatch holds its unique lock.
 func (RetryJob[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}) (*action.Result, error) {
-	failed, ok, err := queue.From(ctx).Failed().Find(ctx, queue.JobID(job.JobID))
-	if err != nil {
+	switch err := retryJob(ctx, job); {
+	case errors.Is(err, errGone):
+		return action.Danger("The job is gone: it was retried or forgotten."), nil
+	case errors.Is(err, errKept):
+		return action.Danger("The job wasn't queued again. Another dispatch may hold its unique lock, and the log has the error."), nil
+	case err != nil:
 		return nil, err
 	}
+
+	return action.Success("The job is queued again."), nil
+}
+
+var (
+	errGone = errors.New("operations: the failed job is gone")
+	errKept = errors.New("operations: the failed job wasn't queued again")
+)
+
+func retryJob(ctx context.Context, job *FailedJob) error {
+	failed, ok, err := queue.From(ctx).Failed().Find(ctx, queue.JobID(job.JobID))
+	if err != nil {
+		return err
+	}
 	if !ok {
-		return action.Danger("The job is gone: it was retried or forgotten."), nil
+		return errGone
 	}
 	if err := queue.Retry(ctx, failed); err != nil {
 		slog.ErrorContext(ctx, "operations: a failed job wasn't queued again", "job", failed.Name(), "id", job.JobID, "error", err)
 
-		return action.Danger("The job wasn't queued again. Another dispatch may hold its unique lock, and the log has the error."), nil
+		return errKept
 	}
 
-	return action.Success("The job is queued again."), nil
+	return nil
+}
+
+// RetryJobs queues the selected failed jobs again, as after an outage.
+type RetryJobs[U User] struct{}
+
+// Definition labels the action.
+func (RetryJobs[U]) Definition(d *action.Definition[FailedJob, struct{}]) *action.Definition[FailedJob, struct{}] {
+	return d.Label("Retry").
+		Icon(schema.IconRotateCcw).
+		RequiresConfirmation().
+		ModalDescription("Each job runs again on its own queue, with all its tries.")
+}
+
+// Authorize lets the users who change the queued work retry the jobs.
+func (RetryJobs[U]) Authorize(ctx context.Context, user *U, _ *FailedJob) error {
+	return Manage[U]()(ctx, user)
+}
+
+// Handle queues one of the jobs. One that can't be queued leaves the others
+// to theirs.
+func (RetryJobs[U]) Handle(ctx context.Context, job *FailedJob, _ *U, _ struct{}) error {
+	err := retryJob(ctx, job)
+	switch {
+	case errors.Is(err, errGone):
+		return action.Skip("retried or forgotten already")
+	case errors.Is(err, errKept):
+		return action.Fail("not queued again, the log has the error")
+	}
+
+	return err
 }
 
 func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
@@ -178,7 +227,6 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 		NavigationSort(2).
 		NavigationBadgeFunc(failedJobsBadge[U]).
 		RecordTitleAttribute(func(j *FailedJob) *string { return &j.Job }).
-		WithoutActivityLog().
 		WithoutCreatePage().
 		WithoutEditPage().
 		Form(func(*FailedJob) *form.Form { return form.New() }).
@@ -206,7 +254,7 @@ func failedJobsResource[U User]() *halogen.StoreResource[FailedJob, U] {
 			)
 		}).
 		RecordActions(action.NewViewAction(), retry(), action.NewDeleteAction()).
-		ToolbarActions(action.NewDeleteBulkAction()).
+		ToolbarActions(action.NewBulkAction(RetryJobs[U]{}), action.NewDeleteBulkAction()).
 		ViewHeaderActions(retry(), action.NewDeleteAction())
 }
 

@@ -216,6 +216,7 @@ func (CancelRun[U]) Definition(d *action.Definition[WorkflowRun, struct{}]) *act
 	return d.Label("Cancel").
 		Icon(schema.IconBan).
 		Color(schema.ColorDanger).
+		Destructive().
 		RequiresConfirmation().
 		ModalDescription("A step that is running finishes, and nothing starts after it.").
 		VisibleFunc(func(r *WorkflowRun) bool { return r.goesOn() && !r.isImport() })
@@ -250,7 +251,6 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 		NavigationIcon(schema.IconWorkflow).
 		NavigationSort(4).
 		RecordTitleAttribute(func(r *WorkflowRun) *string { return &r.Workflow }).
-		WithoutActivityLog().
 		WithoutCreatePage().
 		WithoutEditPage().
 		Form(func(*WorkflowRun) *form.Form { return form.New() }).
@@ -264,6 +264,7 @@ func workflowRunsResource[U User]() *halogen.StoreResource[WorkflowRun, U] {
 				Description("The newest 500 runs. `workflow:list` shows the older ones.").
 				Filters(table.NewSelectFilter(&r.Status).EnumOptions(runStatuses...)).
 				DefaultSort(&r.ID, table.SortDirectionDesc).
+				Poll(10*time.Second).
 				EmptyStateHeading("No workflow runs").
 				EmptyStateIcon(schema.IconWorkflow).
 				Paginated(25, 50, 100)

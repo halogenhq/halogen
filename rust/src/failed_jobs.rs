@@ -90,10 +90,7 @@ impl<U: OperationsUser> TableSource<U> for FailedJobs {
             });
         };
         let jobs = match &query.search {
-            Some(search) => {
-                let pattern = format!("%{search}%");
-                jobs.filter(col("queue").like(pattern.clone()) | col("error").like(pattern))
-            }
+            Some(search) => jobs.filter(col("queue").contains(search) | col("error").contains(search)),
             None => jobs,
         };
         let total = jobs.clone().count().await?;
@@ -137,7 +134,6 @@ impl<U: OperationsUser> RecordStore<U> for FailedJobs {
     record_title_attribute = FailedJob::job,
     navigation_icon = Icon::CircleX,
     navigation_sort = 2,
-    without_activity_log,
     without_create_page,
     without_edit_page
 )]
