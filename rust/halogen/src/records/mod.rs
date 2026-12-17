@@ -434,6 +434,19 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         })
     }
 
+    // What the list that `request` reads offers the user, with its lens when `read` names one. A query that the list
+    // doesn't offer is invalid, as in `list`.
+    pub(crate) async fn checked(
+        &self,
+        mut request: ListQuery,
+    ) -> Result<(Option<Arc<dyn Resource<U>>>, ExposedSchema), ResourceError> {
+        let lens = self.lens(&mut request.read);
+        let list = self.over(lens.as_ref());
+        let schema = list.described().await?;
+        table_query(&schema, &list.resource().schema().declared().table, request)?;
+        Ok((lens, schema))
+    }
+
     // What `aggregation` computes over the records that `request` matches, by the names of the columns that the list
     // shows the user, without those that the interface keeps out. A name or a query that the list doesn't offer is
     // invalid, as in `list`.

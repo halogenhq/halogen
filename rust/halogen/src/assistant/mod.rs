@@ -31,10 +31,12 @@ pub use self::store::{
     ConversationCursor, ConversationRow, ConversationStore, MessageRow, NewConversation, NewMessage,
 };
 pub(crate) use self::store::{Conversations, of};
+use crate::PanelUser;
 use crate::action::ActionName;
 use crate::i18n::Label;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{AssistantPanel, Key, KeyBinding};
+use crate::widgets::{LoneWidget, Widget, lone};
 
 /// The panel's assistant: who may open it, and what an empty conversation offers.
 ///
@@ -50,6 +52,7 @@ use crate::schema::{AssistantPanel, Key, KeyBinding};
 pub struct Assistant<U> {
     visible_for: Option<BoxAbility<U>>,
     share_screens_for: Option<BoxAbility<U>>,
+    widgets: Vec<Arc<dyn LoneWidget<U>>>,
     description: Option<Label>,
     suggestions: Vec<Label>,
     key_bindings: Vec<KeyBinding>,
@@ -137,6 +140,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         Self {
             visible_for: None,
             share_screens_for: None,
+            widgets: Vec::new(),
             description: None,
             suggestions: Vec::new(),
             key_bindings: vec![KeyBinding::primary(Key::J)],
@@ -366,8 +370,36 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             description: self.description.as_ref().map(Label::text),
             suggestions: self.suggestions.iter().map(Label::text).collect(),
             key_bindings: self.key_bindings.clone(),
-            ..AssistantPanel::default()
         }))
+    }
+}
+
+impl<U: PanelUser> Assistant<U> {
+    /// Offers the widget `W` to the screens that the assistant composes, by its name, with its typed
+    /// filters. Its own visibility decides who sees it there, as on a dashboard.
+    ///
+    /// # Panics
+    ///
+    /// When the assistant offers another widget of `W`'s name, so that the panel fails to boot.
+    #[must_use]
+    pub fn widget<W: Widget<User = U>>(mut self) -> Self {
+        let widget = lone::<W>();
+        assert!(
+            self.widgets.iter().all(|offered| offered.name() != widget.name()),
+            "the assistant offers two widgets named `{}`: declare another name for one of them with \
+             `#[widget(name = \"..\")]`",
+            widget.name()
+        );
+        self.widgets.push(widget);
+        self
+    }
+
+    // The widget that the assistant offers under `name`.
+    pub(crate) fn offered_widget(&self, name: &str) -> Option<&dyn LoneWidget<U>> {
+        self.widgets
+            .iter()
+            .find(|widget| widget.name() == name)
+            .map(|widget| &**widget)
     }
 }
 
@@ -399,6 +431,7 @@ impl<U> Clone for Assistant<U> {
         Self {
             visible_for: self.visible_for.clone(),
             share_screens_for: self.share_screens_for.clone(),
+            widgets: self.widgets.clone(),
             description: self.description.clone(),
             suggestions: self.suggestions.clone(),
             key_bindings: self.key_bindings.clone(),
