@@ -1077,5 +1077,7 @@
     "ai.proposals.run": ":action?",
     "ai.proposals.record": ":action :record?",
     "ai.proposals.records.one": ":action :count :label: :records?",
-    "ai.proposals.records.other": ":action :count :label: :records?"
+    "ai.proposals.records.other": ":action :count :label: :records?",
+    "screens.title": "Screens",
+    "screens.empty": "No saved screens yet"
 }

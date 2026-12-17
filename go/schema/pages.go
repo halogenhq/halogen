@@ -1081,3 +1081,24 @@ const (
 	// An assertion of one of the user's passkeys.
 	MultiFactorChallengeInputTypePasskey MultiFactorChallengeInputType = "passkey"
 )
+
+// ScreensIndexProps is the props of the page that lists the saved screens, `Halogen/Screens/Index`.
+type ScreensIndexProps struct {
+	SharedProps
+
+	// Screens is the user's screens, then those that others share, each in title order.
+	Screens []SavedScreen `json:"screens"`
+}
+
+// ScreensShowProps is the props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a
+// conversation that nobody saved.
+type ScreensShowProps struct {
+	SharedProps
+
+	// Saved is what the panel keeps of it. Absent for a screen of a conversation.
+	Saved *SavedScreen `json:"saved,omitzero"`
+	// Source is the call that composed it, which a save names. Absent for a saved one.
+	Source *ScreenSource `json:"source,omitzero"`
+	// View is the screen, as the viewer sees it.
+	View ScreenView `json:"view"`
+}

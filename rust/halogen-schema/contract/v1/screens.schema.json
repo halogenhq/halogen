@@ -147,25 +147,8 @@
                     "type": "string"
                 },
                 "chart": {
-                    "description": "How it draws.",
-                    "oneOf": [
-                        {
-                            "const": "line",
-                            "description": "A line."
-                        },
-                        {
-                            "const": "bar",
-                            "description": "Bars."
-                        },
-                        {
-                            "const": "area",
-                            "description": "A filled line."
-                        },
-                        {
-                            "const": "pie",
-                            "description": "A pie."
-                        }
-                    ]
+                    "$ref": "#/$defs/ScreenChartType",
+                    "description": "How it draws."
                 },
                 "column": {
                     "description": "The column that it computes over, for any aggregate but `count`.",
@@ -185,29 +168,8 @@
                     "maxLength": 120
                 },
                 "interval": {
-                    "description": "The span of each bucket of `date`.",
-                    "oneOf": [
-                        {
-                            "const": "day",
-                            "description": "A day."
-                        },
-                        {
-                            "const": "week",
-                            "description": "A week."
-                        },
-                        {
-                            "const": "month",
-                            "description": "A month."
-                        },
-                        {
-                            "const": "quarter",
-                            "description": "A quarter."
-                        },
-                        {
-                            "const": "year",
-                            "description": "A year."
-                        }
-                    ]
+                    "$ref": "#/$defs/ScreenInterval",
+                    "description": "The span of each bucket of `date`."
                 },
                 "last": {
                     "description": "How many buckets it covers, up to today's.",
@@ -266,6 +228,52 @@
             ],
             "type": "object"
         },
+        "ScreenChartType": {
+            "description": "The drawing of a chart.",
+            "oneOf": [
+                {
+                    "const": "line",
+                    "description": "A line."
+                },
+                {
+                    "const": "bar",
+                    "description": "Bars."
+                },
+                {
+                    "const": "area",
+                    "description": "A filled line."
+                },
+                {
+                    "const": "pie",
+                    "description": "A pie."
+                }
+            ]
+        },
+        "ScreenInterval": {
+            "description": "The span of a bucket of time.",
+            "oneOf": [
+                {
+                    "const": "day",
+                    "description": "A day."
+                },
+                {
+                    "const": "week",
+                    "description": "A week."
+                },
+                {
+                    "const": "month",
+                    "description": "A month."
+                },
+                {
+                    "const": "quarter",
+                    "description": "A quarter."
+                },
+                {
+                    "const": "year",
+                    "description": "A year."
+                }
+            ]
+        },
         "ScreenPart": {
             "description": "A part of a screen, told apart by its `type`.",
             "oneOf": [
@@ -309,6 +317,39 @@
                 }
             ]
         },
+        "ScreenPartKind": {
+            "description": "The kind of a part as its viewer sees it.",
+            "oneOf": [
+                {
+                    "const": "table",
+                    "description": "A table."
+                },
+                {
+                    "const": "stats",
+                    "description": "Figures."
+                },
+                {
+                    "const": "chart",
+                    "description": "A chart."
+                },
+                {
+                    "const": "record",
+                    "description": "A record."
+                },
+                {
+                    "const": "widget",
+                    "description": "A widget of the host."
+                },
+                {
+                    "const": "text",
+                    "description": "Text."
+                },
+                {
+                    "const": "notice",
+                    "description": "Why a part can't show, such as a resource that the viewer may not open."
+                }
+            ]
+        },
         "ScreenPartView": {
             "additionalProperties": false,
             "description": "A part of a screen as a viewer sees it.",
@@ -334,37 +375,8 @@
                     "type": "string"
                 },
                 "type": {
-                    "description": "What it shows.",
-                    "oneOf": [
-                        {
-                            "const": "table",
-                            "description": "A table."
-                        },
-                        {
-                            "const": "stats",
-                            "description": "Figures."
-                        },
-                        {
-                            "const": "chart",
-                            "description": "A chart."
-                        },
-                        {
-                            "const": "record",
-                            "description": "A record."
-                        },
-                        {
-                            "const": "widget",
-                            "description": "A widget of the host."
-                        },
-                        {
-                            "const": "text",
-                            "description": "Text."
-                        },
-                        {
-                            "const": "notice",
-                            "description": "Why a part can't show, such as a resource that the viewer may not open."
-                        }
-                    ]
+                    "$ref": "#/$defs/ScreenPartKind",
+                    "description": "What it shows."
                 },
                 "width": {
                     "$ref": "#/$defs/ScreenPartWidth",
@@ -525,7 +537,7 @@
         },
         "ScreenStats": {
             "additionalProperties": false,
-            "description": "Figures side by side.",
+            "description": "A row of figures, side by side.",
             "properties": {
                 "heading": {
                     "description": "The heading over it.",
@@ -659,7 +671,7 @@
         },
         "ScreenText": {
             "additionalProperties": false,
-            "description": "Text between the other parts, as Markdown.",
+            "description": "A text between the other parts, as Markdown.",
             "properties": {
                 "text": {
                     "description": "The text.",
@@ -713,7 +725,7 @@
         },
         "ScreenWidget": {
             "additionalProperties": false,
-            "description": "One of the widgets that the host offers to the assistant.",
+            "description": "A widget that the host offers to the assistant.",
             "properties": {
                 "filters": {
                     "description": "The values of its filters, by name.",

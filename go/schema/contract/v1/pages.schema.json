@@ -1666,6 +1666,36 @@
                     "type": "object",
                     "properties": {
                         "component": {
+                            "const": "Halogen/Screens/Index"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ScreensIndexProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "const": "Halogen/Screens/Show"
+                        },
+                        "props": {
+                            "$ref": "#/$defs/ScreensShowProps"
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "props"
+                    ]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "component": {
                             "type": "string",
                             "not": {
                                 "enum": [
@@ -1686,7 +1716,9 @@
                                     "Halogen/Resources/View",
                                     "Halogen/Resources/Related",
                                     "Halogen/Activity/Index",
-                                    "Halogen/OAuth/Authorize"
+                                    "Halogen/OAuth/Authorize",
+                                    "Halogen/Screens/Index",
+                                    "Halogen/Screens/Show"
                                 ]
                             }
                         },

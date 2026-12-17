@@ -5,7 +5,7 @@
     "$defs": {
         "AbortChunk": {
             "additionalProperties": false,
-            "description": "The user stopped the run.",
+            "description": "The user's stop of the run.",
             "properties": {
                 "reason": {
                     "description": "Why it stopped.",
@@ -87,7 +87,7 @@
                     "type": "string"
                 },
                 "suggestions": {
-                    "description": "Questions to start with, as the user would ask them.",
+                    "description": "The questions to start with, as the user would ask them.",
                     "items": {
                         "type": "string"
                     },
@@ -148,17 +148,8 @@
                     "type": "array"
                 },
                 "role": {
-                    "description": "Who wrote it.",
-                    "oneOf": [
-                        {
-                            "const": "user",
-                            "description": "The user."
-                        },
-                        {
-                            "const": "assistant",
-                            "description": "The assistant."
-                        }
-                    ]
+                    "$ref": "#/$defs/MessageRole",
+                    "description": "Who wrote it."
                 }
             },
             "required": [
@@ -322,7 +313,7 @@
         },
         "EditSuggestions": {
             "additionalProperties": false,
-            "description": "Values that the assistant suggests for the form that the user shared.",
+            "description": "The values that the assistant suggests for the form that the user shared.",
             "properties": {
                 "suggestions": {
                     "description": "A value for each field.",
@@ -339,7 +330,7 @@
         },
         "ErrorChunk": {
             "additionalProperties": false,
-            "description": "The run failed. `finish` follows.",
+            "description": "A failure of the run. `finish` follows.",
             "properties": {
                 "errorText": {
                     "description": "What the user reads.",
@@ -357,7 +348,7 @@
         },
         "FinishChunk": {
             "additionalProperties": false,
-            "description": "The message ends. `data: [DONE]` follows.",
+            "description": "The end of the message. `data: [DONE]` follows.",
             "properties": {
                 "messageMetadata": {
                     "$ref": "#/$defs/ConversationMessageMetadata",
@@ -375,7 +366,7 @@
         },
         "FinishStepChunk": {
             "additionalProperties": false,
-            "description": "A step ended.",
+            "description": "The end of a step.",
             "properties": {
                 "type": {
                     "const": "finish-step"
@@ -438,7 +429,7 @@
         },
         "MessageMetadataChunk": {
             "additionalProperties": false,
-            "description": "What the panel says of the answer changed, such as its status.",
+            "description": "A change of what the panel says of the answer, such as its status.",
             "properties": {
                 "messageMetadata": {
                     "$ref": "#/$defs/ConversationMessageMetadata",
@@ -454,8 +445,21 @@
             ],
             "type": "object"
         },
+        "MessageRole": {
+            "description": "The writer of a message.",
+            "oneOf": [
+                {
+                    "const": "user",
+                    "description": "The user."
+                },
+                {
+                    "const": "assistant",
+                    "description": "The assistant."
+                }
+            ]
+        },
         "MessageStatus": {
-            "description": "Where the run of an answer is.",
+            "description": "The state of an answer's run.",
             "oneOf": [
                 {
                     "const": "running",
@@ -721,8 +725,8 @@
                 "selection": {
                     "$ref": "./records.schema.json#/$defs/BulkSelection",
                     "description": "The selection, as a bulk action sends it.",
-                    "unevaluatedProperties": false,
-                    "type": "object"
+                    "type": "object",
+                    "unevaluatedProperties": false
                 },
                 "type": {
                     "const": "selection"
@@ -737,7 +741,7 @@
         },
         "StartChunk": {
             "additionalProperties": false,
-            "description": "The message starts, or a reader that follows a run gets it from its start.",
+            "description": "The start of a message, which a reader that follows a run gets first too.",
             "properties": {
                 "messageId": {
                     "description": "The answer's ID.",
@@ -760,7 +764,7 @@
         },
         "StartStepChunk": {
             "additionalProperties": false,
-            "description": "A step starts, one call of the model.",
+            "description": "The start of a step, one call of the model.",
             "properties": {
                 "type": {
                     "const": "start-step"
@@ -773,7 +777,7 @@
         },
         "StepStartMessagePart": {
             "additionalProperties": false,
-            "description": "Where a step of the run starts, one call of the model.",
+            "description": "The start of a step of the run, one call of the model.",
             "properties": {
                 "type": {
                     "const": "step-start"
@@ -786,7 +790,7 @@
         },
         "TextDeltaChunk": {
             "additionalProperties": false,
-            "description": "A text goes on.",
+            "description": "What comes next in a text.",
             "properties": {
                 "delta": {
                     "description": "What comes next.",
@@ -809,7 +813,7 @@
         },
         "TextEndChunk": {
             "additionalProperties": false,
-            "description": "A text is whole.",
+            "description": "The end of a text.",
             "properties": {
                 "id": {
                     "description": "The text's ID.",
@@ -827,20 +831,11 @@
         },
         "TextMessagePart": {
             "additionalProperties": false,
-            "description": "Text of a message: the user's as they typed it, the assistant's as Markdown.",
+            "description": "A text of a message: the user's as they typed it, the assistant's as Markdown.",
             "properties": {
                 "state": {
-                    "description": "Whether more of it may come.",
-                    "oneOf": [
-                        {
-                            "const": "streaming",
-                            "description": "It goes on."
-                        },
-                        {
-                            "const": "done",
-                            "description": "It is whole."
-                        }
-                    ]
+                    "$ref": "#/$defs/TextState",
+                    "description": "Whether more of it may come."
                 },
                 "text": {
                     "description": "The text.",
@@ -858,7 +853,7 @@
         },
         "TextStartChunk": {
             "additionalProperties": false,
-            "description": "A text starts.",
+            "description": "The start of a text.",
             "properties": {
                 "id": {
                     "description": "The text's ID in the message.",
@@ -873,6 +868,19 @@
                 "id"
             ],
             "type": "object"
+        },
+        "TextState": {
+            "description": "Whether more of a text may come.",
+            "oneOf": [
+                {
+                    "const": "streaming",
+                    "description": "It goes on."
+                },
+                {
+                    "const": "done",
+                    "description": "It is whole."
+                }
+            ]
         },
         "ToolApproval": {
             "additionalProperties": false,
@@ -902,7 +910,7 @@
         },
         "ToolApprovalRequestChunk": {
             "additionalProperties": false,
-            "description": "A call waits for the user.",
+            "description": "A call that waits for the user.",
             "properties": {
                 "approvalDescriptor": {
                     "$ref": "#/$defs/Proposal",
@@ -953,7 +961,7 @@
             "type": "object"
         },
         "ToolCallState": {
-            "description": "Where a call of a tool is.",
+            "description": "The state of a call of a tool.",
             "oneOf": [
                 {
                     "const": "input-available",
@@ -983,7 +991,7 @@
         },
         "ToolInputAvailableChunk": {
             "additionalProperties": false,
-            "description": "The model called a tool.",
+            "description": "A call of a tool, as the model makes it.",
             "properties": {
                 "dynamic": {
                     "const": true,
@@ -1083,12 +1091,8 @@
         },
         "ToolOutputAvailableChunk": {
             "additionalProperties": false,
-            "description": "A call ended.",
+            "description": "The end of a call.",
             "properties": {
-                "dynamic": {
-                    "const": true,
-                    "description": "The browser has no type for the tool."
-                },
                 "output": {
                     "$ref": "#/$defs/ToolOutput",
                     "description": "What the user reads of its result."
@@ -1104,14 +1108,13 @@
             "required": [
                 "type",
                 "toolCallId",
-                "output",
-                "dynamic"
+                "output"
             ],
             "type": "object"
         },
         "ToolOutputDeniedChunk": {
             "additionalProperties": false,
-            "description": "The user declined a call.",
+            "description": "A call that the user declined.",
             "properties": {
                 "toolCallId": {
                     "description": "The call's ID.",
@@ -1129,12 +1132,8 @@
         },
         "ToolOutputErrorChunk": {
             "additionalProperties": false,
-            "description": "A call failed or was refused.",
+            "description": "A call that failed or was refused.",
             "properties": {
-                "dynamic": {
-                    "const": true,
-                    "description": "The browser has no type for the tool."
-                },
                 "errorText": {
                     "description": "Why it did nothing.",
                     "type": "string"
@@ -1150,14 +1149,13 @@
             "required": [
                 "type",
                 "toolCallId",
-                "errorText",
-                "dynamic"
+                "errorText"
             ],
             "type": "object"
         },
         "ToolSummary": {
             "additionalProperties": false,
-            "description": "One line on what a call did or read, with links to its records.",
+            "description": "A line on what a call did or read, with links to its records.",
             "properties": {
                 "notification": {
                     "$ref": "./schema.schema.json#/$defs/Notification",

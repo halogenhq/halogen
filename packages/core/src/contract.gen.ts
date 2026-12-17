@@ -145,7 +145,14 @@ export type MessageChunk =
     | AbortChunk
     | FinishChunk;
 /**
- * Where the run of an answer is.
+ * The writer of a message.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "MessageRole".
+ */
+export type MessageRole = 'user' | 'assistant';
+/**
+ * The state of an answer's run.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "MessageStatus".
@@ -159,7 +166,14 @@ export type MessageStatus = 'running' | 'awaitingApproval' | 'completed' | 'stop
  */
 export type SharedContext = SharedRecord | SharedList | SharedSelection | SharedForm | SharedScreen;
 /**
- * Where a call of a tool is.
+ * Whether more of a text may come.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "TextState".
+ */
+export type TextState = 'streaming' | 'done';
+/**
+ * The state of a call of a tool.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolCallState".
@@ -186,7 +200,7 @@ export interface HalogenContractV1Assistant {
     [k: string]: unknown;
 }
 /**
- * The user stopped the run.
+ * The user's stop of the run.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "AbortChunk".
@@ -260,7 +274,7 @@ export interface AssistantPanel {
      */
     screensUrl?: string;
     /**
-     * Questions to start with, as the user would ask them.
+     * The questions to start with, as the user would ask them.
      *
      * @maxItems 6
      */
@@ -319,7 +333,7 @@ export interface ConversationMessage {
     /**
      * Who wrote it.
      */
-    role: 'user' | 'assistant';
+    role: MessageRole;
 }
 /**
  * What the panel says of a message beside its parts.
@@ -362,7 +376,7 @@ export interface SharedContextLabel {
     url?: string;
 }
 /**
- * Text of a message: the user's as they typed it, the assistant's as Markdown.
+ * A text of a message: the user's as they typed it, the assistant's as Markdown.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "TextMessagePart".
@@ -371,7 +385,7 @@ export interface TextMessagePart {
     /**
      * Whether more of it may come.
      */
-    state?: 'streaming' | 'done';
+    state?: TextState;
     /**
      * The text.
      */
@@ -379,7 +393,7 @@ export interface TextMessagePart {
     type: 'text';
 }
 /**
- * Where a step of the run starts, one call of the model.
+ * The start of a step of the run, one call of the model.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "StepStartMessagePart".
@@ -501,7 +515,7 @@ export interface ProposalRecord {
     url?: string;
 }
 /**
- * One line on what a call did or read, with links to its records.
+ * A line on what a call did or read, with links to its records.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolSummary".
@@ -533,7 +547,7 @@ export interface ScreenOutput {
     screen: ScreenView;
 }
 /**
- * Values that the assistant suggests for the form that the user shared.
+ * The values that the assistant suggests for the form that the user shared.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "EditSuggestions".
@@ -773,7 +787,7 @@ export interface ConversationWrite {
     title: string;
 }
 /**
- * The run failed. `finish` follows.
+ * A failure of the run. `finish` follows.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ErrorChunk".
@@ -786,7 +800,7 @@ export interface ErrorChunk {
     type: 'error';
 }
 /**
- * The message ends. `data: [DONE]` follows.
+ * The end of the message. `data: [DONE]` follows.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "FinishChunk".
@@ -799,7 +813,7 @@ export interface FinishChunk {
     type: 'finish';
 }
 /**
- * A step ended.
+ * The end of a step.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "FinishStepChunk".
@@ -808,7 +822,7 @@ export interface FinishStepChunk {
     type: 'finish-step';
 }
 /**
- * The message starts, or a reader that follows a run gets it from its start.
+ * The start of a message, which a reader that follows a run gets first too.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "StartChunk".
@@ -825,7 +839,7 @@ export interface StartChunk {
     type: 'start';
 }
 /**
- * A step starts, one call of the model.
+ * The start of a step, one call of the model.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "StartStepChunk".
@@ -834,7 +848,7 @@ export interface StartStepChunk {
     type: 'start-step';
 }
 /**
- * A text starts.
+ * The start of a text.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "TextStartChunk".
@@ -847,7 +861,7 @@ export interface TextStartChunk {
     type: 'text-start';
 }
 /**
- * A text goes on.
+ * What comes next in a text.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "TextDeltaChunk".
@@ -864,7 +878,7 @@ export interface TextDeltaChunk {
     type: 'text-delta';
 }
 /**
- * A text is whole.
+ * The end of a text.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "TextEndChunk".
@@ -877,7 +891,7 @@ export interface TextEndChunk {
     type: 'text-end';
 }
 /**
- * The model called a tool.
+ * A call of a tool, as the model makes it.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolInputAvailableChunk".
@@ -906,7 +920,7 @@ export interface ToolInputAvailableChunk {
     type: 'tool-input-available';
 }
 /**
- * A call waits for the user.
+ * A call that waits for the user.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolApprovalRequestChunk".
@@ -927,16 +941,12 @@ export interface ToolApprovalRequestChunk {
     type: 'tool-approval-request';
 }
 /**
- * A call ended.
+ * The end of a call.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolOutputAvailableChunk".
  */
 export interface ToolOutputAvailableChunk {
-    /**
-     * The browser has no type for the tool.
-     */
-    dynamic: true;
     /**
      * What the user reads of its result.
      */
@@ -948,16 +958,12 @@ export interface ToolOutputAvailableChunk {
     type: 'tool-output-available';
 }
 /**
- * A call failed or was refused.
+ * A call that failed or was refused.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolOutputErrorChunk".
  */
 export interface ToolOutputErrorChunk {
-    /**
-     * The browser has no type for the tool.
-     */
-    dynamic: true;
     /**
      * Why it did nothing.
      */
@@ -969,7 +975,7 @@ export interface ToolOutputErrorChunk {
     type: 'tool-output-error';
 }
 /**
- * The user declined a call.
+ * A call that the user declined.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "ToolOutputDeniedChunk".
@@ -982,7 +988,7 @@ export interface ToolOutputDeniedChunk {
     type: 'tool-output-denied';
 }
 /**
- * What the panel says of the answer changed, such as its status.
+ * A change of what the panel says of the answer, such as its status.
  *
  * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
  * via the `definition` "MessageMetadataChunk".
@@ -4118,6 +4124,14 @@ export type InertiaPage =
           props: OauthAuthorizeProps;
       }
     | {
+          component: 'Halogen/Screens/Index';
+          props: ScreensIndexProps;
+      }
+    | {
+          component: 'Halogen/Screens/Show';
+          props: ScreensShowProps;
+      }
+    | {
           component: string;
           props: HostPageProps;
       };
@@ -4782,6 +4796,38 @@ export type OauthAuthorizeProps = SharedProps & {
     url: string;
 };
 /**
+ * The props of the page that lists the saved screens, `Halogen/Screens/Index`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ScreensIndexProps".
+ */
+export type ScreensIndexProps = SharedProps & {
+    /**
+     * The user's screens, then those that others share, each in title order.
+     */
+    screens: SavedScreen[];
+};
+/**
+ * The props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a conversation that nobody saved.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "ScreensShowProps".
+ */
+export type ScreensShowProps = SharedProps & {
+    /**
+     * What the panel keeps of it. Absent for a screen of a conversation.
+     */
+    saved?: SavedScreen;
+    /**
+     * The call that composed it, which a save names. Absent for a saved one.
+     */
+    source?: ScreenSource;
+    /**
+     * The screen, as the viewer sees it.
+     */
+    view: ScreenView;
+};
+/**
  * What the user answers a provider's challenge with.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -4815,38 +4861,6 @@ export type RelationManagerProp = `relationManager:${string}`;
  * via the `definition` "WidgetProp".
  */
 export type WidgetProp = `widget:${string}`;
-/**
- * The props of the page that lists the saved screens, `Halogen/Screens/Index`.
- *
- * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
- * via the `definition` "ScreensIndexProps".
- */
-export type ScreensIndexProps = SharedProps & {
-    /**
-     * The user's screens, then those that others share, each in title order.
-     */
-    screens: SavedScreen[];
-};
-/**
- * The props of a screen's page, `Halogen/Screens/Show`: a saved one, or one of a conversation that nobody saved.
- *
- * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
- * via the `definition` "ScreensShowProps".
- */
-export type ScreensShowProps = SharedProps & {
-    /**
-     * What the panel keeps of it. Absent for a screen of a conversation.
-     */
-    saved?: SavedScreen;
-    /**
-     * The call that composed it, which a save names. Absent for a saved one.
-     */
-    source?: ScreenSource;
-    /**
-     * The screen, as the viewer sees it.
-     */
-    view: ScreenView;
-};
 
 /**
  * The pages that every renderer provides, by their Inertia component, with their props, the keyed props `widget:{name}` and `relationManager:{relation}`, and a host's custom page.
@@ -10349,7 +10363,9 @@ export type PageComponent =
     | 'Halogen/Resources/View'
     | 'Halogen/Resources/Related'
     | 'Halogen/Activity/Index'
-    | 'Halogen/OAuth/Authorize';
+    | 'Halogen/OAuth/Authorize'
+    | 'Halogen/Screens/Index'
+    | 'Halogen/Screens/Show';
 /**
  * How a file upload lays out its files.
  *
@@ -13896,6 +13912,20 @@ export interface TableWidgetData {
  */
 export type ScreenAggregate = 'count' | 'sum' | 'avg' | 'min' | 'max';
 /**
+ * The drawing of a chart.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenChartType".
+ */
+export type ScreenChartType = 'line' | 'bar' | 'area' | 'pie';
+/**
+ * The span of a bucket of time.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenInterval".
+ */
+export type ScreenInterval = 'day' | 'week' | 'month' | 'quarter' | 'year';
+/**
  * A part of a screen, told apart by its `type`.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
@@ -13909,6 +13939,13 @@ export type ScreenPart = ScreenTable | ScreenStats | ScreenChart | ScreenRecord 
  * via the `definition` "ScreenPartData".
  */
 export type ScreenPartData = ScreenTableData | ScreenStatsData | ScreenChartData | ScreenRecordData | ScreenWidgetData;
+/**
+ * The kind of a part as its viewer sees it.
+ *
+ * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
+ * via the `definition` "ScreenPartKind".
+ */
+export type ScreenPartKind = 'table' | 'stats' | 'chart' | 'record' | 'widget' | 'text' | 'notice';
 /**
  * How much of a screen's width a part takes, where the screen is wide enough.
  *
@@ -14134,7 +14171,7 @@ export interface ScreenTable {
     width?: ScreenPartWidth;
 }
 /**
- * Figures side by side.
+ * A row of figures, side by side.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "ScreenStats".
@@ -14229,7 +14266,7 @@ export interface ScreenChart {
     /**
      * How it draws.
      */
-    chart: 'line' | 'bar' | 'area' | 'pie';
+    chart: ScreenChartType;
     /**
      * The column that it computes over, for any aggregate but `count`.
      */
@@ -14249,7 +14286,7 @@ export interface ScreenChart {
     /**
      * The span of each bucket of `date`.
      */
-    interval?: 'day' | 'week' | 'month' | 'quarter' | 'year';
+    interval?: ScreenInterval;
     /**
      * How many buckets it covers, up to today's.
      */
@@ -14306,7 +14343,7 @@ export interface ScreenRecord {
     width?: ScreenPartWidth;
 }
 /**
- * One of the widgets that the host offers to the assistant.
+ * A widget that the host offers to the assistant.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "ScreenWidget".
@@ -14331,7 +14368,7 @@ export interface ScreenWidget {
     width?: ScreenPartWidth;
 }
 /**
- * Text between the other parts, as Markdown.
+ * A text between the other parts, as Markdown.
  *
  * This interface was referenced by `HalogenContractV1Screens`'s JSON-Schema
  * via the `definition` "ScreenText".
@@ -14442,7 +14479,7 @@ export interface ScreenPartView {
     /**
      * What it shows.
      */
-    type: 'table' | 'stats' | 'chart' | 'record' | 'widget' | 'text' | 'notice';
+    type: ScreenPartKind;
     /**
      * How much of the screen's width it takes, all of it unless set.
      */

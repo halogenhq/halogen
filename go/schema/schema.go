@@ -1242,6 +1242,10 @@ const (
 	PageComponentActivityIndex PageComponent = "Halogen/Activity/Index"
 	// The consent page, where a logged-in user lets an MCP client act as them.
 	PageComponentOAuthAuthorize PageComponent = "Halogen/OAuth/Authorize"
+	// The screens that the assistant composed and the users saved.
+	PageComponentScreensIndex PageComponent = "Halogen/Screens/Index"
+	// A screen, a saved one or one of a conversation.
+	PageComponentScreensShow PageComponent = "Halogen/Screens/Show"
 )
 
 // PageHeading is what a page shows above its content in place of its defaults, each part that is

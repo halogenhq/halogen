@@ -35,6 +35,8 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 | `Halogen/Resources/Related` | `record`, `relation`, `title`, `breadcrumbs` |
 | `Halogen/Activity/Index` | `resource`, `records`, `can`, `recordUrls`, `query` |
 | `Halogen/OAuth/Authorize` | `url`, `request`, `client`, `redirectUri`, `scopes`, `resources`, `selectedResources`, `isStepUp` |
+| `Halogen/Screens/Index` | `screens` |
+| `Halogen/Screens/Show` | `view` |
 
 ## Shared props
 
