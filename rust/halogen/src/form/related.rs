@@ -242,9 +242,9 @@ impl Upload {
     ///
     /// When the file is gone, or its disk can't be read.
     pub async fn read(&self) -> laravel::Result<laravel::storage::ReadFile> {
-        Ok(crate::form::disk(self.0.disk.as_deref())?
+        crate::form::disk(self.0.disk.as_deref())?
             .read_stream(&self.0.path)
-            .await?)
+            .await
     }
 }
 
