@@ -407,6 +407,25 @@ func TestATableOpensItsDefaultTabUntilTheQueryNamesAnother(t *testing.T) {
 	}
 }
 
+func TestADefaultPageSizeOutsideTheSizesFailsTheBoot(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).Paginated(5, 15).DefaultPaginationPageOption(25)
+	})
+	if err == nil || !strings.Contains(err.Error(), "the table's default page size, 25, isn't one of its sizes [5 15]") {
+		t.Errorf("a default page size outside the sizes boots with %v", err)
+	}
+}
+
+func TestTwoTabsOfOneNameFailTheBoot(t *testing.T) {
+	_, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			Tabs(table.NewTab("review").Filter(&s.Status, "review"), table.NewTab("review"))
+	})
+	if err == nil || !strings.Contains(err.Error(), "the table has two tabs named review: keep one") {
+		t.Errorf("two tabs of one name boot with %v", err)
+	}
+}
+
 func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	catalog := i18n.NewCatalog("newsroom", "headline", "featured", "words", "at_least", "long").
 		Messages("en", []byte(`{"headline": "Headline", "featured": "Featured", "words": "Words", "at_least": "At least", "long": "Long reads"}`)).
