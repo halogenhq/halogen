@@ -204,7 +204,8 @@ async fn the_assistant_sends_its_provider_no_author_whose_key_is_kept_out(app: A
                 json!({ "resource": "blind-posts", "search": "Rust 1.92" }),
             ),
             ("get-record", json!({ "resource": "blind-posts", "key": post.id })),
-            ("search-records", json!({ "query": "Quill" })),
+            // The panel's search finds Ann Quill on the Staff list, which the editor reads.
+            ("list-records", json!({ "resource": "blind-posts", "search": "Quill" })),
         ]),
         Reply::text("The post doesn't say who wrote it."),
     ]);

@@ -155,10 +155,10 @@ async fn an_approved_save_of_a_post_changed_since_writes_nothing(app: Applicatio
     let asked = assistant.send("Retitle the pinning post").await;
     asked.assert_status(MessageStatus::AwaitingApproval);
 
-    // Its writer saves it while the proposal waits.
-    app.travel(1.seconds());
+    // Its writer saves it while the proposal waits, which counts a save in its version as the edit page's does.
     let mut saved = Post::find_or_fail(post.id).await?;
-    saved.update().title("Pinning, in practice").await?;
+    let next = saved.lock_version + 1;
+    saved.update().title("Pinning, in practice").lock_version(next).await?;
 
     assistant
         .approve(&asked)
