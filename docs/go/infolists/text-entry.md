@@ -60,7 +60,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Badges](#badge) | `Badge` | None | Shows a badge for each item. |
 | [Fallback color](#color) | `Color` | `schema.Color` | Chooses a default tone. |
 | [Value colors](#colors) | `Colors` | `schema.ValueColor` pairs | Maps individual values to tones. |
-| [Value labels](#labels) | `Labels` | `schema.ValueLabel` pairs | Names stored values. |
+| [Value labels](#labels) | `Labels` | `i18n.ValueLabel` pairs | Names stored values. |
 | [Calendar date](#date) | `Date` | None | Shows the date alone. |
 | [Date and time](#date_time) | `DateTime` | None | Includes both date and clock. |
 | [Clock time](#time) | `Time` | None | Shows the clock alone. |
@@ -215,7 +215,7 @@ Pass `table.ValueColor` pairs of a value and a `schema.Color` to `Colors`. A lat
 
 ### Value labels [#labels]
 
-Pass `table.ValueLabel` pairs of a value and its words to `Labels`. A value without a pair shows as stored, and the last pair for a value wins. A value that isn't text, a number or a boolean fails the boot, in a label's pair or a color's.
+Pass `table.ValueLabel` pairs of a value and its words to `Labels`, or of a value and an `i18n.Label`, which each request reads in its own language. A value without a pair shows as stored, and the last pair for a value wins. A value that isn't text, a number or a boolean fails the boot, in a label's pair or a color's.
 
 [`TextEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Labels)
 

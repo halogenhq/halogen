@@ -60,7 +60,7 @@ Set the choices with `form.Option(value, label)`, in display order, each value o
 
 ### Enum choices [#enum_options]
 
-Call `EnumOptions` with an enum's values, which supply the choices in that order, each labelled by its `Label` method, as Shop's statuses are.
+Call `EnumOptions` with an enum's values, which supply the choices in that order, each labelled by its `Label` method, as Shop's statuses are. The method returns words, or an `i18n.Label`, which each request reads in its own language.
 
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/4]{meta='title="admin/products.go"'}
 

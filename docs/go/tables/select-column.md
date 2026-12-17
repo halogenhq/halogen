@@ -62,7 +62,7 @@ the status select column has two options with the value "pending": keep one
 
 ### Enum choices [#enum_options]
 
-[`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.EnumOptions) takes the constants in display order, each with a `Label() string`. In the orders' sample, `models.OrderStatuses...` supplies both controls. A fixed select without choices fails the boot:
+[`EnumOptions`](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.EnumOptions) takes the constants in display order, each with a `Label` method that returns words or an `i18n.Label`, which each request reads in its own language. In the orders' sample, `models.OrderStatuses...` supplies both controls. A fixed select without choices fails the boot:
 
 ```text
 the status select column offers no options: set them with Options or EnumOptions

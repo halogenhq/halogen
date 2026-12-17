@@ -77,6 +77,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A related value shows on the View page through a component of its own, such as a media collection's thumbnails: `CustomEntry::related::<R, _>(name, props)` in Rust and `entries.NewRelatedCustomEntry(&p.Field, component)` in Go. `EntryName::related_value` names its entry in a Rust test.
 - A related value says what of its value versions the record's edit page, so that what it loads for show alone, such as a signed URL that expires, moves no version, and a save a few seconds later isn't taken for one that another save overtook: `version` in Rust, the value's JSON by default, and `form.RelatedVersioner` in Go.
 - `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
+- Go: an enum's labels may come from a catalog, in the request's locale, as `#[label(Catalog::Key)]` gives them in Rust. A `Label` method returns words or an `i18n.Label`, which `EnumOptions` of a select, a radio, a checkbox list, toggle buttons, a select column and a select filter read, and a chart filter's options. `table.ValueLabel` takes either for the `Labels` of a text or icon column, a group, and a text or icon entry. An export's cells and a group's titles read them in the locale too.
 
 ### Changed
 
@@ -102,6 +103,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core/table` exports no `listParams`, `querySearches`, `searchParams`, `sameSearches`, `groupParam`, `GROUP`, `sortLevels`, `namespaced`, `withoutNamespace`, `withoutCarriedTotal` or `arrivalQuery`. `createListSession` runs them.
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
 - **Breaking:** Rust: the `Props` of `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter` and `CustomLayout` are `Send + Sync + 'static`, since the panel keeps them and serializes them for each request.
+- **Breaking:** Go: `table.ValueLabel` returns an `i18n.ValueLabel`, which the `Labels` of `TextColumn`, `IconColumn`, `Group`, `TextEntry` and `IconEntry` take, in place of a `schema.ValueLabel`. `form.Labeled` and `widgets.Option` take their label's type, as `form.Labeled[string]`, which `EnumOptions` and `Chart.Filter` infer. The 0.5 upgrade guide gives the change.
 - A link to an action without a modal, as `?action=archive&record=12`, asks for confirmation. It opened the list alone.
 - A record page's save is its record's update: the panel dispatches `RecordUpdated` with the columns of the resource's form that the save changed and the page's own fields, and no `PageSaved`. A reader of the activity log sees a page's own fields where they may open the page on that record, and no field that one of the record's pages hides from them.
 - A form action's run leaves an entry in the activity log, with no changes: `ActionRan` on the edit page's record, `ResourceActionRan` from a create page, `PageActionRan` from a schema page's form.
