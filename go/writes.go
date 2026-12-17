@@ -558,6 +558,9 @@ func (r *resource) validate(ctx context.Context, operation schema.Operation, rec
 	if err != nil {
 		return written{}, err
 	}
+	if err := r.checkRelatedValues(ctx, form, checked, w.session, w.check); err != nil {
+		return written{}, err
+	}
 	if w.check != nil {
 		return written{}, stepValidation(ctx, r.inputs, r.stepHooks, operation, *w.check, checked.Sent)
 	}
