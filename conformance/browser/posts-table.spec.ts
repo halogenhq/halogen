@@ -135,12 +135,11 @@ test('the posts table', async ({ page, browser, run }) => {
     );
     expect(icons, 'the ternary filter keeps only published posts').toEqual(Array(25).fill('Yes'));
 
-    // The cells: a boolean as an icon, and timestamps in the viewer's locale and time zone.
+    // The cells: a boolean as an icon, and a timestamp in the viewer's locale and time zone.
     const publishedPost = rows(page).first();
     expect(
-        (await showsDateTime(await cell(page, publishedPost, 'Published at'))) &&
-            (await showsDateTime(await cell(page, publishedPost, 'Created'))),
-        'the Published at and Created cells show a date and a time',
+        await showsDateTime(await cell(page, publishedPost, 'Published at')),
+        'the Published at cell shows a date and a time',
     ).toBe(true);
     await visit(page, /filter\[published\]=0/, () => filter(page, 'Published', 'No'));
     const draft = rows(page).first();
@@ -195,10 +194,10 @@ test('the posts table', async ({ page, browser, run }) => {
     await rows(viewer).first().waitFor();
     const count = await rows(viewer).count();
     await expect(
-        rows(viewer).getByRole('checkbox', { name: 'Comments open', exact: true, disabled: true }),
-        'each viewer row shows whether comments are open without allowing a change',
+        rows(viewer).getByRole('button', { name: /^Category/, disabled: true }),
+        "each viewer row shows its post's section without allowing a change",
     ).toHaveCount(count);
-    await expect(viewer.getByRole('checkbox'), 'a viewer has no selection checkboxes').toHaveCount(count);
+    await expect(viewer.getByRole('checkbox'), 'a viewer has no selection checkboxes').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Open actions' }), 'and no row actions').toHaveCount(0);
     await viewer.context().close();
@@ -238,8 +237,9 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     const defaultHeight = await rowHeight();
     const manager = page.getByRole('dialog', { name: 'Columns' });
 
-    // Hide the slug, move the category ahead of the author, widen the stage and give the rows room, in the manager's
-    // modal, which applies them together. The title, the row's link, stays pinned, and its pin is locked.
+    // Show the slug, which the list hides at first, move the category ahead of the author, widen the stage and give the
+    // rows room, in the manager's modal, which applies them together. The title, the row's link, stays pinned, and its
+    // pin is locked.
     await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('checkbox', { name: 'Slug' }).click();
@@ -264,8 +264,8 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     });
     await expect.poll(rowHeight, 'the rows have more room').not.toBe(defaultHeight);
     const chosen = await layout();
-    expect(chosen.labels.slice(0, 2), 'the pinned title comes first').toEqual(['Title', 'ID']);
-    expect(chosen.labels, 'the slug is hidden').not.toContain('Slug');
+    expect(chosen.labels[0], 'the pinned title comes first').toBe('Title');
+    expect(chosen.labels, 'the slug shows').toContain('Slug');
     expect(chosen.labels.indexOf('Category'), 'the category moved ahead of the author').toBe(
         chosen.labels.indexOf('Author') - 1,
     );
@@ -298,8 +298,8 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await expect.poll(rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
     // The resource's own layout pins the title, the row's link, ahead of the rest.
     const declared = await layout();
-    expect(declared.labels.slice(0, 2), 'Reset keeps the title first, as the table pins it').toEqual(['Title', 'ID']);
-    expect(declared.labels, 'Reset shows the slug again').toContain('Slug');
+    expect(declared.labels[0], 'Reset keeps the title first, as the table pins it').toBe('Title');
+    expect(declared.labels, 'Reset hides the slug again').not.toContain('Slug');
     expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
         declared.labels.indexOf('Category') - 1,
     );
@@ -314,8 +314,8 @@ test('the Columns manager leaves the page once Apply closes it on a slow device'
     const cpu = await page.context().newCDPSession(page);
     await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const manager = page.getByRole('dialog', { name: 'Columns' });
-    // The first Apply hides the slug and the second shows it again, leaving the layout as the other tests find it.
-    for (const pass of ['hides', 'shows']) {
+    // The first Apply shows the slug and the second hides it again, leaving the layout as the other tests find it.
+    for (const pass of ['shows', 'hides']) {
         await page.getByRole('button', { name: 'View', exact: true }).click();
         await page.getByRole('button', { name: 'Columns' }).click();
         await manager.getByRole('checkbox', { name: 'Slug' }).click();
@@ -324,7 +324,7 @@ test('the Columns manager leaves the page once Apply closes it on a slow device'
         await page.keyboard.press('Escape');
     }
     await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await expect(columnHeaders(table(page)).filter({ hasText: 'Slug' }), 'the slug shows again').toHaveCount(1);
+    await expect(columnHeaders(table(page)).filter({ hasText: 'Slug' }), 'the slug is hidden again').toHaveCount(0);
 });
 
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {

@@ -198,7 +198,7 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 			if added != halogen.PanelResource[U](resource) {
 				return additions
 			}
-			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor"))
+			return additions.AddColumn(halogen.NewPanelColumn("post", p.postTitles).Label("Post").Placeholder("Added by an editor").ToggleableHiddenByDefault())
 		}).
 		Pages(page).
 		NavigationItems(searchConsole).
