@@ -1,6 +1,6 @@
 # halogen-operations
 
-What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on each queue, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](../README.md) says what each page shows and what it keeps out.
+What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on its queues, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](../README.md) says what each page shows, what it keeps out and where the editions differ.
 
 ## Installation
 
@@ -17,7 +17,7 @@ func (u User) CanViewOperations() bool   { return u.IsStaff() }
 func (u User) CanManageOperations() bool { return u.IsAdmin() }
 ```
 
-Managing it forgets a failed job, cancels a batch or a run, and retries a job, a batch or a run, which does its work again.
+Managing it forgets a failed job, cancels a batch or a run, and retries a job, a batch's failed jobs or a run, which does its work again.
 
 Then add the plugin to the panel, in `admin/panel.go`:
 
@@ -36,12 +36,14 @@ The pages read the tables that your application has: the failed jobs and the bat
 |---|---|
 | `NavigationGroup("Administration")` | Files the pages in your sidebar group, in place of Operations |
 | `Cluster(cluster)` | Files them in your cluster |
-| `Queues(operations.Queue{Connection: "redis", Name: "mail"})` | Counts the jobs of these queues too, beside each connection's own |
+| `Queues(operations.Queue{Connection: "redis", Name: "mail"})` | Counts the jobs of these queues too, beside the default connection's own |
 | `ScheduleMonitor(configure)` | Adds the Schedule page |
 
 ## The Schedule page
 
-`ScheduleMonitor()` installs [laravel-schedule-monitor-go](https://github.com/spatie/laravel-schedule-monitor-go), with its commands and its tables, so your application doesn't list the package. It follows the named tasks of your `Options.Schedule`. Run `laravel migrate`, and `schedule-monitor:sync` after each deploy.
+`ScheduleMonitor()` installs [laravel-schedule-monitor-go](https://github.com/spatie/laravel-schedule-monitor-go), with its commands and its tables, so your application doesn't list the package. It follows every named task of your `Options.Schedule`, Halogen's own among them. Run `laravel migrate`, and `schedule-monitor:sync` after each deploy: until then, a task is "Not synced" and the sidebar counts it.
+
+On MySQL and MariaDB, the package's second migration fails, since it names a foreign key longer than the 64 characters that they allow. There, install the package without its migrations, `ScheduleMonitor(func(cfg *monitor.Config) { cfg.Migrations = false })`, and create its two tables from a migration of your own, with a shorter name for the key of `monitored_scheduled_task_log_items.monitored_scheduled_task_id`.
 
 ## Compatibility
 

@@ -4,13 +4,13 @@ What an application does outside its requests, in a [Halogen](https://github.com
 
 | Page | What it shows |
 |---|---|
-| Queues | How many jobs wait, are delayed and run on each queue, and how long the oldest has waited, read again every 10 seconds |
-| Failed jobs | The jobs that failed for good, with their error, to forget or to queue again |
-| Batches | Each batch's progress and failed jobs, with a cancel |
-| Workflows | The runs of the durable workflows with their steps, to retry or cancel |
+| Queues | How many jobs wait, are delayed and run on the default connection's queue and on each queue that the plugin names, read again every 10 seconds |
+| Failed jobs | The jobs that failed for good, with their error on their own page, to forget or to queue again |
+| Batches | Each batch's progress and failed jobs, to cancel |
+| Workflows | The newest runs of the durable workflows with their steps, to retry or cancel |
 | Schedule | The health, the last run and the next one of each scheduled task, when the application has a [schedule monitor](#the-schedule) |
 
-The sidebar counts the failed jobs and the tasks that failed or are late.
+The sidebar counts the failed jobs, and the scheduled tasks that failed, are late or aren't synced.
 
 | Edition | Package |
 |---|---|
@@ -19,25 +19,33 @@ The sidebar counts the failed jobs and the tasks that failed or are late.
 
 Neither package has a release yet. An edition's README has its installation from this repository, its settings and its tests.
 
-The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer.
+The plugin draws with Halogen's own pages, widgets and tables, so it has no frontend of its own and runs on every renderer. Every word that it shows is a key of its catalog, `lang/en.json` in each edition, which say the same where they share a key.
 
 ## Who sees it
 
-A queue and its workflows serve every tenant of an application, so the pages show all of them. Open the plugin to your own staff, never to a tenant's administrators.
+A queue and its workflows serve every tenant of an application, so the pages show all of them. Open the plugin to your own staff, never to a tenant's administrators. Seeing the work and changing it are two abilities: a retry runs work again.
 
 A job's payload, a workflow's input and what either returns show nowhere, since they may hold a reset link, a token or a customer's data. An error may quote them, so it shows on the page of its job or its run alone.
 
-In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), it shows who cancelled a batch or a run, and who retried one.
+In a panel with an [activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log), the log keeps who forgot a failed job, who cancelled a batch or a run, and who retried one. The entries of a forgotten job, or of a pruned batch or run, show to whoever may list them.
 
-## What an edition can retry
+## The Queues page
+
+A card counts the jobs that wait, those delayed and those running, for the default connection's own queue and for each that the plugin names, as each connection's driver counts them. A connection whose driver keeps no jobs, `sync` or `discard`, has no card of its own. SQS counts its messages approximately, which the card says. A queue that can't be read has a red card that says so, and the log has its error, once an hour while it stays unreadable.
+
+## Where the editions differ
 
 | | Rust | Go |
 |---|---|---|
 | A failed job | Shows its `queue:retry` command, until Laravel for Rust has [a public retry](https://github.com/laravel/rust-framework/issues/1235) | Retry, one or a selection |
 | A batch's failed jobs | Shows the batch's `queue:retry-batch` command | Retry failed jobs |
-| A workflow's run | Retry | Retry |
+| A batch's progress | As laravel-rust rounds it, 0% for an empty batch | As Laravel for Go truncates it, 100% for an empty batch |
+| The scheduled tasks | Until `schedule-monitor:sync` has synced every task, every task is "Not synced", since laravel-schedule-monitor answers for none while one is missing | Each task by itself |
+| The tasks that the monitor follows | The ones that the application gives its `ScheduleMonitor` | Every named task of the application's schedule, Halogen's own among them |
 
-The run of a panel's own import has neither Retry nor Cancel. Its owner resumes it from the panel's bell, which checks that the file is still kept.
+After an outage, hundreds of jobs fail at once, so Go retries a selection of them. A selection isn't forgotten at once in either edition, since a forgotten job can't be retried.
+
+The run of a panel's own import has neither Retry nor Cancel, and its page says so: its owner resumes it from the panel's notifications, which check that the import's file is still kept.
 
 ## The schedule
 

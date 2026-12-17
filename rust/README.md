@@ -1,6 +1,6 @@
 # halogen-operations
 
-What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on each queue, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](https://github.com/halogenhq/halogen-operations#readme) says what each page shows and what it keeps out.
+What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on its queues, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](https://github.com/halogenhq/halogen-operations#readme) says what each page shows, what it keeps out and where the editions differ.
 
 ## Installation
 
@@ -42,7 +42,7 @@ The pages read the tables that your application has: the failed jobs and the bat
 |---|---|
 | `navigation_group("Administration")` | Files the pages in your sidebar group, in place of Operations |
 | `cluster::<C>()` | Files them in your cluster |
-| `queues([("redis", "mail")])` | Counts the jobs of these queues too, each with its connection, beside each connection's own |
+| `queues([("redis", "mail")])` | Counts the jobs of these queues too, each with its connection, beside the default connection's own |
 | `schedule_monitor(monitor)` | Adds the Schedule page |
 
 ## The Schedule page
@@ -61,7 +61,18 @@ pub fn monitor() -> ScheduleMonitor {
 Panel::new(AdminPolicy::view_panel).plugin_with(Operations::default().schedule_monitor(monitor()))
 ```
 
-The plugin brings the monitor's service provider, with its commands. Your application migrates its tables with `monitor.migrate()` and runs `schedule-monitor:sync` after each deploy.
+The plugin brings the monitor's service provider, with its commands. Create its tables from a migration of your own, which takes the connection rather than a transaction, since MySQL commits a transaction at the first table it creates:
+
+```rust
+// database/migrations/2026_12_17_000000_create_schedule_monitor_tables.rs
+use laravel::db::Connection;
+
+pub async fn migrate(_connection: &Connection) -> laravel::Result<()> {
+    crate::admin::monitor().migrate().await
+}
+```
+
+Run `schedule-monitor:sync` after each deploy: until every task is synced, the monitor answers for none of them, so the page shows each as "Not synced" and the sidebar counts them.
 
 ## Compatibility
 
