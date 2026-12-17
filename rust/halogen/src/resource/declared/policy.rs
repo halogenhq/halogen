@@ -6,10 +6,11 @@ use std::fmt;
 
 use laravel::auth::{Ability, Access};
 
-use crate::PolicyAbility;
+use crate::http::user_decisions::decided_once;
 use crate::macro_support::hooked;
 use crate::resource::decisions::decided_at;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAbility};
+use crate::{PanelUser, PolicyAbility};
 
 /// A method of a policy that takes the user alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,11 +120,22 @@ impl<U> fmt::Debug for Policy<U> {
     }
 }
 
-impl<U: Send + Sync + 'static> Policy<U> {
+impl<U: PanelUser> Policy<U> {
     /// What the policy says of `user` in `method`, which the resource requires.
     fn required<'a>(&self, method: UserMethod, user: Option<&'a U>) -> BoxFuture<'a, Access> {
         let check = (self.ask)(method, user).unwrap_or_else(|| answer(Access::from(false)));
-        hooked(self.ability(method), user, check)
+        self.decided(method, user, check)
+    }
+
+    /// What `check` says of `user` in `method`, after the panel's hooks, once while a request only reads.
+    fn decided<'a>(
+        &self,
+        method: UserMethod,
+        user: Option<&'a U>,
+        check: BoxFuture<'a, Access>,
+    ) -> BoxFuture<'a, Access> {
+        let check = hooked(self.ability(method), user, check);
+        Box::pin(decided_once(self.resource, method.name(), user, check))
     }
 
     /// What the policy's `view_any` says of `user`, or of a guest.
@@ -157,7 +169,7 @@ impl<U: Send + Sync + 'static> Policy<U> {
                     return Ok(listed);
                 }
                 let check = (self.ask)(UserMethod::Export, Some(user)).unwrap_or_else(|| answer(Access::allow()));
-                hooked(self.ability(UserMethod::Export), Some(user), check).await
+                self.decided(UserMethod::Export, Some(user), check).await
             }
             ResourceAbility::Import => {
                 let check = (self.ask)(UserMethod::Import, Some(user)).unwrap_or_else(|| {
@@ -167,7 +179,7 @@ impl<U: Send + Sync + 'static> Policy<U> {
                         self.create(user)
                     }
                 });
-                hooked(self.ability(UserMethod::Import), Some(user), check).await
+                self.decided(UserMethod::Import, Some(user), check).await
             }
         }
     }
@@ -332,6 +344,7 @@ impl<'a, U, A> OptionalMethod<'a, U, A, Missing> for Missing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::FixtureUser;
 
     struct Post {
         is_locked: bool,
@@ -340,16 +353,20 @@ mod tests {
     struct OpenPolicy;
 
     impl OpenPolicy {
-        fn view(_: &&'static str, post: &Post) -> bool {
+        fn view(_: &FixtureUser, post: &Post) -> bool {
             !post.is_locked
         }
     }
 
     struct PlainPolicy;
 
-    fn ask<'a>(method: UserMethod, user: Option<&'a &'static str>) -> Option<BoxFuture<'a, Access>> {
+    fn ann() -> FixtureUser {
+        FixtureUser::new(1, "Ann")
+    }
+
+    fn ask<'a>(method: UserMethod, user: Option<&'a FixtureUser>) -> Option<BoxFuture<'a, Access>> {
         match method {
-            UserMethod::ViewAny => Some(answer(Access::from(user == Some(&"Ann")))),
+            UserMethod::ViewAny => Some(answer(Access::from(user == Some(&ann())))),
             UserMethod::Create => Some(answer(Access::from(false))),
             UserMethod::Export => PlainPolicy::export.ask(user, ()),
             UserMethod::Import => PlainPolicy::import.ask(user, ()),
@@ -360,7 +377,7 @@ mod tests {
 
     fn ask_of<'a>(
         method: RecordMethod,
-        user: Option<&'a &'static str>,
+        user: Option<&'a FixtureUser>,
         record: &'a ErasedRecord<'a>,
     ) -> laravel::Result<Option<BoxFuture<'a, Access>>> {
         let post = record.downcast_ref::<Post>()?;
@@ -371,7 +388,7 @@ mod tests {
         })
     }
 
-    fn policy(declares_view: bool) -> Policy<&'static str> {
+    fn policy(declares_view: bool) -> Policy<FixtureUser> {
         Policy {
             name: "OpenPolicy",
             resource: TypeId::of::<Post>(),
@@ -384,9 +401,11 @@ mod tests {
 
     #[test]
     fn a_policy_declares_its_own_method_and_lacks_the_others() {
-        assert!(OptionalMethod::<&str, &Post, _>::is_declared(&OpenPolicy::view));
-        assert!(!OptionalMethod::<&str, &Post, _>::is_declared(&PlainPolicy::view));
-        assert!(!OptionalMethod::<&str, (), _>::is_declared(&OpenPolicy::export));
+        assert!(OptionalMethod::<FixtureUser, &Post, _>::is_declared(&OpenPolicy::view));
+        assert!(!OptionalMethod::<FixtureUser, &Post, _>::is_declared(
+            &PlainPolicy::view
+        ));
+        assert!(!OptionalMethod::<FixtureUser, (), _>::is_declared(&OpenPolicy::export));
     }
 
     #[tokio::test]
@@ -395,7 +414,7 @@ mod tests {
         let record = ErasedRecord::new("posts", &post);
         let view = async |declares| {
             let access = policy(declares)
-                .allows(Some(&"Ann"), &record, RecordAbility::View)
+                .allows(Some(&ann()), &record, RecordAbility::View)
                 .await;
             access.unwrap().allowed()
         };
@@ -406,13 +425,13 @@ mod tests {
     #[tokio::test]
     async fn a_user_who_lists_the_records_exports_them_and_shares_no_view() {
         let policy = policy(true);
-        let exports = async |user| {
-            let access = policy.resource_access(user, ResourceAbility::Export, false).await;
+        let exports = async |user: FixtureUser| {
+            let access = policy.resource_access(&user, ResourceAbility::Export, false).await;
             access.unwrap().allowed()
         };
-        assert!(exports(&"Ann").await);
-        assert!(!exports(&"Bao").await);
-        assert!(!policy.can_share_views(&"Ann").await.unwrap());
+        assert!(exports(ann()).await);
+        assert!(!exports(FixtureUser::new(2, "Bao")).await);
+        assert!(!policy.can_share_views(&ann()).await.unwrap());
     }
 
     #[tokio::test]
@@ -420,7 +439,7 @@ mod tests {
         let policy = policy(true);
         let imports = async |is_update_only| {
             let access = policy
-                .resource_access(&"Ann", ResourceAbility::Import, is_update_only)
+                .resource_access(&ann(), ResourceAbility::Import, is_update_only)
                 .await;
             access.unwrap().allowed()
         };

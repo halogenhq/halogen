@@ -43,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `halogen::testing`'s MCP client reads a task with `task`, in place of `get_task`.
 - **Breaking:** Go's `ai.TokenOptions` takes the place of `ai.NewAccessToken`, and `discussions.Message` that of `discussions.NewMessage`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
+- A request that only reads asks each ability that takes no record once for a user and a tenant. The sidebar, the page and its actions each asked again. A write asks each time.
+- In Rust, a list that redirects to its default view doesn't ask for its schema first.
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
 - Go: a run of a record action or of a bulk action counts against the action's rate limit whether or not its input is valid, as in Rust and as a page's action does.
 - Go: the HTTP API answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
@@ -55,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The dialog that asks which value to keep after two saves of one form renders outside the form, which its choices were fields of.
 - A record page's save that another save overtook, where both changed one field, asks which value to keep. The page saved nothing and said nothing.
+- Go: the sidebar, its create links, its badges' live channels and the user menu ask their policies under the page's tenant, as in Rust. `tenancy.Key` gave such a policy no key.
 - In Rust, the MCP server of a panel without tenants serves its resources over record stores, as in Go. An AI client got "No resource is open to you" for each of them.
 - A crate that `make:halogen-plugin` or `make:halogen-theme` writes has a `database-sqlite` feature, which its checks name. Its `semver` job couldn't run: `cargo-semver-checks` takes no feature of a dependency, such as `laravel-rust/database-sqlite`.
 - Rust: the records that a has-many repeater creates are the request's tenant's, when a tenant-owned resource owns their model, as a relation manager's are.

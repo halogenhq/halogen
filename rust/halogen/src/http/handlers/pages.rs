@@ -17,7 +17,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::macro_support::{dispatch_write, written_by};
 use crate::page::{
-    AnyPage, MountedRecord, Page, Registered, Submitted, TABLE, VERSION, changes, denial, mounted_record, object,
+    self, AnyPage, MountedRecord, Page, Registered, Submitted, TABLE, VERSION, changes, denial, mounted_record, object,
     transaction,
 };
 use crate::panel::AnyPanel;
@@ -32,7 +32,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<inertia::Page> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
     let submit_denial = if P::HAS_SUBMIT {
@@ -255,7 +255,7 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Json<FieldOptions>> {
     let page = panel.find_page::<P>()?;
-    P::authorize(&user).await?.authorize()?;
+    page::authorize::<P>(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
     let query = OptionsQuery::of(&request);
