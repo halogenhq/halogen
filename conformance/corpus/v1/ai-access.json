@@ -30,7 +30,7 @@
                     "text": "Read · Posts, Comments"
                 },
                 {
-                    "text": "Read, Write · All resources"
+                    "text": "MCP server · Read, Write · All resources"
                 },
                 {
                     "text": "Claude"
@@ -77,13 +77,18 @@
                             "id": "https://claude.ai/oauth/client.json",
                             "name": "Claude",
                             "host": "claude.ai",
-                            "grant": {
-                                "scopes": [
-                                    "read",
-                                    "write"
-                                ]
-                            },
-                            "issuer": "https://idp.example.com",
+                            "servers": [
+                                {
+                                    "label": "MCP server",
+                                    "grant": {
+                                        "scopes": [
+                                            "read",
+                                            "write"
+                                        ]
+                                    },
+                                    "issuer": "https://idp.example.com"
+                                }
+                            ],
                             "connectedAt": "2026-12-02T03:00:00Z"
                         }
                     ],

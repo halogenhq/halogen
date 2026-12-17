@@ -38,7 +38,7 @@ Each resource's `AI` function decides what clients discover, read, write and run
 
 `describe-resources` lists what each resource opens, with the schemas of its inputs. `list-records` returns the table's values and `get-record` the View page's. The policy alone decides which records a client reads, also where `WithoutViewPage` leaves the page out. A field that [`WithoutFields` keeps](resource-access.md#keep-fields-from-every-ai) leaves the results, the search, the filters, the sorts, the groups and the summaries.
 
-In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
+In a [panel with tenants](../tenancy/index.md), a member connects to `/admin/{tenant}/mcp`, whose metadata names that URL. An OAuth token for `/admin/mcp` works there within the tenants that its grant reaches, and one for a tenant's URL works at that URL alone. A [nested resource](../resources/nested-resources.md) takes its parent's key as `parent`, and the server checks access to the parent before it looks for the child.
 
 ## Write through the resource
 

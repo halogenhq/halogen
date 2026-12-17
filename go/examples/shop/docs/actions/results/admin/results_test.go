@@ -45,7 +45,7 @@ func TestTheResultsReachTheUser(t *testing.T) {
 		action.NewRecordAction(shipWithCarrier{}),
 	).AI(func(*models.Order) *ai.Access { return ai.NewReadAccess() })
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).
+		panel := shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, customers, shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())

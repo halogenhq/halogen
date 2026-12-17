@@ -10,8 +10,8 @@ const (
 	idJAGProfile = "urn:ietf:params:oauth:grant-profile:id-jag"
 )
 
-// ProtectedResource is the metadata document of the panel's MCP server
-// (RFC 9728).
+// ProtectedResource is the metadata document of a URL of the panel's MCP
+// server or of its HTTP API (RFC 9728).
 type ProtectedResource struct {
 	Resource               string     `json:"resource"`
 	AuthorizationServers   []string   `json:"authorization_servers"`

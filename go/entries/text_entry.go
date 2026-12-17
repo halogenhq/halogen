@@ -49,6 +49,35 @@ func NewTextEntry[V any](field *V) *TextEntry {
 	return e
 }
 
+// NewLoadedTextEntry returns an entry that shows what load reads for the
+// record, under name, which also gives the default label: values that another
+// service holds, such as a post's page views in an analytics API. load takes
+// the key that key gives the record and answers a map from it to its value,
+// as table.NewLoadedTextColumn's does, so one function serves both. The View
+// page loads it with the record, and a record whose key the map lacks shows
+// nothing:
+//
+//	entries.NewLoadedTextEntry("page_views", func(p *models.Post) int64 { return p.ID }, analytics.PageViews)
+func NewLoadedTextEntry[M any, K comparable, V any](name string, key func(record *M) K, load func(ctx context.Context, keys []K) (map[K]V, error)) *TextEntry {
+	e := newTextEntry()
+	ofLoaded(&e.entry, e, e, name, key, load)
+
+	return e
+}
+
+// NewRelatedTextEntry returns an entry of the related value that a plugin's
+// field keeps in rows of its own, over field, the pointer to the field of the
+// probe that no column holds which the form's field takes too. The record
+// that the View page reads holds the value:
+//
+//	entries.NewRelatedTextEntry(&p.ReorderBelow)
+func NewRelatedTextEntry[V any](field *V) *TextEntry {
+	e := newTextEntry()
+	e.ofRelated(e, e, field)
+
+	return e
+}
+
 // NewRelationshipTextEntry returns an entry of column of the record that
 // relation, a pointer to a relationship's field of the probe, relates to the
 // record, or of each record it relates, as a list. Its name is the

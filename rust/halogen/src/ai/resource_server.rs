@@ -1,15 +1,16 @@
-//! The resource server of the panel's MCP server, `{panel}/mcp`: it authenticates each request with
-//! a personal access token or an OAuth access token, and answers the challenges of MCP's
-//! authorization spec, never the login page.
+//! The resource server of the panel's MCP server, `{panel}/mcp` and `{panel}/{tenant}/mcp`: it
+//! authenticates each request with a personal access token or an OAuth access token, and answers
+//! the challenges of MCP's authorization spec, never the login page.
 //!
 //! - **No credential, or an invalid one:** `401` with `WWW-Authenticate: Bearer resource_metadata=..,
-//!   scope="read"`, which leads the client to the protected resource's metadata (RFC 9728) at
-//!   `/.well-known/oauth-protected-resource{panel}/mcp`, and from there to the panel's authorization
-//!   server when it has one.
+//!   scope="read"`, which leads the client to the protected resource's metadata (RFC 9728) of the
+//!   URL that it called, at `/.well-known/oauth-protected-resource` before the URL's path, and from
+//!   there to the panel's authorization server when it has one.
 //! - **A scope the credential lacks:** `403` with `error="insufficient_scope"` and the one scope to
 //!   step up to, from [`insufficient_scope`].
-//! - **Audience (RFC 8707):** an OAuth access token works only for the panel's MCP URL, which it was
-//!   issued for, and the panel's session cookie never does: there is no token passthrough.
+//! - **Audience (RFC 8707):** an OAuth access token works at the URL that it was issued for, the
+//!   panel's MCP URL, which reaches every tenant that its grant does, or one tenant's MCP URL. The
+//!   panel's session cookie never does: there is no token passthrough.
 //! - **Tenants:** a credential that its user limited to some tenants works under their URLs alone.
 //!   Another tenant is a `404`, as one that the user doesn't belong to.
 //! - **Origin:** a request whose `Origin` is neither the panel's nor one of
@@ -23,6 +24,7 @@ use laravel::prelude::*;
 
 use super::{Grant, Mcp, ResourceScope, Scope};
 use crate::PanelUser;
+use crate::ai::oauth::servers::Server;
 use crate::events::{ACTOR, PANEL};
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
@@ -87,11 +89,17 @@ pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.root_url("/mcp")
 }
 
+pub(crate) fn called_url<U: PanelUser>(panel: &AnyPanel<U>, request: &Request) -> String {
+    Server::Mcp.called_url(panel, request)
+}
+
 // The well-known path precedes the server's own (RFC 9728, section 3.1).
-pub(crate) fn metadata_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    let mcp = mcp_url(panel);
-    let origin = origin_of(&mcp);
-    format!("{origin}/.well-known/oauth-protected-resource{}", &mcp[origin.len()..])
+pub(crate) fn metadata_url(resource: &str) -> String {
+    let origin = origin_of(resource);
+    format!(
+        "{origin}/.well-known/oauth-protected-resource{}",
+        &resource[origin.len()..]
+    )
 }
 
 pub(crate) fn origin_of(url: &str) -> &str {
@@ -108,7 +116,7 @@ pub(crate) async fn authenticate<U: PanelUser>(
     mcp: &Mcp,
     request: &Request,
 ) -> laravel::Result<Result<AiCaller<U>, Response>> {
-    let resource = mcp_url(panel);
+    let resource = called_url(panel, request);
     if let Some(origin) = request.header(header::ORIGIN)
         && !mcp.is_allowed_origin(origin, origin_of(&resource))
     {
@@ -119,11 +127,13 @@ pub(crate) async fn authenticate<U: PanelUser>(
             .into_response()));
     }
     let Some(bearer) = request.bearer_token() else {
-        return Ok(Err(challenge(panel, None)));
+        return Ok(Err(challenge(&resource, None)));
     };
-    let audience = mcp.has_oauth.then_some(resource.as_str());
-    let Some(caller) = caller(panel, bearer, audience).await? else {
-        return Ok(Err(challenge(panel, Some("invalid_token"))));
+    // A token of the panel's MCP URL works under each tenant that its grant reaches.
+    let root = mcp_url(panel);
+    let audiences = [root.as_str(), resource.as_str()];
+    let Some(caller) = caller(panel, bearer, &audiences).await? else {
+        return Ok(Err(challenge(&resource, Some("invalid_token"))));
     };
     if !panel_access(panel, &caller.user).await?.allowed() {
         return Ok(Err((
@@ -137,11 +147,11 @@ pub(crate) async fn authenticate<U: PanelUser>(
     Ok(Ok(caller))
 }
 
-// An OAuth token passes for the `audience` it was issued for alone.
+// An OAuth token passes for the `audiences`, one of which it was issued for, alone.
 pub(crate) async fn caller<U: PanelUser>(
     panel: &AnyPanel<U>,
     bearer: &str,
-    audience: Option<&str>,
+    audiences: &[&str],
 ) -> laravel::Result<Option<AiCaller<U>>> {
     if let Some(tokens) = &panel.ai.access_tokens
         && let Some((user, token)) = tokens.authenticate(bearer).await?
@@ -155,10 +165,9 @@ pub(crate) async fn caller<U: PanelUser>(
             },
         }));
     }
-    if let Some(audience) = audience
-        && let Some(oauth) = &panel.ai.oauth
+    if let Some(oauth) = &panel.ai.oauth
         && let Some((user, token)) = oauth.authenticate(bearer).await?
-        && token.resource == audience
+        && audiences.contains(&token.resource.as_str())
     {
         return Ok(Some(AiCaller {
             user,
@@ -205,10 +214,10 @@ pub(crate) async fn enter_tenant<U: PanelUser>(
     Err(laravel::abort(404))
 }
 
-pub(crate) fn challenge<U: PanelUser>(panel: &AnyPanel<U>, error: Option<&str>) -> Response {
+pub(crate) fn challenge(resource: &str, error: Option<&str>) -> Response {
     let mut value = format!(
         "Bearer resource_metadata=\"{}\", scope=\"{}\"",
-        metadata_url(panel),
+        metadata_url(resource),
         Scope::Read
     );
     if let Some(error) = error {
@@ -217,12 +226,12 @@ pub(crate) fn challenge<U: PanelUser>(panel: &AnyPanel<U>, error: Option<&str>) 
     refusal(StatusCode::UNAUTHORIZED, value)
 }
 
-/// The `403` of a credential that lacks `scope`, which names the one scope that the client steps up
-/// to, with a new consent or a new token.
-pub fn insufficient_scope<U: PanelUser>(panel: &AnyPanel<U>, scope: &ResourceScope) -> Response {
+/// The `403` of a credential that lacks `scope` at the server whose URL is `resource`, which names
+/// the one scope that the client steps up to, with a new consent or a new token.
+pub fn insufficient_scope(resource: &str, scope: &ResourceScope) -> Response {
     let value = format!(
         "Bearer error=\"insufficient_scope\", scope=\"{scope}\", resource_metadata=\"{}\"",
-        metadata_url(panel)
+        metadata_url(resource)
     );
     refusal(StatusCode::FORBIDDEN, value)
 }
