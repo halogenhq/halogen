@@ -209,6 +209,38 @@ async fn an_approved_save_of_a_post_changed_since_writes_nothing(app: Applicatio
 }
 
 #[laravel::test]
+async fn an_approved_delete_of_a_record_changed_since_deletes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Arenas without tears").await?;
+    let comment = pending_comment(&post).await?;
+    let _provider = app.fake_assistant().script([
+        Reply::call("delete-record", json!({ "resource": "comments", "key": comment.id })),
+        Reply::text("It changed under me."),
+    ]);
+    let assistant = app.halogen().tenant(&forge).assistant(&moderator);
+    let asked = assistant.send("Delete that comment").await;
+    asked.assert_status(MessageStatus::AwaitingApproval);
+
+    // A colleague approves it while the proposal waits, which counts in its version as the queue's run does.
+    let mut decided = Comment::find_or_fail(comment.id).await?;
+    let next = decided.lock_version + 1;
+    decided
+        .update()
+        .status(CommentStatus::Approved)
+        .lock_version(next)
+        .await?;
+
+    assistant
+        .approve(&asked)
+        .await
+        .assert_status(MessageStatus::Completed)
+        .assert_tool_error(Tool::DeleteRecord, "Someone saved the record");
+    assert_eq!(Comment::find_or_fail(comment.id).await?.deleted_at, None);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_approved_bulk_approval_by_keys_leaves_a_comment_that_its_card_left_out(
     app: Application,
 ) -> laravel::Result<()> {
