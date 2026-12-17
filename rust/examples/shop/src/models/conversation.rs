@@ -1,3 +1,4 @@
+//#region integrations/assistant/conversation-model
 use laravel::crypt::Encrypted;
 use laravel::model::model;
 use laravel::str::Ulid;
@@ -17,3 +18,4 @@ pub struct Conversation {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+//#endregion integrations/assistant/conversation-model

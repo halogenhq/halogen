@@ -59,6 +59,7 @@ type (
 // and editors talk it over in its review thread and write its article
 // together, and the editors plan each newsletter issue in its own thread.
 func Panel() *halogen.Panel[models.User] {
+	script := NewScripted()
 	comments := Comments()
 	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
@@ -172,7 +173,7 @@ func Panel() *halogen.Panel[models.User] {
 		// key.
 		Conversations(Conversations).
 		Screens(Screens).
-		Assistant(assistant.New().Provider(NewScripted()).ShareScreensFor(policies.ShareScreens).
+		Assistant(assistant.New().Provider(script).Suggestions(script.Questions()...).ShareScreensFor(policies.ShareScreens).
 			Widgets(halogenwidgets.New(widgets.PostsPerWeek{}))).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365*24*time.Hour).
 		Broadcasting().

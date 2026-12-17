@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -188,9 +189,13 @@ func (p *panel) budgetDay(ctx context.Context) (time.Time, time.Time) {
 
 // The user's message, as the contract writes it.
 func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, error) {
-	message, err := r.JSON[schema.ConversationMessageWrite]()
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return message, web.Errorf(http.StatusUnprocessableEntity, "Unprocessable Entity")
+		return schema.ConversationMessageWrite{}, err
+	}
+	message, err := readBody[schema.ConversationMessageWrite](body, "text")
+	if err != nil {
+		return message, err
 	}
 	switch {
 	case strings.TrimSpace(message.Text) == "":
@@ -202,6 +207,30 @@ func (p *panel) readMessage(r *web.Request) (schema.ConversationMessageWrite, er
 	}
 
 	return message, nil
+}
+
+// readBody reads a body as the contract's type T, with each of the members that it requires, and refuses another
+// shape at body.
+func readBody[T any](body []byte, required ...string) (T, error) {
+	var read T
+	var members map[string]jsontext.Value
+	if json.Unmarshal(body, &members) != nil {
+		return read, refusedInput("body", "The body must be a JSON object.")
+	}
+	for _, name := range required {
+		if members[name] == nil {
+			return read, refusedInput("body", fmt.Sprintf("The body takes `%s`.", name))
+		}
+	}
+	if err := json.Unmarshal(body, &read, json.RejectUnknownMembers(true)); err != nil {
+		message := "The body isn't what the contract takes."
+		if semantic, ok := errors.AsType[*json.SemanticError](err); ok && semantic.JSONPointer != "" {
+			message = fmt.Sprintf("The body's `%s` isn't what the contract takes.", semantic.JSONPointer)
+		}
+		return read, refusedInput("body", message)
+	}
+
+	return read, nil
 }
 
 // The most characters of a message, and the most that it shares.
@@ -538,7 +567,14 @@ func (x *run) step(ctx context.Context, tools []assistant.ToolDefinition) (done,
 		span.End()
 	}()
 	x.emit(runEvent{Event: "step-start"})
-	text := "text-" + str.ULID()
+	// A text's ID is its rank among the answer's texts, which a replay gives again.
+	texts := 1
+	for _, part := range x.built.message.Parts {
+		if part.Text != nil {
+			texts++
+		}
+	}
+	text := "text-" + strconv.Itoa(texts)
 	for event, err := range x.provider.StreamStep(ctx, assistant.StepRequest{
 		Instructions: x.instructions(), Messages: append(slices.Clone(x.history), x.steps.Messages...), Tools: tools,
 	}) {
@@ -655,6 +691,7 @@ func assistantTool(name string) (aiTool, bool) {
 func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (assistant.ContentPart, bool) {
 	var proposed schema.Proposal
 	var err error
+	arguments := call.Arguments
 	switch tool.name {
 	// A create's and an update's check write nothing, where the toolbox's own call would save.
 	case createRecord:
@@ -668,13 +705,14 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 			return x.replied(call, reply, nil), false
 		}
 		if err == nil {
-			proposed = x.writeProposal(r, call)
+			proposed, err = x.writeProposal(r, call, *reply.proposal)
+			arguments = frozenArguments(call.Arguments, reply.proposal.keys)
 		}
 	}
 	if err != nil {
 		return x.replied(call, toolReply{}, err), false
 	}
-	frozen := frozenProposal{ID: str.ULID(), ToolCallID: call.ID, Tool: call.Name, Arguments: call.Arguments, ExpiresAt: date.Now(x.r).Add(proposalLifetime)}
+	frozen := frozenProposal{ID: str.ULID(), ToolCallID: call.ID, Tool: call.Name, Arguments: arguments, ExpiresAt: date.Now(x.r).Add(proposalLifetime)}
 	x.steps.Proposals = append(x.steps.Proposals, frozen)
 	proposed.ExpiresAt = frozen.ExpiresAt.UTC().Format(time.RFC3339)
 	x.emit(runEvent{Event: "proposal", ToolCallID: call.ID, ApprovalID: frozen.ID, Proposal: &proposed})
@@ -682,18 +720,43 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: "The user is asked to approve this call. It hasn't run."}, true
 }
 
-// writeProposal words a delete's or an action's proposal: the catalog's Delete, or the action's own label.
-func (x *run) writeProposal(r *web.Request, call assistant.ToolCall) schema.Proposal {
-	if call.Name == deleteRecord {
-		return schema.Proposal{Label: x.panel.trans(r, "actions.delete", nil), Records: []schema.ProposalRecord{}, Destructive: true}
-	}
-	var asked struct {
+// writeProposal is a delete's or an action's proposal, by its label, with up to ten of the records that it writes and
+// how many it writes when it names fewer.
+func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked proposal) (schema.Proposal, error) {
+	var named struct {
 		Resource string `json:"resource"`
-		Action   string `json:"action"`
 	}
-	_ = json.Unmarshal(call.Arguments, &asked)
+	_ = json.Unmarshal(call.Arguments, &named)
+	records, err := x.panel.shownRecords(r, named.Resource, asked.keys)
+	if err != nil {
+		return schema.Proposal{}, err
+	}
+	proposed := schema.Proposal{Label: asked.label, Records: records, Destructive: asked.destructive}
+	if len(asked.keys) > len(records) {
+		proposed.Count = new(int64(len(asked.keys)))
+	}
 
-	return schema.Proposal{Label: x.panel.calledAction(r, asked.Resource, asked.Action), Records: []schema.ProposalRecord{}}
+	return proposed, nil
+}
+
+// frozenArguments are a call's arguments whose selection is the records that it matched when proposed, which an
+// approval runs on.
+func frozenArguments(arguments jsontext.Value, keys []string) jsontext.Value {
+	var members map[string]jsontext.Value
+	if json.Unmarshal(arguments, &members) != nil || members["selection"] == nil {
+		return arguments
+	}
+	selected, err := json.Marshal(map[string][]string{"keys": keys})
+	if err != nil {
+		return arguments
+	}
+	members["selection"] = selected
+	frozen, err := json.Marshal(members, json.Deterministic(true))
+	if err != nil {
+		return arguments
+	}
+
+	return frozen
 }
 
 // replied tells the stream and the model a tool's answer or its error.
@@ -709,7 +772,13 @@ func (x *run) replied(call assistant.ToolCall, reply toolReply, err error) assis
 		x.steps.Calls = map[string]jsontext.Value{}
 	}
 	x.steps.Calls[call.ID] = reply.value
-	output, _ := json.Marshal(schema.ToolOutput{Summary: &schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}})
+	summary := schema.ToolSummary{Summary: x.panel.callSummary(x.r, call.Name, call.Arguments, reply.value)}
+	records, err := x.panel.calledRecords(x.r, reply.value)
+	if err != nil {
+		x.r.Report(err)
+	}
+	summary.Records = records
+	output, _ := json.Marshal(schema.ToolOutput{Summary: &summary})
 	x.emit(runEvent{Event: "output", ToolCallID: call.ID, Output: output})
 
 	return assistant.ToolResult{ID: call.ID, Name: call.Name, Output: string(reply.value)}
