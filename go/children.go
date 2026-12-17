@@ -207,35 +207,22 @@ type childList struct {
 func (r *resource) writeChildren(ctx context.Context, record any, written written, created bool) ([]FieldChange, error) {
 	var changes []FieldChange
 	for _, list := range written.children {
-		children, old := list.input.Children, jsontext.Value("null")
-		held := reflect.ValueOf(record).Elem().FieldByIndex(children.Relation.Index)
-		if children.Precedes() {
-			old = list.old
-		} else if created {
-			held.SetZero()
-		} else {
-			if held.IsNil() {
-				if err := loadChildren(ctx, []bind.Input{list.input}, record, false); err != nil {
-					return nil, err
-				}
+		children := list.input.Children
+		if !children.Precedes() {
+			var before any
+			if !created {
+				before = record
 			}
-			var err error
-			if old, err = storedItems(children, record); err != nil {
+			change, err := itemsValue{list.input}.write(ctx, r, relatedWrite{record: record, before: before, sent: list.items, written: written})
+			if err != nil {
 				return nil, err
 			}
+			if change != nil {
+				changes = append(changes, *change)
+			}
+			continue
 		}
-		wrote, err := list.wrote, error(nil)
-		switch {
-		case children.Precedes():
-		case children.One():
-			_, wrote, err = writeRelated(ctx, list, record, written)
-		default:
-			wrote, err = writeItems(ctx, children.Relation.Name, children, record, list.items, written.scratch.Elem().FieldByIndex(children.Relation.Index))
-		}
-		if err != nil {
-			return nil, err
-		}
-		if !wrote {
+		if !list.wrote {
 			continue
 		}
 		if err := loadChildren(ctx, []bind.Input{list.input}, record, false); err != nil {
@@ -245,7 +232,7 @@ func (r *resource) writeChildren(ctx context.Context, record any, written writte
 		if err != nil {
 			return nil, err
 		}
-		changes = append(changes, FieldChange{Field: list.input.Field.Column, Old: old, New: current})
+		changes = append(changes, FieldChange{Field: list.input.Field.Column, Old: list.old, New: current})
 	}
 
 	return changes, nil
