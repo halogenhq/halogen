@@ -491,6 +491,10 @@ export interface Proposal {
      */
     expiresAt: string;
     /**
+     * The values that an action runs with, in its modal's order, under its fields' labels. Absent for another write, and for an action without a modal.
+     */
+    input?: ProposalInput[];
+    /**
      * What it does, such as `Publish`.
      */
     label: string;
@@ -498,6 +502,30 @@ export interface Proposal {
      * The records that it writes, up to ten of them by title.
      */
     records: ProposalRecord[];
+}
+/**
+ * A value that an action runs with, as the model wrote it.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ProposalInput".
+ */
+export interface ProposalInput {
+    /**
+     * The modal's field, which formats the value as the modal would.
+     */
+    component?: Component;
+    /**
+     * The field's name.
+     */
+    field: string;
+    /**
+     * The field's label.
+     */
+    label: string;
+    /**
+     * The value.
+     */
+    value: unknown;
 }
 /**
  * A record that a proposal writes.
@@ -4992,7 +5020,7 @@ export interface ActivityChange {
      */
     label: string;
     /**
-     * Whether the model keeps the value secret, so that the change shows that it changed alone.
+     * Whether the value is secret: the activity log shows that it changed alone, and a proposal the value that it writes, with `old` null.
      */
     masked?: boolean;
     /**

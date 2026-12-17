@@ -381,3 +381,37 @@ func TestAnApprovedDeleteOfARecordChangedSinceDeletesNothing(t *testing.T) {
 		t.Error("the approved delete deleted a comment that changed since its card")
 	}
 }
+
+func TestAnActionsCardShowsTheInputThatItRunsWith(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: editor.ID, Title: "Zig at work", Stage: models.StageDraft}
+	if err := model.Create(ctx, &post); err != nil {
+		t.Fatal(err)
+	}
+	read := halogentest.NewMCP(t, client, "admin", "/admin/forge/mcp", editor).Tool("get-record", map[string]any{"resource": "posts", "key": post.ID}).AssertOK()
+	version := read.Structured[struct {
+		Version jsontext.Value `json:"version"`
+	}]().Version
+	halogentest.FakeAssistant(t, client).Script(
+		halogentest.CallReply("run-action", map[string]any{
+			"resource": "posts", "action": "publish", "keys": []int64{post.ID}, "version": version,
+			"input": map[string]any{"published_at": "2027-01-04T09:00:00Z"},
+		}),
+		halogentest.TextReply("Planned."),
+	)
+
+	asked := halogentest.NewAssistant(t, client, forgeAssistant, editor).Send("Publish it on Monday morning").
+		AssertStatus(schema.MessageStatusAwaitingApproval).AssertProposed("run-action", "Zig at work")
+	for _, part := range asked.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil {
+			continue
+		}
+		input := part.Tool.Approval.Descriptor.Input
+		if len(input) != 1 || input[0].Field != "published_at" || input[0].Label != "Publish at" ||
+			string(input[0].Value) != `"2027-01-04T09:00:00Z"` || input[0].Component == nil {
+			t.Errorf("the card shows the input %+v", input)
+		}
+	}
+}

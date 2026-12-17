@@ -58,6 +58,7 @@ type proposal struct {
 	destructive          bool
 	// version is the record's that the write takes, which an approval checks.
 	version string
+	input   []schema.ProposalInput
 }
 
 // answered is the reply of a tool that did what it was asked.

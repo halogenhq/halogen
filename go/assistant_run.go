@@ -818,7 +818,7 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 	if err != nil {
 		return schema.Proposal{}, err
 	}
-	proposed := schema.Proposal{Label: asked.label, Records: records, Destructive: asked.destructive}
+	proposed := schema.Proposal{Label: asked.label, Records: records, Destructive: asked.destructive, Input: asked.input}
 	if len(asked.keys) > len(records) {
 		proposed.Count = new(int64(len(asked.keys)))
 	}

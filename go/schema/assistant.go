@@ -217,10 +217,25 @@ type Proposal struct {
 	Destructive bool `json:"destructive,omitzero"`
 	// ExpiresAt is when it lapses, in RFC 3339.
 	ExpiresAt string `json:"expiresAt"`
+	// Input is the values that an action runs with, in its modal's order, under its fields'
+	// labels. Absent for another write, and for an action without a modal.
+	Input []ProposalInput `json:"input,omitzero"`
 	// Label is what it does, such as `Publish`.
 	Label string `json:"label"`
 	// Records is the records that it writes, up to ten of them by title.
 	Records []ProposalRecord `json:"records"`
+}
+
+// ProposalInput is a value that an action runs with, as the model wrote it.
+type ProposalInput struct {
+	// Component is the modal's field, which formats the value as the modal would.
+	Component *Component `json:"component,omitzero"`
+	// Field is the field's name.
+	Field string `json:"field"`
+	// Label is the field's label.
+	Label string `json:"label"`
+	// Value is the value.
+	Value jsontext.Value `json:"value"`
 }
 
 // ProposalRecord is a record that a proposal writes.
