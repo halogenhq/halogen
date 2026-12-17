@@ -355,6 +355,15 @@
         "size": "lg"
       },
       {
+        "component": "TextEntry",
+        "columnSpan": {
+          "default": "full"
+        },
+        "name": "summary",
+        "label": "Summary",
+        "placeholder": "No summary"
+      },
+      {
         "component": "ImageEntry",
         "limit": 4,
         "name": "images",
@@ -540,6 +549,16 @@
       },
       {
         "component": "TextColumn",
+        "name": "summary",
+        "label": "Summary",
+        "sortable": true,
+        "searchable": true,
+        "toggleable": true,
+        "card": "meta",
+        "placeholder": "No summary"
+      },
+      {
+        "component": "TextColumn",
         "name": "price",
         "label": "Price",
         "sortable": true,
@@ -559,7 +578,6 @@
         "searchable": false,
         "toggleable": false,
         "width": "8rem",
-        "card": "meta",
         "type": "number",
         "suffix": "units"
       },
@@ -625,6 +643,12 @@
           "name": "category",
           "titleAttribute": "name"
         },
+        "options": {}
+      },
+      {
+        "component": "SelectFilter",
+        "name": "summary",
+        "label": "Summary not translated into",
         "options": {}
       },
       {
