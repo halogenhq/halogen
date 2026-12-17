@@ -65,7 +65,7 @@ func TestARelatedFieldSearchesItsOptionsForAUserWhoSeesItAlone(t *testing.T) {
 	workshops := panels.NewResource[workshop]().Policy(open[workshop]()).
 		Form(func(w *workshop) *form.Form {
 			return form.New(
-				form.NewTextInput(&w.Title),
+				form.NewTextInput(&w.Title).Required(),
 				form.NewRelatedCustomField[workshop](&w.Topics, "TopicsInput", workshopTopics{}).VisibleFor(topicEditors),
 			)
 		}).
