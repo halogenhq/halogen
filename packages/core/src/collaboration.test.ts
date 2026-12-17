@@ -1,7 +1,7 @@
 import { HttpResponseError } from '@inertiajs/core';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { CARET_AWARENESS, COLLABORATION_UPDATED } from './realtime';
+import { CARET_AWARENESS, COLLABORATION_UPDATED } from './broadcast-events';
 import {
     collaborationChannel,
     CollaborationProvider,
