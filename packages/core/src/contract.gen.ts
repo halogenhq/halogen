@@ -8801,6 +8801,11 @@ export type CustomColumn = ColumnBase & {
      */
     description?: string;
     /**
+     * Whether the value is one that the server loads apart from the record, which the cell shows a
+     * placeholder for until the page's `lazyStates` holds it, and then hands the component.
+     */
+    lazy?: boolean;
+    /**
      * The host's own props, as the component's `<name>.schema.json` describes them: an extension point that the plugin conformance check validates.
      */
     props: unknown;

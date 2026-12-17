@@ -17,7 +17,8 @@ import (
 // module draws, registered under its component's name, with the host's own
 // props, which the component's <name>.schema.json describes and
 // halogentest.AssertCustomProps checks. Each cell receives the record's
-// value of the column as it encodes to JSON.
+// value of the column, or of the related value that the column loads, as it
+// encodes to JSON.
 type CustomColumn struct {
 	column[*CustomColumn]
 
@@ -35,6 +36,30 @@ type CustomColumn struct {
 func NewCustomColumn[V any](field *V, component string) *CustomColumn {
 	c := &CustomColumn{component: component}
 	c.column = newColumn(c, field)
+
+	return c
+}
+
+// NewRelatedCustomColumn returns a column of what value, a plugin's
+// form.RelatedValue, loads for the records of a page, under name, whose
+// cells the component registered as component draws, such as a media
+// collection's thumbnails or a type of tags that the plugin keeps in rows of
+// its own:
+//
+//	table.NewRelatedCustomColumn[models.Meetup, []string]("photos", "MediaThumbnails", photos)
+//
+// The column is lazy, as [NewRelatedTextColumn]'s is: the cell shows a
+// placeholder until the table shows and asks for its page's values, which
+// one Load reads. A relation manager's and a table widget's rows, which
+// carry their lazy values with them, show none. Sortable or Searchable on
+// it keeps the panel from booting. The column loads the values itself, so
+// give it the field's VisibleFor.
+func NewRelatedCustomColumn[M, V any](name, component string, value RelatedLoader[M, V]) *CustomColumn {
+	c := &CustomColumn{component: component}
+	c.column = newColumn(c, nil)
+	c.kind, c.name, c.model, c.computed = kindComputed, name, reflect.TypeFor[M](), reflect.TypeFor[V]()
+	c.state = func(any) any { return nil }
+	c.load = loadRelated(value)
 
 	return c
 }
@@ -127,6 +152,10 @@ func (c *CustomColumn) bind(probe *bind.Probe) (bound, error) {
 	custom := &schema.CustomColumn{ColumnBase: base, Component: c.component, Custom: "column", Props: encoded}
 	if c.tooltip != "" {
 		custom.Tooltip = new(c.tooltip)
+	}
+	if c.load != nil {
+		custom.Lazy = new(true)
+		shown.computed.Lazy = true
 	}
 	var problems []error
 	if c.description != nil {

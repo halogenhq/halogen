@@ -165,9 +165,10 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 |---|---|---|
 | `form.NewRelatedCustomField[M]` | A pointer to the probe's field, the component's name and the related value | A field of the component that loads and saves through the value |
 | `table.NewRelatedTextColumn[M, V]` | The column's name and the related value, or any `table.RelatedLoader[M, V]` | A [lazy](../tables/relationship-columns.md#lazy) column that fills a page's cells with one `Load` |
+| `table.NewRelatedCustomColumn[M, V]` | The column's name, the component's name and the related value, or any `table.RelatedLoader[M, V]` | A lazy column of the component, as a media collection's thumbnails, that fills a page's cells with one `Load`. `Props` sets its props. |
 | `entries.NewRelatedTextEntry` | A pointer to the probe's field that the form's field takes | An entry of the value that the View page loads through the field, for a user who sees the field |
 
-The field's rules, visibility and conditions decide what reaches `Save`, and a user who doesn't see the field reads no value on the form or the View page. The column loads the values itself, so give it the field's `VisibleFor`. Its type arguments are written out, since Go infers none from a value's methods.
+The field's rules, visibility and conditions decide what reaches `Save`, and a user who doesn't see the field reads no value on the form or the View page. A column loads the values itself, so give it the field's `VisibleFor`. Its cells show a placeholder until the page holds their values, and `Sortable` or `Searchable` on it fails the boot. Its type arguments are written out, since Go infers none from a value's methods. A custom column's component gets each value as [Draw a column or entry](../../shared/custom-components.md#draw-a-column-or-entry) describes.
 
 ### Offer options to search
 

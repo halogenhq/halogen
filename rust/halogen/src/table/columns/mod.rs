@@ -7,9 +7,38 @@ pub(crate) mod text_column;
 pub(super) mod text_input_column;
 pub(super) mod toggle_column;
 
-use crate::form::Field;
-use crate::resource::{ErasedRecord, RecordFn};
+use std::any::Any;
+use std::sync::Arc;
+
+use serde_json::Value;
+
+use crate::form::{Field, Read, RelatedValue};
+use crate::resource::{BoxFuture, ErasedRecord, RecordFn};
 use crate::schema::{self, CellState, Color, Icon, Operation};
+
+// Reads a page's values of a column at once, in the order of its records.
+pub(crate) type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
+
+// The future outlives the page's borrowed records, so it loads from clones of them.
+pub(crate) fn related_loader<M, R>(value: R) -> Loader
+where
+    M: Any + Clone + Send + Sync,
+    R: RelatedValue<M>,
+{
+    let value = Arc::new(value);
+    Box::new(move |records: &[ErasedRecord<'_>]| {
+        let records: Vec<M> = records.iter().map(|record| record.typed::<M>().clone()).collect();
+        let value = Arc::clone(&value);
+        Box::pin(async move {
+            let records: Vec<&M> = records.iter().collect();
+            let values = value.load(&records, &Read::current()).await?;
+            Ok(values
+                .into_iter()
+                .map(|value| serde_json::to_value(value).unwrap_or(Value::Null))
+                .collect())
+        })
+    })
+}
 
 const EDITABLE: [&str; 4] = ["ToggleColumn", "CheckboxColumn", "SelectColumn", "TextInputColumn"];
 
