@@ -17,7 +17,7 @@ use super::writes::EditForm;
 use crate::events::FieldChange;
 use crate::form::input::{FormInput, FormValue};
 use crate::form::spec::FormSpec;
-use crate::form::{Check, ItemKeys, Read, Save};
+use crate::form::{Check, FileRules, ItemKeys, Read, Save};
 use crate::resource::{BoxFuture, ErasedRecord};
 
 pub(crate) struct PluginValue<M, R> {
@@ -74,7 +74,7 @@ where
 
     fn check<'a>(
         &'a self,
-        _: &'a FormSpec,
+        form: &'a FormSpec,
         writer: &'a dyn Writer,
         input: &'a FormInput,
         stored: Option<&'a Map<String, Value>>,
@@ -91,6 +91,7 @@ where
                 creates: stored.is_none(),
                 locale: crate::i18n::locale(),
                 files: Some(files),
+                rules: uploads_of(form, self.name),
             };
             self.value.check(&value, &check).await
         })
@@ -136,6 +137,7 @@ where
                 locale: crate::i18n::locale(),
                 field: self.name,
                 files: None,
+                rules: None,
             };
             Ok(serde_json::to_value(self.value.import(cell, &check).await?)?)
         })
@@ -149,7 +151,15 @@ fn saving<'a>(field: &'static str, write: RelatedWrite<'a>) -> Save<'a> {
         locale: crate::i18n::locale(),
         field,
         files: write.files,
+        rules: uploads_of(write.edit.form, field),
     }
+}
+
+// The rules of the files that the field `name` of `form` uploads.
+fn uploads_of<'a>(form: &'a FormSpec, name: &str) -> Option<&'a FileRules> {
+    form.fields()
+        .find(|field| field.name() == name)
+        .and_then(|field| field.related_uploads())
 }
 
 /// The JSON that the input holds under the field's name, which [`decode`] reads as the plugin's value.

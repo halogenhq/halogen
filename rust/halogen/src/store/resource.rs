@@ -323,6 +323,9 @@ impl<R: StoreResource> StoreParts<R> {
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
         problems.extend(self.exposure_problems());
         problems.extend(self.page_problems());
+        if let Err(error) = self.declaration.form.check(&[]) {
+            problems.push(format!("{name}: {error}"));
+        }
         for field in self.declaration.form.fields() {
             if field.is_unique() {
                 problems.push(format!(

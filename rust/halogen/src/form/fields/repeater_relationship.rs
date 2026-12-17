@@ -656,7 +656,7 @@ impl Child {
 
     /// The item's position, from 1, as the type of the order column.
     pub fn position<T: Position>(&self) -> laravel::Result<T> {
-        T::try_from(self.index + 1).map_err(|_| {
+        T::at(self.index + 1).ok_or_else(|| {
             laravel::abort_with(
                 413,
                 format!("The `{}` item's position doesn't fit its order column.", self.path),
@@ -1229,6 +1229,7 @@ mod tests {
         assert_eq!(item.take::<Option<f64>>("rating"), None);
         assert_eq!(item.take::<i32>("missing"), None);
         assert_eq!(item.position::<i16>().unwrap(), 2);
+        assert_eq!(item.position::<Option<i64>>().unwrap(), Some(2));
         assert_eq!(error_keys(&item.finish().unwrap_err()), ["comments.1.rating"]);
 
         let last = child(i16::MAX as usize, None, json!({}));

@@ -1448,7 +1448,7 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.Map(bind.BlankRow), simple.Items()
 	case r.list.Cursor:
-		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
+		cursor, err := r.cursorPage(req, listing, page, query)
 		if err != nil {
 			return recordList{}, err
 		}

@@ -69,12 +69,24 @@ impl Log {
         Ok(Open { restore, since })
     }
 
+    /// Leaves what ran before now out of what the log gives.
+    pub async fn skip(&self, open: &mut Open) -> laravel::Result<()> {
+        open.since = self.text("select cast(current_timestamp(6) as char)").await?;
+        Ok(())
+    }
+
     /// Gives each of `statements` what the log says of it, and closes the log.
     pub async fn close(&self, log: Open, statements: &mut [Statement]) -> laravel::Result<()> {
         let read = self.read(&log.since, statements).await;
+        self.stop(log).await?;
+        read
+    }
+
+    /// Closes the log: the server's settings come back, and the application's connections open again with them.
+    pub async fn stop(&self, log: Open) -> laravel::Result<()> {
         self.set(&log.restore).await?;
         db::default_connection()?.disconnect();
-        read
+        Ok(())
     }
 
     async fn read(&self, since: &str, statements: &mut [Statement]) -> laravel::Result<()> {

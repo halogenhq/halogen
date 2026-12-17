@@ -214,21 +214,10 @@ impl<M: 'static, N: 'static> RepeatableEntry<M, N> {
     }
 
     /// Shows the items as the rows of a table, whose `columns` head the [`schema`](Self::schema)'s
-    /// components in order, one column for each.
-    ///
-    /// # Panics
-    ///
-    /// When the schema doesn't hold one component for each column, so that the panel fails to boot.
-    /// Call it after [`schema`](Self::schema).
-    #[track_caller]
+    /// components in order, one column for each. The panel fails to boot when the schema doesn't hold
+    /// one component for each column, in whichever order the two are called.
     pub fn table(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
         self.spec.table = columns.into_iter().collect();
-        assert_eq!(
-            self.spec.table.len(),
-            self.spec.components.len(),
-            "the `{}` entry's table has a column for each component of its schema",
-            self.spec.entry.name()
-        );
         self
     }
 
@@ -401,6 +390,20 @@ impl EntrySpec for RepeatableEntrySpec {
         }
     }
 
+    fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        if !self.table.is_empty() && self.table.len() != self.components.len() {
+            problems.push(format!(
+                "the `{}` entry's table has {} columns for the {} components of its schema: give it a column for each",
+                self.entry.name(),
+                self.table.len(),
+                self.components.len(),
+            ));
+        }
+        problems.extend(self.item_entries().into_iter().flat_map(EntrySpec::problems));
+        problems
+    }
+
     fn bind(&mut self, relations: &[EntryRelationSpec]) {
         if let Source::Relation(relation, records) = &mut self.source {
             let Some((key, related)) = related_items(relations, *relation) else {
@@ -439,6 +442,7 @@ mod tests {
     use crate::entries::{EntryRelation, Infolist, InfolistAccess, TextEntry};
     use crate::form::Section;
     use crate::model_column::fixtures::{Comment, Post};
+    use crate::table::{Table, TableSpec};
 
     static COMMENTS: [Comment; 3] = [Comment, Comment, Comment];
 
@@ -658,8 +662,21 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "has a column for each component")]
-    fn a_table_heads_each_component() {
-        let _ = speakers().table([TableColumn::new("Speaker")]);
+    fn a_table_heads_each_component_whichever_comes_first() {
+        let columns = || [TableColumn::new("Speaker"), TableColumn::new("Slot")];
+        let before = RepeatableEntry::<Post, Speaker>::new(SPEAKERS)
+            .table(columns())
+            .schema((TextEntry::new(Speaker::NAME), TextEntry::new(Speaker::MINUTES)));
+        assert!(Infolist::new().components((before,)).spec.problems().is_empty());
+
+        let short = || Infolist::new().components((speakers().table([TableColumn::new("Speaker")]),));
+        let problem = "the `speakers` entry's table has 1 columns for the 2 components of its schema: give it a \
+                       column for each";
+        assert_eq!(short().spec.problems(), [problem]);
+        let listed = TableSpec::from(Table::<Post>::new().expand(short()));
+        assert_eq!(
+            listed.list_problems("Posts"),
+            [format!("Posts's row expansion: {problem}")]
+        );
     }
 }

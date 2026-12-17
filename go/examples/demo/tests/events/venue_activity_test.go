@@ -60,6 +60,10 @@ func TestTheFooterWidgetCountsTheMeetupsHeldAndTheSeatsReserved(t *testing.T) {
 	if len(stats) != 2 || stats[0].Label != "Meetups held" || string(stats[0].Value) != "2" || stats[1].Label != "Seats reserved" || string(stats[1].Value) != "15" {
 		t.Errorf("the venue's activity is %+v", stats)
 	}
+	last := stats[0].DescriptionValues["last"]
+	if stats[0].Description == nil || *stats[0].Description != "The last one :last" || last.Format != (schema.ValueFormat{Type: schema.ValueFormatTypeMoment, Format: schema.DateFormatSince}) {
+		t.Errorf("the meetups held say %v, with %+v", stats[0].Description, last)
+	}
 }
 
 func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {

@@ -150,13 +150,14 @@ The model carries the value in a field that no column holds, tagged `db:"-"`, wi
 |---|---|---|
 | `Load` | `form.RelatedValue[M, V]` | `func(ctx context.Context, records []*M) ([]V, error)`, the value of each record, in their order |
 | `Save` | `form.RelatedValue[M, V]` | `func(ctx context.Context, record *M, value V, save *form.Save) (*form.Change, error)`, which writes the value beside the record and returns its change for the activity log, nil when it didn't change |
+| `Check` | `form.RelatedChecker[V]` | `func(ctx context.Context, value V, check *form.Check) error`, which checks the whole value beside the field's rules, before the save's transaction and on a precognitive request too |
 | `Search` | `form.RelatedSearcher` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)`, the options whose labels match the typed text, a page at a time |
 | `Labels` | `form.RelatedSearcher` | `func(ctx context.Context, keys []string) ([]schema.SelectOption, error)`, the options of the keys that the form holds outside the page that it searched |
 | `Problems` | The value, optionally | `func() []string`, what the value can't work with, such as a model whose key isn't an integer |
 | `Replicate` | `form.RelatedReplicator[M]` | `func(ctx context.Context, source, replica *M, save *form.Save) error`, which gives the copy that a `ReplicateAction` made the source's value, in the copy's save |
 | `Import` | `form.RelatedImporter[V]` | `func(ctx context.Context, cell string) (V, error)`, the value that an import's cell writes |
 
-`form.Save` holds `Field`, the field's name, and `Created`, whether the save created the record, and the context carries the user who saves. `save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
+`form.Check` holds `Field`, the field's name, and `Creates`, whether the save creates the record. `form.Save` holds `Field` and `Created`, whether the save created the record, and the context carries the user who saves to both. A `*web.InputError` from `Check` names an item by its place, such as `photos.1`, as a repeater's errors do, and a precognitive request gets the errors of the fields that it asks about alone. `save.OnRollback(func(ctx context.Context))` runs once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `form.Change` holds `Old` and `New`, what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys. An error from `Save` rolls the whole save back, and a `*web.InputError` shows as the field's errors.
 
 ### Give a field, a column and an entry the value
 
@@ -183,7 +184,10 @@ The value may hold an item that the save creates, such as a tag, so the search's
 
 `Uploads` on the field lets it upload files through the panel's upload route, each checked against its [`form.FileRules`](https://pkg.go.dev/halogenhq.dev/halogen/form#FileRules), as a `FileUpload`'s are: `form.NewRelatedCustomField[models.Meetup](&m.Photos, "MediaUpload", photos).Uploads(form.NewFileRules().Image().MaxSize(10240))`. The field's schema carries the rules as `upload`, and its component or custom element gets `upload`, core's `FieldUpload`. `upload(file)` sends the file and resolves to its token, which the value holds in the file's place. A save waits for the uploads that are on their way.
 
-The value's `Save` takes the file with `save.Upload(ctx, token)`, which refuses a token that the user didn't upload for this field of this form, in this session, or that expired, with a `*web.InputError` on the field. It checks the file against the rules again. `Upload.Name()` is the file's name on the user's device, and `Upload.Open(ctx)` opens it as a stream with its size and content type, never read into memory whole.
+The value's code takes the file at the save:
+
+- `check.Upload(ctx, token)` finds the file that the token names, when the user uploaded it for this field of this form, in this session, and it waits still within the field's rules, which the save checks again in case they changed since the upload. It returns nil for a token that names none, which `Check` refuses at the item's place.
+- `save.Upload(ctx, token)` takes it, and refuses a token that names none with a `*web.InputError` on the field. `Upload.Name()` is the file's name on the user's device, and `Upload.Open(ctx)` opens it as a stream with its size and content type, never read into memory whole.
 
 The panel deletes a taken upload once the save commits, and keeps it when the save rolls back, for the user to save again. What the value wrote from it outside the database goes with `OnRollback`. An import, a replicate and a write of the HTTP API or the MCP server have no session, so they take no upload.
 
