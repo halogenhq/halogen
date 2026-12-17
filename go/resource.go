@@ -717,6 +717,11 @@ func (r *resource) recordTitle(record any) (string, error) {
 	if r.titleFunc != nil {
 		return r.titleFunc(record), nil
 	}
+
+	return r.columnTitle(record)
+}
+
+func (r *resource) columnTitle(record any) (string, error) {
 	if r.titleColumn == "" {
 		return "", nil
 	}
