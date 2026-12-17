@@ -26,6 +26,7 @@ mod pages;
 pub(crate) mod query;
 pub(crate) mod records;
 pub(crate) mod related;
+pub(crate) mod related_values;
 pub(crate) mod relations;
 mod search;
 pub(crate) mod viewer;

@@ -25,8 +25,8 @@ pub async fn database_transactions<U: Send + Sync + 'static>(declared: Option<bo
 pub(crate) struct SaveTransactions {
     /// The form has a tree, whose check that the record doesn't nest under itself locks rows.
     pub(crate) has_tree: bool,
-    /// The form links records through a `#[belongs_to_many]` field.
-    pub(crate) has_links: bool,
+    /// The form has a related value, such as the links of a `#[belongs_to_many]` field.
+    pub(crate) has_related_values: bool,
     /// The form has a has-many repeater, whose related records a save writes.
     pub(crate) has_children: bool,
     /// The resource has `form_locked`, which an update checks again on the locked row.
@@ -73,7 +73,7 @@ fn sorted_keys(mut keys: Vec<String>) -> Value {
 impl SaveTransactions {
     /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
     pub(crate) const fn create(self, enabled: bool) -> bool {
-        enabled || self.has_links || self.has_children || self.has_files
+        enabled || self.has_related_values || self.has_children || self.has_files
     }
 
     /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
@@ -146,7 +146,7 @@ mod tests {
         assert!(locked.update(false, false));
 
         let links = SaveTransactions {
-            has_links: true,
+            has_related_values: true,
             ..plain
         };
         let children = SaveTransactions {

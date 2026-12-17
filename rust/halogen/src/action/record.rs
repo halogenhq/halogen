@@ -24,6 +24,7 @@ use crate::auth::confirmation;
 use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::i18n::Label;
 use crate::icon_nodes;
+use crate::records::StaleRecord;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
 use crate::{NotificationAction, PanelUser, ResourcePage, schema};
 
@@ -683,10 +684,8 @@ impl<U: PanelUser> RecordAction<U> {
             return Ok(());
         }
         let panel = crate::panel::current::<U>().await?;
-        Err(laravel::abort_with(
-            409,
-            panel.trans("actions.changed_since_opened", &[("label", &model_label)]),
-        ))
+        let message = panel.trans("actions.changed_since_opened", &[("label", &model_label)]);
+        Err(StaleRecord::new(message, current.cloned()).into_error())
     }
 
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against

@@ -1,7 +1,8 @@
 use laravel::auth::Access;
 
 use super::{Grant, ResourceScope, Scope};
-use crate::{Exposure, RecordAbility, Resource};
+use crate::resource::Exposure;
+use crate::{RecordAbility, Resource};
 
 /// What an AI client asks to do with a resource, which [`can`] checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

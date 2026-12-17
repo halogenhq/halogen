@@ -13,9 +13,9 @@ use serde_json::{Map, Value};
 
 use super::engine::aggregates::{Aggregated, Aggregation};
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, LensSpec, ModelQuery,
-    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
-    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
+    BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, LensSpec, ModelQuery, Narrowing, PageHeader,
+    PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility, SavedRecord,
+    SchemaAnswer, TableActions, TableAnswer, TableQuery, Update, ViewedRecords,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -38,6 +38,8 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
+use crate::records::ExposedSchema;
+use crate::records::search::FoundRecord;
 use crate::relation_manager::RelationManager;
 use crate::resource::Write;
 use crate::schema::{self, Icon, props::ColumnSummaries};
@@ -613,7 +615,7 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
 
     /// The record of the View page, which shows the infolist, or else the form read-only, and which the
     /// HTTP API and the MCP server read too, with or without the page. `related`
-    /// holds the resources of the [`entry_relations`](ResourceIdentity::entry_relations)' related
+    /// holds the resources of the [`entry_relations`](ResourceSchema::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
     /// there loads all of its records. A guest's record offers no action.
@@ -874,7 +876,7 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
     /// Restores the record in the trash whose route key is `key`, as
     /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
     /// transaction that the caller runs it in ends (see
-    /// [`transaction`](ResourceIdentity::transaction)): a record outside the user's query scope or the
+    /// [`transaction`](ResourceActions::transaction)): a record outside the user's query scope or the
     /// trash is a `404`, and one that the policy's `restore` refuses a `403`.
     fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
         let _ = (user, key);
@@ -1031,6 +1033,31 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     fn has_transactions(&self) -> bool {
         true
     }
+
+    /// Dispatches [`RecordUpdated`](crate::events::RecordUpdated) for the save of a record page that
+    /// left `before` as `after`: the changes of the columns of the resource's form, and those of
+    /// `page`, the page's own fields' changes, whose names the resource's form doesn't have. A save
+    /// that changes neither dispatches none.
+    fn record_page_saved<'a>(
+        &'a self,
+        user: &'a U,
+        before: &'a ErasedRecord<'a>,
+        after: &'a ErasedRecord<'a>,
+        page: Vec<FieldChange>,
+    ) -> BoxFuture<'a, ()>;
+
+    /// Dispatches the event of a run of `action` whose changes the panel can't compare, an action
+    /// that the panel added to the resource or a form action: an
+    /// [`ActionRan`](crate::events::ActionRan) on `record`, a
+    /// [`BulkActionRan`](crate::events::BulkActionRan) on it for a bulk run, or a
+    /// [`ResourceActionRan`](crate::events::ResourceActionRan) on none.
+    fn ran_without_changes<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        record: Option<&'a ErasedRecord<'a>>,
+        is_bulk: bool,
+    ) -> BoxFuture<'a, ()>;
 
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches

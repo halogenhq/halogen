@@ -16,7 +16,7 @@ use crate::form::FormSpec;
 use crate::form::options::related_models;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
-use crate::resource::exposed::ExposedAction;
+use crate::records::ExposedAction;
 use crate::resource::{BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
