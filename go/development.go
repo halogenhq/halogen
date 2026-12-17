@@ -124,7 +124,11 @@ func (p *panel) describeResource(ctx context.Context, slug string) (development.
 	return described, nil
 }
 
+// The development server's command is one unit of work, where each call reads what changed since the one before.
+type developmentCallKey struct{}
+
 func (p *panel) pageSchema(ctx context.Context, slug, page, key string) (development.PageSchema, error) {
+	ctx = context.WithValue(ctx, developmentCallKey{}, new(bool))
 	refused := func(format string, values ...any) (development.PageSchema, error) {
 		return development.PageSchema{}, development.Refusal(fmt.Sprintf(format, values...))
 	}
