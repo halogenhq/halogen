@@ -103,6 +103,14 @@ describe("a translatable field's suggestion", () => {
         expect(form.getSnapshot().values.title).toEqual({ en: 'Meetup', vi: 'Buổi gặp mặt' });
     });
 
+    it('keeps a path that names its locale as it is', () => {
+        const form = session({ title: { en: 'Meetup', vi: 'Gặp mặt' } });
+        form.suggest([{ field: 'title.vi', label: 'Title', value: 'Buổi gặp mặt' }]);
+        expect(form.getSnapshot().suggestions).toHaveProperty(['title.vi']);
+        form.acceptSuggestion('title.vi');
+        expect(form.getSnapshot().values.title).toEqual({ en: 'Meetup', vi: 'Buổi gặp mặt' });
+    });
+
     it("leaves the user's own edit of that locale on Accept all", () => {
         const form = session({ title: { en: 'Meetup', vi: 'Gặp mặt' } });
         form.setLocale('vi');
