@@ -4,18 +4,23 @@ Typed groups of settings for a [Halogen](https://github.com/halogenhq/halogen) p
 
 ## Installation
 
-The crate has no release yet, so add it to your application from its repository:
+The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `main` until its release, so add the crate from its repository, and Halogen from the commit that the crate's own manifest pins, in your application's `Cargo.toml`:
 
-```shell
-cargo add halogen-settings --git https://github.com/halogenhq/halogen-settings
+```toml
+[dependencies]
+halogen-settings = { git = "https://github.com/halogenhq/halogen-settings" }
+
+[patch.crates-io]
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "2ce92945ae7a12c3baac5f90dfaa12933bea1b8a" }
 ```
 
 Add the plugin to the panel, in `src/admin/mod.rs`. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
 
 ```rust
-use halogen_settings::SettingsPlugin;
+use halogen_settings::Settings;
 
-Panel::new(AdminPolicy::view_panel).plugin::<SettingsPlugin>()
+Panel::new(AdminPolicy::view_panel).plugin::<Settings>()
 ```
 
 ## A group
@@ -23,8 +28,8 @@ Panel::new(AdminPolicy::view_panel).plugin::<SettingsPlugin>()
 A group is a struct of yours that derives `halogen::Input`, with its defaults in `Default`:
 
 ```rust
-use halogen::form::Secret;
 use halogen::Input;
+use halogen::form::Secret;
 use serde::{Deserialize, Serialize};
 
 #[derive(Input, Serialize, Deserialize)]
@@ -39,12 +44,12 @@ impl Default for PaymentSettings {
     }
 }
 
-impl halogen_settings::Settings for PaymentSettings {
-    const GROUP: &'static str = "payments";
+impl halogen_settings::Group for PaymentSettings {
+    const NAME: &'static str = "payments";
 }
 ```
 
-The group is one row, whose values are the struct's JSON. A field that the row doesn't hold takes its default, so a field that you add needs no migration. A value that the struct no longer declares stays in the row.
+The group is one row, whose values are the struct's JSON. A field that the row doesn't hold takes its default, in a nested struct too, so a field that you add needs no migration. A value that the struct no longer declares stays in the row, for a release that you roll back.
 
 A `Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too. Your code reads it with `expose()`.
 
@@ -68,28 +73,58 @@ impl halogen::Page for PaymentsPage {
 }
 ```
 
-The page never sends the key to the browser, and a blank input keeps it. Each save is checked against the group's revision, read with its row locked, so a save that another overtook writes nothing, and the form merges the other save's values with the user's. The activity log records each save, with the key masked.
+The page reads the group's row, never the cache, and each save is checked against the row's revision, read with the row locked. A save that another overtook writes nothing, and the form merges the other save's values with the user's. The page never sends the key to the browser, a blank input keeps it, and the activity log records each save with the key masked.
 
-Under a panel with tenants, `TenantStore<PaymentSettings, Team>` gives each tenant a group of its own, which starts from the struct's defaults.
+## Tenants
+
+Under a panel with tenants, `TenantStore` gives each tenant a group of its own, which starts from the struct's defaults. The attribute takes its two types in the turbofish form:
+
+```rust
+#[halogen::page(policy = PublicationPolicy::view_settings, store = TenantStore::<PaymentSettings, Publication>)]
+impl halogen::Page for PublicationPaymentsPage {
+    // ..
+}
+```
+
+A request under no tenant is an error, and reads and writes no group.
+
+`Store` on a panel with tenants edits the application's group, which every tenant shares. Give its page a policy that admits the application's own staff alone, never a tenant's admin.
 
 ## In your code
 
 ```rust
-use halogen_settings::Settings;
+use halogen_settings::Group;
 
 let payments = PaymentSettings::load().await?;
 let client = Gateway::new(&payments.provider, payments.api_key.expose());
 ```
 
-`load_tenant(team.id)` reads a tenant's group, and `save` and `save_tenant` write one. A request reads a group from the cache once, and the database only when the cache lacks it. A save puts the group in the cache once its transaction commits.
+`load` reads the group from the cache, once a request, and the database only when the cache lacks it. A save puts the group in the cache once its transaction commits, and a read fills a missing entry without replacing one, so a read that raced a save can't bring old values back. A cache that refuses the save's entry is reported, and the save stands.
 
-## Tests
+`load_tenant(publication.id)` reads a tenant's group, and `save` and `save_tenant` write one.
+
+## Compatibility
+
+| halogen | halogen-settings |
+|---|---|
+| 0.5 | 0.1 |
+
+Until Halogen 0.5.0 is on crates.io, the crate builds on the commit of Halogen's `main` that its manifest pins, and the `compatibility` workflow's check of the [plugin directory](https://github.com/halogenhq/plugins), which takes Halogen's releases, waits for it.
+
+## Development
 
 The tests run on SQLite, or on the database that `DATABASE_URL` names:
 
 ```shell
-cargo test --features database-sqlite
+cd rust
+cargo clippy --all-targets --features database-sqlite -- -D warnings
+cargo test
+DATABASE_URL=postgres://127.0.0.1/settings cargo test
+DATABASE_URL=mysql://root@127.0.0.1/settings cargo test
+DATABASE_URL=mariadb://root@127.0.0.1/settings cargo test
 ```
+
+halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
 
 ## License
 

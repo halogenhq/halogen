@@ -31,7 +31,7 @@ func (PaymentSettings) Group() string { return "payments" }
 func (PaymentSettings) Defaults() PaymentSettings { return PaymentSettings{Provider: "stripe"} }
 ```
 
-The group is one row, whose values are the struct's JSON. A field that the row doesn't hold keeps its default, so a field that you add needs no migration. A value that the struct no longer declares stays in the row.
+The group is one row, whose values are the struct's JSON. A field that the row doesn't hold keeps its default, in a nested struct too, so a field that you add needs no migration. A value that the struct no longer declares stays in the row, for a release that you roll back.
 
 A `form.Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too. Your code reads it with `Expose`.
 
@@ -48,9 +48,19 @@ halogen.NewPage[PaymentSettings]("Payments", policies.ViewSettings).
 	Store(settings.Store[PaymentSettings, models.User]())
 ```
 
-The page never sends the key to the browser, and a blank input keeps it. Each save is checked against the group's revision, read with its row locked, so a save that another overtook writes nothing, and the form merges the other save's values with the user's. The activity log records each save, with the key masked.
+The page reads the group's row, never the cache, and each save is checked against the row's revision, read with the row locked. A save that another overtook writes nothing, and the form merges the other save's values with the user's. The page never sends the key to the browser, a blank input keeps it, and the activity log records each save with the key masked.
 
-Under a panel with tenants, `settings.TenantStore[PaymentSettings, models.User, int64]()` gives each tenant a group of its own, which starts from the struct's defaults.
+## Tenants
+
+Under a panel with tenants, `TenantStore` gives each tenant a group of its own, which starts from the struct's defaults:
+
+```go
+Store(settings.TenantStore[PaymentSettings, models.User, int64]())
+```
+
+Its last type is the tenant's key, an integer or a string, since Halogen's Go tenancy hands a plugin the request's tenant by its key, where the crate's `TenantStore` names the tenant's model. A request under no tenant is an error, and reads and writes no group.
+
+`Store` on a panel with tenants edits the application's group, which every tenant shares. Give its page a policy that admits the application's own staff alone, never a tenant's admin.
 
 ## In your code
 
@@ -62,14 +72,29 @@ if err != nil {
 client := gateway.New(payments.Provider, payments.APIKey.Expose())
 ```
 
-`LoadTenant` reads a tenant's group, and `Save` and `SaveTenant` write one. A request reads a group from the cache once, and the database only when the cache lacks it. A save puts the group in the cache once its transaction commits.
+`Load` reads the group from the cache, once a request, and the database only when the cache lacks it. A save puts the group in the cache once its transaction commits, and a read fills a missing entry without replacing one, so a read that raced a save can't bring old values back. A cache that refuses the save's entry is reported, and the save stands.
 
-## Tests
+`settings.LoadTenant[PaymentSettings](ctx, publication.ID)` reads a tenant's group, and `Save` and `SaveTenant` write one.
 
-The tests run on SQLite, or on the database that `DATABASE_URL` names:
+## Compatibility
+
+| github.com/halogenhq/halogen-settings/go | halogenhq.dev/halogen |
+|---|---|
+| unreleased | v0.0.0-20261217094322-2ce92945ae7a |
+
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on the version that `go.mod` requires.
+
+## Development
+
+The tests run on SQLite in memory, or on the database that `DATABASE_URL` names:
 
 ```shell
+cd go
+go vet ./...
 go test ./...
+DATABASE_URL=postgres://127.0.0.1/settings go test ./...
+DATABASE_URL=mysql://root@127.0.0.1/settings go test ./...
+DATABASE_URL=mariadb://root@127.0.0.1/settings go test ./...
 ```
 
 ## License
