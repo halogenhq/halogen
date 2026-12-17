@@ -367,6 +367,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	var inputs []bind.Input
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
+		probe.AllowStepHooks()
 		bound, err := form.New(d.schema(in)...).BindForm(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, err))
@@ -378,7 +379,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, problem))
 		}
 		problems = append(problems, bind.ModalProblems(bound.Inputs, fmt.Sprintf("the %s action's modal", name))...)
-		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
+		action.Schema.Schema, action.Adjustments, action.StepHooks, inputs = bound.Schema.Components, bound.Adjustments, bound.StepHooks, bound.Inputs
 	}
 	action.Inputs = inputs
 	problems = append(problems, d.bindSelection(action))

@@ -129,7 +129,7 @@ func (p *panel) stack() web.Stack {
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
-			Version:        func(*web.Request) string { return p.version },
+			Version:        func(r *web.Request) string { return p.currentVersion(r) },
 			ErrorPage:      errorPage,
 			EncryptHistory: p.encryptHistory,
 		},

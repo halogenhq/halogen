@@ -126,7 +126,7 @@ impl ClusterInfo {
     pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
             title: (self.breadcrumb)().text(),
-            url: Some(panel.url(&format!("/{}", self.slug))),
+            url: Some(panel.link(&format!("/{}", self.slug))),
         }
     }
 
@@ -301,7 +301,7 @@ impl<'a, U: PanelUser> Member<'a, U> {
                     schema::SubNavigationItem {
                         label: resource.navigation().navigation_label(),
                         icon: resource.navigation().navigation_icon(),
-                        url: panel.url(&format!("/{path}")),
+                        url: panel.link(&format!("/{path}")),
                         is_active: active == Some(path),
                     },
                 ))
@@ -319,7 +319,7 @@ impl<'a, U: PanelUser> Member<'a, U> {
                     schema::SubNavigationItem {
                         label: navigation.label.text(),
                         icon: navigation.icon,
-                        url: panel.url(&format!("/{path}")),
+                        url: panel.link(&format!("/{path}")),
                         is_active: active == Some(path),
                     },
                 ))

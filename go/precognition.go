@@ -11,6 +11,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // A minute, counted apart, since a form sends them as the user fills it in.
@@ -117,11 +120,18 @@ func precognitionResponse(err error) *web.Response {
 	}
 }
 
-func prepared(r *web.Request, err error) *web.Response {
+// prepared answers a precognitive request about the form of an action's modal or of a page, whose input failed with err.
+func prepared(r *web.Request, inputs []bind.Input, hooks []bind.StepHook, operation schema.Operation, err error) *web.Response {
 	request, _ := precognitionOf(r)
-	if err = request.failuresOf(err); err == nil {
-		err = errPrecognitionValid
+	if err = request.failuresOf(err); err != nil {
+		return precognitionResponse(err)
+	}
+	var input map[string]any
+	if len(hooks) > 0 {
+		if input, err = r.Bind[map[string]any](); err != nil {
+			return web.Fail(err)
+		}
 	}
 
-	return precognitionResponse(err)
+	return precognitionResponse(stepValidation(r, inputs, hooks, operation, request, input))
 }

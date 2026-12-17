@@ -123,6 +123,12 @@ func namesOf(entries []Entry, picks func(entry Entry) bool) Access {
 	return names
 }
 
+// Refusable returns the access that hides every name that a VisibleFunc of
+// entries might refuse, and those of the items that they repeat.
+func Refusable(entries []Entry) Access {
+	return namesOf(entries, func(entry Entry) bool { return entry.VisibleOn != nil })
+}
+
 // HideRefused removes from values, what a program reads of record, each name
 // whose entry's VisibleFunc refuses the record, and from each item of a list
 // that entries repeat, those whose own refuses the item. whole is the record's
@@ -135,7 +141,7 @@ func HideRefused(entries []Entry, record any, whole, values schema.ResourceRecor
 			delete(values, entry.Name)
 			continue
 		}
-		refusable := namesOf(entry.Items, func(entry Entry) bool { return entry.VisibleOn != nil })
+		refusable := Refusable(entry.Items)
 		var list []schema.ResourceRecord
 		if !refusable.isRestricted() || json.Unmarshal(values[entry.Name], &list) != nil || len(list) == 0 {
 			continue

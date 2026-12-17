@@ -64,10 +64,7 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
         .await
         .assert_halogen()
         .equals("record.title", "Rust 2023 in review")
-        .equals(
-            "subNavigation.0.url",
-            format!("http://localhost{ARCHIVE}/{}", archived.id),
-        );
+        .equals("subNavigation.0.url", format!("{ARCHIVE}/{}", archived.id));
     app.get(format!("{ARCHIVE}/{}/edit", recent.id))
         .acting_as_past_challenge(&editor)
         .await
