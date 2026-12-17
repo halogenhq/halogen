@@ -53,14 +53,13 @@ A missing selected disk stops boot. Using a public disk for working files requir
 
 ### Assistant provider
 
-The [assistant](../integrations/assistant.md) needs a provider and key before the panel offers its button and route.
+The [assistant](../integrations/assistant.md) reads its provider from the environment, under the names that Laravel's AI SDK reads. With `AI_PROVIDER` unset, the assistant is off, even where a key is present, so an application that keeps a key for its own use never sends the panel's data by accident. [Providers](../integrations/providers.md) covers a provider per tenant, a compatible endpoint and one of your own.
 
-| Variable | Value |
-|---|---|
-| `HALOGEN_ASSISTANT_PROVIDER` | `anthropic`, `openai`, `gemini`, `mistral`, `ollama` or `openai-compatible` |
-| `HALOGEN_ASSISTANT_MODEL` | Model identifier at that provider |
-| `HALOGEN_ASSISTANT_KEY` | Provider API key |
-| `HALOGEN_ASSISTANT_URL` | Provider endpoint, including an OpenAI-compatible service |
+| `AI_PROVIDER` | Reads | Model unless set |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_BASE_URL` | `claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `gpt-6.2-sol` |
+| `ollama` | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | None: name one |
 
 ### Enterprise identity provider
 

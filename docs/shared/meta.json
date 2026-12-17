@@ -35,6 +35,7 @@
     "---Client protocols---",
     "ai-tools",
     "http-api",
+    "assistant-protocol",
     "connect-clients",
     "---Project---",
     "glossary",

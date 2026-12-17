@@ -79,6 +79,10 @@ impl Faults {
         self.0.iter().map(|fault| fault.path.as_str())
     }
 
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().map(|fault| (fault.path.as_str(), fault.message.as_str()))
+    }
+
     // Whether the part at `path` has a fault.
     pub(crate) fn holds_part(&self, path: &str) -> bool {
         self.0

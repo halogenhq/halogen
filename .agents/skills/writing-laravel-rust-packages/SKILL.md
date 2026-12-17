@@ -1,6 +1,6 @@
 ---
 name: writing-laravel-rust-packages
-description: Writes Laravel for Rust package code for Halogen's crates, on laravel-rust 0.4.x. Covers the panel as a ServiceProvider (register, boot checks, panels as types, plugins), the Renderer trait and the halogen-react crate, the panel's own middleware stack and routes, the MCP, API and probe routes outside it, tenants and billing, the request's hidden context and queued work's Workplace, Inertia from a package (root view, shared props, typed pages, once and lazy props, toasts), what a request answers once (a resource's schema and its key, the policy's answers about a record), request validation, the guest pages, embedded assets, themes and asset modules, Cargo features, console commands, generators and their stubs. Use when editing rust/halogen outside its form, table, entry and widget builders, when editing rust/halogen-react, when adding a package-level feature such as a route, a middleware, a command or a shared prop, or when a framework API behaves unexpectedly.
+description: Writes Laravel for Rust package code for Halogen's crates, on laravel-rust 0.4.x. Covers the panel as a ServiceProvider (register, boot checks, panels as types, plugins), the Renderer trait and the halogen-react crate, the panel's own middleware stack and routes, the MCP, API and probe routes outside it, the toolbox that programs act through, the assistant with its runs, stream and conversations, its screens, tenants and billing, the request's hidden context and queued work's Workplace, Inertia from a package (root view, shared props, typed pages, once and lazy props, toasts), what a request answers once (a resource's schema and its key, the policy's answers about a record), request validation, the guest pages, embedded assets, themes and asset modules, Cargo features, console commands, generators and their stubs. Use when editing rust/halogen outside its form, table, entry and widget builders, when editing rust/halogen-react, when adding a package-level feature such as a route, a middleware, a command or a shared prop, or when a framework API behaves unexpectedly.
 ---
 
 # Building Halogen's packages on Laravel for Rust
@@ -46,7 +46,7 @@ Database code splits by what it depends on:
 
 `Panel<U, P>` is the service provider. `U: PanelUser` is its user, which every `Authenticatable + Serialize` type is (`panel_user.rs`), and `P: PanelId` names the panel.
 
-`panel/` holds the builder by concern. `mod.rs` has `Panel` and the fields of `AnyPanel`. `auth.rs`, `assets.rs`, `branding/`, `features.rs`, `files.rs`, `http.rs`, `identity.rs`, `layout.rs`, `locale.rs`, `navigation.rs`, `notifications.rs`, `pages.rs`, `tenants.rs`, `ai.rs` and `abilities.rs` each hold their setters and their state. A new setting goes in the file of its concern.
+`panel/` holds the builder by concern. `mod.rs` has `Panel` and the fields of `AnyPanel`. `auth.rs`, `assets.rs`, `branding/`, `features.rs`, `files.rs`, `http.rs`, `identity.rs`, `layout.rs`, `locale.rs`, `navigation.rs`, `notifications.rs`, `pages.rs`, `tenants.rs`, `ai.rs` and `abilities.rs` each hold their setters and their state. A new setting goes in the file of its concern. `ai.rs` holds the MCP server's, the API's, the assistant's, its conversations' and its screens'.
 
 `panel/provider.rs` implements the provider. In short:
 
@@ -183,9 +183,9 @@ The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`
 5. With `guest_access()`, the resources' readable routes behind `AllowGuests`.
 6. Everything else behind `Authenticate` and the gates: `RequireVerifiedEmail`, `RequireMultiFactorChallenge`, `EnsureMultiFactorAuthenticationIsEnabled`, `RequirePasswordConfirmation`. The challenge, the set-up and the logout are exempt from the gates that lead to them.
 
-The sixth group holds the home, the password confirmation, OAuth's consent, the broadcasts' authorization and `authenticated_routes`, then the panel's pages: the account's routes, the activity page, the global search, each page's own routes (`AnyPage::routes`), the resources, the signed links, and the clusters' prefixes. In a panel with tenants the pages move under the tenant ([references/tenants.md](references/tenants.md)). Its fallback keeps an unknown path from the host's.
+The sixth group holds the home, the password confirmation, OAuth's consent, the broadcasts' authorization and `authenticated_routes`, then the panel's pages: the account's routes, the assistant's conversations and the saved screens ([below](#the-toolbox-the-assistant-and-its-screens)), the activity page, the global search, each page's own routes (`AnyPage::routes`), the resources, the signed links, and the clusters' prefixes. In a panel with tenants the pages move under the tenant ([references/tenants.md](references/tenants.md)). Its fallback keeps an unknown path from the host's.
 
-- **Reserved segments.** `PANEL_SEGMENTS`, `RECORD_SEGMENTS` and `TENANT_ROOT_SEGMENTS` list what no resource, record page or tenant slug may take. A route that adds a fixed segment adds it there.
+- **Reserved segments.** `PANEL_SEGMENTS`, `RECORD_SEGMENTS` and `TENANT_ROOT_SEGMENTS` list what no resource, record page or tenant slug may take, such as `assistant` and `screens`. A route that adds a fixed segment adds it there.
 - **Resources** answer at `/{resource}`, which `AnyPanel::find` resolves by slug. `collection_routes`, `record_routes` and `record_page_routes` register once for the resources and once under `/{parent}/{parent_key}` for a nested one.
   - `Segments` joins a nested route's parameters into the slug `{parent}/{key}/{resource}`, so one handler serves both.
   - The parent is found in its resource's scope and checked under its policy, then kept in the hidden context (`resource::bind_parent`), from which `nested_parent(slug)` builds the URLs.
@@ -282,6 +282,47 @@ A record is read once too:
 - **A refusal** answers a request that `expects_json()` with a status, and any other with a redirect to the page that resolves it, after a toast where the user needs to know why.
 - **Errors.** An `InvalidInput` raised with `?` sends an Inertia visit back with the error bag, and answers JSON with `422 { message, errors }`.
 
+## The toolbox, the assistant and its screens
+
+A program acts as a user of the panel, never as a service account (D48). The MCP server and the assistant reach the panel through one toolbox, and the screens resolve through its reads.
+
+### The toolbox
+
+`ai/tools/` holds the tools, `Toolbox { panel, user, grant, actions }` for one user within a credential's `Grant`. Each tool is a door into the panel's own reads, writes and actions, as the pages run them, and holds no query or write of its own.
+
+- **One access check.** `ai::can` (`ai/access.rs`) asks the resource's `fn ai`, its `AiAccess`, then the grant, then the policy method that the panel calls for the same operation. A closed resource and a record outside the user's scope answer "not found" alike, so neither shows.
+- **The caller confirms.** A write asks its caller's `Approval` past the resource's gates, so a call that the user refuses spends nothing. The MCP server's `Confirmation` (`mcp/confirmation.rs`) asks before what can't be undone. The assistant's `Answered` asks before every write and offers the undo of an action's toast.
+- **The wire.** The tools' names, schemas and errors are `docs/shared/ai-tools.md`'s, the same in Go. A refusal that the model can correct is a `ToolError`, with the fields that it names.
+
+### The assistant
+
+`Panel::assistant(Assistant::new())` turns it on, from the host alone, and `Panel::conversations::<C>()` keeps its conversations in the host's tables, `#[derive(halogen::ConversationStore)]` over two models. `assistant/` holds it:
+
+| File | Holds |
+|---|---|
+| `mod.rs` | `Assistant`, its setters and limits: who may open it, the rate, the day's tokens, the steps, the retention, the instructions, the actions on no record |
+| `settings.rs`, `provider.rs`, `providers/` | The config section that `AI_PROVIDER` names, the `TextProvider` trait that a host's own provider implements, and Anthropic's, OpenAI's and a compatible endpoint's |
+| `conversation.rs` | `Assisted`, one user's conversations: their reads, a message's checks and its run's start, following and stopping one |
+| `store.rs` | `ConversationStore`, what the derive implements, and the rows |
+| `run.rs`, `steps.rs`, `calls.rs` | A run's steps, what each step sends the model, and its calls through the toolbox and the assistant's own tools |
+| `stream.rs`, `transcript.rs` | The AI SDK's UI message stream, and the chunks that rebuild a message from its row |
+
+- **A run outlives its request.** `Run::start` hands the run to `laravel::task::background` under `Origin::Assistant`, so every write that it makes names its conversation. The answer's row is its log: the run writes it as each part ends and once a second, each time on the condition that it is still running. The request that started it reads its chunks over a channel, and any other request on any server follows the row once a second (`stream::follow`). A stop turns the row stopped from any server, which ends the run at its next write.
+- **One run at a time.** A message while a run goes on is a `409`, and one sent while proposals wait declines them. A row that stays silent for 30 seconds reads as interrupted.
+- **Every write is a proposal.** The step ends on a write and keeps its `ProposalRecord` for 60 minutes. The user's answers at `/approvals` run each approved call through the toolbox, whose checks run again.
+- **The tools of a step** come in a fixed order, so a provider's prompt cache holds them: the toolbox's that the user reaches, then `show-screen`, then `get-shared-context` when the message shares something, and `suggest-edits` when it shares a form. Halogen's instructions come first, then the host's.
+- **What the browser reads.** `panel.assistant` is shared only with a user whom the assistant admits, under a tenant in a panel with tenants and never under impersonation (`handle_inertia_requests.rs`). The conversations' routes (`http/routes/assistant.rs`) leave `WriteSession` out, since a run's stream lasts. `docs/shared/assistant-protocol.md` is their wire, and `conformance/assistant/streams` the runs that both editions stream the same.
+
+### Screens
+
+`show-screen` composes a screen of tables, figures, charts, records, widgets and text, and `Panel::screens::<S>()` keeps the saved ones, `#[derive(halogen::ScreenStore)]`. `screens/` holds it:
+
+- **A screen is a query, never data.** `resolve.rs` reads each part as its viewer through the toolbox's reads, as `list-records` passes them, so a shared screen never shows what the viewer may not read. Its `Faults` carry each part's path, which the model reads as `invalid`. A saved screen's part that its viewer can't read shows `screens.part.unavailable`.
+- **Its limits** are the contract's and `resolve.rs`'s constants: 12 parts, 1 to 6 figures a stats part, a chart's groups past 49 joined as Other, and a table's page clamped to its list's sizes.
+- **Only its owner changes it** (`http/handlers/screens.rs`). A save copies a call's screen or a screen that the user may open as their own, private and unpinned. `screen_calls.rs` answers a conversation's screen, and `screen_parts.rs` a saved part's data.
+- **The sidebar** has one Screens item with the pinned screens under it (`navigation/build.rs`).
+- **Tests.** `halogen::testing`'s `resolve_screen` resolves one with no conversation and no provider, as Go's `halogentest.ResolveScreen`.
+
 ## The guest pages
 
 The login and the password reset are typed pages (`auth/pages.rs`), and so is the sign-up (`auth/registration.rs`).
@@ -299,7 +340,7 @@ The login and the password reset are typed pages (`auth/pages.rs`), and so is th
 
 ## Before you finish
 
-- A route, middleware or shared prop that the browser sees has an HTTP case or a feature test in The Forge (`testing-halogen`).
+- A route, middleware or shared prop that the browser sees has an HTTP case or a feature test in The Forge (`testing-halogen`). An assistant's run is scripted with `app.fake_assistant()`, never a provider.
 - A change to what the panel emits changes `contract/v1` in the same commit.
 - A setting that can be wrong has a boot problem that names the setting and the fix.
 - A public item has a doc comment, since the crates warn on `missing_docs`.
