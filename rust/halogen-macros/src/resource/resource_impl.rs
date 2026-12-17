@@ -192,7 +192,7 @@ pub(super) fn typed_impl(parts: &ResourceImpl) -> TokenStream {
                         .filter(model_facts().route_key_column().is_in(model_facts().route_keys(keys)));
                     let (query, mut is_complete) =
                         with_entry_aggregates(query, infolist, ::core::option::Option::None, user, related).await?;
-                    let mut models = query.get().await?;
+                    let mut models: ::std::vec::Vec<ResourceModel> = query.get().await?;
                     if let ::core::option::Option::Some(infolist) = infolist {
                         is_complete &=
                             load_entry_relations(&mut models, infolist, ::core::option::Option::None, user, related).await?;
