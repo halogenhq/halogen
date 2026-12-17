@@ -34,6 +34,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Choices](#options-1) | `Options` | `...schema.SelectOption` | Sets the choices. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values with a `Label` method | Sets an enum's values as the choices. |
+| [Choices read on the server](#options_with) | `OptionsFunc` | `func(ctx context.Context, user *U) ([]schema.SelectOption, error)` | Reads the choices for the user on each visit of the list. |
 | [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Names the choice that keeps everything, "All" by default. |
 | [Multiple choices](#multiple) | `Multiple` | Nothing | Lets the user pick several choices. |
 | [Empty choice](#empty_option) | `EmptyOption` | Nothing | Adds a choice for the records without a value. |
@@ -64,6 +65,20 @@ Call `EnumOptions` with an enum's values, which supply the choices in that order
 ::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/4]{meta='title="admin/products.go"'}
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.EnumOptions)
+
+### Choices read on the server [#options_with]
+
+`OptionsFunc` reads the choices on the server as each visit of the list asks, for choices that only the data knows, such as the distinct values of a plugin's table. Its function takes the request's context and the panel's user and returns `form.Option(value, label)` choices in display order, each value one of the column's as text.
+
+The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user, so keep a record from a user with the resource's scope rather than with the choices. A record store's `Records` receives the chosen value in its `SourceQuery.Filters` as for any select filter.
+
+A filter that also has `Options`, or a relationship, stops the boot, and so does a function over another user type than the panel's:
+
+```text
+its table's shipping_country filter's OptionsFunc takes a *Customer, but the panel's user is *User: write it over *User
+```
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.OptionsFunc)
 
 ### Empty value text [#placeholder]
 

@@ -48,6 +48,7 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 |---|---|---|---|
 | [Choices](#options-1) | `options` | `(value, label)` pairs | Pairs stored values with labels. |
 | [Enum choices](#enum_options) | `enum_options` | None | Reads the choices from the column type. |
+| [Choices read on the server](#options_with) | `options_with` | `Fn(User) -> impl Future<Output = laravel::Result<impl IntoIterator<Item = (value, label)>>>` | Reads the choices for the user on each visit of the list. |
 | [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Names the unrestricted choice. |
 | [Multiple choices](#multiple) | `multiple` | None | Matches any selected value. |
 | [Empty choice](#empty_option) | `empty_option` | None | Finds missing values or relations. |
@@ -80,6 +81,16 @@ Use `enum_options()` in the products filter tuple to offer every status in decla
 ::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.enum_options)
+
+### Choices read on the server [#options_with]
+
+`options_with` reads the choices on the server as each visit of the list asks, for choices that only the data knows, such as the distinct values of a plugin's table. Its async closure takes the panel's user and returns `(value, label)` pairs, as `options` takes them, each value one of the column's: `options_with(|user: User| async move { shipping_countries(&user).await })`.
+
+The page loads the choices after the records, as it loads a relationship filter's related records, so the resource's schema, which every user with the same answer shares, holds none. A value outside them filters the list as any value of the column does, within the records that the list shows the user, so keep a record from a user with the resource's scope rather than with the choices. A record store's list receives the chosen value as for any select filter.
+
+A filter with `options`, or over a relationship, panics on `options_with`, so that the panel fails to boot. A closure over another user type than the panel's fails the boot too, with a problem that names the filter and both types.
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.options_with)
 
 ### Empty value text [#placeholder]
 
