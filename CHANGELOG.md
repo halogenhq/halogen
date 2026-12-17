@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `@halogenhq/core/table` exports no `rangeKeys`, `exceptAfter` or `TableSelection`, and `selectionCount` takes the snapshot of a `createSelection`.
 - **Breaking:** the Go module exports no name that only its own packages call: the console's commands behind `console.New`, the sanitizer of package `richcontent` behind its `Renderer`, the panel's translator and the checks of a tag and a currency in `i18n`, `halogen.ConflictError`, which no application's code got back, and `halogen.HalogenModules`, `StubNames`, `ActivityResourceSlug`, `ExportPlanTimeout`, `ServerRendering` and `action.TypeOf`.
 - **Breaking:** a write's event is its last step, after the resource's after hook, so a listener finds what the hook did and the activity log has no entry of a write that its hook refused. Rust dispatched every write's event before `after_create`, `after_save` and `after_delete`, and Go a delete's before `AfterDelete`.
+- **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
 
 ### Fixed
 
