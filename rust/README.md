@@ -1,0 +1,93 @@
+# halogen-operations
+
+What an application does outside its requests, in a [Halogen](https://github.com/halogenhq/halogen) panel: how much waits on each queue, the jobs that failed for good, the batches, the runs of the workflows and the scheduled tasks. The [repository's README](https://github.com/halogenhq/halogen-operations#readme) says what each page shows and what it keeps out.
+
+## Installation
+
+The crate has no release yet, so add it to your application from its repository:
+
+```shell
+cargo add halogen-operations --git https://github.com/halogenhq/halogen-operations
+```
+
+Say who sees the queued work and who changes it. The queue serves every tenant, so answer for your own staff:
+
+```rust
+impl halogen_operations::OperationsUser for User {
+    fn can_view_operations(&self) -> bool {
+        self.is_staff()
+    }
+
+    fn can_manage_operations(&self) -> bool {
+        self.is_admin()
+    }
+}
+```
+
+Managing it forgets a failed job, cancels a batch or a run, and retries a run, which does its work again.
+
+Then add the plugin to the panel, in `src/admin/mod.rs`:
+
+```rust
+use halogen_operations::Operations;
+
+Panel::new(AdminPolicy::view_panel).plugin::<Operations>()
+```
+
+The pages read the tables that your application has: the failed jobs and the batches where `config.queue` keeps them, and the runs in the workflows' store.
+
+## Settings
+
+| Setter | What it does |
+|---|---|
+| `navigation_group("Administration")` | Files the pages in your sidebar group, in place of Operations |
+| `cluster::<C>()` | Files them in your cluster |
+| `queues([("redis", "mail")])` | Counts the jobs of these queues too, each with its connection, beside each connection's own |
+| `schedule_monitor(monitor)` | Adds the Schedule page |
+
+## The Schedule page
+
+Build one monitor, give it to the plugin and register your tasks with it, as [its documentation](https://spatie.be/docs/laravel-schedule-monitor-rust) describes:
+
+```rust
+use halogen_operations::Operations;
+use halogen_operations::spatie_schedule_monitor::{MonitoredTask, ScheduleMonitor};
+
+pub fn monitor() -> ScheduleMonitor {
+    let newsletter = MonitoredTask::new("newsletter", "0 7 * * *").expect("a cron expression");
+    ScheduleMonitor::new([newsletter]).expect("each task has a name of its own")
+}
+
+Panel::new(AdminPolicy::view_panel).plugin_with(Operations::default().schedule_monitor(monitor()))
+```
+
+The plugin brings the monitor's service provider, with its commands. Your application migrates its tables with `monitor.migrate()` and runs `schedule-monitor:sync` after each deploy.
+
+## Compatibility
+
+| halogen | halogen-operations |
+|---|---|
+| 0.4 | 0.1 |
+
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+
+## Development
+
+The tests run on SQLite, or on the database that `DATABASE_URL` names:
+
+```shell
+cd rust
+cargo clippy --all-targets --features database-sqlite -- -D warnings
+cargo test
+DATABASE_URL=postgres://127.0.0.1/operations cargo test
+DATABASE_URL=mysql://root@127.0.0.1/operations cargo test
+DATABASE_URL=mariadb://root@127.0.0.1/operations cargo test
+```
+
+halogen enables laravel-rust's `database` feature, which compiles only beside a driver, and leaves the driver to the application. The tests take SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too, from the dev-dependencies, and a check of the crate alone takes SQLite's through the `database-sqlite` feature, as its workflows and docs.rs do.
+
+crates.io trusts the `release` workflow once it has the crate, so publish the first version by hand with an API token, before its tag. Then name the repository, `release.yml` and the `release` environment as the crate's trusted publisher.
+
+## License
+
+Licensed under the [MIT license](LICENSE).
