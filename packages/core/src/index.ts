@@ -83,7 +83,7 @@ export { describeError, errorDescription, errorsUnder, keepPageOnRefusal, refusa
 export { type FieldState, fieldState } from './expr';
 export { showsRequiredMark, characterCount, hasError, descriptionId, hintId, errorId } from './field-text';
 export { type FieldConflict } from './form-merge';
-export { addressInLocale, fallbackLocale, localeMarks, startingLocale } from './form-locales';
+export { localeMarks } from './form-locales';
 export {
     type AutosaveStatus,
     type FieldSnapshot,

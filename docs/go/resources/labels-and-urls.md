@@ -71,7 +71,7 @@ Badges load after the page does. In a cluster, they show in its sub-navigation. 
 
 ::include[../../../go/examples/shop/docs/resources/labels-and-urls/title/orders.go#resources/labels-and-urls/5]{meta='title="admin/orders.go"'}
 
-`RecordTitleFunc` takes the record alone and runs no query: it reads the customer that `QueryFunc` loads with `With("customer")`. Check the relation before you read it, since a record can reach the function without its customer, and title such an order by its number.
+`RecordTitleFunc` takes the request's context and the record, and runs no query: it reads the customer that `QueryFunc` loads with `With("customer")`, and the context gives the request's locale, with `i18n.Locale(ctx)`, when a title needs it. Check the relation before you read it, since a record can reach the function without its customer, and title such an order by its number.
 
 A record's title shows in the headings of its edit and View pages, browser tabs, breadcrumbs, confirmations, toasts and global search results. A relation manager titles its records by its own `RecordTitleAttribute` and has no `RecordTitleFunc`.
 

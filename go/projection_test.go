@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/v2"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestAListsRowsHoldTheColumnsThatItShowsAlone(t *testing.T) {
 	page := pagination.New(found, 5, pagination.Page{Number: 1, Size: 2}).Map(bind.BlankRow)
 	rows := rowWriter{
 		list: &bind.Table{}, columns: []string{"id", "name"},
-		title: func(row schema.ResourceRecord, record any) (err error) {
+		title: func(_ context.Context, row schema.ResourceRecord, record any) (err error) {
 			row[schema.RecordTitle], err = json.Marshal("Clerk " + record.(*clerk).Name)
 			return err
 		},
@@ -35,7 +36,7 @@ func TestAListsRowsHoldTheColumnsThatItShowsAlone(t *testing.T) {
 		{true, `[{"$title":"Clerk An","id":"9007199254740993","name":"An","salary":900},{"$title":"Clerk Bo","id":2,"name":"Bo","salary":800}]`},
 	} {
 		rows.whole = list.whole
-		records, err := rows.write(page, found)
+		records, err := rows.write(t.Context(), page, found)
 		if err != nil {
 			t.Fatal(err)
 		}

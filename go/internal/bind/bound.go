@@ -976,10 +976,10 @@ type Aggregate struct {
 }
 
 // Computed is a column whose value State computes from each record, a
-// pointer to the model's struct.
+// pointer to the model's struct, for the request on ctx.
 type Computed struct {
 	Name  string
-	State func(record any) any
+	State func(ctx context.Context, record any) any
 	// Load returns the values of records, a page's, in their order, nil for
 	// one without, in place of State: values that the server reads at once.
 	Load func(ctx context.Context, records []any) ([]any, error)

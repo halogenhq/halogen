@@ -53,6 +53,27 @@ func TestAReorderableTableListsItsRecordsByTheirPositionsAlone(t *testing.T) {
 	}
 }
 
+// A package's tag keeps its order in a nullable column, which a reorder fills.
+type label struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	OrderColumn *int64 `json:"order_column"`
+}
+
+func TestAReorderableTableKeepsItsOrderInANullableColumn(t *testing.T) {
+	probe, l := bindProbe[label]()
+	bound, err := table.New(table.NewTextColumn(&l.Name)).WithoutPagination().
+		DefaultSortBy(table.NewSort(&l.OrderColumn, table.SortDirectionAsc)).
+		Reorderable(&l.OrderColumn).
+		BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Reorder == nil || bound.Reorder.Column != "order_column" || bound.Reorder.Position(0, 3) != 1 {
+		t.Errorf("the table keeps its order as %+v", bound.Reorder)
+	}
+}
+
 func bindProbe[M any]() (*bind.Probe, *M) {
 	return bind.NewProbe[M]()
 }

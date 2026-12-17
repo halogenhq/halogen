@@ -81,7 +81,7 @@ Each row carries the locale's text, which the panel's translation driver reads w
 | `Sortable` | The locale's text, in the database's alphabetical order. The products without one come last in both directions, unless `SortNulls` says otherwise. |
 | `Searchable` | The shown locale's text and the driver's fallback locale's, ignoring case and accents unless `WithoutSearchFolding`. A `%` or an `_` of the search matches only itself. |
 
-The database reads the locale's text through its own JSON function, as each engine's manual words it: `summary ->> 'vi'` on PostgreSQL, `json_extract(summary, '$."vi"')` on SQLite, and `json_unquote(json_extract(..))` on MySQL and MariaDB. MySQL and MariaDB return that text in `utf8mb4_bin`, so the sort names `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci` for alphabetical order. No index covers a locale's text, and a full-text search matches a translatable column as `Contains` does, beside its index.
+The database reads the locale's text through its own JSON function, as each engine's manual words it: `summary ->> 'vi'` on PostgreSQL, `json_extract(summary, '$."vi"')` on SQLite, and `json_unquote(json_extract(..))` on MySQL and MariaDB. MySQL and MariaDB return that text in `utf8mb4_bin`, so the sort names `utf8mb4_0900_ai_ci` and `utf8mb4_uca1400_ai_ci` for alphabetical order. No index on the column covers a locale's text, so `halogen:doctor` asks for none, and a full-text search matches a translatable column as `Contains` does, beside its index.
 
 A table that another page embeds, as a relation manager's, has no switcher of its own and shows its page's content locale. A switch on the edit page reloads it in the new one.
 

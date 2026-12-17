@@ -912,8 +912,8 @@ func list(table *bind.Table, column bound) error {
 	}
 	switch {
 	case shown.related != nil:
-		if column.base.Sortable && table.Cursor {
-			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a related record's: leave it unsortable, or page by number", name)
+		if column.base.Sortable && table.Cursor && shown.related.Nullable {
+			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, which may hold NULL: leave it unsortable, or page by number", name)
 		}
 		if table.Related == nil {
 			table.Related, table.RelatedTypes = map[string]bind.RelatedColumn{}, map[string]reflect.Type{}

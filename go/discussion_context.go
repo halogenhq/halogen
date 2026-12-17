@@ -111,7 +111,7 @@ func (r *resource) discussionOn(ctx context.Context, record any, may func(schema
 	if err != nil {
 		return nil, err
 	}
-	title, err := r.recordTitle(record)
+	title, err := r.recordTitle(ctx, record)
 	if err != nil {
 		return nil, err
 	}

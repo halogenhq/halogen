@@ -188,7 +188,7 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		},
 		"a date of a computed number": {
 			func(s *story) *table.Table {
-				return table.New(table.NewComputedTextColumn("pages", func(s *story) int { return s.Words / 300 }).Date())
+				return table.New(table.NewComputedTextColumn("pages", func(_ context.Context, s *story) int { return s.Words / 300 }).Date())
 			},
 			"the pages column, whose type is int, shows a date",
 		},
@@ -198,7 +198,7 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		},
 		"Markdown of an untyped value": {
 			func(s *story) *table.Table {
-				return table.New(table.NewComputedTextColumn("summary", func(s *story) any { return s.Title }).Markdown())
+				return table.New(table.NewComputedTextColumn("summary", func(_ context.Context, s *story) any { return s.Title }).Markdown())
 			},
 			"the summary column, whose type is interface {}, holds no text",
 		},
@@ -320,7 +320,7 @@ func TestARelatedOrComputedColumnFormatsWhatItsTypeHolds(t *testing.T) {
 	probe, d := bind.NewProbe[desk]()
 	bound, err := table.New(
 		table.NewRelationshipTextColumn(&d.Stories, "title").Bulleted().LimitList(2).ExpandableLimitedList(),
-		table.NewComputedTextColumn("opened", func(*desk) time.Time { return time.Time{} }).Date().Timezone("Asia/Ho_Chi_Minh"),
+		table.NewComputedTextColumn("opened", func(context.Context, *desk) time.Time { return time.Time{} }).Date().Timezone("Asia/Ho_Chi_Minh"),
 	).BindTable(probe, "name")
 	if err != nil {
 		t.Fatal(err)
@@ -352,7 +352,7 @@ func TestALoadedColumnReadsAPagesValuesInOneCall(t *testing.T) {
 	probe, d := bind.NewProbe[desk]()
 	bound, err := table.New(
 		table.NewTextColumn(&d.Name),
-		table.NewComputedTextColumn("initial", func(d *desk) string { return d.Name[:1] }).Lazy(),
+		table.NewComputedTextColumn("initial", func(_ context.Context, d *desk) string { return d.Name[:1] }).Lazy(),
 		table.NewLoadedTextColumn("views", func(d *desk) string { return d.Name }, views).Numeric(0),
 	).BindTable(probe, "name")
 	if err != nil {
@@ -609,7 +609,7 @@ func TestWhatShowsARelationshipLeavesAClientsTableWithItsKeptOutForeignKey(t *te
 	bound, err := table.New(
 		table.NewTextColumn(&s.Title).Sortable().Searchable(),
 		table.NewRelationshipTextColumn(&s.Writer, "name").Sortable().Searchable(),
-		table.NewComputedTextColumn("byline", func(s *story) string { return fmt.Sprint(s.WriterID) }).SortableBy(&s.Title),
+		table.NewComputedTextColumn("byline", func(_ context.Context, s *story) string { return fmt.Sprint(s.WriterID) }).SortableBy(&s.Title),
 	).
 		Searchable(table.NewRelatedSearch(&s.Writer, "name")).
 		Filters(
@@ -762,7 +762,7 @@ type featureStory struct{}
 func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
 	bound, err := bindTable(t, func(s *story) *table.Table {
 		return table.New(table.NewTextColumn(&s.Title)).
-			SearchFunc(func(query *model.Builder[story], _ *writer, search string) *model.Builder[story] {
+			SearchFunc(func(_ context.Context, query *model.Builder[story], _ *writer, search string) *model.Builder[story] {
 				return query.WhereEq("title", search)
 			}).
 			SearchOnBlur().
@@ -810,7 +810,9 @@ func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.
 		},
 		"searches through its SearchFunc, which leaves its search mode unused": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title)).SearchMode(schema.SearchModeTrigram).
-				SearchFunc(func(query *model.Builder[story], _ *writer, _ string) *model.Builder[story] { return query })
+				SearchFunc(func(_ context.Context, query *model.Builder[story], _ *writer, _ string) *model.Builder[story] {
+					return query
+				})
 		},
 		"reads its search vector in a full-text search alone": func(s *story) *table.Table {
 			return table.New(table.NewTextColumn(&s.Title).Searchable()).SearchMode(schema.SearchModeTrigram).SearchVector()
