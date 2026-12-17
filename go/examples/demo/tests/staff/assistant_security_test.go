@@ -116,6 +116,8 @@ func TestTheAssistantIsOffWhileAnAdminActsAsSomeoneElse(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	admin, editor := tests.Staff(t, ctx, models.RoleAdmin), tests.Staff(t, ctx, models.RoleEditor)
+	// With a provider, the panel offers the assistant to the editor alone.
+	halogentest.FakeAssistant(t, client)
 
 	impersonated := halogentest.ImpersonatedBy(client.WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, editor)
