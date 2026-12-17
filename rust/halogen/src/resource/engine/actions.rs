@@ -16,7 +16,7 @@ use crate::form::{StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
-use crate::resource::{BoxFuture, ErasedRecord, Labels, SavedRecord};
+use crate::resource::{BoxFuture, ErasedRecord, SavedRecord};
 use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
 use crate::{PanelUser, Resource, ResourcePage};
@@ -71,7 +71,7 @@ impl<'a, U: PanelUser> ActionRun<'a, U> {
 trait RecordRun: Send + Sync {
     fn name(&self) -> &str;
 
-    fn labels(&self) -> &Labels;
+    fn declared_slug(&self) -> &str;
 
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()>;
 
@@ -109,8 +109,8 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         self.action.name()
     }
 
-    fn labels(&self) -> &Labels {
-        self.resource.identity().labels()
+    fn declared_slug(&self) -> &str {
+        self.resource.navigation().declared_slug()
     }
 
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
@@ -147,7 +147,7 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
 
     fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            let label = self.labels().model_label.text();
+            let label = self.resource.identity().model_label();
             self.action.check_version(sent, current, &label).await
         })
     }
@@ -213,7 +213,7 @@ async fn run_on_key(
     let trace = Trace::new(engine.slug(), run.name());
     let record = trace.query(find(engine, key)).await?;
     authorize(engine, run, trace, &record).await?;
-    run.throttle(&run.labels().slug, key).await?;
+    run.throttle(run.declared_slug(), key).await?;
     let Some(replica) = run.replica() else {
         return run_locked(engine, run, key, input, version, database_transactions).await;
     };

@@ -264,7 +264,7 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
                 ::core::stringify!(#resource),
             ));
         }
-        problems.extend(::halogen::relation_manager::link_problems(
+        problems.extend(::halogen::macro_support::link_problems(
             ::core::stringify!(#resource),
             &header_actions,
             &record_actions,

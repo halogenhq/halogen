@@ -24,9 +24,9 @@ pub use typed::{Declared, Related, TypedResource};
 use super::capabilities::ResourceDevelopment;
 use super::capabilities::Sealed;
 use super::capabilities::{
-    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
-    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
-    ResourceTenancy, ResourceWrites,
+    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
+    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
@@ -200,7 +200,9 @@ impl<U: PanelUser> Resource<U> for DeclaredResource<'_, U> {
     fn identity(&self) -> &dyn ResourceIdentity<U> {
         self
     }
+}
 
+impl<U: PanelUser> ResourceCapabilities<U> for DeclaredResource<'_, U> {
     fn navigation(&self) -> &dyn ResourceNavigation<U> {
         self
     }

@@ -181,7 +181,7 @@ fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
 
 fn view_slug<U>(resource: &dyn Resource<U>) -> String {
     let identity = resource.identity();
-    match identity.lens() {
+    match resource.navigation().lens() {
         Some(_) => identity.list_path().into_owned(),
         None => declared_path(identity.slug()),
     }

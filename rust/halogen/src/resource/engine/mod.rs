@@ -17,6 +17,7 @@ pub(crate) mod global_search;
 pub(crate) mod imports;
 pub(crate) mod links;
 pub(crate) mod list;
+pub(crate) mod managers;
 pub(crate) mod model;
 pub(crate) mod options;
 pub(crate) mod order;

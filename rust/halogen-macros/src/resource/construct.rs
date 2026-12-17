@@ -210,7 +210,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 ));
                 #boot_checks
                 let infolist = #infolist;
-                let export: ::core::option::Option<::halogen::export::ExportSpec> = #export_action;
+                let export: ::core::option::Option<::halogen::macro_support::ExportSpec> = #export_action;
                 let import: ::core::option::Option<::halogen::import::ImportAction<#model>> = #import_action;
                 if let ::core::option::Option::Some(::core::result::Result::Err(error)) = import.as_ref().map(|import| import.importer().check(&form)) {
                     problems.push(::std::format!("{}: {error}", ::core::stringify!(#resource)));
