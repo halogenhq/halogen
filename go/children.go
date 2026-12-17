@@ -52,11 +52,7 @@ func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock boo
 		if err != nil {
 			return err
 		}
-		query := related.childrenOf(children, record)
-		if children.Position != nil {
-			query = query.OrderByDirection(children.Position.Column, db.Asc)
-		}
-		query = query.OrderByDirection(children.Key.Column, db.Asc)
+		query := inOrder(children, related.childrenOf(children, record))
 		// One record too many is the 413 of a list that holds too many items.
 		if most := input.Items.MaxItemsForProcessing; most > 0 {
 			query = query.Limit(most + 1)
@@ -79,8 +75,66 @@ func loadChildren(ctx context.Context, inputs []bind.Input, record any, lock boo
 	return nil
 }
 
+// loadListedChildren is loadChildren for a list's records, in one query for each repeater. It caps no record's items, as
+// the load of a relationship doesn't.
+func loadListedChildren(ctx context.Context, inputs []bind.Input, records []any) error {
+	for _, input := range inputs {
+		children := input.Children
+		if children == nil || len(records) == 0 {
+			continue
+		}
+		related, err := childResource(ctx, children)
+		if err != nil {
+			return err
+		}
+		// A key that nothing holds is nil, which no child's foreign key equals.
+		keyOf := func(record any, field bind.Field) any {
+			if key := reflect.Indirect(reflect.ValueOf(record).Elem().FieldByIndex(field.Index)); key.IsValid() {
+				return key.Interface()
+			}
+
+			return nil
+		}
+		keys := make([]any, 0, len(records))
+		for _, record := range records {
+			if key := keyOf(record, children.Local); key != nil {
+				keys = append(keys, key)
+			}
+		}
+		found, err := inOrder(children, related.childRows(children).WhereIn(children.Foreign.Column, keys)).Get(ctx)
+		if err != nil {
+			return err
+		}
+		if err := loadListedChildren(ctx, children.Inputs, found); err != nil {
+			return err
+		}
+		held := map[string][]any{}
+		for _, child := range found {
+			key := fmt.Sprint(keyOf(child, children.Foreign))
+			held[key] = append(held[key], child)
+		}
+		for _, record := range records {
+			holdChildren(children, record, held[fmt.Sprint(keyOf(record, children.Local))])
+		}
+	}
+
+	return nil
+}
+
+func inOrder(children *bind.Children, query rows.Rows) rows.Rows {
+	if children.Position != nil {
+		query = query.OrderByDirection(children.Position.Column, db.Asc)
+	}
+
+	return query.OrderByDirection(children.Key.Column, db.Asc)
+}
+
+func (r *resource) childRows(children *bind.Children) rows.Rows {
+	return r.untrashed(r.model.Scoped(r.model.Query(), children.Relation.Scope))
+}
+
 func (r *resource) childrenOf(children *bind.Children, record any) rows.Rows {
-	query := r.untrashed(r.model.Scoped(r.model.Query(), children.Relation.Scope))
+	query := r.childRows(children)
 	key := reflect.ValueOf(record).Elem().FieldByIndex(children.Local.Index)
 	if key.Kind() == reflect.Pointer && key.IsNil() {
 		return query.WhereRaw("1 = 0")
