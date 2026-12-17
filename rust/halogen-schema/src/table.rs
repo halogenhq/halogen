@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
-    ActionItem, Alignment, CardRole, Color, ColumnGroup, ColumnLayout, ContainerSize, EmptyStateComponent, Filter,
-    FiltersFormComponent, FiltersLayout, Icon, Infolist, RecordClick, Responsive, VerticalAlignment, Width, components,
+    ActionItem, Alignment, CardRole, Color, ColumnGroup, ColumnLayout, Component, ContainerSize, EmptyStateComponent,
+    Filter, FiltersFormComponent, FiltersLayout, Icon, Infolist, RecordClick, Responsive, VerticalAlignment, Width,
+    components,
 };
 
 /// The list page of a resource.
@@ -226,6 +227,10 @@ pub struct Importer {
     /// before it reads the header's cells. Blank rows count for nothing.
     #[serde(default, skip_serializing_if = "components::is_zero")]
     pub header_offset: u64,
+    /// The components of the options that the dialog asks for under the file's columns. The request
+    /// sends their values as `options`, a JSON object as text, since its body holds the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<Component>>,
 }
 
 /// An export of a list's records, whose dialog chooses its columns and its kind of file.
@@ -241,6 +246,10 @@ pub struct Exporter {
     /// `json-lines` is "JSON Lines".
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub format_labels: BTreeMap<String, String>,
+    /// The components of the options that the dialog asks for under the columns and the kinds of file,
+    /// whose values the request sends as `options`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<Component>>,
 }
 
 /// A column that an export may write, which the dialog offers as a checkbox.

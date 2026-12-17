@@ -6,6 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::dialog_options::choose;
 use crate::export::{ExportRequest, owner};
 use crate::hash::sha256_hex;
 use crate::http::throttle;
@@ -43,6 +44,7 @@ struct StoreExport {
     keys: Option<Vec<String>>,
     #[serde(default)]
     except: Vec<String>,
+    options: Option<Map<String, Value>>,
 }
 
 // A `POST`, since `PreventRequestForgery` lets every `GET` through and a cross-site page could start one. Counting may
@@ -100,6 +102,7 @@ async fn start<U: PanelUser, I: PanelId>(
         format: input.format,
         keys: input.keys,
         except: input.except,
+        options: choose(exports.options_form(), user, input.options).await?,
     };
     let export = exports
         .export(user, export_request.clone())

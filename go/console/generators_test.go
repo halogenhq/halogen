@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -84,17 +85,31 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 
 func TestStubsCopiesTheTemplatesThatTheGeneratorsPrefer(t *testing.T) {
 	client, base := application(t)
-	names, err := stubs.ReadDir("stubs")
-	if err != nil {
+	templates := len(halogentest.NewFixtureRenderer().Bundle().Stubs)
+	if err := fs.WalkDir(stubs, "stubs", func(_ string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			templates++
+		}
+
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	count := strconv.Itoa(len(names) + len(halogentest.NewFixtureRenderer().Bundle().Stubs))
+	count := strconv.Itoa(templates)
 
 	client.Command("halogen:stubs").AssertSuccessful().
 		AssertErrorOutputContains("Copied " + count + " templates to stubs/halogen. The `make:halogen-*` commands write from them.")
 	client.Command("halogen:stubs").AssertSuccessful().
 		AssertErrorOutputContains("stubs/halogen has every template already. Pass --force to replace them with Halogen's.")
 
+	license := filepath.Join(base, "stubs/halogen/plugin/license.stub")
+	if err := os.WriteFile(license, []byte("Ours, all rights reserved.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("make:halogen-plugin Feeds --module --element --repository github.com/acme/acme-halogen-feeds").AssertSuccessful()
+	if got := read(t, base, "packages/halogen-feeds/LICENSE"); got != "Ours, all rights reserved.\n" {
+		t.Errorf("the plugin's license isn't the application's template: %s", got)
+	}
 	stub := filepath.Join(base, "stubs/halogen/plugin.go.stub")
 	if err := os.WriteFile(stub, []byte("// The application's own.\n"+read(t, base, "stubs/halogen/plugin.go.stub")), 0o644); err != nil {
 		t.Fatal(err)

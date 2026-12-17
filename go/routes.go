@@ -163,8 +163,11 @@ func (p *panel) listRoutes(route *routing.Router, pages *resourcePages) {
 	part.Get("/columns/{column}/options", handle((*resourcePages).columnOptions)).Name("columns.options")
 	part.Get("/filters/{filter}/options", handle((*resourcePages).filterOptions)).Name("filters.options")
 	exports := pages.transferHandler(false)
-	route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), exports((*resource).storeExport))).Name(exportsRoute + ".store")
-	route.Get("/exports/streams/{token}", exports((*resource).streamExport)).Name(exportsRoute + ".stream")
+	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
+		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), exports((*resource).storeExport))).Name("store")
+		route.Get("/exports/streams/{token}", exports((*resource).streamExport)).Name("stream")
+		optionRoutes(route, exportsRoute, exports((*resource).storeExport))
+	})
 }
 
 // A nested resource shares store and show with its parent's routes.

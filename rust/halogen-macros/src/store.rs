@@ -5,19 +5,19 @@ use syn::{ImplItem, ItemImpl};
 
 use crate::args::StoreArgs;
 use crate::resource::labels::Names;
-use crate::resource::{navigation, self_type};
+use crate::resource::{declared_user, generic_self_type, navigation};
 
 pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStream> {
-    let resource = self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?.clone();
+    let (resource, user_parameter) = generic_self_type(&block, "#[halogen::resource]", "StoreHooks", "MediaResource")?;
+    let resource = resource.clone();
+    let user = &declared_user(args.user.as_ref(), user_parameter.as_ref())?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
             _ => None,
         })
     };
-    let StoreArgs {
-        store, policy, user, ..
-    } = &args;
+    let StoreArgs { store, policy, .. } = &args;
     let built = |name: &str, kind: TokenStream, required: bool| -> syn::Result<Option<TokenStream>> {
         match function(name) {
             Some(function) => {
@@ -137,9 +137,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
         crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
 
-    Ok(quote! {
-        #block
-
+    let declared = quote! {
         pub struct #resource {
             parts: ::halogen::store::StoreParts<#resource>,
         }
@@ -149,186 +147,203 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 Self::new()
             }
         }
+    };
+    let items = quote! {
+        // A generic resource gives the alias its user, whose bounds an alias states without effect.
+        #[allow(type_alias_bounds)]
+        type ResourceModel = #store_spanned;
+
+        impl #resource {
+            /// Builds the form, the table and the action lists, and notes what keeps the resource
+            /// from booting, which the panel reports: a page or an action that its store can't
+            /// serve, and a table that sorts, searches or filters as the store doesn't.
+            pub fn new() -> Self {
+                Self {
+                    parts: ::halogen::store::StoreParts::new(::halogen::store::StoreDeclaration {
+                        name: #name,
+                        form: #form,
+                        table: #table,
+                        infolist: #infolist,
+                        record_actions: #record_actions,
+                        toolbar_actions: #toolbar_actions,
+                        edit_header_actions: #edit_header_actions,
+                        view_header_actions: #view_header_actions,
+                        rules: #rules,
+                        navigation_icon: #navigation_icon,
+                        navigation_group: #navigation_group,
+                        navigation_sort: #navigation_sort,
+                        navigation_parent_item: #navigation_parent_item,
+                        navigation_active_icon: #navigation_active_icon,
+                        navigation: #navigation,
+                        record_title_attribute: #record_title_attribute,
+                        max_content_width: #max_content_width,
+                        form_actions_are_sticky: #form_actions_are_sticky,
+                        autosave: #autosave,
+                        version_check: #version_check,
+                        activity_log: #activity_log,
+                        requires_tenant_subscription: #requires_tenant_subscription,
+                        cluster: #cluster,
+                        pages: ::halogen::store::StorePages {
+                            create: #create_page,
+                            edit: #edit_page,
+                            view: #view_page,
+                        },
+                        mcp: <::halogen::Exposure as ::core::convert::From<::halogen::mcp::McpAccess<Self>>>::from(
+                            <Self as ::halogen::StoreHooks>::mcp(),
+                        ),
+                        api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
+                            <Self as ::halogen::StoreHooks>::api(),
+                        ),
+                    }),
+                }
+            }
+
+            /// The URL of one of the resource's pages in the panel `Admin`, as in
+            /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
+            pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::url::<Self, ::halogen::Admin>(page)
+            }
+
+            /// The URL of one of the resource's pages in the panel `W`, as in
+            /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
+            pub fn url_in<W: ::halogen::PanelId>(
+                page: ::halogen::ResourcePage<'_, str>,
+            ) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::url::<Self, W>(page)
+            }
+        }
+
+        impl ::halogen::ModelResource for #resource {
+            type Model = ResourceModel;
+            type User = #user;
+
+            async fn check(
+                user: &#user,
+                record: &ResourceModel,
+                ability: ::halogen::RecordAbility,
+            ) -> ::laravel::Result<::laravel::auth::Access> {
+                let ability = answering(::core::marker::PhantomData::<#user>, ability);
+                let ask = async move {
+                    match ability {
+                        ::halogen::RecordAbility::View => #view.await,
+                        ::halogen::RecordAbility::Update => #update.await,
+                        ::halogen::RecordAbility::Delete => #delete.await,
+                        // A store deletes its records for good.
+                        ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
+                            ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                        }
+                    }
+                };
+                ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
+                    .await
+            }
+
+            async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                #create.await
+            }
+
+            fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
+                ::halogen::store::page_url::<Self>(page)
+            }
+
+            async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
+                ::halogen::store::delete_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+            }
+        }
+
+        impl ::halogen::store::StoreResource for #resource {
+            type Store = #store;
+
+            fn labels() -> ::halogen::macro_support::Labels {
+                #labels
+            }
+
+            fn parts(&self) -> &::halogen::store::StoreParts<Self> {
+                &self.parts
+            }
+
+            async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                #view_any.await
+            }
+
+            #development
+        }
+
+        /// The name of the record's field `field`, which a column of another type doesn't compile as.
+        fn field_name<M, C: ::halogen::ModelColumn<M>>(field: C) -> &'static str {
+            field.name()
+        }
+
+        // A method that the policy lacks resolves to its namesake here, whose bound fails with a
+        // message that names the policy's methods, rather than a list of unrelated traits.
+        mod policy_fallback {
+            #[allow(dead_code)]
+            pub trait PolicyFallback<U, R> {
+                fn view_any(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn create(_: &U) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn update(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+
+                fn delete(_: &U, _: &R) -> bool
+                where
+                    Self: ::halogen::macro_support::ResourcePolicy,
+                {
+                    false
+                }
+            }
+        }
+
+        impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
+
+        /// Runs a policy method that takes no record, such as `create`.
+        fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
+            ability: A,
+            user: &'a #user,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+        }
+
+        /// Runs a policy method that takes the record, such as `update`.
+        fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
+            ability: A,
+            user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
+            record: &'a ResourceModel,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+            ::std::boxed::Box::pin(ability.check(user.into(), record))
+        }
+
+        #view_items
+    };
+    let (declared, items) = match &user_parameter {
+        None => (declared, items),
+        Some(user) => (
+            user.declared_names(user.forward(&[&resource], declared)?),
+            user.forward(&[&resource], items)?,
+        ),
+    };
+    Ok(quote! {
+        #block
+
+        #declared
 
         const _: () = {
-            type ResourceModel = #store_spanned;
-
-            impl #resource {
-                /// Builds the form, the table and the action lists, and notes what keeps the resource
-                /// from booting, which the panel reports: a page or an action that its store can't
-                /// serve, and a table that sorts, searches or filters as the store doesn't.
-                pub fn new() -> Self {
-                    Self {
-                        parts: ::halogen::store::StoreParts::new(::halogen::store::StoreDeclaration {
-                            name: #name,
-                            form: #form,
-                            table: #table,
-                            infolist: #infolist,
-                            record_actions: #record_actions,
-                            toolbar_actions: #toolbar_actions,
-                            edit_header_actions: #edit_header_actions,
-                            view_header_actions: #view_header_actions,
-                            rules: #rules,
-                            navigation_icon: #navigation_icon,
-                            navigation_group: #navigation_group,
-                            navigation_sort: #navigation_sort,
-                            navigation_parent_item: #navigation_parent_item,
-                            navigation_active_icon: #navigation_active_icon,
-                            navigation: #navigation,
-                            record_title_attribute: #record_title_attribute,
-                            max_content_width: #max_content_width,
-                            form_actions_are_sticky: #form_actions_are_sticky,
-                            autosave: #autosave,
-                            version_check: #version_check,
-                            activity_log: #activity_log,
-                            requires_tenant_subscription: #requires_tenant_subscription,
-                            cluster: #cluster,
-                            pages: ::halogen::store::StorePages {
-                                create: #create_page,
-                                edit: #edit_page,
-                                view: #view_page,
-                            },
-                            mcp: <::halogen::Exposure as ::core::convert::From<::halogen::mcp::McpAccess<Self>>>::from(
-                                <Self as ::halogen::StoreHooks>::mcp(),
-                            ),
-                            api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
-                                <Self as ::halogen::StoreHooks>::api(),
-                            ),
-                        }),
-                    }
-                }
-
-                /// The URL of one of the resource's pages in the panel `Admin`, as in
-                /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
-                pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self, ::halogen::Admin>(page)
-                }
-
-                /// The URL of one of the resource's pages in the panel `W`, as in
-                /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
-                pub fn url_in<W: ::halogen::PanelId>(
-                    page: ::halogen::ResourcePage<'_, str>,
-                ) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self, W>(page)
-                }
-            }
-
-            impl ::halogen::ModelResource for #resource {
-                type Model = ResourceModel;
-                type User = #user;
-
-                async fn check(
-                    user: &#user,
-                    record: &ResourceModel,
-                    ability: ::halogen::RecordAbility,
-                ) -> ::laravel::Result<::laravel::auth::Access> {
-                    let ability = answering(::core::marker::PhantomData::<#user>, ability);
-                    let ask = async move {
-                        match ability {
-                            ::halogen::RecordAbility::View => #view.await,
-                            ::halogen::RecordAbility::Update => #update.await,
-                            ::halogen::RecordAbility::Delete => #delete.await,
-                            // A store deletes its records for good.
-                            ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                                ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
-                            }
-                        }
-                    };
-                    ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
-                        .await
-                }
-
-                async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                    #create.await
-                }
-
-                fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::page_url::<Self>(page)
-                }
-
-                async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                    ::halogen::store::delete_record::<Self>(user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
-                }
-            }
-
-            impl ::halogen::store::StoreResource for #resource {
-                type Store = #store;
-
-                fn labels() -> ::halogen::macro_support::Labels {
-                    #labels
-                }
-
-                fn parts(&self) -> &::halogen::store::StoreParts<Self> {
-                    &self.parts
-                }
-
-                async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                    #view_any.await
-                }
-
-                #development
-            }
-
-            /// The name of the record's field `field`, which a column of another type doesn't compile as.
-            fn field_name<M, C: ::halogen::ModelColumn<M>>(field: C) -> &'static str {
-                field.name()
-            }
-
-            // A method that the policy lacks resolves to its namesake here, whose bound fails with a
-            // message that names the policy's methods, rather than a list of unrelated traits.
-            mod policy_fallback {
-                #[allow(dead_code)]
-                pub trait PolicyFallback<U, R> {
-                    fn view_any(_: &U) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn create(_: &U) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn update(_: &U, _: &R) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-
-                    fn delete(_: &U, _: &R) -> bool
-                    where
-                        Self: ::halogen::macro_support::ResourcePolicy,
-                    {
-                        false
-                    }
-                }
-            }
-
-            impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
-
-            /// Runs a policy method that takes no record, such as `create`.
-            fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
-                ability: A,
-                user: &'a #user,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
-            }
-
-            /// Runs a policy method that takes the record, such as `update`.
-            fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
-                ability: A,
-                user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
-                record: &'a ResourceModel,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                ::std::boxed::Box::pin(ability.check(user.into(), record))
-            }
-
-            #view_items
+            #items
         };
     })
 }

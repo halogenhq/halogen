@@ -59,7 +59,8 @@ use self::engine::{EngineParts, engine, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
 use self::form_records::{FormRecords, current_version, form_records};
-use self::generics::{UserParameter, declared_user};
+use self::generics::UserParameter;
+pub(crate) use self::generics::declared_user;
 use self::has_many::{has_many_code, has_many_repeaters, preceding};
 use self::infolist::Infolist;
 use self::kind::resource_kind;
@@ -86,22 +87,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
         crate::args::Declared::Store(args) => crate::store::expand(*args, block),
         crate::args::Declared::Model(args) => generate(*args, block, None),
     }
-}
-
-pub(crate) fn self_type<'a>(
-    block: &'a ItemImpl,
-    attribute: &str,
-    hooks: &str,
-    example: &str,
-) -> syn::Result<&'a Ident> {
-    let ident = type_name(block, attribute, hooks, example)?;
-    if !block.generics.params.is_empty() || takes_arguments(block) {
-        return Err(syn::Error::new_spanned(
-            &block.generics,
-            format!("`{attribute}` takes no generic parameters"),
-        ));
-    }
-    Ok(ident)
 }
 
 pub(crate) fn generic_self_type<'a>(
@@ -147,17 +132,6 @@ fn named_type(block: &ItemImpl) -> Option<&Ident> {
             }
         }
         _ => None,
-    }
-}
-
-fn takes_arguments(block: &ItemImpl) -> bool {
-    match &*block.self_ty {
-        Type::Path(self_ty) => self_ty
-            .path
-            .segments
-            .last()
-            .is_some_and(|segment| !segment.arguments.is_none()),
-        _ => false,
     }
 }
 

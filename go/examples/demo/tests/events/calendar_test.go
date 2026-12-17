@@ -205,12 +205,13 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 	client := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
 
 	for _, group := range tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
-		if group.Label == nil || *group.Label != "Events" {
+		// The editor reads the panel in Vietnamese.
+		if group.Label == nil || *group.Label != "Sự kiện" {
 			continue
 		}
 		last := group.Items[len(group.Items)-1]
 		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
-			t.Errorf("Events ends with %+v", last)
+			t.Errorf("the Events desk ends with %+v", last)
 		}
 		return
 	}

@@ -1,6 +1,6 @@
 use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::export::{Csv, ExportAction, ExportBulkAction, Xlsx};
+use halogen::export::{Csv, ExportAction, ExportBulkAction, ExportColumn, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::mcp::McpAccess;
@@ -31,6 +31,23 @@ const SOURCES: [(&str, &str); 3] = [("website", "Website"), ("panel", "Panel"), 
 pub struct SubscriberInput {
     /// Whether a reader whom the team adds gets the email that confirms their address. A reader who
     /// already confirmed by phone or at a meetup doesn't need it.
+    #[serde(default)]
+    pub send_confirmation: bool,
+}
+
+/// What the team chooses as it exports the list.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SubscriberExportOptions {
+    /// Whether the file hides the readers' addresses, as a sponsor's report does. The mailing service
+    /// needs them.
+    #[serde(default)]
+    pub mask_addresses: bool,
+}
+
+/// What the team chooses as it imports a sign-up sheet.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SubscriberImportOptions {
+    /// Whether each new reader gets the email that confirms their address.
     #[serde(default)]
     pub send_confirmation: bool,
 }
@@ -105,7 +122,8 @@ impl halogen::ResourceHooks for SubscriberResource {
         let message = Message::new()
             .subject("Confirm your subscription to The Forge")
             .text(format!(
-                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
+                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}\n\n\
+                 If you didn't sign up for it, ignore this email and you won't get the newsletter.",
                 subscriber.first_name
             ));
         mail::to(&subscriber.email).queue(message).await?;
@@ -238,15 +256,29 @@ impl halogen::ResourceHooks for SubscriberResource {
 
     /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,
     /// or as a CSV file. A workbook can't stream, so the list opens again and the file arrives as a
-    /// notification.
+    /// notification. A sponsor's report shows who reads the edition, and not how to write to them.
     fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
-        action.formats((Xlsx, Csv))
+        action
+            .formats((Xlsx, Csv))
+            .columns((ExportColumn::new(Subscriber::email).state_with_options(
+                |subscriber: &Subscriber, options: &SubscriberExportOptions| {
+                    if options.mask_addresses {
+                        masked(&subscriber.email)
+                    } else {
+                        subscriber.email.clone()
+                    }
+                },
+            ),))
+            .options::<SubscriberExportOptions>((Toggle::new(SubscriberExportOptions::mask_addresses)
+                .label("Mask the addresses")
+                .helper_text("For a sponsor's report. The mailing service needs the whole addresses."),))
     }
 
     /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
     /// newsletters. A reader already on the list keeps their address and gets their name and editions
     /// updated, and a sheet without their last name keeps the one on the list; a new one starts the
-    /// double opt-in, as one the team adds does.
+    /// double opt-in, and gets its email when the team asks for it, as a partner's list may have
+    /// confirmed its readers already.
     fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
         action
             .columns([
@@ -265,6 +297,17 @@ impl halogen::ResourceHooks for SubscriberResource {
             ])
             .resolve_record(Subscriber::email)
             .fill_on_create(Subscriber::source, "import")
+            .fill_on_create(Subscriber::status, SubscriberStatus::Pending)
+            .fill_on_create_with(
+                SubscriberInput::send_confirmation,
+                |options: &SubscriberImportOptions| options.send_confirmation,
+            )
+            .options::<SubscriberImportOptions>((Toggle::new(SubscriberImportOptions::send_confirmation)
+                .label("Send the confirmation email")
+                .helper_text(
+                    "Each new address in the file gets an email, and its reader gets the newsletter once they \
+                     follow the link in it.",
+                ),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -289,6 +332,12 @@ impl halogen::ResourceHooks for SubscriberResource {
     fn mcp() -> McpAccess<Self> {
         McpAccess::none()
     }
+}
+
+/// `email` with the first letter of its name alone, such as `m•••@example.com`.
+fn masked(email: &str) -> String {
+    let (name, domain) = email.split_once('@').unwrap_or((email, ""));
+    format!("{}•••@{domain}", name.chars().next().unwrap_or_default())
 }
 
 fn status_colors() -> [(SubscriberStatus, Color); 3] {

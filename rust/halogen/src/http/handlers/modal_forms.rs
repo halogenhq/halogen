@@ -185,6 +185,98 @@ pub(crate) mod relation_manager_bulk_actions {
     }
 }
 
+// What the options that the dialog of an export or an import asks for ask the server.
+pub(crate) mod transfer_options {
+    use super::*;
+    use crate::dialog_options::OptionsForm;
+    use crate::relation_manager::bind;
+    use crate::resource::ResourceAbility;
+
+    pub(crate) trait Transfer: 'static {
+        const ABILITY: ResourceAbility;
+
+        fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec>;
+    }
+
+    pub(crate) struct Exports;
+
+    impl Transfer for Exports {
+        const ABILITY: ResourceAbility = ResourceAbility::Export;
+
+        fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
+            resource.exports()?.options_form().map(OptionsForm::form)
+        }
+    }
+
+    pub(crate) struct Imports;
+
+    impl Transfer for Imports {
+        const ABILITY: ResourceAbility = ResourceAbility::Import;
+
+        // The resource's own list imports, and no lens of it does.
+        fn form<U: PanelUser>(resource: &dyn Resource<U>) -> Option<&FormSpec> {
+            if resource.identity().lens().is_some() {
+                return None;
+            }
+            resource.imports()?.importer()?.options_form().map(OptionsForm::form)
+        }
+    }
+
+    async fn offered<'r, U: PanelUser, T: Transfer>(
+        resource: &'r dyn Resource<U>,
+        user: &U,
+    ) -> laravel::Result<&'r FormSpec> {
+        if !resource.authorization().can(user, T::ABILITY).await? {
+            return Err(laravel::abort(403));
+        }
+        T::form(resource).ok_or_else(|| laravel::abort(404))
+    }
+
+    pub(crate) async fn index<U: PanelUser, I: PanelId, T: Transfer>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, field))): Params<Segments<(String, String)>>,
+        request: Request,
+    ) -> laravel::Result<Json<FieldOptions>> {
+        let resource = panel.list_at(&user, &slug).await?;
+        let form = offered::<U, T>(&*resource, &user).await?;
+        options(&panel, &user, form, &field, &request).await
+    }
+
+    pub(crate) async fn store<U: PanelUser, I: PanelId, T: Transfer>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments(slug)): Params<Segments<String>>,
+        input: ValidRequest<StateUpdate>,
+    ) -> laravel::Result<Json<FormStatePatch>> {
+        let resource = panel.list_at(&user, &slug).await?;
+        let form = offered::<U, T>(&*resource, &user).await?;
+        state(&user, form, input).await
+    }
+
+    pub(crate) async fn index_related<U: PanelUser, I: PanelId, T: Transfer>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
+        request: Request,
+    ) -> laravel::Result<Json<FieldOptions>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let form = offered::<U, T>(&*manager, &user).await?;
+        options(&panel, &user, form, &field, &request).await
+    }
+
+    pub(crate) async fn store_related<U: PanelUser, I: PanelId, T: Transfer>(
+        panel: Inject<Panel<U, I>>,
+        Authenticated(user): Authenticated<U>,
+        Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+        input: ValidRequest<StateUpdate>,
+    ) -> laravel::Result<Json<FormStatePatch>> {
+        let manager = bind(&panel, &user, &slug, &key, &relation).await?;
+        let form = offered::<U, T>(&*manager, &user).await?;
+        state(&user, form, input).await
+    }
+}
+
 pub(crate) mod page_actions {
     use super::*;
     use crate::page::PanelPage;

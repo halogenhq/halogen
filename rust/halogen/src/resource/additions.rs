@@ -64,6 +64,7 @@ type ValuesFn<U> =
 pub struct PanelColumn<U> {
     name: &'static str,
     label: Option<Label>,
+    placeholder: Option<Label>,
     toggleable: bool,
     toggled_hidden_by_default: bool,
     values: Arc<ValuesFn<U>>,
@@ -83,6 +84,7 @@ impl<U> Clone for PanelColumn<U> {
         Self {
             name: self.name,
             label: self.label.clone(),
+            placeholder: self.placeholder.clone(),
             toggleable: self.toggleable,
             toggled_hidden_by_default: self.toggled_hidden_by_default,
             values: Arc::clone(&self.values),
@@ -100,6 +102,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
         Self {
             name,
             label: None,
+            placeholder: None,
             toggleable: false,
             toggled_hidden_by_default: false,
             values: Arc::new(move |slug, keys, user| Box::pin(values(slug, keys, user))),
@@ -109,6 +112,12 @@ impl<U: Sync + 'static> PanelColumn<U> {
     /// The header's text, the name in sentence case otherwise.
     pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Shows `text` in the cell of a record without a value.
+    pub fn placeholder(mut self, text: impl Into<Label>) -> Self {
+        self.placeholder = Some(text.into());
         self
     }
 
@@ -138,6 +147,7 @@ impl<U: Sync + 'static> PanelColumn<U> {
                 toggled_hidden_by_default: self.toggled_hidden_by_default,
                 ..schema::ColumnBase::default()
             },
+            placeholder: self.placeholder.as_ref().map(Label::text),
             ..schema::TextColumn::default()
         })
         .into()

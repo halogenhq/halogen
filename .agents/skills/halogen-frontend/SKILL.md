@@ -283,7 +283,7 @@ A backend's package carries real files of the frontend, so that a checkout serve
 
 - `npm run copies` builds and writes them, `npm run copies:check` compares each with its source and the contract's two copies with `contract/v1`, and `npm run copies:restore` puts back the committed ones.
 - Change the source, never a copy. A pull request contains no build output.
-- The copies of the contract and of `conformance/dev-mcp/server.json` are the exception: they are committed with the change to their source.
+- The copies of the contract, of `conformance/dev-mcp/server.json` and of the generators' stubs of a plugin's repository are the exception: they are committed with the change to their source.
 - `.github/workflows/build.yml` commits the copies to `main` as Halogen Bot, and the demo's deploy follows it.
 
 ## Checks

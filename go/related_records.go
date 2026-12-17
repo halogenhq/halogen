@@ -52,14 +52,14 @@ func (r *resource) onRecord(ctx context.Context, access bind.Access, record any)
 			}
 			continue
 		}
-		updates, err := isAllowed(related.decide(ctx, schema.RecordAbilityUpdate, held[0]))
+		updates, err := isAllowed(related.authorize(ctx, schema.RecordAbilityUpdate, held[0]))
 		if err != nil {
 			return bind.Access{}, err
 		}
 		if updates {
 			continue
 		}
-		views, err := isAllowed(related.decide(ctx, schema.RecordAbilityView, held[0]))
+		views, err := isAllowed(related.authorize(ctx, schema.RecordAbilityView, held[0]))
 		if err != nil {
 			return bind.Access{}, err
 		}

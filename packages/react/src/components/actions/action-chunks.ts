@@ -10,6 +10,8 @@ export const chunks = {
     // It brings the CSV reader and the mapping form.
     import: () => import('@/components/import-dialog'),
     export: () => import('@/components/export-dialog'),
+    // It brings the form renderer, for a dialog that asks for options.
+    transferOptions: () => import('@/components/transfer-options'),
 };
 
 // Whether the modal of `action` has a form or content, rather than a question alone.

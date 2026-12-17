@@ -24,21 +24,26 @@ pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
     ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
 ];
 
-pub(crate) const SECURITY: [(&str, &str); 6] = [
+pub(crate) const SECURITY: [(&str, &str); 9] = [
     ("logged_in", "activity.event.logged_in"),
     ("logged_out", "activity.event.logged_out"),
     ("password_reset", "activity.event.password_reset"),
     ("authorization_denied", "activity.event.authorization_denied"),
     ("export_downloaded", "activity.event.export_downloaded"),
     ("import_started", "activity.event.import_started"),
+    ("import_finished", "activity.event.import_finished"),
+    ("import_failed", "activity.event.import_failed"),
+    ("import_cancelled", "activity.event.import_cancelled"),
 ];
 
-const DETAILS: [(&str, &str); 5] = [
+const DETAILS: [(&str, &str); 7] = [
     ("ip", "activity.detail.ip"),
     ("method", "activity.detail.method"),
     ("path", "activity.detail.path"),
     ("file", "activity.detail.file"),
     ("rows", "activity.detail.rows"),
+    ("written", "activity.detail.written"),
+    ("refused", "activity.detail.refused"),
 ];
 
 const PER_PAGE: u64 = 20;

@@ -135,8 +135,8 @@ func TestTheEditorsFindLostLinksInSearchConsole(t *testing.T) {
 func TestThePluginsLinkFilesUnderTheDeskOfTheClusterThatHoldsItsPages(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)
-	for _, label := range []string{"Website", "Search Console"} {
-		if _, group := sidebarItem(t, editor, label); group != "Administration" {
+	for _, label := range []string{"Trang web", "Search Console"} {
+		if _, group := sidebarItem(t, editor, label); group != "Quản trị" {
 			t.Errorf("%s is in %q", label, group)
 		}
 	}

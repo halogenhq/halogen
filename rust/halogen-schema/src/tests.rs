@@ -96,7 +96,7 @@ pub(crate) fn resource() -> Resource {
                     ..ImportColumn::default()
                 }],
                 max_rows: 10_000,
-                header_offset: 0,
+                ..Importer::default()
             }),
             exporter: None,
             pagination_page_options: vec![10, 25, 50],

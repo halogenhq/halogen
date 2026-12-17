@@ -18,10 +18,11 @@ func TestTheStatusSavesAlone(t *testing.T) {
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order)
 
+	edit := "/admin/orders/" + order.Number + "/edit"
 	client.ActingAs(&staff).
-		From("/admin/orders/"+order.Number+"/edit").
+		From(edit).
 		PatchJSON("/admin/orders/"+order.Number+"?_section=1", map[string]any{"status": models.OrderStatusProcessing}).
-		AssertFound()
+		AssertRedirect(edit)
 	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": models.OrderStatusProcessing})
 }
 

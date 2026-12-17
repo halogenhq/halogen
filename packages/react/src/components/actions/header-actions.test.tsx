@@ -10,7 +10,7 @@ import {
     type TableQuery,
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -133,6 +133,28 @@ describe('ResourceHeaderActions', () => {
             { query: 'search=rust&sort=-title', columns: ['user__name', 'reading_time'], format: 'xlsx' },
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+
+    it("sends the export's options, and shows the error of one under its field", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const options = [{ component: 'TextInput', name: 'campaign', label: 'Campaign', required: false }];
+        const asking = {
+            ...resource,
+            table: { ...resource.table, exporter: { ...exporter, options } },
+        } as unknown as Resource;
+        render(<ResourceHeaderActions resource={asking} actions={[exporting]} states={{ export: {} }} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Export posts' });
+        fireEvent.change(await within(dialog).findByLabelText('Campaign'), { target: { value: 'spring' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/exports',
+            expect.objectContaining({ options: { campaign: 'spring' } }),
+            expect.anything(),
+        );
+        const visit = post.mock.calls[0]![2]!;
+        act(() => visit.onError!({ 'options.campaign': 'The campaign is over.' }));
+        expect(await within(dialog).findByText('The campaign is over.')).toBeTruthy();
     });
 });
 

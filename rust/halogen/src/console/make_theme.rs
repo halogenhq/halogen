@@ -5,7 +5,7 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
-use super::make_plugin::{CrateOptions, HALOGEN_MINOR, last_segment};
+use super::make_plugin::{CrateOptions, HALOGEN_MINOR, copies, copy_rustfmt, last_segment, part, repository_files};
 use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use crate::renderer::PanelRenderer;
 
@@ -18,15 +18,16 @@ const URL: &str = "/build/halogen/theme.css";
 
 /// Create the panel's theme: the Tailwind entry that compiles the renderer's stylesheet with your
 /// components' utilities, which the panel loads in place of its own with `Panel::theme`, or with
-/// `--crate`, a theme crate under `packages/` that any panel layers with `Panel::theme_preset`.
+/// `--crate`, a theme's repository under `packages/`, whose crate any panel layers with
+/// `Panel::theme_preset`.
 #[command("make:halogen-theme")]
 pub(super) async fn make_theme(
     renderer: Inject<PanelRenderer>,
     /// With `--crate`, the theme, such as `Soft`.
     #[arg(requires = "as_crate")]
     name: Option<String>,
-    /// Make the theme a crate under `packages/`, with its tests, CI and release workflows and its
-    /// npm package, for other applications to install.
+    /// Make the theme a repository under `packages/`, with its crate in `rust/`, its npm package in `ui/` and
+    /// its CI and release workflows, for other applications to install.
     #[arg(long = "crate", requires = "name")]
     as_crate: bool,
     /// With `--crate`, the vendor of a community theme, which names the crate
@@ -92,9 +93,9 @@ fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>,
     Ok(notes)
 }
 
-/// Writes the theme `name` as the crate `packages/halogen-<name>-theme` under the project at `base`,
-/// with its tests on `renderer`, its CI and release workflows, and its npm package, which exports the
-/// same stylesheet for a host's custom theme.
+/// Writes the theme `name` as the repository `packages/halogen-<name>-theme` under the project at
+/// `base`, in a plugin repository's layout: the crate in `rust`, with its tests on `renderer`, and in `ui`
+/// the stylesheet that the crate embeds a copy of, as the npm package of a host's custom theme.
 fn make_crate(
     base: &Path,
     renderer: &PanelRenderer,
@@ -118,22 +119,19 @@ fn make_crate(
     let root = format!("packages/{crate_name}");
     let path = |file: &str| format!("{root}/{file}");
 
-    let files = [
-        (path("Cargo.toml"), "theme.crate.toml.stub"),
-        (path("src/lib.rs"), "theme.crate.rs.stub"),
-        (path("dist/theme.css"), "theme.crate.css.stub"),
-        (path("tests/theme.rs"), "theme.crate.test.rs.stub"),
-        (path("package.json"), "theme.crate.package.json.stub"),
-        (path("README.md"), "theme.crate.readme.md.stub"),
-        (path("CHANGELOG.md"), "theme.crate.changelog.md.stub"),
-        (path("LICENSE-MIT"), "plugin.crate.license-mit.stub"),
-        (path("LICENSE-APACHE"), "plugin.crate.license-apache.stub"),
-        (path(".gitignore"), "plugin.crate.gitignore.stub"),
-        (path("stylelint.config.mjs"), "plugin.crate.stylelint.config.mjs.stub"),
-        (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
-        (path(".github/workflows/ci.yml"), "theme.crate.ci.yml.stub"),
-        (path(".github/workflows/release.yml"), "theme.crate.release.yml.stub"),
-    ];
+    let mut files = repository_files(&root);
+    files.extend([
+        (path("rust/Cargo.toml"), "theme.crate.toml.stub"),
+        (path("rust/src/lib.rs"), "theme.crate.rs.stub"),
+        (path("rust/dist/theme.css"), "plugin/theme.css.stub"),
+        (path("rust/tests/theme.rs"), "theme.crate.test.rs.stub"),
+        (path("rust/README.md"), "theme.crate.readme.md.stub"),
+        (path("ui/package.json"), "plugin/theme.package.json.stub"),
+        (path("ui/README.md"), "plugin/theme.package.readme.md.stub"),
+        (path("ui/src/theme.css"), "plugin/theme.css.stub"),
+        (path(".github/workflows/rust.yml"), "theme.crate.ci.yml.stub"),
+        (path(".github/workflows/ui.yml"), "plugin/theme.ui.yml.stub"),
+    ]);
     for (file, _) in &files {
         project.refuse_existing(file, force)?;
     }
@@ -152,7 +150,8 @@ fn make_crate(
         ("title", &title),
         ("id", id),
         ("contract", &contract),
-        ("crate_name", &crate_name),
+        ("name", &crate_name),
+        ("kind", "theme"),
         ("lib", &lib),
         ("halogen", env!("CARGO_PKG_VERSION")),
         ("halogen_minor", HALOGEN_MINOR),
@@ -164,21 +163,64 @@ fn make_crate(
         ("renderer_name", last_segment(renderer.path)),
         ("stylesheet", renderer.stylesheet),
     ];
+    let both = |crate_stub: &str, package_stub: &str, separator: &str| {
+        format!(
+            "{}{separator}{}",
+            part(&project, crate_stub, &values),
+            part(&project, package_stub, &values)
+        )
+    };
+    let parts = [
+        (
+            "readme_editions",
+            part(&project, "plugin.crate.readme.edition.md.stub", &values),
+        ),
+        ("frontend", part(&project, "plugin/readme.theme.md.stub", &values)),
+        (
+            "dependabot_editions",
+            part(&project, "plugin.crate.dependabot.yml.stub", &values),
+        ),
+        (
+            "release_checks",
+            both(
+                "plugin.crate.release.check.yml.stub",
+                "plugin/theme.release.check.yml.stub",
+                "\n",
+            ),
+        ),
+        (
+            "release_jobs",
+            both("plugin.crate.release.yml.stub", "plugin/theme.release.yml.stub", "\n\n"),
+        ),
+        (
+            "copies",
+            copies(&project, "plugin/theme.package.copy.json.stub", &values),
+        ),
+    ];
+    let values: Vec<_> = values
+        .into_iter()
+        .chain(parts.iter().map(|(key, part)| (*key, part.as_str())))
+        .collect();
 
     let mut notes = Vec::new();
     for (file, stub) in &files {
         project.write(file, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
+    copy_rustfmt(&project, &root, &mut notes)?;
     let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
-    let manifest = path("Cargo.toml");
+    let manifest = path("rust/Cargo.toml");
     notes.push(Note::Snippet(
         "Add the panel's renderer, whose stylesheet the theme's tests check it on, to the crate".into(),
         format!("cargo add --dev --manifest-path {manifest} {renderer_crate}"),
     ));
     notes.push(Note::Snippet(
         "Add the crate to the application".into(),
-        format!("cargo add --path {root}"),
+        format!("cargo add --path {root}/rust"),
+    ));
+    notes.push(Note::Snippet(
+        "Copy the stylesheet into the crate after each change".into(),
+        format!("cd {root}/ui\nnpm run build"),
     ));
     notes.push(Note::Snippet(
         format!("Layer the theme on the panel in {PANEL}"),
@@ -186,14 +228,14 @@ fn make_crate(
     ));
     if options.repository.is_none() {
         notes.push(Note::Warn(format!(
-            "Set the `repository` of {manifest} and {root}/package.json, which crates.io and npm link to: pass \
+            "Set the `repository` of {manifest} and {root}/ui/package.json, which crates.io and npm link to: pass \
              --repository to write it."
         )));
     }
     notes.push(Note::Warn(format!(
-        "Publish {root} from a repository of its own, where its CI and release workflows run, after its first \
-         release with a token of each registry names that repository as the trusted publisher of the crate on \
-         crates.io and of the package on npm."
+        "Publish {root} from a repository of its own, where its workflows run. The first version of the crate and of \
+         the npm package goes out by hand; then name that repository as the trusted publisher of each, and a tag \
+         `vX.Y.Z` releases the next ones."
     )));
     Ok(notes)
 }
@@ -253,13 +295,13 @@ mod tests {
         let notes = make_crate(&project.0, &PanelRenderer::of::<Fixture>(), "Soft", &options, false).unwrap();
 
         let root = "packages/halogen-soft-theme";
-        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        let manifest = project.read(&format!("{root}/rust/Cargo.toml"));
         for line in [
             "name = \"halogen-soft-theme\"",
             "description = \"The Soft theme of Halogen panels.\"",
-            "license = \"MIT OR Apache-2.0\"\nrepository = \"https://github.com/halogenhq/halogen-soft-theme\"",
+            "license = \"MIT\"\nrepository = \"https://github.com/halogenhq/halogen-soft-theme\"",
             "keywords = [\"halogen\", \"halogen-theme\"]",
-            "include = [\"/src\", \"/dist\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \"/LICENSE-APACHE\"]",
+            "include = [\"/src\", \"/dist\", \"/README.md\", \"/LICENSE\"]",
             &format!(
                 "halogen = {{ version = \"{}\", default-features = false }}",
                 env!("CARGO_PKG_VERSION")
@@ -271,7 +313,7 @@ mod tests {
         }
 
         // The theme's ID and namespace are the crate's name without `halogen-`.
-        let lib = project.read(&format!("{root}/src/lib.rs"));
+        let lib = project.read(&format!("{root}/rust/src/lib.rs"));
         for line in [
             "pub struct Soft;",
             "impl Theme for Soft {",
@@ -281,14 +323,15 @@ mod tests {
         ] {
             assert!(lib.contains(line), "{line}\n{lib}");
         }
+        let stylesheet = project.read(&format!("{root}/ui/src/theme.css"));
         assert!(
-            project
-                .read(&format!("{root}/dist/theme.css"))
-                .contains(":root {\n    --radius: 0.75rem;\n}")
+            stylesheet.contains(":root {\n    --radius: 0.75rem;\n}"),
+            "{stylesheet}"
         );
+        assert_eq!(project.read(&format!("{root}/rust/dist/theme.css")), stylesheet);
 
         // Its own tests, on the renderer's stylesheet and Halogen's plugin harness.
-        let test = project.read(&format!("{root}/tests/theme.rs"));
+        let test = project.read(&format!("{root}/rust/tests/theme.rs"));
         for line in [
             "use support::renderer::Fixture;",
             "use halogen_soft_theme::Soft;",
@@ -301,33 +344,56 @@ mod tests {
 
         // The npm package, which exports the same stylesheet at the crate's version.
         let package: serde_json::Value =
-            serde_json::from_str(&project.read(&format!("{root}/package.json"))).expect("the package parses");
+            serde_json::from_str(&project.read(&format!("{root}/ui/package.json"))).expect("the package parses");
         assert_eq!(package["name"], "halogen-soft-theme");
         assert_eq!(package["version"], "0.1.0");
         assert_eq!(package["repository"], "https://github.com/halogenhq/halogen-soft-theme");
-        assert_eq!(package["exports"]["./theme.css"], "./dist/theme.css");
-        let readme = project.read(&format!("{root}/README.md"));
+        assert_eq!(package["exports"]["./theme.css"], "./src/theme.css");
+        assert_eq!(
+            package["scripts"]["copy:rust"],
+            "rm -rf ../rust/dist && cp -R src ../rust/dist"
+        );
+        let readme = project.read(&format!("{root}/rust/README.md"));
         assert!(
             readme.contains(".theme_preset::<halogen_soft_theme::Soft>()"),
             "{readme}"
         );
+        let package = project.read(&format!("{root}/ui/README.md"));
         assert!(
-            readme.contains("@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';"),
-            "{readme}"
+            package.contains("@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';"),
+            "{package}"
         );
 
-        // Its CI and release, which publish the crate and the package at one version.
-        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
-        assert!(ci.contains("npm pack --dry-run --json"), "{ci}");
-        assert!(ci.contains("run: npx --yes stylelint@18.2.0 'dist/**/*.css'\n"), "{ci}");
+        // Its workflows, and the release, which publishes the crate and the package at the tag's version.
+        let ui = project.read(&format!("{root}/.github/workflows/ui.yml"));
+        assert!(ui.contains("npm pack --dry-run --json"), "{ui}");
+        assert!(
+            ui.contains("run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n"),
+            "{ui}"
+        );
         assert!(
             project
                 .read(&format!("{root}/stylelint.config.mjs"))
                 .contains("ignoreProperties: ['/^--/']")
         );
-        assert!(ci.contains("${{ github.workflow }}"), "{ci}");
+        assert!(
+            project
+                .read(&format!("{root}/.github/workflows/rust.yml"))
+                .contains("cargo package --list | grep -qx dist/theme.css")
+        );
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
-        assert!(release.contains("cargo publish") && release.contains("npm publish --access public"));
+        for line in [
+            "rust/Cargo.toml is at $version",
+            "ui/package.json is at $version",
+            "  rust:\n    needs: check\n",
+            "cargo publish",
+            "  npm:\n    needs: check\n",
+            "npm publish --access public",
+        ] {
+            assert!(release.contains(line), "{line}\n{release}");
+        }
+        let changelog = project.read(&format!("{root}/CHANGELOG.md"));
+        assert!(changelog.ends_with("- The Soft theme.\n"), "{changelog}");
         for file in [&manifest, &lib, &test, &readme] {
             assert!(!file.contains("{{ "), "{file}");
         }
@@ -338,7 +404,7 @@ mod tests {
         )));
         assert!(notes.contains(&Note::Snippet(
             "Add the panel's renderer, whose stylesheet the theme's tests check it on, to the crate".into(),
-            format!("cargo add --dev --manifest-path {root}/Cargo.toml support"),
+            format!("cargo add --dev --manifest-path {root}/rust/Cargo.toml support"),
         )));
         assert_eq!(project.read(PANEL), SOURCE, "the application's panel stays as it is");
         assert!(
@@ -369,10 +435,10 @@ mod tests {
         let root = "packages/acme-halogen-noir-theme";
         assert!(
             project
-                .read(&format!("{root}/src/lib.rs"))
+                .read(&format!("{root}/rust/src/lib.rs"))
                 .contains(r#"const ID: &'static str = "acme-halogen-noir-theme";"#)
         );
-        assert!(!project.read(&format!("{root}/package.json")).contains("repository"));
+        assert!(!project.read(&format!("{root}/ui/package.json")).contains("repository"));
         assert!(
             notes
                 .iter()

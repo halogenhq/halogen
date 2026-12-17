@@ -1,0 +1,32 @@
+name: release
+
+# A version's tag, such as `v0.1.0`, releases every package of the {{ kind }} at that version, once each one is ready for it.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency: ${{ github.workflow }}
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the changelog has the version
+        run: |
+          if ! grep -qF "## [${TAG#v}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section of ${TAG#v}."
+            exit 1
+          fi
+{{ release_checks }}
+
+{{ release_jobs }}
