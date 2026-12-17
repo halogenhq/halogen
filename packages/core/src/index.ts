@@ -73,6 +73,7 @@ export {
     shownComponents,
     shownFields,
 } from './components';
+export { type ActionLink, actionLink, withoutActionLink } from './action-link';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
 export { initials, slug } from './derive';

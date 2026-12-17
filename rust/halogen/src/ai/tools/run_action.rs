@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, Key, ToolError, can, has_every_action};
+use super::{Answer, Call, Failure, Key, ToolError, can, has_every_action, links};
 use crate::action::version_text;
 use crate::ai::{Operation, ResourceScope, Scope, Tool};
 use crate::http::precognition;
@@ -14,7 +14,6 @@ use crate::mcp::server::Caller;
 use crate::mcp::tasks;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{ActionTarget, ClientSelection, Exposed, ExposedAction, Interface, Ran, RunOn};
-use crate::schema::ActionItem;
 use crate::{PanelUser, Resource};
 
 const NAMED_RECORDS: usize = 3;
@@ -148,7 +147,7 @@ async fn resource_action<U: PanelUser>(
         let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
         let ask = Ask {
             message: message(call, &*resource, &action, &keys, &titles),
-            deep_link: deep_link(call, &*resource, &action, &keys),
+            deep_link: links::of_run(call, &*resource, &action, &run, &keys),
         };
         return Err(confirmation::ask(call, Tool::RunAction, ask));
     }
@@ -203,7 +202,7 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
         precognition::check(open.run(call.panel, user, &name, arguments.input.clone())).await?;
         let ask = Ask {
             message: call.panel.trans("ai.proposals.run", &[("action", &action.label)]),
-            deep_link: None,
+            deep_link: links::of_page(call, &open, &name),
         };
         return Err(confirmation::ask(call, Tool::RunAction, ask));
     }
@@ -377,35 +376,6 @@ fn message<U: PanelUser>(
             )
         }
     }
-}
-
-fn deep_link<U: PanelUser>(
-    call: &Call<'_, U>,
-    resource: &dyn Resource<U>,
-    action: &ExposedAction,
-    keys: &[String],
-) -> Option<String> {
-    let [key] = keys else {
-        return None;
-    };
-    if action.target != ActionTarget::Record {
-        return None;
-    }
-    let declared = resource.schema().declared();
-    let row = declared
-        .table
-        .record_actions
-        .iter()
-        .flat_map(ActionItem::actions)
-        .find(|row| row.name == action.name)?;
-    let opens_modal = row.requires_confirmation
-        || row.schema.is_some()
-        || row.modal_content.is_some()
-        || !row.extra_footer_actions.is_empty();
-    (!row.in_modal && opens_modal).then(|| {
-        let list = call.panel.url(&format!("/{}", resource.identity().slug()));
-        crate::macro_support::action_url(list, &action.name, key.as_str())
-    })
 }
 
 fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Failure> {
