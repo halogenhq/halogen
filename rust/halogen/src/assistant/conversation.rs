@@ -272,14 +272,12 @@ impl<U: PanelUser> Assisted<U> {
         Ok(())
     }
 
-    /// What the provider received of a call, while the conversation keeps it.
+    /// What the provider received of a call, while the conversation keeps it. An earlier answer's call keeps its
+    /// input, and its result reads as emptied.
     pub(crate) async fn call(&self, id: &str, call: &str) -> laravel::Result<ToolCallRecord> {
         let row = self.conversation(id).await?;
         for message in self.store.messages(&row.id, SHOWN).await? {
             let steps = Steps::read(&message.steps);
-            if steps.emptied {
-                continue;
-            }
             let made = steps
                 .messages
                 .iter()
@@ -571,8 +569,7 @@ impl<U: PanelUser> Assisted<U> {
         shared: Vec<SharedContext>,
         answers: Option<Vec<crate::schema::ApprovalAnswer>>,
     ) -> laravel::Result<Response> {
-        let turns: Vec<Steps> = before.iter().map(|message| Steps::read(&message.steps)).collect();
-        let history = steps::history(turns.iter().map(|steps| steps.messages.as_slice()));
+        let history = steps::history(before.iter().map(|message| Steps::read(&message.steps).sent()));
         let (sink, chunks) = mpsc::unbounded_channel();
         let assistant = self.assistant();
         Run {

@@ -165,6 +165,19 @@ describe('a proposal', () => {
         fireEvent.click(screen.getAllByRole('button', { name: 'Decline' })[1]);
         expect(onAnswer).toHaveBeenLastCalledWith([{ id: 'a2', approved: false }]);
     });
+
+    it("shows what an action runs with under its fields' labels, and the value that a secret field takes", () => {
+        const call = proposal('a3', 'Rust in production');
+        call.approval!.descriptor = {
+            ...call.approval!.descriptor!,
+            changes: [{ field: 'api_token', label: 'API token', old: null, new: 'tok_51', masked: true }],
+            input: [{ field: 'published_at', label: 'Publish at', value: '2027-01-05T02:00:00Z' }],
+        };
+        render(<ProposalCard calls={[call]} onAnswer={vi.fn()} />);
+        const card = screen.getByRole('region', { name: 'Waiting for your answer' });
+        expect(card.textContent).toContain('Publish at2027-01-05T02:00:00Z');
+        expect(card.textContent).toContain('tok_51, over a value that stays hidden');
+    });
 });
 
 describe('a message', () => {

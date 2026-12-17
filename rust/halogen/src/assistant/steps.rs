@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -39,6 +41,9 @@ pub(crate) struct Steps {
     /// Whether a later run emptied its results.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) emptied: bool,
+    /// The provider's own ID of each call that the panel names otherwise, by the panel's name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) provider_ids: BTreeMap<String, String>,
 }
 
 /// A call that waits for the user, as it will run once they approve: its arguments, with the
@@ -96,11 +101,29 @@ impl Steps {
             message.replay_blocks.clear();
         }
     }
+
+    /// The turns as the provider reads them: each call and its result under the provider's own ID.
+    pub(crate) fn sent(&self) -> Vec<Message> {
+        let provider_id = |id: &mut String| {
+            if let Some(sent) = self.provider_ids.get(id.as_str()) {
+                sent.clone_into(id);
+            }
+        };
+        let mut messages = self.messages.clone();
+        for part in messages.iter_mut().flat_map(|message| &mut message.content) {
+            match part {
+                ContentPart::ToolCall(call) => provider_id(&mut call.id),
+                ContentPart::ToolResult(result) => provider_id(&mut result.id),
+                ContentPart::Text { .. } => {}
+            }
+        }
+        messages
+    }
 }
 
 /// The conversation as a step sends it: the turns of `rows`, oldest first, from a user's message,
 /// with a result for each call that has none, as a provider requires.
-pub(crate) fn history<'a>(rows: impl IntoIterator<Item = &'a [Message]>) -> Vec<Message> {
+pub(crate) fn history(rows: impl IntoIterator<Item = Vec<Message>>) -> Vec<Message> {
     let mut messages: Vec<Message> = Vec::new();
     for turns in rows {
         for message in turns {
@@ -108,7 +131,7 @@ pub(crate) fn history<'a>(rows: impl IntoIterator<Item = &'a [Message]>) -> Vec<
                 continue;
             }
             answer_open_calls(&mut messages, message.role == Role::Tool);
-            messages.push(message.clone());
+            messages.push(message);
         }
     }
     answer_open_calls(&mut messages, false);
@@ -172,12 +195,33 @@ mod tests {
         let asked = [Message::user("What waits?")];
         let stopped = [calling("call-1")];
         let again = [Message::user("And now?")];
-        let history = history([&older[..], &asked[..], &stopped[..], &again[..]]);
+        let history = history([older.to_vec(), asked.to_vec(), stopped.to_vec(), again.to_vec()]);
         let roles: Vec<Role> = history.iter().map(|message| message.role).collect();
         assert_eq!(roles, [Role::User, Role::Assistant, Role::Tool, Role::User]);
         let result = history[2].tool_results().next().unwrap();
         assert_eq!(result.id, "call-1");
         assert!(result.failed);
+    }
+
+    #[test]
+    fn the_provider_reads_its_own_ids_where_the_panel_names_the_calls() {
+        let mut stopped = calling("call-1-0");
+        stopped.content.push(ContentPart::ToolCall(ToolCall {
+            id: "call-1-1".to_owned(),
+            name: "list-records".to_owned(),
+            arguments: json!({}),
+        }));
+        let steps = Steps {
+            messages: vec![stopped],
+            provider_ids: BTreeMap::from([("call-1-0".to_owned(), String::new())]),
+            ..Steps::default()
+        };
+        let history = history([vec![Message::user("What waits?")], steps.sent()]);
+        let called: Vec<&str> = history[1].tool_calls().map(|call| call.id.as_str()).collect();
+        let answered: Vec<&str> = history[2].tool_results().map(|result| result.id.as_str()).collect();
+        assert_eq!(called, ["", "call-1-1"]);
+        assert_eq!(answered, ["", "call-1-1"]);
+        assert_eq!(steps.messages[0].tool_calls().next().unwrap().id, "call-1-0");
     }
 
     #[test]

@@ -109,6 +109,7 @@ fn checked() -> Vec<Checked> {
         ToolApproval,
         Proposal,
         ProposalRecord,
+        ProposalInput,
         ToolSummary,
         ScreenOutput,
         EditSuggestions,

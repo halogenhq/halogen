@@ -199,11 +199,7 @@ func (s *responsesStream) decode(event httpclient.Event) ([]StepEvent, bool, err
 			if streamed != nil && item.Arguments == "" {
 				item.Arguments = streamed.arguments.String()
 			}
-			arguments, err := parsedArguments(item.Arguments)
-			if err != nil {
-				return nil, false, err
-			}
-			call := ToolCall{ID: item.CallID, Name: item.Name, Arguments: arguments}
+			call := ToolCall{ID: item.CallID, Name: item.Name, Arguments: parsedArguments(item.Arguments)}
 			s.done = append(s.done, call)
 
 			return []StepEvent{call}, false, nil

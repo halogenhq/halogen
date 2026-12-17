@@ -69,7 +69,11 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
         message: &MessageRow,
     ) -> impl Future<Output = laravel::Result<bool>> + Send;
 
-    /// The tokens of the user's messages written since `since`, in every panel.
+    /// Counts `tokens` that a step of the user's spent, in a table of their own beside the
+    /// conversations', which deleting a conversation leaves.
+    fn spend(user: &U, tokens: u64) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// The tokens that the user's steps spent since `since`, in every panel.
     fn spent_tokens(user: &U, since: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Deletes the conversations of `panel` whose last message is older than `before`, with their
@@ -77,7 +81,7 @@ pub trait ConversationStore<U>: Send + Sync + 'static {
     /// conversations of each of its tenants go too.
     fn prune(panel: &str, tenants: bool, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 
-    /// Whether the database has both tables, which `halogen:doctor` checks.
+    /// Whether the database has the three tables, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
 }
 
@@ -202,6 +206,8 @@ pub(crate) trait UserConversations<U>: Send + Sync {
         message: &'a MessageRow,
     ) -> BoxFuture<'a, bool>;
 
+    fn spend<'a>(&'a self, user: &'a U, tokens: u64) -> BoxFuture<'a, ()>;
+
     fn spent_tokens<'a>(&'a self, user: &'a U, since: &'a str) -> BoxFuture<'a, u64>;
 
     fn prune<'a>(&'a self, panel: &'a str, tenants: bool, before: &'a str) -> BoxFuture<'a, u64>;
@@ -318,6 +324,10 @@ where
         message: &'a MessageRow,
     ) -> BoxFuture<'a, bool> {
         Box::pin(S::save_message(conversation, status, message))
+    }
+
+    fn spend<'a>(&'a self, user: &'a U, tokens: u64) -> BoxFuture<'a, ()> {
+        Box::pin(S::spend(user, tokens))
     }
 
     fn spent_tokens<'a>(&'a self, user: &'a U, since: &'a str) -> BoxFuture<'a, u64> {

@@ -1,4 +1,4 @@
-import type { ActivityChange, ApprovalsWrite, ToolMessagePart } from '@halogenhq/core';
+import type { ActivityChange, ApprovalsWrite, ProposalInput, ToolMessagePart } from '@halogenhq/core';
 import { colorClass } from '@halogenhq/core';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
@@ -6,8 +6,8 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The proposals of a step, which wait in the conversation, not in a modal, so that the page goes on working beside
-// them. Their words are the server's: the action, its records and each field from its old value to the proposed one,
-// shown as text.
+// them. Their words are the server's: the action, its records, each field from its old value to the proposed one, and
+// the values that an action runs with, shown as text.
 export function ProposalCard({
     calls,
     onAnswer,
@@ -49,6 +49,13 @@ export function ProposalCard({
                             <dl className="flex flex-col gap-1">
                                 {proposal.changes.map((change) => (
                                     <Change key={change.field} change={change} />
+                                ))}
+                            </dl>
+                        )}
+                        {proposal.input && proposal.input.length > 0 && (
+                            <dl className="flex flex-col gap-1">
+                                {proposal.input.map((input) => (
+                                    <InputValue key={input.field} input={input} />
                                 ))}
                             </dl>
                         )}
@@ -95,21 +102,36 @@ export function ProposalCard({
     );
 }
 
-// A value that the model keeps secret reads "changed", as the activity log reads it.
-function Change({ change }: { change: ActivityChange }) {
+function useText() {
     const t = useTranslator();
-    const text = (value: unknown) => {
+    return (value: unknown) => {
         if (value === null || value === undefined || value === '') return t('values.empty');
         return typeof value === 'string' ? value : JSON.stringify(value);
     };
+}
+
+// A secret field shows the value that the approval writes, which the model wrote, and keeps the one before hidden.
+function Change({ change }: { change: ActivityChange }) {
+    const t = useTranslator();
+    const text = useText();
     return (
         <div className="flex gap-3">
             <dt className="shrink-0 text-muted-foreground">{change.label}</dt>
             <dd className="min-w-0 break-words whitespace-pre-wrap">
                 {change.masked
-                    ? t('activity.changed')
+                    ? t('assistant.proposal.masked', { new: text(change.new) })
                     : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) })}
             </dd>
+        </div>
+    );
+}
+
+function InputValue({ input }: { input: ProposalInput }) {
+    const text = useText();
+    return (
+        <div className="flex gap-3">
+            <dt className="shrink-0 text-muted-foreground">{input.label}</dt>
+            <dd className="min-w-0 break-words whitespace-pre-wrap">{text(input.value)}</dd>
         </div>
     );
 }

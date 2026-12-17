@@ -85,7 +85,7 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, history: history, steps: steps}
+	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, position: stored.Position, history: history, steps: steps}
 	x.spent = assistant.Usage{InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}
 	x.begin()
 	// The answer goes on from its last step, as one message whose start says that it runs.

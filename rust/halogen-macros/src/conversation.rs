@@ -76,6 +76,11 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let after = time(quote!(&after.last_message_at));
     let after_id = ulid(quote!(&after.id));
     let since = time(quote!(since));
+    // The user's tokens, by step, on the conversations' connection.
+    let tokens = quote! {
+        ::halogen::macro_support::connection::<#ident>()?
+            .table(::halogen::macro_support::tokens_table(<#messages as ::laravel::model::Model>::META.table))
+    };
     let before = time(quote!(before));
     let claimed = ulid(quote!(message));
     let running = ulid(quote!(running));
@@ -238,19 +243,22 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 #ok(saved > 0)
             }
 
+            async fn spend(user: &#user, tokens: u64) -> ::laravel::Result<()> {
+                let row = ::laravel::db::Values::new()
+                    .set("user_id", #key)
+                    .set("tokens", i32::try_from(tokens).unwrap_or(i32::MAX))
+                    .set("created_at", ::laravel::now().timestamp());
+                #tokens.insert(row).await?;
+                #ok(())
+            }
+
             async fn spent_tokens(user: &#user, since: &str) -> ::laravel::Result<u64> {
-                let since = #since;
-                let conversations = #ident::query()
-                    .filter(#ident::user_id.eq(#key))
-                    .filter(#ident::last_message_at.ge(::core::clone::Clone::clone(&since)))
-                    .select_column(#ident::id);
-                let messages = #messages::query()
-                    .filter(#messages::conversation_id.is_in(conversations))
-                    .filter(#messages::updated_at.ge(since));
-                let read: ::core::option::Option<i64> = messages.clone().sum(#messages::input_tokens).await?;
-                let written: ::core::option::Option<i64> = messages.sum(#messages::output_tokens).await?;
-                let spent = read.unwrap_or_default().saturating_add(written.unwrap_or_default());
-                #ok(u64::try_from(spent).unwrap_or_default())
+                let spent: ::core::option::Option<i64> = #tokens
+                    .filter(::laravel::db::col("user_id").eq(#key))
+                    .filter(::laravel::db::col("created_at").ge(#since))
+                    .sum("tokens")
+                    .await?;
+                #ok(u64::try_from(spent.unwrap_or_default()).unwrap_or_default())
             }
 
             async fn prune(panel: &str, tenants: bool, before: &str) -> ::laravel::Result<u64> {
@@ -265,13 +273,20 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .filter(#messages::conversation_id.is_in(old.clone().select_column(#ident::id)))
                     .delete()
                     .await?;
+                // A day's budget reads its own day's tokens alone.
+                let spent_before = ::laravel::now()
+                    .checked_sub(<i64 as ::laravel::time::ToSpan>::days(2))?
+                    .timestamp();
+                #tokens.filter(::laravel::db::col("created_at").lt(spent_before)).delete().await?;
                 old.delete().await
             }
 
             async fn has_table() -> ::laravel::Result<bool> {
                 let connection = ::halogen::macro_support::connection::<#ident>()?;
+                let messages = <#messages as ::laravel::model::Model>::META.table;
                 #ok(connection.schema().has_table(<#ident as ::laravel::model::Model>::META.table).await?
-                    && connection.schema().has_table(<#messages as ::laravel::model::Model>::META.table).await?)
+                    && connection.schema().has_table(messages).await?
+                    && connection.schema().has_table(&::halogen::macro_support::tokens_table(messages)).await?)
             }
         }
     })

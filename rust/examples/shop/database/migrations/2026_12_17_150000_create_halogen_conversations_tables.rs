@@ -35,6 +35,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.schema()
+        .create("halogen_conversation_tokens", |table| {
+            table.id();
+            table.foreign_id("user_id").constrained().cascade_on_delete();
+            table.integer("tokens");
+            table.timestamp("created_at");
+
+            table.index(["user_id", "created_at"]);
+        })
+        .await?;
+    tx.schema()
         .create("halogen_screens", |table| {
             table.ulid("id").primary();
             table.foreign_id("user_id").constrained().cascade_on_delete();

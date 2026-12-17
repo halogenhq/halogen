@@ -123,19 +123,14 @@ fn answer(messages: &[Message]) -> laravel::Result<Vec<StepEvent>> {
         .iter()
         .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
         .collect();
-    let asked_count = messages.iter().filter(|message| message.role == Role::User).count();
-    let made = since
-        .iter()
-        .flat_map(|message| &message.content)
-        .filter(|part| matches!(part, ContentPart::ToolCall(_)))
-        .count();
+    // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
     let calls = step
         .calls
         .iter()
         .enumerate()
         .map(|(index, call)| {
             Ok(ToolCall {
-                id: format!("call-{asked_count}-{}", made + index),
+                id: format!("call_{index}"),
                 name: call.tool.clone(),
                 arguments: resolved(&call.input, &outputs)?,
             })
@@ -306,7 +301,7 @@ mod tests {
             panic!("the step ends with its response");
         };
         assert_eq!(response.finish_reason, FinishReason::ToolCalls);
-        assert_eq!(response.tool_calls[0].id, "call-1-0");
+        assert_eq!(response.tool_calls[0].id, "call_0");
         assert_eq!(response.tool_calls[0].name, "list-records");
     }
 
@@ -324,7 +319,7 @@ mod tests {
             Message {
                 role: Role::Tool,
                 content: vec![ContentPart::ToolResult(ToolResult {
-                    id: "call-1-0".to_owned(),
+                    id: "call_0".to_owned(),
                     name: "list-records".to_owned(),
                     output: json!({ "error": "forbidden", "message": "Only moderators approve comments." }).to_string(),
                     failed: true,

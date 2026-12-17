@@ -278,12 +278,15 @@ func now(ctx context.Context) time.Time {
 type Opened struct {
 	ConversationID, MessageID, AnswerID string
 	CreatedAt                           time.Time
+	// Position is the answer's place in the conversation, after the user's
+	// message.
+	Position int
 }
 
 // Open starts user's conversation in place, titled title, with the user's
 // message of parts and the answer that runs.
 func (c *Conversations) Open(ctx context.Context, user, place, title string, parts jsontext.Value) (Opened, error) {
-	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx)}
+	opened := Opened{ConversationID: str.ULID(), MessageID: str.ULID(), AnswerID: str.ULID(), CreatedAt: now(ctx), Position: 1}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := db.Table(c.conversations).Insert(ctx, db.Values{
 			"id": opened.ConversationID, "user_id": user, "panel": place, "title": crypt.NewEncrypted(title),
@@ -292,7 +295,7 @@ func (c *Conversations) Open(ctx context.Context, user, place, title string, par
 			return err
 		}
 
-		return c.insertMessages(ctx, opened, 0, parts)
+		return c.insertMessages(ctx, opened, parts)
 	})
 
 	return opened, err
@@ -340,7 +343,9 @@ func (c *Conversations) Continue(ctx context.Context, id string, parts jsontext.
 			next = max(next, position+1)
 		}
 
-		return true, c.insertMessages(ctx, opened, next, parts)
+		opened.Position = next + 1
+
+		return true, c.insertMessages(ctx, opened, parts)
 	})
 
 	return opened, admitted, err
@@ -362,11 +367,11 @@ func (c *Conversations) takeOver(ctx context.Context, id string, opened Opened) 
 		Update(ctx, db.Values{"running_message_id": opened.AnswerID, "last_message_at": opened.CreatedAt, "updated_at": opened.CreatedAt})
 }
 
-func (c *Conversations) insertMessages(ctx context.Context, opened Opened, position int, parts jsontext.Value) error {
+func (c *Conversations) insertMessages(ctx context.Context, opened Opened, parts jsontext.Value) error {
 	empty := crypt.NewEncrypted(jsontext.Value("[]"))
 	for _, message := range []db.Values{
-		{"id": opened.MessageID, "position": position, "role": "user", "status": "completed", "parts": crypt.NewEncrypted(parts)},
-		{"id": opened.AnswerID, "position": position + 1, "role": "assistant", "status": "running", "parts": empty},
+		{"id": opened.MessageID, "position": opened.Position - 1, "role": "user", "status": "completed", "parts": crypt.NewEncrypted(parts)},
+		{"id": opened.AnswerID, "position": opened.Position, "role": "assistant", "status": "running", "parts": empty},
 	} {
 		message["conversation_id"], message["steps"] = opened.ConversationID, crypt.NewEncrypted(jsontext.Value("{}"))
 		message["input_tokens"], message["output_tokens"] = int64(0), int64(0)

@@ -80,6 +80,8 @@ pub struct ExposedAction {
     pub is_queued: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
+    /// The fields of its modal, in their order, whose labels name the values of its input.
+    pub fields: Vec<crate::schema::Component>,
 }
 
 impl ExposedSchema {
@@ -99,7 +101,12 @@ impl ExposedAction {
         is_destructive: bool,
         input: Option<Value>,
     ) -> Self {
+        let mut fields = Vec::new();
+        for component in definition.schema.iter().flatten() {
+            modal_fields(component, &mut fields);
+        }
         Self {
+            fields,
             name: definition.name,
             label: definition.label,
             target,
@@ -116,6 +123,25 @@ impl ExposedAction {
     /// user about.
     pub fn needs_confirmation(&self) -> bool {
         self.is_destructive || self.requires_confirmation
+    }
+}
+
+// The fields among a modal's components and the layouts that hold them.
+fn modal_fields(component: &crate::schema::Component, fields: &mut Vec<crate::schema::Component>) {
+    if component.props.get("name").is_some_and(Value::is_string) {
+        fields.push(component.clone());
+        return;
+    }
+    for child in component
+        .props
+        .get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Ok(child) = serde_json::from_value(child.clone()) {
+            modal_fields(&child, fields);
+        }
     }
 }
 
@@ -265,7 +291,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = actions.records.iter().find_map(|list| list.find(name).ok()) {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Record,
                 action.is_destructive(),
                 input,
@@ -282,7 +308,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Some(action) = record_less {
             let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Resource,
                 action.is_destructive(),
                 input,
@@ -293,7 +319,7 @@ async fn exposed_actions<U: Clone + Send + Sync + 'static>(
         if let Ok(action) = actions.toolbar.find(name) {
             let input = Some(action.input_json_schema(user).await?.to_value());
             exposed.push(ExposedAction::of(
-                action.localized_schema(),
+                action.schema_for(user).await?,
                 ActionTarget::Records,
                 action.is_destructive(),
                 input,

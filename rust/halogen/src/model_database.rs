@@ -40,6 +40,12 @@ pub fn connection<M: Model>() -> laravel::Result<Connection> {
     }
 }
 
+/// The table of the tokens that the users' steps spent, beside the conversations' messages: their
+/// table's name with `_tokens` in place of `_messages`, as `halogen_conversation_tokens`.
+pub fn tokens_table(messages: &str) -> String {
+    format!("{}_tokens", messages.strip_suffix("_messages").unwrap_or(messages))
+}
+
 /// `column`, as a query names it, quoted for `driver`.
 pub fn quote_column(driver: Driver, column: &str) -> String {
     let mark = match driver {
