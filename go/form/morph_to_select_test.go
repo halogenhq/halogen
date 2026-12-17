@@ -77,7 +77,7 @@ func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
 		t.Fatalf("the group is labelled %s over %d fields", label, len(children))
 	}
 	for at, want := range []map[string]string{
-		{"name": `"lead_type"`, "label": `"Lead type"`, "options": `[{"value":"clip","label":"Clip"},{"value":"live_stream","label":"Stream"}]`},
+		{"name": `"lead_type"`, "label": `"Lead type"`},
 		{"name": `"lead_id"`, "label": `"Lead"`, "optionsFrom": `"lead_type"`, "searchResults": "true"},
 	} {
 		for prop, value := range want {
@@ -85,6 +85,14 @@ func TestAMorphToSelectFusesTheTypeWithASearchOfItsRecords(t *testing.T) {
 				t.Errorf("field %d's %s is %s, not %s", at, prop, got, value)
 			}
 		}
+	}
+	var types []schema.SelectOption
+	if err := json.Unmarshal(children[0].Props["options"], &types); err != nil {
+		t.Fatal(err)
+	}
+	if len(types) != 2 || types[0].Label != "Clip" || types[1].Label != "Stream" ||
+		string(types[0].Value) != `"clip"` || string(types[1].Value) != `"live_stream"` {
+		t.Errorf("the type's options are %+v", types)
 	}
 	for _, input := range bound.Inputs {
 		if input.Writes(schema.OperationCreate) {
