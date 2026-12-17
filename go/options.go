@@ -350,6 +350,15 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 		if !canList && !canCreate {
 			return web.Abort(http.StatusForbidden)
 		}
+		// A field that searches names the values that it holds outside the page it searched.
+		if len(query.Values) > 0 && input.Morph == nil && input.OptionLabels != nil {
+			labelled, err := input.OptionLabels(r, nil, query.Values)
+			if err != nil {
+				return web.Fail(err)
+			}
+
+			return web.JSON(nonNil(labelled))
+		}
 	}
 	found, err := input.Options(r, boundQuery(r, query))
 	if err != nil {

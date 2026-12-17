@@ -42,8 +42,14 @@ func (workshopTopics) Search(context.Context, string) ([]schema.SelectOption, er
 	return []schema.SelectOption{form.Option("1", "Rust")}, nil
 }
 
-func (workshopTopics) Labels(context.Context, []string) ([]schema.SelectOption, error) {
-	return nil, nil
+func (workshopTopics) Labels(_ context.Context, keys []string) ([]schema.SelectOption, error) {
+	var labelled []schema.SelectOption
+	for _, key := range keys {
+		if key == "2" {
+			labelled = append(labelled, form.Option(key, "Go"))
+		}
+	}
+	return labelled, nil
 }
 
 func topicEditors() auth.Ability[user] {
@@ -72,7 +78,10 @@ func TestARelatedFieldSearchesItsOptionsForAUserWhoSeesItAlone(t *testing.T) {
 
 	client.ActingAs(&user{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertOK().
 		AssertJSON([]map[string]any{{"value": "1", "label": "Rust"}})
+	client.ActingAs(&user{ID: 1}).GetJSON("/admin/workshops/fields/topics/options?values[]=2&values[]=9").AssertOK().
+		AssertJSON([]map[string]any{{"value": "2", "label": "Go"}})
 	client.ActingAs(&user{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?search=Ru").AssertForbidden()
+	client.ActingAs(&user{ID: 2}).GetJSON("/admin/workshops/fields/topics/options?values[]=2").AssertForbidden()
 }
 
 type listedWorkshops struct{}
