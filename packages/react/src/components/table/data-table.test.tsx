@@ -1434,6 +1434,37 @@ describe('the footer', () => {
         expect(within(pager).getByRole('button', { name: 'Page 2' }).closest('ul')?.className).toContain('@5xl:flex');
     });
 
+    it('draws the summary rows only while a column that summarizes shows', async () => {
+        const fee = {
+            ...column('fee', 'Fee'),
+            toggleable: true,
+            summarizers: [{ kind: 'sum', label: 'Fees' }],
+        };
+        const summaries = { page: { fee: { sum: 30 } }, all: { fee: { sum: 90 } } };
+        for (const [hidden, shown] of [
+            [true, false],
+            [false, true],
+        ] as const) {
+            await act(async () => {
+                renderTable(
+                    undefined,
+                    { columns: [column('title', 'Title'), { ...fee, toggledHiddenByDefault: hidden }] } as Partial<
+                        Resource['table']
+                    >,
+                    { summaries } as Partial<ComponentProps<typeof DataTable>>,
+                );
+                await vi.dynamicImportSettled();
+            });
+            // The footer's code loads after the rows, so it has loaded before a check that it stays away.
+            await act(() => vi.dynamicImportSettled());
+            expect(screen.queryAllByRole('rowheader', { name: 'All posts' })).toHaveLength(shown ? 1 : 0);
+            expect(screen.queryAllByRole('rowheader', { name: 'This page' })).toHaveLength(shown ? 1 : 0);
+            // The table keeps its layout in the browser, which would hide the column again.
+            cleanup();
+            localStorage.clear();
+        }
+    });
+
     // B7: a client-side table's summary counts the rows that its search in the browser leaves.
     it('counts the rows that a client-side table shows in its summary', async () => {
         await act(async () => {

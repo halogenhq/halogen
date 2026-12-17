@@ -662,6 +662,26 @@ mod tests {
     }
 
     #[test]
+    fn a_second_schema_adds_to_the_items_and_a_second_table_replaces_the_columns() {
+        let infolist = Infolist::new().components((RepeatableEntry::<Post, Speaker>::new(SPEAKERS)
+            .schema((TextEntry::new(Speaker::NAME),))
+            .table([TableColumn::new("Talk")])
+            .schema((TextEntry::new(Speaker::MINUTES),))
+            .table([TableColumn::new("Speaker"), TableColumn::new("Slot")]),));
+        assert!(infolist.spec.problems().is_empty());
+        let schema = serde_json::to_value(infolist.to_schema()).unwrap();
+        let entry = &schema["components"][0];
+        let names: Vec<&Value> = entry["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|child| &child["name"])
+            .collect();
+        assert_eq!(names, [&json!("name"), &json!("minutes")]);
+        assert_eq!(entry["table"], json!([{ "label": "Speaker" }, { "label": "Slot" }]));
+    }
+
+    #[test]
     fn a_table_heads_each_component_whichever_comes_first() {
         let columns = || [TableColumn::new("Speaker"), TableColumn::new("Slot")];
         let before = RepeatableEntry::<Post, Speaker>::new(SPEAKERS)

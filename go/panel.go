@@ -322,6 +322,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
 		return err
 	}
+	if err := p.registerIconSets(); err != nil {
+		return err
+	}
 	if err := p.registerAI(app); err != nil {
 		return err
 	}

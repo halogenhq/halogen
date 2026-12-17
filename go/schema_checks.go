@@ -61,6 +61,9 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 	for _, cluster := range p.clusters() {
 		declared = append(declared, navigationIcons(p.owner(cluster.slug+" cluster", ""), cluster.icon, ""))
 	}
+	for _, set := range p.look.iconSets {
+		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's icon set %s", p.id, set.id), schema.Panel{Icons: set.icons}})
+	}
 
 	return declared
 }

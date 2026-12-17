@@ -19,7 +19,7 @@ import (
 // each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
-// its plugins and themes. With --advisories it fetches the plugin
+// its plugins, themes and icon sets. With --advisories it fetches the plugin
 // directory's advisories, and warns about each plugin whose version one
 // names. It reports, and fails only with --strict, or when the advisories
 // can't be fetched.
@@ -120,6 +120,15 @@ func printReports(c *console.Console, reports []doctor.PanelReport) {
 				rows = append(rows, []string{theme.ID, strconv.Itoa(theme.Contract)})
 			}
 			c.Table([]string{"Theme", "Theme contract"}, rows)
+		}
+		if len(report.IconSets) > 0 {
+			c.NewLine()
+			c.Info("Icon sets")
+			var rows [][]string
+			for _, set := range report.IconSets {
+				rows = append(rows, []string{set.ID})
+			}
+			c.Table([]string{"Icon set"}, rows)
 		}
 		for _, resource := range report.Resources {
 			c.NewLine()

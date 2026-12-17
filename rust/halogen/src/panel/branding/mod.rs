@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
 use super::{AnyPanel, Panel};
+use crate::icon_set::AddedSet;
 use crate::panel_id::PanelId;
 use crate::public_file::PublicFile;
 use crate::renderer::PanelRenderer;
@@ -34,6 +35,7 @@ pub(crate) struct Branding {
     pub(crate) host_theme: Option<PublicFile>,
     pub(crate) presets: Vec<Preset>,
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
+    pub(crate) icon_sets: Vec<AddedSet>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -159,9 +161,9 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Replaces the icons that the panel shows of its own, by the place they show in, with lucide's
-    /// or with icons that an [`asset_module`](Self::asset_module) registers, as Filament's
-    /// `FilamentIcon::register`:
+    /// Replaces the icons that the panel shows of its own, by the place they show in, with lucide's,
+    /// an [`icon_set`](Self::icon_set)'s or those that an [`asset_module`](Self::asset_module)
+    /// registers, as Filament's `FilamentIcon::register`:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel).icons([
@@ -169,8 +171,33 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     ///     (IconAlias::TablesSearchField, Icon::TextSearch),
     /// ])
     /// ```
+    ///
+    /// A later call adds to the earlier ones and replaces a place that they set, and the panel's own
+    /// icons win over every icon set's.
     pub fn icons(mut self, icons: impl IntoIterator<Item = (IconAlias, Icon)>) -> Self {
         self.branding.icons.extend(icons);
+        self
+    }
+
+    /// Adds the icon set `S`, a crate's [`IconSet`](crate::IconSet): its icons go wherever an icon
+    /// goes, by their `Icon::custom` names, and it gives the places where the panel shows an icon of
+    /// its own the icons of its [`ICONS`](crate::IconSet::ICONS), under the panel's own
+    /// [`icons`](Self::icons). Sets layer in the order the panel adds them, and a set added twice
+    /// layers once.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).icon_set::<halogen_phosphor_icons::Phosphor>()
+    /// ```
+    ///
+    /// The panel fails to boot when the set breaks the rules of a set: its ID isn't kebab-case and its
+    /// own, a name that it draws isn't kebab-case under its ID, a drawing has an element that isn't
+    /// one of SVG's basic shapes with its geometry and paint attributes, it gives a place a custom
+    /// icon that it doesn't draw, or another set has its ID or draws one of its names.
+    pub fn icon_set<S: crate::IconSet>(mut self) -> Self {
+        let set = AddedSet::of::<S>();
+        if !self.branding.icon_sets.iter().any(|added| added.is(&set)) {
+            self.branding.icon_sets.push(set);
+        }
         self
     }
 
@@ -271,6 +298,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config
         .into_iter()
         .collect();
     problems.extend(crate::theme::problems(panel));
+    problems.extend(crate::icon_set::problems(panel));
     problems.extend(color_problems(panel));
     problems
 }
@@ -329,6 +357,15 @@ impl<U> AnyPanel<U> {
 }
 
 impl Branding {
+    /// The icon of each place where the panel shows one of its own: the icon sets' in their order, then the panel's.
+    pub(crate) fn icons(&self) -> BTreeMap<IconAlias, Icon> {
+        self.icon_sets
+            .iter()
+            .flat_map(|set| set.icons.iter().copied())
+            .chain(self.icons.iter().map(|(alias, icon)| (*alias, *icon)))
+            .collect()
+    }
+
     // Loading both would put two compiles' utilities in two `utilities` layers, where the theme's `border` would beat
     // the renderer's `data-checked:border-4` by coming later.
     pub(crate) fn stylesheet(&self, renderer: &PanelRenderer) -> Html {

@@ -40,6 +40,7 @@ Halogen uses one word for each concept across editions, the wire and the browser
 | Filter | Table control restricting matching records | Filter |
 | Form action | Operation on unsaved form state | Schema action |
 | Global search | Authorized search across panel resources | Global search |
+| Icon set | Package of custom icon drawings with an icon for each place where a panel shows its own | Blade Icons set with a provider that registers icon aliases |
 | Infolist | Read-only entries and layout for a View page | Infolist |
 | Layout component | Section, Grid, Tabs or another arrangement of content | Layout schema component |
 | Lens | Another list of a resource, with its own table and query | No direct equivalent |
