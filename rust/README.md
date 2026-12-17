@@ -11,8 +11,8 @@ The crate has no release yet. It requires Halogen 0.5.0, which is on Halogen's `
 halogen-settings = { git = "https://github.com/halogenhq/halogen-settings" }
 
 [patch.crates-io]
-halogen = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
-halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "1a2534d7a4bc190840743a7bdea8b062adaef911" }
+halogen = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
+halogen-react = { git = "https://github.com/halogenhq/halogen", rev = "7edce0b533583b50a7c7f7547476562669558e46" }
 ```
 
 Add the plugin to the panel, in `src/admin/mod.rs`. It brings the `halogen_settings` table's migration, which `migrate` runs with yours:
@@ -51,7 +51,7 @@ impl halogen_settings::Group for PaymentSettings {
 
 The group is one row, whose values are the struct's JSON. A field that the row doesn't hold takes its default, in a nested struct too, so a field that you add needs no migration. A value that the struct no longer declares stays in the row, for a release that you roll back.
 
-A `Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too. Your code reads it with `expose()`.
+A `Secret` is stored encrypted with the application's key, in the table and in the cache, and decrypted with a key of `APP_PREVIOUS_KEYS` too, wherever the group holds it: under an `Option`, in a list, in a map or in a nested struct. A nested struct that isn't an `Input` derives `schemars::JsonSchema`, as `Input` asks of such a member. Your code reads a secret with `expose()`.
 
 ## The page
 
