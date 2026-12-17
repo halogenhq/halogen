@@ -93,6 +93,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: `AnyPanel` isn't `Clone`. A request shares the panel with its lazy props and relation tabs, which each copied it.
 - An action over every matching record reads their route keys alone. A queued one read up to 100,000 whole records.
 - Rust: queuing an action copies each record's key once. It copied every key of the selection for each job of 100.
+- Go: a list's rows and an export's cells read each record's JSON once. A list's page allocates 8 to 20% less, an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Go: an export takes about half the time and a third of the allocations, and the last job of a queued one streams the file to the disk rather than hold it in memory.
+- Rust: a list sorted by a related record's column, or by the relevance of a full-text search, sorts the keys alone and reads the page's records by them, as in Go. A million posts by author take MySQL 2.1 s rather than 5.7 s, and 0.4 s with an index on the tenant, the author and the key.
 
 ### Fixed
 
@@ -131,6 +134,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In Rust, a save that changes only a belongs-to-many field moves the record's version, as in Go. Two people who changed an order's tags from one version both saved, and the first one's tags were lost. A resource with a `version` counter already refused the second save.
 - Rust: a row of an import that creates a record writes the columns of its file and those that the import fills, as Go does. It also wrote the default of a disabled or read-only field whose column the file left out.
 - Rust: an action that `Panel::resources_with` adds to a resource dispatches `ActionRan`, `BulkActionRan` or `ResourceActionRan`, as in Go, so the activity log and the open lists learn of its run.
+- In Go, a queued export finishes when 10,000 of its rows hold more than 8 MiB of text. Its last job failed to read them back.
+- In Go, an export writes the source of a Markdown or HTML column, as in Rust. It wrote the HTML that the list shows.
 
 ## [0.4.1] - 2026-12-17
 

@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use laravel::db::{self, AssertSqlSafe, Condition, Direction, Driver, Expr, raw};
+use laravel::db::{self, AssertSqlSafe, Builder, Condition, Direction, Driver, Expr, raw};
 use serde_json::Value;
 
 use super::full_text::{Relevance, ranked};
@@ -181,6 +181,15 @@ impl<'m> Sort<'m> {
         self.levels.iter().all(|level| matches!(level.by, By::Column))
     }
 
+    // Whether the order reads another table: a related record's column, or the scores of a full-text search.
+    pub(crate) fn joins(&self) -> bool {
+        self.levels.iter().any(|level| match level.by {
+            By::Column => self.model.related_column(&level.name).is_some(),
+            By::Relevance(_) => true,
+            By::Query(_) | By::Labels(_) => false,
+        })
+    }
+
     // The order the other way round, which reads the last records of a keyset order first.
     pub(crate) fn reversed(&self) -> Self {
         let mut reversed = self.clone();
@@ -207,6 +216,24 @@ impl<'m> Sort<'m> {
             };
         }
         Ok(query)
+    }
+
+    // The keys of `query`'s records in this order, which is by columns alone, with what a cursor reads of each row: the
+    // value of every column of the order, under a name that tells one order's cursor from another's.
+    pub(crate) fn cursor_keys(&self, query: ModelQuery) -> Builder {
+        let key = self.model.key_column();
+        let keys = self
+            .levels
+            .iter()
+            .fold(query, |query, level| self.joined(query, &level.name))
+            .select_column(key.clone())
+            .select([key.alias(ROW_KEY)]);
+        self.levels.iter().fold(keys, |keys, level| {
+            let name = format!("halogen_by_{}", level.name);
+            let value = self.target(&level.name, level.ordering);
+            keys.add_select([value.alias(name.as_str())])
+                .order_by(db::col(name).order(level.direction))
+        })
     }
 
     fn by_column(&self, query: ModelQuery, level: &Level) -> ModelQuery {
@@ -286,6 +313,9 @@ impl<'m> Sort<'m> {
 }
 
 const RELATED_KEY: &str = "halogen_related_key";
+
+// The name that `Sort::cursor_keys` selects each key under.
+pub(super) const ROW_KEY: &str = "halogen_key";
 
 fn orders_by_column(levels: &[Level], name: &str) -> bool {
     levels
