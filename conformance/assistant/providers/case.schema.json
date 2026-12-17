@@ -1,0 +1,514 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen's assistant provider cases",
+    "description": "A case of conformance/assistant/providers: one step of a model through one wire, the directory's: anthropic, the Messages API; openai, the Responses API; openai-compatible, Chat Completions. The provider, built with `provider`'s settings, takes `request` and sends `sends` once for each of `answers`, which the provider's HTTP fake gives in order. A wire sends a request again after a 429, a 529, another 5xx or a lost connection, twice at most, and never once an event has arrived. The provider gives `events` in order, then fails with `error` if the case has one, and else ends. Keys are snake_case, as the wires write them.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "description",
+        "provider",
+        "request",
+        "answers",
+        "events"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the case shows."
+        },
+        "provider": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+                "api_key": {
+                    "type": "string",
+                    "description": "The key that the wire sends, and that no error shows."
+                },
+                "base_url": {
+                    "type": "string",
+                    "description": "The wire's base URL, in place of its default: https://api.anthropic.com/v1, https://api.openai.com/v1, and none for a compatible endpoint."
+                },
+                "default_model": {
+                    "type": "string",
+                    "description": "The model of a request that names none, in place of the wire's: claude-sonnet-5-5 for anthropic, gpt-6.2-sol for openai, and none for a compatible endpoint, which then fails without sending."
+                }
+            },
+            "description": "The provider's settings."
+        },
+        "request": {
+            "$ref": "#/$defs/StepRequest"
+        },
+        "sends": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "method",
+                "url",
+                "headers",
+                "body"
+            ],
+            "properties": {
+                "method": {
+                    "const": "POST"
+                },
+                "url": {
+                    "type": "string",
+                    "description": "The URL, the base URL's endpoint."
+                },
+                "headers": {
+                    "type": "object",
+                    "description": "Headers that each request carries, by their lowercase names, among others.",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "body": {
+                    "type": "object",
+                    "description": "The JSON body of each request, whole: an object's keys in any order."
+                }
+            },
+            "description": "What each request sends. None when the provider fails before sending."
+        },
+        "answers": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Answer"
+            }
+        },
+        "events": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/StepEvent"
+            }
+        },
+        "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+                "status": {
+                    "type": "integer",
+                    "description": "The HTTP status of the last answer, when the step failed on one."
+                },
+                "hides": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Texts that the error's message doesn't hold."
+                }
+            },
+            "description": "How the step fails, after its events."
+        }
+    },
+    "$defs": {
+        "StepRequest": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "messages"
+            ],
+            "properties": {
+                "model": {
+                    "type": "string",
+                    "description": "The model, or none for the provider's default."
+                },
+                "instructions": {
+                    "type": "string",
+                    "description": "Words for the model before the messages."
+                },
+                "messages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Message"
+                    }
+                },
+                "tools": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ToolDefinition"
+                    }
+                },
+                "max_tokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The most tokens that the step writes."
+                }
+            },
+            "description": "One step of a model."
+        },
+        "Message": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "role",
+                "content"
+            ],
+            "properties": {
+                "role": {
+                    "enum": [
+                        "user",
+                        "assistant",
+                        "tool"
+                    ],
+                    "description": "A user's message, a step's answer, or the results of its tool calls."
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ContentPart"
+                    }
+                },
+                "replay_blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "description": "An assistant message's blocks of the provider's own, which it sends back as they came within a run: Anthropic's thinking blocks, the Responses API's reasoning items."
+                }
+            }
+        },
+        "ContentPart": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "text"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "text"
+                        },
+                        "text": {
+                            "type": "string"
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "id",
+                        "name",
+                        "arguments"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "tool_call"
+                        },
+                        "id": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "arguments": {
+                            "type": "object"
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "id",
+                        "name",
+                        "output"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "tool_result"
+                        },
+                        "id": {
+                            "type": "string",
+                            "description": "The call's ID."
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "output": {
+                            "type": "string",
+                            "description": "What the model reads."
+                        },
+                        "failed": {
+                            "type": "boolean",
+                            "description": "Whether the call failed, which the wire tells the model where it can."
+                        },
+                        "denied": {
+                            "type": "boolean",
+                            "description": "Whether the user declined the call, as a failure."
+                        }
+                    }
+                }
+            ]
+        },
+        "ToolDefinition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "name",
+                "description",
+                "parameters"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "parameters": {
+                    "type": "object",
+                    "description": "The JSON Schema of the call's arguments."
+                }
+            }
+        },
+        "ToolCall": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "id",
+                "name",
+                "arguments"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "arguments": {
+                    "type": "object",
+                    "description": "The call's arguments, parsed."
+                }
+            }
+        },
+        "Usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "input_tokens",
+                "output_tokens"
+            ],
+            "properties": {
+                "input_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Every token that the step read, those of a prompt cache included."
+                },
+                "output_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Every token that the step wrote, its reasoning included."
+                },
+                "cache_read_input_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Input tokens read from a prompt cache, when the provider counts some."
+                },
+                "cache_write_input_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Input tokens written to a prompt cache, when the provider counts some."
+                },
+                "reasoning_tokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Output tokens of reasoning, when the provider counts some."
+                }
+            },
+            "description": "Tokens as the provider counts them. A count of zero is left out."
+        },
+        "StepEvent": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "delta"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "text_delta"
+                        },
+                        "delta": {
+                            "type": "string"
+                        }
+                    },
+                    "description": "A piece of the answer's text, a refusal's included."
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "id",
+                        "name",
+                        "arguments"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "tool_call"
+                        },
+                        "id": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        },
+                        "arguments": {
+                            "type": "object",
+                            "description": "The call's arguments, parsed."
+                        }
+                    },
+                    "description": "A tool call, once its arguments are whole."
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "input_tokens",
+                        "output_tokens"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "usage"
+                        },
+                        "input_tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Every token that the step read, those of a prompt cache included."
+                        },
+                        "output_tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Every token that the step wrote, its reasoning included."
+                        },
+                        "cache_read_input_tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Input tokens read from a prompt cache, when the provider counts some."
+                        },
+                        "cache_write_input_tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Input tokens written to a prompt cache, when the provider counts some."
+                        },
+                        "reasoning_tokens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Output tokens of reasoning, when the provider counts some."
+                        }
+                    },
+                    "description": "The step's tokens so far, each time the provider counts them."
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "text",
+                        "tool_calls",
+                        "finish_reason",
+                        "usage",
+                        "replay_blocks"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "finish"
+                        },
+                        "text": {
+                            "type": "string"
+                        },
+                        "tool_calls": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/ToolCall"
+                            }
+                        },
+                        "finish_reason": {
+                            "enum": [
+                                "stop",
+                                "tool_calls",
+                                "length",
+                                "content_filter",
+                                "unknown"
+                            ]
+                        },
+                        "usage": {
+                            "$ref": "#/$defs/Usage"
+                        },
+                        "replay_blocks": {
+                            "type": "array",
+                            "items": {
+                                "type": "object"
+                            },
+                            "description": "The step's blocks to send back within the run."
+                        }
+                    },
+                    "description": "The step's end, with all that it gave."
+                }
+            ]
+        },
+        "Answer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "status": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                },
+                "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "body": {
+                    "type": "object",
+                    "description": "A refusal's JSON body."
+                },
+                "events": {
+                    "type": "array",
+                    "description": "A 200's server-sent events, each written as `event:` when it has a name, then `data:`, then a blank line.",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "data"
+                        ],
+                        "properties": {
+                            "event": {
+                                "type": "string"
+                            },
+                            "data": {
+                                "type": [
+                                    "object",
+                                    "string"
+                                ],
+                                "description": "The event's JSON, or its text as it is, such as [DONE]."
+                            }
+                        }
+                    }
+                }
+            },
+            "description": "What the provider's endpoint answers to one request."
+        }
+    }
+}
