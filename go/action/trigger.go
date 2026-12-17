@@ -3,6 +3,7 @@ package action
 import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -27,7 +28,7 @@ type trigger[T any] struct {
 //
 //	action.NewRecordAction(SubmitForReview{}).Label(portal.Label(PortalSubmitForReview))
 func (t *trigger[T]) Label[L i18n.Words](label L) T {
-	t.label, t.catalogLabel = i18n.WordsOf(label)
+	t.label, t.catalogLabel = messages.WordsOf(label)
 
 	return t.self
 }
@@ -78,7 +79,7 @@ func (t *trigger[T]) Badge() T {
 // Tooltip sets the text that shows as the pointer rests on the trigger:
 // words, or a catalog's label, which reads in the request's locale.
 func (t *trigger[T]) Tooltip[L i18n.Words](tooltip L) T {
-	t.tooltip, t.tooltipKey = i18n.WordsOf(tooltip)
+	t.tooltip, t.tooltipKey = messages.WordsOf(tooltip)
 
 	return t.self
 }
@@ -185,7 +186,7 @@ type modal[T any] struct {
 // ModalHeading sets the modal's heading in place of the action's label:
 // words, or a catalog's label, which reads in the request's locale.
 func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
-	m.heading, m.headingKey = i18n.WordsOf(heading)
+	m.heading, m.headingKey = messages.WordsOf(heading)
 
 	return m.self
 }
@@ -193,7 +194,7 @@ func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
 // ModalDescription sets the text under the modal's heading: words, or a
 // catalog's label.
 func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
-	m.description, m.descriptionKey = i18n.WordsOf(description)
+	m.description, m.descriptionKey = messages.WordsOf(description)
 
 	return m.self
 }
@@ -201,7 +202,7 @@ func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
 // ModalSubmitActionLabel sets the label of the modal's button that runs the
 // action: words, or a catalog's label.
 func (m *modal[T]) ModalSubmitActionLabel[L i18n.Words](label L) T {
-	m.submitLabel, m.submitLabelKey = i18n.WordsOf(label)
+	m.submitLabel, m.submitLabelKey = messages.WordsOf(label)
 
 	return m.self
 }

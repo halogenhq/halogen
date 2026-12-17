@@ -507,7 +507,7 @@ func runHeaderAction(p *panel, r *web.Request, bound []bind.ActionItem, slug str
 		return web.Fail(err)
 	}
 	var result *bind.Result
-	err = inPanelTransaction(p, r, func(r *web.Request) error {
+	err = pages.runTransaction(r, action, false, func(r *web.Request) error {
 		// The action may write the stored files before it fails.
 		stored.Hold(r)
 		result, err = action.Handle(r, nil, input)

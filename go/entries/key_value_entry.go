@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -31,7 +32,7 @@ func NewKeyValueEntry[V any](field *V) *KeyValueEntry {
 // KeyLabel sets the heading of the keys' column: words, or a catalog's
 // label, which reads in the request's locale.
 func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 	e.pairs.KeyLabel = &words
 	e.setText("keyLabel", key)
 
@@ -41,7 +42,7 @@ func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
 // ValueLabel sets the heading of the values' column: words, or a catalog's
 // label.
 func (e *KeyValueEntry) ValueLabel[T i18n.Words](label T) *KeyValueEntry {
-	words, key := i18n.WordsOf(label)
+	words, key := messages.WordsOf(label)
 	e.pairs.ValueLabel = &words
 	e.setText("valueLabel", key)
 

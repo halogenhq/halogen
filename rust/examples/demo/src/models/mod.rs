@@ -30,7 +30,9 @@ pub use collaboration_draft::CollaborationDraft;
 pub use comment::{Comment, CommentFactory, CommentPolicy, CommentStatus};
 pub use database_notification::DatabaseNotification;
 pub use discussion_message::DiscussionMessage;
-pub use issue::{HeadingBlock, Issue, IssueFactory, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock};
+pub use issue::{
+    HeadingBlock, Issue, IssueFactory, IssuePolicy, IssueSection, IssueStatus, Leadable, SponsorBlock, StoryBlock,
+};
 pub use meetup::{Audience, Level, Meetup, MeetupFactory, MeetupKind, MeetupPolicy, Speaker};
 pub use oauth_authorization_code::OauthAuthorizationCode;
 pub use oauth_client::OauthClient;

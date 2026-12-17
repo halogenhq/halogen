@@ -1186,8 +1186,8 @@ fn go_includes_name_regions_their_rust_page_includes() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-/// The upgrade guides of the releases before the newest, `upgrade/0-3` beside the newest
-/// `upgrade/0-4`.
+/// The upgrade guides of the releases before the newest, `upgrade/0-4` beside the newest
+/// `upgrade/0-5`.
 fn historic_upgrade_guides() -> BTreeSet<String> {
     let version = |name: &str| -> Option<Vec<u32>> {
         name.split('-').map(|part| part.parse().ok()).collect()

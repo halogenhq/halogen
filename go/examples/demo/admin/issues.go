@@ -70,6 +70,16 @@ func Issues() *Resource[models.Issue] {
 						form.NewTextInput(&i.Preheader).
 							MaxLength(150).
 							HelperText("The line that email clients show after the subject."),
+						// The week opens with an article, or with the meetup
+						// that comes up.
+						form.NewMorphToSelect(&i.Lead,
+							form.NewMorphToSelectType[models.Post]("title"),
+							form.NewMorphToSelectType[models.Meetup]("title").
+								QueryFunc(func(query *model.Builder[models.Meetup], _ *models.User) *model.Builder[models.Meetup] {
+									return query.WhereNull("cancelled_at")
+								}).
+								OptionDescriptionFunc(meetupTime),
+						),
 						// The note greets each reader by name, which the send
 						// fills in. Email clients mangle tables, so its
 						// toolbar has none.
@@ -153,9 +163,12 @@ func Issues() *Resource[models.Issue] {
 type SendTestIssue struct{}
 
 // Definition shows it as a button, disabled for an issue without a section.
+// The mail server may take seconds to answer, while the desk goes on with
+// the issue, so it runs in no transaction.
 func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
 	return d.Label("Send test").
 		Button().
+		WithoutDatabaseTransactions().
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
 }
 
@@ -257,11 +270,22 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 }
 
 // IssueEmail is an issue as a reader receives it: the editor's note, its
-// merge tags filled in for the reader, then each section.
+// merge tags filled in for the reader, then what the issue leads with and
+// each section.
 type IssueEmail struct {
 	Issue   *models.Issue
 	Subject string
 	Intro   template.HTML
+	Lead    *IssueLead
+}
+
+// IssueLead is what an issue leads with, as its email shows it: a post with
+// its excerpt, linked to its page on the website once it's public, or a
+// meetup with its time.
+type IssueLead struct {
+	Title   string
+	URL     string
+	Summary string
 }
 
 // Build returns the issue's message.
@@ -271,7 +295,11 @@ func (m IssueEmail) Build() mail.Message {
 
 // value gives each merge tag of the note for the email's reader.
 func issueEmail(ctx context.Context, issue *models.Issue, value func(models.SubscriberTag) string) (IssueEmail, error) {
-	email := IssueEmail{Issue: issue, Subject: issue.Subject}
+	lead, err := issueLead(ctx, issue)
+	if err != nil {
+		return IssueEmail{}, err
+	}
+	email := IssueEmail{Issue: issue, Subject: issue.Subject, Lead: lead}
 	if issue.Intro == nil {
 		return email, nil
 	}
@@ -288,6 +316,54 @@ func issueEmail(ctx context.Context, issue *models.Issue, value func(models.Subs
 	email.Intro = template.HTML(intro)
 
 	return email, err
+}
+
+// An issue whose post or meetup was deleted leads with nothing.
+func issueLead(ctx context.Context, issue *models.Issue) (*IssueLead, error) {
+	if issue.LeadType == nil || issue.LeadID == nil {
+		return nil, nil
+	}
+	lead, err := model.FindMorph[models.Leadable](ctx, *issue.LeadType, *issue.LeadID)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch lead := lead.(type) {
+	case *models.Post:
+		shown := &IssueLead{Title: lead.Title}
+		if lead.Excerpt != nil {
+			shown.Summary = *lead.Excerpt
+		}
+		if lead.IsPublic(date.Now(ctx)) {
+			shown.URL, err = postPage(ctx, lead.PublicationID, lead.Slug)
+		}
+		return shown, err
+	case *models.Meetup:
+		return &IssueLead{Title: lead.Title, Summary: meetupTime(lead)}, nil
+	}
+
+	return nil, nil
+}
+
+// meetupTime is when meetup starts, in the newsletter's time zone.
+func meetupTime(meetup *models.Meetup) string {
+	zone, err := time.LoadLocation(sendZone)
+	if err != nil {
+		return ""
+	}
+
+	return meetup.StartsAt.In(zone).Format("Monday 2 January 2006, 15:04")
+}
+
+func postPage(ctx context.Context, publication int64, slug string) (string, error) {
+	title, err := model.Find[models.Publication](ctx, publication)
+	if err != nil {
+		return "", err
+	}
+
+	return urls.Route(ctx, "posts.show", "publication", title.Slug, "post", slug)
 }
 
 // fillStory starts a story that is one of the magazine's posts from the
@@ -311,11 +387,7 @@ func fillStory(s *models.StoryBlock) func(ctx context.Context, state *form.State
 		}
 		address := post.CanonicalURL
 		if post.IsPublic(date.Now(ctx)) {
-			title, err := model.Find[models.Publication](ctx, publication)
-			if err != nil {
-				return err
-			}
-			page, err := urls.Route(ctx, "posts.show", "publication", title.Slug, "post", post.Slug)
+			page, err := postPage(ctx, publication, post.Slug)
 			if err != nil {
 				return err
 			}

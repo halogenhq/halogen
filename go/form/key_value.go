@@ -7,6 +7,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -41,7 +42,7 @@ func NewKeyValue[V any](field *V) *KeyValue {
 // KeyLabel sets the heading of the keys' column in place of the catalog's.
 func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
-	k.keyLabel, key = i18n.WordsOf(label)
+	k.keyLabel, key = messages.WordsOf(label)
 	k.set("keyLabel", key)
 
 	return k
@@ -51,7 +52,7 @@ func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
 // catalog's.
 func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 	var key *i18n.Label
-	k.valueLabel, key = i18n.WordsOf(label)
+	k.valueLabel, key = messages.WordsOf(label)
 	k.set("valueLabel", key)
 
 	return k
@@ -60,7 +61,7 @@ func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
 // KeyPlaceholder sets the text that an empty key input shows.
 func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
-	k.keyPlaceholder, key = i18n.WordsOf(placeholder)
+	k.keyPlaceholder, key = messages.WordsOf(placeholder)
 	k.set("keyPlaceholder", key)
 
 	return k
@@ -69,7 +70,7 @@ func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
 // ValuePlaceholder sets the text that an empty value input shows.
 func (k *KeyValue) ValuePlaceholder[T i18n.Words](placeholder T) *KeyValue {
 	var key *i18n.Label
-	k.valuePlaceholder, key = i18n.WordsOf(placeholder)
+	k.valuePlaceholder, key = messages.WordsOf(placeholder)
 	k.set("valuePlaceholder", key)
 
 	return k

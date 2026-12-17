@@ -13,6 +13,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/richtext"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,7 @@ import (
 // private disk's, takes a signed URL of the attachments' disk. A mention
 // shows as the editor shows it, @ and its label.
 type Renderer struct {
-	rules      *Rules
+	rules      *richtext.Rules
 	colors     []*TextColor
 	blocks     []Block
 	extensions []Extension
@@ -102,13 +103,19 @@ func (r *Renderer) FileAttachmentsVisibility(visibility schema.FileVisibility) *
 	return r
 }
 
-func (r *Renderer) rulesOf() *Rules {
+func (r *Renderer) rulesOf() *richtext.Rules {
 	if r.rules == nil {
 		names := make([]string, len(r.colors))
 		for i, color := range r.colors {
 			names[i] = color.name
 		}
-		r.rules = &Rules{Colors: names, Schemes: r.schemes, Blocks: r.blocks, Extensions: r.extensions, Mentions: true, EveryMergeTag: true}
+		r.rules = &richtext.Rules{Colors: names, Schemes: r.schemes, Mentions: true, EveryMergeTag: true}
+		for _, block := range r.blocks {
+			r.rules.Blocks = append(r.rules.Blocks, block)
+		}
+		for _, extension := range r.extensions {
+			r.rules.Extensions = append(r.rules.Extensions, richtext.Extension(extension))
+		}
 	}
 
 	return r.rules
@@ -116,14 +123,12 @@ func (r *Renderer) rulesOf() *Rules {
 
 // HTML renders content, stored HTML.
 func (r *Renderer) HTML(ctx context.Context, content string) (string, error) {
-	rendered, err := r.replaceNodes(ctx, SanitizeHTML(content, r.rulesOf()))
+	rendered, err := r.replaceNodes(ctx, richtext.SanitizeHTML(content, r.rulesOf()))
 	if err != nil {
 		return "", err
 	}
 
-	return showAttachments(rendered, func(path string) (string, error) {
-		return r.storage.URL(ctx, path)
-	}, func(image *html.Token) bool { return attribute(*image, "src") == "" })
+	return richtext.ShowMissingAttachments(rendered, func(path string) (string, error) { return r.storage.URL(ctx, path) })
 }
 
 // Document renders document, a stored TipTap JSON document, as the HTML
@@ -160,18 +165,19 @@ func (r *Renderer) replaceNodes(ctx context.Context, content string) (string, er
 			rendered.WriteString(raw)
 			continue
 		}
-		switch attribute(token, "data-type") {
+		switch richtext.Attribute(token, "data-type") {
 		case "customBlock":
-			if block, ok := r.rulesOf().Block(attribute(token, "data-id")); ok {
-				html, err := block.Render(ctx, jsontext.Value(attribute(token, "data-config")))
+			id := richtext.Attribute(token, "data-id")
+			if i := slices.IndexFunc(r.blocks, func(block Block) bool { return block.BlockID() == id }); i >= 0 {
+				html, err := r.blocks[i].Render(ctx, jsontext.Value(richtext.Attribute(token, "data-config")))
 				if err != nil {
-					return "", fmt.Errorf("the %s block: %w", block.BlockID(), err)
+					return "", fmt.Errorf("the %s block: %w", id, err)
 				}
 				rendered.WriteString(html)
 			}
 			skipping, depth = atom.Div, 1
 		case "mergeTag":
-			name := attribute(token, "data-id")
+			name := richtext.Attribute(token, "data-id")
 			value, ok := "", false
 			if r.mergeTag != nil {
 				value, ok = r.mergeTag(name)
@@ -179,7 +185,7 @@ func (r *Renderer) replaceNodes(ctx context.Context, content string) (string, er
 			if !ok {
 				value = "{{ " + name + " }}"
 			}
-			rendered.WriteString(escapeText(value))
+			rendered.WriteString(richtext.EscapeText(value))
 			skipping, depth = atom.Span, 1
 		default:
 			rendered.WriteString(raw)
@@ -205,7 +211,7 @@ func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 		return nil
 	}
 	wrap := func(name string, attributes []html.Attribute) {
-		out.WriteString(OpeningTag(name, attributes))
+		out.WriteString(richtext.OpeningTag(name, attributes))
 		writeChildren(node, colors, out)
 		out.WriteString("</" + name + ">")
 	}
@@ -253,7 +259,7 @@ func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 				attributes = append(attributes, html.Attribute{Key: name, Val: value})
 			}
 		}
-		out.WriteString(OpeningTag("img", attributes))
+		out.WriteString(richtext.OpeningTag("img", attributes))
 	case "lead":
 		wrap("div", []html.Attribute{{Key: "class", Val: "lead"}})
 	case "details":
@@ -287,7 +293,7 @@ func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 	case "customBlock":
 		id, _ := text("id")
 		config, _ := json.Marshal(attrs["config"])
-		out.WriteString(OpeningTag("div", []html.Attribute{{Key: "data-type", Val: "customBlock"}, {Key: "data-id", Val: id}, {Key: "data-config", Val: string(config)}}))
+		out.WriteString(richtext.OpeningTag("div", []html.Attribute{{Key: "data-type", Val: "customBlock"}, {Key: "data-id", Val: id}, {Key: "data-config", Val: string(config)}}))
 		out.WriteString("</div>")
 	case "mention":
 		label, _ := text("label")
@@ -295,16 +301,16 @@ func writeNode(node map[string]any, colors []*TextColor, out *strings.Builder) {
 		if !ok {
 			id, _ = number("id")
 		}
-		out.WriteString(OpeningTag("span", []html.Attribute{
+		out.WriteString(richtext.OpeningTag("span", []html.Attribute{
 			{Key: "data-type", Val: "mention"}, {Key: "data-id", Val: id}, {Key: "data-label", Val: label},
 			{Key: "data-mention-suggestion-char", Val: "@"},
 		}))
-		out.WriteString(escapeText("@" + label))
+		out.WriteString(richtext.EscapeText("@" + label))
 		out.WriteString("</span>")
 	case "mergeTag":
 		id, _ := text("id")
-		out.WriteString(OpeningTag("span", []html.Attribute{{Key: "data-type", Val: "mergeTag"}, {Key: "data-id", Val: id}}))
-		out.WriteString(escapeText("{{ " + id + " }}"))
+		out.WriteString(richtext.OpeningTag("span", []html.Attribute{{Key: "data-type", Val: "mergeTag"}, {Key: "data-id", Val: id}}))
+		out.WriteString(richtext.EscapeText("{{ " + id + " }}"))
 		out.WriteString("</span>")
 	default:
 		writeChildren(node, colors, out)
@@ -360,10 +366,10 @@ func writeText(node map[string]any, colors []*TextColor, out *strings.Builder) {
 		}
 	}
 	for _, e := range elements {
-		out.WriteString(OpeningTag(e.name, e.attributes))
+		out.WriteString(richtext.OpeningTag(e.name, e.attributes))
 	}
 	text, _ := node["text"].(string)
-	out.WriteString(escapeText(text))
+	out.WriteString(richtext.EscapeText(text))
 	for i := len(elements) - 1; i >= 0; i-- {
 		out.WriteString("</" + elements[i].name + ">")
 	}

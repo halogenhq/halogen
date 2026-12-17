@@ -167,6 +167,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
     pub(crate) fn header<A: PanelResourceAction<U>>() -> Self {
         let definition = A::definition(ActionDefinition::new()).spec;
         assert_not_bulk(A::NAME, &definition);
+        definition.assert_no_transaction_to_leave(A::NAME);
         let mut action = defined::<A, U>(A::NAME, definition);
         action.schema.resource_action = true;
         Self {

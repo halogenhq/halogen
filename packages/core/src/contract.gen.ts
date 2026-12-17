@@ -425,21 +425,21 @@ export interface HalogenContractV1Flash {
     [k: string]: unknown;
 }
 /**
- * A save that another user's save overtook: nothing was written, and the form merges the record's
- * current values, field by field.
+ * A save that another user's save overtook: nothing was written, and the form merges the current
+ * values of the record, or of the page, field by field.
  *
  * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
  * via the `definition` "Conflict".
  */
 export interface Conflict {
     /**
-     * The record's current values of the fields the form shows, by column.
+     * The current values of the fields that the form shows, by column.
      */
     theirs: {
         [k: string]: unknown;
     };
     /**
-     * The record's current version, which the next save sends back.
+     * The current version, which the next save sends back.
      */
     version: RecordVersion;
 }
@@ -4032,8 +4032,8 @@ export interface ActivityEntry {
      */
     createdAt: string;
     /**
-     * The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,
-     * such as `logged_in`.
+     * The event: `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security
+     * event's, such as `logged_in`.
      */
     event: string;
     /**
@@ -4062,11 +4062,11 @@ export interface ActivityEntry {
      */
     recordUrl?: string;
     /**
-     * The slug of the record's resource, when the entry has one.
+     * The slug of the record's resource, or of the page whose form was saved, when the entry has one.
      */
     resource?: string;
     /**
-     * What one record of the resource is called, such as "post".
+     * What one record of the resource is called, such as "post", or the title of the page.
      */
     resourceLabel?: string;
 }
@@ -6651,7 +6651,9 @@ export type Select = FieldBase & {
     searchPrompt?: string;
     /**
      * Whether the server finds the options as the user types, from the field-options endpoint's
-     * `?search=`, rather than the select holding them.
+     * `?search=`, rather than the select holding them. With `optionsFrom`, each search carries the
+     * values of those fields as `parent`, the select offers nothing while one of them has no value,
+     * and a change of one clears the choice, as the type of a polymorphic relation does its record.
      */
     searchResults?: boolean;
     /**

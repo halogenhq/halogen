@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -59,7 +60,7 @@ func (f *QueryFilter) AlwaysVisible() *QueryFilter {
 // Label sets the filter's label in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *QueryFilter) Label[T i18n.Words](label T) *QueryFilter {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }
@@ -164,7 +165,7 @@ func (f *FormQueryFilter[I]) AlwaysVisible() *FormQueryFilter[I] {
 // Label sets the filter's label in place of the one its name gives: words,
 // or a catalog's label, which reads in the request's locale.
 func (f *FormQueryFilter[I]) Label[T i18n.Words](label T) *FormQueryFilter[I] {
-	f.label, f.labelKey = i18n.WordsOf(label)
+	f.label, f.labelKey = messages.WordsOf(label)
 
 	return f
 }

@@ -551,6 +551,55 @@ describe('SelectField with options from another field', () => {
     });
 });
 
+describe('SelectField that searches the options of another field', () => {
+    const lead: Select = {
+        name: 'lead_id',
+        label: 'Lead',
+        required: false,
+        nullable: true,
+        optionsFrom: 'lead_type',
+        searchable: true,
+        searchResults: true,
+    };
+
+    it('searches those of its value, and nothing while it has none', async () => {
+        const request = vi.fn(async ({ params }: { params: { parent: string } }) => ({
+            data: JSON.stringify([{ value: '3', label: `The ${params.parent}` }]),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parent: FormDataConvertible) => void = () => {};
+        function Lead(props: Contract) {
+            const [parent, setParent] = useState<FormDataConvertible>('post');
+            set = setParent;
+            return (
+                <SelectField
+                    component={lead}
+                    optionsUrl={url}
+                    parentValue={parent}
+                    optionLabel="Rust 1.92"
+                    {...props}
+                />
+            );
+        }
+        const { onChange } = controlled('7', (props) => <Lead {...props} />);
+        expect(screen.getByRole('combobox')).toHaveProperty('value', 'Rust 1.92');
+        expect(request, 'the search waits for the user').not.toHaveBeenCalled();
+
+        act(() => set('meetup'));
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Th' } });
+        await waitFor(() =>
+            expect(request).toHaveBeenLastCalledWith(
+                expect.objectContaining({ params: { parent: 'meetup', search: 'Th', page: 1 } }),
+            ),
+        );
+        fireEvent.click(await screen.findByRole('option', { name: 'The meetup' }));
+        expect(onChange).toHaveBeenLastCalledWith('3');
+
+        act(() => set(null));
+        expect(screen.getByRole('combobox')).toHaveProperty('disabled', true);
+    });
+});
+
 describe('SelectField as a combobox', () => {
     it.each<[string, Partial<Select>]>([
         ['a select', { options }],

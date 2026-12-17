@@ -1,10 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, MorphTo, MorphType, create, factory, model, morph};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Publication, User};
+use crate::models::{Meetup, Post, Publication, User};
 
 /// Where an issue is on its way to the readers.
 #[derive(
@@ -55,6 +55,13 @@ pub enum IssueSection {
     Sponsor(SponsorBlock),
 }
 
+/// What an issue leads with: one of the magazine's posts, or the meetup that comes up.
+#[morph]
+pub enum Leadable {
+    Post(Post),
+    Meetup(Meetup),
+}
+
 /// An issue of the newsletter, composed in the panel and sent to the subscribers.
 #[model]
 pub struct Issue {
@@ -66,6 +73,8 @@ pub struct Issue {
     pub subject: String,
     /// The line that email clients show after the subject.
     pub preheader: Option<String>,
+    pub lead_type: Option<MorphType<Leadable>>,
+    pub lead_id: Option<i64>,
     /// The editor's note that opens the issue, in HTML, which greets each reader through its merge
     /// tags.
     pub intro: Option<String>,
@@ -84,6 +93,9 @@ pub struct Issue {
 
     #[belongs_to]
     pub publication: BelongsTo<Publication>,
+    /// None once its post or its meetup is deleted.
+    #[morph_to]
+    pub lead: MorphTo<Option<Leadable>>,
 }
 
 /// The editors compose and send the newsletter; everyone else reads it.

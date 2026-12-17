@@ -229,7 +229,7 @@ func TestTheServerRefusesWhatMCPsTransportForbids(t *testing.T) {
 	mcp.WithHeader("Origin", "https://evil.test").Call("tools/list", nil).AssertForbidden()
 
 	// The server keeps no session, so it has no stream to open or end.
-	token := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, client.Context(), models.RoleEditor), ai.NewAccessToken{})
+	token := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, client.Context(), models.RoleEditor), ai.TokenOptions{})
 	browser := client.NewBrowser().WithToken(token)
 	browser.Get(newsroomMCP).AssertStatus(http.StatusMethodNotAllowed)
 	browser.Delete(newsroomMCP).AssertStatus(http.StatusMethodNotAllowed)

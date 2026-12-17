@@ -56,19 +56,6 @@ func TestALabelIsNamedByItsKeyInEveryLocale(t *testing.T) {
 	}
 }
 
-func TestWordsReadInEnglishAtBootWithTheLabelThatARequestReads(t *testing.T) {
-	if words, label := i18n.WordsOf("Newsroom"); words != "Newsroom" || label != nil {
-		t.Errorf("WordsOf(Newsroom) = %q, %v, want the words and no label", words, label)
-	}
-	words, label := i18n.WordsOf(forgeCatalog().Label(forgeCalendar))
-	if words != "Calendar" || label == nil {
-		t.Fatalf("WordsOf = %q, %v, want en's message and its label", words, label)
-	}
-	if got := label.Message(i18n.WithLocale(context.Background(), "vi")); got != "Lịch" {
-		t.Errorf("the label reads %q in vi", got)
-	}
-}
-
 func TestLabelsAreEqualByTheirWordsOrTheirCatalogsKey(t *testing.T) {
 	catalog := forgeCatalog()
 	calendar := catalog.Label(forgeCalendar)

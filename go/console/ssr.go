@@ -11,24 +11,24 @@ import (
 	"halogenhq.dev/halogen/internal/ssr"
 )
 
-// SSR is halogen:ssr, which writes what renders the pages of the panels
+// ssrCommand is halogen:ssr, which writes what renders the pages of the panels
 // with Panel.SSR on the server to bootstrap/ssr: the renderer's halogen.js,
 // the panels' messages and versions in halogen.json, and app.js, which
 // serves them, unless the application has one of its own. Run it on each
 // deploy, after the application's frontend builds and before
 // node bootstrap/ssr/app.js starts.
-type SSR struct{}
+type ssrCommand struct{}
 
 // Name returns the command's name.
-func (*SSR) Name() string { return "halogen:ssr" }
+func (*ssrCommand) Name() string { return "halogen:ssr" }
 
 // Description returns the command's summary.
-func (*SSR) Description() string {
+func (*ssrCommand) Description() string {
 	return "Write the panels' server-side rendering to bootstrap/ssr"
 }
 
 // Run writes the files of the panels that render on the server.
-func (*SSR) Run(ctx context.Context, c *console.Console) error {
+func (*ssrCommand) Run(ctx context.Context, c *console.Console) error {
 	var renderer []byte
 	var panels ssr.Panels
 	var first string

@@ -37,6 +37,8 @@ pub(crate) use fields::file_upload::{
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
+pub use fields::morph_to_select::{IntoMorphToSelectTypes, MorphToSelect, MorphToSelectType};
+pub(crate) use fields::morph_to_select::{MorphOptions, Written};
 pub use fields::one_time_code_input::OneTimeCodeInput;
 pub use fields::radio::Radio;
 pub use fields::relation::OPTIONS_LIMIT;

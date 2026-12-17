@@ -658,6 +658,8 @@ pub(crate) fn check_item_form(form: &FormSpec, items: &str, are: ItemsAre) {
             Some("a has-many repeater: only a form's own fields or a has-many repeater's items can")
         } else if item.relationship().is_some_and(|options| options.opens_modals()) {
             Some("a select with option forms or a table, which only a form's own fields open")
+        } else if item.morph().is_some() {
+            Some("a `MorphToSelect`'s, which only a form's own fields are")
         } else {
             None
         };

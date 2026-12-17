@@ -46,10 +46,10 @@ func TestTheStubsArePackagesReacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != len(halogen.StubNames) || len(stubs) != len(halogen.StubNames) {
-		t.Errorf("packages/react has %d stubs and the renderer %d, not one of each of %v", len(files), len(stubs), halogen.StubNames)
+	if len(files) != len(bundle.Stubs) || len(stubs) != len(bundle.Stubs) {
+		t.Errorf("packages/react has %d stubs and the renderer %d, not one of each of %v", len(files), len(stubs), bundle.Stubs)
 	}
-	for _, name := range halogen.StubNames {
+	for _, name := range bundle.Stubs {
 		matches, err := filepath.Glob(filepath.Join(source, name+".*stub"))
 		if err != nil || len(matches) != 1 {
 			t.Fatalf("packages/react has no %s stub: %v", name, err)
@@ -194,7 +194,11 @@ func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 		}
 	}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
-	for _, module := range slices.Concat(halogen.HalogenModules, renderer.Bundle().SharedModules) {
+	modules := slices.Clone(renderer.Bundle().SharedModules)
+	for _, module := range bundle.Modules {
+		modules = append(modules, halogen.SharedModule(module))
+	}
+	for _, module := range modules {
 		if !slices.Contains(entries, module.Entry) {
 			t.Errorf("the manifest has no entry %s, of %s", module.Entry, module.Specifier)
 		}

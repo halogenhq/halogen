@@ -1,0 +1,337 @@
+package form
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/messages"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/schema"
+)
+
+// MorphToSelect chooses the record of a morph-to relationship, which is one
+// of several models: the user picks its type, then searches that type's
+// records. It writes the relationship's two columns together.
+type MorphToSelect struct {
+	layout[*MorphToSelect]
+
+	relation     any
+	types        []*MorphToSelectType
+	label        string
+	labelKey     *i18n.Label
+	kind, record *Select
+}
+
+// NewMorphToSelect returns a select of the record of relation, a pointer to
+// the probe's field of a morph-to relationship, among those of types, in
+// order:
+//
+//	form.NewMorphToSelect(&i.Lead,
+//		form.NewMorphToSelectType[models.Post]("title"),
+//		form.NewMorphToSelectType[models.Meetup]("title").Label("Event"),
+//	)
+//
+// Each type's options come from its model's resource in the panel, within
+// that resource's scope, for a user whom it lets list its records, as those
+// of [Select.Relationship] do, and the panel fails to boot without one. A
+// write may only choose one of those options, or keep the type and the key
+// that the record holds. A relationship of nullable columns takes both or
+// neither, and any other requires a record.
+func NewMorphToSelect[I any](relation *I, types ...*MorphToSelectType) *MorphToSelect {
+	m := &MorphToSelect{relation: relation, types: types, kind: &Select{}, record: &Select{searchable: true}}
+	m.self = m
+	m.kind.field, m.record.field = newField(m.kind, nil), newField(m.record, nil)
+	m.record.ColumnSpan(2)
+
+	return m
+}
+
+func (m *MorphToSelect) selects() []*Select {
+	return []*Select{m.kind, m.record}
+}
+
+// Label sets the label of the relationship, which names its two selects
+// together and the search of its records, in place of the one that its name
+// gives, "Lead" for a Lead: words, or a catalog's label, which reads in the
+// request's locale.
+func (m *MorphToSelect) Label[T i18n.Words](label T) *MorphToSelect {
+	m.label, m.labelKey = messages.WordsOf(label)
+
+	return m
+}
+
+// Placeholder sets the text shown in the empty search of the records.
+func (m *MorphToSelect) Placeholder[T i18n.Words](placeholder T) *MorphToSelect {
+	m.record.Placeholder(placeholder)
+
+	return m
+}
+
+// Required requires a record on every page the relationship is on.
+func (m *MorphToSelect) Required() *MorphToSelect {
+	for _, s := range m.selects() {
+		s.Required()
+	}
+
+	return m
+}
+
+// RequiredOn requires a record on the pages of operations alone.
+func (m *MorphToSelect) RequiredOn(operations ...schema.Operation) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.RequiredOn(operations...)
+	}
+
+	return m
+}
+
+// RequiredWhen requires a record while expression holds over the form's
+// values, in the browser and on the server.
+func (m *MorphToSelect) RequiredWhen(expression *Expression) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.RequiredWhen(expression)
+	}
+
+	return m
+}
+
+// ReadOnly shows the record without letting the user change it: the panel
+// neither validates nor writes it.
+func (m *MorphToSelect) ReadOnly() *MorphToSelect {
+	for _, s := range m.selects() {
+		s.ReadOnly()
+	}
+
+	return m
+}
+
+// EditableFor lets only the users whom ability allows change the
+// relationship, a policy's function without a record. Any other user sees
+// its record read-only, and the panel neither validates nor writes it.
+func (m *MorphToSelect) EditableFor[U any](ability func() auth.Ability[U]) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.EditableFor(ability)
+	}
+
+	return m
+}
+
+// DisabledOn shows the selects disabled on the pages of operations, where
+// the panel neither validates nor writes them.
+func (m *MorphToSelect) DisabledOn(operations ...schema.Operation) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.DisabledOn(operations...)
+	}
+
+	return m
+}
+
+// DisabledWhen disables the selects while expression holds over the form's
+// values, so that they submit nothing.
+func (m *MorphToSelect) DisabledWhen(expression *Expression) *MorphToSelect {
+	for _, s := range m.selects() {
+		s.DisabledWhen(expression)
+	}
+
+	return m
+}
+
+func (m *MorphToSelect) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
+	relation, err := probe.Relation(m.relation)
+	if err != nil {
+		return schema.Component{}, nil, err
+	}
+	if relation.Kind != "morph_to" {
+		return schema.Component{}, nil, fmt.Errorf("the %s relationship is a %s, which relates records of one model, not a morph_to: choose one with a Select's Relationship", relation.Name, relation.Kind)
+	}
+	kind, hasKind := bind.ColumnField(probe.Type(), relation.Name+"_type")
+	key, hasKey := bind.ColumnField(probe.Type(), relation.Name+"_id")
+	if !hasKind || !hasKey {
+		return schema.Component{}, nil, fmt.Errorf("the %s relationship reads the columns %s_type and %s_id, which %s lacks", relation.Name, relation.Name, relation.Name, probe.Model())
+	}
+	m.kind.column = func(*bind.Probe) (bind.Field, error) { return kind, nil }
+	m.record.column = func(*bind.Probe) (bind.Field, error) { return key, nil }
+	morph, options, err := m.morph(probe, relation, kind, key)
+	if err != nil {
+		return schema.Component{}, nil, err
+	}
+	m.kind.options, m.record.morph = options, morph
+	nullable := isNullable(kind.Type) && isNullable(key.Type)
+	if !nullable {
+		m.Required()
+	}
+	label := m.label
+	if label == "" {
+		label = bind.Field{Column: relation.Name}.Label()
+	}
+	m.record.label, m.record.labelKey = label, m.labelKey
+
+	what := fmt.Sprintf("the %s relationship's select", relation.Name)
+	shown, err := m.visibility(probe, outer, what)
+	children, inputs, childErr := bindChildren(probe, shown, what, []Component{m.kind, m.record})
+	if err := errors.Join(err, childErr); err != nil {
+		return schema.Component{}, nil, err
+	}
+	if nullable {
+		for i, input := range inputs {
+			other := inputs[1-i]
+			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.Attribute})
+		}
+	}
+	component, err := schema.ComponentOf(schema.BuiltinComponent{FusedGroup: &schema.FusedGroup{
+		Visibility:  shown.schema(),
+		Children:    children,
+		ColumnOrder: m.columnOrder,
+		ColumnSpan:  m.columnSpan,
+		ColumnStart: m.columnStart,
+		// The record takes two thirds of the row.
+		Columns: new(grid.Columns(3)),
+		Label:   label,
+	}})
+	if key := m.labelKey; key != nil {
+		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+			return map[string]any{"label": key.Message(ctx)}, nil
+		}})
+	}
+
+	return component, inputs, err
+}
+
+func (m *MorphToSelect) morph(probe *bind.Probe, relation bind.Relation, kind, key bind.Field) (*bind.Morph, []schema.SelectOption, error) {
+	morph := &bind.Morph{Kind: kind}
+	var options []schema.SelectOption
+	var problems []error
+	if len(m.types) == 0 {
+		problems = append(problems, fmt.Errorf("the %s relationship's select offers no type of record: give it a NewMorphToSelectType for each model", relation.Name))
+	}
+	for _, t := range m.types {
+		of, err := t.bind(probe, relation, key)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("the %s relationship's select: %w", relation.Name, err))
+			continue
+		}
+		if slices.ContainsFunc(morph.Types, func(other bind.MorphType) bool { return other.Name == of.Name }) {
+			problems = append(problems, fmt.Errorf("the %s relationship's select has two types named %s", relation.Name, of.Name))
+			continue
+		}
+		label := t.label
+		if label == "" {
+			label = bind.Field{Column: of.Name}.Label()
+		}
+		morph.Types, options = append(morph.Types, of), append(options, Option(of.Name, label))
+	}
+
+	return morph, options, errors.Join(problems...)
+}
+
+// MorphToSelectType is a model that a [MorphToSelect] offers the records of,
+// which the user picks by its label before they search its records.
+type MorphToSelectType struct {
+	name        string
+	label       string
+	titleColumn string
+	related     rows.Model
+	// How its records are offered, which a relationship select's setters build.
+	options Select
+}
+
+// NewMorphToSelectType returns the type of the records of R, each shown by
+// its titleColumn, which the search looks in. Its label is R's morph name,
+// as in "Blog post" for blog_post, unless Label sets another.
+func NewMorphToSelectType[R any](titleColumn string) *MorphToSelectType {
+	return &MorphToSelectType{name: model.MorphName[R](), titleColumn: titleColumn, related: rows.ModelOf[R]()}
+}
+
+// Label sets the label that the user picks the type by.
+func (t *MorphToSelectType) Label(label string) *MorphToSelectType {
+	t.label = label
+
+	return t
+}
+
+// QueryFunc narrows the records that the type offers, and that a write may
+// choose, as [Select.QueryFunc] does.
+func (t *MorphToSelectType) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *MorphToSelectType {
+	t.options.QueryFunc(narrow)
+
+	return t
+}
+
+// SearchableColumns searches the model's columns as the user types, in
+// place of the title column.
+func (t *MorphToSelectType) SearchableColumns(columns ...string) *MorphToSelectType {
+	t.options.SearchableColumns(columns...)
+
+	return t
+}
+
+// OptionLabelFunc labels each option with what label gives from its record,
+// in place of its title.
+func (t *MorphToSelectType) OptionLabelFunc[R any](label func(record *R) string) *MorphToSelectType {
+	t.options.OptionLabelFunc(label)
+
+	return t
+}
+
+// OptionDescriptionFunc shows a line under each option's label, which
+// describe gives from its record.
+func (t *MorphToSelectType) OptionDescriptionFunc[R any](describe func(record *R) string) *MorphToSelectType {
+	t.options.OptionDescriptionFunc(describe)
+
+	return t
+}
+
+// OptionImageFunc shows an image before each option's label, whose URL image
+// gives from its record.
+func (t *MorphToSelectType) OptionImageFunc[R any](image func(record *R) string) *MorphToSelectType {
+	t.options.OptionImageFunc(image)
+
+	return t
+}
+
+// OptionsLimit loads at most limit options at a time, rather than 50.
+func (t *MorphToSelectType) OptionsLimit(limit int) *MorphToSelectType {
+	t.options.OptionsLimit(limit)
+
+	return t
+}
+
+func (t *MorphToSelectType) bind(probe *bind.Probe, relation bind.Relation, key bind.Field) (bind.MorphType, error) {
+	if err := errors.Join(t.options.problems...); err != nil {
+		return bind.MorphType{}, err
+	}
+	of := t.related.Type()
+	if !reflect.PointerTo(of).Implements(relation.Related) {
+		return bind.MorphType{}, fmt.Errorf("%s isn't a %s, which the relationship holds: give it the methods of the interface, and list it in laravel.Options.Morphs", of, relation.Related)
+	}
+	own, err := model.KeyField(of)
+	if err != nil {
+		return bind.MorphType{}, err
+	}
+	if valueType(key.Type) != own.Type {
+		return bind.MorphType{}, fmt.Errorf("the %s column, of type %s, can't hold the key of %s, a %s", key.Column, key.Type, of, own.Type)
+	}
+	choices, err := t.options.choices(probe, t.related, t.titleColumn)
+	if err != nil {
+		return bind.MorphType{}, err
+	}
+	records, err := bind.NewRecords(choices)
+	if err != nil {
+		return bind.MorphType{}, err
+	}
+	bound := bind.MorphType{Name: t.name, Related: of, Records: records}
+	if t.options.narrow != nil {
+		bound.NarrowsFor = t.options.narrow.user
+	}
+
+	return bound, nil
+}

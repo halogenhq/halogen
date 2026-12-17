@@ -27,12 +27,12 @@ const halogenModule = "halogenhq.dev/halogen"
 // As @halogenhq/conformance's plugin entry documents them.
 const elementCasesPackages = "@halogenhq/conformance @halogenhq/core @inertiajs/core vitest @testing-library/dom axe-core jsdom"
 
-// MakePlugin is make:halogen-plugin, which writes a plugin with its asset
+// makePluginCommand is make:halogen-plugin, which writes a plugin with its asset
 // module, for the panel's renderer or with --element as custom elements: in
 // the plugins package beside the panel, with the test that a panel with it
 // boots, or with --module, as a repository of its own under packages/, whose
 // Go module other applications install with go get.
-type MakePlugin struct {
+type makePluginCommand struct {
 	dir        string
 	module     bool
 	vendor     string
@@ -42,19 +42,19 @@ type MakePlugin struct {
 }
 
 // Name returns the command's name.
-func (*MakePlugin) Name() string { return "make:halogen-plugin" }
+func (*makePluginCommand) Name() string { return "make:halogen-plugin" }
 
 // Description returns the command's summary.
-func (*MakePlugin) Description() string { return "Create a plugin of the panel" }
+func (*makePluginCommand) Description() string { return "Create a plugin of the panel" }
 
 // Arguments declares NAME, the plugin.
-func (*MakePlugin) Arguments() []laravel.Argument {
+func (*makePluginCommand) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The plugin, such as Redirects", Required: true}}
 }
 
 // Flags declares --dir, the panel's package directory, and --module with
 // its --vendor, --repository and --migration, and --element.
-func (m *MakePlugin) Flags(flags *flag.FlagSet) {
+func (m *makePluginCommand) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory, whose plugins package holds the plugin, and the ID of the panel whose renderer its module is built for")
 	flags.BoolVar(&m.module, "module", false, "Make the plugin a repository under packages/, with its Go module in go/, its frontend in ui/ and its CI and release workflows, for other applications to install")
 	flags.StringVar(&m.vendor, "vendor", "", "With --module, the vendor of a community plugin, which names it <vendor>-halogen-<name> rather than halogen-<name>")
@@ -74,7 +74,7 @@ func pluginNamed(name string) plugin {
 }
 
 // Run writes the plugin.
-func (m *MakePlugin) Run(ctx context.Context, c *console.Console) error {
+func (m *makePluginCommand) Run(ctx context.Context, c *console.Console) error {
 	p := pluginNamed(c.Args[0])
 	if !token.IsExported(p.name) || !token.IsIdentifier(p.name) {
 		return console.Usagef("%q isn't an exported Go type, such as Redirects", c.Args[0])
@@ -96,7 +96,7 @@ func (m *MakePlugin) Run(ctx context.Context, c *console.Console) error {
 	return m.makeInApplication(c, base, p, renderer)
 }
 
-func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
+func (m *makePluginCommand) makeInApplication(c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
 		return console.Usagef("--dir %q isn't a Go package name, such as admin", m.dir)
 	}
@@ -160,7 +160,7 @@ type bundleFiles struct {
 	module, notice, schema, types string
 }
 
-func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, id string, renderer halogen.Renderer, files bundleFiles) error {
+func (m *makePluginCommand) writeBundle(c *console.Console, base string, p plugin, id string, renderer halogen.Renderer, files bundleFiles) error {
 	stub := "plugin/module.renderer.js.stub"
 	if m.element {
 		stub = "plugin/module.element.js.stub"
@@ -197,7 +197,7 @@ func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, id s
 	return nil
 }
 
-func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
+func (m *makePluginCommand) makeModule(ctx context.Context, c *console.Console, base string, p plugin, renderer halogen.Renderer) error {
 	if m.repository == "" {
 		return console.Usagef("--module needs --repository, the URL of the plugin's repository, such as https://github.com/acme/acme-halogen-%s: the module path is its go/ directory", p.kebab)
 	}

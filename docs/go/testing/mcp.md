@@ -60,7 +60,7 @@ Start the client with `laraveltest.Queue("database")`, which keeps the run's bat
 }
 ```
 
-After `run-action`, and its confirmation where the action asks for one, `AssertTaskStarted()` returns the task's ID. `client.Command("queue:work --stop-when-empty")` runs the jobs as a worker does. Read the status with `GetTask(id)`, or cancel the pending jobs with `CancelTask(id)`. Without the extension, look for `queued: true` and a batch's handle in `run`.
+After `run-action`, and its confirmation where the action asks for one, `AssertTaskStarted()` returns the task's ID. `client.Command("queue:work --stop-when-empty")` runs the jobs as a worker does. Read the status with `Task(id)`, or cancel the pending jobs with `CancelTask(id)`. Without the extension, look for `queued: true` and a batch's handle in `run`.
 
 ## See also
 

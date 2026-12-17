@@ -61,6 +61,8 @@ type describedField struct {
 	Label           string         `json:"label"`
 	Schema          map[string]any `json:"schema"`
 	RelatedResource *string        `json:"relatedResource"`
+	// RelatedResources are the resource of each type of a polymorphic relationship's records, by its morph name.
+	RelatedResources map[string]string `json:"relatedResources,omitzero"`
 }
 
 type namedLabel struct {
@@ -267,17 +269,35 @@ func (s *mcpServer) describedFields(r *web.Request, e exposed, access bind.Acces
 		if related == nil && input.Related != nil {
 			related, _ = s.panel.linkedResourceOf(input.Related)
 		}
-		if related != nil && slices.Contains(s.reachable(r), related) {
-			open, err := s.can(r, related, bind.OperationDescribe, "")
-			if err != nil {
-				return nil, err
-			}
-			if open {
-				field.RelatedResource = &related.labels.Slug
+		open, err := s.describes(r, related)
+		if err != nil {
+			return nil, err
+		}
+		if open {
+			field.RelatedResource = &related.labels.Slug
+		}
+		if input.Morph != nil {
+			field.RelatedResources = map[string]string{}
+			for _, of := range input.Morph.Types {
+				related, _ := s.panel.linkedResourceOf(of.Related)
+				if open, err = s.describes(r, related); err != nil {
+					return nil, err
+				}
+				if open {
+					field.RelatedResources[of.Name] = related.labels.Slug
+				}
 			}
 		}
 		fields = append(fields, field)
 	}
 
 	return fields, nil
+}
+
+func (s *mcpServer) describes(r *web.Request, related *resource) (bool, error) {
+	if related == nil || !slices.Contains(s.reachable(r), related) {
+		return false, nil
+	}
+
+	return s.can(r, related, bind.OperationDescribe, "")
 }

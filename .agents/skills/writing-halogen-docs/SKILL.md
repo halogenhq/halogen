@@ -166,18 +166,18 @@ Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the mark
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. A release with a Go migration has a Go guide too, as 0.4 does, under the Rust guide's title and type. Its headings and its regions' names are its own, since the docs test compares neither with Rust's. The older guides are Rust only.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. A release with a Go migration has a Go guide too, as 0.5 does, under the Rust guide's title and type. Its headings and its regions' names are its own, since the docs test compares neither with Rust's. The older guides are Rust only.
 
 | Guide | Code before | Code after |
 |---|---|---|
-| Rust's newest, `upgrade/0-4` | Rejected cases in `tests/compile_fail/upgrade/v0_4/` | `docs/upgrade/src/v0_4.rs`, and `docs/upgrade/tests/samples/v0_4.rs` for a test |
-| Go's `upgrade/0-4` | Tables of the calls, with the errors that `go build` prints for them | `docs/upgrade/0-4/` in Go Shop |
-| `upgrade/0-3` and `upgrade/0-2` | `samples/upgrade/0-3.rs` and `0-2.rs` | The same file |
+| Rust's newest, `upgrade/0-5` | Rejected cases in `tests/compile_fail/upgrade/v0_5/` | A crate of its own, `docs/upgrade`, with `src/v0_5.rs`, and `tests/samples/v0_5.rs` for a test. It exists while the guide has such a sample. |
+| Go's `upgrade/0-5` and `upgrade/0-4` | Tables of the calls, with the errors that `go build` prints for them | `docs/upgrade/<guide>/` in Go Shop |
+| Rust's `upgrade/0-4`, `upgrade/0-3` and `upgrade/0-2` | `samples/upgrade/<guide>.rs` | The same file |
 
 The guide of the next release freezes the one before it, in one change:
 
 1. Copy every region of the outgoing guide into `samples/upgrade/<guide>.rs`, as the release's tag has it, and point its includes there.
-2. Delete its rejected cases and its modules in `docs/upgrade`. A region in Shop's own code, such as a migration's, loses its markers.
+2. Delete its rejected cases, and the crate `docs/upgrade` with its line in the workspace. A region in Shop's own code, such as a migration's, loses its markers.
 3. Mark the guide historic in the outline, and add the next one to the outline, `meta.json` and the upgrade index.
 
 ## Show a visible result

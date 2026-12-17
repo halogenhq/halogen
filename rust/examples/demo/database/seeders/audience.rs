@@ -1,5 +1,5 @@
 use laravel::db::seeder;
-use laravel::model::{IntoRow, create, row};
+use laravel::model::{IntoRow, Morph, create, row};
 use laravel::time::{Timestamp, ToSpan};
 
 use serde_json::json;
@@ -8,8 +8,8 @@ use super::publications::title;
 use super::staff::member;
 use super::{at, ulid_at};
 use crate::models::{
-    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Publication, Setting, SponsorBlock,
-    StoryBlock, Subscriber, SubscriberStatus,
+    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Leadable, Meetup, Post, Publication,
+    Setting, SponsorBlock, StoryBlock, Subscriber, SubscriberStatus,
 };
 
 const FIRST_NAMES: [&str; 20] = [
@@ -22,51 +22,65 @@ const LAST_NAMES: [&str; 25] = [
     "Ly", "Tan", "Lim", "Wong", "Singh", "Kumar", "Silva", "Garcia", "Muller", "Smith",
 ];
 
-/// The issues: subject, preheader and the editor's note.
-const ISSUES: [(&str, &str, &str); 6] = [
+/// The title of the post or of the meetup that an issue leads with.
+enum LeadsWith {
+    Post(&'static str),
+    Meetup(&'static str),
+}
+
+/// The issues: subject, preheader, the editor's note and what it leads with.
+const ISSUES: [(&str, &str, &str, Option<LeadsWith>); 6] = [
     (
         "Rust 1.92 lands",
         "Plus: a year of Rust in production",
         "The release we've been waiting for is here.",
+        Some(LeadsWith::Post("Rust 1.92: what changed")),
     ),
     (
         "Faster queries, fewer indexes",
         "Our PostgreSQL workshop, written up",
         "Bring a slow query to our next workshop.",
+        Some(LeadsWith::Meetup("Hands-on PostgreSQL tuning")),
     ),
     (
         "Forms everyone can fill in",
         "Accessible React, step by step",
         "Accessibility is a feature. Here's how to ship it.",
+        Some(LeadsWith::Post("A field guide to accessible forms")),
     ),
     (
         "Admin panels, type-safe",
         "Watch the stream again",
         "Thanks to everyone who joined us online.",
+        Some(LeadsWith::Meetup("Type-safe admin panels")),
     ),
     (
         "WebAssembly beyond the browser",
         "Next week in Hanoi",
         "Our next meetup is about the server side of WebAssembly.",
+        Some(LeadsWith::Meetup("WebAssembly beyond the browser")),
     ),
     (
         "The year in review",
         "Our best stories of the year",
         "A draft of the year's last issue.",
+        None,
     ),
 ];
 
-/// The Anvil's issues, numbered from 1 as The Forge's are: subject, preheader and the editor's note.
-const ANVIL_ISSUES: [(&str, &str, &str); 2] = [
+/// The Anvil's issues, numbered from 1 as The Forge's are, with the same parts.
+const ANVIL_ISSUES: [(&str, &str, &str, Option<LeadsWith>); 2] = [
     (
         "Rust on the ESP32",
         "Plus: six RISC-V boards on our bench",
         "Our first issue, for everyone who builds the hardware and the code on it.",
+        Some(LeadsWith::Post("Rust on the ESP32-C6, a field guide")),
     ),
     (
         "Firmware that updates itself",
         "Over the air, and back again",
         "A draft of our second issue.",
+        None,
     ),
 ];
 
@@ -85,7 +99,7 @@ pub async fn audience() -> laravel::Result<()> {
     Subscriber::insert(subscribers).await?;
 
     let mut next = None;
-    for (number, (subject, preheader, intro)) in (1..).zip(ISSUES) {
+    for (number, (subject, preheader, intro, leads_with)) in (1..).zip(ISSUES) {
         let status = match number {
             1..=4 => IssueStatus::Sent,
             5 => IssueStatus::Scheduled,
@@ -102,11 +116,14 @@ pub async fn audience() -> laravel::Result<()> {
         let intro = format!(
             r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{{{ First name }}}}</span>,</p><p>{intro}</p>"#
         );
+        let lead = lead(&forge, leads_with).await?;
         let issue = create!(Issue {
             publication_id: forge.id,
             number,
             subject,
             preheader,
+            lead_type: lead.as_ref().map(Morph::morph),
+            lead_id: lead.as_ref().map(|lead| *lead.key()),
             intro,
             sections: sections(subject),
             track_opens: number != 3,
@@ -128,13 +145,16 @@ pub async fn audience() -> laravel::Result<()> {
         .map(|index| subscriber(&anvil, index, joined(index)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(readers).await?;
-    for (number, (subject, preheader, intro)) in (1..).zip(ANVIL_ISSUES) {
+    for (number, (subject, preheader, intro, leads_with)) in (1..).zip(ANVIL_ISSUES) {
         let sent = number == 1;
+        let lead = lead(&anvil, leads_with).await?;
         create!(Issue {
             publication_id: anvil.id,
             number,
             subject,
             preheader,
+            lead_type: lead.as_ref().map(Morph::morph),
+            lead_id: lead.as_ref().map(|lead| *lead.key()),
             intro: format!("<p>{intro}</p>"),
             sections: sections(subject),
             status: if sent { IssueStatus::Sent } else { IssueStatus::Draft },
@@ -154,6 +174,24 @@ pub async fn audience() -> laravel::Result<()> {
     .await?;
 
     Ok(())
+}
+
+/// The post of `publication` or the meetup that an issue leads with, if it's seeded.
+async fn lead(publication: &Publication, with: Option<LeadsWith>) -> laravel::Result<Option<Leadable>> {
+    Ok(match with {
+        Some(LeadsWith::Post(title)) => Post::query()
+            .filter(Post::publication_id.eq(publication.id))
+            .filter(Post::title.eq(title))
+            .first()
+            .await?
+            .map(Leadable::Post),
+        Some(LeadsWith::Meetup(title)) => Meetup::query()
+            .filter(Meetup::title.eq(title))
+            .first()
+            .await?
+            .map(Leadable::Meetup),
+        None => None,
+    })
 }
 
 /// The editors' thread on the next issue, which leads with the Hanoi meetup.

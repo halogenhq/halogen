@@ -31,7 +31,7 @@ Without a counter, Halogen uses `updated_at` if available. Otherwise it hashes t
 
 Edit sends the version it received. Halogen compares it under a write lock and holds the lock through the transaction. A mismatch leaves the record and relationships intact and emits no write event. Custom clients must include the token to get this check.
 
-The form merges changes that don't overlap. For a field both editors changed, **Someone else saved this record** offers **Keep mine** and **Take theirs**. Choose **Keep editing** to return to the form. A retry sends the refreshed version and can conflict again.
+The form merges changes that don't overlap. For a field both editors changed, **Someone else saved changes first** offers **Keep mine** and **Take theirs**. Choose **Keep editing** to return to the form. A retry sends the refreshed version and can conflict again.
 
 ## Cover other edit paths
 

@@ -18,6 +18,16 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 		for _, field := range fields {
 			targets.Options = append(targets.Options, "/"+slug+"/fields/"+field+"/options")
 		}
+		for _, input := range other.inputs {
+			if input.Morph == nil {
+				continue
+			}
+			for _, of := range input.Morph.Types {
+				if of.Related == model {
+					targets.Options = append(targets.Options, "/"+slug+"/fields/"+input.Field.Column+"/options?parent="+of.Name)
+				}
+			}
+		}
 		for _, filter := range filters {
 			targets.Options = append(targets.Options, "/"+slug+"/filters/"+filter+"/options")
 		}

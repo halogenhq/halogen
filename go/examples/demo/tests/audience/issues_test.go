@@ -5,6 +5,7 @@ package audience
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -193,6 +195,59 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 	halogentest.ReadList(t, author.Get(issues).AssertOK()).AssertRecordActionHidden(ready.ID, "send-test-issue")
 	halogentest.CallAction(author, view, "send-test-issue", nil).AssertForbidden()
 	sent.AssertSentTimes[admin.IssueEmail](1)
+}
+
+func TestAnIssueOpensItsEmailWithWhatItLeadsWith(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	editor := tests.Staff(t, ctx, models.RoleEditor)
+	published := time.Now().Add(-time.Hour).UTC()
+	post := models.Post{
+		PublicationID: forge.ID, UserID: editor.ID, Title: "Rust 1.92 in depth", Slug: "rust-192-in-depth", Excerpt: new("What changed, and why."),
+		Visibility: models.VisibilityPublic, Published: true, PublishedAt: &published,
+	}
+	starts := time.Date(2027, time.March, 11, 11, 30, 0, 0, time.UTC)
+	meetup := models.Meetup{Title: "Wasm night", StartsAt: starts}
+	cancelled := models.Meetup{Title: "Wasm brunch", StartsAt: starts, CancelledAt: &published}
+	if err := errors.Join(model.Create(ctx, &post), model.Create(ctx, &meetup), model.Create(ctx, &cancelled)); err != nil {
+		t.Fatal(err)
+	}
+	issue := models.Issue{PublicationID: forge.ID, Number: 103, Subject: "This week", Sections: db.NewJSON([]models.IssueSection{
+		{Type: models.IssueSectionHeading, Data: map[string]any{"content": "More"}},
+	})}
+	if err := model.Create(ctx, &issue); err != nil {
+		t.Fatal(err)
+	}
+	minh := tests.As(t, client, models.RoleEditor)
+	view := "/admin/forge/issues/" + strconv.FormatInt(issue.ID, 10)
+	save := func(kind string, id int64) *webtest.Response {
+		return minh.From(view+"/edit").PatchJSON(view, map[string]any{
+			"subject": "This week", "status": "draft", "track_opens": false, "lead_type": kind, "lead_id": id,
+		})
+	}
+
+	// A meetup that was called off leads nothing.
+	minh.GetJSON("/admin/forge/issues/fields/lead_id/options?parent=meetup&search=Wasm").AssertOK().AssertExactJSON([]map[string]any{
+		{"value": strconv.FormatInt(meetup.ID, 10), "label": "Wasm night", "description": "Thursday 11 March 2027, 18:30"},
+	})
+	save("meetup", cancelled.ID).AssertUnprocessable().AssertInvalidMessage("lead_id", "The selected lead is invalid.")
+
+	sent := mailtest.New(client)
+	for _, lead := range []struct {
+		kind string
+		id   int64
+		want []string
+	}{
+		{"meetup", meetup.ID, []string{"<h2>Wasm night</h2>", "Thursday 11 March 2027, 18:30"}},
+		{"post", post.ID, []string{`/read/forge/rust-192-in-depth">Rust 1.92 in depth</a></h2>`, "What changed, and why."}},
+	} {
+		save(lead.kind, lead.id)
+		halogentest.CallAction(minh.From(view), view, "send-test-issue", nil).AssertRedirect(view)
+		sent.AssertSent(func(_ admin.IssueEmail, email *mail.Email) bool {
+			return !slices.ContainsFunc(lead.want, func(want string) bool { return !strings.Contains(email.HTML, want) })
+		})
+	}
 }
 
 func TestUnscheduledIssuesLeadTheListEitherWay(t *testing.T) {

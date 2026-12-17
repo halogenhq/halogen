@@ -54,8 +54,8 @@ func callMCP(t *testing.T, client *laraveltest.Client, panel, bearer string) *ha
 func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
 	client := tests.NewOf(t, withDesk())
 	ctx := client.Context()
-	author := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleAuthor), ai.NewAccessToken{})
-	editor := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleEditor), ai.NewAccessToken{})
+	author := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleAuthor), ai.TokenOptions{})
+	editor := halogentest.CreateAccessToken(t, client, "admin", tests.Staff(t, ctx, models.RoleEditor), ai.TokenOptions{})
 
 	for _, call := range []struct {
 		panel, bearer string
@@ -72,7 +72,7 @@ func TestACredentialOpensNoPanelThatDeniesItsUser(t *testing.T) {
 func TestACredentialWhoseUserIsGoneAuthenticatesNobody(t *testing.T) {
 	client := tests.New(t)
 	leaving := tests.Hire(t, client.Context(), models.RoleAuthor, "leaving@forge.example")
-	bearer := halogentest.CreateAccessToken(t, client, "admin", leaving, ai.NewAccessToken{})
+	bearer := halogentest.CreateAccessToken(t, client, "admin", leaving, ai.TokenOptions{})
 
 	if err := model.Delete(client.Context(), leaving); err != nil {
 		t.Fatal(err)

@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/messages"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
@@ -50,7 +51,7 @@ func NewNotification(title string) *Notification {
 // catalog's label, which reads in the locale of the request that sends the
 // notification.
 func (n *Notification) Body[T i18n.Words](body T) *Notification {
-	words, key := i18n.WordsOf(body)
+	words, key := messages.WordsOf(body)
 	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
 
 	return n
@@ -248,7 +249,7 @@ func NewNotificationAction(label string) *NotificationAction {
 // Label sets the action's label in place of the one that named it, which
 // keeps its name: words, or a catalog's label.
 func (a *NotificationAction) Label[T i18n.Words](label T) *NotificationAction {
-	a.action.Label, a.labelKey = i18n.WordsOf(label)
+	a.action.Label, a.labelKey = messages.WordsOf(label)
 
 	return a
 }
@@ -342,7 +343,7 @@ func (a *NotificationAction) IconButton() *NotificationAction {
 // Tooltip sets the text that shows as the pointer rests on the action:
 // words, or a catalog's label.
 func (a *NotificationAction) Tooltip[T i18n.Words](tooltip T) *NotificationAction {
-	words, key := i18n.WordsOf(tooltip)
+	words, key := messages.WordsOf(tooltip)
 	a.action.Tooltip, a.tooltipKey = &words, key
 
 	return a

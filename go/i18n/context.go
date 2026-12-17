@@ -3,13 +3,12 @@ package i18n
 import (
 	"context"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
 	"go.laravel.com/log"
 	"go.laravel.com/web"
-	"golang.org/x/text/language"
+	"halogenhq.dev/halogen/internal/localize"
 )
 
 // The values are hidden, so they stay out of the logs, and the jobs that the request dispatches inherit them.
@@ -18,10 +17,6 @@ const (
 	timezoneKey         = "halogen.timezone"
 	formattingLocaleKey = "halogen.formatting_locale"
 )
-
-// LocaleCookie is the cookie that keeps the locale that a user chose in a
-// panel's user menu, under the panel's path.
-const LocaleCookie = "halogen_locale"
 
 // ChosenLocale returns the locale that the user chose in the panel's user
 // menu, which the browser keeps, or "" for none: what a panel's LocaleFunc
@@ -34,7 +29,7 @@ const LocaleCookie = "halogen_locale"
 //		return i18n.ChosenLocale(r), nil
 //	})
 func ChosenLocale(r *web.Request) string {
-	return r.CookieValue(LocaleCookie)
+	return r.CookieValue(localize.Cookie)
 }
 
 // WithLocale returns a copy of ctx whose locale is tag.
@@ -112,28 +107,4 @@ func LoadZone(name string) (*time.Location, error) {
 	zones.Store(name, zone)
 
 	return zone, nil
-}
-
-// CheckTag fails when tag isn't a Unicode BCP 47 locale identifier, such as
-// vi or pt-BR, which Intl reads: a language, then a script, a region,
-// variants and extensions in their places, each after a -. Intl refuses any
-// other, such as vi_VN, en-US-US or en-a.
-func CheckTag(tag string) error {
-	parsed, err := language.Raw.Parse(tag)
-	if err != nil || !strings.EqualFold(parsed.String(), tag) || strings.HasPrefix(strings.ToLower(tag), "x-") {
-		return fmt.Errorf("%q isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\"", tag)
-	}
-
-	return nil
-}
-
-// CheckCurrency returns code, an ISO 4217 currency code such as VND, in
-// upper case, as Intl.NumberFormat names it, and fails when it isn't three
-// ASCII letters.
-func CheckCurrency(code string) (string, error) {
-	if len(code) != 3 || strings.ContainsFunc(code, func(c rune) bool { return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') }) {
-		return "", fmt.Errorf("%q isn't an ISO 4217 currency code of three letters, such as \"VND\" or \"USD\"", code)
-	}
-
-	return strings.ToUpper(code), nil
 }

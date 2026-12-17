@@ -36,6 +36,17 @@ type PanelResource struct {
 	RouteKey func(record any) (string, error)
 }
 
+// TypeOf returns the type of action, a value or a pointer to one, which an
+// entry's SuffixAction[A] names as A.
+func TypeOf(action any) reflect.Type {
+	t := reflect.TypeOf(action)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t
+}
+
 // ActionItem is an action or a group of actions, one of its fields set.
 type ActionItem struct {
 	Action *Action
@@ -197,10 +208,13 @@ type Action struct {
 	Optimistic func(ctx context.Context, record any) (map[string]jsontext.Value, error)
 	// Atomic is whether a bulk run runs on every selected record or on
 	// none, in one transaction.
-	Atomic           bool
-	Undoable         bool
-	Selection        *Field
-	HandleCollection func(context.Context, []any, any) (*Result, error)
+	Atomic bool
+	// WithoutTransactions is whether a run leaves the transaction that the
+	// panel's or the resource's writes run in.
+	WithoutTransactions bool
+	Undoable            bool
+	Selection           *Field
+	HandleCollection    func(context.Context, []any, any) (*Result, error)
 	// Authorize says whether the user on ctx may run the action on record,
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.

@@ -386,7 +386,7 @@ func (pg *resourcePages) runQueued(r *web.Request, run *queuedRun) (queuedOutcom
 	for _, key := range run.Keys {
 		var record any
 		err := trace.write(posted, func(r *web.Request) error {
-			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) (err error) {
+			return pg.runTransaction(r, action, requiresVersion(action), func(r *web.Request) (err error) {
 				record, err = pg.runOn(r, action, key, run.Versions, input)
 				return err
 			})
@@ -417,7 +417,7 @@ func (pg *resourcePages) runQueuedRecord(r *web.Request, run *queuedRun) (queued
 		if err != nil {
 			return err
 		}
-		return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+		return pg.runTransaction(r, action, requiresVersion(action), func(r *web.Request) error {
 			current, err := pg.current(r, action, record, r.URL.Query())
 			if err != nil {
 				return err

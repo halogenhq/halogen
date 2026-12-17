@@ -19,7 +19,7 @@ import (
 // version.json of this module's schema.VersionNumber and every shared module's entry, Halogen's
 // and its own. Beyond the boot, every shared module's entry must be an entry of the manifest,
 // every page of schema.PageComponents an entry of the manifest under its Pages whose file is in the
-// bundle, it must have a stub of each of halogen.StubNames, its stylesheet must be a file of its npm
+// bundle, it must have each of the stubs that [halogen.RendererBundle] names, its stylesheet must be a file of its npm
 // package, and a renderer that is also an asset module's target must name the bundle's ID:
 //
 //	func TestTheRendererConforms(t *testing.T) {
@@ -53,7 +53,11 @@ func rendererProblems(renderer halogen.Renderer) []string {
 			entries = append(entries, chunk.File)
 		}
 	}
-	for _, module := range slices.Concat(halogen.HalogenModules, built.SharedModules) {
+	modules := slices.Clone(built.SharedModules)
+	for _, module := range bundle.Modules {
+		modules = append(modules, halogen.SharedModule(module))
+	}
+	for _, module := range modules {
 		if manifest != nil && bundle.HasFile(built.Assets, module.Entry) && !slices.Contains(entries, module.Entry) {
 			problems = append(problems, fmt.Sprintf("its manifest has no entry %s, of %s", module.Entry, module.Specifier))
 		}
@@ -71,7 +75,7 @@ func rendererProblems(renderer halogen.Renderer) []string {
 			problems = append(problems, fmt.Sprintf("its bundle has no %s, the chunk of the page %s", chunk.File, page))
 		}
 	}
-	for _, name := range halogen.StubNames {
+	for _, name := range bundle.Stubs {
 		if _, ok := built.Stubs[name]; !ok {
 			problems = append(problems, fmt.Sprintf("it has no %s stub", name))
 		}
