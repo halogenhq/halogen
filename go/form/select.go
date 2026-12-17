@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	"go.laravel.com/model"
@@ -24,9 +25,30 @@ func Option(value, label string) schema.SelectOption {
 	return schema.SelectOption{Value: value, Label: label}
 }
 
-// OptionGroup returns a group of a select's options under label.
-func OptionGroup(label string, options ...schema.SelectOption) schema.OptionGroup {
-	return schema.OptionGroup{Label: label, Options: options}
+// OptionGroup is a group of a select's options under a heading, which
+// [Select.OptionGroups] takes.
+type OptionGroup struct {
+	label   i18n.Label
+	options []schema.SelectOption
+	keys    messages.Labels
+}
+
+// NewOptionGroup returns options under label, words or a catalog's label,
+// which reads in the request's locale:
+//
+//	form.NewOptionGroup(catalog.Label("levels.hands_on")).EnumOptions(models.LevelBeginner, models.LevelIntermediate)
+func NewOptionGroup[T i18n.Words](label T, options ...schema.SelectOption) *OptionGroup {
+	return &OptionGroup{label: i18n.LabelOf(label), options: slices.Clone(options)}
+}
+
+// EnumOptions adds values, such as constants of an enum type, labelled by
+// their Label method, as [Select.EnumOptions] does.
+func (g *OptionGroup) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *OptionGroup {
+	for _, value := range values {
+		g.options = append(g.options, enumOption(value, &g.keys))
+	}
+
+	return g
 }
 
 // Labeled is a value with a label, such as a constant of an enum type,
@@ -54,6 +76,7 @@ type Select struct {
 	options            []schema.SelectOption
 	optionKeys         messages.Labels
 	groups             []schema.OptionGroup
+	groupKeys          messages.Labels
 	disabledOptions    []string
 	disabledFunc       func(value string) bool
 	boolean            bool
@@ -153,10 +176,17 @@ func (s *Select) EnumOptions[E Labeled[T], T i18n.Words](values ...E) *Select {
 	return s
 }
 
-// OptionGroups sets the options in groups under their labels, as
-// form.OptionGroup("Engineering", form.Option("go", "Go")) gives them.
-func (s *Select) OptionGroups(groups ...schema.OptionGroup) *Select {
-	s.groups = append(s.groups, groups...)
+// OptionGroups sets the options in groups under their headings, as
+// NewOptionGroup("Engineering", form.Option("go", "Go")) gives them. A
+// catalog's heading and enum options read in the request's locale.
+func (s *Select) OptionGroups(groups ...*OptionGroup) *Select {
+	for _, group := range groups {
+		label := s.groupKeys.Add(strconv.Itoa(len(s.groups)), group.label)
+		s.groups = append(s.groups, schema.OptionGroup{Label: label, Options: slices.Clone(group.options)})
+		for value, key := range group.keys {
+			s.optionKeys.Add(value, key)
+		}
+	}
 
 	return s
 }
@@ -971,4 +1001,25 @@ func (s *Select) DistinctSiblingOptions() *Select {
 
 func (s *Select) optionLabels() messages.Labels {
 	return s.optionKeys
+}
+
+// The groups' headings and options in a request's locale, where a catalog
+// gives some.
+func (s *Select) requestOwnProps() func(ctx context.Context) (map[string]any, error) {
+	if len(s.groups) == 0 || len(s.groupKeys) == 0 && len(s.optionKeys) == 0 {
+		return nil
+	}
+	groups, headings, options := s.groups, s.groupKeys, s.optionKeys
+
+	return func(ctx context.Context) (map[string]any, error) {
+		words, headingWords := options.In(ctx), headings.In(ctx)
+		shown := make([]schema.OptionGroup, len(groups))
+		for i, group := range groups {
+			shown[i] = schema.OptionGroup{Label: group.Label, Options: bind.LabelOptions(group.Options, words)}
+			if heading, ok := headingWords[strconv.Itoa(i)]; ok {
+				shown[i].Label = heading
+			}
+		}
+		return map[string]any{"optionGroups": shown}, nil
+	}
 }

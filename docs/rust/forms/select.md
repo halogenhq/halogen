@@ -104,7 +104,7 @@ A select has one source of options. Each value decodes as the column's type, or 
 
 ### Grouped choices [#option_groups]
 
-The customer's countries sit under **North America** and **Europe**. A value is one option across the groups, and options without a group come first.
+The customer's countries sit under **North America** and **Europe**. A heading, like an option's label, is words or a [catalog's key](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. A value is one option across the groups, and options without a group come first.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 

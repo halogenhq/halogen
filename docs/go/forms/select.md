@@ -41,7 +41,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Declared choices](#options-1) | `Options` | `schema.SelectOption` values from `form.Option` | Supplies ordered choices. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value under its label. |
-| [Grouped choices](#option_groups) | `OptionGroups` | `schema.OptionGroup` values from `form.OptionGroup` | Organizes choices under headings. |
+| [Grouped choices](#option_groups) | `OptionGroups` | Groups from `form.NewOptionGroup` | Organizes choices under headings. |
 | [Boolean choices](#boolean) | `Boolean` | None | Chooses Yes or No. |
 | [Dependent choices](#options_with) | `OptionsFunc` | `func(ctx context.Context, parents []string) ([]schema.SelectOption, error)` and pointers to other fields | Loads options for the parents' values. |
 | [Remote search](#search_results_with) | `SearchResultsFunc` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)` | Searches on the server. |
@@ -99,7 +99,7 @@ Give the select one source of options. Each value is the text that the browser s
 
 ### Grouped choices [#option_groups]
 
-`OptionGroups` puts options under headings, each group from `form.OptionGroup(label, options...)`. The customer's countries sit under **North America** and **Europe**:
+`OptionGroups` puts options under headings, each group from `form.NewOptionGroup(label, options...)`. A heading is words or a catalog's label, which reads in the request's locale, and a group's `EnumOptions` labels an enum's constants as the select's does. The customer's countries sit under **North America** and **Europe**:
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/5]{meta='title="admin/customer_forms.go"'}
 

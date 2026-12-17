@@ -382,3 +382,40 @@ func TestEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
 		t.Errorf("the options in vi are %q", got)
 	}
 }
+
+func TestAnOptionGroupsHeadingAndEnumOptionsFromACatalogReadInEachRequest(t *testing.T) {
+	bound := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(
+			form.NewSelect(&i.Status).OptionGroups(
+				form.NewOptionGroup(channels.Label(channelEmail)).EnumOptions(channelEmail),
+				form.NewOptionGroup("Phone", form.Option("call", "Call")).EnumOptions(channelSMS),
+			),
+		)
+	})
+	headings := func(at bind.Form) []string {
+		var groups []schema.OptionGroup
+		if err := json.Unmarshal(at.Schema.Components[0].Props["optionGroups"], &groups); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		for _, group := range groups {
+			words = append(words, group.Label+":")
+			for _, option := range group.Options {
+				words = append(words, option.Label)
+			}
+		}
+		return words
+	}
+	if got := headings(bound); !slices.Equal(got, []string{"Email:", "Email", "Phone:", "Call", "Text message"}) {
+		t.Errorf("the groups at boot are %q", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vi := bound
+	vi.Schema = adjusted
+	if got := headings(vi); !slices.Equal(got, []string{"Thư điện tử:", "Thư điện tử", "Phone:", "Call", "Tin nhắn"}) {
+		t.Errorf("the groups in vi are %q", got)
+	}
+}

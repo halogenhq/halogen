@@ -102,8 +102,8 @@ func selectField(t testing.TB) []conformance.Parts {
 		{Form: new(formOf(t, func(p *story) *form.Form {
 			return form.New(form.NewSelect(&p.Category).
 				OptionGroups(
-					form.OptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
-					form.OptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
+					form.NewOptionGroup("Engineering", form.Option("rust", "Rust"), form.Option("web", "Web")),
+					form.NewOptionGroup("Community", form.Option("events", "Events"), form.Option("jobs", "Jobs")),
 				).
 				DisabledOptionsFunc(func(category string) bool { return category == "jobs" }))
 		}))},
