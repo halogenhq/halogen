@@ -1,6 +1,7 @@
 package staff
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -53,6 +54,41 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 	hidden.AssertProp("activity.data.0.changes.0.label", "Title").AssertProp("activity.data.0.changes.0.new", "The compiler handbook")
 	halogentest.AssertActivityQueued(t, queue, func(j admin.ReindexPost) bool { return j.PostID == 2 && j.Actor == "1" })
 	tests.As(t, c, models.RoleEditor).Get("/admin/forge/activity").AssertForbidden()
+}
+
+func TestAPageShowsItsSavesToWhoMayOpenIt(t *testing.T) {
+	c := tests.New(t)
+	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/website/settings", map[string]any{
+		"site_name": "The Forge Weekly", "tagline": nil, "contact_email": "newsroom@example.com",
+		"comments_enabled_by_default": true, "structured_data": nil,
+	}).AssertFound()
+	chief, viewer := tests.As(t, c, models.RoleAdmin), tests.As(t, c, models.RoleViewer)
+	profile := chief.Get("/admin/forge/profile").AssertOK().Prop[map[string]any]("record")
+	profile["bio"] = "Edits the magazine."
+	chief.WithoutRedirects().PatchJSON("/admin/forge/profile", profile).AssertFound()
+
+	changed := func(reader *webtest.Client, page string) []string {
+		row := reader.Get("/admin/forge/activity?filter[resource][]=" + url.QueryEscape(page) + "&filter[event][]=page_saved").AssertOK()
+		row.AssertProp("records.data.0.resource", page).AssertProp("records.data.0.label", "Saved")
+		var fields []string
+		for _, change := range row.Prop[schema.ActivityEntry]("records.data.0.entry").Changes {
+			fields = append(fields, change.Field)
+		}
+		return fields
+	}
+	if fields := changed(viewer, "website/settings"); !slices.Contains(fields, "site_name") {
+		t.Errorf("the board sees the settings change %q", fields)
+	}
+	// A colleague's profile tells that it changed, and only to its owner what.
+	if fields := changed(viewer, "profile"); len(fields) != 0 {
+		t.Errorf("the board sees the admin's profile change %q", fields)
+	}
+	if fields := changed(chief, "profile"); !slices.Contains(fields, "bio") {
+		t.Errorf("the admin sees their own profile change %q", fields)
+	}
+	if rows := chief.Get("/admin/anvil/activity?filter[event][]=page_saved").AssertOK().Prop[[]map[string]any]("records.data"); len(rows) != 0 {
+		t.Errorf("another title shows %d of its saves", len(rows))
+	}
 }
 
 func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
