@@ -36,12 +36,19 @@ pub trait RelatedValue<M>: Send + Sync + 'static {
     /// The value of each of `records`, in their order.
     fn load(&self, records: &[&M], read: &Read) -> impl Future<Output = laravel::Result<Vec<Self::Value>>> + Send;
 
-    /// Checks the whole value that a save writes, beside the field's own rules, before the save's transaction
-    /// and on a precognitive request too, such as that each key that it keeps is one of the field's. An error
-    /// names an item by its place, `tags.2`, as a repeater's do, through
+    /// Checks the whole value that a save writes beside `record`, the record that an edit changes or `None` on
+    /// create, before the save writes anything and on a precognitive request too: such as that each key that it
+    /// keeps is one of the field's, or that each item that it names belongs to `record` rather than to another
+    /// record. An edit's `record` is the one that its save writes, read again with its row locked when the save
+    /// checks a version or a form lock. An error names an item by its place, `tags.2`, as a repeater's do, through
     /// [`InvalidInput`](laravel::validation::InvalidInput). Every value passes by default.
-    fn check(&self, value: &Self::Value, check: &Check<'_>) -> impl Future<Output = laravel::Result<()>> + Send {
-        let _ = (value, check);
+    fn check(
+        &self,
+        record: Option<&M>,
+        value: &Self::Value,
+        check: &Check<'_>,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, value, check);
         async { Ok(()) }
     }
 

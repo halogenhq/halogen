@@ -681,7 +681,7 @@ fn validate<'a>(
         // A Precognition request gets the errors of the fields that it asks about alone, as of the fields' rules.
         let precognition = Precognition::current();
         for value in edit.related_values() {
-            let checked = value.check(form, writer, &input, stored.as_ref(), files).await;
+            let checked = value.check(form, writer, &input, record, stored.as_ref(), files).await;
             Precognition::asked(precognition.as_ref(), checked)?;
         }
         writer
