@@ -126,6 +126,7 @@ fn the_plugin_conforms() {
 
 #[laravel::test(app = create)]
 async fn the_sidebar_files_the_pages_in_one_group_and_counts_the_failed_jobs(app: Application) -> laravel::Result<()> {
+    app.resolve::<ScheduleMonitor>().await.migrate().await?;
     fail_a_job("job-1", "default", 5).await?;
     let page = app
         .get("/admin/queues")

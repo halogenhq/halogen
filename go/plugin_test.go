@@ -94,12 +94,17 @@ func nightly(_ context.Context, s *schedule.Schedule) {
 
 // newApp returns an application with the panel, on SQLite in memory or on
 // the database that DATABASE_URL names, with the queue's and the workflows'
-// tables.
-func newApp(t testing.TB) *laraveltest.Client {
+// tables. Its jobs run as they're dispatched, as the workflows' steps do,
+// unless options say otherwise.
+func newApp(t testing.TB, options ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	plugin := operations.New[user]().
 		Queues(operations.Queue{Connection: "database", Name: "mail"}).
 		ScheduleMonitor()
+	env := laraveltest.Env(map[string]string{
+		"DATABASE_URL":   cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),
+		"WORKFLOW_STORE": "database",
+	})
 
 	return laraveltest.New(t, laravel.Options{
 		Drivers:   []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
@@ -111,13 +116,15 @@ func newApp(t testing.TB) *laraveltest.Client {
 			{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 			{Name: "0001_01_01_000003_create_workflow_tables", Run: workflow.CreateTables},
 		},
-	},
-		laraveltest.Env(map[string]string{
-			"DATABASE_URL":   cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:"),
-			"WORKFLOW_STORE": "database",
-		}),
-		laraveltest.RefreshDatabase,
-	)
+	}, append([]laraveltest.Option{env, laraveltest.RefreshDatabase}, options...)...)
+}
+
+// newQueuedApp returns the application of newApp whose jobs wait on the
+// database queue for a worker, as failJob's do.
+func newQueuedApp(t testing.TB) *laraveltest.Client {
+	t.Helper()
+
+	return newApp(t, laraveltest.Queue("database"))
 }
 
 // failJob runs a sendReset on the database connection's queue name, where it
@@ -165,7 +172,7 @@ func TestThePluginConforms(t *testing.T) {
 }
 
 func TestTheSidebarFilesThePagesInOneGroupAndCountsTheFailedJobs(t *testing.T) {
-	client := newApp(t)
+	client := newQueuedApp(t)
 	failJob(t, client, "default")
 
 	page := client.ActingAs(&manager).Get("/admin/queues").AssertOK()
@@ -192,7 +199,7 @@ func TestTheQueuesPageHasACardForEachQueueThatKeepsJobs(t *testing.T) {
 }
 
 func TestTheFailedJobsAreListedNewestFirstWithoutTheirPayload(t *testing.T) {
-	client := newApp(t)
+	client := newQueuedApp(t)
 	failJob(t, client, "default")
 	client.Travel(time.Hour)
 	newest := failJob(t, client, "mail")
@@ -211,7 +218,7 @@ func TestTheFailedJobsAreListedNewestFirstWithoutTheirPayload(t *testing.T) {
 }
 
 func TestOnlyAUserWhoManagesTheWorkForgetsAFailedJob(t *testing.T) {
-	client := newApp(t)
+	client := newQueuedApp(t)
 	job := "/admin/failed-jobs/" + failJob(t, client, "default")
 
 	halogentest.CallAction(client.ActingAs(&viewer).Client, job, "delete", nil).AssertForbidden()
@@ -225,7 +232,7 @@ func TestOnlyAUserWhoManagesTheWorkForgetsAFailedJob(t *testing.T) {
 }
 
 func TestAJobThatCantBeQueuedAgainStays(t *testing.T) {
-	client := newApp(t)
+	client := newQueuedApp(t)
 	id := failJob(t, client, "default")
 	if _, err := db.Table("failed_jobs").Where("job_id", "=", id).Update(client.Context(), db.Values{"connection": "gone"}); err != nil {
 		t.Fatal(err)
@@ -239,7 +246,7 @@ func TestAJobThatCantBeQueuedAgainStays(t *testing.T) {
 }
 
 func TestASelectionOfFailedJobsIsQueuedAgainButForTheOneThatCantBe(t *testing.T) {
-	client := newApp(t)
+	client := newQueuedApp(t)
 	ctx := client.Context()
 	var keys []any
 	for range 3 {
