@@ -62,7 +62,7 @@ func TestACustomComponentsPropsReadACatalogsLabelsInEachRequest(t *testing.T) {
 		return form.New(
 			form.NewCustomField(&s.Title, "TagsInput").Props(props),
 			form.NewCustomLayout("TagsCard", form.NewTextInput(&s.Status)).Props(props),
-			form.NewCustomField(&s.Status, "PlainInput").Props(map[string]int{"max": 5}),
+			form.NewCustomField(&s.Words, "PlainInput").Props(map[string]int{"max": 5}),
 		)
 	})
 	if err != nil {
