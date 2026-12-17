@@ -1,3 +1,4 @@
+use std::marker::PhantomData;
 use std::path::Path;
 
 use laravel::Application;
@@ -6,21 +7,12 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use serde::Serialize;
 
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
-/// The user of a plugin crate's tests, which has no user model of its own: a plugin generic over the
-/// host's user implements its user trait for it, as a host does for its own `User`, and each request
-/// is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one. The implementation lives in
-/// the crate's unit tests, under `src/`: Rust's orphan rule refuses it in `tests/`, where both the
-/// trait and the type belong to other crates.
-///
-/// ```ignore
-/// impl announcements::AnnouncementsUser for FixtureUser {
-///     fn can_publish_announcements(&self) -> bool {
-///         self.id == 1
-///     }
-/// }
-/// ```
+/// A user of a plugin crate's tests, for a plugin that asks nothing of its users beyond [`PanelUser`]:
+/// each request is sent [`acting_as`](laravel::testing::TestRequest::acting_as) one. A plugin with a
+/// user trait of its own tests with users of a type that its tests declare, which implement the trait
+/// beside it under `tests/`, as Rust's orphan rule allows for a type of the test's own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FixtureUser {
     /// The user's key, which the session holds.
@@ -52,35 +44,41 @@ impl Authenticatable for FixtureUser {
     }
 }
 
-struct FixtureUsers;
+// A test signs its user in with `acting_as`, so the guard looks nobody up.
+struct FixtureUsers<U>(PhantomData<fn() -> U>);
 
-impl UserProvider for FixtureUsers {
-    type User = FixtureUser;
+impl<U: PanelUser> UserProvider for FixtureUsers<U> {
+    type User = U;
 
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<FixtureUser>> {
+    async fn find(&self, _id: &U::Id) -> laravel::Result<Option<U>> {
         Ok(None)
     }
 
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<FixtureUser>> {
+    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<U>> {
         Ok(None)
     }
 
-    async fn update_password(&self, _user: &FixtureUser, _password: &PasswordHash) -> laravel::Result<()> {
+    async fn update_password(&self, _user: &U, _password: &PasswordHash) -> laravel::Result<()> {
         Ok(())
     }
 
-    async fn update_remember_token(&self, _user: &FixtureUser, _token: &str) -> laravel::Result<()> {
+    async fn update_remember_token(&self, _user: &U, _token: &str) -> laravel::Result<()> {
         Ok(())
     }
 }
 
 /// The application of a plugin crate's feature tests, as laravel-rust's packages guide builds a
 /// package's: the `testing` environment at `base_path`, `panel` registered as its provider, the
-/// session guard over [`FixtureUser`]s, and [`refresh_database`](ApplicationBuilder::refresh_database)
-/// on an in-memory SQLite database, which each test migrates afresh. The panel brings the plugin's
-/// service providers ([`Plugin::providers`](crate::Plugin::providers)), and with them its migrations,
-/// as a host's panel does, and the plugin's crate enables laravel-rust's `database-sqlite` in its
-/// dev-dependencies.
+/// session guard over the panel's users, whom each request signs in with
+/// [`acting_as`](laravel::testing::TestRequest::acting_as), and
+/// [`refresh_database`](ApplicationBuilder::refresh_database) on an in-memory SQLite database, which
+/// each test migrates afresh. The panel brings the plugin's service providers
+/// ([`Plugin::providers`](crate::Plugin::providers)), and with them its migrations, as a host's panel
+/// does, and the plugin's crate enables laravel-rust's `database-sqlite` in its dev-dependencies.
+///
+/// The users are [`FixtureUser`]s for a plugin that asks nothing more of them, and of a type that the
+/// tests declare for a plugin with a user trait, such as an editor whom it lets publish and one whom it
+/// doesn't.
 ///
 /// The result is the builder, so a test adds what its plugin needs, and a crate that tests on
 /// PostgreSQL as well sets its own `DATABASE_URL` with [`with_env`](ApplicationBuilder::with_env):
@@ -111,16 +109,16 @@ impl UserProvider for FixtureUsers {
 ///         .assert_ok();
 /// }
 /// ```
-pub fn plugin_app<I: PanelId>(base_path: impl AsRef<Path>, panel: Panel<FixtureUser, I>) -> ApplicationBuilder {
+pub fn plugin_app<U: PanelUser, I: PanelId>(base_path: impl AsRef<Path>, panel: Panel<U, I>) -> ApplicationBuilder {
     Application::configure()
         .for_testing(base_path)
         .with_env("DATABASE_URL", "sqlite::memory:")
         .refresh_database()
         .with_services(|app| {
-            app.instance(FixtureUsers);
+            app.instance(FixtureUsers::<U>(PhantomData));
         })
         .with_auth(|auth, _| {
-            auth.session::<FixtureUsers>();
+            auth.session::<FixtureUsers<U>>();
         })
         .with_providers(|providers| {
             providers.add(panel);

@@ -4,6 +4,8 @@ package admin
 
 //#region resources/scoping/1
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -25,7 +27,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			Delete:  policies.DeleteProduct,
 		}).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
-		QueryFunc(func(query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Product], user *models.User) *model.Builder[models.Product] {
 			if user.Role == models.RoleAdmin {
 				return query
 			}

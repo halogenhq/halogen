@@ -1,6 +1,6 @@
-      # The crate.
+      # The crate, which crates.io gets without its `[patch]`, so it builds on the Halogen release that it requires.
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - name: Check the crate's version
+      - name: Check the crate's version and manifest
         working-directory: rust
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
@@ -8,5 +8,9 @@
             echo "::error::rust/Cargo.toml is at $version, and the tag is $TAG."
             exit 1
           fi
-      - run: cargo package --features database-sqlite
+          if grep -q '^\[patch\.crates-io\]' Cargo.toml; then
+            echo "::error::rust/Cargo.toml patches crates.io: require a Halogen release, and drop the patch."
+            exit 1
+          fi
+      - run: cargo package --locked --features database-sqlite
         working-directory: rust

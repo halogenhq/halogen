@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/table"
@@ -18,7 +20,7 @@ func OrdersTable(o *models.Order) *table.Table {
 				Label("To ship").
 				Toggle().
 				Default().
-				QueryFunc(func(query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+				QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 					return query.WhereIn("status", []models.OrderStatus{models.OrderStatusPending, models.OrderStatusProcessing})
 				}),
 		)

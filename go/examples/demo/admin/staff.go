@@ -56,7 +56,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		NavigationLabel("Staff").
 		GloballySearchableAttributes(func(p *models.User) []any { return []any{&p.Name, &p.Email} }).
 		RecordTitleAttribute(func(u *models.User) *string { return &u.Name }).
-		QueryFunc(func(query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], user *models.User) *model.Builder[models.User] {
 			if user.Role.IsWriter() {
 				return query.Where("id", "=", user.ID)
 			}
@@ -191,7 +191,7 @@ func topWriters() *halogen.Lens[models.User, models.User] {
 					})).
 				EmptyStateHeading("No posts this quarter yet")
 		}).
-		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
 			return query.Has("posts_this_quarter")
 		})
 }
@@ -346,7 +346,7 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 		// A published post awaits no review. An editor narrows the drafts by
 		// author, section and stage in the posts' own table as they hand them
 		// out.
-		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
+		HeaderActions(action.NewAssociateAction().PickFromTable().QueryFunc(func(_ context.Context, query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())

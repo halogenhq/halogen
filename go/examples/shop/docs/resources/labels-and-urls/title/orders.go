@@ -5,6 +5,8 @@ package admin
 
 //#region resources/labels-and-urls/5
 import (
+	"context"
+
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -26,10 +28,10 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			Delete:  policies.DeleteOrder,
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
-		QueryFunc(func(query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
+		QueryFunc(func(_ context.Context, query *model.Builder[models.Order], _ *models.User) *model.Builder[models.Order] {
 			return query.With("customer")
 		}).
-		RecordTitleFunc(func(o *models.Order) string {
+		RecordTitleFunc(func(_ context.Context, o *models.Order) string {
 			if o.Customer == nil {
 				return "Order #" + o.Number
 			}

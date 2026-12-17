@@ -45,6 +45,15 @@ func readOver[M, V any](read func(ctx context.Context, record *M) (V, error)) fu
 	return func(ctx context.Context, record any) (V, error) { return read(ctx, rows.As[M](record)) }
 }
 
+// valueIn is valueOver for a function that reads the request on ctx.
+func valueIn[M, V any](value func(ctx context.Context, record *M) V) func(ctx context.Context, record any) V {
+	if value == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, record any) V { return value(ctx, rows.As[M](record)) }
+}
+
 func valueOver[M, V any](value func(record *M) V) func(record any) V {
 	if value == nil {
 		return nil
