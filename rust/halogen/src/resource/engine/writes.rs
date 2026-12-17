@@ -101,6 +101,26 @@ impl<'f> EditForm<'f> {
         })
     }
 
+    /// The values that plugins' fields keep in rows of their own for `record`, by field, but those of the fields
+    /// that `hidden` says the user doesn't see, which an infolist's entries show.
+    pub fn plugin_values<'a>(
+        &'a self,
+        record: &'a ErasedRecord<'a>,
+        hidden: &'a (dyn Fn(&str) -> bool + Send + Sync),
+    ) -> BoxFuture<'a, Map<String, Value>> {
+        Box::pin(async move {
+            let mut values = Map::new();
+            for field in self.form.fields().filter(|field| !hidden(field.name())) {
+                if let Some(value) = field.related_value()
+                    && let Some(loaded) = value.load(self, record, false).await?
+                {
+                    values.insert(value.name().to_owned(), loaded);
+                }
+            }
+            Ok(values)
+        })
+    }
+
     // The edit record with its related values, as the edit page shows them, locked when `lock`.
     async fn edit_values(&self, record: &ErasedRecord<'_>, lock: bool) -> laravel::Result<Value> {
         let mut values = self.edit_record(record)?;

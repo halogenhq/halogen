@@ -76,6 +76,15 @@ impl<M, V> TextEntry<M, V> {
     }
 }
 
+impl<M, V> TextEntry<M, V> {
+    /// Shows the related value that the form's field `name` keeps in rows of its own, as a plugin's
+    /// field does, such as a type of tags. The View page loads it as the field does, for a user who
+    /// sees the field.
+    pub fn related(name: &'static str) -> Self {
+        Self::of(EntryBase::new(name), None)
+    }
+}
+
 impl<M: 'static, V> TextEntry<M, V, Computed> {
     /// Shows what `computed` computes from the record, under `name`, which also gives the default label.
     /// Name it apart from the form's fields.
