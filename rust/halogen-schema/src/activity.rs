@@ -44,6 +44,8 @@ pub struct ActivityOrigin {
     pub kind: ActivityOriginKind,
     /// The client's name, such as `Claude`, for an MCP or an API client.
     pub client: Option<String>,
+    /// The ID of the conversation in which the user approved the write, for the assistant.
+    pub conversation: Option<String>,
 }
 
 /// A field that an entry changed, as the viewer may see it now.
@@ -172,6 +174,7 @@ mod tests {
             origin: Some(ActivityOrigin {
                 kind: ActivityOriginKind::Mcp,
                 client: Some("Claude".into()),
+                conversation: None,
             }),
             ..ActivityEntry::default()
         });
@@ -180,9 +183,13 @@ mod tests {
             origin: Some(ActivityOrigin {
                 kind: ActivityOriginKind::Assistant,
                 client: None,
+                conversation: Some("01K7XRWX0E4CMFRGZ8F5T0XFJN".into()),
             }),
             ..ActivityEntry::default()
         });
-        assert_eq!(assistant["origin"], json!({ "kind": "assistant" }));
+        assert_eq!(
+            assistant["origin"],
+            json!({ "kind": "assistant", "conversation": "01K7XRWX0E4CMFRGZ8F5T0XFJN" })
+        );
     }
 }

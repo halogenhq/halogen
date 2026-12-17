@@ -239,6 +239,9 @@ func originFor(stored *db.JSON[halogen.Origin]) *schema.ActivityOrigin {
 	if stored.V.Client != "" {
 		shown.Client = &stored.V.Client
 	}
+	if stored.V.Conversation != "" {
+		shown.Conversation = &stored.V.Conversation
+	}
 
 	return shown
 }

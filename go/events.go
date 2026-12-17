@@ -50,6 +50,9 @@ type Origin struct {
 	// Token is the ID of the access token that the request carried, never its
 	// secret.
 	Token string `json:"token,omitzero"`
+	// Conversation is the ID of the assistant's conversation in which the user
+	// approved the write.
+	Conversation string `json:"conversation,omitzero"`
 }
 
 // OriginOf returns where ctx's request comes from, or the request that

@@ -234,6 +234,10 @@
                     "description": "The client's name, such as `Claude`, for an MCP or an API client.",
                     "type": "string"
                 },
+                "conversation": {
+                    "description": "The ID of the conversation in which the user approved the write, for the assistant.",
+                    "type": "string"
+                },
                 "kind": {
                     "$ref": "#/$defs/ActivityOriginKind",
                     "description": "What the client is."

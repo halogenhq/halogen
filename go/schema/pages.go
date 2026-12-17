@@ -114,6 +114,9 @@ const (
 type ActivityOrigin struct {
 	// Client is the client's name, such as `Claude`, for an MCP or an API client.
 	Client *string `json:"client,omitzero"`
+	// Conversation is the ID of the conversation in which the user approved the write, for the
+	// assistant.
+	Conversation *string `json:"conversation,omitzero"`
 	// Kind is what the client is.
 	Kind ActivityOriginKind `json:"kind"`
 }
