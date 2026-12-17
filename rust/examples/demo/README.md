@@ -89,12 +89,12 @@ Run `cargo run -- queue:work` beside the server for queued exports, imports, act
 
 ### The public deployment
 
-`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) after each run of the `build` workflow that succeeds. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
+`.github/workflows/deploy.yml` deploys `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev) each day. [`deploy/cloudflare`](deploy/cloudflare/README.md) describes the container.
 
 Three variables, which no other deployment sets, make it a shared demo:
 
 - `DEMO_LOGIN_EMAIL` and `DEMO_LOGIN_PASSWORD` fill in the login form with the account that every visitor shares. That account's email, password and role can't change, and the panel asks nobody for a second factor.
-- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed. Nothing else resets it.
+- `DEMO_RESET_COMMAND` adds "Reset the demo" to the user menu, which puts the data back to the seed, as each deploy does.
 
 ## Building the theme
 
@@ -166,7 +166,7 @@ The posts' search tests skip MySQL and MariaDB, whose full-text index reads comm
 
 A queued export starts with a planning job, which the queue's fake holds. A test runs it with `app.job(queue.queued_export_plan::<R, _>())` before it reads the batch.
 
-A pull request runs these tests on PostgreSQL 19. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs these tests on PostgreSQL 19. The nightly round (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
@@ -194,7 +194,7 @@ npm run trace
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
 - `npm run trace` runs `trace.spec.ts` alone, on a seed of its own and without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, rendered by the browser and by the server, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
-Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit, and `trace.yml` runs the trace alone on any branch.
+Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly round adds WebKit.
 
 ## Running the benchmark
 
@@ -207,11 +207,24 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo b
 
 The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
 
-The `bench` workflow runs it each week on every engine, beside [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same:
+The `bench` workflow runs it each week on PostgreSQL, and [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same. It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
 
-- It fails when a case's queries, policy calls or sizes grew since the last passing report, and only lists the slower medians.
-- Its summary has a table of both editions on PostgreSQL and on SQLite.
-- Its `profile` jobs show the functions that take the CPU time and the allocations of the posts list and the bell's reload. The `profile-rust` and `profile-go` artifacts hold the whole profiles, for the Firefox Profiler (`.perf.gz`), heaptrack and `go tool pprof`.
+On Linux, `perf` and heaptrack show where one case spends its CPU time and its allocations. The first run seeds the database, and the others read it with the same `APP_KEY`. From `rust/`:
+
+```sh
+export DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_CASES='posts: list'
+export APP_KEY="base64:$(openssl rand -base64 32)" RUSTFLAGS='-C force-frame-pointers=yes'
+cargo bench -p halogen-demo --bench panel
+export BENCH_REUSE=1 BENCH_CASE_SECONDS=30 BENCH_SAMPLES=1000000
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="perf record -e cpu-clock:u -F 499 --call-graph fp -o $PWD/posts.data --" \
+    cargo bench -p halogen-demo --bench panel
+perf report -i posts.data
+
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $PWD/posts.heaptrack" \
+    cargo bench -p halogen-demo --features system-allocator --bench panel
+heaptrack_print -f posts.heaptrack.*
+```
 
 ## Coverage map
 
@@ -342,7 +355,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Columns that a page doesn't show left out of its query | No page sends the fee to a role that may not read it. | `tests/posts/scoping.rs` | Built in; `tests/posts/projection_test.go` | [Scope the records a user sees](../../../docs/rust/resources/scoping.md) |
 | The MCP server, under each title too | Staff connect Claude and ChatGPT to the newsroom as themselves. An editor of The Forge finds none of The Anvil's posts. Case `security/mcp-transport`, `mcp.spec.ts`. | `mcp(Mcp::new().oauth().dynamic_client_registration().action::<PurgeCache>())`; `tests/panel/mcp.rs`, `tests/tenancy/mcp.rs` | `MCP(mcp.New().Action[PurgeCache]())`; `tests/panel/mcp_test.go`, `tests/tenancy/mcp_test.go` | [Serve an MCP server](../../../docs/rust/integrations/mcp-server.md) |
 | The OAuth 2.1 server and its consent page | The editor-in-chief decides what an AI client may do in her name, scope by scope, and revokes it. `oauth-consent.spec.ts`. | `oauth::<OauthClient>()`, `#[derive(halogen::OauthStore)]`; `tests/staff/oauth.rs` | `OAuth(OAuth)` over `ai.NewOAuthServer` in `admin/ai_access.go`; `tests/staff/oauth_test.go` | [Connect clients with OAuth](../../../docs/rust/integrations/oauth.md) |
-| The HTTP API, its token challenge and its OpenAPI document | The weekly digest and the moderators' hourly sweep run on a staff member's token, under the title they work for. Case `api/unauthenticated`. | `api(Api::new())`; `tests/panel/api.rs`, `tests/tenancy/api.rs` | `API(api.New())`; `tests/panel/api_test.go`, `tests/tenancy/api_test.go`, `tests/staff/api_test.go` | [Serve an HTTP API](../../../docs/rust/integrations/http-api.md) |
+| The HTTP API, its token challenge and its OpenAPI document | The weekly digest and the moderators' hourly sweep run on a staff member's token, under the title they work for. Cases `api/unauthenticated`, `api/moderation-sweep`. | `api(Api::new())`; `tests/panel/api.rs`, `tests/tenancy/api.rs` | `API(api.New())`; `tests/panel/api_test.go`, `tests/tenancy/api_test.go`, `tests/staff/api_test.go` | [Serve an HTTP API](../../../docs/rust/integrations/http-api.md) |
 | The four database engines | The publisher hosts the magazine on whichever its host offers. | Cargo features, as [Running the tests](#running-the-tests) lists | The drivers of `laravel.Options.Drivers` in `bootstrap/app.go` | [Database compatibility and behavior](../../../docs/rust/reference/databases.md) |
 | A session's writes in order, beside its reads | The dashboard's widgets load at once, a save's toast shows once while the bell polls, a logout holds, and an editor who leaves the posts list open overnight is logged out, where one who searches it all day stays. A writer whose session ends under an unsaved post logs in again in another tab and saves it. Cases `visits/session-reads`, `authentication/ended-session`, `session-lock.spec.ts`, `ended-session.spec.ts`. | The default of `session_lock` and `session_lock_wait`; `tests/panel/sessions.rs` | The default of `SessionLock`; `tests/panel/sessions_test.go` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Pruning on the schedule, one run at a time, and an export's retention | Abandoned uploads leave the disk after a day, and the subscribers' workbooks two days after their export, whose old link says that it expired. An import that still runs keeps the record of its rows. | `halogen:prune` in `src/console/mod.rs`, `exports_retention(2.days())`; `tests/audience/export.rs`, `tests/audience/import.rs`, `tests/activity/prune.rs` | `ExportsRetention(48*time.Hour)`; `tests/audience/exports_test.go`, `tests/posts/collaboration_test.go`, `tests/staff/activity_test.go` | [Run workers, scheduling and pruning](../../../docs/rust/deployment/workers.md) |
@@ -376,10 +389,10 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | The page that follows a create | The community team adds readers one after another, so a create returns to the list. | `create_page_redirect`; `tests/audience/subscribers.rs` | `CreatePageRedirectFunc`; `tests/audience/subscribers_test.go` | [Customize the Create page](../../../docs/rust/resources/create-page.md) |
 | A stale save refused, with a merge | Writers and editors edit one post side by side, and neither overwrites the other. A counter on posts and `updated_at` elsewhere. Case `writes/conflict`, `conflict-merge.spec.ts`. | `version = Post::lock_version`; `tests/posts/conflicts.rs`, `tests/staff/conflicts.rs` | `Version`; `tests/posts/saves_test.go` | [Handle concurrent edits](../../../docs/rust/resources/stale-saves.md) |
 | A resource outside the panel's transactions | The opt-in mail that a new subscriber gets can't wait on a transaction. | `database_transactions = false`; `tests/audience/subscribers.rs` | `WithoutDatabaseTransactions`; `tests/audience/subscribers_test.go` | [The life of a write](../../../docs/rust/concepts/writes.md) |
-| What a resource opens to AI clients | Editors triage the review desk through their clients, and neither a fee, a colleague's API token nor a reader's address reaches one, through a column, a title or the search. | `fn mcp() -> McpAccess<Self>`, `without_fields([Comment::author_email])`; `tests/posts/blind_review.rs`, `tests/staff/ai_access.rs`, `tests/staff/mcp.rs`, `tests/comments/mcp.rs` | `MCP(func(c *M) *mcp.Access)`, `WithoutFields(&c.AuthorEmail)`; `tests/posts/blind_review_test.go`, `tests/staff/ai_access_test.go`, `tests/staff/mcp_test.go`, `tests/comments/mcp_test.go` | [Serve an MCP server](../../../docs/rust/integrations/mcp-server.md) |
+| What a resource opens to AI clients | Editors triage the review desk through their clients, and neither a fee, a colleague's API token nor a reader's address reaches one, through a column, a title or the search. Case `mcp/confirmed-delete`. | `fn mcp() -> McpAccess<Self>`, `without_fields([Comment::author_email])`; `tests/posts/blind_review.rs`, `tests/staff/ai_access.rs`, `tests/staff/mcp.rs`, `tests/comments/mcp.rs` | `MCP(func(c *M) *mcp.Access)`, `WithoutFields(&c.AuthorEmail)`; `tests/posts/blind_review_test.go`, `tests/staff/ai_access_test.go`, `tests/staff/mcp_test.go`, `tests/comments/mcp_test.go` | [Serve an MCP server](../../../docs/rust/integrations/mcp-server.md) |
 | The MCP tools over the panel's lists, pages, writes and actions | A moderator's agent clears the pending queue, a meetup's agenda is read under its meetup, and a bio that tells a model to delete every post stays text. `mcp.spec.ts`. | `tests/posts/mcp.rs`, `tests/comments/mcp.rs`, `tests/events/mcp.rs` | `tests/posts/mcp_test.go`, `tests/comments/mcp_test.go`, `tests/events/mcp_test.go` | [MCP tools, results and confirmation](../../../docs/shared/mcp-tools.md) |
 | A client's call that waits for its user's yes | Nothing that can't be undone runs without the staff member, whatever their client approves: Publish, a delete, the week's issue and the cache's purge. | `tests/posts/mcp.rs`, `tests/audience/mcp.rs` | `tests/posts/mcp_test.go`, `tests/audience/mcp_test.go` | [MCP tools, results and confirmation](../../../docs/shared/mcp-tools.md) |
-| What a resource opens to the HTTP API | The weekly digest reads the posts without their fees, the moderators' script approves comments, the newsletter's scheduler sends an issue, its layout script reads the images it places and the venue's screen reads the programme. The rest is closed. Case `api/record-without-a-view-page`. | `fn api() -> ApiAccess<Self>`; `tests/posts/api.rs`, `tests/posts/blind_review.rs`, `tests/comments/api.rs`, `tests/audience/api.rs`, `tests/events/api.rs` | `API(func(p *M) *api.Access)`; `tests/posts/api_test.go`, `tests/posts/blind_review_test.go`, `tests/comments/api_test.go`, `tests/comments/media_store_test.go`, `tests/audience/api_test.go`, `tests/events/api_test.go` | [Serve an HTTP API](../../../docs/rust/integrations/http-api.md) |
+| What a resource opens to the HTTP API | The weekly digest reads the posts without their fees, the moderators' script approves comments, the newsletter's scheduler sends an issue, its layout script reads the images it places and the venue's screen reads the programme. The rest is closed. Cases `api/record-without-a-view-page`, `api/stale-write`, `api/queued-run`, `api/nested-records`. | `fn api() -> ApiAccess<Self>`; `tests/posts/api.rs`, `tests/posts/blind_review.rs`, `tests/comments/api.rs`, `tests/audience/api.rs`, `tests/events/api.rs` | `API(func(p *M) *api.Access)`; `tests/posts/api_test.go`, `tests/posts/blind_review_test.go`, `tests/comments/api_test.go`, `tests/comments/media_store_test.go`, `tests/audience/api_test.go`, `tests/events/api_test.go` | [Serve an HTTP API](../../../docs/rust/integrations/http-api.md) |
 
 ### A resource's pages
 

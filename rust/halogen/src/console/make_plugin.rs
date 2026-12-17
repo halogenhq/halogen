@@ -777,7 +777,8 @@ mod tests {
                 laravel::VERSION
             ),
             "features = [\"database-sqlite\", \"database-postgres\"]",
-            "[package.metadata.docs.rs]\nfeatures = [\"laravel-rust/database-sqlite\"]",
+            "[features]\ndatabase-sqlite = [\"laravel-rust/database-sqlite\"]",
+            "[package.metadata.docs.rs]\nfeatures = [\"database-sqlite\"]",
         ] {
             assert!(manifest.contains(line), "{line}\n{manifest}");
         }
@@ -866,11 +867,11 @@ mod tests {
         let ci = project.read(&format!("{root}/.github/workflows/rust.yml"));
         for line in [
             "    working-directory: rust\n",
-            "cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings",
+            "cargo clippy --all-targets --features database-sqlite -- -D warnings",
             "database: [sqlite, postgres]",
             "run: cargo test",
             "for file in dist/link-checker.js; do",
-            "run: cargo package --features laravel-rust/database-sqlite",
+            "run: cargo package --features database-sqlite",
             "obi1kenobi/cargo-semver-checks-action@",
             "manifest-path: rust/Cargo.toml",
             "fetch-depth: 0",

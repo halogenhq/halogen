@@ -36,7 +36,7 @@ Each renderer has its own, named after its ID:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-In CI, the `e2e` label runs both Forges on PostgreSQL in Chromium, the visuals and the trace included. `full.yml` adds MySQL, MariaDB, SQLite and WebKit, with the visuals, the reflow and the accessibility scenarios on the first engine alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
+CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine. The `e2e` label runs Chromium's projects and the trace, and `full.yml` adds WebKit's, whose screenshots it takes of the Rust Forge alone. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 
@@ -62,7 +62,7 @@ Import `test`, `expect` and the helpers from `support.ts`.
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
 - **The budgets** are in `trace-budgets.ts`, by page and load. A page that the server renders has one, for the rounds until its content shows, and reports the rest. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
-- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs of `trace.yml` or of the `e2e` label.
+- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs with the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as `support.ts`'s fixtures add for the map's tiles. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 - **The JavaScript of each page** has its budget in `packages/react/.size-limit.js` (`halogen-frontend`).
@@ -71,7 +71,7 @@ Import `test`, `expect` and the helpers from `support.ts`.
 
 `visual.spec.ts` shoots each kind of page and overlay at 390 pixels with touch and 1440 with a mouse. Chromium covers both themes and the compact density at 1440, WebKit the light theme.
 
-- **Baselines** are in `__screenshots__/react/` and `__screenshots__/react-webkit/`, shared by every engine and backend.
+- **Baselines** are in `__screenshots__/react/` and `__screenshots__/react-webkit/`, shared by both backends.
 - **They come from CI alone.** Look at the expected, the actual and the diff first. When the change is meant, add the `update snapshots` label, and Halogen Bot commits the baselines to the branch. Review each image. A refactor changes none.
 - **What follows the calendar or the clock** is hidden with its geometry kept. `dated()` masks a date's text and the monthly figures. `visual.css` fixes a `<time>`'s width and hides a chart's date labels, through `data-halogen-chart-labels`, a list's date groups and a compared stat.
 - `settle` waits for the deferred props and the parts that load on scroll before a shot.

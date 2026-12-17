@@ -1,0 +1,64 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The venue's screen reads the WebAssembly meetup's programme under its meetup. A slot of it is no slot of the year-end social, whatever key the screen sends, and a nested resource has no path of its own. The meetups open nothing to scripts, so the API has no route for them.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "persona": "admin",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "admin",
+                "json": { "name": "Venue screen", "scopes": ["read"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "screen" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/meetups/6/agenda-items",
+                "headers": { "authorization": "Bearer {screen}" }
+            },
+            "response": { "status": 200, "json": { "data": { "$contains": [{ "id": 19, "$etc": true }] }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/meetups/6/agenda-items/19",
+                "headers": { "authorization": "Bearer {screen}" }
+            },
+            "response": { "status": 200, "headers": { "etag": "$any" }, "json": { "title": "$any", "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/meetups/7/agenda-items/19",
+                "headers": { "authorization": "Bearer {screen}" }
+            },
+            "response": { "status": 404, "headers": { "content-type": "application/problem+json" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/agenda-items/19",
+                "headers": { "authorization": "Bearer {screen}" }
+            },
+            "response": { "status": 404, "headers": { "content-type": "application/problem+json" } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/meetups",
+                "headers": { "authorization": "Bearer {screen}" }
+            },
+            "response": { "status": 404, "headers": { "content-type": "application/problem+json" } }
+        }
+    ]
+}
