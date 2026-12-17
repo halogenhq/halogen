@@ -27,7 +27,8 @@ A form's `Component` can come from an application or plugin. Call `isBuiltin(com
 | Type | What your code receives |
 |---|---|
 | `FieldProps<C>` | Schema as `component`, `value`, `onChange`, `id`, `disabled` and optional `onBlur`, `ariaDescribedBy` and `error` |
-| `CustomFieldProps<P, V>` | Field props with a typed schema, value and change callback |
+| `CustomFieldProps<P, V>` | Field props with a typed schema, value and change callback, and the field's `options` |
+| `FieldOptions` | `search(text)` and `labels(values)`, each resolving to the `SelectOption`s that the field's options route answers |
 | `CustomColumnProps<P, V>` | `column`, `value` and `record` |
 | `CustomEntryProps<P, V>` | `component` and `value` |
 | `CustomFilterProps<P>` | `filter`, `value`, `onChange` and `labelId`. Pass `undefined` to clear the filter. |
@@ -267,6 +268,8 @@ Use `isObject` to narrow a JSON value to an object, excluding lists and `null`. 
 `formatPattern` applies a text mask. `parseMoney` reads a mask's fixed separators and `formatMoney` groups the digits at its precision. Keep exact digit strings intact when passing values between them. Converting `9007199254740993` to a JavaScript number loses the last digit.
 
 The root also exports component guards, `placement`, `unreachable`, `fieldState`, form and record helpers, navigation, cache tags and table layouts. Use `readLayout` to check a saved layout against its columns and `writeJson` to store it.
+
+`fieldOptions(optionsUrl, path)` gives a custom field its `options`, for the field at `path` in the form's schema, such as `speakers.topics` in a repeater's items, under the form's `optionsUrl`. `search(text)` sends `GET {optionsUrl}/fields/{path}/options?search={text}`, without `search` for empty text, and `labels(values)` sends `?values[]=` for each value, or nothing for none. Keep one object for each URL and path, so that the field's component or element receives the same one on every render.
 
 `watchSlowVisits(onSlow, delay?)` calls `onSlow(true)` after a visit to another path takes 300 milliseconds or the delay you supply. It calls `onSlow(false)` when the visit finishes and follows a superseding visit. It skips prefetches, partial reloads, async visits, instant visits and writes. Call the returned function to stop listening.
 

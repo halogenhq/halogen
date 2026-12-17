@@ -175,7 +175,6 @@ The field's rules, its visibility, `EditableFor`, `HiddenOn` and its conditions 
 - `Save` runs after the product's row, inside the save's transaction. That holds on create and edit, in a relation manager's modals and through the HTTP API and MCP. An error rolls the whole save back, and a `*web.InputError` shows as the field's errors.
 - The Edit page's [version](../resources/stale-saves.md) covers the point. A save from a version that another save overtook writes nothing, and the conflict flash holds the stored point in `theirs`.
 - The [activity log](../resources/activity-log.md) records the `form.Change` that `Save` returns.
-- A run that changed the point offers no [**Undo**](../actions/undo.md), since a `form.Change` holds what a reader recognizes rather than what a save could put back.
 - The boot refuses an [import](../resources/imports.md) column of the field and a field that a column of `Product` holds, and returns what a `Problems` method reports.
 
 ## Test the plugin

@@ -168,7 +168,12 @@ The field's rules, visibility and conditions decide what reaches `Save`, and a u
 
 ### Offer options to search
 
-Implement `form.RelatedSearcher` too for a value that the user picks, such as a type of tags. The field's options route, `GET {resource}/fields/{field}/options` with `search`, answers with `Search`, behind the field's visibility and the user's ability to change it. `Search` takes `%` and `_` as letters.
+Implement `form.RelatedSearcher` too for a value that the user picks, such as a type of tags. The field's component or custom element finds the options through `options`, core's `FieldOptions`, which the [element contract](../../shared/element-contract.md#properties) describes. Both of its calls ask the field's options route, `GET {resource}/fields/{path}/options`, where `path` is the field's path in the form:
+
+- `options.search(text)` sends the text as `search`, and `Search` answers with a page of the options whose labels match. `Search` takes `%` and `_` as letters.
+- `options.labels(values)` sends each value as `values[]`, and `Labels` answers with the options of the values that the field holds outside the page that it searched. The route reads at most 50 values and ignores the rest.
+
+The route keeps the gates of a select's options. A user whom the field isn't shown to, or who sees it but may not change it, gets a `403`. So does a user whom the resource's policy allows neither `ViewAny` nor `Create`.
 
 The value may hold an item that the save creates, such as a tag, so the search's results can't bound it. Refuse a key that the field doesn't keep in `Save`, with a `*web.InputError` on the field.
 
@@ -184,6 +189,12 @@ It refuses a field that the model's JSON leaves out with `json:"-"` too, and ret
 
 ```text
 its import writes reorder_below, a related value that a plugin keeps in rows of its own, which a file's text can't give: leave the column out of the import
+```
+
+A resource over a [record store](../resources/record-stores.md) can't hold the field, since its store writes the record alone:
+
+```text
+its store writes the record alone, not the related value of its reorder_below field, which a plugin keeps in rows of its own: keep the value in the record that the store saves
 ```
 
 ## Check props and registration
