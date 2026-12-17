@@ -713,6 +713,8 @@ type deleteArguments struct {
 	Resource string     `json:"resource" jsonschema:"The resource slug from describe-resources."`
 	Parent   *recordKey `json:"parent,omitzero" jsonschema:"For a nested resource, the key of the parent record."`
 	Key      recordKey  `json:"key" jsonschema:"The record key from list-records, get-record or search-records."`
+	// Version is the record's as get-record gave it, whose change since refuses the delete.
+	Version jsontext.Value `json:"version,omitzero" jsonschema:"The version from get-record. The delete fails as stale once the record changed since."`
 }
 
 type deletedOutput struct {
@@ -735,7 +737,8 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 	if err != nil {
 		return toolReply{}, err
 	}
-	run, err := e.readyDelete(r, record, "")
+	sent, _ := keyIn(asked.Version)
+	run, err := e.readyDelete(r, record, sent)
 	if err != nil {
 		return toolReply{}, err
 	}
@@ -750,7 +753,16 @@ func (b *toolbox) deleteRecord(r *web.Request, asked deleteArguments, approved a
 		if err != nil {
 			return toolReply{}, err
 		}
-		return toolReply{proposal: &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true}}, nil
+		asks := &proposal{message: message, page: page, label: label, keys: []string{key}, destructive: true, version: sent}
+		// An approval deletes the record as the user saw it when asked, which a change since refuses.
+		if sent == "" && !e.resource.withoutVersionCheck {
+			held, err := e.resource.formVersion(r, record)
+			if err != nil {
+				return toolReply{}, err
+			}
+			asks.version = held.String()
+		}
+		return toolReply{proposal: asks}, nil
 	}
 	if err := run(); err != nil {
 		return toolReply{}, err

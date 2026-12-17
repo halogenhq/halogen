@@ -721,7 +721,7 @@ func (x *run) propose(r *web.Request, tool aiTool, call assistant.ToolCall) (ass
 		}
 		if err == nil {
 			proposed, err = x.writeProposal(r, call, *reply.proposal)
-			arguments = frozenArguments(call.Arguments, reply.proposal.keys)
+			arguments = frozenArguments(call.Arguments, *reply.proposal)
 		}
 	}
 	if err != nil {
@@ -754,18 +754,29 @@ func (x *run) writeProposal(r *web.Request, call assistant.ToolCall, asked propo
 	return proposed, nil
 }
 
-// frozenArguments are a call's arguments whose selection is the records that it matched when proposed, which an
-// approval runs on.
-func frozenArguments(arguments jsontext.Value, keys []string) jsontext.Value {
+// frozenArguments are a call's arguments with the records that its card named, whether the model sent a selection
+// or keys, and the version of a record that it sent none of, which an approval runs on.
+func frozenArguments(arguments jsontext.Value, asked proposal) jsontext.Value {
 	var members map[string]jsontext.Value
-	if json.Unmarshal(arguments, &members) != nil || members["selection"] == nil {
+	if json.Unmarshal(arguments, &members) != nil {
 		return arguments
 	}
-	selected, err := json.Marshal(map[string][]string{"keys": keys})
+	keys, err := json.Marshal(asked.keys)
 	if err != nil {
 		return arguments
 	}
-	members["selection"] = selected
+	switch {
+	case members["selection"] != nil:
+		members["selection"] = jsontext.Value(`{"keys":` + string(keys) + `}`)
+	case members["keys"] != nil:
+		members["keys"] = keys
+	}
+	if asked.version != "" && members["version"] == nil {
+		members["version"], err = json.Marshal(asked.version)
+		if err != nil {
+			return arguments
+		}
+	}
 	frozen, err := json.Marshal(members, json.Deterministic(true))
 	if err != nil {
 		return arguments
