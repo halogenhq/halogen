@@ -17,11 +17,8 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
 ) -> laravel::Result<Response> {
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
-    let ran = crate::page::transaction(
-        panel.writes.database_transactions,
-        Box::pin(actions.run(&user, page.slug(), &action, input)),
-    )
-    .await;
+    let transactions = panel.writes.database_transactions;
+    let ran = actions.run(&user, page.slug(), &action, input, transactions).await;
     respond(&*panel, ran)
 }
 

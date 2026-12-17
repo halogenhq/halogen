@@ -91,6 +91,7 @@ pub struct RecordLessAction<U> {
     url: Option<Box<UserUrlFn<U>>>,
     ability: Option<BoxAbility<U>>,
     destructive: bool,
+    without_database_transactions: bool,
 }
 
 impl<U> std::fmt::Debug for RecordLessAction<U> {
@@ -107,6 +108,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     {
         assert_not_builtin(TypeId::of::<A>(), A::NAME);
         let definition = A::definition(ActionDefinition::new());
+        definition.spec.assert_no_transaction_to_leave(A::NAME);
         let mut action =
             Self::defined(A::NAME, type_name::<A>(), definition.spec).with_runner(Box::new(Typed::<A, R>(PhantomData)));
         action.schema.resource_action = true;
@@ -147,6 +149,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             url: Some(url),
             ability: parts.ability,
             destructive: false,
+            without_database_transactions: false,
         }
     }
 
@@ -189,7 +192,12 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             url: None,
             ability: None,
             destructive: definition.destructive,
+            without_database_transactions: definition.without_database_transactions,
         }
+    }
+
+    pub(crate) fn leaves_transactions(&self) -> bool {
+        self.without_database_transactions
     }
 
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {

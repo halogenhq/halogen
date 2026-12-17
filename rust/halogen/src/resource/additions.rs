@@ -999,7 +999,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let (Placement::Record(ability) | Placement::RecordHeader(ability)) = added.placement else {
                 return Err(laravel::abort(404));
             };
-            let transactions = database_transactions::<U>(None).await;
+            let transactions = !added.action.leaves_transactions() && database_transactions::<U>(None).await;
             let identity = self.inner.identity();
             let ran = self
                 .on_record(user, key, ability, transactions, move |access| async move {
@@ -1089,7 +1089,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             let prepared = &*prepared;
             let mut outcome = added.outcome(keys);
             if !added.is_atomic() {
-                let transactions = database_transactions::<U>(None).await;
+                let transactions = !added.action.leaves_transactions() && database_transactions::<U>(None).await;
                 for key in keys {
                     let ran = self.run_bulk_on(user, key, ability, transactions, prepared).await;
                     counts(&mut outcome, key, ran);

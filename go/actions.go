@@ -314,6 +314,9 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 		if place == placeRecord {
 			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
 		}
+		if action.WithoutTransactions {
+			return "which runs in no transaction already: remove its WithoutDatabaseTransactions"
+		}
 	case bind.ActionURL:
 		resourceURL := action.Schema.ResourceAction != nil && *action.Schema.ResourceAction
 		switch {

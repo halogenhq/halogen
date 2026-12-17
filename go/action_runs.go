@@ -460,7 +460,7 @@ func (pg *resourcePages) runAction(r *web.Request, action *bind.Action, key stri
 			err = handle(r, current)
 		}
 	} else {
-		err = pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
+		err = pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) error {
 			current, err := pg.current(r, action, record, r.URL.Query())
 			if err != nil {
 				return err
@@ -670,7 +670,10 @@ func (pg *resourcePages) offers(r *web.Request, action *bind.Action, record any)
 	return pg.panel.accounts.CheckAction(r, action.Schema, pg.shows(r, action, record), asksOnly(r))
 }
 
-func (pg *resourcePages) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
+func (pg *resourcePages) runTransaction(r *web.Request, action *bind.Action, locks bool, run func(r *web.Request) error) error {
+	if action.WithoutTransactions {
+		return run(r)
+	}
 	// A store's record has no row to lock.
 	if !locks || pg.resource != nil && pg.resource.isStored() {
 		return pg.transaction(r, run)
@@ -930,7 +933,7 @@ func (pg *resourcePages) runEach(r *web.Request, trace trace, action *bind.Actio
 		}
 		var record any
 		err := trace.write(r, func(r *web.Request) error {
-			return pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) (err error) {
+			return pg.runTransaction(r, action, pg.lockForRun(action), func(r *web.Request) (err error) {
 				record, err = pg.runOn(r, action, key, versions, input)
 				return err
 			})

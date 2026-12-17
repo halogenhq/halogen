@@ -153,9 +153,12 @@ func Issues() *Resource[models.Issue] {
 type SendTestIssue struct{}
 
 // Definition shows it as a button, disabled for an issue without a section.
+// The mail server may take seconds to answer, while the desk goes on with
+// the issue, so it runs in no transaction.
 func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
 	return d.Label("Send test").
 		Button().
+		WithoutDatabaseTransactions().
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
 }
 
