@@ -274,6 +274,20 @@ fn every_wire_holds_to_the_shared_limits() {
     assert_eq!(super::IDLE_MINUTES * 60, limits.idle_seconds);
 }
 
+#[test]
+fn no_debug_shows_a_key() {
+    let key = "sk-conformance-debug";
+    let shown = [
+        format!("{:?}", Anthropic::with_api_key(key)),
+        format!("{:?}", OpenAi::with_api_key(key)),
+        format!("{:?}", OpenAiCompatible::new("http://localhost:11434/v1").api_key(key)),
+        format!("{:?}", BoxTextProvider::new(Anthropic::with_api_key(key))),
+    ];
+    for shown in shown {
+        assert!(!shown.contains(key), "{shown} shows the key");
+    }
+}
+
 #[laravel::test(app = application)]
 async fn anthropic_answers_its_cases(_app: Application) {
     run("anthropic").await;
