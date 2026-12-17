@@ -139,7 +139,7 @@ var (
 	InstalledPlugins func(panel any) []InstalledPlugin
 	// CreateAccessToken creates a personal access token of the user whose key
 	// is user, in the panel whose ID is panel.
-	CreateAccessToken func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error)
+	CreateAccessToken func(ctx context.Context, panel, user string, token ai.TokenOptions) (ai.CreatedAccessToken, error)
 	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
 	ThemeOf func(theme any) Theme
 	// APIActionPath returns the path under the HTTP API of the panel whose

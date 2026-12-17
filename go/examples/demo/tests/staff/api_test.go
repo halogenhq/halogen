@@ -163,12 +163,12 @@ func TestTheAPITakesAWorkingPersonalAccessTokenAlone(t *testing.T) {
 	unknown("an OAuth token for the MCP server", connects(t, client, models.RoleAuthor).tokens("read").AccessToken)
 	unknown("a token of no one", "halogen_not-a-token")
 
-	expiring := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{ExpiresIn: time.Hour})
+	expiring := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{ExpiresIn: time.Hour})
 	call(expiring).AssertOK()
 	client.Travel(time.Hour)
 	unknown("an expired token", expiring)
 
-	revoked := halogentest.CreateAccessToken(t, client, "admin", author, ai.NewAccessToken{})
+	revoked := halogentest.CreateAccessToken(t, client, "admin", author, ai.TokenOptions{})
 	call(revoked).AssertOK()
 	tokens, err := admin.AccessTokens.List(ctx, author.AuthIdentifier())
 	if err != nil {

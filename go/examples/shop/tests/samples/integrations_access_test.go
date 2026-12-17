@@ -19,7 +19,7 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 	client := client(t, access.Panel())
 	ctx := client.Context()
 	user := client.Find[models.User](1)
-	plain := halogentest.CreateAccessToken(t, client, "admin", &user, ai.NewAccessToken{Grant: access.ReadOrders()})
+	plain := halogentest.CreateAccessToken(t, client, "admin", &user, ai.TokenOptions{Grant: access.ReadOrders()})
 	if !strings.HasPrefix(plain, "shop_") {
 		t.Error("the token doesn't start with shop_")
 	}
@@ -34,7 +34,7 @@ func TestAShopTokenReadsTheOrdersAndTheProductsForAMonthAtMost(t *testing.T) {
 	if lasts := token.ExpiresAt.Sub(token.CreatedAt); lasts != 30*24*time.Hour {
 		t.Errorf("the token lasts %s", lasts)
 	}
-	_, err = access.AccessTokens.Create(ctx, user.AuthIdentifier(), ai.NewAccessToken{Name: "Script", Grant: access.ReadOrders(), ExpiresIn: 90 * 24 * time.Hour})
+	_, err = access.AccessTokens.Create(ctx, user.AuthIdentifier(), ai.TokenOptions{Name: "Script", Grant: access.ReadOrders(), ExpiresIn: 90 * 24 * time.Hour})
 	if err == nil {
 		t.Error("the store creates a token that outlives a month")
 	}

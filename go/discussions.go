@@ -30,7 +30,7 @@ import (
 // which delivers the messages' notifications.
 type DiscussionStore[U auth.Authenticatable] interface {
 	// Post writes message and returns its ID, a ULID.
-	Post(ctx context.Context, message discussions.NewMessage) (string, error)
+	Post(ctx context.Context, message discussions.Message) (string, error)
 	// Page returns up to limit of the context's messages, newest first,
 	// older than the message before when it isn't empty.
 	Page(ctx context.Context, context discussions.ContextRef, before string, limit int) ([]discussions.StoredMessage[U], error)
