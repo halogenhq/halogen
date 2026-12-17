@@ -7,7 +7,7 @@
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
 
-use app::models::{OauthClient, OauthToken, Role, User};
+use app::models::{OauthClient, OauthToken, Publication, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth, Scope, Tool};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
@@ -21,7 +21,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::support::{Queries, forge, names, staff};
+use crate::support::{Queries, anvil, forge, names, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
 const ISSUER: &str = "http://localhost/admin";
@@ -68,6 +68,17 @@ fn param(location: &str, name: &str) -> Option<String> {
 
 /// Linh's answer to the consent page of `page`: Allow, with `scopes` left ticked.
 async fn allow(app: &Application, linh: &User, page: &TestResponse, scopes: &[&str]) -> TestResponse {
+    allow_in(app, linh, page, scopes, &[]).await
+}
+
+/// The same answer for the titles whose keys `tenants` lists.
+async fn allow_in(
+    app: &Application,
+    linh: &User,
+    page: &TestResponse,
+    scopes: &[&str],
+    tenants: &[String],
+) -> TestResponse {
     let request = page.assert_inertia().page().props["request"]
         .as_str()
         .unwrap()
@@ -75,7 +86,7 @@ async fn allow(app: &Application, linh: &User, page: &TestResponse, scopes: &[&s
     app.post("/admin/oauth/authorize")
         .acting_as_past_challenge(linh)
         .with_cookies_from(page)
-        .json(json!({ "request": request, "allow": true, "scopes": scopes, "resources": [] }))
+        .json(json!({ "request": request, "allow": true, "scopes": scopes, "resources": [], "tenants": tenants }))
         .await
 }
 
@@ -278,6 +289,136 @@ async fn linh_connects_claude_without_delete_and_later_allows_its_step_up(app: A
         .await
         .assert_ok()
         .assert_json_path("scope", "read:posts write:posts actions:posts");
+    Ok(())
+}
+
+/// The status of a call of the client's, with `token`, under the title `tenant`.
+async fn status_in(app: &Application, linh: &User, token: &str, tenant: &Publication) -> u16 {
+    let panel = app.halogen().tenant(tenant);
+    panel
+        .mcp(linh)
+        .token(token)
+        .call("tools/list", json!({}))
+        .await
+        .status()
+        .as_u16()
+}
+
+fn text<'a>(tokens: &'a Value, name: &str) -> &'a str {
+    tokens[name].as_str().expect("a token")
+}
+
+#[laravel::test]
+async fn a_client_that_linh_keeps_in_the_forge_stays_there_as_it_refreshes_and_steps_up(
+    app: Application,
+) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    // An admin works for every title.
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let (in_forge, in_both) = ([forge.id.to_string()], [forge.id.to_string(), anvil.id.to_string()]);
+    let visit = async |scope: &str| {
+        app.get(authorize_url(&client_id, scope))
+            .acting_as_past_challenge(&linh)
+            .await
+    };
+    let tokens = async |code: String| exchange(&app, &client_id, &code, VERIFIER).await.json();
+
+    let page = visit("read delete").await;
+    page.assert_halogen()
+        .has_count("tenantOptions", 2)
+        .equals("tenantOptions.0.label", "The Anvil")
+        .equals("tenantOptions.1.label", "The Forge")
+        .missing("selectedTenants");
+    let first = tokens(code_of(
+        &allow_in(&app, &linh, &page, &["read", "delete"], &in_forge).await,
+    ))
+    .await;
+    assert_eq!(first["scope"], "read delete", "OAuth's scopes name no title");
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 200);
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &anvil).await, 404);
+    call(&app, &linh, text(&first, "access_token")).await.assert_status(403);
+
+    // Neither a refresh nor a request within the consent leads out of The Forge.
+    let refreshed = app
+        .post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token", "client_id": client_id, "refresh_token": first["refresh_token"],
+            "scope": "read", "resource": MCP,
+        }))
+        .await
+        .json();
+    let again = tokens(code_of(&visit("read").await)).await;
+    for token in [text(&refreshed, "access_token"), text(&again, "access_token")] {
+        assert_eq!(status_in(&app, &linh, token, &forge).await, 200);
+        assert_eq!(status_in(&app, &linh, token, &anvil).await, 404);
+    }
+
+    // The step-up starts in The Forge. Linh lets it into The Anvil too, where Delete, which this page doesn't show, is
+    // asked for on its own.
+    let page = visit("read write").await;
+    page.assert_halogen()
+        .equals("isStepUp", true)
+        .equals("selectedTenants", in_forge.clone());
+    let wider = tokens(code_of(
+        &allow_in(&app, &linh, &page, &["read", "write"], &in_both).await,
+    ))
+    .await;
+    assert_eq!(status_in(&app, &linh, text(&wider, "access_token"), &anvil).await, 200);
+    let page = visit("read delete").await;
+    page.assert_halogen()
+        .equals("scopes.1.scope", "delete")
+        .equals("scopes.1.isGranted", false);
+
+    // Back in The Forge alone, the client's tokens for both titles stop.
+    let narrower = tokens(code_of(&allow_in(&app, &linh, &page, &["read"], &in_forge).await)).await;
+    assert_eq!(status_in(&app, &linh, text(&wider, "access_token"), &forge).await, 401);
+    assert_eq!(
+        status_in(&app, &linh, text(&narrower, "access_token"), &forge).await,
+        200
+    );
+    assert_eq!(
+        status_in(&app, &linh, text(&narrower, "access_token"), &anvil).await,
+        404
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_code_for_more_titles_than_the_consent_leaves_is_spent_for_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    // Linh limits the client before it exchanges the code that she gave it for every title.
+    let early = read_code(&app, &linh, &client_id).await;
+    let page = app
+        .get(authorize_url(&client_id, "read write"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    code_of(&allow_in(&app, &linh, &page, &["read"], &[forge.id.to_string()]).await);
+    exchange(&app, &client_id, &early, VERIFIER)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_answer_for_a_title_that_its_editor_doesn_t_work_for_gives_the_client_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let anvil = anvil().await?;
+    let editor = staff(Role::Editor).await?;
+    let client_id = register(&app).await;
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&editor)
+        .await;
+    let answer = allow_in(&app, &editor, &page, &["read"], &[anvil.id.to_string()]).await;
+    let location = answer.header("location").unwrap();
+    assert_eq!(param(location, "error").as_deref(), Some("access_denied"));
+    assert!(param(location, "code").is_none());
     Ok(())
 }
 

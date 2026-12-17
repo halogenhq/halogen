@@ -66,6 +66,19 @@ func (a *API) Only(resources ...string) *API {
 	return a
 }
 
+// OnlyTenants limits the client's token to tenants, as ai.Grant.OnlyTenants
+// does: pointers to records of the panel's tenant model, such as &forge.
+func (a *API) OnlyTenants[T any](tenants ...*T) *API {
+	a.t.Helper()
+	grant, err := a.grant.OnlyTenants(tenants...)
+	if err != nil {
+		a.t.Fatalf("halogentest: the token's tenants: %v", err)
+	}
+	a.grant = grant
+
+	return a
+}
+
 // Token calls the API with token, such as one that the test revoked, rather
 // than a personal access token of its own.
 func (a *API) Token(token string) *API {

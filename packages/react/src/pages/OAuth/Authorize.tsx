@@ -1,7 +1,8 @@
-import { translator, type MessageKey, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
+import { translator, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
+import { Narrowing, toggled } from '@/components/narrowing';
 import { SubmitButton } from '@/components/submit-button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,6 @@ import {
     FieldLegend,
     FieldSet,
 } from '@/components/ui/field';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -25,25 +25,26 @@ type Props = OauthAuthorizeProps;
 
 // A logged-in user lets an MCP client act as them. Allow and Deny both post the answer, and the server sends the
 // browser back to the client.
-export default function Authorize({ url, request, client, redirectUri, scopes, resources, selectedResources }: Props) {
+export default function Authorize(props: Props) {
+    const { url, request, client, redirectUri, scopes, resources, tenantOptions } = props;
     const t = useTranslator();
     const id = useId();
     const [ticked, setTicked] = useState(() => scopes.map((scope) => scope.scope));
-    const [narrowed, setNarrowed] = useState(selectedResources.length > 0);
-    const [chosen, setChosen] = useState(selectedResources);
+    const [chosenResources, setChosenResources] = useState(() =>
+        props.selectedResources.length > 0 ? props.selectedResources : null,
+    );
+    const [chosenTenants, setChosenTenants] = useState(props.selectedTenants ?? null);
     const [pending, setPending] = useState<'allow' | 'deny'>();
 
     const answer = (allow: boolean) => {
         setPending(allow ? 'allow' : 'deny');
         router.post(
             url,
-            { request, allow, scopes: ticked, resources: narrowed ? chosen : [] },
+            { request, allow, scopes: ticked, resources: chosenResources ?? [], tenants: chosenTenants ?? [] },
             { onFinish: () => setPending(undefined) },
         );
     };
-    const toggle = <T,>(list: T[], value: T, on: boolean) =>
-        on ? [...list, value] : list.filter((candidate) => candidate !== value);
-    const canAllow = ticked.length > 0 && (!narrowed || chosen.length > 0);
+    const canAllow = ticked.length > 0 && chosenResources?.length !== 0 && chosenTenants?.length !== 0;
 
     return (
         <div className="flex flex-col gap-6">
@@ -67,7 +68,7 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
                                 id={`${id}-scope-${scope.scope}`}
                                 checked={ticked.includes(scope.scope)}
                                 disabled={scope.isGranted || pending !== undefined}
-                                onCheckedChange={(on) => setTicked((list) => toggle(list, scope.scope, on === true))}
+                                onCheckedChange={(on) => setTicked((list) => toggled(list, scope.scope, on === true))}
                             />
                             <FieldContent>
                                 <FieldLabel htmlFor={`${id}-scope-${scope.scope}`} className="font-normal">
@@ -79,45 +80,30 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
                     ))}
                 </FieldSet>
                 {resources.length > 0 && (
-                    <FieldSet>
-                        <FieldLegend variant="label" id={`${id}-resources`}>
-                            {t('oauth.consent.resources')}
-                        </FieldLegend>
-                        <RadioGroup
-                            value={narrowed ? 'chosen' : 'all'}
-                            onValueChange={(next) => setNarrowed(next === 'chosen')}
-                            aria-labelledby={`${id}-resources`}
-                            disabled={pending !== undefined}
-                        >
-                            {(['all', 'chosen'] as const).map((option) => (
-                                <Field key={option} orientation="horizontal">
-                                    <RadioGroupItem id={`${id}-resources-${option}`} value={option} />
-                                    <FieldLabel htmlFor={`${id}-resources-${option}`} className="font-normal">
-                                        {t(RESOURCE_CHOICES[option])}
-                                    </FieldLabel>
-                                </Field>
-                            ))}
-                        </RadioGroup>
-                        {narrowed && (
-                            <div className="grid gap-3 ps-6 sm:grid-cols-2">
-                                {resources.map((resource) => (
-                                    <Field key={resource.slug} orientation="horizontal">
-                                        <Checkbox
-                                            id={`${id}-resource-${resource.slug}`}
-                                            checked={chosen.includes(resource.slug)}
-                                            disabled={pending !== undefined}
-                                            onCheckedChange={(on) =>
-                                                setChosen((list) => toggle(list, resource.slug, on === true))
-                                            }
-                                        />
-                                        <FieldLabel htmlFor={`${id}-resource-${resource.slug}`} className="font-normal">
-                                            {resource.label}
-                                        </FieldLabel>
-                                    </Field>
-                                ))}
-                            </div>
-                        )}
-                    </FieldSet>
+                    <Narrowing
+                        id={`${id}-resource`}
+                        legend={t('oauth.consent.resources')}
+                        all={t('oauth.consent.all_resources')}
+                        some={t('oauth.consent.chosen_resources')}
+                        options={resources.map(({ slug, label }) => ({ value: slug, label }))}
+                        chosen={chosenResources}
+                        onChosen={setChosenResources}
+                        disabled={pending !== undefined}
+                        className="grid gap-3 sm:grid-cols-2"
+                    />
+                )}
+                {!!tenantOptions?.length && (
+                    <Narrowing
+                        id={`${id}-tenant`}
+                        legend={t('oauth.consent.tenants')}
+                        all={t('oauth.consent.all_tenants')}
+                        some={t('oauth.consent.chosen_tenants')}
+                        options={tenantOptions}
+                        chosen={chosenTenants}
+                        onChosen={setChosenTenants}
+                        disabled={pending !== undefined}
+                        className="grid gap-3 sm:grid-cols-2"
+                    />
                 )}
             </FieldGroup>
             <p className="text-sm break-all text-muted-foreground">
@@ -143,11 +129,6 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
         </div>
     );
 }
-
-const RESOURCE_CHOICES: Record<'all' | 'chosen', MessageKey> = {
-    all: 'oauth.consent.all_resources',
-    chosen: 'oauth.consent.chosen_resources',
-};
 
 Authorize.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);

@@ -269,20 +269,25 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, grant a
 
 		return ai.ClientAuthorized{Actor: user, Client: client.ClientID, Grant: grant}, nil
 	}
-	var added []ai.ResourceScope
-	for _, scope := range grant.Scopes() {
-		if !ai.GrantOf(scope).IsWithin(earlier) {
-			added = append(added, scope)
-		}
-	}
-	if len(added) == 0 {
+	consent := over(grant, earlier)
+	if same(consent, earlier) {
 		return nil, nil
 	}
-	if err := s.store.saveConsent(ctx, user, client.ID, ai.GrantOf(append(earlier.Scopes(), added...)...), nil); err != nil {
+	if err := s.store.saveConsent(ctx, user, client.ID, consent, nil); err != nil {
 		return nil, err
 	}
+	// The tokens that the client holds already reach the tenants that the user just took from it.
+	if !reachesNoFurther(earlier, consent) {
+		if err := s.store.revokeTokens(ctx, user, client.ID); err != nil {
+			return nil, err
+		}
+	}
+	added := beyond(grant, earlier)
+	if added.IsEmpty() {
+		return nil, nil
+	}
 
-	return ai.ScopeElevated{Actor: user, Client: client.ClientID, Added: ai.GrantOf(added...)}, nil
+	return ai.ScopeElevated{Actor: user, Client: client.ClientID, Added: added}, nil
 }
 
 // IssueCode returns an authorization code of user for grant, which lasts five
@@ -342,7 +347,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, InvalidTarget("the resource isn't the refresh token's")
 	}
 	grant := token.Grant
-	if !scope.IsEmpty() {
+	if scope = WhereAllowed(scope, grant); !scope.IsEmpty() {
 		if !scope.IsWithin(grant) {
 			return nil, &Error{"invalid_scope", "a refresh can't widen the grant"}
 		}
@@ -358,7 +363,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, s.replayed(ctx, token)
 	}
 
-	return s.held(ctx, token.User, client, rotated, tokens)
+	return s.held(ctx, token.User, client, rotated, grant, tokens)
 }
 
 func (s *Server) replayed(ctx context.Context, token *Token) error {
@@ -404,6 +409,9 @@ func (s *Server) IssueFor(ctx context.Context, user string, client *Client, gran
 		if err := s.store.saveConsent(ctx, user, client.ID, grant, &issuer); err != nil {
 			return nil, err
 		}
+	} else {
+		// The tenants that the user limited the client to hold, whoever grants it access.
+		grant = WhereAllowed(grant, earlier.Scopes.V)
 	}
 
 	return s.issue(ctx, user, client, grant, resource, false)
@@ -416,23 +424,23 @@ func (s *Server) issue(ctx context.Context, user string, client *Client, grant a
 		return nil, err
 	}
 
-	return s.held(ctx, user, client, id, tokens)
+	return s.held(ctx, user, client, id, row.grant, tokens)
 }
 
 // Stored already, so a revocation that came meanwhile either revoked the token or left it without a consent.
-func (s *Server) held(ctx context.Context, user string, client *Client, id string, tokens *Tokens) (*Tokens, error) {
+func (s *Server) held(ctx context.Context, user string, client *Client, id string, grant ai.Grant, tokens *Tokens) (*Tokens, error) {
 	consent, err := s.store.consent(ctx, user, client.ID)
 	if err != nil {
 		return nil, err
 	}
-	if consent != nil {
+	if consent != nil && reachesNoFurther(grant, consent.Scopes.V) {
 		return tokens, nil
 	}
 	if _, err := s.store.revokeToken(ctx, id); err != nil {
 		return nil, err
 	}
 
-	return nil, invalidGrant("the user revoked the client's access")
+	return nil, invalidGrant("the user revoked the client's access or limited it further")
 }
 
 func mint(ctx context.Context, client *Client, grant ai.Grant, resource string, refresh bool) (newToken, *Tokens) {
