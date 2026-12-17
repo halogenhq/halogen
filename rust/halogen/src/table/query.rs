@@ -507,6 +507,47 @@ impl TableSpec {
         }
     }
 
+    /// Whether a column that the table shows is [`translatable`](super::TextColumn::translatable).
+    pub fn has_translatable_columns(&self) -> bool {
+        self.iter_columns().any(Column::is_translatable)
+    }
+
+    // Whether the user sees them or not.
+    pub(crate) fn translatable_column_names(&self) -> impl Iterator<Item = &'static str> {
+        self.columns
+            .iter()
+            .map(|column| column.column())
+            .filter(|column| column.is_translatable())
+            .map(Column::name)
+    }
+
+    /// Whether the shown column `name` is [`translatable`](super::TextColumn::translatable), so that
+    /// a sort and a search read it in the request's content locale.
+    pub fn is_translatable(&self, name: &str) -> bool {
+        self.iter_columns()
+            .any(|column| column.is_translatable() && column.name() == name)
+    }
+
+    /// Puts in each row of `records`, the list's paginator, the value of each translatable column in
+    /// the request's content locale, as the panel's translation driver reads it with its fallback,
+    /// and under [`RECORD_LOCALES`](schema::RECORD_LOCALES) the locale that gave each value that
+    /// came from the fallback.
+    pub async fn translate_values(&self, records: &mut Value) {
+        let names: Vec<&str> = self
+            .iter_columns()
+            .filter(|column| column.is_translatable())
+            .map(Column::name)
+            .collect();
+        let rows = records
+            .get_mut("data")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten();
+        for row in rows.filter_map(Value::as_object_mut) {
+            crate::form::translatable::translate_shown(row, &names).await;
+        }
+    }
+
     /// The drawings of the icons that the closures of the columns and of the record actions give the
     /// page's records: `records` is the list's paginator, of which only the cells of those columns are
     /// read, and `record_actions` what each action is on each record.
@@ -782,8 +823,10 @@ impl TableQuery {
     /// - on the table's default tab, or else its first, when it names none of its tabs;
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
-    ///   `filter[]`, which sets none.
+    ///   `filter[]`, which sets none;
+    /// - in the request's content locale, for a table with translatable columns.
     pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
+        self.locale = table.locales.as_ref().and_then(|_| crate::form::translatable::shown());
         let by_relevance = table.search_mode.orders_by_relevance()
             && self.search.as_deref().is_some_and(|search| !search.trim().is_empty());
         if self.sort.is_empty() && !by_relevance {

@@ -1321,3 +1321,24 @@ fn the_filters_schema_describes_each_filter_a_client_may_send() {
         Some(Constraint::In("views", vec![json!(1), json!(100)]))
     );
 }
+
+#[test]
+fn a_json_column_searches_its_text_only_once_it_is_translatable() {
+    let untranslated = Table::<Post>::new().columns((TextColumn::new(Post::HEADLINE).searchable(),));
+    assert_eq!(
+        untranslated.spec.list_problems("Posts"),
+        [
+            "Posts's `headline` column searches a JSON column, whose text only a translatable column reads: add \
+             `translatable()` to it"
+        ]
+    );
+    let translated =
+        Table::<Post>::new().columns((TextColumn::new(Post::HEADLINE).translatable().searchable().sortable(),));
+    assert!(translated.spec.list_problems("Posts").is_empty());
+    assert!(translated.spec.is_translatable("headline") && !translated.spec.is_translatable("title"));
+    assert_eq!(
+        translated.to_schema().locales,
+        None,
+        "outside a panel's request, the table names no content locale"
+    );
+}

@@ -56,6 +56,13 @@ pub(crate) fn view_query(raw: &str, query: &TableQuery, table: &schema::Table) -
     {
         pairs.append_pair("tab", tab);
     }
+    if let Some(locale) = query
+        .locale
+        .as_deref()
+        .filter(|_| raw_keys.iter().any(|(key, _)| key == "locale"))
+    {
+        pairs.append_pair("locale", locale);
+    }
     let filters: Vec<(String, String)> = query
         .filters
         .iter()
@@ -142,6 +149,20 @@ mod tests {
                 ..query(raw)
             }
         );
+    }
+
+    #[test]
+    fn a_view_keeps_the_content_locale_that_the_list_was_asked_for() {
+        let asked = TableQuery {
+            locale: Some("vi".into()),
+            ..query("locale=vi")
+        };
+        assert_eq!(view_query("locale=vi", &asked, &table()), "locale=vi");
+        let defaulted = TableQuery {
+            locale: Some("en".into()),
+            ..query("")
+        };
+        assert_eq!(view_query("", &defaulted, &table()), "");
     }
 
     #[test]

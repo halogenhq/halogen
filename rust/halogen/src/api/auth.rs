@@ -52,7 +52,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
         laravel::context::add_hidden(ACTOR, caller.user.auth_id());
         laravel::context::add_hidden(PANEL, panel.path.clone());
         panel.enter_as(&request, &caller.user);
-        panel.share_forms();
+        panel.share_forms(&request).await;
         if let Err(error) = resource_server::enter_tenant(panel, &caller, &mut request).await {
             if error.status() == StatusCode::FORBIDDEN {
                 dispatch_security(denied()).await;

@@ -367,6 +367,12 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         None
     }
 
+    /// The names of the translatable columns and entries of the resource's tables, rows' expansions
+    /// and infolist, each once, which the boot checks against the panel's translation driver.
+    fn translatable_names(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+
     /// What a row of the resource's list expands to, if anything.
     fn expansion(&self) -> Option<&InfolistSpec> {
         None
