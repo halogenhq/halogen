@@ -60,7 +60,7 @@ func TestTheOrdersSearchLooksWhereItsTableSays(t *testing.T) {
 		"a part of the notes":       {search.NumberOrNotes, "BLUE+bell", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+			client := client(t, admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 				DatabaseNotifications(admin.Notifications).
 				Resources(admin.Orders().Table(c.table), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 			staff := client.Create(factories.User.State(factories.Staff))
@@ -110,7 +110,7 @@ func listings(t *testing.T, searchable ...any) *laraveltest.Client {
 		ToolbarActions(action.NewExportAction(), action.NewDeleteBulkAction())
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(resource)}
+		options.Packages = []laravel.Package{admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).Resources(resource)}
 		options.Searchable = searchable
 	}))
 }

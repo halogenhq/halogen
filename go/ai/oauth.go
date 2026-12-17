@@ -1,15 +1,16 @@
 package ai
 
 // OAuthServer is the panel's OAuth 2.1 authorization server, which a panel
-// takes with OAuth. An AI client such as Claude sends a user to it, the user
-// chooses on the consent page what the client may do as them, and the client
-// gets a token that lasts an hour, with a refresh token that rotates at each
-// use.
+// takes with OAuth. A client such as Claude, or a script, sends a user to it,
+// the user chooses on the consent page what the client may do as them at the
+// panel's MCP server or its HTTP API, and the client gets a token that lasts
+// an hour, with a refresh token that rotates at each use.
 //
-// Every client is public, sends PKCE with S256, and names the panel's MCP
-// server as the resource of its tokens. A client's ID is the HTTPS URL of its
-// Client ID Metadata Document, unless DynamicClientRegistration lets clients
-// register.
+// Every client is public, sends PKCE with S256, and names the resource of its
+// tokens: a URL of the panel's MCP server or of its HTTP API, at the panel's
+// URL or under one of the user's tenants, where the token alone works. A
+// client's ID is the HTTPS URL of its Client ID Metadata Document, unless
+// DynamicClientRegistration lets clients register.
 type OAuthServer struct {
 	prefix       string
 	registration bool

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A script that calls the panel's HTTP API without a credential gets RFC 6750's challenge as RFC 9457's problem details, a 401 whose WWW-Authenticate leads it to the API's protected resource metadata under the tenant, which names the API as its resource, never the login page, whatever it accepts and whichever method it sends, even to a path that the API has no route for.",
+    "description": "A script that calls the panel's HTTP API without a credential gets RFC 6750's challenge as RFC 9457's problem details, a 401 whose WWW-Authenticate leads it to the API's protected resource metadata under the tenant, which names the API as its resource and the panel's authorization server, never the login page, whatever it accepts and whichever method it sends, even to a path that the API has no route for.",
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge/api/posts", "headers": { "accept": "text/html" } },
@@ -21,7 +21,11 @@
             "request": { "method": "GET", "path": "/.well-known/oauth-protected-resource/admin/forge/api" },
             "response": {
                 "status": 200,
-                "json": { "resource": "http://localhost/admin/forge/api", "$etc": true }
+                "json": {
+                    "resource": "http://localhost/admin/forge/api",
+                    "authorization_servers": ["http://localhost/admin"],
+                    "$etc": true
+                }
             }
         },
         {

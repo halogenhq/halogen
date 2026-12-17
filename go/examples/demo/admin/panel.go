@@ -167,7 +167,9 @@ func Panel() *halogen.Panel[models.User] {
 		MCP(mcp.New().Action[PurgeCache]()).
 		// The newsroom's scripts, the weekly digest and the moderators'
 		// hourly sweep, call /admin/{publication}/api with a staff member's
-		// personal access token.
+		// personal access token. A client that a member connects with OAuth
+		// asks again for the API, apart from the MCP server, and its token
+		// works at the one that it asked for.
 		API(api.New()).
 		// The assistant answers the demo's script, which needs no provider's
 		// key.

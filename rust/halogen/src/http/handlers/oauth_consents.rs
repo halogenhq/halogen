@@ -10,14 +10,14 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
 use crate::ai::account::Offer;
+use crate::ai::oauth::servers::{self, Door};
 use crate::ai::oauth::{
     AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, is_redirect_uri, redirect_with,
 };
-use crate::ai::resource_server::mcp_url;
-use crate::ai::{Grant, Mcp, Oauth, Scope};
+use crate::ai::{Grant, Oauth, Scope};
 use crate::hash::sha256_hex;
 use crate::panel::AnyPanel;
-use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, PageComponent};
+use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, OauthServer, PageComponent};
 use crate::{Panel, PanelId, PanelUser};
 
 // In the cache, not the session, which each request writes whole as it ends: one that overlapped the consent page would
@@ -48,7 +48,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let (mcp, oauth) = server(&panel)?;
+    let oauth = server(&panel)?;
     let issuer = panel.root_url("");
     let invalid = |error: AuthorizationError| match error {
         AuthorizationError::Invalid(message) => laravel::abort_with(400, message),
@@ -57,12 +57,14 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     let asked = AuthorizationRequest::parse(request.uri().query().unwrap_or_default())
         .map_err(|message| laravel::abort_with(400, message))?;
     let client = oauth
-        .client(mcp, asked.client_id().map_err(invalid)?)
+        .client(panel.ai.has_registration, asked.client_id().map_err(invalid)?)
         .await
         .map_err(|error| laravel::abort_with(400, error.description))?;
     let redirect_uri = asked.redirect_uri(&client.redirect_uris).map_err(invalid)?;
     let state = asked.get("state");
-    let pending = match asked.validate(&client.id, &client.client_id, redirect_uri, &mcp_url(&panel)) {
+    let doors = servers::doors(&panel, &user).await?;
+    let urls: Vec<String> = doors.iter().map(|door| door.url.clone()).collect();
+    let pending = match asked.validate(&client.id, &client.client_id, redirect_uri, &urls) {
         Ok(pending) => pending,
         Err(AuthorizationError::Redirect { error, description }) => {
             let mut params = vec![("error", error), ("error_description", description.as_str())];
@@ -73,16 +75,28 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         Err(error) => return Err(invalid(error)),
     };
 
-    let consent = oauth.consent(&user, &client).await?;
-    let offer = Offer::of_client(&panel, &user).await?;
+    let Some(door) = doors.into_iter().find(|door| door.url == pending.resource) else {
+        return Err(laravel::abort(400));
+    };
+    let consent = oauth.consent(&user, &client, &door.server.url(&panel)).await?;
+    let offer = Offer::of_client(&panel, &user, door.server).await?;
     let is_offered = pending.grant.scopes().all(|asked| offer.offers(asked.scope));
-    if is_offered && let Some(consent) = &consent {
-        let grant = pending.grant.clone().where_allowed(consent);
+    // Under a tenant, a consent that leaves the tenant out asks again.
+    if is_offered
+        && let Some(consent) = &consent
+        && door
+            .tenant
+            .as_ref()
+            .is_none_or(|tenant| consent.works_in(Some(&tenant.id)))
+    {
+        let grant = at_door(pending.grant.clone().where_allowed(consent), &door);
         if grant.is_within(consent) {
             let code = oauth.issue_code(&user, &pending, grant).await?;
             return send_back(&request, answer_url(&pending, &issuer, Ok(&code)));
         }
     }
+    // What the client may do at the panel's other servers shows as granted too.
+    let granted = oauth.granted(&user, &client).await?;
 
     let id = laravel::str::random(PENDING_ID_LENGTH);
     let key = key(&panel.path, &user, &request.session()?.id(), &id)?;
@@ -93,9 +107,9 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         .map(|scope| ConsentScope {
             scope: wire(scope),
             label: panel.trans(label(scope), &[]),
-            is_granted: consent
-                .as_ref()
-                .is_some_and(|consent| consent.scopes().any(|granted| granted.scope == scope)),
+            is_granted: granted
+                .iter()
+                .any(|grant| grant.scopes().any(|granted| granted.scope == scope)),
         })
         .collect();
     let mut selected_resources: Vec<String> = pending
@@ -112,7 +126,11 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         scopes => scopes,
         resources => consent_resources(&offer),
         selectedResources => selected_resources,
-        isStepUp => consent.is_some(),
+        isStepUp => !granted.is_empty(),
+        server => OauthServer {
+            url: door.url.clone(),
+            label: server_label(&panel, &door),
+        },
     };
     if let Some(tenants) = offer.tenant_options() {
         props = props.with("tenantOptions", tenants);
@@ -134,7 +152,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Response> {
-    let (mcp, oauth) = server(&panel)?;
+    let oauth = server(&panel)?;
     request.load_input().await?;
     let answer: ConsentAnswer = request.parse()?;
     let key = key(&panel.path, &user, &request.session()?.id(), &answer.request)?;
@@ -142,8 +160,12 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .await?
         .ok_or_else(|| laravel::abort_with(400, panel.trans("oauth.consent.expired", &[])))?;
     let issuer = panel.root_url("");
+    // The user may have left the tenant since the page showed.
+    let Some(door) = servers::door(&panel, &user, &pending.resource).await? else {
+        return send_back(&request, answer_url(&pending, &issuer, Err("access_denied")));
+    };
     // A forged answer may tick a scope or a resource that the page didn't show.
-    let offer = Offer::of_client(&panel, &user).await?;
+    let offer = Offer::of_client(&panel, &user, door.server).await?;
     let ticked: Vec<String> = answer
         .scopes
         .iter()
@@ -159,24 +181,43 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     if !answer.tenants.is_empty() {
         grant = grant.within_tenants(offer.tenant_ids(&answer.tenants));
     }
-    if !answer.allow || grant.is_empty() {
+    // An answer that leaves out the tenant whose URL the client asked for gives it nothing there.
+    let code_grant = at_door(grant.clone(), &door);
+    if !answer.allow || code_grant.is_empty() {
         return send_back(&request, answer_url(&pending, &issuer, Err("access_denied")));
     }
     let client = oauth
-        .known_client(mcp, &pending.client_id)
+        .known_client(panel.ai.has_registration, &pending.client_id)
         .await
         .map_err(|error| laravel::abort_with(400, error.description))?;
-    oauth.allow(&user, &client, &grant).await?;
-    let code = oauth.issue_code(&user, &pending, grant).await?;
+    oauth.allow(&user, &client, &door.server.url(&panel), &grant).await?;
+    let code = oauth.issue_code(&user, &pending, code_grant).await?;
     send_back(&request, answer_url(&pending, &issuer, Ok(&code)))
 }
 
 pub(crate) const PATH: &str = "/oauth/authorize";
 
-pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>)> {
-    match (&panel.ai.mcp, &panel.ai.oauth) {
-        (Some(mcp), Some(oauth)) if mcp.has_oauth => Ok((mcp, oauth)),
+// The panel's authorization server, which issues tokens for its MCP server and its HTTP API.
+pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<&Oauth<U>> {
+    match &panel.ai.oauth {
+        Some(oauth) if panel.ai.mcp.is_some() || panel.ai.api.is_some() => Ok(oauth),
         _ => Err(laravel::abort(404)),
+    }
+}
+
+// A code for a tenant's URL works in that tenant alone, whatever the consent lets the client do elsewhere.
+fn at_door(grant: Grant, door: &Door) -> Grant {
+    match &door.tenant {
+        Some(tenant) => grant.within_tenants(BTreeSet::from([tenant.id.clone()])),
+        None => grant,
+    }
+}
+
+fn server_label<U>(panel: &AnyPanel<U>, door: &Door) -> String {
+    let key = door.server.label(door.tenant.is_some());
+    match &door.tenant {
+        Some(tenant) => panel.trans(key, &[("tenant", &tenant.name)]),
+        None => panel.trans(key, &[]),
     }
 }
 

@@ -56,7 +56,7 @@ func TestTheSubcategoriesAreTheParentsOwn(t *testing.T) {
 }
 
 func TestTheShippingMethodsFollowTheCountryAndTheWrapping(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	client := client(t, admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Form(dependent.ShippingForm).Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number))

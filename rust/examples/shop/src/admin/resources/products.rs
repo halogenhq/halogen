@@ -1,10 +1,11 @@
+use halogen::custom::CustomField;
 use halogen::entries::{
     CodeEntry, ColorEntry, IconEntry, ImageEntry, Infolist, KeyValueEntry, TextEntry,
 };
 use halogen::form::{
     CodeEditor, ContainerSize, DateRangePicker, Derive, FileUpload, Flex, Form, Group,
     Hidden, KeyValue, Language, Money, RichEditor, RichEditorTool, Section, Select,
-    TextInput, Toggle, ToggleButtons,
+    TextInput, Toggle, ToggleButtons, field,
 };
 use halogen::table::{
     ColorColumn, FontFamily, FontWeight, ImageColumn, QueryFilter, SelectColumn,
@@ -12,8 +13,10 @@ use halogen::table::{
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::db::Builder;
+use laravel::validation::Rule;
 
 use crate::admin::Department;
+use crate::admin::plugins::{ReorderPoint, ReorderPoints};
 use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag, User};
 
 /// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between
@@ -86,8 +89,15 @@ impl halogen::ResourceHooks for ProductResource {
                     TextInput::new(Product::stock)
                         .min_value(0)
                         .default(0)
-                        .suffix("units")
-                        .helper_text("Reordered below 10 units."),
+                        .suffix("units"),
+                    //#region plugins/build/reorder-point-field
+                    ReorderPoint::related("reorder_below", (), ReorderPoints)
+                        .label("Reorder below")
+                        .helper_text("Units. Empty for the shop's threshold.")
+                        .rule(Rule::min_value(1))
+                        .visible_for(ProductPolicy::create)
+                        .disabled_when(field(Product::status).eq("archived")),
+                    //#endregion plugins/build/reorder-point-field
                 )),
                 Section::new("Media").schema((
                     FileUpload::new(Product::images)
@@ -185,6 +195,11 @@ impl halogen::ResourceHooks for ProductResource {
                 .placeholder("Not set")
                 .visible_for(ProductPolicy::view_cost),
             TextEntry::new(Product::stock).numeric(0).suffix(" units"),
+            TextEntry::related::<ReorderPoints>("reorder_below")
+                .label("Reorder below")
+                .suffix(" units")
+                .placeholder("The shop's threshold")
+                .visible_for(ProductPolicy::create),
             ColorEntry::new(Product::colors)
                 .placeholder("One color only")
                 .wrap(),
@@ -231,6 +246,10 @@ impl halogen::ResourceHooks for ProductResource {
                     .suffix("units")
                     .width("8rem")
                     .sortable(),
+                TextColumn::related("reorder_below", ReorderPoints)
+                    .label("Reorder below")
+                    .placeholder("Default")
+                    .visible_for(ProductPolicy::create),
                 ColorColumn::new(Product::colors)
                     .label("Comes in")
                     .copyable()

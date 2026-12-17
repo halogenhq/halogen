@@ -46,7 +46,7 @@ func TestALazyTableKeepsToAListThatDoesntAppend(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+			err := admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 				DatabaseNotifications(admin.Notifications).Resources(c.resources...).Check()
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("the boot error %v doesn't say %s", err, c.want)
@@ -56,7 +56,7 @@ func TestALazyTableKeepsToAListThatDoesntAppend(t *testing.T) {
 }
 
 func TestTheCustomersListDefersItsRecords(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	client := client(t, admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Customers().Table(large.CustomersAfterThePage), admin.Orders(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 	staff := client.Create(factories.User.State(factories.Staff))
@@ -67,7 +67,7 @@ func TestTheCustomersListDefersItsRecords(t *testing.T) {
 
 // The query's later pages start after the first one's last order.
 func TestTheOrdersPageByCursor(t *testing.T) {
-	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+	client := client(t, admin.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Table(large.OrdersByKeyset), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 	staff := client.Create(factories.User.State(factories.Staff))

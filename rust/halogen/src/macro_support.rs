@@ -132,6 +132,17 @@ where
     pinned(make)
 }
 
+/// Whether `field` keeps a plugin's related value in rows of its own, which no column of the model
+/// holds.
+pub fn keeps_related_value(field: &crate::form::Field) -> bool {
+    field.related_value().is_some()
+}
+
+/// What the related value that `field` keeps can't work with.
+pub fn related_value_problems(field: &crate::form::Field) -> Vec<String> {
+    field.related_value().map(|value| value.problems()).unwrap_or_default()
+}
+
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
 pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))
