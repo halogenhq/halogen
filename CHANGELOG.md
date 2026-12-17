@@ -86,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `IconNodes` in the contract takes a custom icon's drawing, under its `custom:` name, and the contract's `IconElement` and `IconNode` describe a drawing.
 - `assert_icon_set_conforms::<S>()` in `halogen::testing` and `halogentest.AssertIconSetConforms(t, set)` check a set's rules and that it gives every `IconAlias` an icon that it draws, as the plugin directory's `icon-set` check does.
 - `make:halogen-icon-set` writes an icon set's repository in both editions, with its drawings, tests and CI, release and compatibility workflows, the last with the directory's `mode: icon-set`. `halogen:doctor` lists a panel's icon sets, `iconSets` in its JSON.
+- A theme's repository that `make:halogen-theme --crate` or `--module` writes runs the plugin directory's check of a theme in its `compatibility.yml`, with `mode: theme`, from which the directory reads its type.
 
 ### Changed
 

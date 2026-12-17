@@ -257,6 +257,9 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
+	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
+		"      edition: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",
+		"checks the theme as the directory's own runs do")
 	requireHalogen(t, filepath.Join(base, root, "go"), "github.com/halogenhq/halogen-soft-theme/go")
 	compiles(t, filepath.Join(base, root, "go"))
 
