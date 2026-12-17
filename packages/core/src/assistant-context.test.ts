@@ -5,6 +5,7 @@ import {
     offerContext,
     sharedFormValues,
     subscribeToContextOffers,
+    suggestEdits,
 } from './assistant-context';
 import type { FormField } from './components';
 
@@ -33,5 +34,24 @@ describe("a page's offers", () => {
         ] as FormField[];
         const values = { title: 'Rust', secret: 'hunter2', cover: 'upload-token', hidden: 'kept out' };
         expect(sharedFormValues(fields, values)).toEqual({ title: 'Rust' });
+    });
+
+    it("give a call's suggestions once, to the form of their record alone", () => {
+        const form = (key: number) => ({
+            type: 'form' as const,
+            label: 'This form',
+            read: () => ({ type: 'form' as const, resource: 'posts', key, values: {} }),
+            suggest: vi.fn(),
+        });
+        const [mine, other] = [form(12), form(14)];
+        const withdraw = [offerContext(mine), offerContext(other)];
+        const suggestions = [{ field: 'title', label: 'Title', value: 'Rust in production' }];
+        suggestEdits('call-1', { resource: 'posts', key: '12', suggestions });
+        suggestEdits('call-1', { resource: 'posts', key: '12', suggestions });
+        suggestEdits('call-2', { resource: 'comments', key: '12', suggestions });
+        expect(mine.suggest).toHaveBeenCalledOnce();
+        expect(mine.suggest).toHaveBeenCalledWith(suggestions);
+        expect(other.suggest).not.toHaveBeenCalled();
+        for (const stop of withdraw) stop();
     });
 });

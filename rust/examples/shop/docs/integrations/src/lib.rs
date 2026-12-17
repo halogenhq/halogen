@@ -10,3 +10,4 @@ use app::{admin, models, policies};
 pub mod access;
 pub mod mcp_server;
 pub mod oauth;
+pub mod providers;

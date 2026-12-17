@@ -36,10 +36,10 @@ pub(super) async fn call<U: PanelUser>(
     } = arguments;
     let key = key.into_text();
     let resource = toolbox.resource(&slug, parent, Operation::Delete).await?;
-    let exposed = toolbox.exposed(&*resource);
+    let records = toolbox.records(&*resource);
     if !approval.is_given().await? {
-        exposed.check_delete(&key).await?;
-        let title = exposed.titles(std::slice::from_ref(&key), 1).await?.join("");
+        records.check_delete(&key, None).await?;
+        let title = records.titles(std::slice::from_ref(&key), 1).await?.join("");
         let label = toolbox.panel.trans("actions.delete", &[]);
         let message = toolbox.panel.trans(
             "ai.proposals.record",
@@ -56,7 +56,7 @@ pub(super) async fn call<U: PanelUser>(
             writes,
         }));
     }
-    exposed.delete(&key, None).await?;
+    records.delete(&key, None).await?;
     Ok(Answer {
         about: format!("the record of `{slug}` that was deleted"),
         value: super::payload(Output {

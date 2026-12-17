@@ -54,8 +54,12 @@
         },
         "SavedScreenWrite": {
             "additionalProperties": false,
-            "description": "The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out.",
+            "description": "The JSON body that saves a screen, `POST {panel}/screens`, or changes one of the user's, `PATCH {panel}/screens/{id}`, which keeps what it leaves out. A new one names a call's screen in `source` or a saved screen in `copy`, never both.",
             "properties": {
+                "copy": {
+                    "description": "A saved screen that the viewer may open, whose queries a new one keeps, private to the viewer. Only `POST` takes it.",
+                    "type": "string"
+                },
                 "pinned": {
                     "description": "Whether the sidebar lists it.",
                     "type": "boolean"
@@ -66,7 +70,7 @@
                 },
                 "source": {
                     "$ref": "#/$defs/ScreenSource",
-                    "description": "The screen to keep. A new one needs it, and a change replaces its own with it."
+                    "description": "The call whose screen to keep. A change replaces its own with it."
                 },
                 "title": {
                     "description": "Its title, the screen's own unless set.",
@@ -76,7 +80,13 @@
                 }
             },
             "required": [],
-            "type": "object"
+            "type": "object",
+            "not": {
+                "required": [
+                    "source",
+                    "copy"
+                ]
+            }
         },
         "Screen": {
             "additionalProperties": false,
@@ -263,10 +273,6 @@
                 {
                     "const": "month",
                     "description": "A month."
-                },
-                {
-                    "const": "quarter",
-                    "description": "A quarter."
                 },
                 {
                     "const": "year",

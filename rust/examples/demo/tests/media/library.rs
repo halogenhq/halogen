@@ -318,6 +318,35 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
 }
 
 #[laravel::test]
+async fn the_activity_page_lists_the_deletion_of_an_image_that_is_gone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<MediaResource, DeleteAction>("hanoi-room-copy.jpg", ())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+
+    let log = app
+        .get("/admin/forge/activity?filter%5Bresource%5D%5B%5D=media&filter%5Bevent%5D%5B%5D=deleted")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    log.equals("records.data.0.record_key", "hanoi-room-copy.jpg")
+        .equals("records.data.0.entry.kind", "deleted");
+    let entry = log
+        .prop("records.data.0.id")
+        .and_then(Value::as_str)
+        .expect("the entry's id");
+    log.equals(&format!("recordUrls.{entry}"), json!(null));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = fill_the_folder().await?;

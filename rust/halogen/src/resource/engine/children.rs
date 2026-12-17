@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::finders::key_value;
 use super::model::ModelFacts;
 use super::related::missing_rule;
+use super::related_values::{PrecedingWrite, RelatedValue, RelatedWrite, Taken};
 use super::writer::{ChildAccess, Writer};
 use super::writes::EditForm;
 use crate::RecordAbility;
@@ -364,79 +365,106 @@ pub(crate) fn item_keys(edit: &EditForm<'_>, input: &Map<String, Value>) -> Item
     }
 }
 
-// The items that the input writes through each has-many repeater, in the form's order, with the keys that the save read
-// from the input: `None` for a repeater that it doesn't write.
-pub(crate) fn take_children(edit: &EditForm<'_>, form: &mut FormInput, keys: &ItemKeys) -> Vec<Option<Children>> {
-    edit.writes
-        .children
-        .iter()
-        .map(|fact| {
-            edit.form
-                .has_many(fact.name)
-                .and_then(|field| Children::take(form, fact.name, field, keys))
+// The items of a has-many repeater, or the record of a layout over a `#[has_one]` relation, which the save writes once
+// the record is written, or over a `#[belongs_to]` relation, which it writes before. A version check locks them until
+// the save's transaction ends, so that no other save changes or deletes them before it writes its items.
+impl RelatedValue for ChildFact {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn load<'a>(
+        &'a self,
+        edit: &'a EditForm<'a>,
+        record: &'a ErasedRecord<'a>,
+        lock: bool,
+    ) -> BoxFuture<'a, Option<Value>> {
+        Box::pin(async move {
+            match edit.form.has_many(self.name) {
+                Some(field) => Ok(Some(load_children(self, record, field, lock).await?)),
+                None => Ok(None),
+            }
         })
-        .collect()
-}
+    }
 
-// Writes the items that `take_children` took as the related records of `record`, which the save `created` or updated,
-// inside the save's transaction. An update whose version check locked the related records passes the keys it saw, as
-// `checked`. Returns the changes of the repeaters whose records changed: their items before, `null` on a create, and
-// after.
-pub(crate) async fn write_children(
-    edit: &EditForm<'_>,
-    writer: &dyn Writer,
-    record: &ErasedRecord<'_>,
-    children: Vec<Option<Children>>,
-    created: bool,
-    checked: Option<ItemKeys>,
-) -> laravel::Result<Vec<FieldChange>> {
-    let mut changes = Vec::new();
-    for (fact, items) in edit.writes.children.iter().zip(children) {
-        let (Some(items), Some(field)) = (items, edit.form.has_many(fact.name)) else {
-            continue;
-        };
-        let old = if created {
-            Value::Null
-        } else {
-            load_children(fact, record, field, false).await?
-        };
-        let checked = checked.as_ref().map(|checked| checked.list(fact.name));
-        if write_items(writer, fact, record, items, field, created, checked).await? {
-            changes.push(FieldChange {
-                field: fact.name.to_owned(),
+    fn take(&self, edit: &EditForm<'_>, form: &mut FormInput, keys: &ItemKeys) -> Option<Taken> {
+        let field = edit.form.has_many(self.name)?;
+        Children::take(form, self.name, field, keys).map(|items| Box::new(items) as Taken)
+    }
+
+    fn write<'a>(&'a self, write: RelatedWrite<'a>, taken: Taken) -> BoxFuture<'a, Option<FieldChange>> {
+        Box::pin(async move {
+            let items = *taken
+                .downcast::<Children>()
+                .map_err(|_| laravel::Error::msg("a has-many repeater takes its items"))?;
+            let Some(field) = write.edit.form.has_many(self.name) else {
+                return Ok(None);
+            };
+            let old = if write.created {
+                Value::Null
+            } else {
+                load_children(self, write.record, field, false).await?
+            };
+            let checked = write.checked.map(|checked| checked.list(self.name));
+            if !write_items(write.writer, self, write.record, items, field, write.created, checked).await? {
+                return Ok(None);
+            }
+            Ok(Some(FieldChange {
+                field: self.name.to_owned(),
                 old,
-                new: load_children(fact, record, field, false).await?,
-            });
-        }
+                new: load_children(self, write.record, field, false).await?,
+            }))
+        })
     }
-    Ok(changes)
-}
 
-// Adds the related records of each of the form's has-many repeaters to `json`, the JSON of `record`, as their items, as
-// the edit page shows them when `format`, else as they are stored. A version check `lock`s them until the save's
-// transaction ends, so that no other save changes or deletes them before it writes its items.
-pub(crate) async fn add_children(
-    edit: &EditForm<'_>,
-    record: &ErasedRecord<'_>,
-    json: &mut Value,
-    lock: bool,
-    format: bool,
-) -> laravel::Result<()> {
-    let mut children = Map::new();
-    for fact in &edit.writes.children {
-        if let Some(field) = edit.form.has_many(fact.name) {
-            children.insert(fact.name.to_owned(), load_children(fact, record, field, lock).await?);
-        }
+    fn precedes(&self) -> bool {
+        ChildFact::precedes(self)
     }
-    let children = if format {
-        edit.form.format_states(Value::Object(children))?
-    } else {
-        Value::Object(children)
-    };
-    if let (Value::Object(json), Value::Object(children)) = (json, children) {
-        json.extend(children);
+
+    // A record that the layout creates gives the record its foreign key.
+    fn write_before<'a>(
+        &'a self,
+        write: PrecedingWrite<'a>,
+        form: &'a mut FormInput,
+        taken: Taken,
+    ) -> BoxFuture<'a, Option<FieldChange>> {
+        Box::pin(async move {
+            let items = *taken
+                .downcast::<Children>()
+                .map_err(|_| laravel::Error::msg("a layout takes its record's values"))?;
+            let Some(field) = write.edit.form.has_many(self.name) else {
+                return Ok(None);
+            };
+            let (stored, old) = match write.record {
+                Some(record) => (
+                    self.load_one(record, field, false).await?,
+                    load_children(self, record, field, false).await?,
+                ),
+                None => (None, Value::Null),
+            };
+            let creates = stored.is_none();
+            let Some(item) = items.pair_one(stored, field.key()) else {
+                return Ok(None);
+            };
+            let checked = write.checked.map(|checked| checked.list(self.name));
+            let mut policy = write.writer.child_policy(self.path)?;
+            let (related, wrote) = write_item(write.writer, self, None, item, field, &mut *policy, checked).await?;
+            let change = if wrote {
+                Some(FieldChange {
+                    field: self.name.to_owned(),
+                    old,
+                    new: self.item(&related, field).await?,
+                })
+            } else {
+                None
+            };
+            if creates {
+                let foreign = write.edit.model.foreign_key(self.name).map(|foreign| foreign.name);
+                form.relate(self.name, foreign.zip(Some(self.key_of(&related, field)?)), related);
+            }
+            Ok(change)
+        })
     }
-    Ok(())
 }
 
 // The related records of the repeater that `field` describes, which `parent` has, as its items, each with those of the

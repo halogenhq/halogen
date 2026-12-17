@@ -49,6 +49,7 @@ use crate::schema::{AssistantPanel, Key, KeyBinding};
 /// ```
 pub struct Assistant<U> {
     visible_for: Option<BoxAbility<U>>,
+    share_screens_for: Option<BoxAbility<U>>,
     description: Option<Label>,
     suggestions: Vec<Label>,
     key_bindings: Vec<KeyBinding>,
@@ -135,6 +136,7 @@ impl<U: Send + Sync + 'static> Assistant<U> {
     pub fn new() -> Self {
         Self {
             visible_for: None,
+            share_screens_for: None,
             description: None,
             suggestions: Vec::new(),
             key_bindings: vec![KeyBinding::primary(Key::J)],
@@ -157,6 +159,19 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         M: 'static,
     {
         self.visible_for = Some(BoxAbility::new(ability));
+        self
+    }
+
+    /// Lets the users whom `ability`, a policy method without a record such as
+    /// `AdminPolicy::share_screens`, allows share the screens they saved with those who may open the
+    /// assistant. Nobody shares one unless set.
+    #[must_use]
+    pub fn share_screens_for<F, M>(mut self, ability: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        self.share_screens_for = Some(BoxAbility::new(ability));
         self
     }
 
@@ -313,14 +328,6 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         problems
     }
 
-    /// Whether `user` may open the assistant.
-    pub(crate) async fn is_visible_to(&self, user: &U) -> laravel::Result<bool> {
-        match &self.visible_for {
-            Some(ability) => Ok(ability.check(user).await?.allowed()),
-            None => Ok(true),
-        }
-    }
-
     /// Whether the panel can answer: a provider set in code, or one that the environment names.
     pub(crate) async fn has_provider(&self) -> bool {
         Answering::provider().await.is_some() || self.provider_problem().is_none()
@@ -349,10 +356,11 @@ impl<U: Send + Sync + 'static> Assistant<U> {
         path: &str,
         has_screens: bool,
     ) -> laravel::Result<Option<AssistantPanel>> {
-        if !self.has_provider().await || !self.is_visible_to(user).await? {
+        if !self.has_provider().await || !self.admits(user).await? {
             return Ok(None);
         }
         Ok(Some(AssistantPanel {
+            can_share_screens: has_screens && self.can_share_screens(user).await?,
             conversations_url: format!("{path}/assistant/conversations"),
             screens_url: has_screens.then(|| format!("{path}/screens")),
             description: self.description.as_ref().map(Label::text),
@@ -360,6 +368,23 @@ impl<U: Send + Sync + 'static> Assistant<U> {
             key_bindings: self.key_bindings.clone(),
             ..AssistantPanel::default()
         }))
+    }
+}
+
+impl<U: Send + Sync + 'static> Assistant<U> {
+    // Whether the user may open the assistant, and the screens that it composed.
+    pub(crate) async fn admits(&self, user: &U) -> laravel::Result<bool> {
+        match &self.visible_for {
+            Some(ability) => Ok(ability.check(user).await?.allowed()),
+            None => Ok(true),
+        }
+    }
+
+    pub(crate) async fn can_share_screens(&self, user: &U) -> laravel::Result<bool> {
+        match &self.share_screens_for {
+            Some(ability) => Ok(ability.check(user).await?.allowed()),
+            None => Ok(false),
+        }
     }
 }
 
@@ -373,6 +398,7 @@ impl<U> Clone for Assistant<U> {
     fn clone(&self) -> Self {
         Self {
             visible_for: self.visible_for.clone(),
+            share_screens_for: self.share_screens_for.clone(),
             description: self.description.clone(),
             suggestions: self.suggestions.clone(),
             key_bindings: self.key_bindings.clone(),

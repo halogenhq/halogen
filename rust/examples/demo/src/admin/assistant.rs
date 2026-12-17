@@ -13,10 +13,10 @@ use laravel::stream::StreamExt;
 use serde::Deserialize;
 use serde_json::Value;
 
-/// The script, which the Go Forge reads too.
+/// The script, which the Go Forge reads too, from its copy.
 static SCRIPT: LazyLock<Script> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../resources/assistant/script.json"))
-        .expect("resources/assistant/script.json is the script that script.schema.json describes")
+    serde_json::from_str(include_str!("../../../../../conformance/assistant/script.json"))
+        .expect("conformance/assistant/script.json is the script that script.schema.json describes")
 });
 
 #[derive(Deserialize)]

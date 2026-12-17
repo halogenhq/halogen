@@ -36,7 +36,10 @@
 //! batch, and each entry keeps its event's [`Origin`], which the column leaves empty for the panel's
 //! own pages. A resource that `#[halogen::resource(.., without_activity_log)]` leaves out records none.
 //! The save of a schema page's form, [`PageSaved`], is recorded under the page's slug, without a
-//! record, unless `#[halogen::page(.., without_activity_log)]` leaves it out.
+//! record, unless `#[halogen::page(.., without_activity_log)]` leaves it out. So is the run of an
+//! action on no record, with the action's name as its event and no changes: a resource's under its
+//! slug ([`ResourceActionRan`]), a page's header action under the page's ([`PageActionRan`]), and
+//! one of the panel's own, such as the user menu's, under none ([`PanelActionRan`]).
 //! The security events that have an actor are recorded too, without a record, once they are
 //! dispatched: [`LoggedIn`], [`LoggedOut`], [`PasswordReset`], [`AuthorizationDenied`],
 //! [`ExportDownloaded`], [`ImportStarted`] and [`ImportEnded`].
@@ -59,8 +62,12 @@
 //! the navigation, and [`ActivityUrl`] links to it with its filters set, such as one actor's. An
 //! entry keeps the changes as its event carried them, projected and masked, and each read narrows
 //! them to the fields that the viewer may see then. A page's entries show to the users who may open
-//! the page, and what another user changed on the panel's profile page stays between them and the
-//! panel. An entry of a client names it after its actor, as "Minh Nguyen via Claude".
+//! the page, a resource's entries without a record to those who may list it, and what another user
+//! changed on the panel's profile page stays between them and the panel. Under tenants, what no
+//! policy decides, the entries of a record that is gone and those without a record, shows under the
+//! tenant that wrote it alone. A record store tells a record that is gone from one that the user may
+//! not see with [`Capability::Exists`](crate::store::Capability::Exists). An entry of a client names
+//! it after its actor, as "Minh Nguyen via Claude".
 //!
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated
@@ -70,6 +77,9 @@
 //! [`LoggedIn`]: crate::events::LoggedIn
 //! [`LoggedOut`]: crate::events::LoggedOut
 //! [`PageSaved`]: crate::events::PageSaved
+//! [`ResourceActionRan`]: crate::events::ResourceActionRan
+//! [`PageActionRan`]: crate::events::PageActionRan
+//! [`PanelActionRan`]: crate::events::PanelActionRan
 //! [`PasswordReset`]: crate::events::PasswordReset
 //! [`AuthorizationDenied`]: crate::events::AuthorizationDenied
 //! [`ExportDownloaded`]: crate::events::ExportDownloaded

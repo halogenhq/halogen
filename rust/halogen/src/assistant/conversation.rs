@@ -159,11 +159,7 @@ impl<U: PanelUser> Assisted<U> {
             return Err(laravel::abort(404));
         };
         let outside_tenant = panel.tenancy.is_enabled() && crate::tenancy::current_key().is_none();
-        if is_impersonating
-            || outside_tenant
-            || !assistant.has_provider().await
-            || !assistant.is_visible_to(&user).await?
-        {
+        if is_impersonating || outside_tenant || !assistant.has_provider().await || !assistant.admits(&user).await? {
             return Err(laravel::abort(404));
         }
         let store = Arc::clone(store);

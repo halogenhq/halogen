@@ -15,7 +15,7 @@ use crate::macro_support::{
     imported_lines, plan_export, prune_imported_rows, restorable, restore_key, store, update, written_by,
 };
 use crate::resource::engine::writes::{preview_store, preview_update};
-use crate::resource::{BoxFuture, ErasedRecord, Reordering, ResourceAbility, Write};
+use crate::resource::{BoxFuture, ErasedRecord, Preview, Reordering, ResourceAbility, Write};
 use crate::{PanelUser, Resource};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -82,7 +82,7 @@ impl<U: PanelUser> ResourceWrites<U> for DeclaredResource<'_, U> {
         key: Option<&'a str>,
         write: Write,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
-    ) -> BoxFuture<'a, Vec<FieldChange>> {
+    ) -> BoxFuture<'a, Preview> {
         let writer = Box::new(Writing::new(user, related));
         match key {
             Some(key) => preview_update(self.engine(Some(user)), writer, key, write),

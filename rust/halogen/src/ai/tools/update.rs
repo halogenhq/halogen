@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use super::{Answer, Approval, Key, Proposal, Refusal, Reply, ToolError, Toolbox, truncated};
 use crate::PanelUser;
 use crate::ai::Operation;
-use crate::resource::exposed::Updated;
+use crate::records::{ResourceError, StaleRecord};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -36,10 +36,10 @@ pub(super) async fn call<U: PanelUser>(
     } = arguments;
     let key = key.into_text();
     let resource = toolbox.resource(&slug, parent, Operation::Update).await?;
-    let exposed = toolbox.exposed(&*resource);
+    let records = toolbox.records(&*resource);
     if approval.asks_every_write() && !approval.is_given().await? {
-        let changes = match exposed.preview_update(&key, version, values).await {
-            Err(error) if error.status().as_u16() == 409 => return Err(stale(Map::new(), Value::Null)),
+        let changes = match records.preview_update(&key, Some(version), values).await {
+            Err(ResourceError::Stale(record)) => return Err(stale(record)),
             changes => changes?,
         };
         let label = toolbox.panel.trans("actions.save", &[]);
@@ -51,8 +51,8 @@ pub(super) async fn call<U: PanelUser>(
             writes,
         }));
     }
-    match exposed.update(&key, version, values).await? {
-        Updated::Saved(saved) => Ok(Answer {
+    match records.update(&key, Some(version), values).await {
+        Ok(saved) => Ok(Answer {
             about: format!("the record of `{slug}` that was saved"),
             value: super::payload(super::Saved {
                 resource: slug,
@@ -61,12 +61,15 @@ pub(super) async fn call<U: PanelUser>(
             }),
         }
         .into()),
-        Updated::Stale { values, version } => Err(stale(values, version)),
+        Err(ResourceError::Stale(record)) => Err(stale(record)),
+        Err(error) => Err(error.into()),
     }
 }
 
-fn stale(values: Map<String, Value>, version: Value) -> Refusal {
-    let current: Map<String, Value> = values
+fn stale(record: StaleRecord) -> Refusal {
+    let current: Map<String, Value> = record
+        .values
+        .unwrap_or_default()
         .into_iter()
         .map(|(name, value)| (name, truncated(value)))
         .collect();
@@ -76,6 +79,6 @@ fn stale(values: Map<String, Value>, version: Value) -> Refusal {
          then update it again with its current version if the change still holds.",
     )
     .with("current", Value::Object(current))
-    .with("version", version)
+    .with("version", record.version.unwrap_or_default())
     .into()
 }

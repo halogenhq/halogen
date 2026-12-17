@@ -1724,14 +1724,17 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// Runs `callback` in a context of its own as the panel's request runs its code: in the panel,
     /// and under the tenant that [`tenant`](Self::tenant) names. Work that the test runs itself, rather
     /// than through a request, reaches the tenant's records and builds its URLs under the tenant this
-    /// way, as a resource's own methods, `PostResource::url(..)`, or a queued import that the test
-    /// stores:
+    /// way, as `PostResource::url(..)`, a queued import that the test stores, or a resource's records
+    /// as the editor reaches them:
     ///
     /// ```ignore
     /// let outcome = app
     ///     .halogen()
     ///     .tenant(&forge)
-    ///     .scope(async || PostResource::new().run_bulk_action(&editor, "delete", &keys, ..).await)
+    ///     .scope(async || {
+    ///         let panel = halogen::panel::<User>().await?;
+    ///         Ok(panel.records(&editor, "posts").await?.run("delete", selected, Map::new()).await?)
+    ///     })
     ///     .await?;
     /// ```
     ///

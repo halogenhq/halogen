@@ -248,7 +248,8 @@ pub enum ToolOutput {
     Summary(ToolSummary),
     /// The screen that the assistant composed.
     Screen(ScreenOutput),
-    /// The values that the assistant suggests for the form that the user shared.
+    /// The values that the assistant suggests for the form that the user shared, which a form of
+    /// the same record takes while it shows.
     Suggestions(EditSuggestions),
 }
 
@@ -274,19 +275,25 @@ pub struct ScreenOutput {
     pub screen: ScreenView,
 }
 
-/// The values that the assistant suggests for the form that the user shared.
+/// The values that the assistant suggests for the form that the user shared, which a form of the
+/// same record takes while it shows.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditSuggestions {
+    /// The form's resource's slug.
+    pub resource: String,
     /// A value for each field.
     pub suggestions: Vec<EditSuggestion>,
+    /// The record's route key. Absent for a form that creates one.
+    pub key: Option<Value>,
 }
 
 /// A value suggested for a field, checked as the form's input.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditSuggestion {
-    /// The field's name.
+    /// The field's name, or the path of an item's field, as `chapters.2.title`.
     pub field: String,
     /// The field's label.
     pub label: String,

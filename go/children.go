@@ -202,50 +202,22 @@ type childList struct {
 }
 
 // writeChildren writes the items of the has-many repeaters, and the record of each has-one's layout, as the related
-// records of record, once it is written itself, and returns a change for each field whose records changed, those of
-// writePreceding among them.
+// records of record, once it is written itself, and returns a change for each field whose records changed, those that
+// writePreceding wrote among them.
 func (r *resource) writeChildren(ctx context.Context, record any, written written, created bool) ([]FieldChange, error) {
 	var changes []FieldChange
 	for _, list := range written.children {
-		children, old := list.input.Children, jsontext.Value("null")
-		held := reflect.ValueOf(record).Elem().FieldByIndex(children.Relation.Index)
-		if children.Precedes() {
-			old = list.old
-		} else if created {
-			held.SetZero()
-		} else {
-			if held.IsNil() {
-				if err := loadChildren(ctx, []bind.Input{list.input}, record, false); err != nil {
-					return nil, err
-				}
-			}
-			var err error
-			if old, err = storedItems(children, record); err != nil {
-				return nil, err
-			}
+		var before any
+		if !created {
+			before = record
 		}
-		wrote, err := list.wrote, error(nil)
-		switch {
-		case children.Precedes():
-		case children.One():
-			_, wrote, err = writeRelated(ctx, list, record, written)
-		default:
-			wrote, err = writeItems(ctx, children.Relation.Name, children, record, list.items, written.scratch.Elem().FieldByIndex(children.Relation.Index))
-		}
+		change, err := relatedValueOf(list.input).write(ctx, r, relatedWrite{record: record, before: before, sent: list, written: written})
 		if err != nil {
 			return nil, err
 		}
-		if !wrote {
-			continue
+		if change != nil {
+			changes = append(changes, *change)
 		}
-		if err := loadChildren(ctx, []bind.Input{list.input}, record, false); err != nil {
-			return nil, err
-		}
-		current, err := storedItems(children, record)
-		if err != nil {
-			return nil, err
-		}
-		changes = append(changes, FieldChange{Field: list.input.Field.Column, Old: old, New: current})
 	}
 
 	return changes, nil

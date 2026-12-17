@@ -28,9 +28,9 @@ pub(super) async fn call<U: PanelUser>(
         values,
     } = arguments;
     let resource = toolbox.resource(&slug, parent, Operation::Create).await?;
-    let exposed = toolbox.exposed(&*resource);
+    let records = toolbox.records(&*resource);
     if approval.asks_every_write() && !approval.is_given().await? {
-        let changes = exposed.preview_create(values).await?;
+        let changes = records.preview_create(values).await?;
         let label = toolbox.panel.trans("actions.create", &[]);
         let message = toolbox.panel.trans("ai.proposals.run", &[("action", &label)]);
         let writes = toolbox.writes(&*resource, label, Vec::new(), &changes).await?;
@@ -40,7 +40,7 @@ pub(super) async fn call<U: PanelUser>(
             writes,
         }));
     }
-    let saved = exposed.create(values).await?;
+    let saved = records.create(values).await?;
     Ok(Answer {
         about: format!("the record that was created in `{slug}`"),
         value: super::payload(super::Saved {

@@ -15,6 +15,7 @@ pub use crate::action::queued::{finish_run, follow_run, queued_actions, run_chun
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::activity_log::page::ActivityReach;
 pub use crate::activity_log::store::key_text;
+pub use crate::activity_log::timeline::opened_pages;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection, relation_keys};
@@ -31,16 +32,20 @@ pub use crate::import::workflow::{ImportedRow, LIST_ATTRIBUTE};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
+pub use crate::records::search::FoundRecord;
+pub use crate::records::shape::withheld_title;
 #[cfg(feature = "dev-mcp")]
 pub use crate::resource::ResourceDevelopment;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
+pub use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 pub use crate::resource::engine::boot::table_problems;
 pub use crate::resource::engine::children::{ChildFact, tenant_create};
 pub use crate::resource::engine::columns::{
-    ColumnFact, ColumnType, DescribedColumn, Named, NullableColumn, RequiredColumn, TextColumnType, TypedColumn,
-    UndescribedColumn, UnsearchedColumnType, UntypedColumn, ValueColumnType,
+    ColumnFact, ColumnKind, ColumnType, DateColumn, Decoded, DescribedColumn, GroupedColumn, Named, NullableColumn,
+    NumberColumn, OtherColumn, RequiredColumn, TextColumnType, TypedColumn, UndescribedColumn, UnsearchedColumnType,
+    UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::deletes::{
     DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
@@ -76,15 +81,14 @@ pub use crate::resource::engine::writes::{
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
-    Abilities, BoxFuture, Declared, DeclaredResource, ExposedActions, ExposedSchema, FormRecord, FoundRecord,
-    IndexRecords, Labels, LensSpec, Missing, Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader,
-    PageHeaders, ParentRecord, Policy, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering,
-    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceCapabilities, ResourceDiscussions,
-    ResourceExports, ResourceFacts, ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts,
-    ResourcePolicy, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord,
-    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod,
-    bound_slug, build_lenses, configured_labels, decode_key, edit_attributes, exposed_schema, nested_parent, parse_key,
-    registration_slug, withheld_title,
+    Abilities, BoxFuture, Declared, DeclaredResource, Exposure, FormRecord, IndexRecords, Labels, LensSpec, Missing,
+    Narrowing, NavigationFacts, OptionalMethod, OptionalMethods, PageHeader, PageHeaders, ParentRecord, Policy,
+    Preview, RecordLessPage, RecordMethod, RecordOptions, Related, Reordering, ResourceActions, ResourceActivityLog,
+    ResourceAuthorization, ResourceCapabilities, ResourceDiscussions, ResourceExports, ResourceFacts,
+    ResourceGlobalSearch, ResourceImports, ResourceNavigation, ResourceParts, ResourcePolicy, ResourceReads,
+    ResourceSchema, ResourceTenancy, ResourceWrites, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    TableActionsAccess, TableAnswer, TableQuery, TypedResource, Update, UserMethod, bound_slug, build_lenses,
+    configured_labels, decode_key, edit_attributes, nested_parent, parse_key, registration_slug,
 };
 pub use crate::resource_url::current_url;
 pub use crate::store::hooks::{

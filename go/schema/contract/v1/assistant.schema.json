@@ -292,7 +292,7 @@
             "description": "A value suggested for a field, checked as the form's input.",
             "properties": {
                 "field": {
-                    "description": "The field's name.",
+                    "description": "The field's name, or the path of an item's field, as `chapters.2.title`.",
                     "type": "string"
                 },
                 "label": {
@@ -313,8 +313,16 @@
         },
         "EditSuggestions": {
             "additionalProperties": false,
-            "description": "The values that the assistant suggests for the form that the user shared.",
+            "description": "The values that the assistant suggests for the form that the user shared, which a form of the same record takes while it shows.",
             "properties": {
+                "key": {
+                    "$ref": "./records.schema.json#/$defs/RecordKey",
+                    "description": "The record's route key. Absent for a form that creates one."
+                },
+                "resource": {
+                    "description": "The form's resource's slug.",
+                    "type": "string"
+                },
                 "suggestions": {
                     "description": "A value for each field.",
                     "items": {
@@ -324,6 +332,7 @@
                 }
             },
             "required": [
+                "resource",
                 "suggestions"
             ],
             "type": "object"

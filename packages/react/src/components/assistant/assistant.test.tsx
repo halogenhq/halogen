@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { offerContext, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import axe from 'axe-core';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Composer } from '@/components/assistant/composer';
 import { Message } from '@/components/assistant/message';
@@ -176,5 +178,118 @@ describe('a message', () => {
         expect(screen.getByRole('link', { name: 'one' }).getAttribute('href')).toBe('/admin/posts/1');
         expect(screen.queryByRole('link', { name: 'another' })).toBeNull();
         expect(screen.getByText('Two').tagName).toBe('STRONG');
+    });
+
+    it("offers the Undo of an action that ran in its step, once, and links the step's records", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const message: ConversationMessage = {
+            id: 'm2',
+            role: 'assistant',
+            metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+            parts: [
+                {
+                    type: 'dynamic-tool',
+                    toolCallId: 't2',
+                    toolName: 'run-action',
+                    input: { resource: 'comments', action: 'approve-selected' },
+                    state: 'output-available',
+                    output: {
+                        summary: 'Approved 2 comments',
+                        records: [{ title: 'Great read', url: '/admin/comments/4/edit' }, { title: 'Thanks' }],
+                        notification: {
+                            status: 'success',
+                            title: 'Approve: 2 done.',
+                            actions: [
+                                {
+                                    type: 'action',
+                                    name: 'undo',
+                                    label: 'Undo',
+                                    runUrl: '/admin/undo/u1',
+                                } as never,
+                            ],
+                        },
+                    },
+                },
+            ],
+        };
+        render(
+            <Message
+                message={message}
+                conversation="c1"
+                conversationsUrl="/admin/assistant/conversations"
+                onAnswer={() => {}}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
+        expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
+        expect(screen.getByText('Thanks').tagName).toBe('LI');
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        expect(post).toHaveBeenCalledWith('/admin/undo/u1', {}, expect.anything());
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+        post.mockRestore();
+    });
+});
+
+const answer = (status: 'completed' | 'failed'): ConversationMessage => ({
+    id: 'm1',
+    role: 'assistant',
+    metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status },
+    parts: [
+        {
+            type: 'dynamic-tool',
+            toolCallId: 't1',
+            toolName: 'list-records',
+            input: {},
+            state: status === 'failed' ? 'output-error' : 'output-available',
+            ...(status === 'failed'
+                ? { errorText: 'Posts are closed to you.' }
+                : { output: { summary: 'Listed 2 posts' } }),
+        },
+        { type: 'text', text: 'Two posts **wait**.', state: 'done' },
+    ],
+});
+
+const noop = () => {};
+
+describe('each state of the assistant', () => {
+    it.each<[string, ReactNode]>([
+        ['empty', <Composer status={undefined} reading={false} onSend={noop} onStop={noop} onRetry={noop} />],
+        ['working', <Composer status="running" reading onSend={noop} onStop={noop} onRetry={noop} />],
+        [
+            'waiting for an answer',
+            <>
+                <ProposalCard
+                    calls={[proposal('a1', 'Rust in production'), proposal('a2', 'Go 1.27')]}
+                    onAnswer={noop}
+                />
+                <Composer status="awaitingApproval" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+            </>,
+        ],
+        ['answered', <Message message={answer('completed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />],
+        [
+            'failed',
+            <>
+                <Message message={answer('failed')} conversation="c1" conversationsUrl="/c" onAnswer={noop} />
+                <Composer status="failed" reading={false} onSend={noop} onStop={noop} onRetry={noop} />
+            </>,
+        ],
+        [
+            'over the limit',
+            <Composer
+                status={undefined}
+                reading={false}
+                failure={{ message: 'You have sent 10 messages in a minute.', retryAfter: 42 }}
+                onSend={noop}
+                onStop={noop}
+                onRetry={noop}
+            />,
+        ],
+    ])('passes axe %s', async (_, ui) => {
+        render(<section aria-label="Assistant">{ui}</section>);
+        const { violations } = await axe.run(document.body, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
+            rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
     });
 });

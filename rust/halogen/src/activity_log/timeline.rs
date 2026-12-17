@@ -11,14 +11,17 @@ use serde_json::{Map, Value};
 use super::PAGE_SAVED;
 use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
+use crate::action::form_action::FormActionEntry;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::{FieldAccess, FormSpec};
 use crate::http::middleware::panel_user;
+use crate::page::SubPage;
 use crate::panel::AnyPanel;
+use crate::resource::ErasedRecord;
 use crate::resource::decisions::ReadRecord;
 use crate::resource::withheld::Withheld;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
-use crate::{PanelUser, Resource};
+use crate::{PanelUser, RecordAbility, Resource};
 
 pub(crate) const WRITES: [(&str, ActivityKind, &str); 4] = [
     ("created", ActivityKind::Created, "activity.event.created"),
@@ -80,6 +83,13 @@ pub(crate) async fn record_props<U: PanelUser>(
     let Some(key) = owner.reading(Some(user), subject).await? else {
         return Ok(props);
     };
+    let viewable = resource
+        .authorization()
+        .access(user, owner.record(), RecordAbility::View);
+    let opened = match owner.reading(Some(user), viewable).await?.allowed() {
+        true => opened_pages(&**resource, user, owner.record()).await?,
+        false => Vec::new(),
+    };
     let url = match &log.page {
         Some(ability) if ability.check(user).await?.allowed() => {
             let query = ActivityUrl::<U>::new()
@@ -106,7 +116,7 @@ pub(crate) async fn record_props<U: PanelUser>(
         let data = page
             .entries
             .into_iter()
-            .map(|stored| entry(&panel, stored, Some(&narrowing), None))
+            .map(|stored| entry(&panel, stored, Some(&narrowing), &opened, None))
             .collect::<laravel::Result<_>>()?;
         Ok::<_, laravel::Error>(TimelinePage {
             data,
@@ -127,6 +137,8 @@ pub(crate) struct Narrowing {
     access: Arc<FieldAccess>,
     withheld: Withheld,
     actions: BTreeMap<String, String>,
+    // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
+    page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
 }
 
 struct Shown {
@@ -135,6 +147,23 @@ struct Shown {
     component: schema::Component,
     // The fields of the related record that a layout edits.
     related: Option<Vec<Shown>>,
+}
+
+/// The slugs of the pages of `record` that `user`, whom the resource's policy lets view it, may open on it.
+pub async fn opened_pages<U>(
+    resource: &dyn Resource<U>,
+    user: &U,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<Vec<String>> {
+    let mut opened = Vec::new();
+    for page in resource.navigation().sub_navigation() {
+        if let SubPage::Page(page) = page.kind()
+            && page.allows(user, record).await?
+        {
+            opened.push(page.slug().to_owned());
+        }
+    }
+    Ok(opened)
 }
 
 impl Narrowing {
@@ -159,39 +188,87 @@ impl Narrowing {
         .flatten()
         .flat_map(schema::ActionItem::actions)
         .map(|action| (action.name.clone(), action.label.clone()))
+        .chain(form_action_labels(resource.schema().form_actions()))
         .collect();
+        let mut withheld = Withheld::of(panel, resource, user).await?;
+        // A field that one of the record's pages hides from the viewer stays out, whichever shows it.
+        let mut page_fields: Vec<(String, Arc<FieldAccess>, Shown)> = Vec::new();
+        for page in resource.navigation().sub_navigation() {
+            let SubPage::Page(page) = page.kind() else {
+                continue;
+            };
+            let (shown, page_access) = page.form().schema_for(user).await?;
+            withheld.add(Withheld::between(&page.form().to_schema(), &shown)?);
+            let page_access = Arc::new(page_access);
+            let mut own = Vec::new();
+            for component in &shown.components {
+                shown_fields(component, &mut own);
+            }
+            for field in own {
+                let known = fields.iter().any(|shown| shown.name == field.name)
+                    || page_fields.iter().any(|(_, _, shown)| shown.name == field.name);
+                if !known {
+                    page_fields.push((page.slug().to_owned(), Arc::clone(&page_access), field));
+                }
+            }
+        }
         Ok(Self {
             model_label: schema.model_label,
             fields,
             access,
-            withheld: Withheld::of(panel, resource, user).await?,
+            withheld,
             actions,
+            page_fields,
         })
     }
 
-    pub(crate) async fn of_page<U: PanelUser>(title: String, form: &FormSpec, user: &U) -> laravel::Result<Self> {
+    pub(crate) async fn of_page<U: PanelUser>(
+        title: String,
+        form: &FormSpec,
+        actions: Vec<(String, String)>,
+        user: &U,
+    ) -> laravel::Result<Self> {
         let (shown, access) = form.schema_for(user).await?;
         let mut fields = Vec::new();
         for component in &shown.components {
             shown_fields(component, &mut fields);
         }
         Ok(Self {
-            model_label: title,
             fields,
             withheld: Withheld::between(&form.to_schema(), &shown)?,
             access: Arc::new(access),
-            actions: BTreeMap::new(),
+            ..Self::of_actions(title, actions)
         })
     }
 
-    pub(crate) fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
+    // A page without a form has no changes to show, but the runs of its header actions.
+    pub(crate) fn of_actions(title: String, actions: Vec<(String, String)>) -> Self {
+        Self {
+            model_label: title,
+            fields: Vec::new(),
+            withheld: Withheld::default(),
+            access: Arc::default(),
+            actions: actions.into_iter().collect(),
+            page_fields: Vec::new(),
+        }
+    }
+
+    // `opened` names the pages of the record that the viewer may open, whose own fields show.
+    pub(crate) fn changes(&self, changes: &[FieldChange], opened: &[String]) -> Vec<schema::ActivityChange> {
+        let pages = self
+            .page_fields
+            .iter()
+            .filter(|(page, ..)| opened.contains(page))
+            .filter(|(_, _, shown)| !self.withheld.holds(&shown.name))
+            .filter_map(|(_, access, shown)| self.change(shown, access, changes));
         self.fields
             .iter()
             .filter(|shown| !self.withheld.holds(&shown.name))
             .flat_map(|shown| match &shown.related {
                 Some(fields) => self.related_changes(shown, fields, changes),
-                None => self.change(shown, changes).into_iter().collect(),
+                None => self.change(shown, &self.access, changes).into_iter().collect(),
             })
+            .chain(pages)
             .collect()
     }
 
@@ -205,7 +282,7 @@ impl Narrowing {
         let Some(change) = changes.iter().find(|change| change.field == layout.name) else {
             return Vec::new();
         };
-        let shown = |value: &Value| self.shown_value(&layout.name, value);
+        let shown = |value: &Value| self.shown_value(&self.access, &layout.name, value);
         let (old, new) = (shown(&change.old), shown(&change.new));
         let value = |record: &Value, name: &str| record.get(name).cloned().unwrap_or_default();
         fields
@@ -222,12 +299,12 @@ impl Narrowing {
             .collect()
     }
 
-    fn shown_value(&self, field: &str, value: &Value) -> Value {
-        let value = self.access.shown_value(field, value.clone());
+    fn shown_value(&self, access: &FieldAccess, field: &str, value: &Value) -> Value {
+        let value = access.shown_value(field, value.clone());
         self.withheld.left_out_of_field(field, value)
     }
 
-    fn change(&self, shown: &Shown, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
+    fn change(&self, shown: &Shown, access: &FieldAccess, changes: &[FieldChange]) -> Option<schema::ActivityChange> {
         let change = changes.iter().find(|change| change.field == shown.name)?;
         let masked = [&change.old, &change.new]
             .into_iter()
@@ -236,7 +313,7 @@ impl Narrowing {
             if masked {
                 Value::Null
             } else {
-                self.shown_value(&shown.name, value)
+                self.shown_value(access, &shown.name, value)
             }
         };
         Some(schema::ActivityChange {
@@ -282,10 +359,26 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
     });
 }
 
+/// The name and the label of each of `actions`, a form's.
+pub(crate) fn form_action_labels<'a>(
+    actions: impl IntoIterator<Item = &'a FormActionEntry>,
+) -> impl Iterator<Item = (String, String)> {
+    actions.into_iter().map(|entry| {
+        let action = entry.to_schema().action;
+        (action.name, action.label)
+    })
+}
+
+/// Whether `stored` tells what happened beside a write: a login, an export or a refused request.
+pub(crate) fn is_security<U>(stored: &StoredActivity<U>) -> bool {
+    stored.record_key.is_none() && SECURITY.iter().any(|(name, _)| *name == stored.event)
+}
+
 pub(crate) fn entry<U: PanelUser>(
     panel: &AnyPanel<U>,
     stored: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
+    opened: &[String],
     record_url: Option<String>,
 ) -> laravel::Result<schema::ActivityEntry> {
     let actor = match &stored.actor {
@@ -303,13 +396,18 @@ pub(crate) fn entry<U: PanelUser>(
             None => ActivityKind::Action,
         };
         let label = narrowing
-            .and_then(|narrowing| narrowing.actions.get(&stored.event))
-            .cloned()
+            .and_then(|narrowing| narrowing.actions.get(&stored.event).cloned())
+            .or_else(|| {
+                panel
+                    .own_action_labels()
+                    .remove(&stored.event)
+                    .filter(|_| stored.resource.is_none())
+            })
             .unwrap_or_else(|| headline(&stored.event));
         (kind, label)
     };
     let changes = match (narrowing, kind) {
-        (Some(narrowing), _) => narrowing.changes(&stored.changes),
+        (Some(narrowing), _) => narrowing.changes(&stored.changes, opened),
         (None, ActivityKind::Security) => details(panel, &stored.changes),
         (None, _) => Vec::new(),
     };
@@ -407,6 +505,7 @@ mod tests {
             access: Arc::default(),
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
+            page_fields: Vec::new(),
         }
     }
 
@@ -420,11 +519,14 @@ mod tests {
 
     #[test]
     fn changes_are_narrowed_to_the_fields_the_viewer_sees_in_the_forms_order() {
-        let changes = narrowing().changes(&[
-            change("salary", json!(1), json!(2)),
-            change("password", json!(MASKED), json!(MASKED)),
-            change("title", json!("Draft"), json!("Final")),
-        ]);
+        let changes = narrowing().changes(
+            &[
+                change("salary", json!(1), json!(2)),
+                change("password", json!(MASKED), json!(MASKED)),
+                change("title", json!("Draft"), json!("Final")),
+            ],
+            &[],
+        );
         let fields: Vec<_> = changes.iter().map(|change| change.field.as_str()).collect();
         assert_eq!(fields, ["title", "password"]);
         assert_eq!(changes[0].label, "Title");
@@ -447,7 +549,7 @@ mod tests {
         shown_fields(&form, &mut fields);
         let narrowing = Narrowing { fields, ..narrowing() };
         let venue = |name: &str| json!({ "id": 4, "name": name, "city": "Hanoi", "door_code": name });
-        let changes = narrowing.changes(&[change("venue", venue("Hall"), venue("Barn"))]);
+        let changes = narrowing.changes(&[change("venue", venue("Hall"), venue("Barn"))], &[]);
         let [name] = &changes[..] else {
             panic!("{} changes show", changes.len());
         };
@@ -456,7 +558,7 @@ mod tests {
             ("venue.name", "Venue: Name")
         );
         assert_eq!((&name.old, &name.new), (&json!("Hall"), &json!("Barn")));
-        let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))]);
+        let created = narrowing.changes(&[change("venue", Value::Null, venue("Hall"))], &[]);
         assert_eq!(created.len(), 2);
         assert_eq!((&created[1].old, &created[1].new), (&Value::Null, &json!("Hanoi")));
     }
@@ -468,17 +570,20 @@ mod tests {
             withheld: Withheld::between(&entries(&["title", "password"]), &entries(&["password"])).unwrap(),
             ..narrowing()
         };
-        let changes = narrowing.changes(&[
-            change("title", json!("Draft"), json!("Final")),
-            change("password", json!(MASKED), json!(MASKED)),
-        ]);
+        let changes = narrowing.changes(
+            &[
+                change("title", json!("Draft"), json!("Final")),
+                change("password", json!(MASKED), json!(MASKED)),
+            ],
+            &[],
+        );
         let fields: Vec<_> = changes.iter().map(|change| change.field.as_str()).collect();
         assert_eq!(fields, ["password"]);
     }
 
     #[test]
     fn a_masked_change_shows_only_that_it_changed() {
-        let changes = narrowing().changes(&[change("password", Value::Null, json!(MASKED))]);
+        let changes = narrowing().changes(&[change("password", Value::Null, json!(MASKED))], &[]);
         assert!(changes[0].masked);
         assert_eq!((&changes[0].old, &changes[0].new), (&Value::Null, &Value::Null));
         assert!(changes[0].component.is_none());
@@ -505,22 +610,26 @@ mod tests {
             )),
             withheld: Withheld::default(),
             actions: BTreeMap::new(),
+            page_fields: Vec::new(),
         };
-        let changes = narrowing.changes(&[
-            change(
-                "members",
-                json!([{ "name": "Ann", "email": "ann@example.com" }]),
-                json!([{ "name": "Ann", "email": "ann@example.org" }, { "name": "Bo", "email": "bo@example.com" }]),
-            ),
-            change(
-                "sections",
-                json!([{ "type": "sponsor", "data": { "name": "Acme", "fee": 900 } }]),
-                json!([
-                    { "type": "sponsor", "data": { "name": "Acme", "fee": 1200 } },
-                    { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
-                ]),
-            ),
-        ]);
+        let changes = narrowing.changes(
+            &[
+                change(
+                    "members",
+                    json!([{ "name": "Ann", "email": "ann@example.com" }]),
+                    json!([{ "name": "Ann", "email": "ann@example.org" }, { "name": "Bo", "email": "bo@example.com" }]),
+                ),
+                change(
+                    "sections",
+                    json!([{ "type": "sponsor", "data": { "name": "Acme", "fee": 900 } }]),
+                    json!([
+                        { "type": "sponsor", "data": { "name": "Acme", "fee": 1200 } },
+                        { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
+                    ]),
+                ),
+            ],
+            &[],
+        );
         assert_eq!(changes[0].old, json!([{ "name": "Ann" }]));
         assert_eq!(changes[0].new, json!([{ "name": "Ann" }, { "name": "Bo" }]));
         assert_eq!(

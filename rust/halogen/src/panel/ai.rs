@@ -14,14 +14,14 @@ use crate::api::Api;
 use crate::assistant::{Assistant, ConversationStore, Conversations};
 use crate::page::AnyPage;
 use crate::panel_id::PanelId;
-use crate::resource::exposed::ExposedAction;
+use crate::records::ExposedAction;
 use crate::screens::{ScreenStore, Screens};
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
     pub(crate) assistant: Option<Assistant<U>>,
     pub(crate) conversations: Option<Conversations<U>>,
-    pub(crate) screens: Option<Screens>,
+    pub(crate) screens: Option<Screens<U>>,
     pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) mcp: Option<Mcp>,
     pub(crate) oauth: Option<Oauth<U>>,

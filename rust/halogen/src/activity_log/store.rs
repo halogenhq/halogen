@@ -56,9 +56,11 @@ pub struct NewActivity {
     pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
-    /// The record's resource, or the page that was saved, by slug.
+    /// The resource or the page that it happened on, by slug: none for what concerns neither, such as
+    /// a login or an action of the user menu.
     pub resource: Option<String>,
-    /// The record's primary key, as text.
+    /// The record's primary key, as text: none for what concerns no record, such as a page's save or
+    /// an action of a list's header.
     pub record_key: Option<String>,
     /// `created`, `updated` or `deleted`, an action's wire name, `page_saved`, or a security event's
     /// name.
@@ -90,7 +92,7 @@ pub struct ActivityQuery {
     pub panel: String,
     /// The resources and the pages whose entries the query keeps, by slug.
     pub resources: Vec<String>,
-    /// Whether the query keeps the entries without a record, such as a login's.
+    /// Whether the query keeps the entries that concern no resource and no page, such as a login's.
     pub without_record: bool,
     /// The keys of the actors whose entries the query keeps, as the query string has them: any actor's
     /// when empty.
@@ -118,7 +120,7 @@ pub struct StoredActivity<U> {
     pub actor: Option<U>,
     /// Where it comes from.
     pub origin: Origin,
-    /// The record's resource, or the page that was saved, by slug.
+    /// The resource or the page that it happened on, by slug.
     pub resource: Option<String>,
     /// The record's primary key, as text.
     pub record_key: Option<String>,

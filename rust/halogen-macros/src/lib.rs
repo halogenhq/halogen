@@ -47,6 +47,7 @@ mod relation_manager;
 mod resource;
 mod row;
 mod saved_view;
+mod screen;
 mod serde_names;
 mod store;
 mod widget;
@@ -431,6 +432,20 @@ pub fn conversation_store(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(SavedViewStore, attributes(saved_view))]
 pub fn saved_view_store(item: TokenStream) -> TokenStream {
     saved_view::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::store::ScreenStore` on the `#[model]` of the screens that the users saved,
+/// which `halogen:install --assistant` writes with its migration, with typed queries of one place
+/// that each filter by the user's key, or by the screen's sharing for those a user may open:
+/// `#[derive(halogen::ScreenStore)]` with `#[screen(user = User)]`, after
+/// `#[model(table = "halogen_screens")]`.
+///
+/// `user` is the panel's user model, `crate::models::User` by default.
+#[proc_macro_derive(ScreenStore, attributes(screen))]
+pub fn screen_store(item: TokenStream) -> TokenStream {
+    screen::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

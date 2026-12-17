@@ -46,7 +46,7 @@ func (r *resource) store(ctx context.Context, w write) (any, error) {
 	if r.records != nil {
 		return r.createStored(ctx, w)
 	}
-	if w.check != nil || !r.links() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.createRecord != nil) {
+	if w.check != nil || !r.hasRelatedValues() && !hasChildren(r.inputs) && !r.takesFiles(w) && !r.undoesReplaced(ctx, r.createRecord != nil) {
 		return r.insert(ctx, w)
 	}
 
@@ -151,7 +151,7 @@ func (r *resource) insert(ctx context.Context, w write) (_ any, err error) {
 			}
 		}
 	}
-	relatedChanges, err := r.link(ctx, record, written, nil)
+	relatedChanges, err := r.writeLinks(ctx, record, written, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func (r *resource) update(ctx context.Context, record any, w write) error {
 	// Validating isn't saving, so a save since the page opened is no
 	// conflict yet.
 	checked := w.version != "" && !r.withoutVersionCheck && w.check == nil
-	opens := checked || r.formLocked != nil || r.links() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.replacedSave != nil || w.replaced != nil)
+	opens := checked || r.formLocked != nil || r.hasRelatedValues() || hasChildren(r.inputs) || r.hasTree() || r.takesFiles(w) || r.undoesReplaced(ctx, r.replacedSave != nil || w.replaced != nil)
 	if w.check != nil || !opens && (w.kind == writeImport || !db.InTransaction(ctx)) {
 		return r.saveForm(ctx, record, w)
 	}
@@ -212,7 +212,7 @@ func (r *resource) update(ctx context.Context, record any, w write) error {
 		if err != nil {
 			return err
 		}
-		if err := r.loadLinks(ctx, []any{current}); err != nil {
+		if err := r.loadRelatedValues(ctx, []any{current}); err != nil {
 			return err
 		}
 		// No other save changes or deletes the related records that the
@@ -285,7 +285,7 @@ func (r *resource) saveForm(ctx context.Context, record any, w write) (err error
 		}
 	}
 	before := r.model.Copy(record)
-	linkChanges, err := r.link(ctx, record, written, before)
+	linkChanges, err := r.writeLinks(ctx, record, written, before)
 	if err != nil {
 		return err
 	}
@@ -444,7 +444,7 @@ type written struct {
 	// The pointer to the form's extra input, or nil, and its fields that the request sent.
 	extra    any
 	filled   []string
-	links    []linked
+	related  []taken
 	children []childList
 }
 
@@ -456,18 +456,18 @@ func (w *written) of(field bind.Field) reflect.Value {
 	return w.scratch.Elem().FieldByIndex(field.Index)
 }
 
-type linked struct {
-	field string
-	link  *bind.Link
-	keys  []string
+// A taken is what the request sent for a field's related value.
+type taken struct {
+	input bind.Input
+	value any
 }
 
-func (r *resource) links() bool {
+func (r *resource) hasRelatedValues() bool {
 	if r.relation != nil && r.relation.created != nil {
 		return true
 	}
 
-	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
+	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return relatedValueOf(input) != nil })
 }
 
 // An import's file holds no uploads.
@@ -480,49 +480,18 @@ func (r *resource) hasTree() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
-// Each change lists its keys in their order, for the write's event.
-func (r *resource) link(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
-	if len(written.links) == 0 {
-		return nil, nil
-	}
-	old := schema.ResourceRecord{}
-	if before != nil {
-		var err error
-		if old, err = r.editAttributes(before); err != nil {
-			return nil, err
-		}
-	}
-	changed := map[string]bool{}
-	relations := make([]string, len(written.links))
-	for i, linked := range written.links {
-		keys, err := linked.link.Keys(linked.keys)
-		if err != nil {
-			return nil, err
-		}
-		synced, err := r.model.Sync(ctx, record, linked.link.Relation, keys)
-		if err != nil {
-			return nil, err
-		}
-		changed[linked.field] = before == nil || synced
-		relations[i] = linked.link.Relation
-	}
-	if err := r.model.Load(ctx, []any{record}, relations...); err != nil {
-		return nil, err
-	}
-	current, err := r.editAttributes(record)
-	if err != nil {
-		return nil, err
-	}
+// writeLinks writes the links that the request sent beside record, and returns a change for each that changed, with
+// its keys in their order, for the write's event.
+func (r *resource) writeLinks(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
 	var changes []FieldChange
-	for _, linked := range written.links {
-		if !changed[linked.field] {
-			continue
+	for _, sent := range written.related {
+		change, err := relatedValueOf(sent.input).write(ctx, r, relatedWrite{record: record, before: before, sent: sent.value, written: written})
+		if err != nil {
+			return nil, err
 		}
-		change := FieldChange{Field: linked.field, Old: jsontext.Value("null"), New: current[linked.field]}
-		if before != nil {
-			change.Old = old[linked.field]
+		if change != nil {
+			changes = append(changes, *change)
 		}
-		changes = append(changes, change)
 	}
 
 	return changes, nil
@@ -627,7 +596,7 @@ func (r *resource) take(form validate.Form, checked validate.Checked) (written, 
 		case field.CurrentPassword:
 			continue
 		case field.Link != nil:
-			result.links = append(result.links, linked{field: field.Field.Column, link: field.Link, keys: value.Interface().([]string)})
+			result.related = append(result.related, taken{input: field, value: value.Interface()})
 			continue
 		case field.Dehydrate != nil:
 			if err := field.Dehydrate(value, column); err != nil {

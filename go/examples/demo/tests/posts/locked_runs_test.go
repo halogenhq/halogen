@@ -69,6 +69,22 @@ type noteAll struct{ note }
 
 func (noteAll) Handle(context.Context, *models.Post, *models.User, struct{}) error { return nil }
 
+type retitled struct {
+	Title string `json:"title"`
+}
+
+// retitle is a record page that a post's own Update lets an editor save.
+func retitle() *halogen.RecordPage[retitled, models.Post, models.User] {
+	return panels.NewRecordPage[retitled, models.Post]("Retitle").
+		Form(func(d *retitled) *form.Form { return form.New(form.NewTextInput(&d.Title).Required()) }).
+		MountFunc(func(_ context.Context, _ *models.User, post *models.Post) (*retitled, error) {
+			return &retitled{Title: post.Title}, nil
+		}).
+		SubmitFunc(func(ctx context.Context, _ *models.User, post *models.Post, data retitled) (*halogen.Notification, error) {
+			return nil, model.Update(ctx, post, db.Values{"title": data.Title})
+		})
+}
+
 func pitches(runs *int) laraveltest.Option {
 	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, halogen.NewPanel("pitches", policies.ViewPanel).
@@ -88,7 +104,8 @@ func pitches(runs *int) laraveltest.Option {
 				Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 				Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 				RecordActions(action.NewRecordAction(commission{runs}), action.NewRecordAction(note{}), action.NewDeleteAction()).
-				ToolbarActions(action.NewBulkAction(noteAll{}))))
+				ToolbarActions(action.NewBulkAction(noteAll{})).
+				RecordSubNavigation(panels.NewSubNavigation[models.Post]().View().Edit().Page(retitle()))))
 	})
 }
 
@@ -116,6 +133,53 @@ func TestAWriteIsAuthorizedOnThePostAsItIsStored(t *testing.T) {
 	editor.From("/pitches/forge/posts/5/edit").PatchJSON("/pitches/forge/posts/5", map[string]any{"title": "Overwritten"})
 	if post := client.Find[models.Post](5); post.Title == "Overwritten" {
 		t.Error("a save wrote a post that another editor commissioned")
+	}
+
+	pitch()
+	retitled := "/pitches/forge/posts/5/retitle"
+	editor.From(retitled).PatchJSON(retitled, map[string]any{"title": "Overwritten"})
+	if post := client.Find[models.Post](5); post.Title == "Overwritten" {
+		t.Error("a record page's save wrote a post that another editor commissioned")
+	}
+}
+
+// publishesFirst lets the save in, and as it does an editor elsewhere
+// publishes the post, which disables its title's cell.
+func publishesFirst(post *models.Post) auth.Ability[models.User] {
+	return func(ctx context.Context, _ *models.User) error {
+		_, err := model.Query[models.Post]().WhereEq("id", post.ID).Update(ctx, db.Values{"published": true})
+		return err
+	}
+}
+
+func TestACellIsDisabledOrNotOnThePostAsItIsStored(t *testing.T) {
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Packages = append(options.Packages, halogen.NewPanel("cells", policies.ViewPanel).
+			Renderer(react.New()).
+			Tenant[models.Publication]().
+			Resources(panels.NewResource[models.Post]().
+				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+				WithoutVersionCheck().
+				Policy(Policy[models.Post]{
+					ViewAny: policies.ViewAnyPosts,
+					Create:  policies.CreatePost,
+					View:    policies.ViewPost,
+					Update:  publishesFirst,
+					Delete:  policies.DeletePost,
+				}).
+				Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+				Table(func(p *models.Post) *table.Table {
+					return table.New(table.NewTextInputColumn(&p.Title).DisabledFunc(func(p *models.Post) bool { return p.Published }))
+				})))
+	}))
+	if _, err := model.Query[models.Post]().WhereEq("id", 5).Update(client.Context(), db.Values{"published": false}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+
+	halogentest.UpdateColumn(editor, "/cells/forge/posts/5", "title", "Overwritten", nil).AssertForbidden()
+	if post := client.Find[models.Post](5); post.Title == "Overwritten" {
+		t.Error("a cell wrote a post that another editor published")
 	}
 }
 

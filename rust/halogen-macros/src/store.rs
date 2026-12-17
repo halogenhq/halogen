@@ -215,10 +215,10 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                             edit: #edit_page,
                             view: #view_page,
                         },
-                        ai: <::halogen::Exposure as ::core::convert::From<::halogen::ai::AiAccess<Self>>>::from(
+                        ai: <::halogen::macro_support::Exposure as ::core::convert::From<::halogen::ai::AiAccess<Self>>>::from(
                             <Self as ::halogen::StoreHooks>::ai(),
                         ),
-                        api: <::halogen::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
+                        api: <::halogen::macro_support::Exposure as ::core::convert::From<::halogen::api::ApiAccess<Self>>>::from(
                             <Self as ::halogen::StoreHooks>::api(),
                         ),
                     }, ::halogen::macro_support::StoreAdditions {

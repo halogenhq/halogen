@@ -1,102 +1,133 @@
-// Minh Nguyen leaves a post in review without a reviewer and creates a token with Read and Actions on his profile.
-// His MCP client finds the post in Needs review and publishes it once Minh confirms. The post and token are named
-// for the run, and Minh revokes the token at the end.
-import type { APIRequestContext } from '@playwright/test';
+// Minh Nguyen leaves two posts in review without a reviewer and creates a token with Read and Actions on his profile.
+// The official SDK's client finds them in Needs review with it. A client that shows forms publishes the first once Minh
+// confirms there. One that opens links alone sends him to the panel for the second, which waits for his confirmation in
+// Publish's modal. The posts and the token are named for the run, and revoking the token at the end shuts both out.
+import {
+    Client,
+    StreamableHTTPClientTransport,
+    UnauthorizedError,
+    type ClientCapabilities,
+    type ElicitRequest,
+} from '@modelcontextprotocol/client';
 
 import { catalog } from './backend';
-import { appCode, expect, logInThroughForm, SECRETS, test } from './support';
+import { appCode, expect, logInThroughForm, SECRETS, test, toast } from './support';
 
-const ENDPOINT = '/admin/forge/mcp';
-const PROTOCOL = '2026-07-28';
+type Question = ElicitRequest['params'];
 
-/** Calls the tool `name` with `params` as a client that shows forms, with `token`. */
-async function callTool(request: APIRequestContext, token: string, name: string, params: Record<string, unknown>) {
-    const response = await request.post(ENDPOINT, {
-        headers: {
-            authorization: `Bearer ${token}`,
-            accept: 'application/json, text/event-stream',
-            'mcp-protocol-version': PROTOCOL,
-            'mcp-method': 'tools/call',
-            'mcp-name': name,
-        },
-        data: {
-            jsonrpc: '2.0',
-            id: Date.now(),
-            method: 'tools/call',
-            params: {
-                name,
-                ...params,
-                _meta: {
-                    'io.modelcontextprotocol/protocolVersion': PROTOCOL,
-                    'io.modelcontextprotocol/clientCapabilities': { elicitation: { form: {} } },
-                },
-            },
-        },
+// Connects a client with `token` whose user accepts each question, which it adds to `questions`.
+async function connect(
+    server: URL,
+    token: string,
+    elicitation: ClientCapabilities['elicitation'],
+    questions: Question[],
+) {
+    const client = new Client(
+        { name: 'halogen-browser', version: '1.0.0' },
+        { capabilities: { elicitation }, versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    );
+    client.setRequestHandler('elicitation/create', ({ params }) => {
+        questions.push(params);
+        return params.mode === 'url' ? { action: 'accept' } : { action: 'accept', content: { confirm: true } };
     });
-    expect(response.status()).toBe(200);
-    return (await response.json()).result;
+    await client.connect(new StreamableHTTPClientTransport(server, { authProvider: { token: async () => token } }));
+    return client;
 }
 
-test('an editor’s client publishes a post in review once he confirms it', async ({ browser, errors, request, run }) => {
+// Calls a tool that has to succeed.
+async function call<T>(client: Client, name: string, args: Record<string, unknown>) {
+    const result = await client.callTool({ name, arguments: args });
+    expect(result.isError ?? false, JSON.stringify(result.content)).toBe(false);
+    return result.structuredContent as T;
+}
+
+test('an editor’s clients publish posts in review once he confirms each', async ({ baseURL, browser, errors, run }) => {
     const context = await browser.newContext();
-    const profile = await context.newPage();
-    await logInThroughForm(profile, 'editor');
+    const panel = await context.newPage();
+    await logInThroughForm(panel, 'editor');
 
     // Every seeded post in review already has a reviewer.
-    const title = `Review queue ${run}`;
-    await profile.goto('/admin/forge/posts/create');
-    await profile.getByLabel('Title', { exact: true }).fill(title);
-    await profile.getByRole('button', { name: 'In review', exact: true }).click();
-    await profile.getByRole('button', { name: catalog('vi')['resources.form.create'], exact: true }).click();
-    await profile.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+    const titles = [`Review in a form ${run}`, `Review in the panel ${run}`];
+    for (const title of titles) {
+        await panel.goto('/admin/forge/posts/create');
+        await panel.getByLabel('Title', { exact: true }).fill(title);
+        await panel.getByRole('button', { name: 'In review', exact: true }).click();
+        await panel.getByRole('button', { name: catalog('vi')['resources.form.create'], exact: true }).click();
+        await panel.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+    }
 
-    await profile.goto('/admin/forge/profile');
+    await panel.goto('/admin/forge/profile');
     const name = `MCP client ${run}`;
-    const section = profile.getByRole('region', { name: 'Truy cập AI' });
-    const modal = profile.getByRole('dialog', { name: 'Mã mới' });
+    const section = panel.getByRole('region', { name: 'Truy cập AI' });
+    const modal = panel.getByRole('dialog', { name: 'Mã mới' });
     await section.getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);
-    const confirmation = profile.waitForResponse('**/admin/forge/access-tokens');
+    const confirmation = panel.waitForResponse('**/admin/forge/access-tokens');
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
     expect((await confirmation).status()).toBe(423);
     errors.allow(/status of 423 \(Locked\)/);
-    await profile.waitForURL((url) => url.pathname === '/admin/confirm-password');
-    await profile.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
-    await profile.waitForURL((url) => url.pathname === '/admin/forge/profile');
+    await panel.waitForURL((url) => url.pathname === '/admin/confirm-password');
+    await panel.getByLabel('Mã', { exact: true }).fill(await appCode(SECRETS['editor@example.com']));
+    await panel.waitForURL((url) => url.pathname === '/admin/forge/profile');
     await modal.getByLabel('Tên').fill(name);
     await modal.getByRole('checkbox', { name: 'Thao tác' }).check();
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
-    const created = profile.getByRole('dialog', { name: 'Đã tạo mã' });
+    const created = panel.getByRole('dialog', { name: 'Đã tạo mã' });
     const token = await created.getByLabel('Mã', { exact: true }).inputValue();
     await created.getByRole('button', { name: 'Xong' }).click();
 
-    // The client lists the posts in review, and reads the first with its version.
-    const listed = await callTool(request, token, 'list-records', {
-        arguments: { resource: 'posts', read: 'needs_review', per_page: 5 },
-    });
-    expect(listed.isError ?? false).toBe(false);
-    const [post] = listed.structuredContent.records;
-    expect(post).toBeDefined();
-    expect(post.title).toBe(title);
-    const read = await callTool(request, token, 'get-record', { arguments: { resource: 'posts', key: post.key } });
-    expect(read.isError ?? false).toBe(false);
-    const args = { resource: 'posts', action: 'publish', keys: [post.key], version: read.structuredContent.version };
+    const server = new URL('/admin/forge/mcp', baseURL);
+    const questions: Question[] = [];
+    const forms = await connect(server, token, { form: {} }, questions);
+    const links = await connect(server, token, { url: {} }, questions);
 
-    // Publishing asks Minh first, in a form that names the post, and runs once he accepts.
-    const asked = await callTool(request, token, 'run-action', { arguments: args });
-    expect(asked.resultType).toBe('input_required');
-    expect(asked.inputRequests.confirm.params.message).toContain(post.title);
-    const published = await callTool(request, token, 'run-action', {
-        arguments: args,
-        inputResponses: { confirm: { action: 'accept', content: { confirm: true } } },
-        requestState: asked.requestState,
-    });
-    expect(published.isError ?? false).toBe(false);
-    expect(published.structuredContent.outcomes).toEqual([
-        expect.objectContaining({ key: post.key, outcome: 'succeeded' }),
-    ]);
+    // Once it has listed the tools, the SDK checks each answer against its tool's schema.
+    const { tools } = await forms.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(
+        expect.arrayContaining(['list-records', 'get-record', 'run-action']),
+    );
+    const inReview = async () => {
+        const list = { resource: 'posts', read: 'needs_review', search: run };
+        const { records } = await call<{ records: { key: string; title: string }[] }>(forms, 'list-records', list);
+        return new Map(records.map((post) => [post.title, post.key]));
+    };
+    const posts = await inReview();
+    expect([...posts.keys()].sort()).toEqual(titles);
+    const publish = async (title: string) => {
+        const key = posts.get(title);
+        const { version } = await call<{ version: unknown }>(forms, 'get-record', { resource: 'posts', key });
+        return { resource: 'posts', action: 'publish', keys: [key], version };
+    };
 
+    // In a client that shows forms, the question names the post, and accepting it publishes the post.
+    const [inForm, inPanel] = titles;
+    const published = await call<{ outcomes: unknown[] }>(forms, 'run-action', await publish(inForm));
+    expect(published.outcomes).toEqual([expect.objectContaining({ key: posts.get(inForm), outcome: 'succeeded' })]);
+    expect(questions).toHaveLength(1);
+    expect(questions[0].message).toContain(inForm);
+
+    // In one that opens links alone, the post stays in review until Minh publishes it in the panel.
+    const sent = await links.callTool({ name: 'run-action', arguments: await publish(inPanel) });
+    expect(sent.isError).toBe(true);
+    expect(sent.structuredContent).toMatchObject({ error: 'confirm_in_panel' });
+    expect(questions).toHaveLength(2);
+    const asked = questions[1];
+    if (asked.mode !== 'url') throw new Error('A client that opens links alone was asked in a form.');
+    await panel.goto(asked.url);
+    const question = panel.getByRole('dialog', { name: 'Publish' });
+    await expect(question.getByText(`Readers see “${inPanel}” on the website.`)).toBeVisible();
+    expect([...(await inReview()).keys()]).toEqual([inPanel]);
+    await question.getByRole('button', { name: 'Publish', exact: true }).click();
+    await toast(panel, 'Published.', 'Thông báo').waitFor();
+    expect((await inReview()).size).toBe(0);
+
+    await panel.goto('/admin/forge/profile');
     await section.getByRole('button', { name: `Thu hồi ${name}` }).click();
-    await profile.getByRole('alertdialog').getByRole('button', { name: 'Thu hồi' }).click();
+    await panel.getByRole('alertdialog').getByRole('button', { name: 'Thu hồi' }).click();
+    await toast(panel, 'Đã thu hồi mã', 'Thông báo').waitFor();
+    for (const client of [forms, links]) {
+        await expect(client.callTool({ name: 'describe-resources' })).rejects.toThrow(UnauthorizedError);
+        await client.close();
+    }
     await context.close();
 });

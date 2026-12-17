@@ -12,8 +12,9 @@ use crate::discussions::DiscussionKey;
 use crate::export::QueuedExport;
 use crate::import::QueuedImport;
 use crate::navigation::Badge;
+use crate::records::search::FoundRecord;
 use crate::resource::engine::ResourceEngine;
-use crate::resource::{BoxFuture, ErasedRecord, FormRecord, FoundRecord, ModelQuery, Reordering};
+use crate::resource::{BoxFuture, ErasedRecord, FormRecord, ModelQuery, Reordering};
 use crate::schema;
 
 /// The resource that a declared resource's capabilities hand the typed code of `#[halogen::resource]`.

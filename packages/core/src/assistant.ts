@@ -2,6 +2,7 @@
 // which a renderer draws. Only the assistant's own chunk loads it, but the page's offers, which the pages make as they
 // show.
 import { HttpResponseError } from '@inertiajs/core';
+import { suggestEdits } from './assistant-context';
 import { createMessageReader, readChunks, requestStream } from './assistant-stream';
 import type {
     ApprovalsWrite,
@@ -139,6 +140,8 @@ export function createConversation(initial: ConversationOptions): ConversationSe
             const response = await request(controller.signal);
             await readChunks(response, (chunk) => {
                 reader.read(chunk);
+                if (chunk.type === 'tool-output-available' && 'suggestions' in chunk.output)
+                    suggestEdits(chunk.toolCallId, chunk.output);
                 const message = reader.message()!;
                 const opened = !snapshot.conversation && title !== undefined;
                 const conversation = opened

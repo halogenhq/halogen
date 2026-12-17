@@ -60,6 +60,7 @@ mod panel_id;
 mod panel_user;
 mod plugin;
 mod public_file;
+pub mod records;
 mod redaction;
 pub mod relation_manager;
 mod render_hook;
@@ -91,7 +92,7 @@ pub use discussions::{DiscussionChannel, DiscussionReason};
 pub use halogen_macros::{
     AccessTokenStore, Action, ActivityLogStore, Blocks, Cluster, CollaborationDraftStore, ConversationStore,
     DatabaseNotificationStore, DiscussionStore, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input,
-    OauthStore, Row, SavedViewStore, page, relation_manager, resource,
+    OauthStore, Row, SavedViewStore, ScreenStore, page, relation_manager, resource,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -110,7 +111,7 @@ pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOp
 pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{
     AbilitySubject, AnyPanel, AuthorizeWith, Colors, Font, HalogenServiceProvider, Panel, PanelAbility, PolicyAbility,
-    ThemeColor, any_user,
+    ThemeColor, any_user, panel,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
 pub use panel_user::PanelUser;
@@ -119,10 +120,9 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, ExposedAction, ExposedField, ExposedSchema,
-    Exposure, Lens, ModelQuery, ModelResource, PanelColumn, RecordAbility, RecordLessPage, ReplacedCreate,
-    ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceAdditions, ResourceConfiguration,
-    ResourceIdentity, SaveWrite, SoftDeletes, reaches_nothing,
+    ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, Lens, ModelQuery, ModelResource, PanelColumn, RecordAbility,
+    RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceAdditions,
+    ResourceConfiguration, ResourceIdentity, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges};
