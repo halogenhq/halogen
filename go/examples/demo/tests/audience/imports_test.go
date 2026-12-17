@@ -14,7 +14,6 @@ import (
 	"github.com/xuri/excelize/v2"
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/cache"
-	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
@@ -26,7 +25,6 @@ import (
 	"go.laravel.com/workflowtest"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/activitylog"
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -467,14 +465,17 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 // with the rows that it wrote and refused.
 func importEnds(t *testing.T, ctx context.Context) []string {
 	t.Helper()
-	entries, err := db.Table("activity_log").WhereIn("event", []any{"import_finished", "import_failed", "import_cancelled"}).OrderBy("id").Get[activitylog.Entry](ctx)
+	entries, err := admin.Activity.List(ctx, halogen.ActivityQuery{
+		Panel: "/admin", Resources: []string{"subscribers"}, Events: []string{"import_finished", "import_failed", "import_cancelled"}, Limit: 10,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	slices.Reverse(entries)
 	ends := make([]string, len(entries))
 	for i, entry := range entries {
 		ends[i] = entry.Event
-		for _, change := range entry.Changes.V {
+		for _, change := range entry.Changes {
 			ends[i] += " " + string(change.New)
 		}
 	}

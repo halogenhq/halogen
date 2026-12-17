@@ -23,6 +23,8 @@ The command prints the line that adds the migration to `All` in `database/migrat
 
 Deleting a user sets its entries' actor to null. The nullable JSON `origin` stays empty for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values.
 
+The store writes and reads entries, and the panel draws the timeline and the page from them and narrows both to what their reader may see. A log that you keep elsewhere, such as in a search engine, implements `halogen.ActivityLogStore[models.User]`.
+
 ## Register storage and access
 
 Give the panel the store with `ActivityLog`, then the Activity page's ability with `ActivityLogPage` and the retention with `ActivityLogRetention`. This panel lets admins open Activity and keeps entries for a year.
@@ -87,7 +89,7 @@ On a member's record, pass the member to `ActivityURL` in a [URL action](../acti
 
 ## Record background work
 
-The queued `RequestProductIndex` job calls `ActivityLog.Record`, which records an indexing request for the product's ID without field changes. `Record` writes in the context's transaction, if one is open.
+The queued `RequestProductIndex` job calls `ActivityLog.Record` with a `halogen.Activity`, which records an indexing request for the product's ID without field changes. `Record` writes in the context's transaction, if one is open.
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
@@ -109,7 +111,7 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/tests/orders_test.go#resources/activity-log/9]{meta='title="tests/orders_test.go"'}
 
-`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the first that matches, whose `Origin` is nil for a write from the panel's pages. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
+`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the newest that matches, whose `Origin` is the zero `halogen.Origin` for a write from the panel's pages. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
 
 ## See also
 
