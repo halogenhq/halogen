@@ -9,7 +9,7 @@ use crate::Resource;
 use crate::ai::Operation;
 use crate::ai::tools::{Refusal, Toolbox};
 use crate::http::handlers::resources::member_record_view;
-use crate::records::{ListQuery, ResourceError};
+use crate::records::{ListQuery, ResourceError, page_size};
 use crate::resource::engine::aggregates::{Aggregated, Aggregation, Split};
 use crate::schema::{
     self, NumberFormat, Screen, ScreenAggregate, ScreenChart, ScreenChartType, ScreenInterval, ScreenPart,
@@ -382,7 +382,9 @@ async fn table<U: PanelUser>(
         return Ok(None);
     }
     let shown = lens.as_ref().unwrap_or(&resource);
-    let own = own_query(part, lens.is_some());
+    // A page size that the list doesn't offer takes the nearest that it does, as the HTTP API's.
+    let per_page = part.per_page.map(|asked| page_size(&schema, Some(u64::from(asked))));
+    let own = own_query(part, lens.is_some(), per_page);
     let defaults = TableDefaults::of_screen(shown.identity().model(), part.columns.clone());
     let page = table_page(toolbox.panel, toolbox.user, &**shown, defaults, &over(&own, query)).await?;
     let count = page
@@ -411,7 +413,7 @@ async fn table<U: PanelUser>(
 }
 
 // The part's query as a list's query string. A lens is a list of its own, which `read` names in place of a tab.
-fn own_query(part: &ScreenTable, is_lens: bool) -> String {
+fn own_query(part: &ScreenTable, is_lens: bool, per_page: Option<u64>) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     let pairs = [
         ("tab", part.read.as_ref().filter(|_| !is_lens)),
@@ -424,7 +426,7 @@ fn own_query(part: &ScreenTable, is_lens: bool) -> String {
             query.append_pair(name, value);
         }
     }
-    if let Some(per_page) = part.per_page {
+    if let Some(per_page) = per_page {
         query.append_pair("per_page", &per_page.to_string());
     }
     for (name, value) in &part.filters {
@@ -694,15 +696,15 @@ mod tests {
     #[test]
     fn a_table_part_reads_as_its_lists_query_string() {
         assert_eq!(
-            own_query(&part(), false),
+            own_query(&part(), false, Some(10)),
             "tab=needs_review&search=rust&sort=-submitted_at&per_page=10&filter%5Bstage%5D%5B%5D=draft&filter%5Bstage%5D%5B%5D=review"
         );
-        assert!(!own_query(&part(), true).contains("tab="));
+        assert!(!own_query(&part(), true, Some(10)).contains("tab="));
     }
 
     #[test]
     fn what_the_viewer_asks_takes_the_place_of_the_parts_own() {
-        let own = own_query(&part(), false);
+        let own = own_query(&part(), false, Some(10));
         let paged = over(&own, "page=2&sort=title");
         assert!(paged.contains("tab=needs_review") && paged.contains("filter%5Bstage%5D"));
         assert!(paged.ends_with("page=2&sort=title") && !paged.contains("submitted_at"));

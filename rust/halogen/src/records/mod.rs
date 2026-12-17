@@ -32,6 +32,7 @@ use serde_json::{Map, Value};
 
 pub use self::error::{ResourceError, StaleRecord};
 pub use self::query::ListQuery;
+pub(crate) use self::query::page_size;
 use self::query::table_query;
 pub use self::schema::{ActionTarget, ExposedAction, ExposedField, ExposedSchema};
 pub(crate) use self::schema::{DescribedRecords, ExposedActions, exposed_schema};
