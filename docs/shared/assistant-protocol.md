@@ -4,7 +4,7 @@ description: The assistant's routes, its stream of sixteen chunks, a stored mess
 type: reference
 related:
   - shared/routes
-  - shared/mcp-tools
+  - shared/ai-tools
   - shared/pages
   - shared/keyboard-shortcuts
 ---
@@ -26,7 +26,7 @@ Each route starts at `conversationsUrl`, `{panel}/assistant/conversations`, unde
 | `DELETE` | `/{conversation}` | | `204`, the conversation and its messages deleted |
 | `POST` | `/{conversation}/messages` | `ConversationMessageWrite` | The stream of the answer |
 | `POST` | `/{conversation}/approvals` | `ApprovalsWrite` | The stream of the answer, going on with the approved calls |
-| `GET` | `/{conversation}/run` | | The stream of the running answer, from its start, to a reader that follows it |
+| `GET` | `/{conversation}/run` | | The stream of the running answer, from its start, to a reader that follows it, or `204` when none runs |
 | `DELETE` | `/{conversation}/run` | | `204`, the running answer stopped |
 | `GET` | `/{conversation}/calls/{call}` | | A `ToolCallRecord`: the call's tool, input and result |
 | `GET` | `/{conversation}/calls/{call}/screen` | | The page `Halogen/Screens/Show` of a call's screen, with its `source` |
@@ -34,7 +34,7 @@ Each route starts at `conversationsUrl`, `{panel}/assistant/conversations`, unde
 
 A message carries the user's words in `text` and what they share in `context`: a record, a list as they filtered it, a selection, a form, or a screen. Each is a reference that the server reads again as the user when the model asks for it. A form's values travel, since only the browser holds them, and the server keeps the fields of the user's own form alone.
 
-Answering approvals names each proposal that waits, with `approved` and an optional `reason` for a refusal. A message sent while proposals wait declines them.
+A write waits for its user as a proposal, as [confirmation](ai-tools.md#confirmation) describes. Answering approvals names each proposal that waits, with `approved` and an optional `reason` for a refusal. A message sent while proposals wait declines them.
 
 ## Stream
 
@@ -59,7 +59,7 @@ A stream answers `200` with `content-type: text/event-stream` and the header `x-
 | `abort` | The user's stop of the run |
 | `finish` | The end of the message, with its final `messageMetadata` |
 
-What the model reads of a call stays on the server. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`.
+What the model reads of a call stays on the server. `tool-output-available` carries what the user reads: `ToolSummary` for the panel's tools, `ScreenOutput` for `show-screen` and `EditSuggestions` for `suggest-edits`. [The assistant's tools](ai-tools.md#the-assistants-tools) gives what `show-screen`, `suggest-edits` and `get-shared-context` take and give.
 
 ## Stored message
 
@@ -87,6 +87,6 @@ A conversation shows its last 1,000 messages, and a step sends the model the las
 ## See also
 
 - Reference: [HTTP routes](routes.md)
-- Reference: [AI tools](mcp-tools.md)
+- Reference: [AI tools, results and confirmation](ai-tools.md)
 - How-to: [Add the in-panel assistant](../rust/integrations/assistant.md)
 - How-to: [Save and share the assistant's screens](../rust/integrations/screens.md)

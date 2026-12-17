@@ -511,8 +511,8 @@ Write the contract, frontend, client protocols and project policies once for bot
 | `write-a-renderer` |  | Build and package a renderer on `@halogenhq/core`. |
 | `frontend-conformance` |  | Run renderer and element suites with accessibility checks. |
 | `mcp-tools` |  | Look up MCP tool inputs, results, errors, confirmation and tasks. |
-| `assistant-protocol` |  | Talk to the assistant: its routes, its stream of chunks, a stored message and its limits. |
 | `http-api` |  | Read endpoint conventions, preconditions, problem details and OpenAPI. |
+| `assistant-protocol` |  | Talk to the assistant: its routes, its stream of chunks, a stored message and its limits. |
 | `connect-clients` |  | Configure each supported client and verify the connection. |
 | `glossary` |  | Find the meaning of a Halogen term and its Filament counterpart. |
 | `support-policy` |  | Check release support, tags, package coordination and extension compatibility. |
