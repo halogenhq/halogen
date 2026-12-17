@@ -158,6 +158,7 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 | `load` | `async fn(&self, &[&M], &Read) -> laravel::Result<Vec<Self::Value>>` | Returns the value of each record, in their order. |
 | `save` | `async fn(&self, &M, Self::Value, &Save<'_>) -> laravel::Result<Option<Change>>` | Writes the value beside the record, and returns its change for the activity log when it changed. |
 | `check` | `async fn(&self, Option<&M>, &Self::Value, &Check<'_>) -> laravel::Result<()>` | Checks the whole value beside the record that an edit changes, `None` on create, before the save writes anything, and on a precognitive request, which gets the errors of the fields that it asks about alone. Every value passes by default. |
+| `version` | `fn(&self, &Self::Value) -> Value` | Says what of the value versions the record's edit page, which a save compares with what it reads. The value's JSON by default. |
 | `problems` | `fn(&self) -> Vec<String>` | Says what the value can't work with, such as a model whose key isn't an integer. None by default. |
 | `SEARCHES` | `bool`, `false` by default | Whether the field offers options that `search` and `labels` answer. |
 | `search` | `async fn(&self, &str, &Read) -> laravel::Result<Vec<(String, String)>>` | Returns the `(key, label)` pairs whose labels match the typed text, a page at a time. |
@@ -169,6 +170,8 @@ Implement [`RelatedValue<M>`](https://docs.rs/halogen/latest/halogen/form/trait.
 `Read::locale` gives the request's locale, in which names show. `Check` and `Save` give the field's name with `field()`, the user who saves with `user::<User>()`, whether the save creates the record with `creates()` or `created()`, and the locale. `Save::on_rollback(future)` runs the future once the save's transaction has rolled back, as after a later field's error, so that the value removes what it wrote outside the database, such as a file on its disk. A save without a transaction never runs it. `Change::new(old, new)` takes what the activity log shows before and after the save, in what a reader recognizes, such as tags' names rather than their keys.
 
 An edit's `check` gets the record that the save writes. A save that checks a version or a form lock reads it again with its row locked, and any other save, a precognitive one included, checks the record as it first read it. A value that names its rows by their keys can be sent another record's, so `check` refuses an item that the record doesn't hold, such as another product's photo.
+
+The edit page's version covers the value, so that a save from a page that another save overtook merges in the form. The version holds what `version` gives of the value. A value whose `load` gives what changes on each read, such as a signed URL that expires, versions what changes with its rows alone, such as their keys and their order. Otherwise each read would give another version, and a save a few seconds later would be taken for one that another save overtook.
 
 ### Give a field, a column and an entry the value
 

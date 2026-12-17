@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A custom component's props hold a catalog's label for the words that the component shows itself, which it receives in the request's locale, with the `:name` placeholders for it to fill: `halogen::i18n::Label` serializes as its text in Rust, and an `i18n.Label` encodes as its message in Go. The panel serializes a custom field's, column's, entry's, filter's and layout's props as it builds each request's schema, and a render hook's computed props in the request.
 - `FieldPath::related_value` in `halogen::testing` names the field of a related value, for a form's assertions and its uploads.
 - A related value shows on the View page through a component of its own, such as a media collection's thumbnails: `CustomEntry::related::<R, _>(name, props)` in Rust and `entries.NewRelatedCustomEntry(&p.Field, component)` in Go. `EntryName::related_value` names its entry in a Rust test.
+- A related value says what of its value versions the record's edit page, so that what it loads for show alone, such as a signed URL that expires, moves no version, and a save a few seconds later isn't taken for one that another save overtook: `version` in Rust, the value's JSON by default, and `form.RelatedVersioner` in Go.
 - `halogen::testing::FixtureUser` derives `Deserialize`, so a plugin's resource whose queued work carries the user runs its jobs with it.
 
 ### Changed
