@@ -36,7 +36,16 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 					form.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),
 				),
 				form.NewSection("Status").Icon(schema.IconTruck).WithoutGrow().Schema(
-					form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).Columns(1),
+					form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).
+						Colors(map[string]schema.Color{
+							"pending": schema.ColorWarning, "processing": schema.ColorInfo, "shipped": schema.ColorPrimary,
+							"delivered": schema.ColorSuccess, "cancelled": schema.ColorDanger,
+						}).
+						Icons(map[string]schema.Icon{
+							"pending": schema.IconClock, "processing": schema.IconPackage, "shipped": schema.IconTruck,
+							"delivered": schema.IconPackageCheck, "cancelled": schema.IconCircleX,
+						}).
+						Columns(1),
 					form.NewDateTimePicker(&o.ShippedAt),
 				),
 			))
