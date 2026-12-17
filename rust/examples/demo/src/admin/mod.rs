@@ -11,6 +11,7 @@ pub mod profile;
 pub mod redirects;
 pub mod relation_managers;
 pub mod resources;
+pub mod topics;
 pub mod widgets;
 
 use halogen::ai::Mcp;
@@ -252,6 +253,8 @@ pub fn panel() -> Panel<User> {
         // cluster, beside the publication's settings, and its link to Search Console under the cluster's desk.
         .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
         .plugin_with(health::health())
+        // The meetups' topics in English and Vietnamese, which the editors keep on a page of the Events desk.
+        .plugin_with(topics::plugin())
         // The publication's settings, which the Settings page edits and the website reads, in the plugin's table.
         .plugin::<halogen_settings::Settings>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't

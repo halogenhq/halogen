@@ -5,9 +5,11 @@ go 1.27
 require (
 	github.com/halogenhq/halogen-health/go v0.0.0-20261217213309-11f4f0803d13
 	github.com/halogenhq/halogen-settings/go v0.0.0-20261217112739-eb0042538df8
+	github.com/halogenhq/halogen-tags/go v0.0.0-20261218011642-fdb82a80da3c
 	github.com/pquerna/otp v1.5.0
 	github.com/reearth/ygo v1.60.0
 	github.com/spatie/laravel-health-go v0.1.2
+	github.com/spatie/laravel-tags-go v0.1.2
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.4.0
 	go.opentelemetry.io/otel v1.48.0
@@ -68,6 +70,7 @@ require (
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.11 // indirect
+	github.com/spatie/laravel-translatable-go v0.1.1 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tiendc/go-deepcopy v1.7.2 // indirect
 	github.com/tinylib/msgp v1.6.4 // indirect

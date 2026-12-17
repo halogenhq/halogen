@@ -32,7 +32,7 @@ func hosts(t *testing.T, client *laraveltest.Client, venue models.Venue, startsA
 	t.Helper()
 	meetup := models.Meetup{
 		Title: "At " + venue.Name, VenueID: &venue.ID, StartsAt: startsAt, Capacity: new(int32(80)), ReservedSeats: reserved,
-		Topics: db.NewJSON([]string{}), Languages: db.NewJSON([]string{}), Audiences: db.NewJSON([]models.Audience{}),
+		Hashtags: db.NewJSON([]string{}), Languages: db.NewJSON([]string{}), Audiences: db.NewJSON([]models.Audience{}),
 		Slides: db.NewJSON([]string{}), Speakers: db.NewJSON([]models.Speaker{}),
 	}
 	if err := model.Create(client.Context(), &meetup); err != nil {

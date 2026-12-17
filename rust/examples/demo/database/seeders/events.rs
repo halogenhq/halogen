@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use halogen_tags::spatie_tags::{self, HasTags};
 use laravel::db::seeder;
 use laravel::model::create;
 use laravel::storage;
@@ -128,6 +129,7 @@ struct Event {
     capacity: Option<i32>,
     reserved_seats: i32,
     price: Option<i64>,
+    /// The topics by their English names, whose hashtags are their names in lower case.
     topics: &'static [&'static str],
     keywords: Option<&'static str>,
     languages: &'static [&'static str],
@@ -235,7 +237,7 @@ const MEETUPS: [Event; 8] = [
         capacity: Some(40),
         reserved_seats: 2,
         price: None,
-        topics: &["React", "Accessibility"],
+        topics: &["Frontend", "Accessibility"],
         keywords: Some("react,accessibility,forms"),
         languages: &["en"],
         audiences: &[Audience::Beginners, Audience::Students],
@@ -359,12 +361,33 @@ const MEETUPS: [Event; 8] = [
 /// Hanoi is seven hours ahead of UTC, all year.
 const HANOI_OFFSET: i8 = 7;
 
-/// The events desk: four venues with their photos, and eight meetups, five past and three upcoming,
-/// one online and one paid, with their programmes and speakers.
+/// The topics that the editors keep, in their order, by their English and Vietnamese names.
+const TOPICS: [(&str, &str); 10] = [
+    ("Rust", "Rust"),
+    ("Laravel", "Laravel"),
+    ("Frontend", "Giao diện"),
+    ("PostgreSQL", "PostgreSQL"),
+    ("WebAssembly", "WebAssembly"),
+    ("Async", "Bất đồng bộ"),
+    ("Performance", "Hiệu năng"),
+    ("Operations", "Vận hành"),
+    ("Accessibility", "Khả năng tiếp cận"),
+    ("Community", "Cộng đồng"),
+];
+
+/// The events desk: four venues with their photos, the meetups' topics, and eight meetups, five past and three
+/// upcoming, one online and one paid, with their topics, programmes and speakers.
 #[seeder]
 pub async fn events() -> laravel::Result<()> {
     let public = storage::disk("public")?;
     public.put(SLIDES.0, SLIDES.1).await?;
+
+    let names = spatie_tags::Tags::new("en")?;
+    let mut topics = BTreeMap::new();
+    for (en, vi) in TOPICS {
+        let topic = names.create(json!({ "en": en, "vi": vi }), Some("topic")).await?;
+        topics.insert(en, topic.id);
+    }
 
     let mut venues = Vec::with_capacity(VENUES.len());
     for place in &VENUES {
@@ -420,7 +443,11 @@ pub async fn events() -> laravel::Result<()> {
             reserved_seats: event.reserved_seats,
             paid: event.price.is_some(),
             price: event.price,
-            topics: strings(event.topics),
+            hashtags: event
+                .topics
+                .iter()
+                .map(|topic| topic.to_lowercase())
+                .collect::<Vec<_>>(),
             keywords: event.keywords,
             languages: strings(event.languages),
             audiences: event.audiences.to_vec(),
@@ -439,6 +466,8 @@ pub async fn events() -> laravel::Result<()> {
             created_at: at(event.days.min(0) - 45, 2, 0)?,
         })
         .await?;
+        let assigned: Vec<i64> = event.topics.iter().map(|topic| topics[topic]).collect();
+        meetup.taggable().attach(&assigned).await?;
         let past = event.days < 0;
         for (position, (title, (hour, minute), minutes)) in (1..).zip(event.agenda) {
             create!(AgendaItem {

@@ -195,9 +195,16 @@ func Panel() *halogen.Panel[models.User] {
 		// The plugin keeps the old links of the posts, which it lists with
 		// its Check a link page in the Website cluster, beside the
 		// publication's settings, and its link to Search Console under the
-		// cluster's desk. The publication's settings, which the Settings page
-		// edits and the website reads, are in the Settings plugin's table.
-		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website), websiteHealth(), settings.New[models.User]())
+		// cluster's desk. The meetups' topics in English and Vietnamese, which
+		// the editors keep on a page of the Events desk. The publication's
+		// settings, which the Settings page edits and the website reads, are
+		// in the Settings plugin's table.
+		Plugins(
+			redirects.New[models.User](posts, postLinks{}).Cluster(Website),
+			websiteHealth(),
+			topicsPlugin(),
+			settings.New[models.User](),
+		)
 
 	// The visitors of a public deployment share its account, where one
 	// visitor's second factor would lock the others out.

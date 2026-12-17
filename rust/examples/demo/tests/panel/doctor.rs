@@ -11,6 +11,7 @@ use halogen::Plugin;
 use halogen_health::Health;
 use halogen_redirects::Redirects;
 use halogen_settings::Settings;
+use halogen_tags::TagsPlugin;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -62,6 +63,14 @@ async fn the_report_lists_each_plugin(app: Application) -> laravel::Result<()> {
                 "version": <Health as Plugin<User>>::VERSION,
                 "schema": 1,
                 "assetModules": [],
+                "configSection": "none",
+            },
+            {
+                "id": "tags",
+                "name": "TagsPlugin",
+                "version": <TagsPlugin as Plugin<User>>::VERSION,
+                "schema": 1,
+                "assetModules": [{ "module": "tags/halogen-tags.js", "renderer": null }],
                 "configSection": "none",
             },
             {
