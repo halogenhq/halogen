@@ -21,7 +21,7 @@ import (
 
 func TestTheBuiltInsCopyAndDeleteUnderThePolicies(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := shop.ContentLocales(halogen.NewPanel("admin", policies.ViewPanel)).
+		panel := shop.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(builtin.OrderActions(shop.Orders()), builtin.ProductActions(shop.Products()), shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
