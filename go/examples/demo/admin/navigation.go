@@ -25,6 +25,12 @@ var (
 // Check a link.
 var Website = halogen.NewCluster(newsroomCatalog.Label("desks.website")).NavigationIcon(schema.IconGlobe).NavigationGroup(deskAdministration)
 
+// Operations is the work that the website and the newsletter do outside a
+// request, under one item of the Administration desk and a sub-navigation, at
+// /admin/{title}/operations: the Operations plugin's queues, failed jobs,
+// batches, workflows' runs and the schedule's tasks.
+var Operations = halogen.NewCluster(newsroomCatalog.Label("desks.operations")).NavigationIcon(schema.IconServerCog).NavigationGroup(deskAdministration)
+
 // Each role works at one or two desks, and most at the first ones, so Administration starts collapsed.
 func desks() []*navigation.Group {
 	return []*navigation.Group{

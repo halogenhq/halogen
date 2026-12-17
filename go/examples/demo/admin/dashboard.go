@@ -36,7 +36,7 @@ var (
 )
 
 // The keys of the Rust edition's that the Go edition's pages show.
-var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup", "settings.rebuild_search_index", "subscribers.remind_pending_readers").Messages("en", newsroomEn).Messages("vi", newsroomVi)
+var newsroomCatalog = i18n.NewCatalog("newsroom", "desks.newsroom", "desks.events", "desks.audience", "desks.administration", "desks.website", "desks.operations", "desks.overview", "desks.new_post", "desks.analytics", newsroomDays, "posts.subheading", newsroomArchive, "posts.archived_subheading", "search.author", "search.category", "search.uncategorized", "search.venue", "search.online", "search.date", "search.meetup", "settings.rebuild_search_index", "subscribers.remind_pending_readers").Messages("en", newsroomEn).Messages("vi", newsroomVi)
 
 func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 	return form.NewDateRangePicker(&f.From, &f.To).Label(newsroomCatalog.Label(newsroomDays))

@@ -4,8 +4,8 @@
 // events desk, the audience desk, the settings, the tables of Halogen's
 // activity log, notifications, saved views, imports, collaborative drafts,
 // discussions, access tokens and OAuth server, the indexes that the lists'
-// searches read, and the foreign key from the Redirects plugin's redirects,
-// whose table the plugin installs, to the posts.
+// searches read, the foreign key from the Redirects plugin's redirects, whose
+// table the plugin installs, to the posts, and the schedule monitor's tables.
 package migrations
 
 import (
@@ -47,4 +47,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_120000_create_halogen_oauth_tables", Run: createOAuthTables},
 	{Name: "2026_12_09_160000_create_halogen_access_tokens_table", Run: createAccessTokensTable},
 	{Name: "2026_12_12_090000_constrain_redirects_to_posts", Run: constrainRedirectsToPosts},
+	{Name: "2026_12_18_090000_create_schedule_monitor_tables", Run: createScheduleMonitorTables},
 }

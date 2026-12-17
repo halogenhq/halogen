@@ -29,13 +29,16 @@ import (
 
 // Options returns The Forge's application: PostgreSQL, MySQL, MariaDB or
 // SQLite, as DATABASE_URL says, Halogen's commands, the admin panel at /admin
-// and the contributors' portal at /write, the magazine's login page, and the
-// page that verification links open.
+// and the contributors' portal at /write, the magazine's login page, the page
+// that verification links open, and the disk that the backups go to.
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{Web: routes.Web, Health: "/up"},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
+		},
+		Configure: func(cfg *config.Config, _ *config.Env) {
+			cfg.Filesystems.Disks["backups"] = config.LocalDisk{Root: "storage/app/backups"}
 		},
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
@@ -50,8 +53,16 @@ func Options() laravel.Options {
 	}
 }
 
-// The panels sweep their stale files on a schedule of their own.
+// The panels sweep their stale files on a schedule of their own. The
+// Operations plugin's Schedule page follows each task by its name.
 func tasks(_ context.Context, s *schedule.Schedule) {
 	// What the admins' Health page shows, and who hears of a check that fails.
 	s.Command("health:check").EveryMinute()
+	// The night's backup, after the old archives go, never beside one that an
+	// admin started, and the morning's check of the destination.
+	s.Command("backup:clean --isolated").DailyAt("01:00")
+	s.Command("backup:run --isolated").DailyAt("01:30")
+	s.Command("backup:monitor").DailyAt("09:00")
+	// The monitor keeps a month of the tasks' runs.
+	s.Command("schedule-monitor:prune").DailyAt("02:00")
 }
