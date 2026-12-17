@@ -1185,6 +1185,24 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         })
     }
 
+    // The title of each record of `keys` that the user may view, `None` for one that they may not, or that isn't there.
+    pub(crate) async fn viewable_titles(&self, keys: &[String]) -> Result<Vec<Option<String>>, ResourceError> {
+        let mut titles = Vec::with_capacity(keys.len());
+        for key in keys {
+            match self
+                .resource()
+                .authorization()
+                .owner(self.user, ResourcePage::View(key))
+                .await
+            {
+                Ok(owner) => titles.push(Some(self.title_of(&owner)?)),
+                Err(error) if matches!(error.status().as_u16(), 403 | 404) => titles.push(None),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(titles)
+    }
+
     pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> Result<Vec<String>, ResourceError> {
         let mut titles = Vec::new();
         for key in keys.iter().take(limit) {
