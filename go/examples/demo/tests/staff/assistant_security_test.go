@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -232,21 +233,42 @@ func TestAnApprovalRunsOnTheRecordsThatItsSelectionMatchedWhenProposed(t *testin
 		halogentest.CallReply("run-action", map[string]any{"resource": "comments", "action": "approve-selected", "selection": map[string]any{"all": true, "read": "pending"}}),
 		halogentest.TextReply("Approved."),
 	)
+	waiting, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "pending").Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	staff := halogentest.NewAssistant(t, client, forgeAssistant, moderator)
 	asked := staff.Send("Approve the pending comments").AssertStatus(schema.MessageStatusAwaitingApproval)
+	for _, part := range asked.Message.Parts {
+		if part.Tool == nil || part.Tool.Approval == nil {
+			continue
+		}
+		// The card names ten records and counts every one that the run takes.
+		if proposed := part.Tool.Approval.Descriptor; proposed.Count == nil || *proposed.Count != int64(waiting) {
+			t.Errorf("the card counts %v records, not the %d pending", proposed.Count, waiting)
+		}
+	}
 	late := models.Comment{PostID: posts[0], AuthorName: "Late Reader", AuthorEmail: "late@readers.test", Body: "Posted after the proposal.", Status: models.CommentStatusPending}
 	if err := model.Create(ctx, &late); err != nil {
+		t.Fatal(err)
+	}
+	// An approved comment sent back to the queue after the proposal isn't among the records that the card named.
+	returned, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "approved").OrderBy("id").Value[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("comments").WhereEq("id", returned).Update(ctx, db.Values{"status": models.CommentStatusPending}); err != nil {
 		t.Fatal(err)
 	}
 
 	staff.Approve(asked).AssertText("Approved.")
 
-	pending, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "pending").Pluck[int64](ctx, "id")
+	pending, err := db.Table("comments").WhereIn("post_id", posts).WhereNull("deleted_at").WhereEq("status", "pending").OrderBy("id").Pluck[int64](ctx, "id")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pending) != 1 || pending[0] != late.ID {
-		t.Errorf("the approval ran on what the selection matches now: %v stay pending, not the late comment %d alone", pending, late.ID)
+	if !slices.Equal(pending, []int64{returned, late.ID}) {
+		t.Errorf("the approval ran on what the selection matches now: %v stay pending, not comments %d and %d alone", pending, returned, late.ID)
 	}
 }
 
