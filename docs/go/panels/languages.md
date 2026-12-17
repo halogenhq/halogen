@@ -94,7 +94,7 @@ Helper text, hints and text slots also take Markdown, as `form.Markdown`. A cons
 
 Halogen pluralizes and title-cases English words alone, so a model label from a catalog needs its plural, and a plural from one its navigation label.
 
-A message with a value takes it as a placeholder:
+A counted message has a form for each of the locale's [CLDR plural categories](../../shared/catalog.md), as `low_stock.one` and `low_stock.other`. `MessageCount` replaces `:count` and picks the form that the locale's rules give the count, as the renderer does, or else its `other` form, and `MessageWith` replaces the values of a message without a count:
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/low_stock.go#panels/languages/10]{meta='title="admin/widgets/low_stock.go"'}
 
@@ -104,7 +104,7 @@ Each panel that shows these labels registers the catalog with `Catalog`, beside 
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/panel.go#panels/languages/11]{meta='title="admin/panel.go"'}
 
-The boot checks every declared key in English and in each of the panel's locales, and refuses messages for keys the catalog doesn't declare. A missing message names the catalog, the locale and the key:
+The boot checks every declared key in English and in each of the panel's locales, with the `other` form of a counted message, and refuses messages for keys the catalog doesn't declare, though the forms of a declared key are its own. A missing message names the catalog, the locale and the key:
 
 ```text
 halogen: the admin panel: the shop catalog's es messages lack "low_stock"
