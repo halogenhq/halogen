@@ -52,7 +52,7 @@ For a long order history, `CursorPaginate()` reads before or after the sort valu
 
 ::include[../../../go/examples/shop/docs/tables/pagination/admin/tables.go#tables/pagination/4]{meta='title="admin/orders.go"'}
 
-Sort and group by columns that are never null, in the default sort's levels too. A related record's column sorts when neither it nor the foreign key may hold NULL, and the page reads its records' keys through the join. A sort by a count or a named sort fails the boot, and so does a full-text search, which orders by relevance.
+Sort and group by columns that are never null, in the default sort's levels too. A sort by a count or a named sort fails the boot, and so does a full-text search, which orders by relevance.
 
 ## Scroll without a pager
 
