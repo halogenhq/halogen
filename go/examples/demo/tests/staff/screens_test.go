@@ -303,3 +303,29 @@ func TestAScreenShowsAWidgetThatTheAssistantOffersAndRefusesAnyOther(t *testing.
 		return halogentest.StepContains(step, `"path":"parts[0].widget"`) && halogentest.StepContains(step, `"path":"parts[1].filters"`)
 	})
 }
+
+func TestAScreensRulesHoldForEachViewerWithoutAConversation(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor, viewer := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleViewer)
+	parts := make([]any, 13)
+	for i := range parts {
+		parts[i] = map[string]any{"type": "text", "text": "A line."}
+	}
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Long", "parts": parts}).
+		AssertFault("parts", "A screen has 1 to 12 parts.")
+
+	fees := map[string]any{"title": "Fees", "parts": []any{
+		map[string]any{"type": "stats", "stats": []any{map[string]any{"label": "Fees", "resource": "posts", "aggregate": "sum", "column": "fee"}}},
+		map[string]any{"type": "chart", "chart": "bar", "resource": "posts", "aggregate": "count", "date": "published_at", "interval": "week", "last": 8},
+	}}
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, fees).
+		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", viewer, fees).
+		AssertFault("parts[0].stats[0].column", "These records have no column `fee` that you may read.")
+	halogentest.ResolveScreen(t, ctx, "admin", "forge", editor, map[string]any{"title": "Weeks", "parts": fees["parts"].([]any)[1:]}).
+		AssertResolved().
+		AssertScreen(func(parts []schema.ScreenPartView) bool {
+			return len(parts) == 1 && parts[0].Type == schema.ScreenPartKindChart && parts[0].DataURL != nil
+		})
+}

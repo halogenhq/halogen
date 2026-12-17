@@ -14,6 +14,7 @@ import (
 	"halogenhq.dev/halogen/assistant"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -276,4 +277,25 @@ func (p *panel) showCallScreenPart(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(data)
+}
+
+// resolvedScreen is screen, as JSON, as the user on r sees it, with each fault by its path, as show-screen resolves it.
+func (p *panel) resolvedScreen(r *web.Request, screen jsontext.Value) (schema.ScreenView, []testhook.ScreenFault, error) {
+	var read schema.Screen
+	if err := json.Unmarshal(screen, &read); err != nil {
+		return schema.ScreenView{}, nil, err
+	}
+	parts, faults := p.screenToolbox(r, "screen:test").resolveScreen(r, read, p.base(r)+"/screens/resolved")
+	view := schema.ScreenView{Title: read.Title, Description: read.Description, Parts: make([]schema.ScreenPartView, len(parts))}
+	for i, part := range parts {
+		view.Parts[i] = part.view
+	}
+	var found []testhook.ScreenFault
+	for _, fault := range faults {
+		for _, message := range fault.Messages {
+			found = append(found, testhook.ScreenFault{Path: fault.Field, Message: message})
+		}
+	}
+
+	return view, found, nil
 }
