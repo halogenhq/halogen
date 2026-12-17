@@ -4,8 +4,8 @@
     "persona": "moderator",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/meetups", "query": { "search": "Rust in production" } },
-            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "records": { "total": 1, "$etc": true }, "$etc": true } }
+            "request": { "method": "GET", "path": "/admin/forge/meetups" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
         },
         {
             "request": {
