@@ -96,7 +96,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         pinned: input.pinned.present().copied(),
     };
     store.update(&user, &place(&panel), &id, changes).await?;
-    notify(&panel, "screens.updated")?;
+    notify(&panel, "screens.saved")?;
     Ok(Redirect::back())
 }
 
