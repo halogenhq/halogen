@@ -61,6 +61,12 @@ func Panel() *halogen.Panel[models.User] {
 			Email(accounts.NewEmailAuthentication()).
 			Passkeys(accounts.NewPasskeyAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
+		//#region forms/translatable-fields/panel
+		// The store sells in English and Vietnamese, whatever language the team reads.
+		ContentLocale("en", "English").
+		ContentLocale("vi", "Vietnamese").
+		TranslationDriver(translations{}).
+		//#endregion forms/translatable-fields/panel
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).
 		AccessTokens(AccessTokens).

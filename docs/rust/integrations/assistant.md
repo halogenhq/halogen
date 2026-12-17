@@ -1,79 +1,90 @@
 ---
 title: Add the in-panel assistant
-description: Configure an in-panel assistant with your provider, explicit context sharing, write approvals, application views and per-user usage limits.
+description: Turn on the assistant that answers your team from the panel's records, choose who opens it, approve its writes and set its limits.
 type: how-to
 related:
+  - integrations/providers
+  - integrations/screens
   - integrations/mcp-server
-  - testing/mcp
-  - shared/mcp-tools
-  - concepts/three-doors
+  - testing/assistant
 prerequisites:
   - integrations
-roadmap: [P56]
 ---
 
-Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing what each resource [opens to AI](mcp-server.md#choose-what-each-resource-opens). One `fn ai` rules the assistant and the MCP server.
+The assistant answers your team's questions beside any page of the panel, from the records they may read. It acts as the signed-in user through the panel's own reads, writes and actions, and every write waits for their approval. Each resource's [`fn ai`](resource-access.md) decides what it reaches, as it does for the MCP server.
 
-## Configure your provider
+## Turn the assistant on
 
-Import `Assistant` from `halogen::assistant`. This `panel` function registers orders and products and turns the chat on:
+`laravel halogen:install --assistant` writes the model that keeps the conversations, its migration, and the screens' model beside it. The conversation's title and messages are encrypted at rest, and only their owner reads them.
 
-::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/src/models/conversation.rs#integrations/assistant/conversation-model]{meta='title="src/models/conversation.rs"'}
 
-Set the provider, the model and the key in the application's environment:
+Register the store with `conversations::<Conversation>()`, then the assistant. The panel fails to boot when it has an assistant and no conversations.
 
-```ini {title=".env"}
-HALOGEN_ASSISTANT_PROVIDER=anthropic
-HALOGEN_ASSISTANT_MODEL=<model-id>
-HALOGEN_ASSISTANT_KEY=sk-ant-...
-```
+::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/turn-on]{meta='title="src/admin/mod.rs"'}
 
-The providers are Anthropic, OpenAI, Gemini, Mistral, Ollama and any OpenAI-compatible endpoint, whose address goes in `HALOGEN_ASSISTANT_URL`. Without a provider and a key, the panel has no assistant route and no button.
+- `description` is the line under an empty conversation's heading.
+- `suggestions` are the questions that it offers to start with, six at most.
+- `instructions` tell the model how your application works, after Halogen's own. A tool's result stays data, whatever they say.
 
-Your application chooses where the requests go and pays for them. `Assistant::provider_with` chooses a provider for each tenant.
+The assistant is off until `.env` names a provider in `AI_PROVIDER`, with its key. [Choose the assistant's provider](providers.md) lists them, and `halogen:doctor` says why a panel has none. With a provider, the top bar shows the assistant's button, and `Mod+J` or **Ask the assistant** in the command palette opens it beside the page.
 
-## Store conversations
+## Choose who opens it
 
-Run `laravel halogen:install --assistant` and apply its migration. The generated model carries `#[halogen::conversation]`, which takes `user = ..` only when the panel's user isn't `crate::models::User`, as the other stores do.
+Every user whom the panel admits opens the assistant unless `visible_for` names a policy method without a record:
 
-Each row of `halogen_conversations` holds a ULID, its owner, a title, the messages as JSON and timestamps. Only the owner reads it. `halogen:prune` deletes conversations past the retention period.
+::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/visible-for]{meta='title="src/admin/mod.rs"'}
 
-## Open the chat and approve writes
+A user whom it refuses sees no button, and the assistant's routes answer `404`. An admin who acts as someone else has no assistant, so nobody reads a colleague's conversations. In a panel with tenants, a conversation belongs to its tenant. Only the host turns the assistant on: a plugin that does fails the boot.
 
-The button in the top bar and **Ask the assistant** in the command palette open the chat. Expand a tool call to read its arguments and its result. The assistant takes at most ten steps for a message.
+## Open what it may read and do
 
-Tools run as the signed-in user, under the resource's `fn ai` and its policy. Every write asks for approval first, and names its record and its operation. Declining or cancelling leaves the record as it was.
+The assistant calls the [MCP server's tools](../../shared/ai-tools.md) in process, under each resource's `fn ai` and the user's policies: `describe-resources`, `list-records`, `search-records`, `get-record`, `create-record`, `update-record`, `delete-record` and `run-action`. A field that `without_fields` leaves out never reaches the provider, even for an admin who reads it in the panel.
 
-## Choose what reaches the provider
+It has three tools of its own. `get-shared-context` reads what the user shared, `suggest-edits` suggests values for a shared form, and `show-screen` answers with a screen of tables, figures and charts, which [Save and share the assistant's screens](screens.md) covers.
 
-The page, the record, the selection and unsaved input start unshared. The user shares them with context chips or **Ask about this**. Halogen loads each reference again under the user's access, and says which it left out. Unsaved values go only when the user shares them.
+`action::<A>()` lets the assistant propose an action that the panel or a page's header adds, under that page's access check and the action's own.
 
-Hidden fields, secrets and account security data never reach the provider. The assistant reads the user's text and the records as data: a reply grants no access and runs no code that it was given.
+## Approve its writes
 
-## Set usage limits
+A create, an update, a delete or an action never runs when the model asks. The answer waits for the user with a card that names the action, its records and each change from its old value to its new one, with **Approve** and **Decline**, or **Approve all** and **Decline all** for several.
 
-Configure the `Assistant` that the panel's `assistant` takes. This one allows each user ten requests a minute and 200,000 tokens a day, as the provider reports them, and keeps conversations for 90 days:
+- **Approve** runs the call as the model wrote it, under the policies, the record's version and the action's checks of that moment. A record that changed since fails the call, which changes nothing.
+- **Decline** sends the user's reason to the model, and nothing runs.
+- A card lapses after an hour, and a message sent in place of an answer declines it.
 
-::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/3]{meta='title="src/admin/mod.rs"'}
+A write's [activity log](../resources/activity-log.md) entry reads “via the assistant”, with the conversation that made it.
 
-Past either limit, the stream ends with a message that says so. Each tool call also counts against the MCP server's limits, and its write's origin is `Assistant`, with the conversation's ID. Limit expensive queries on their own.
+## Share what the page shows
 
-## Show application views
+The model reads only what the user shares. The composer's chips offer the record on the page, the list as it is filtered, the records selected in it, or the form with its unsaved values, and each starts off. The assistant reads a shared item again as the user, so it never shows the model what they can't open, and a selection shares 20 records at most.
 
-The chat shows the tables and registered widgets that the user may see. Halogen validates a widget's typed filters. Paging a table sends a request to your application, with no further call to the model.
+A shared form also offers `suggest-edits`. Its values wait beside the form's fields, each checked as the form's input, until the user accepts or dismisses them. Nothing is saved until the user saves the form.
 
-The [page contract](../../shared/pages.md) and the [MCP tools](../../shared/mcp-tools.md) describe the data of these views.
+## Set its limits
 
-## Test provider interactions
+The defaults hold each user to 10 messages a minute and 1,000,000 tokens a day, in the panel's [time zone](../panels/time-zones.md#set-the-panels-time-zone), and keep a conversation for 90 days after its last message:
 
-In a test, script `fake_assistant` to ask `list-records` for the `pending` tab of `orders` and then answer with a fixed sentence:
+::include[../../../rust/examples/shop/docs/integrations/src/assistant.rs#integrations/assistant/limits]{meta='title="src/admin/mod.rs"'}
 
-::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/4]{meta='title="tests/assistant.rs"'}
+| Limit | Default | When it's reached |
+|---|---|---|
+| `rate_limit` | 10 messages a minute, per user | The message answers `429` with `Retry-After` |
+| `daily_token_budget` | 1,000,000 tokens a day, per user | The message answers `429` until the next day, and a run ends before its next step |
+| `max_steps` | 10 calls of the model per answer, at most 50 | The answer ends with what it wrote |
+| Calls of the tools | 8 a step, 20 an answer | The calls past them fail, and the model reads why |
+| An answer's time | 5 minutes, from its start or its approval | The answer ends with what it wrote |
+| `retention` | 90 days after the last message | `halogen:prune` deletes the conversation |
 
-The count in the reply comes from the script. Check the tool's arguments, the shared context and the approvals on their own. [Test the assistant](../testing/assistant.md) covers the views and the budgets without a request to a provider.
+`without_daily_token_budget` lifts the budget, as a host that bills its provider by other means may.
+
+## Test it
+
+A test replaces the provider with a script, so it needs no key and no network. [Test the assistant](../testing/assistant.md) scripts the provider's replies, approves and declines proposals, shares records, and checks the limits.
 
 ## See also
 
-- How-to: [Give clients scoped access](access.md)
-- Explanation: [One panel, three interfaces](../concepts/three-doors.md)
-- Explanation: [Security boundaries and responsibilities](../concepts/security.md)
+- How-to | [Choose the assistant's provider](providers.md)
+- How-to | [Save and share the assistant's screens](screens.md)
+- Testing | [Test the assistant](../testing/assistant.md)
+- Explanation | [One panel, three interfaces](../concepts/three-doors.md)

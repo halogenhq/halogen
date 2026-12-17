@@ -316,10 +316,11 @@ func TestAScreenThatAnEditorSharesAndPinsShowsInTheNewsroomsSidebar(t *testing.T
 
 		return nil
 	}
-	if got := pinned(editor); !slices.Equal(got, []string{"Desk", "Notes"}) {
+	// The seed's shared screen may be pinned beside them.
+	if got := pinned(editor); !slices.Contains(got, "Desk") || !slices.Contains(got, "Notes") {
 		t.Errorf("the editor's sidebar pins %v", got)
 	}
-	if got := pinned(contributor); !slices.Equal(got, []string{"Desk"}) {
+	if got := pinned(contributor); !slices.Contains(got, "Desk") || slices.Contains(got, "Notes") {
 		t.Errorf("the contributor's sidebar pins %v, not the shared Desk alone", got)
 	}
 }

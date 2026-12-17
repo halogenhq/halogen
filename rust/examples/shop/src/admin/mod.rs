@@ -23,6 +23,7 @@ use crate::models::{
     AccessToken, Conversation, DatabaseNotification, OauthClient, Screen, User,
 };
 use crate::policies::AdminPolicy;
+use crate::translations::ShopTranslations;
 
 /// A group of the sidebar, which each resource joins by value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::HasLabel)]
@@ -65,6 +66,12 @@ pub fn panel() -> Panel<User> {
         )
         // Orders are placed and shipped to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
+        //#region forms/translatable-fields/panel
+        // The store sells in English and Vietnamese, whatever language the team reads.
+        .content_locale("en", "English")
+        .content_locale("vi", "Vietnamese")
+        .translation_driver(ShopTranslations)
+        //#endregion forms/translatable-fields/panel
         // The bell keeps what waits for each member of the team, such as a product that
         // runs low.
         .database_notifications::<DatabaseNotification>()

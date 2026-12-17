@@ -267,7 +267,7 @@ P55's eight, through `fn ai()`, with the same names, arguments and answers: `des
 ### Approvals
 
 - **Every write asks:** `create-record`, `update-record`, `delete-record` and `run-action`. There is no setting against it. Over MCP the client asks its user before a call. Here Halogen is the client.
-- **A proposal is checked before it is shown:** authorized, validated, its records found. A person isn't asked to approve what those checks already refuse.
+- **A proposal is checked before it is shown:** authorized, validated, its records found. A person isn't asked to approve what those checks already refuse. An action's proposal names the records that it takes: one that its policy refuses, that it hides or disables, or that is gone is left out, and a call that leaves none is refused with the first one's reason, the policy's words.
 - **A save's proposal shows its changes,** from the write's `preview`: the rules, the version and the `mutate_before_*` hooks run, and nothing is written. A `before_*` hook and a replaced save don't run there, so either may still refuse the write or save something else, and a mutate hook that isn't repeatable gives another value. `integrations/assistant` says so.
 - **It is frozen:** the tool, the arguments, the keys that a selection matched, and each record's version where the resource checks versions. It is kept in the message's row. The browser gets its ID and its words.
 - **Its words are the server's:** the action's label, the records' titles, each field's label with its old and its proposed value. Nothing that the model wrote is in it, but the values themselves, which are shown as text.
@@ -399,6 +399,7 @@ The model is untrusted, as is every record that it reads. Instructions lower the
 | Data leaves through an answer's link or image | Core's sanitizer draws no image and no HTML, and links only within the panel. The panel's Content Security Policy stands behind it. | Vectors for images, links, `data:` and reference links; the browser suite sees no request |
 | Data leaves through a tool | None of the tools reaches outside the application. An action does what the host wrote, after an approval, and one that opens a URL is refused. | The toolbox's tests |
 | A hidden field, a fee, a password | The projections of the pages, `without_fields`, the form's access over a shared form | `tests/posts/blind_review` through the assistant, over what the provider was sent |
+| A shared form's unsaved values | `get-shared-context` reads only the fields that the form's write takes from the user through AI, without a secret | `a_shared_form_s_fee_never_reaches_the_provider` in the Rust Forge's `tests/assistant/guards.rs`: a fee that an admin types into a shared form never reaches the provider |
 | Another tenant's records or conversations | The tenant's scope, and the place in every row | `assert_tenant_isolation` over the new routes |
 | Another user's conversation | The owner in every query, `404`, off while impersonating, encrypted rows | Each route with another user's ID, and under impersonation |
 | Data goes to a provider without anyone's decision | Off until `AI_PROVIDER` names one. Chips say what a message shares, and a step what was sent. `store: false` at OpenAI. | The provider's requests, over the HTTP fake |

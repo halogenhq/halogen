@@ -8,6 +8,7 @@
 use app::{admin, models, policies};
 
 pub mod access;
+pub mod assistant;
 pub mod mcp_server;
 pub mod oauth;
 pub mod providers;

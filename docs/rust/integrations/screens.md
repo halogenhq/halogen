@@ -45,7 +45,7 @@ A chart `by` a column with options has a group for each option, in their order, 
 
 ### What each viewer sees
 
-Each part is read again, as the viewer, every time the screen opens. It passes the gates of `list-records` and `get-record`: the resource's [`fn ai`](mcp-server.md#choose-what-each-resource-opens), the policy, the tenant's and the resource's scope, and the columns that the viewer's table hides or `fn ai` keeps out. A chart by a relation shows the related records that the viewer may view, and counts the others under **Other**.
+Each part is read again, as the viewer, every time the screen opens. It passes the gates of `list-records` and `get-record`: the resource's [`fn ai`](resource-access.md), the policy, the tenant's and the resource's scope, and the columns that the viewer's table hides or `fn ai` keeps out. A chart by a relation shows the related records that the viewer may view, and counts the others under **Other**.
 
 So when an admin shares a screen of the orders, a member of staff who reads only some orders sees their figures over those alone.
 
