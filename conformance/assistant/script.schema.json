@@ -1,12 +1,13 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "The Forge's assistant script",
-    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. {questions} in the words stands for the questions that the script knows.",
+    "description": "The questions that The Forge's scripted provider answers in both editions, and what it does for each: a TextProvider of the application's own, which makes real tool calls and words its answer from what they returned, so that the public demo runs without a key. A question matches a message whose text is the same, ignoring case and the spaces around it. Each step is one answer of the provider, in order: its tool calls, or its closing words. {n/pointer} names the value at the JSON pointer in the output of the run's n-th call, counted from 0, where a `*` takes each item of a list: in the words it stands for its text, and in a call's input a string that is one such name alone stands for the value itself. {questions} in the words stands for the questions of the script that the user's role may ask.",
     "type": "object",
     "additionalProperties": false,
     "required": [
         "questions",
         "otherwise",
+        "otherwiseNone",
         "failed"
     ],
     "properties": {
@@ -23,7 +24,12 @@
         "otherwise": {
             "type": "string",
             "minLength": 1,
-            "description": "The answer to any other message, which says that the assistant runs a script."
+            "description": "The answer to any other message, which says that the assistant runs a script: {questions} stands for the questions that the user's role may ask, by their `roles`."
+        },
+        "otherwiseNone": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The answer to any other message from a user whose role may ask none of the questions."
         },
         "failed": {
             "type": "string",

@@ -503,7 +503,7 @@ type Question = { ask: string; steps: { text?: string }[] };
 /** The Forge's scripted provider: its questions, and the closing words of each. */
 export const script = JSON.parse(
     readFileSync(fileURLToPath(new URL('../assistant/script.json', import.meta.url)), 'utf8'),
-) as { questions: Question[]; otherwise: string; failed: string };
+) as { questions: Question[]; otherwise: string; otherwiseNone: string; failed: string };
 
 /** The closing words of the script's `question`, with each `{n/pointer}` filled from `values`. */
 export function closing(question: string, values: Record<string, string | number> = {}) {

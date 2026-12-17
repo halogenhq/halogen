@@ -114,6 +114,11 @@ test('a moderator approves the pending comments through the assistant, then undo
     await expect(card, 'the card counts the comments that it leaves unnamed').toContainText(rest);
     await card.getByRole('button', { name: vi['assistant.proposal.approve'], exact: true }).click();
     await expect(proposed).toContainText(closing(question));
+    // The list behind takes the approval without a reload: its pending tab, which scrolls infinitely, empties.
+    await expect(
+        page.getByText(fill(vi['table.no_results.heading'], { label: 'comments' })),
+        'the approved comments leave the pending tab',
+    ).toBeVisible();
 
     // A reload keeps the conversation, whose step still offers its Undo.
     await page.goto(pending);
@@ -188,8 +193,10 @@ test('a viewer is refused with who may, and a question that the script lacks say
     await expect(refused).toContainText('Only moderators and editors moderate comments.');
     await expect(refused.getByRole('region', { name: en['assistant.proposal.heading'] })).toHaveCount(0);
 
+    // The script's answer to any other question lists none that the viewer may not ask.
     const other = await ask(panel, en, 'What is the weather in Hanoi?');
-    await expect(other).toContainText(script.otherwise.split('{questions}')[0].trim());
+    await expect(other).toContainText(script.otherwiseNone);
+    for (const { ask: question } of script.questions) await expect(other).not.toContainText(question);
     await audit(page, 'the assistant after a refusal');
 });
 
