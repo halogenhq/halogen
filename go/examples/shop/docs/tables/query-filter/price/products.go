@@ -5,6 +5,8 @@ package admin
 
 //#region tables/query-filter/5
 import (
+	"context"
+
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
@@ -48,7 +50,7 @@ func ProductsTable(p *models.Product) *table.Table {
 }
 
 // price keeps the products from Min to Max dollars, either bound left open.
-func price(query *model.Builder[models.Product], _ *models.User, r *PriceRange) *model.Builder[models.Product] {
+func price(_ context.Context, query *model.Builder[models.Product], _ *models.User, r *PriceRange) *model.Builder[models.Product] {
 	if r.Min != nil {
 		query = query.WhereGe("price", *r.Min)
 	}

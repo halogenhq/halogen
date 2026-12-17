@@ -201,7 +201,7 @@ Columns take pointers into the probe too, and [Tables, queries and filters](../t
 | `IconColumn`, `ImageColumn`, `ColorColumn` | The same names, with `New` |
 | `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, with `New`, writing through the form field of their name |
 | `->searchable(isIndividual: true)` | `.SearchableIndividually()`, read from `search_columns[col]` |
-| `->searchUsing(..)`, Scout | `.SearchMode(schema.SearchModeFullText)` or `schema.SearchModeTrigram`, or `.SearchFunc(func(query *model.Builder[models.Product], user *models.User, search string) *model.Builder[models.Product] { .. })` |
+| `->searchUsing(..)`, Scout | `.SearchMode(schema.SearchModeFullText)` or `schema.SearchModeTrigram`, or `.SearchFunc(func(ctx context.Context, query *model.Builder[models.Product], user *models.User, search string) *model.Builder[models.Product] { .. })` |
 | `->defaultSort('placed_at', 'desc')` | `.DefaultSort(&o.PlacedAt, table.SortDirectionDesc)` |
 | `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.Groups(table.NewGroup(&o.Status).Labels(..))`, `.DefaultGroup(..)` |
 | `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.Tabs(table.NewTab("pending").Filter(&o.Status, models.OrderStatusPending).BadgeCount())`, or a tab's `QueryFunc` |

@@ -33,6 +33,55 @@ func TestASecretIsDescribedAsTextThatNoReadReturns(t *testing.T) {
 	}
 }
 
+type webhook struct {
+	URL        string      `json:"url"`
+	SigningKey form.Secret `json:"signing_key"`
+}
+
+type payments struct {
+	Gateway      gatewayKey             `json:"gateway"`
+	FallbackKey  *form.Secret           `json:"fallback_key"`
+	Webhooks     []webhook              `json:"webhooks"`
+	KeysByRegion map[string]form.Secret `json:"keys_by_region"`
+}
+
+// writeOnly collects the paths whose schema is writeOnly, as a store walks them to find the secrets it encrypts.
+func writeOnly(schema map[string]any, path string, found map[string]bool) {
+	if schema["writeOnly"] == true {
+		found[path] = true
+	}
+	if properties, ok := schema["properties"].(map[string]any); ok {
+		for name, property := range properties {
+			if nested, ok := property.(map[string]any); ok {
+				writeOnly(nested, path+"."+name, found)
+			}
+		}
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		writeOnly(items, path+"[]", found)
+	}
+	if values, ok := schema["additionalProperties"].(map[string]any); ok {
+		writeOnly(values, path+"{}", found)
+	}
+	if branches, ok := schema["anyOf"].([]any); ok {
+		for _, branch := range branches {
+			if nested, ok := branch.(map[string]any); ok {
+				writeOnly(nested, path, found)
+			}
+		}
+	}
+}
+
+func TestASecretIsWriteOnlyAtAnyDepthOfAValue(t *testing.T) {
+	found := map[string]bool{}
+	writeOnly(typeSchema(reflect.TypeFor[payments]()), "", found)
+	for _, path := range []string{".gateway.key", ".fallback_key", ".webhooks[].signing_key", ".keys_by_region{}"} {
+		if !found[path] {
+			t.Errorf("the schema leaves %s readable: %v", path, found)
+		}
+	}
+}
+
 func TestARepresentationDescribesTheJSONThatItsTypesWrite(t *testing.T) {
 	properties, _ := typeSchema(reflect.TypeFor[feedItem]())["properties"].(map[string]any)
 	for name, want := range map[string]string{

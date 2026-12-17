@@ -44,7 +44,7 @@ func (t *Table) LazyStates(ctx context.Context, records []any) ([]schema.Resourc
 			}
 		} else {
 			for _, record := range records {
-				values = append(values, computed.State(record))
+				values = append(values, computed.State(ctx, record))
 			}
 		}
 		for at, value := range values {

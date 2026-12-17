@@ -21,7 +21,7 @@ type nesting struct {
 	parent       *resource
 	relationship func(probe *bind.Probe) (bind.Relation, error)
 	// title is a parent record's, and owner the value that the relationship's foreign key holds.
-	title func(record any) (string, error)
+	title func(ctx context.Context, record any) (string, error)
 	owner func(record any, column string) (any, error)
 	// What Boot resolves.
 	foreignKey string
@@ -143,7 +143,7 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	if err != nil {
 		return nil, err
 	}
-	title, err := r.nested.title(record)
+	title, err := r.nested.title(ctx, record)
 	if err != nil {
 		return nil, err
 	}
