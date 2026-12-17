@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // RelatedValue is a field's value that rows outside the record's own hold,
@@ -25,6 +26,18 @@ type RelatedValue[M, V any] interface {
 	// activity log when it changed, with what a reader recognizes, such as
 	// the tags' names rather than their keys.
 	Save(ctx context.Context, record *M, value V, save *Save) (*Change, error)
+}
+
+// RelatedSearcher is a [RelatedValue] that offers options, which Search
+// finds as the user types and Labels names, through the field's options
+// route, behind the field's visibility and the user's ability to write it.
+type RelatedSearcher interface {
+	// Search returns the options whose labels match search, a page at a
+	// time, with % and _ taken as letters.
+	Search(ctx context.Context, search string) ([]schema.SelectOption, error)
+	// Labels returns the options of keys, which the form holds outside the
+	// page of options that it searched.
+	Labels(ctx context.Context, keys []string) ([]schema.SelectOption, error)
 }
 
 // Save is what a [RelatedValue] writes its value for. The context carries the
@@ -50,6 +63,9 @@ func NewRelatedCustomField[M, V any](field *V, component string, value RelatedVa
 	c := NewCustomField(field, component)
 	c.column = func(probe *bind.Probe) (bind.Field, error) { return probe.ResolveRelated(field) }
 	c.related = relatedOf[M, V]{value}
+	if searcher, ok := value.(RelatedSearcher); ok {
+		c.search = searcher
+	}
 
 	return c
 }

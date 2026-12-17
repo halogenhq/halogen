@@ -1,10 +1,12 @@
 package form
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -19,6 +21,7 @@ type CustomField struct {
 	component string
 	hostProps any
 	related   bind.RelatedValue
+	search    RelatedSearcher
 }
 
 // NewCustomField returns a field of the column of field, a pointer to a
@@ -64,6 +67,14 @@ func (c *CustomField) bind(probe *bind.Probe) (schema.Component, []bind.Input, e
 	}
 	input := resolved.input
 	input.RelatedValue = c.related
+	if c.search != nil {
+		input.Options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+			return c.search.Search(ctx, query.Search)
+		}
+		input.OptionLabels = func(ctx context.Context, _ rows.Rows, values []string) ([]schema.SelectOption, error) {
+			return c.search.Labels(ctx, values)
+		}
+	}
 	if wire, dehydrate := unwrapped(resolved.field.Type); wire != nil {
 		input.Wire, input.Dehydrate = wire, dehydrate
 	}
