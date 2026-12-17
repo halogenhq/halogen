@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -166,8 +167,8 @@ func (p *panel) calledRecords(r *web.Request, answer jsontext.Value) ([]schema.P
 	return shown, nil
 }
 
-// shownRecords are up to ten of the records of keys of the resource slug, each by its title, or its key when it is
-// gone, with its page when the user may open it.
+// shownRecords are up to ten of the records of keys of the resource slug, each by its title, or its key when it has
+// none or is gone, with its page when the user may open it.
 func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]schema.ProposalRecord, error) {
 	keys = keys[:min(len(keys), proposedRecords)]
 	res := p.resourceBySlug(slug)
@@ -178,8 +179,12 @@ func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]sche
 	var err error
 	if res.isStored() {
 		for _, key := range keys {
-			if found[key], err = res.find(r, key); err != nil && web.StatusOf(err) != http.StatusNotFound {
+			record, err := res.find(r, key)
+			if err != nil && web.StatusOf(err) != http.StatusNotFound {
 				return nil, err
+			}
+			if err == nil {
+				found[key] = record
 			}
 		}
 	} else if found, err = res.selection(r, keys); err != nil {
@@ -200,7 +205,7 @@ func (p *panel) shownRecords(r *web.Request, slug string, keys []string) ([]sche
 		if err := res.reach(r, reached, key, record); err != nil {
 			return nil, err
 		}
-		shown = append(shown, schema.ProposalRecord{Title: title, URL: reached[key].URL})
+		shown = append(shown, schema.ProposalRecord{Title: cmp.Or(title, key), URL: reached[key].URL})
 	}
 
 	return shown, nil
