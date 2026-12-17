@@ -1140,6 +1140,7 @@
     "assistant.proposal.decline": "Decline",
     "assistant.proposal.decline_all": "Decline all",
     "assistant.proposal.change": ":old → :new",
+    "assistant.proposal.masked": ":new, over a value that stays hidden",
     "assistant.calls.describe_resources": "Look up the panel's resources",
     "assistant.calls.list_records": "List :resource",
     "assistant.calls.get_record": "Read a record of :resource",
